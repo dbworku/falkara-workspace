@@ -8,16 +8,18 @@ module
 public import Lean.Meta.Basic
 public import Translator.Lean.Tree.Term
 
+import Lean.Meta.Match.MatcherApp.Basic
 import Translator.Lean.Reify.Declaration
 
 /-!
 # Term
 
-The module defines the reading of a term of a theorem into its tree: a local by its name, a natural
-number literal, and an application of a constant with every argument, whether its binder is
-explicit, what the environment tells of the constant where no rule of the translator holds there,
-and the names of the fields of the pair that the application gives, takes apart, or maps, and the
-type of a term as a target reads it.
+The module defines the reading of a term of a theorem or a definition into its tree: a local by its
+name, a natural number literal, an application of a local function, a function of one parameter, a
+value bound to a name, a match that takes a pair apart in one alternative, and an application of a
+constant with every argument, whether its binder is explicit, what the environment tells of the
+constant where no rule of the translator holds there, and the names of the fields of the pair that
+the application gives, takes apart, or maps, and the type of a term as a target reads it.
 
 ## Implementation Notes
 
@@ -33,6 +35,20 @@ stream mapped, as the form of a pair follows from its type, which a later phase 
 pair takes first the type that its place expects of it: the type of an equation for its sides, and
 the binder of the function for an argument. Lean infers a pair as the product of its components,
 which names no fields, while the type that its place expects keeps the functor that names them.
+The body of a function expects the codomain of the type that the function is expected at, and the
+body of a binding and of an alternative the type that the whole is expected at. A function that an
+erasure keeps, where its place expects a morphism of the category of types, expects the codomain
+of the morphism, as Lean may infer the product of the components where the place keeps a functor.
+
+The constructor of a bundled structure that the theory labels, such as a coalgebra, builds the kind
+of system that the type its place expects names, as every kind of system is built by the one
+constructor of the structure.
+
+A value bound to a name is read under a local that holds the value, so the type of the local
+follows its value as the type of a local that a `have` of a theorem binds does. A match is read as a
+pair taken apart where its matcher takes one discriminant apart by the eliminator of the product
+once, in one alternative that takes both components, and as an application of its matcher
+otherwise, as the matcher of a nested pattern takes a component apart again.
 
 A constant of which a rule of the translator tells is read with no lookup in the environment beyond
 its arguments, as the rule alone gives its meaning.
@@ -103,12 +119,14 @@ def testModuleOf (name : Lean.Name) : Lean.MetaM Unit := do
   unless environment.header.moduleNames[index.toNat]? matches some (.str _ _) do
     Lean.throwError (Refusal.render (.noTestModule name))
 
-/-- Gives what the environment tells of the constant of an application where no rule of the
-translator holds there: a field of a structure that the theory labels, the constructor of a
-structure that the theory gives a counterpart, a function that the theory gives a counterpart, or
+/-- Gives what the environment tells of the constant of an application, at the type that its place
+expects of it where the place expects one, where no rule of the translator holds there: a field of
+a structure that the theory labels, the constructor of a structure that the theory gives a
+counterpart, the constructor of a bundled structure that the theory labels at the declaration of
+the theory that the expected type names, a function that the theory gives a counterpart, or
 nothing, in that order. -/
-def headOf (packageNamespace name : Lean.Name) (arguments : List Lean.Expr) :
-    Lean.MetaM Head := do
+def headOf (packageNamespace name : Lean.Name) (expected : Option Lean.Expr)
+    (arguments : List Lean.Expr) : Lean.MetaM Head := do
   let environment ← Lean.getEnv
   if let some projection := environment.getProjectionFnInfo? name then
     -- A field of a structure of Mathlib is written where a declaration of the theory labels the
@@ -124,6 +142,21 @@ def headOf (packageNamespace name : Lean.Name) (arguments : List Lean.Expr) :
         (← (Lean.getStructureFields environment constructor.induct).toList.mapM
           (fieldNameOf constructor.induct))
         constructor.numParams
+    -- A bundled structure of Mathlib is built as the kind of system that the expected type names,
+    -- such as `StreamCoalgebra` for `CategoryTheory.Endofunctor.Coalgebra.mk`.
+    if let some type := expected then
+      let kind := type.getAppFn.constName
+      if ExportTypeScript.isExported environment kind &&
+          (← Lean.Meta.whnfR type).isAppOf constructor.induct &&
+          (ExportTypeScript.exportsOf environment).any fun declared ↦
+            ExportTypeScript.labels environment declared.declaration constructor.induct then
+        testModuleOf kind
+        let fields ← (Lean.getStructureFields environment constructor.induct).toList.mapM
+          (fieldNameOf constructor.induct)
+        let types ← (arguments.drop constructor.numParams).mapM fun argument ↦ do
+          return (← Lean.Meta.whnfR (← Lean.Meta.inferType argument)).isSort
+        return .bundle (← declarationReferenceOf packageNamespace kind) (fields.zip types)
+          constructor.numParams
   if ExportTypeScript.isExported environment name &&
       !(environment.find? name matches some (.thmInfo _)) && arguments.length > 0 then
     if (← kindOf name) matches .function then
@@ -141,9 +174,9 @@ def domainsOf : List Lean.Expr → Lean.Expr → Lean.MetaM (List (Option Lean.E
       return some domain :: (← domainsOf rest (body.instantiate1 argument))
     | _ => return none :: rest.map fun _ ↦ none
 
-/-- Gives the tree of a term of a theorem at the type that its place expects of it, where the place
-expects one, or refuses with the reason where the type of a pair that it takes apart or of a stream
-that it maps has no reading, or the fuel runs out. -/
+/-- Gives the tree of a term of a theorem or a definition at the type that its place expects of it,
+where the place expects one, or refuses with the reason where the type of a pair that it takes
+apart or of a stream that it maps has no reading, or the fuel runs out. -/
 def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
     Nat → Option Lean.Expr → Lean.Expr → Lean.MetaM TermTree
   | 0, _, expression => Lean.throwError (Refusal.render (.fuel expression))
@@ -151,19 +184,83 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
     match expression with
     | .fvar binder => return .bound (← binder.getUserName).toString expression
     | .lit (.natVal value) => return .literal value expression
+    | .lam name domain body binderInfo =>
+      Lean.Meta.withLocalDecl name binderInfo domain fun parameter ↦ do
+        let codomain ← match expected with
+          | some type => do
+            match ← Lean.Meta.whnf type with
+            | .forallE _ _ result _ => pure (some (result.instantiate1 parameter))
+            | _ => pure none
+          | none => pure none
+        return .lambda name domain (body.hasLooseBVar 0)
+          (← reifyTerm rules packageNamespace fuel codomain (body.instantiate1 parameter))
+          expression
+    | .letE name type value body _ =>
+      let tree ← reifyTerm rules packageNamespace fuel (some type) value
+      Lean.Meta.withLetDecl name type value fun binding ↦ do
+        return .bind name tree
+          (← reifyTerm rules packageNamespace fuel expected (body.instantiate1 binding)) expression
     | _ =>
+      if let .fvar _ := expression.getAppFn then
+        let arguments := expression.getAppArgs.toList
+        let domains ← domainsOf arguments (← Lean.Meta.inferType expression.getAppFn)
+        return .call (← reifyTerm rules packageNamespace fuel none expression.getAppFn)
+          (← (arguments.zip domains).mapM fun (argument, domain) ↦
+            reifyTerm rules packageNamespace fuel domain argument)
+          expression
       let .const name _ := expression.getAppFn | return .other expression
+      let destructured ← do
+        let some matcher ← Lean.Meta.matchMatcherApp? expression | pure none
+        let (#[pair], #[alternative],
+            #[{ numFields := 2, numOverlaps := 0, hasUnitThunk := false }], #[]) :=
+            (matcher.discrs, matcher.alts, matcher.altInfos, matcher.remaining)
+          | pure none
+        -- The matcher takes the pair apart by the eliminator of the product once and passes both
+        -- components to its alternative, as a nested pattern takes a component apart again.
+        let some definition := (← Lean.getConstInfo matcher.matcherName).value? | pure none
+        let isPair ← Lean.Meta.lambdaTelescope definition fun _ body ↦ do
+          match body.getAppFn, body.getAppArgs.back? with
+          | .const (.str product "casesOn") _, some (.lam _ _ (.lam _ _ passed _) _) =>
+            return Translation.formerOf? rules product == some .product &&
+              passed.getAppFn.isFVar && passed.getAppArgs == #[.bvar 1, .bvar 0]
+          | _, _ => return false
+        if !isPair then pure none else
+        let fields ← recordFieldsOf? rules (← shapeOf rules fuel pair)
+        let tree ← reifyTerm rules packageNamespace fuel none pair
+        Lean.Meta.lambdaBoundedTelescope alternative 2 fun components body ↦ do
+          let #[.fvar first, .fvar second] := components | pure none
+          return some (TermTree.destructure tree fields (← first.getUserName)
+            (← second.getUserName) (← reifyTerm rules packageNamespace fuel expected body)
+            expression)
+      if let some tree := destructured then return tree
       let arguments := expression.getAppArgs.toList
       let information ← Lean.Meta.getFunInfoNArgs expression.getAppFn arguments.length
+      let domain := match arguments with
+        | .const domain _ :: _ => some domain
+        | _ => none
+      let rule := Translation.ruleOf? rules name arguments.length domain
       let domains ← domainsOf arguments (← Lean.Meta.inferType expression.getAppFn)
+      -- An erasure expected at a morphism of the category of types keeps a function into the
+      -- codomain of the morphism, as the morphism is the function in every target, so the body of
+      -- the function expects the codomain that its place names rather than the one Lean infers.
+      let domains ← match rule, expected with
+        | some { action := .erase kept, .. }, some type => do
+          let shape ← normalizedOf rules type
+          let codomain := match shape.getAppArgs with
+            | #[_, _, _, codomain] =>
+              if isApplicationOf rules .hom shape then some codomain else none
+            | #[_, codomain] => if isApplicationOf rules .typeHom shape then some codomain else none
+            | _ => none
+          pure (match domains[kept]?, codomain with
+            | some (some (.forallE binder argument _ binderInfo)), some codomain =>
+              domains.set kept (some (.forallE binder argument codomain binderInfo))
+            | _, _ => domains)
+        | _, _ => pure domains
       let trees ← (arguments.zip domains).mapM fun (argument, domain) ↦
         reifyTerm rules packageNamespace fuel domain argument
       let typed := trees.zipIdx.map fun (tree, index) ↦
         TermArgument.mk tree ((information.paramInfo[index]?.map (·.isExplicit)).getD true)
-      let domain := match arguments with
-        | .const domain _ :: _ => some domain
-        | _ => none
-      match Translation.ruleOf? rules name arguments.length domain with
+      match rule with
       | some rule =>
         let fields ← match rule.action, arguments with
           | .structural .pair, _ => do
@@ -184,6 +281,6 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
           | _, _ => pure none
         return .apply name .plain typed fields expression
       | none =>
-        return .apply name (← headOf packageNamespace name arguments) typed none expression
+        return .apply name (← headOf packageNamespace name expected arguments) typed none expression
 
 end Translator.Lean

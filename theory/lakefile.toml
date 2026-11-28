@@ -36,3 +36,4 @@ globs = ["TranslatorTest.+"]
 [[lean_exe]]
 name = "translator"
 root = "Translator.Main"
+supportInterpreter = true

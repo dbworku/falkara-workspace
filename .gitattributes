@@ -8,3 +8,9 @@
 *.theory.ts linguist-generated=true
 *.theory.test.ts linguist-generated=true
 Translation.test.ts linguist-generated=true
+
+# The translator writes the program of every design that Lean accepts, its test,
+# and the diagnostics of every design it checks.
+*.design.ts linguist-generated=true
+*.design.test.ts linguist-generated=true
+*.design.diagnostics.json linguist-generated=true

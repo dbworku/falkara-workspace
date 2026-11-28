@@ -28,7 +28,8 @@ A list and an array take the same former, as a target writes both as an array.
 The arithmetic of the rational numbers holds at `Rat` alone, as the operators of Lean are generic
 over their types and a target implements the arithmetic of the rational numbers alone.
 
-The function that a morphism of a concrete category gives is the morphism, as a morphism of the
+The function that a morphism of a concrete category gives is the morphism, applied or not, and the
+morphism of the category of types that a function gives is the function, as a morphism of the
 category of types is a function in every target.
 -/
 
@@ -71,7 +72,9 @@ translation_rule Prod.mk 4 structural pair
 translation_rule Prod.fst 3 structural first
 translation_rule Prod.snd 3 structural second
 translation_rule DFunLike.coe 6 structural coercion
+translation_rule DFunLike.coe 5 erase 4
 translation_rule CategoryTheory.ConcreteCategory.hom 9 erase 8
+translation_rule TypeCat.ofHom 3 erase 2
 translation_rule Stream'.head 2 structural head
 
 -- The primitives of a target.

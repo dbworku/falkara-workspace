@@ -15,7 +15,8 @@ public import Mathlib.Init -- shake: keep
 The module defines the refusals of the translator, a failure for every declaration, type, value,
 and theorem of the theory that has no counterpart in TypeScript, for every module of a package
 that the check of its exports finds at fault, and for a call of the program with other arguments
-than it takes, each with the message that it renders.
+than it takes, each with the message that it renders, and the refusals of a design of the editor,
+each with the box, the port, and the parameter that it names and its message.
 
 ## Implementation Notes
 
@@ -24,7 +25,9 @@ refuses names the reason by a constructor and the message of every reason stands
 
 A refusal that names an expression of Lean renders it as a message of Lean, which prints the
 expression in the context where the refusal is reported, so a local variable keeps its name and a
-long expression breaks over lines as Lean breaks it.
+long expression breaks over lines as Lean breaks it. A refusal of a design holds every term and
+type as text instead, printed where the elaboration meets it, as its message leaves the program in
+the diagnostics of the design, where no context of Lean prints it.
 -/
 
 public section
@@ -162,6 +165,14 @@ inductive Refusal where
   /-- A test applies a primitive that the target does not implement, for the reason that the rule
   of the target gives. -/
   | unavailablePrimitive (expression : Lean.Expr) (reason : String)
+  /-- A function or a binding binds a name that Lean makes up in place of the theory. -/
+  | unnamedBinder (expression : Lean.Expr)
+  /-- A term takes apart a pair other than the parameter of the function that it opens. -/
+  | unboundPattern (expression : Lean.Expr)
+  /-- A structure takes a carrier other than the carrier of a structure that a local binds. -/
+  | unreadCarrier (expression : Lean.Expr)
+  /-- A pattern takes the one value of the type of one value apart as a component of a pair. -/
+  | unitComponent
   /-- A test draws data that hold a function. -/
   | drawnFunctionInData (type : Lean.Expr)
   /-- A test draws a function from another type than a type variable. -/
@@ -192,7 +203,17 @@ inductive Refusal where
   | missingImplementation (path binding comment : String)
   /-- An implementation in a module of a package takes another comment than the theory gives. -/
   | implementationComment (path : String) (line : Nat) (text comment : String)
-  /-- The program takes other arguments than the directory of a theory and of a source. -/
+  /-- A declaration has no primitive in the palette, as the palette has no type for a type of its
+  ports or its parameters. -/
+  | paletteType (name : Lean.Name) (type : String)
+  /-- A declaration has no primitive in the palette, as a type parameter occurs in the type of no
+  port and no parameter, so no wire determines it. -/
+  | undeterminedImplicit (name : Lean.Name) (parameter : String)
+  /-- A declaration has no primitive in the palette, as Lean holds no range of its source. -/
+  | noDefinition (name : Lean.Name)
+  /-- The program takes other arguments than the directory of a theory and of a source, the word
+  `palette`, the directory of a theory, a module, and a file, or the word `design`, the directory
+  of a theory, a design file, and a directory. -/
   | arguments
   /-- Reading an expression takes more steps than its fuel allows. -/
   | fuel (expression : Lean.Expr)
@@ -303,6 +324,14 @@ def Refusal.render : Refusal → Lean.MessageData
       the first element of a stream that the test does not draw takes an effect."
   | .unavailablePrimitive expression reason => m!"`{expression}` has no expression in a test of \
       TypeScript, as {reason}."
+  | .unnamedBinder expression => m!"`{expression}` has no expression in TypeScript, as it binds a \
+      name that Lean makes up in place of the theory."
+  | .unboundPattern expression => m!"`{expression}` has no expression in TypeScript, as it takes \
+      apart a pair other than the parameter of the function that it opens."
+  | .unreadCarrier expression => m!"`{expression}` has no expression in TypeScript, as its carrier \
+      is no carrier of a structure that a local binds."
+  | .unitComponent => m!"A pattern has no parameter in TypeScript, as it takes the one value of \
+      the type of one value as a component of a pair, which a parameter binds to no name."
   | .drawnFunctionInData type => m!"`{type}` has no schema that a test can draw from, as it holds \
       a function where a test draws data alone."
   | .drawnFunction type => m!"`{type}` has no schema that a test can draw from, as a test draws a \
@@ -328,10 +357,111 @@ def Refusal.render : Refusal → Lean.MessageData
       missing, which the module takes with the comment of the theory right above it:\n{comment}"
   | .implementationComment path line text comment => m!"{path}:{line}: `{text}` takes the \
       comment of the theory right above it:\n{comment}"
+  | .paletteType name type => m!"`{name}` has no primitive in the palette, as the palette has no \
+      type for {type}."
+  | .undeterminedImplicit name parameter => m!"`{name}` has no primitive in the palette, as its \
+      type parameter `{parameter}` occurs in the type of no port and no parameter, so no wire \
+      determines it."
+  | .noDefinition name => m!"`{name}` has no primitive in the palette, as Lean holds no range of \
+      its source."
   | .arguments => m!"The translator takes the directory of the theory of a package, such as \
       `Presentation`, and the directory of the source of the package to write the files of \
-      TypeScript into."
+      TypeScript into, `palette`, the directory of the theory of a package, a module of the \
+      theory, and the file of TypeScript to write the palette of the module into, or `design`, \
+      the directory of the theory of a package, a design file, `<Name>.design.json`, and the \
+      directory to write its diagnostics and its program into."
   | .fuel expression => m!"`{expression}` has no translation, as reading it takes more steps than \
       its depth and the unfoldings of the translator allow."
+
+/-- A reason why Lean refuses a design of the editor, which names the box, the port, and the
+parameter that it concerns by the names of the design and every term and type as Lean prints them
+where it meets them. -/
+inductive DesignRefusal where
+  /-- The file is no design. -/
+  | designJson (reason : String)
+  /-- A box names a primitive that the theory has no primitive of. -/
+  | unknownPrimitive (box primitive : String)
+  /-- A wire names a port that the primitive of its box lacks. -/
+  | unknownPort (box port : String)
+  /-- An input port of a box takes no wire. -/
+  | missingInput (box port : String)
+  /-- A parameter of a box has no text. -/
+  | missingParameter (box parameter : String)
+  /-- The wires lead around a cycle. -/
+  | cyclicDesign (boxes : List String)
+  /-- The text of a parameter of a box is no term of Lean. -/
+  | parameterSyntax (box parameter message : String)
+  /-- The text of a parameter of a box does not elaborate at the type that its wires fix. -/
+  | parameterType (box parameter expected message : String)
+  /-- A wire into an input port of a box carries a type that the port does not take. -/
+  | wireMismatch (box port actual expected : String)
+  /-- A type of the term of a box stays open, as neither its wires nor its parameters fix it. -/
+  | undeterminedType (box term : String)
+  /-- The kernel of Lean refuses the term of a box. -/
+  | kernelRefusal (box message : String)
+  /-- The term of a box has no program, for the reason of the translator. -/
+  | untranslatable (box message : String)
+  /-- The constructor of a bundled structure has no box, as a field of the structure is no function
+  of nested parameters into a pair. -/
+  | designConstructor (box field : String)
+  deriving Repr, BEq
+
+/-- Gives the name of the way that a refusal of a design refuses, the name of its constructor. -/
+def DesignRefusal.kind : DesignRefusal → String
+  | .designJson .. => "designJson"
+  | .unknownPrimitive .. => "unknownPrimitive"
+  | .unknownPort .. => "unknownPort"
+  | .missingInput .. => "missingInput"
+  | .missingParameter .. => "missingParameter"
+  | .cyclicDesign .. => "cyclicDesign"
+  | .parameterSyntax .. => "parameterSyntax"
+  | .parameterType .. => "parameterType"
+  | .wireMismatch .. => "wireMismatch"
+  | .undeterminedType .. => "undeterminedType"
+  | .kernelRefusal .. => "kernelRefusal"
+  | .untranslatable .. => "untranslatable"
+  | .designConstructor .. => "designConstructor"
+
+/-- Gives the box that a refusal of a design names, where it names one. -/
+def DesignRefusal.box? : DesignRefusal → Option String
+  | .designJson _ | .cyclicDesign _ => none
+  | .unknownPrimitive box _ | .unknownPort box _ | .missingInput box _ | .missingParameter box _
+  | .parameterSyntax box .. | .parameterType box .. | .wireMismatch box .. | .undeterminedType box _
+  | .kernelRefusal box _ | .untranslatable box _ | .designConstructor box _ => some box
+
+/-- Gives the port that a refusal of a design names, the input port where it names a wire into it,
+where it names one. -/
+def DesignRefusal.port? : DesignRefusal → Option String
+  | .unknownPort _ port | .missingInput _ port | .wireMismatch _ port .. => some port
+  | _ => none
+
+/-- Gives the parameter that a refusal of a design names, where it names one. -/
+def DesignRefusal.parameter? : DesignRefusal → Option String
+  | .missingParameter _ parameter | .parameterSyntax _ parameter _
+  | .parameterType _ parameter .. => some parameter
+  | _ => none
+
+/-- Gives the message of a refusal of a design. -/
+def DesignRefusal.render : DesignRefusal → String
+  | .designJson reason => s!"The file is no design: {reason}"
+  | .unknownPrimitive box primitive => s!"The primitive `{primitive}` of `{box}` is no primitive \
+      of the theory."
+  | .unknownPort box port => s!"`{box}` has no port `{port}`."
+  | .missingInput box port => s!"The input `{port}` of `{box}` takes no wire."
+  | .missingParameter box parameter => s!"The parameter `{parameter}` of `{box}` has no text."
+  | .cyclicDesign boxes => s!"The wires lead around a cycle among \
+      {", ".intercalate (boxes.map (s!"`{·}`"))}, so none of them has a term."
+  | .parameterSyntax box parameter message => s!"The text of `{parameter}` of `{box}` is no term \
+      of Lean: {message}"
+  | .parameterType box parameter expected message => s!"The text of `{parameter}` of `{box}` does \
+      not elaborate at `{expected}`: {message}"
+  | .wireMismatch box port actual expected => s!"The wire into `{port}` of `{box}` carries \
+      `{actual}`, and the port takes `{expected}`."
+  | .undeterminedType box term => s!"A type of `{box}` stays open, as neither its wires nor its \
+      parameters fix it: `{term}`"
+  | .kernelRefusal box message => s!"The kernel of Lean refuses the term of `{box}`: {message}"
+  | .untranslatable box message => s!"The term of `{box}` has no program: {message}"
+  | .designConstructor box field => s!"`{box}` has no term, as its field `{field}` is no function \
+      of nested parameters into a pair, which the parameter of a box gives."
 
 end Translator

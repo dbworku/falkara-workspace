@@ -10,18 +10,33 @@ public import Translator.Lean.Tree.Term
 /-!
 # Term
 
-The module defines the translation of the tree of a term of a theorem into a term of the core, by
-the rules of the translator where one holds at the constant of an application, and by what the
-environment tells of the constant otherwise: a pair as a pair, a record where the type of the pair
-names its fields, a component of a pair as the field of the record or the element of the tuple, a
-morphism applied to an argument as the application of the morphism, the first element of a stream
-that the test draws as the first element of the data, an erasure as the argument it keeps, and a
-primitive as its application to the explicit arguments of the constant; a field of a structure that
-the theory labels as the field, the constructor of a structure of the theory as the construction
-from its fields, and a function of the theory as its call on its explicit arguments. Every other
-tree refuses with the reason.
+The module defines the translation of the tree of a term of a theorem or a definition into a term
+of the core, by the rules of the translator where one holds at the constant of an application, and
+by what the environment tells of the constant otherwise: a pair as a pair, a record where the type
+of the pair names its fields, a component of a pair as the field of the record or the element of
+the tuple, a morphism applied to an argument as the application of the morphism, the first element
+of a stream that the test draws as the first element of the data, an erasure as the argument it
+keeps, and a primitive as its application to the explicit arguments of the constant; a field of a
+structure that the theory labels as the field, the constructor of a structure of the theory as the
+construction from its fields, the constructor of a bundled structure as the construction of the
+kind of system it builds from the fields whose values are no types, and a function of the theory as
+its call on its explicit arguments. An application of a local function is the application to one
+argument after another, a function of one parameter a function by the pattern of its binder, and a
+value bound to a name a binding. Every other tree refuses with the reason.
 
 ## Implementation Notes
+
+A function that takes its parameter apart at once binds the pattern of a pair in place of the
+parameter, so the name that Lean makes up for the parameter never reaches the core, and a function
+whose parameter is the one value of the unit type and unused binds no name. A pair taken apart
+anywhere else refuses, as no function opens there.
+
+The carrier of a bundled structure that a local binds is left for a target to infer from the
+fields, and every other carrier refuses, as its type is read with the type parameters of the
+declaration whose body it builds. A design is the exception, as its terms are closed: it gives the
+type of the core of every closed carrier and of every parameter of its functions, which a target
+cannot infer where a function is the field of a structure, so such a carrier and such a parameter
+take their types.
 
 The zip of two streams takes the pair constructor as its function alone, and a target zips into
 pairs, so the translation keeps the two streams alone. The map of a stream by a component of a pair
@@ -51,6 +66,10 @@ structure Elaborate.TermContext where
   streams : List String
   /-- The reason why the target does not implement a primitive, where it does not. -/
   unavailable : Translation.Primitive → Option String
+  /-- The types of the core that the closed types of Lean take where a target cannot infer them,
+  the parameters of the functions and the carriers of the structures of a design, and none
+  elsewhere. -/
+  types : List (Lean.Expr × Core.TypeTerm) := []
 
 /-- Gives the type that the first argument of an application names, where it names one. -/
 def TermTree.domainOf : List TermArgument → Option Lean.Name
@@ -71,6 +90,30 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
     match tree with
     | .bound name _ => pure (.bound name)
     | .literal _ source | .other source => throw (.noTestExpression source)
+    | .call function arguments _ => do
+      arguments.foldlM (fun applied argument ↦ return .apply applied (← translate argument))
+        (← translate function)
+    | .lambda name domain used body source =>
+      match body with
+      | .destructure (.bound pair _) fields first second inner _ =>
+        if pair != name.toString then throw (.unboundPattern body.source)
+        else if first.hasMacroScopes || second.hasMacroScopes then throw (.unnamedBinder source)
+        else do
+          let names := fields.bind fun names ↦ do
+            return (← names.lookup `fst, ← names.lookup `snd)
+          return .lambda ⟨.pair names (.name first.toString) (.name second.toString),
+            context.types.lookup domain⟩ (← translate inner)
+      | body =>
+        let isUnit := match domain with
+          | .const unit _ => Translation.formerOf? context.rules unit == some .unit
+          | _ => false
+        if isUnit && !used then return .lambda ⟨.unit, none⟩ (← translate body)
+        else if name.hasMacroScopes then throw (.unnamedBinder source)
+        else return .lambda ⟨.name name.toString, context.types.lookup domain⟩ (← translate body)
+    | .bind name value body source =>
+      if name.hasMacroScopes then throw (.unnamedBinder source)
+      else return .bind name.toString (← translate value) (← translate body)
+    | .destructure _ _ _ _ _ source => throw (.unboundPattern source)
     | .apply constant head arguments fields source =>
       -- A component of a pair is the field of its record where the type of the pair names it, and
       -- the element of its tuple otherwise.
@@ -130,9 +173,9 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
             let mapped ← match function with
               | .apply projection _ [_, _] _ _ =>
                 if Translation.isStructural context.rules .first projection then
-                  pure (.lambda "value" (component (.bound "value") `fst 0))
+                  pure (.lambda ⟨.name "value", none⟩ (component (.bound "value") `fst 0))
                 else if Translation.isStructural context.rules .second projection then
-                  pure (.lambda "value" (component (.bound "value") `snd 1))
+                  pure (.lambda ⟨.name "value", none⟩ (component (.bound "value") `snd 1))
                 else translate function
               | function => translate function
             return .primitive primitive [mapped, ← translate stream]
@@ -146,7 +189,22 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
           | none => throw (.noTestExpression source)
         | .constructor reference names parameters => do
           let values ← (arguments.drop parameters).mapM fun | .mk value _ => translate value
-          return .construct reference (names.zip values)
+          return .construct reference none (names.zip values)
+        | .bundle reference names parameters => do
+          let fields := names.zip ((arguments.drop parameters).map fun | .mk value _ => value)
+          -- The carrier of a structure that a local binds is the field of the local, and a closed
+          -- carrier of a design takes its type.
+          let carrier ← match (fields.filter (·.1.2)).map Prod.snd with
+            | [TermTree.apply _ (.projection _ carrierParameters) carrierArguments _ _] =>
+              match carrierArguments.drop carrierParameters with
+              | [.mk (.bound _ _) _] => pure none
+              | _ => throw (.unreadCarrier source)
+            | [carrier] => match context.types.lookup carrier.source with
+              | some type => pure (some type)
+              | none => throw (.unreadCarrier source)
+            | _ => throw (.unreadCarrier source)
+          return .construct reference carrier (← (fields.filter (!·.1.2)).mapM
+            fun ((name, _), value) ↦ return (name, ← translate value))
         | .function reference => return .global reference (← explicit.mapM translate)
         | .plain => throw (.noTestExpression source)
 

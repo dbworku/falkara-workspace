@@ -1,0 +1,57 @@
+{
+  "boxes": [
+    {
+      "id": "box-1",
+      "primitive": "MealyMachine.make",
+      "position": {
+        "x": 32,
+        "y": 32
+      },
+      "parameters": {
+        "structure": "fun (state input : Rat) => (state + input, state + input)"
+      }
+    },
+    {
+      "id": "box-2",
+      "primitive": "MealyMachine.make",
+      "position": {
+        "x": 32,
+        "y": 224
+      },
+      "parameters": {
+        "structure": "fun (state : Rat) (input : String) => (state, state)"
+      }
+    },
+    {
+      "id": "box-3",
+      "primitive": "MealyMachine.series",
+      "position": {
+        "x": 320,
+        "y": 128
+      },
+      "parameters": {}
+    }
+  ],
+  "wires": [
+    {
+      "from": {
+        "box": "box-1",
+        "port": "machine"
+      },
+      "to": {
+        "box": "box-3",
+        "port": "first"
+      }
+    },
+    {
+      "from": {
+        "box": "box-2",
+        "port": "machine"
+      },
+      "to": {
+        "box": "box-3",
+        "port": "second"
+      }
+    }
+  ]
+}

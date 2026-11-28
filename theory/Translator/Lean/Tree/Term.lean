@@ -11,18 +11,24 @@ public import Translator.Refusal
 /-!
 # Term
 
-The module defines the trees that the reading of a theorem gives its terms and the theorem itself:
-a term as a variable, a literal, an application of a constant with what the environment tells of the
-constant, or an expression of any other form, each with the expression of Lean that it reads, and a
-theorem as the data that a test draws for its variables, its hypotheses, the leading `have`s of its
-conclusion, and the two sides of its conclusion, as trees.
+The module defines the trees that the reading of a theorem or a definition gives its terms and the
+theorem itself: a term as a variable, a literal, an application of a constant with what the
+environment tells of the constant, an application of a local function, a function of one
+parameter, a value bound to a name, a pair taken apart, or an expression of any other form, each
+with the expression of Lean that it reads, and a theorem as the data that a test draws for its
+variables, its hypotheses, the leading `have`s of its conclusion, and the two sides of its
+conclusion, as trees.
 
 ## Implementation Notes
 
 An application carries every argument with whether its binder is explicit, as a primitive takes
 the explicit arguments alone, and the names of the fields of a pair where the type that the reading
 gives the pair is the object of a functor whose declaration names its fields, as the type of a term
-is known while the reading elaborates it and the form of a pair follows from it.
+is known while the reading elaborates it and the form of a pair follows from it. A pair taken apart
+carries the names of its fields for the same reason.
+
+A function and a binding keep the name of their binder as Lean gives it, a hygienic name included,
+so a later phase tells a name that the theory writes from one that Lean makes up.
 
 The data that a test draws are of the core already, as the reading draws them from the type of a
 variable, which it alone takes apart.
@@ -34,7 +40,8 @@ namespace Translator.Lean
 
 /-- What the environment tells of the constant of an application, where no rule of the translator
 holds there: a field of a structure that the theory labels, the constructor of a structure that the
-theory gives a counterpart, a function that the theory gives a counterpart, or nothing. -/
+theory gives a counterpart or of a bundled structure that it labels, a function that the theory
+gives a counterpart, or nothing. -/
 inductive Head where
   /-- A constant of which the environment tells nothing. -/
   | plain
@@ -44,13 +51,17 @@ inductive Head where
   /-- The constructor of a structure that the theory gives a counterpart, with the names that its
   fields take, after the parameters of the structure. -/
   | constructor (reference : Core.Reference) (fields : List String) (parameters : Nat)
+  /-- The constructor of a bundled structure that the theory labels, at the declaration of the
+  theory that the type its place expects names, with the names that its fields take and whether
+  the value of each is a type, after the parameters of the structure. -/
+  | bundle (reference : Core.Reference) (fields : List (String × Bool)) (parameters : Nat)
   /-- A function that the theory gives a counterpart. -/
   | function (reference : Core.Reference)
   deriving Repr, BEq
 
 mutual
 
-/-- The tree of a term of a theorem. -/
+/-- The tree of a term of a theorem or a definition. -/
 inductive TermTree where
   /-- A local by its name. -/
   | bound (name : String) (source : Lean.Expr)
@@ -61,6 +72,18 @@ inductive TermTree where
   maps where it does one. -/
   | apply (constant : Lean.Name) (head : Head) (arguments : List TermArgument)
       (fields : Option (List (Lean.Name × String))) (source : Lean.Expr)
+  /-- An application of a local function to its arguments. -/
+  | call (function : TermTree) (arguments : List TermTree) (source : Lean.Expr)
+  /-- A function of one parameter by the name of its binder, the type of the parameter, whether the
+  body uses the parameter, and the body. -/
+  | lambda (name : Lean.Name) (domain : Lean.Expr) (used : Bool) (body : TermTree)
+      (source : Lean.Expr)
+  /-- A value bound to a name in a body. -/
+  | bind (name : Lean.Name) (value body : TermTree) (source : Lean.Expr)
+  /-- A pair taken apart into its two components by the names that the body binds them to, with
+  the names of the fields of the pair where its type names them. -/
+  | destructure (pair : TermTree) (fields : Option (List (Lean.Name × String)))
+      (first second : Lean.Name) (body : TermTree) (source : Lean.Expr)
   /-- An expression of any other form. -/
   | other (source : Lean.Expr)
 
@@ -75,7 +98,9 @@ deriving instance Repr, BEq for TermTree, TermArgument
 
 /-- Gives the expression of Lean that a term tree reads. -/
 def TermTree.source : TermTree → Lean.Expr
-  | .bound _ source | .literal _ source | .apply _ _ _ _ source | .other source => source
+  | .bound _ source | .literal _ source | .apply _ _ _ _ source | .call _ _ source
+  | .lambda _ _ _ _ source | .bind _ _ _ source | .destructure _ _ _ _ _ source
+  | .other source => source
 
 /-- The tree of a theorem: the data that a test draws for its variables, its hypotheses, the leading
 `have`s of its conclusion, the two sides of its conclusion, and the way a test compares them. -/

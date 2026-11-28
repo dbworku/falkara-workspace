@@ -163,7 +163,9 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
       .call (.member (.identifier "it") "prop")
         [.literal (.string specification.name),
           .object (arbitraries.map fun (name, schema) ↦ .mk none name schema),
-          .arrow [] [.mk (.object (arbitraries.map Prod.fst)) none] .inline none body]
+          .arrow []
+            [.mk (.object (arbitraries.map fun (name, _) ↦ (name, .identifier name))) none]
+            .inline none body]
   return .expression (some (documentationOf specification.documentation)) test
 
 /-- The schema of the table of a function from three values, a tuple of the schema of its value at

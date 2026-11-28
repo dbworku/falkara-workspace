@@ -18,8 +18,9 @@ into the modules that a file imports.
 ## Implementation Notes
 
 The syntax holds the TypeScript that the translator writes rather than the whole of TypeScript, so
-every property and every tuple is read-only, an interface extends at most one interface, and a
-statement returns early only with nothing, as a test skips the values that break a hypothesis.
+every property and every tuple is read-only, an interface extends at most one interface, a
+statement returns early only with nothing, as a test skips the values that break a hypothesis, and
+a block returns a value only by its last statement, as a block binds constants before its value.
 
 A name of Effect is a symbol of its own rather than a name in the text, so the imports of a file
 follow from its syntax, and a symbol in a type names the module as a type alone, while a symbol in
@@ -31,9 +32,9 @@ parentheses exactly where the syntax does and no precedence decides them.
 A list of parameters takes the layout that its node gives, on one line or on a line for every
 parameter, as nothing else in the syntax tells the two apart.
 
-The types, expressions, and statements, which hold lists of themselves, derive `BEq` in place of
-`DecidableEq`, as Lean derives no decidable equality for an inductive type nested in a list, and
-the checks compare them by `==` alone.
+The patterns, types, expressions, and statements, which hold lists of themselves, derive `BEq` in
+place of `DecidableEq`, as Lean derives no decidable equality for an inductive type nested in a
+list, and the checks compare them by `==` alone.
 -/
 
 public section
@@ -61,8 +62,8 @@ inductive Symbol where
   | check (path member : String)
   /-- The module of the package of a path, which the file imports as the namespace `Module`. -/
   | module (path : String)
-  /-- A member of a module of the package, such as `make` of `Point`, which a file of tests imports
-  as a namespace from the module of its path. -/
+  /-- A member of a module of the package, such as `make` of `Point` or `Primitive` of `Palette`,
+  which the file imports as a namespace from the module of its path. -/
   | package (qualifier path member : String)
   /-- A declaration that a file of tests makes itself, such as `tableOf`, which it imports from no
   module. -/
@@ -73,6 +74,8 @@ inductive Symbol where
 inductive Literal where
   /-- A string, written between single quotes. -/
   | string (value : String)
+  /-- A string of lines, written between backticks with its line breaks as they stand. -/
+  | template (value : String)
   /-- A natural number. -/
   | number (value : Nat)
   /-- An integer of arbitrary size, written with the suffix `n`. -/
@@ -125,9 +128,11 @@ inductive TypeName where
 inductive Binding where
   /-- A name for the whole value. -/
   | identifier (name : String)
-  /-- A name for every property of the value of the same name, such as `{ first, second }`. -/
-  | object (names : List String)
-  deriving Repr, DecidableEq
+  /-- A pattern for every property of the value by its name, such as `{ first, second: next }`. -/
+  | object (properties : List (String × Binding))
+  /-- A pattern for every element of the value in order, such as `[first, second]`. -/
+  | array (elements : List Binding)
+  deriving Repr, BEq
 
 mutual
 
@@ -239,6 +244,8 @@ inductive Statement where
   | expression (documentation : Option Documentation) (expression : Expression)
   /-- A return with nothing where a condition holds, `if (condition) { return; }`. -/
   | returnIf (condition : Expression)
+  /-- A return of a value, `return value;`. -/
+  | «return» (value : Expression)
 
 end
 

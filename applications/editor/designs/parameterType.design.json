@@ -1,0 +1,16 @@
+{
+  "boxes": [
+    {
+      "id": "box-1",
+      "primitive": "MealyMachine.make",
+      "position": {
+        "x": 32,
+        "y": 32
+      },
+      "parameters": {
+        "structure": "fun (state : Rat) => (state, state)"
+      }
+    }
+  ],
+  "wires": []
+}

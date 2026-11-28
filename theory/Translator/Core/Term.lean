@@ -6,7 +6,7 @@ Authors: Filip Falcon
 module
 
 public import Falkara.Translation
-public import Translator.Core.Reference
+public import Translator.Core.Type
 
 /-!
 # Term
@@ -14,14 +14,18 @@ public import Translator.Core.Reference
 The module defines the terms of the core of the translator, which neither the theory nor a target
 dictates: a variable, the data that a test draws for a variable, a natural number, an element of a
 tuple, a field of a record or a structure, a pair, the application of a function, a function of one
-parameter, the construction of a structure of the theory from its fields, the call of a function of
-the theory, and the application of a primitive of a target.
+parameter by the pattern that takes its argument apart, a value bound to a name in a term, the
+construction of a structure of the theory from its fields, the call of a function of the theory,
+and the application of a primitive of a target.
 
 ## Implementation Notes
 
 A pair holds the names of its fields where it is the object of a functor whose declaration names
 them, as a pair that a functor gives and any other pair are one value in Lean but take two forms in
-a target.
+a target. A pattern of a pair holds them for the same reason.
+
+A parameter and the carrier of a structure hold a type only where a target cannot infer it, as a
+target infers both from the term in every other place.
 
 A variable that a test draws reads its value from the data of the test, while the data itself is a
 term of its own, as the first element of a stream that a test draws is the first element of the
@@ -34,6 +38,25 @@ inductive type nested in a list.
 public section
 
 namespace Translator.Core
+
+/-- A pattern that a function or a binding takes its argument apart by. -/
+inductive Pattern where
+  /-- The whole argument by a name. -/
+  | name (name : String)
+  /-- A pair by a pattern of each component, with the names of its two fields where it has them. -/
+  | pair (fields : Option (String × String)) (first second : Pattern)
+  /-- The one value of the type of one value, which the function binds to no name. -/
+  | unit
+  deriving Repr, BEq
+
+/-- The binder of a function: the pattern that takes its argument apart and the type of the
+argument, where a target cannot infer it. -/
+structure Binder where
+  /-- The pattern that takes the argument apart. -/
+  pattern : Pattern
+  /-- The type of the argument, where a target cannot infer it. -/
+  type : Option TypeTerm
+  deriving Repr, BEq
 
 /-- A term of the core. -/
 inductive Term where
@@ -51,10 +74,13 @@ inductive Term where
   | pair (fields : Option (String × String)) (first second : Term)
   /-- The application of a function to an argument. -/
   | apply (function argument : Term)
-  /-- A function of one parameter. -/
-  | lambda (parameter : String) (body : Term)
-  /-- A structure of the theory by the value of every field. -/
-  | construct (reference : Reference) (fields : List (String × Term))
+  /-- A function of one parameter by its binder. -/
+  | lambda (binder : Binder) (body : Term)
+  /-- A value bound to a name in a body. -/
+  | bind (name : String) (value body : Term)
+  /-- A structure of the theory by its carrier, where a target cannot infer it, and the value of
+  every other field. -/
+  | construct (reference : Reference) (carrier : Option TypeTerm) (fields : List (String × Term))
   /-- The call of a function of the theory. -/
   | global (reference : Reference) (arguments : List Term)
   /-- The application of a primitive of a target. -/

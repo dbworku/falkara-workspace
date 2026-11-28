@@ -14,7 +14,9 @@ once, sorted by name, as a value where one symbol names it as a value, and a syn
 imports nothing. The checks compare as well the imports of a file: the modules of Effect by name,
 and the modules of the package sorted by their paths, a module of the theory as a namespace, as a
 value where one symbol names it as a value, a module of checks by the names of its conditions, each
-once, and the module of the package as the namespace `Module`, as a type alone.
+once, the module of the package as the namespace `Module`, as a type alone, and every other module
+of the package whose member a symbol names as the namespace of the symbol, as a type alone where
+every symbol of it stands in a type.
 
 ## Implementation Notes
 
@@ -107,6 +109,16 @@ import type * as Walker from '#src/Fixture/Walker.theory';
     (.theory "Coordinate" "Fixture/Coordinate" "Coordinate", .value),
     (.check "Fixture/Filename" "isFilename", .value)]).map
   fun group ↦ String.join (group.map Import.print)))
+
+/--
+info: import type * as Palette from '#src/Palette';
+import * as Point from '#src/Point';
+-/
+#guard_msgs in
+#eval IO.print (String.join ((importsOf
+  [(.package "Palette" "Palette" "Primitive", .type), (.package "Point" "Point" "make", .value),
+    (.package "Point" "Point" "Point", .type)]).flatMap
+  fun group ↦ group.map Import.print))
 
 /-- info: [[], []] -/
 #guard_msgs in

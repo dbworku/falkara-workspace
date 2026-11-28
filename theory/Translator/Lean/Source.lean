@@ -21,7 +21,8 @@ documentation that the attribute gives a declaration, a field, or a function tha
 from a declaration, with the address of every item of a work that the declaration cites: the page
 of the item where the work has a page for every item, and the DOI of the work followed by the label
 of the item otherwise, such as `https://doi.org/10.1017/CBO9781316823187 Definition 1.4.5`, as the
-DOI leads to the work alone.
+DOI leads to the work alone. The module defines as well the text of the definition of a declaration
+as the file of its module writes it, from the ranges that Lean holds of the declaration.
 
 ## Implementation Notes
 
@@ -162,5 +163,15 @@ def derivedCommentOf (environment : Lean.Environment) (name : Lean.Name)
   let some comment := ExportTypeScript.derivedCommentOf? environment name role
     | throw (.noDerivedComment name role)
   documentationOf environment comment (Citation.citationOf? environment name).toList
+
+/-- Gives the text of the definition of a declaration as the file of its module writes it, from the
+start of the line that names the declaration to the end of the declaration, so that the
+documentation comment and the attributes above that line stay out, given the ranges that Lean holds
+of the declaration and the text of the file. -/
+def definitionOf (ranges : Lean.DeclarationRanges) (text : String) : String :=
+  let lines := ((text.splitOn "\n").drop (ranges.selectionRange.pos.line - 1)).take
+    (ranges.range.endPos.line + 1 - ranges.selectionRange.pos.line)
+  "\n".intercalate (lines.dropLast ++
+    lines.getLast?.toList.map fun line ↦ (line.take ranges.range.endPos.column).copy)
 
 end Translator.Lean.Source

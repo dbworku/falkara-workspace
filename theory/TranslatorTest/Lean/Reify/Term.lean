@@ -1,27 +1,82 @@
 module
 
-meta import Translator.Lean.Reify
-meta import Translator.Lean.Reify.Term
+public meta import Translator.Lean.Reify
+public meta import Translator.Lean.Reify.Term
 import Falkara.Translation.Rules
+import all Falkara.Simulation.Coalgebra
+import all Falkara.Simulation.Coalgebra.MealyMachine
+import all Falkara.Simulation.Coalgebra.StreamCoalgebra
 import all TranslatorTest.Fixture.Point
 
 /-!
 # Term
 
-The module defines the checks of the trees that the reading gives the terms of a theorem: a local by
-its name, a constant that a rule tells of without a lookup, a function of the theory, and the
-constructor of a structure of the theory with the names of its fields, and the explicit arguments of
-each.
+The module defines the checks of the trees that the reading gives the terms of a theorem and of a
+definition: a local by its name, a constant that a rule tells of without a lookup, a function of the
+theory, and the constructor of a structure of the theory with the names of its fields, and the
+explicit arguments of each, and the functions, the bindings, and the pairs taken apart of the
+definitions of the map of the outputs of a stream coalgebra and of two Mealy machines in series.
 
 ## Implementation Notes
 
 The checks compare the heads and the explicit arguments of the trees with their expected values
 rather than the trees themselves, as a tree carries the expressions of Lean it was read from, by
 `#guard_msgs` on `#eval`, as `#guard` emits no message on success, which the linter
-`linter.hashCommand` of Mathlib refuses.
+`linter.hashCommand` of Mathlib refuses. A tree of a definition is compared as text, a node on
+every line, and a hygienic name as Lean prints it, with its macro scopes erased, as the scopes
+change with the module that makes them.
 -/
 
+public section
+
 open Translator Translator.Lean
+
+/-- Gives the lines of the text of a tree, a node on every line, indented by its depth, with the
+explicit arguments of an application alone, as its other arguments are types and instances, and
+the body of a binding and of a pair taken apart at the depth of the node. -/
+meta def linesOf : Nat → Nat → TermTree → List String
+  | 0, _, _ => ["…"]
+  | fuel + 1, depth, tree =>
+    let indentation := "".pushn ' ' (2 * depth)
+    let nameOf := fun (name : Lean.Name) ↦
+      if name.hasMacroScopes then s!"{name.eraseMacroScopes}✝" else name.toString
+    match tree with
+    | .bound name _ =>
+      [indentation ++ match name.splitOn "._@" with
+        | [plain] => plain
+        | hygienic :: _ => s!"{hygienic}✝"
+        | [] => name]
+    | .literal value _ => [s!"{indentation}{value}"]
+    | .apply constant head arguments fields _ =>
+      let written := match head with
+        | .plain => ""
+        | .projection field _ => s!" [projection {field}]"
+        | .constructor reference _ _ => s!" [constructor {"".intercalate reference.words}]"
+        | .bundle reference fields _ =>
+          s!" [bundle {"".intercalate reference.words}: {", ".intercalate (fields.map
+            fun (field : String × Bool) ↦ if field.2 then s!"{field.1} type" else field.1)}]"
+        | .function reference => s!" [function {"".intercalate reference.words}]"
+      let named := match fields with
+        | some fields => s!" \{{", ".intercalate (fields.map Prod.snd)}}"
+        | none => ""
+      s!"{indentation}{constant}{written}{named}" :: arguments.flatMap fun
+        | .mk argument true => linesOf fuel (depth + 1) argument
+        | .mk _ false => []
+    | .call function arguments _ =>
+      s!"{indentation}call" :: (function :: arguments).flatMap (linesOf fuel (depth + 1))
+    | .lambda name _ used body _ =>
+      s!"{indentation}fun {nameOf name}{if used then "" else " (unused)"}" ::
+        linesOf fuel (depth + 1) body
+    | .bind name value body _ =>
+      s!"{indentation}have {nameOf name}" :: linesOf fuel (depth + 1) value ++
+        linesOf fuel depth body
+    | .destructure pair fields first second body _ =>
+      let named := match fields with
+        | some fields => s!" \{{", ".intercalate (fields.map Prod.snd)}}"
+        | none => ""
+      s!"{indentation}take apart into {nameOf first}, {nameOf second}{named}" ::
+        linesOf fuel (depth + 1) pair ++ linesOf fuel depth body
+    | .other _ => [s!"{indentation}other"]
 
 /--
 info: [("Option.some", "plain", ["Geometry.Point.mk"]),
@@ -41,6 +96,7 @@ info: [("Option.some", "plain", ["Geometry.Point.mk"]),
             | .projection field _ => s!"projection {field}"
             | .constructor reference fields _ =>
               s!"constructor of {"".intercalate reference.words} with {", ".intercalate fields}"
+            | .bundle reference _ _ => s!"bundle {"".intercalate reference.words}"
             | .function reference => s!"function {"".intercalate reference.words}"
           let explicit := arguments.filterMap fun
             | .mk (.apply name _ _ _ _) true => some name.toString
@@ -54,3 +110,97 @@ info: [("Option.some", "plain", ["Geometry.Point.mk"]),
         | .apply _ _ [_, .mk inner _] _ _ => summary inner
         | _ => []
       return summary right ++ inner ++ summary left
+
+/--
+info: fun Output
+  fun MappedOutput
+    fun coalgebra
+      fun f
+        CategoryTheory.Endofunctor.Coalgebra.mk [bundle StreamCoalgebra: State type, structure]
+          CategoryTheory.Endofunctor.Coalgebra.V [projection State]
+            coalgebra
+          TypeCat.ofHom
+            fun state
+              have step
+                DFunLike.coe
+                  CategoryTheory.ConcreteCategory.hom
+                    CategoryTheory.Endofunctor.Coalgebra.str [projection structure]
+                      coalgebra
+                  state
+              Prod.mk {output, next}
+                call
+                  f
+                  Prod.fst {output, next}
+                    step
+                Prod.snd {output, next}
+                  step
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  let information ← Lean.getConstInfo ``Falkara.Simulation.StreamCoalgebra.mapOutput
+  let some value := information.value? | return
+  let tree ← reifyTerm (← rulesOf) `Falkara.Simulation (fuelOf value) (some information.type) value
+  IO.print ("\n".intercalate (linesOf 256 0 tree))
+
+/--
+info: fun Input
+  fun Middle
+    fun Output
+      fun first
+        fun second
+          CategoryTheory.Endofunctor.Coalgebra.mk [bundle MealyMachine: State type, structure]
+            Prod
+              CategoryTheory.Endofunctor.Coalgebra.V [projection State]
+                first
+              CategoryTheory.Endofunctor.Coalgebra.V [projection State]
+                second
+            TypeCat.ofHom
+              fun x✝
+                take apart into firstState, secondState
+                  x✝
+                have firstStep
+                  DFunLike.coe
+                    CategoryTheory.ConcreteCategory.hom
+                      CategoryTheory.Endofunctor.Coalgebra.str [projection structure]
+                        first
+                    firstState
+                have secondStep
+                  DFunLike.coe
+                    CategoryTheory.ConcreteCategory.hom
+                      CategoryTheory.Endofunctor.Coalgebra.str [projection structure]
+                        second
+                    secondState
+                TypeCat.ofHom
+                  fun input
+                    Prod.mk {output, next}
+                      Prod.fst {output, next}
+                        DFunLike.coe
+                          CategoryTheory.ConcreteCategory.hom
+                            secondStep
+                          Prod.fst {output, next}
+                            DFunLike.coe
+                              CategoryTheory.ConcreteCategory.hom
+                                firstStep
+                              input
+                      Prod.mk
+                        Prod.snd {output, next}
+                          DFunLike.coe
+                            CategoryTheory.ConcreteCategory.hom
+                              firstStep
+                            input
+                        Prod.snd {output, next}
+                          DFunLike.coe
+                            CategoryTheory.ConcreteCategory.hom
+                              secondStep
+                            Prod.fst {output, next}
+                              DFunLike.coe
+                                CategoryTheory.ConcreteCategory.hom
+                                  firstStep
+                                input
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  let information ← Lean.getConstInfo ``Falkara.Simulation.MealyMachine.series
+  let some value := information.value? | return
+  let tree ← reifyTerm (← rulesOf) `Falkara.Simulation (fuelOf value) (some information.type) value
+  IO.print ("\n".intercalate (linesOf 256 0 tree))

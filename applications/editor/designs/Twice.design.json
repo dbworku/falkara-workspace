@@ -1,0 +1,100 @@
+{
+  "boxes": [
+    {
+      "id": "box-1",
+      "primitive": "MealyMachine.make",
+      "position": {
+        "x": 32,
+        "y": 32
+      },
+      "parameters": {
+        "structure": "fun (state input : Rat) => (state + input, state + input)"
+      }
+    },
+    {
+      "id": "box-2",
+      "primitive": "MealyMachine.make",
+      "position": {
+        "x": 32,
+        "y": 224
+      },
+      "parameters": {
+        "structure": "fun (state input : Rat) => (state + input, state + input)"
+      }
+    },
+    {
+      "id": "box-3",
+      "primitive": "MealyMachine.mapOutput",
+      "position": {
+        "x": 320,
+        "y": 224
+      },
+      "parameters": {
+        "f": "fun total => total * 2"
+      }
+    },
+    {
+      "id": "box-4",
+      "primitive": "MealyMachine.series",
+      "position": {
+        "x": 608,
+        "y": 128
+      },
+      "parameters": {}
+    },
+    {
+      "id": "box-5",
+      "primitive": "MealyMachine.behavior",
+      "position": {
+        "x": 896,
+        "y": 128
+      },
+      "parameters": {
+        "state": "(0, 0)",
+        "inputs": "Stream'.cons 1 (Stream'.const 2)"
+      }
+    }
+  ],
+  "wires": [
+    {
+      "from": {
+        "box": "box-2",
+        "port": "machine"
+      },
+      "to": {
+        "box": "box-3",
+        "port": "machine"
+      }
+    },
+    {
+      "from": {
+        "box": "box-1",
+        "port": "machine"
+      },
+      "to": {
+        "box": "box-4",
+        "port": "first"
+      }
+    },
+    {
+      "from": {
+        "box": "box-3",
+        "port": "machine"
+      },
+      "to": {
+        "box": "box-4",
+        "port": "second"
+      }
+    },
+    {
+      "from": {
+        "box": "box-4",
+        "port": "machine"
+      },
+      "to": {
+        "box": "box-5",
+        "port": "machine"
+      }
+    }
+  ]
+}

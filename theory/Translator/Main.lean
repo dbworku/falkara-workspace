@@ -6,20 +6,26 @@ Authors: Filip Falcon
 module
 
 public import Translator.Core.Specification
+public import Translator.Design.Read
 public import Translator.Lean.Elaborate.Type
 public import Translator.Lean.Reify.Declaration
+public import Translator.Target.Palette.Primitive
 public import Translator.Target.TypeScript.Syntax
 
+import Translator.Design.Diagnostics
 import Translator.Export
+import Translator.Lean.Design
 import Translator.Lean.Elaborate.Declaration
 import Translator.Lean.Elaborate.Theorem
 import Translator.Lean.Reify.Theorem
 import Translator.Lean.Reify.Vector
 import Translator.Path
 import Translator.Target.Effect.Contract
+import Translator.Target.Effect.Design
 import Translator.Target.Effect.Schema
 import Translator.Target.Effect.Test
 import Translator.Target.Effect.Vector
+import Translator.Target.Palette.Module
 import Translator.Target.TypeScript.Imports
 import Translator.Target.TypeScript.Print
 
@@ -57,7 +63,30 @@ checks the module of the package beside every file, such as `Colorimetry/Tristim
 module `Export`, and fails with a reason for every declaration that the module leaves out of its
 re-exports and every implementation whose comment differs from the theory.
 
+Given the word `palette`, the directory of the theory of a package, a module of the theory, such as
+`Falkara.Simulation.Coalgebra.MealyMachine`, and a file, the program writes instead the palette of
+the editor that the module takes into the file, such as `applications/editor/src/Palette.theory.ts`:
+it lowers the core of the module into the primitives of the module `Palette` of the target and
+prints them with the definition of every declaration as the file of the module writes it, at the
+ranges that Lean holds of the declaration.
+
+Given the word `design`, the directory of the theory of a package, a design file of the editor,
+such as `applications/editor/designs/Twice.design.json`, and a directory, the program checks the
+design instead: it reads the design, elaborates the term of every box with the primitives of the
+palettes of the modules of the theory, has the kernel of Lean check every term, and writes the
+diagnostics of the design into the directory, such as `Twice.design.diagnostics.json`, and, where
+Lean accepts the design, its program, such as `Twice.design.ts`, which imports the package by its
+name, such as `@falkara/simulation`, and the test of the program, such as `Twice.design.test.ts`,
+where a box of the design is a stream. A refusal of the design is a value of its diagnostics, so the
+program exits with `0` once it has written them, and fails only for other arguments or a file that
+it cannot read or write.
+
 ## Implementation Notes
+
+The mode `design` alone elaborates the texts of Lean that a design holds, so it alone imports the
+modules of the theory with their environment extensions and runs their initializers, by
+`Translator.Lean.Design`, the one module of the translator that imports the elaborator of Lean, and
+the program takes the interpreter of Lean for it.
 
 The program writes a file for every module of the theory rather than for every module of the
 package, so that the package keeps a module of its own beside every module of the theory, as Effect
@@ -196,6 +225,91 @@ that the theory gives a counterpart in TypeScript, named without the namespace o
 def fileOf (theory packageNamespace module : Lean.Name) : Lean.MetaM String := do
   return printedFileOf theory (← coreModuleOf packageNamespace module)
 
+/-- Gives the file of TypeScript that holds the palette of the editor that a module of the theory of
+a package takes, given the namespaces of the theory and of the package and the text of the file of
+the module, whose lines give the definition of every declaration at the ranges that Lean holds of
+it, or fails with the reason of the first declaration without a primitive. -/
+def paletteOf (theory packageNamespace module : Lean.Name) (text : String) :
+    Lean.MetaM String := do
+  return (Palette.moduleOf module (← primitivesOf theory packageNamespace module text)).print
+where
+  /-- Gives the primitives of the palette that a module of the theory takes, or fails with the
+  reason of the first declaration without a primitive. -/
+  primitivesOf (theory packageNamespace module : Lean.Name) (text : String) :
+      Lean.MetaM (List Palette.Primitive) := do
+    let core ← coreModuleOf packageNamespace module
+    let definitions ← (Lean.Source.moduleOf (← Lean.getEnv) module).declarations.filterMapM
+      fun name ↦ return (← Lean.findDeclarationRanges? name).map fun ranges ↦
+        (name, Lean.Source.definitionOf ranges text)
+    match Palette.primitivesOf theory packageNamespace definitions core with
+    | .ok primitives => return primitives
+    | .error refusal => Lean.throwError refusal.render
+
+/-- Gives the primitive of the palette of every name that a box of a design names, given the
+namespace of the theory and the text of every module of the theory, or the reason why the module
+of its declaration has no palette: the primitives of the module that declares the declaration of
+the name after the namespace of the theory, or the bundled structure that its prefix names for the
+constructor of the structure, such as `MealyMachine` for `MealyMachine.make`, and no primitive for
+a name of no declaration. -/
+def designPrimitivesOf (theory : Lean.Name) (sources : List (Lean.Name × String))
+    (design : Design) : Lean.MetaM (List (String × Except String Palette.Primitive)) := do
+  let environment ← Lean.getEnv
+  let moduleOf? := fun (name : String) ↦ do
+    let declaration ← [theory ++ name.toName, (theory ++ name.toName).getPrefix].find?
+      environment.contains
+    let index ← environment.getModuleIdxFor? declaration
+    environment.header.moduleNames[index.toNat]?
+  let names := (design.boxes.map (·.primitive)).eraseDups
+  let palettes : List (Lean.Name × Except String (List Palette.Primitive)) ←
+    (names.filterMap moduleOf?).eraseDups.mapM fun module ↦ do
+      let some text := sources.lookup module
+        | return (module, .error s!"`{module}` has no source.")
+      tryCatch (return (module, .ok (← paletteOf.primitivesOf theory theory module text)))
+        fun error ↦ return (module, .error (← error.toMessageData.toString))
+  return names.filterMap fun name ↦ do
+    match ← palettes.lookup (← moduleOf? name) with
+    | .ok primitives => return (name, Except.ok (← primitives.find? (·.name == name)))
+    | .error reason => return (name, Except.error reason)
+
+/-- Gives the JSON text of the diagnostics of a design of a name whose file holds a text, and its
+program and the test of the program where Lean accepts the design, given the namespace of the
+theory, the name of its package, and the text of every module of the theory. -/
+def designOf (theory : Lean.Name) (package : String) (sources : List (Lean.Name × String))
+    (name text : String) : Lean.MetaM (String × Option (String × Option String)) := do
+  match Design.read name text with
+  | .error refusal =>
+    return ({ design := name, refusals := [refusal], types := [], terms := [] :
+      Design.Diagnostics }.render, none)
+  | .ok design =>
+    let outcome ← Lean.Design.elaborate (← contextOf theory) theory
+      (Target.unavailableOf Effect.rule) (← designPrimitivesOf theory sources design) design
+    -- The expression of Effect of every binding, or the refusal of its box.
+    let lowered ← outcome.design.bindings.mapM fun binding ↦ do
+      match Effect.bindingExpressionOf theory binding with
+      | .ok expression => return Except.ok (binding.box, expression.print)
+      | .error refusal =>
+        return .error (DesignRefusal.untranslatable binding.box (← refusal.render.toString))
+    let effects := lowered.filterMap (·.toOption)
+    let refusals := outcome.refusals ++ lowered.filterMap fun
+      | .error refusal => some refusal
+      | .ok _ => none
+    let diagnostics : Design.Diagnostics := {
+      design := name
+      refusals
+      types := outcome.types
+      terms := outcome.terms.filterMap fun (box, lean) ↦ (effects.lookup box).map (box, lean, ·) }
+    let header := s!"Written by the translator from the design `{name}`, so every change by hand \
+      is lost when the translator runs."
+    if !refusals.isEmpty then return (diagnostics.render, none)
+    match Effect.designModuleOf theory package header outcome.design with
+    | .ok program =>
+      return (diagnostics.render, some (program.print,
+        if outcome.design.checks.isEmpty then none
+        else some (Effect.designTestModuleOf header outcome.design).print))
+    | .error refusal =>
+      return ({ diagnostics with refusals := [.untranslatable name (← refusal.render.toString)] }
+        |>.render, none)
+
 /-- Gives the test of TypeScript that a theorem of the theory takes, where the theory gives it a
 counterpart in TypeScript, given the namespaces of the theory and of the package, or fails with the
 reason where the theorem has none. -/
@@ -243,20 +357,71 @@ def vectorFileOf : Lean.MetaM String := do
         when the translator runs." tests)
   | .error refusal => Lean.throwError refusal.render
 
+/-- Gives every module of the theory of a package, the files of Lean under the directory of the
+theory, such as `Falkara/Presentation`. -/
+def modulesOf (directoryOfTheory : String) : IO (List Lean.Name) := do
+  return (← (System.FilePath.mk "Falkara" / directoryOfTheory).walkDir).toList.filterMap fun path ↦
+    if path.extension == some "lean" then
+      some ((path.withExtension "").components.foldl Lean.Name.mkStr .anonymous)
+    else none
+
 end Translator
 
 /-- Writes a file of TypeScript for every module of the theory of a package into the directory of
-the source of the package, and checks the module of the package beside every file. -/
+the source of the package, and checks the module of the package beside every file, writes the
+palette of the editor that a module of the theory takes into a file, or checks a design of the
+editor and writes its diagnostics and its program into a directory. -/
 def main (arguments : List String) : IO Unit := do
+  if let ["design", directoryOfTheory, file, directory] := arguments then
+    let fileName := (System.FilePath.mk file).fileName.getD ""
+    unless fileName.endsWith ".design.json" && fileName.length > ".design.json".length do
+      throw (IO.userError (← (Translator.Refusal.render .arguments).toString))
+    let name := String.ofList (fileName.toList.take (fileName.length - ".design.json".length))
+    Lean.initSearchPath (← Lean.findSysroot)
+    -- The parser of the texts of the parameters takes the notations of the imported modules from
+    -- their initializers, which the program runs as it imports them.
+    Translator.Lean.Design.enableInitializers
+    let theory := Lean.Name.mkStr `Falkara directoryOfTheory
+    let modules ← Translator.modulesOf directoryOfTheory
+    -- The primitives take the labels of their structures from every module of the theory, and the
+    -- rules of the translator lie in a module of their own, which the theory never imports.
+    let environment ← Lean.importModules
+      ((modules ++ [`Falkara.Translation.Rules]).map ({ module := · })).toArray {}
+      (loadExts := true)
+    let sources ← modules.mapM fun module ↦ do
+      return (module, ← IO.FS.readFile (Lean.modToFilePath "." module "lean"))
+    let text ← IO.FS.readFile file
+    -- The package of the theory, which the program imports by its name, such as
+    -- `@falkara/simulation`.
+    let package := s!"@falkara/{"-".intercalate
+      (Translator.Palette.wordsOf directoryOfTheory |>.map String.toLower)}"
+    let (diagnostics, program) ← Translator.runIn environment
+      (Translator.designOf theory package sources name text)
+    IO.FS.createDirAll directory
+    IO.FS.writeFile (System.FilePath.mk directory / s!"{name}.design.diagnostics.json") diagnostics
+    if let some (program, test) := program then
+      IO.FS.writeFile (System.FilePath.mk directory / s!"{name}.design.ts") program
+      if let some test := test then
+        IO.FS.writeFile (System.FilePath.mk directory / s!"{name}.design.test.ts") test
+    return
+  if let ["palette", directoryOfTheory, moduleName, file] := arguments then
+    Lean.initSearchPath (← Lean.findSysroot)
+    let theory := Lean.Name.mkStr `Falkara directoryOfTheory
+    let module := moduleName.toName
+    -- The module takes the labels of its structures from every module of the theory, and the rules
+    -- of the translator lie in a module of their own, which the theory never imports.
+    let environment ← Lean.importModules
+      (((← Translator.modulesOf directoryOfTheory) ++ [`Falkara.Translation.Rules]).map
+        ({ module := · })).toArray {}
+    let text ← IO.FS.readFile (Lean.modToFilePath "." module "lean")
+    IO.FS.writeFile file
+      (← Translator.runIn environment (Translator.paletteOf theory theory module text))
+    return
   let [directoryOfTheory, directory] := arguments
     | throw (IO.userError (← (Translator.Refusal.render .arguments).toString))
   Lean.initSearchPath (← Lean.findSysroot)
   let theory := Lean.Name.mkStr `Falkara directoryOfTheory
-  let modules := (← (System.FilePath.mk "Falkara" / directoryOfTheory).walkDir).toList.filterMap
-    fun path ↦
-      if path.extension == some "lean" then
-        some ((path.withExtension "").components.foldl Lean.Name.mkStr .anonymous)
-      else none
+  let modules ← Translator.modulesOf directoryOfTheory
   -- The rules of the translator and their vectors lie in modules of their own, which the theory
   -- never imports.
   let environment ← Lean.importModules

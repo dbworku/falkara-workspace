@@ -23,7 +23,9 @@ Lean proves the mathematics in its own model, such as the identity monad and inf
 2. Functions written by hand must have the types that the theory gives them, or the package does not compile.
 3. Theorems become property tests of the functions written by hand, which compare streams on finite prefixes.
 
-The translator writes the form of the mathematics, its names, types, and comments, and never its meaning, so a change to the meaning of the mathematics starts in the theory.
+The translator writes the form of the mathematics of a package, its names, types, and comments, and never its meaning, so a change to the meaning of the mathematics starts in the theory.
+
+A design of the editor goes one step further. The kernel of Lean checks the term of every box, and the translator writes the program of the design from the checked terms, with a test that compares the first elements of every stream of the program with those that the kernel computes. The program calls the functions of the package written by hand, so the test checks the chain from the design to the program, and the property tests of the third way still bind those functions to the theory.
 
 ## License
 

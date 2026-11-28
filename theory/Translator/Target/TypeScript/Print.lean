@@ -45,9 +45,13 @@ def Symbol.print : Symbol → String
   | .package qualifier _ member => s!"{qualifier}.{member}"
   | .declared member => member
 
-/-- Gives the text of a literal. -/
+/-- Gives the text of a literal, a string with every backslash, quote, and line break escaped, and a
+string of lines with every backslash, backtick, and opening of a substitution escaped. -/
 def Literal.print : Literal → String
-  | .string value => s!"'{value}'"
+  | .string value =>
+    s!"'{((value.replace "\\" "\\\\").replace "'" "\\'").replace "\n" "\\n"}'"
+  | .template value =>
+    s!"`{((value.replace "\\" "\\\\").replace "`" "\\`").replace "${" "\\${"}`"
   | .number value => toString value
   | .bigInt value => s!"{value}n"
 
@@ -64,10 +68,28 @@ def TypeName.print : TypeName → String
   | .qualified qualifier name => s!"{qualifier}.{name}"
   | .symbol imported => imported.print
 
+mutual
+
 /-- Gives the text of a pattern that a parameter binds. -/
 def Binding.print : Binding → String
   | .identifier name => name
-  | .object names => s!"\{ {", ".intercalate names} }"
+  | .object properties => s!"\{ {", ".intercalate (Binding.printProperties properties)} }"
+  | .array elements => s!"[{", ".intercalate (Binding.printElements elements)}]"
+
+/-- Gives the texts of the properties of a pattern of an object, a property that binds its own name
+by the name alone. -/
+def Binding.printProperties : List (String × Binding) → List String
+  | [] => []
+  | (name, .identifier bound) :: rest =>
+    (if bound == name then name else s!"{name}: {bound}") :: Binding.printProperties rest
+  | (name, binding) :: rest => s!"{name}: {binding.print}" :: Binding.printProperties rest
+
+/-- Gives the texts of the elements of a pattern of an array, in order. -/
+def Binding.printElements : List Binding → List String
+  | [] => []
+  | element :: rest => element.print :: Binding.printElements rest
+
+end
 
 mutual
 
@@ -190,6 +212,7 @@ def Statement.print : Statement → String
   | .expression documentation inner =>
     s!"{(documentation.map (·.print)).getD ""}{inner.print};\n"
   | .returnIf condition => s!"if ({condition.print}) \{\nreturn;\n}\n"
+  | .«return» value => s!"return {value.print};\n"
 
 /-- Gives the text of the statements of a block or a module, with a blank line before every
 documented statement after the first. -/

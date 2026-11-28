@@ -10,7 +10,11 @@ translator writes: a module of declarations with its header and its groups of im
 tests whose blocks set every documented test apart by a blank line, the factory of the axioms of a
 class of functors with its parameters on lines and its documented properties on lines, interfaces
 with variances, constraints, default types, an extended interface, call signatures, and the object
-of a type lambda, and constants of literals, unions, tuples, keywords, and elements.
+of a type lambda, constants of literals, unions, tuples, keywords, and elements, and an arrow
+function whose parameter takes an object apart, a property by its name alone and a property
+renamed to a pattern of an array, and whose block binds a constant and returns an object. A string
+escapes its backslashes, its quotes, and its line breaks, and a string of lines keeps its line
+breaks and escapes its backslashes, its backticks, and the openings of substitutions.
 
 ## Implementation Notes
 
@@ -142,7 +146,8 @@ expect(actual).toEqual(expected);
               (.call (.member (.identifier "it") "prop")
                 [.literal (.string "pointAt_first"),
                   .object [.mk none "coordinate" (.member (.identifier "Coordinate") "Coordinate")],
-                  .arrow [] [.mk (.object ["coordinate"]) none] .inline none (.block [
+                  .arrow [] [.mk (.object [("coordinate", .identifier "coordinate")]) none] .inline
+                    none (.block [
                     .constant none false "actual" none
                       (.call (.member (.identifier "Point") "pointAt") [.identifier "coordinate"]),
                     .constant none false "expected" none
@@ -158,7 +163,11 @@ expect(actual).toEqual(expected);
                   .object [
                     .mk none "first" (.member (.identifier "Coordinate") "Coordinate"),
                     .mk none "second" (.member (.identifier "Coordinate") "Coordinate")],
-                  .arrow [] [.mk (.object ["first", "second"]) none] .inline none (.block [
+                  .arrow []
+                    [.mk
+                      (.object [("first", .identifier "first"), ("second", .identifier "second")])
+                      none]
+                    .inline none (.block [
                     .returnIf (.not (.call (.symbol (.effect "Equal" "equals"))
                       [.identifier "first", .identifier "second"])),
                     .constant none false "actual" none
@@ -339,3 +348,28 @@ Schema.Literals([0, 1, 2])
   Expression.print
     (.call (.symbol (.effect "Schema" "Literals"))
       [.array [.literal (.number 0), .literal (.number 1), .literal (.number 2)]]))
+
+/--
+info: ({ output, next: [first, second] }) => {
+const sum = first;
+return { output: output, next: sum };
+}
+-/
+#guard_msgs in
+#eval IO.print (Expression.print
+  (.arrow []
+    [.mk (.object [("output", .identifier "output"),
+      ("next", .array [.identifier "first", .identifier "second"])]) none]
+    .inline none
+    (.block [.constant none false "sum" none (.identifier "first"),
+      .«return» (.object [.mk none "output" (.identifier "output"),
+        .mk none "next" (.identifier "sum")])])))
+
+/--
+info: ['Lean\'s path \\ root\nnext', `Stream' \`x\` \${y} \\
+next`]
+-/
+#guard_msgs in
+#eval IO.print (Expression.print
+  (.array [.literal (.string "Lean's path \\ root\nnext"),
+    .literal (.template "Stream' `x` ${y} \\\nnext")]))

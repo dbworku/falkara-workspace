@@ -1,0 +1,16 @@
+{
+  "boxes": [
+    {
+      "id": "box-1",
+      "primitive": "MealyMachine.mapOutput",
+      "position": {
+        "x": 32,
+        "y": 32
+      },
+      "parameters": {
+        "f": "fun total => total * 2"
+      }
+    }
+  ],
+  "wires": []
+}

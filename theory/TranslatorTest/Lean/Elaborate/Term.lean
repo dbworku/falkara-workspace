@@ -2,6 +2,11 @@ module
 
 public meta import Falkara.Translation
 public meta import Translator.Lean.Elaborate.Term
+public meta import Translator.Lean.Reify
+public meta import Translator.Lean.Reify.Term
+import Falkara.Translation.Rules
+import all Falkara.Simulation.Coalgebra
+import all Falkara.Simulation.Coalgebra.StreamCoalgebra
 
 /-!
 # Term
@@ -12,7 +17,9 @@ that the test draws as the first element of its data, the map of a stream by a c
 as a function of `value`, and a function of the theory on its explicit arguments, while a zip by a
 function other than the pair constructor, the first element of a stream that the test does not
 draw, a primitive that the target does not implement, and a constant of which nothing tells refuse
-with the reason.
+with the reason. The body of the map of the outputs of a stream coalgebra translates into the
+construction of a stream coalgebra by the function of its state that binds the step of the
+coalgebra and gives the record of the mapped output and the next state.
 
 ## Implementation Notes
 
@@ -60,7 +67,9 @@ info: Except.ok [Translator.Core.Term.pair
  Translator.Core.Term.element (Translator.Core.Term.sample "keys") 0,
  Translator.Core.Term.primitive
    (Falkara.Translation.Primitive.streamMap)
-   [Translator.Core.Term.lambda "value" (Translator.Core.Term.element (Translator.Core.Term.bound "value") 0),
+   [Translator.Core.Term.lambda
+      { pattern := Translator.Core.Pattern.name "value", type := none }
+      (Translator.Core.Term.element (Translator.Core.Term.bound "value") 0),
     Translator.Core.Term.bound "keys"],
  Translator.Core.Term.global
    { declaration := `play, module := `Organ, words := ["play"], takesModuleName := false }
@@ -113,3 +122,27 @@ error: `unknown` has no expression in a test of TypeScript.
     match tree.toTerm termContext 16 with
     | .ok _ => pure ()
     | .error refusal => Lean.logError refusal.render
+
+/-- info: true -/
+#guard_msgs in
+#eval show Lean.MetaM Bool from do
+  let information ← Lean.getConstInfo ``Falkara.Simulation.StreamCoalgebra.mapOutput
+  let some value := information.value? | return false
+  Lean.Meta.lambdaTelescope value fun parameters body ↦ do
+    let rules ← rulesOf
+    let tree ← reifyTerm rules `Falkara.Simulation (fuelOf body)
+      (some (← Lean.Meta.instantiateForall information.type parameters)) body
+    let streamCoalgebra : Core.Reference := {
+      declaration := `Falkara.Simulation.StreamCoalgebra
+      module := `Falkara.Simulation.Coalgebra.StreamCoalgebra
+      words := ["StreamCoalgebra"]
+      takesModuleName := true }
+    match tree.toTerm { rules, streams := [], unavailable := fun _ ↦ none } (fuelOf body) with
+    | .ok term =>
+      return term == .construct streamCoalgebra none [("structure",
+        .lambda ⟨.name "state", none⟩
+          (.bind "step" (.apply (.field (.bound "coalgebra") "structure") (.bound "state"))
+            (.pair (some ("output", "next"))
+              (.apply (.bound "f") (.field (.bound "step") "output"))
+              (.field (.bound "step") "next"))))]
+    | .error refusal => Lean.throwError refusal.render

@@ -13,7 +13,9 @@ The module defines the checks of what the records of the theory give a module: t
 and the theorems of a module that the attribute `counterpart` gives a counterpart, each in the
 order of their lines, the documentation of a declaration, of a field, and of a function that a
 target derives from a declaration, a comment whose lines join into one paragraph with the DOI of
-the work that the declaration cites, and a reason where the theory gives no counterpart.
+the work that the declaration cites, and a reason where the theory gives no counterpart. The
+checks compare as well the definition of a declaration, from the line that names it to the end of
+its range, without its documentation comment, its attributes, and what follows on its last line.
 
 ## Implementation Notes
 
@@ -87,3 +89,15 @@ error: `unmarkedDeclaration` has no documentation comment in TypeScript, as the 
   match Translator.Lean.Source.commentOf (← Lean.getEnv) ``unmarkedDeclaration with
   | .ok documentation => pure documentation
   | .error refusal => Lean.throwError refusal.render
+
+/--
+info: def shift (x : Nat) : Nat :=
+  x + 1
+-/
+#guard_msgs in
+#eval IO.print (Translator.Lean.Source.definitionOf
+  {
+    range := { pos := ⟨1, 0⟩, charUtf16 := 0, endPos := ⟨4, 7⟩, endCharUtf16 := 7 }
+    selectionRange := { pos := ⟨3, 4⟩, charUtf16 := 4, endPos := ⟨3, 9⟩, endCharUtf16 := 9 } }
+  "/-- The shift of a number. -/\n@[simp]\ndef shift (x : Nat) : Nat :=\n  x + 1 -- after\n\n\
+    def next : Nat := 0\n")
