@@ -15,10 +15,14 @@ import {
   type ZoomDirection,
   aimedOf,
   boundsOf,
+  activeOf,
+  groupKey,
   groupsOf,
+  isOpen,
+  itemsOf,
   placementOf,
 } from '#src/EditorDefinition';
-import { canvas, searchField, view } from '#src/EditorView';
+import { canvas, paletteItem, searchField, view } from '#src/EditorView';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
 import { KeptJson, keep } from '#src/Session';
@@ -93,7 +97,20 @@ const pannedView = (
   };
 };
 
-/** What placing a box of a primitive at a place of the canvas changes, after a count of boxes placed before it: the design gains the box, numbered after every box placed before it so that no id is given twice, at the place, with every parameter of the primitive empty; and the box is selected, so that the inspector shows it at once. */
+/** How many designs the history keeps before the one on the canvas, the oldest given up first, so that a long session keeps its model small. */
+const historyDepth = 100;
+
+/** What recording a change of the design changes, of a kind or of none: the design as it stands joins the designs undo goes back to, and redo has nothing to go forward to; but a change of the same kind as the one just before it joins that one, so that a parameter written letter by letter, or a box moved key by key, is undone in one step. */
+const recorded = (model: EditorModel, kind: string | null) =>
+  ({
+    history:
+      kind !== null && kind === model.edit
+        ? model.history
+        : { past: [...model.history.past, model.design].slice(-historyDepth), future: [] },
+    edit: kind,
+  }) satisfies UiStruct.EvolveFields<EditorModel>;
+
+/** What placing a box of a primitive at a place of the canvas changes, after a count of boxes placed before it: the design gains the box, numbered after every box placed before it so that no id is given twice, at the place, with every parameter of the primitive empty; the box is selected, so that the inspector shows it at once and the arrow keys move it; and the canvas highlights it as it appears, so that the eye finds it. */
 const withBox = (placed: number, primitive: Palette.Primitive, place: Design.Position) =>
   ({
     design: Design.add({
@@ -104,13 +121,52 @@ const withBox = (placed: number, primitive: Palette.Primitive, place: Design.Pos
     }),
     placed: placed + 1,
     selected: { _tag: 'Box', id: `box-${placed + 1}` },
+    inserted: `box-${placed + 1}`,
   }) satisfies UiStruct.EvolveFields<EditorModel>;
 
-/** What drawing a wire into a design changes, when the types of the design with the wire unify: the design gains the wire, which is selected, so that the inspector shows it at once, and no refusal stands. Otherwise the design stays as it is and keeps the refusal of the wire, which the canvas announces and the inspector shows. */
-const withWire = (design: Design.Design, wire: Design.Wire) =>
-  Result.match(Typing.solve(Design.connect(wire)(design), Palette.primitives), {
+/** Where a box of a primitive chosen in the palette is placed: in the middle of the view where the browser has given the size of the canvas panel, else a little down and to the right of the last from the top left corner of the view; on the grid, and moved down and to the right by two steps until no box of the design lies exactly there, so that it never hides one. */
+const insertionOf = (model: EditorModel, primitive: Palette.Primitive): Design.Position => {
+  const start = Geometry.snap(
+    model.panelSize === null
+      ? {
+          x:
+            -model.view.x / model.view.zoom +
+            Geometry.firstBoxOffset +
+            Geometry.nextBoxOffset * (model.placed % Geometry.nextBoxCount),
+          y:
+            -model.view.y / model.view.zoom +
+            Geometry.firstBoxOffset +
+            Geometry.nextBoxOffset * (model.placed % Geometry.nextBoxCount),
+        }
+      : {
+          x: (model.panelSize.width / 2 - model.view.x) / model.view.zoom - Geometry.boxWidth / 2,
+          y:
+            (model.panelSize.height / 2 - model.view.y) / model.view.zoom -
+            (Geometry.headerHeight +
+              Geometry.portHeight * Math.max(primitive.inputs.length, primitive.outputs.length)) /
+              2,
+        },
+  );
+  // The first place down the diagonal from the start where no box lies exactly; there is one among as many places as there are boxes and one more.
+  return Option.getOrElse(
+    Array.findFirst(
+      Array.makeBy(model.design.boxes.length + 1, (step) => ({
+        x: start.x + Geometry.nextBoxOffset * step,
+        y: start.y + Geometry.nextBoxOffset * step,
+      })),
+      (place) =>
+        !model.design.boxes.some((box) => box.position.x === place.x && box.position.y === place.y),
+    ),
+    () => start,
+  );
+};
+
+/** What drawing a wire into the design of the editor changes, when the types of the design with the wire unify: the design gains the wire, in one step of the history, and the wire is selected, so that the inspector shows it at once, and no refusal stands. Otherwise the design stays as it is and keeps the refusal of the wire, which the canvas announces and the inspector shows. */
+const withWire = (model: EditorModel, wire: Design.Wire) =>
+  Result.match(Typing.solve(Design.connect(wire)(model.design), Palette.primitives), {
     onSuccess: () =>
       ({
+        ...recorded(model, null),
         design: Design.connect(wire),
         selected: { _tag: 'Wire', to: wire.to },
         refused: null,
@@ -246,6 +302,14 @@ export const EditorNoDeps = EditorDef.make({
     search: '',
     collapsed: [],
     pinned: [],
+    active: null,
+    paletteWidth: Geometry.paletteWidths.initial,
+    rail: false,
+    resizing: null,
+    panelSize: null,
+    inserted: null,
+    history: { past: [], future: [] },
+    edit: null,
     view: { x: 0, y: 0, zoom: 1 },
     panning: null,
     copied: null,
@@ -254,29 +318,17 @@ export const EditorNoDeps = EditorDef.make({
     check: null,
   }),
   update: {
-    // A box of the primitive, set a little down and to the right of the last from the top left corner of the view, the point of the canvas that lies there, on the grid nearest it, so that it is in view however the canvas is panned and zoomed. A name the palette does not offer places nothing. The click a pointer sends as it ends a drag places nothing of its own: the drag placed its box, or gave it up.
+    // A box of the primitive where `insertionOf` places it, in view however the canvas is panned and zoomed, in one step of the history. A name the palette does not offer places nothing. The click a pointer sends as it ends a drag places nothing of its own: the drag placed its box, or gave it up.
     ClickedPrimitive: ($, { primitive, pointer }) =>
       pointer && $.model.dragged
         ? $.evolve({ dragged: false })
         : Option.match(Palette.find(primitive), {
             onNone: () => $.model,
             onSome: (found) =>
-              $.evolve(
-                withBox(
-                  $.model.placed,
-                  found,
-                  Geometry.snap({
-                    x:
-                      -$.model.view.x / $.model.view.zoom +
-                      Geometry.firstBoxOffset +
-                      Geometry.nextBoxOffset * ($.model.placed % Geometry.nextBoxCount),
-                    y:
-                      -$.model.view.y / $.model.view.zoom +
-                      Geometry.firstBoxOffset +
-                      Geometry.nextBoxOffset * ($.model.placed % Geometry.nextBoxCount),
-                  }),
-                ),
-              ),
+              $.evolve({
+                ...withBox($.model.placed, found, insertionOf($.model, found)),
+                ...recorded($.model, null),
+              }),
           }),
     // The press may become a drag that places a box.
     PressedPrimitive: ($, { primitive, x, y }) =>
@@ -321,7 +373,11 @@ export const EditorNoDeps = EditorDef.make({
             {
               onNone: () => $.evolve({ placing: null }),
               onSome: ([found, place]) =>
-                $.evolve({ ...withBox($.model.placed, found, place), placing: null }),
+                $.evolve({
+                  ...withBox($.model.placed, found, place),
+                  ...recorded($.model, null),
+                  placing: null,
+                }),
             },
           ),
     CancelledPrimitive: ($) => $.evolve({ placing: null, dragged: false }),
@@ -338,23 +394,31 @@ export const EditorNoDeps = EditorDef.make({
         {
           onNone: () => $.model,
           onSome: (primitive) =>
-            $.evolve(
-              withBox(
-                $.model.placed,
-                primitive,
-                Geometry.snap({
-                  x:
-                    -$.model.view.x / $.model.view.zoom +
-                    Geometry.firstBoxOffset +
-                    Geometry.nextBoxOffset * ($.model.placed % Geometry.nextBoxCount),
-                  y:
-                    -$.model.view.y / $.model.view.zoom +
-                    Geometry.firstBoxOffset +
-                    Geometry.nextBoxOffset * ($.model.placed % Geometry.nextBoxCount),
-                }),
-              ),
+            $.evolve({
+              ...withBox($.model.placed, primitive, insertionOf($.model, primitive)),
+              ...recorded($.model, null),
+            }),
+        },
+      ),
+    // Arrow down goes from the search to the first row it shows.
+    PressedSearchDown: ($) =>
+      Option.match(
+        Array.findFirst(itemsOf($.model), ({ primitive }) => primitive !== null),
+        {
+          onNone: () => $.model,
+          onSome: ({ key }) =>
+            $.evolve({ active: key }).run(
+              HtmlCommand.Focus.make({ ref: paletteItem(key) }).pipe(Command.asNoop),
             ),
         },
+      ),
+    // Escape in the search clears it and gives focus back to the canvas, where the work is.
+    PressedSearchEscape: ($) =>
+      $.evolve({ search: '' }).run(HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop)),
+    // The button that clears the search is gone with the search, so focus stays in the search, to write another.
+    ClickedClearSearch: ($) =>
+      $.evolve({ search: '' }).run(
+        HtmlCommand.Focus.make({ ref: searchField }).pipe(Command.asNoop),
       ),
     ToggledGroup: ($, { group, open }) =>
       $.evolve({
@@ -363,7 +427,7 @@ export const EditorNoDeps = EditorDef.make({
             ? collapsed.filter((closed) => closed !== group)
             : [...collapsed.filter((closed) => closed !== group), group],
       }),
-    // A pinned primitive is unpinned, and any other pinned after the others.
+    // A pinned primitive is unpinned, and any other pinned after the others; either way it keeps its row in its category, so that no row there moves.
     ClickedPin: ($, { primitive }) =>
       $.evolve({
         pinned: (pinned) =>
@@ -371,8 +435,126 @@ export const EditorNoDeps = EditorDef.make({
             ? pinned.filter((name) => name !== primitive)
             : [...pinned, primitive],
       }),
-    // The session the browser keeps is taken up as the editor starts: its design and its view, unless a box was placed before the browser answered, which the person is working on; and its closed groups and its pins, those the palette still offers, first, before every pin made meanwhile. A box placed next is numbered after the highest number the design gives a box, so that no id is given twice.
-    RestoredSession: ($, { design, view, collapsed, pinned }) =>
+    FocusedPaletteItem: ($, { key }) => $.evolve({ active: key }),
+    // The keys of the list of the palette, which is one stop of the order of focus: the arrows up and down, Home and End move between its items; the arrow left goes from a row to its group and closes an open group, and the arrow right opens a closed group and goes from an open one to its first row; P pins or unpins the primitive of a row; and any other letter or digit goes to the next row whose title starts with it. A group stays open while a search shows it.
+    PressedPaletteKey: ($, { key }) => {
+      const items = itemsOf($.model);
+      const index = Math.max(
+        items.findIndex((item) => item.key === activeOf($.model)),
+        0,
+      );
+      const current = items[index];
+      // Focus goes to an item, which becomes the active one.
+      const goTo = (target: (typeof items)[number] | undefined) =>
+        target === undefined
+          ? $.model
+          : $.evolve({ active: target.key }).run(
+              HtmlCommand.Focus.make({ ref: paletteItem(target.key) }).pipe(Command.asNoop),
+            );
+      if (current === undefined) return $.model;
+      if (key === 'ArrowDown') return goTo(items[index + 1]);
+      if (key === 'ArrowUp') return goTo(items[index - 1]);
+      if (key === 'Home') return goTo(items[0]);
+      if (key === 'End') return goTo(items.at(-1));
+      if (key === 'ArrowLeft')
+        return current.primitive !== null
+          ? goTo(items.find((item) => item.key === groupKey(current.group)))
+          : $.model.search.trim() === '' && isOpen($.model, current.group)
+            ? $.evolve({ collapsed: (collapsed) => [...collapsed, current.group] })
+            : $.model;
+      if (key === 'ArrowRight')
+        return current.primitive === null && !isOpen($.model, current.group)
+          ? $.evolve({
+              collapsed: (collapsed) => collapsed.filter((closed) => closed !== current.group),
+            })
+          : current.primitive === null
+            ? goTo(items[index + 1])
+            : $.model;
+      if (key.toLowerCase() === 'p')
+        return current.primitive === null
+          ? $.model
+          : $.evolve({
+              pinned: (pinned) =>
+                current.primitive === null
+                  ? pinned
+                  : pinned.includes(current.primitive.name)
+                    ? pinned.filter((name) => name !== current.primitive?.name)
+                    : [...pinned, current.primitive.name],
+            });
+      // The next row after the active one, going round to the first, whose title starts with the letter.
+      return goTo(
+        [...items.slice(index + 1), ...items.slice(0, index + 1)].find(
+          (item) => item.primitive?.title.toLowerCase().startsWith(key.toLowerCase()) === true,
+        ),
+      );
+    },
+    // The edge of the palette follows the pointer from where it pressed, between the narrowest and the widest the palette is.
+    PressedPaletteEdge: ($, { x }) =>
+      $.evolve({ resizing: { pointer: x, from: $.model.paletteWidth } }),
+    MovedPaletteEdge: ($, { x }) =>
+      $.model.resizing === null
+        ? $.model
+        : $.evolve({
+            paletteWidth: Math.min(
+              Math.max(
+                $.model.resizing.from + x - $.model.resizing.pointer,
+                Geometry.paletteWidths.minimum,
+              ),
+              Geometry.paletteWidths.maximum,
+            ),
+          }),
+    ReleasedPaletteEdge: ($) => $.evolve({ resizing: null }),
+    PressedPaletteEdgeArrow: ($, { key }) =>
+      key === 'ArrowLeft' || key === 'ArrowRight'
+        ? $.evolve({
+            paletteWidth: Math.min(
+              Math.max(
+                $.model.paletteWidth + (key === 'ArrowLeft' ? -1 : 1) * Geometry.gridStep,
+                Geometry.paletteWidths.minimum,
+              ),
+              Geometry.paletteWidths.maximum,
+            ),
+          })
+        : $.model,
+    ToggledRail: ($) => $.evolve({ rail: (rail) => !rail }),
+    ResizedCanvas: ($, { width, height }) => $.evolve({ panelSize: { width, height } }),
+    // Undo puts back the design before the last change, and redo the one undone last; what the person was doing on the design changed is done with.
+    PressedUndo: ($) =>
+      Option.match(Array.last($.model.history.past), {
+        onNone: () => $.model,
+        onSome: (design) =>
+          $.evolve({
+            design,
+            history: {
+              past: $.model.history.past.slice(0, -1),
+              future: [$.model.design, ...$.model.history.future],
+            },
+            edit: null,
+            selected: null,
+            connecting: null,
+            refused: null,
+            inserted: null,
+          }),
+      }),
+    PressedRedo: ($) =>
+      Option.match(Array.head($.model.history.future), {
+        onNone: () => $.model,
+        onSome: (design) =>
+          $.evolve({
+            design,
+            history: {
+              past: [...$.model.history.past, $.model.design],
+              future: $.model.history.future.slice(1),
+            },
+            edit: null,
+            selected: null,
+            connecting: null,
+            refused: null,
+            inserted: null,
+          }),
+      }),
+    // The session the browser keeps is taken up as the editor starts: its design and its view, unless a box was placed before the browser answered, which the person is working on; and its closed groups and its pins, those the palette still offers, first, before every pin made meanwhile, and the width and the fold of the palette. A box placed next is numbered after the highest number the design gives a box, so that no id is given twice.
+    RestoredSession: ($, { design, view, collapsed, pinned, paletteWidth, rail }) =>
       $.evolve({
         ...($.model.design.boxes.length > 0
           ? {}
@@ -391,10 +573,15 @@ export const EditorNoDeps = EditorDef.make({
           ...pinned.filter((name) => Option.isSome(Palette.find(name))),
           ...current.filter((name) => !pinned.includes(name)),
         ],
+        paletteWidth: Math.min(
+          Math.max(paletteWidth, Geometry.paletteWidths.minimum),
+          Geometry.paletteWidths.maximum,
+        ),
+        rail,
       }),
     ClickedBox: ($, { id }) => $.evolve({ selected: { _tag: 'Box', id } }),
     FocusedBox: ($, { id }) => $.evolve({ selected: { _tag: 'Box', id } }),
-    // The box moves by a step of the grid in the direction of the key and lands on the grid, as far as the keys take it, as the canvas has no edge.
+    // The box moves by a step of the grid in the direction of the key and lands on the grid, as far as the keys take it, as the canvas has no edge; the moves of one box key after key are one step of the history.
     PressedBoxArrow: ($, { id, key }) =>
       Option.match(
         Array.findFirst($.model.design.boxes, (box) => box.id === id),
@@ -402,6 +589,7 @@ export const EditorNoDeps = EditorDef.make({
           onNone: () => $.model,
           onSome: (box) =>
             $.evolve({
+              ...recorded($.model, `move:${id}`),
               design: Design.move(
                 id,
                 Geometry.snap({
@@ -426,7 +614,7 @@ export const EditorNoDeps = EditorDef.make({
       ),
     // The box held focus, or something in it did, and is gone with it: focus goes to the canvas rather than be lost to the document.
     PressedBoxDelete: ($, { id }) =>
-      $.evolve(withoutBox(id, $.model.design)).run(
+      $.evolve({ ...withoutBox(id, $.model.design), ...recorded($.model, null) }).run(
         HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop),
       ),
     // The press selects the box and starts dragging it, from where the box lies and where the pointer is.
@@ -455,7 +643,31 @@ export const EditorNoDeps = EditorDef.make({
               }),
             ),
           }),
-    ReleasedPointer: ($) => $.evolve({ dragging: null }),
+    // A drag that moved the box is one step of the history, from where the box lay as it was pressed.
+    ReleasedPointer: ($) =>
+      $.model.dragging === null
+        ? $.model
+        : $.evolve({
+            ...(Array.some(
+              $.model.design.boxes,
+              (box) =>
+                box.id === $.model.dragging?.box &&
+                (box.position.x !== $.model.dragging.origin.x ||
+                  box.position.y !== $.model.dragging.origin.y),
+            )
+              ? recorded(
+                  {
+                    ...$.model,
+                    design: Design.move(
+                      $.model.dragging.box,
+                      $.model.dragging.origin,
+                    )($.model.design),
+                  },
+                  null,
+                )
+              : {}),
+            dragging: null,
+          }),
     // The browser took the press over, so the drag never ended where the person meant: the box goes back to where it lay.
     CancelledPointer: ($) =>
       $.model.dragging === null
@@ -515,7 +727,7 @@ export const EditorNoDeps = EditorDef.make({
           Option.match(aimedOf({ ...$.model, drawing: { ...drawing, pointer: { x, y } } }), {
             onNone: () => $.evolve({ drawing: null }),
             onSome: (to) =>
-              $.evolve({ ...withWire($.model.design, { from: drawing.from, to }), drawing: null }),
+              $.evolve({ ...withWire($.model, { from: drawing.from, to }), drawing: null }),
           }),
       }),
     CancelledWire: ($) => $.evolve({ drawing: null }),
@@ -524,7 +736,7 @@ export const EditorNoDeps = EditorDef.make({
       $.model.connecting === null || $.model.connecting.box === box
         ? $.model
         : $.evolve({
-            ...withWire($.model.design, { from: $.model.connecting, to: { box, port } }),
+            ...withWire($.model, { from: $.model.connecting, to: { box, port } }),
             connecting: null,
           }),
     // A click on the canvas deselects and gives up the wire started by a click; the click a pointer sends as it ends a pan only ends the pan.
@@ -688,34 +900,45 @@ export const EditorNoDeps = EditorDef.make({
       ),
     // Escape gives up the wire being drawn first, by either way, and deselects only when none is.
     PressedEscape: ($) =>
-      $.model.connecting === null && $.model.drawing === null
-        ? $.evolve({ selected: null })
-        : $.evolve({ connecting: null, drawing: null }),
-    // The selected box or wire is deleted. Focus may have been on what is gone, a box or the item of the inspector that named it, so it goes to the canvas rather than be lost to the document.
+      $.model.placing !== null
+        ? $.evolve({ placing: null, dragged: false })
+        : $.model.connecting === null && $.model.drawing === null
+          ? $.evolve({ selected: null })
+          : $.evolve({ connecting: null, drawing: null }),
+    // The selected box or wire is deleted, in one step of the history. Focus may have been on what is gone, a box or the item of the inspector that named it, so it goes to the canvas rather than be lost to the document.
     PressedDelete: ($) =>
       $.model.selected === null
         ? $.model
         : $.model.selected._tag === 'Box'
-          ? $.evolve(withoutBox($.model.selected.id, $.model.design)).run(
-              HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop),
-            )
-          : $.evolve({ design: Design.disconnect($.model.selected.to), selected: null }).run(
-              HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop),
-            ),
+          ? $.evolve({
+              ...withoutBox($.model.selected.id, $.model.design),
+              ...recorded($.model, null),
+            }).run(HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop))
+          : $.evolve({
+              ...recorded($.model, null),
+              design: Design.disconnect($.model.selected.to),
+              selected: null,
+            }).run(HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop)),
+    // A parameter written letter by letter is one step of the history.
     UpdatedParameter: ($, { name, value }) =>
       $.model.selected?._tag !== 'Box'
         ? $.model
-        : $.evolve({ design: Design.setParameter($.model.selected.id, name, value) }),
+        : $.evolve({
+            ...recorded($.model, `parameter:${$.model.selected.id}:${name}`),
+            design: Design.setParameter($.model.selected.id, name, value),
+          }),
     // The button is gone with the box, so focus goes to the canvas rather than be lost to the document.
     ClickedDelete: ($) =>
       $.model.selected?._tag !== 'Box'
         ? $.model
-        : $.evolve(withoutBox($.model.selected.id, $.model.design)).run(
-            HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop),
-          ),
-    // The wire is gone, and with it the selection of it and the button, so focus goes to the canvas rather than be lost to the document.
+        : $.evolve({
+            ...withoutBox($.model.selected.id, $.model.design),
+            ...recorded($.model, null),
+          }).run(HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop)),
+    // The wire is gone, in one step of the history, and with it the selection of it and the button, so focus goes to the canvas rather than be lost to the document.
     ClickedRemoveWire: ($, { box, port }) =>
       $.evolve({
+        ...recorded($.model, null),
         design: Design.disconnect({ box, port }),
         selected: (selected) =>
           selected?._tag === 'Wire' && selected.to.box === box && selected.to.port === port
@@ -746,6 +969,7 @@ export const EditorNoDeps = EditorDef.make({
     // The design of the file takes the place of the one on the canvas, shown from the origin at its own size, as the file places its boxes; nothing the person was doing to the design before stays, nor anything said of it. A box placed next is numbered after the highest number the file gives a box, so that no id is given twice.
     OpenedDesign: ($, { name, design }) =>
       $.evolve({
+        ...recorded($.model, null),
         design,
         placed: Math.max(
           0,
@@ -795,7 +1019,10 @@ export const EditorNoDeps = EditorDef.make({
   // The keys of the editor are heard on the whole document, wherever focus is: Escape, in a field too, while there is a wire to give up or something to deselect; Delete and Backspace, anywhere but in a field, while something is selected; `/` anywhere but in a field and Command-K or Control-K anywhere, which go to the search of the palette; and the keys that zoom the view anywhere but in a field, as the browser's own zoom with Control or Command is left to the browser. A key an element has handled, as a box handles Delete, is left alone.
   subscriptions: ({ model }) => [
     HtmlSubscription.shortcuts([
-      ...(model.connecting !== null || model.drawing !== null || model.selected !== null
+      ...(model.connecting !== null ||
+      model.drawing !== null ||
+      model.selected !== null ||
+      model.placing !== null
         ? [{ key: 'Escape', message: EditorMessage.PressedEscape(), whileTyping: true }]
         : []),
       ...(model.selected === null
@@ -806,18 +1033,41 @@ export const EditorNoDeps = EditorDef.make({
           ]),
       { key: '/', message: EditorMessage.PressedSearchKey() },
       { key: 'k', mod: true, message: EditorMessage.PressedSearchKey(), whileTyping: true },
+      { key: 'b', mod: true, message: EditorMessage.ToggledRail() },
+      { key: 'z', mod: true, shift: true, message: EditorMessage.PressedRedo() },
+      { key: 'z', mod: true, shift: false, message: EditorMessage.PressedUndo() },
+      { key: 'y', ctrl: true, message: EditorMessage.PressedRedo() },
       { key: '+', message: EditorMessage.PressedZoom({ direction: 'in' }) },
       { key: '=', message: EditorMessage.PressedZoom({ direction: 'in' }) },
       { key: '-', message: EditorMessage.PressedZoom({ direction: 'out' }) },
       { key: '0', message: EditorMessage.PressedZoom({ direction: 'reset' }) },
     ]),
-    // The session as the browser keeps it, keyed on its text, so that every change of the design, the view, the groups or the pins starts the keeping anew, and the browser keeps the session once it rests.
+    // The size of the canvas panel, as the browser lays it out and as it changes, which places a box chosen in the palette in the middle of the view. The panel is found in the document as the Subscription starts, after it is drawn.
+    Subscription.direct<null, EditorMessage>('canvasSize', undefined, null, (_, controls) => {
+      const panel = globalThis.document.querySelector('section[aria-label="Canvas"]');
+      if (panel === null) return () => undefined;
+      const observer = new ResizeObserver((entries) =>
+        entries.forEach((entry) =>
+          controls.emit(
+            EditorMessage.ResizedCanvas({
+              width: entry.contentRect.width,
+              height: entry.contentRect.height,
+            }),
+          ),
+        ),
+      );
+      observer.observe(panel);
+      return () => observer.disconnect();
+    }),
+    // The session as the browser keeps it, keyed on its text, so that every change of the design, the view, the groups, the pins or the palette starts the keeping anew, and the browser keeps the session once it rests.
     ...Exit.match(
       Schema.encodeExit(KeptJson)({
         design: model.design,
         view: model.view,
         collapsed: model.collapsed,
         pinned: model.pinned,
+        paletteWidth: model.paletteWidth,
+        rail: model.rail,
       }),
       {
         onFailure: () => [],

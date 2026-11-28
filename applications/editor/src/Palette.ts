@@ -152,11 +152,10 @@ export const categories: ReadonlyArray<{ readonly category: Category; readonly t
   { category: 'runs', title: 'Runs' },
 ];
 
-/** Whether a primitive matches a search: whether its title, its description or the title of its category holds the search, without the spaces around it, in any case; every primitive matches an empty search. */
+/** Whether a primitive matches a search: whether its title or the title of its category holds the search, without the spaces around it, in any case; every primitive matches an empty search. */
 export const matches = (primitive: Primitive, search: string): boolean =>
   [
     primitive.title,
-    primitive.description,
     categories.find(({ category }) => category === categoryOf(primitive))?.title ?? '',
   ].some((text) => text.toLowerCase().includes(search.trim().toLowerCase()));
 

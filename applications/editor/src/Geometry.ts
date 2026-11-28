@@ -41,6 +41,16 @@ export const snap = (position: Position): Position => ({
   y: Math.round(position.y / gridStep) * gridStep + 0,
 });
 
+/** The widths the edge of the palette is dragged between, and the width it starts at, in CSS pixels: no narrower than a box, thirteen steps of the grid, so that every title a box holds fits a row beside its glyph, and no wider than twice that, so that the canvas keeps the room; it starts at sixteen steps. */
+export const paletteWidths = {
+  minimum: gridStep * 13,
+  initial: gridStep * 16,
+  maximum: gridStep * 26,
+};
+
+/** The width of the rail the palette folds to: four steps of the grid, a glyph and the room around it. */
+export const railWidth = gridStep * 4;
+
 /** How strongly the grid draws a dragged box: the power the offset of the box from the nearest line of the grid is raised to, as a share of half a step. At three, a box the pointer would put a quarter of the way to the next line stays on the line, and one the pointer puts halfway lies halfway, so that the box rests on the grid unless the pointer is held well between two lines. */
 export const magnetPower = 3;
 

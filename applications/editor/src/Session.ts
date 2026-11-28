@@ -6,6 +6,7 @@ import * as KeyValueStore from 'effect/persistence/KeyValueStore';
 
 import { Design } from '#src/Design';
 import { Group, View } from '#src/EditorDefinition';
+import * as Geometry from '#src/Geometry';
 import { localStorage } from '#src/Storage';
 import { styled } from '#src/Styled';
 
@@ -22,6 +23,12 @@ export const Kept = Schema.Struct({
   collapsed: Schema.Array(Group),
   /** The pinned primitives, by name, in the order they were pinned. */
   pinned: Schema.Array(Schema.String),
+  /** The width of the palette, which a session kept before the palette was resized reads as the width it starts at. */
+  paletteWidth: Schema.Finite.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(Geometry.paletteWidths.initial)),
+  ),
+  /** Whether the palette is folded to its rail, which a session kept before the rail reads as unfolded. */
+  rail: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
 });
 
 /** What the editor keeps of a session. */

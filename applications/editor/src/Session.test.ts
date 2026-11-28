@@ -4,6 +4,7 @@ import { Effect, Fiber, Layer } from 'effect';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
 import { TestClock } from 'effect/testing';
 
+import * as Geometry from '#src/Geometry';
 import {
   ReadSession,
   Session,
@@ -14,7 +15,7 @@ import {
   sessionKey,
 } from '#src/Session';
 
-/** A session as the editor keeps it: one box, the view panned and zoomed, a closed group and a pin. */
+/** A session as the editor keeps it: one box, the view panned and zoomed, a closed group, a pin, and the palette widened. */
 const kept = {
   design: {
     boxes: [
@@ -30,6 +31,8 @@ const kept = {
   view: { x: -40, y: 12, zoom: 1.5 },
   collapsed: ['runs' as const],
   pinned: ['MealyMachine.series'],
+  paletteWidth: 320,
+  rail: false,
 };
 
 describe('update', () => {
@@ -43,6 +46,24 @@ describe('update', () => {
         .emitted(SessionEvents.RestoredSession({ kept }));
 
       expect(story.model.forgotten).toBe(false);
+    }),
+  );
+
+  it.effect('reads a session kept before the palette was resized as one of the first width', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Session, {});
+      const { paletteWidth: _width, rail: _rail, ...older } = kept;
+
+      story
+        .resolve(
+          ReadSession,
+          SessionMessage.SucceededReadSession({ stored: JSON.stringify(older) }),
+        )
+        .emitted(
+          SessionEvents.RestoredSession({
+            kept: { ...older, paletteWidth: Geometry.paletteWidths.initial, rail: false },
+          }),
+        );
     }),
   );
 

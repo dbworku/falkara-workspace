@@ -165,12 +165,28 @@ export const EditorModel = Schema.Struct({
       panel: Schema.NullOr(Rectangle),
     }),
   ),
-  /** The text the palette is searched by, which shows only the primitives whose title, description or category holds it, every category open; the whole palette while it is empty. */
+  /** The text the palette is searched by, which shows only the primitives whose title or category holds it, every group open; the whole palette while it is empty. */
   search: Schema.String,
   /** The groups of the palette the person closed, which stay closed until they are opened again, unless a search shows them. */
   collapsed: Schema.Array(Group),
   /** The primitives the person pinned, by name, in the order they were pinned, which the first group of the palette shows. */
   pinned: Schema.Array(Schema.String),
+  /** The item of the palette, a group or a row of one, by its key, that takes the keyboard's focus when the list is tabbed into, as the list is one stop of the order of focus; the first item where none is, or where it is no longer shown. */
+  active: Schema.NullOr(Schema.String),
+  /** The width of the palette in CSS pixels, which the person sets by dragging its edge, between `Geometry.paletteWidths`. */
+  paletteWidth: Schema.Finite,
+  /** Whether the palette is folded to a rail of the glyphs of the primitives. */
+  rail: Schema.Boolean,
+  /** The drag of the edge of the palette: where the pointer pressed it, in the viewport, and the width of the palette then. */
+  resizing: Schema.NullOr(Schema.Struct({ pointer: Schema.Finite, from: Schema.Finite })),
+  /** The size of the canvas panel as the browser last gave it, which places a box chosen in the palette in the middle of the view; unknown until the browser gives it. */
+  panelSize: Schema.NullOr(Schema.Struct({ width: Schema.Finite, height: Schema.Finite })),
+  /** The box placed last from the palette, which the canvas highlights as it appears, so that the eye finds it. */
+  inserted: Schema.NullOr(Schema.String),
+  /** The designs before the one on the canvas, the last the latest, which undo goes back to, and those after it, the first the next, which redo goes forward to. */
+  history: Schema.Struct({ past: Schema.Array(Design), future: Schema.Array(Design) }),
+  /** The kind of the last change of the design, such as the writing of a parameter of a box, which a change of the same kind right after it joins, so that a parameter written letter by letter or a box moved key by key is undone in one step. */
+  edit: Schema.NullOr(Schema.String),
   /** How the canvas is shown in its panel, which panning and zooming change and no design file keeps. */
   view: View,
   /** The pointers pressing the canvas where no box lies, which pan the view, and with two, as two fingers, zoom it: where each is now, where they were and how the view was as the last of them pressed, and where the top left corner of the canvas panel lies in the viewport once it is measured, which places the pointers in the panel. */
@@ -237,11 +253,45 @@ export const groupsOf = (
         (primitive) => Palette.categoryOf(primitive) === category,
       ),
     })),
-  ].map(({ group, title, primitives }) => ({
-    group,
-    title,
-    primitives: primitives.filter((primitive) => Palette.matches(primitive, model.search)),
-  }));
+  ]
+    .map(({ group, title, primitives }) => ({
+      group,
+      title,
+      primitives: primitives.filter((primitive) => Palette.matches(primitive, model.search)),
+    }))
+    .filter(({ primitives }) => primitives.length > 0);
+
+/** Whether a group of the palette shows its rows: while a search shows it, else unless the person closed it. */
+export const isOpen = (model: EditorModel, group: Group): boolean =>
+  model.search.trim() !== '' || !model.collapsed.includes(group);
+
+/** The key of a group of the palette, which names it among the items of the palette. */
+export const groupKey = (group: Group): string => `group:${group}`;
+
+/** The key of a row of the palette, which names it among the items of the palette by its group too, as a pinned primitive has a row in two groups. */
+export const rowKey = (group: Group, primitive: Palette.Primitive): string =>
+  `row:${group}:${primitive.name}`;
+
+/** The items of the palette the keyboard moves between, in the order they are shown: every group shown, and after each the rows it shows. */
+export const itemsOf = (
+  model: EditorModel,
+): ReadonlyArray<{
+  readonly key: string;
+  readonly group: Group;
+  readonly primitive: Palette.Primitive | null;
+}> =>
+  groupsOf(model).flatMap(({ group, primitives }) => [
+    { key: groupKey(group), group, primitive: null },
+    ...(isOpen(model, group)
+      ? primitives.map((primitive) => ({ key: rowKey(group, primitive), group, primitive }))
+      : []),
+  ]);
+
+/** The item of the palette that takes the keyboard's focus: the active one where it is shown, else the first. */
+export const activeOf = (model: EditorModel): string | null => {
+  const items = itemsOf(model);
+  return items.some(({ key }) => key === model.active) ? model.active : (items[0]?.key ?? null);
+};
 
 /** Where a box of the primitive dragged from the palette would lie on the canvas, if the press is a drag, the canvas panel is measured, and the pointer is over it: the point of the canvas under the pointer, through the view, in the middle of the header of the box, where a box is held, drawn to the grid as a box dragged on the canvas is, so that a box placed from the palette and a box moved follow the pointer alike. */
 export const placementOf = (model: EditorModel): Option.Option<Position> =>
@@ -385,16 +435,44 @@ export const EditorMessage = UiSchema.TaggedEnum({
   PressedSearchKey: {},
   /** Enter was pressed in the search. */
   SubmittedSearch: {},
+  /** Arrow down was pressed in the search. */
+  PressedSearchDown: {},
+  /** Escape was pressed in the search. */
+  PressedSearchEscape: {},
+  /** The button that clears the search was clicked. */
+  ClickedClearSearch: {},
   /** A group of the palette was opened or closed. */
   ToggledGroup: { group: Group, open: Schema.Boolean },
   /** The pin of a primitive of the palette was clicked, by the name of the primitive. */
   ClickedPin: { primitive: Schema.String },
-  /** The browser gave the session it keeps, as the editor starts: the design, how the canvas is shown, the closed groups of the palette, and the pinned primitives. */
+  /** Focus came to an item of the palette, by its key. */
+  FocusedPaletteItem: { key: Schema.String },
+  /** A key was pressed on an item of the palette, by its name, which moves between the items, opens and closes the groups, jumps to a title by its first letter, or pins the primitive of a row. */
+  PressedPaletteKey: { key: Schema.String },
+  /** The edge of the palette was pressed by a pointer, at a place in the viewport. */
+  PressedPaletteEdge: { x: Schema.Finite },
+  /** The pointer that pressed the edge of the palette moved, to a place in the viewport. */
+  MovedPaletteEdge: { x: Schema.Finite },
+  /** The pointer that pressed the edge of the palette was lifted, or the browser took it over. */
+  ReleasedPaletteEdge: {},
+  /** An arrow key was pressed on the edge of the palette, by its name, which widens or narrows the palette by a step of the grid. */
+  PressedPaletteEdgeArrow: { key: Arrow },
+  /** The palette was folded to its rail or unfolded, by its button or its key. */
+  ToggledRail: {},
+  /** The browser gave the size of the canvas panel, as it was first drawn or as it changed. */
+  ResizedCanvas: { width: Schema.Finite, height: Schema.Finite },
+  /** The key of undo was pressed. */
+  PressedUndo: {},
+  /** The key of redo was pressed. */
+  PressedRedo: {},
+  /** The browser gave the session it keeps, as the editor starts: the design, how the canvas is shown, the closed groups of the palette, the pinned primitives, and the width and the fold of the palette. */
   RestoredSession: {
     design: Design,
     view: View,
     collapsed: Schema.Array(Group),
     pinned: Schema.Array(Schema.String),
+    paletteWidth: Schema.Finite,
+    rail: Schema.Boolean,
   },
   /** A box was clicked anywhere but on a port. */
   ClickedBox: { id: Schema.String },

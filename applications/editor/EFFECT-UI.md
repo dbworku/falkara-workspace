@@ -340,3 +340,19 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** a `PointerPayload` carries the button, the position in the viewport, the keys held, and the id and kind of the pointer, and a press that holds the pointer sends every later event to the element that pressed, so the tile hears the release wherever it is and nothing says what lies under it.
 - **Workaround:** the first move that makes the press a drag measures the canvas panel with `HtmlCommand.measure`, and `placementOf` places a box only while the pointer lies inside that rectangle. A press that stays a click measures nothing, so a click on a tile issues no Command that a test must resolve.
 - **Source:** `packages/ui/src/html/Html.ts:287-297`, `packages/ui/src/html/Html.ts:649-666`.
+
+## The quiet palette
+
+### 44. Following the size of an element as it changes takes a Mount, which every Scene must name
+
+- **Tried:** keeping the size of the canvas panel in the model, so that a primitive chosen in the palette lands in the middle of the view without a measurement on every click.
+- **Happened:** the way Effect UI gives an element to code is a Mount on the element, and a Mount the view starts is work in flight in a Scene: a message step or the end of the test throws until `mounted` or `expectMount` names it. The canvas is in every Scene of the editor, so every one of them would have named the Mount. A Command that measures the panel on every click would have put a `resolve` after every click in every Story and Scene, as entry 38 says of a Command in `init`.
+- **Workaround:** a direct Subscription, `canvasSize` in `src/Editor.ts`, finds the panel in the document as it starts and follows its size with a `ResizeObserver`, sending `ResizedCanvas`. A Story or a Scene runs no Subscription, so the tests see no size and place a box as before, a little down and to the right of the last; `insertionOf` places it in the middle once the size is known.
+- **Source:** `ai-docs/src/10_ui/24_mounts.ts:108-112`, `packages/ui/src/Subscription.ts:340`.
+
+### 45. The style of an element takes the CSS properties TypeScript's DOM knows, and StyleX knows fewer
+
+- **Tried:** anchoring the card of a row of the palette to the row with CSS anchor positioning, `anchor-name` on the row and `position-anchor` on the card.
+- **Happened:** StyleX refuses `anchorName` and `positionAnchor` in `stylex.create`, as its types know neither. The `style` of an element of Effect UI takes the properties of `CSSStyleDeclaration` by their camel-case names, and refuses the kebab-case `anchor-name`.
+- **Workaround:** the row and the card carry `anchorName` and `positionAnchor` in their `style`, set after `styled`, which writes `style` only for the dynamic values of StyleX, of which neither element has any. Everything else of the card stays in StyleX, `anchor()` included as a string value.
+- **Source:** `packages/ui/src/html/Html.ts:1296-1301`.

@@ -6,7 +6,7 @@ import { describe, expect, it } from '@effect/vitest';
 import { Effect, Layer, Option } from 'effect';
 
 import { CopyDesign, Editor } from '#src/Editor';
-import { EditorMessage, aimedOf, pointerOf, sourceOf } from '#src/EditorDefinition';
+import { EditorMessage, activeOf, aimedOf, pointerOf, sourceOf } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 
 /** The status of the canvas, which counts the boxes and the wires or says what wire is being drawn; the inspector has a status of its own, for the copy of the design file. */
@@ -181,12 +181,16 @@ describe('update', () => {
             view: { x: -40, y: 12, zoom: 1.5 },
             collapsed: ['runs'],
             pinned: ['MealyMachine.series', 'MealyMachine.gone', 'MealyMachine.make'],
+            paletteWidth: 9999,
+            rail: true,
           }),
         );
 
         expect(story.model.design).toStrictEqual(design);
         expect(story.model.view).toStrictEqual({ x: -40, y: 12, zoom: 1.5 });
         expect(story.model.collapsed).toStrictEqual(['runs']);
+        expect(story.model.paletteWidth).toBe(Geometry.paletteWidths.maximum);
+        expect(story.model.rail).toBe(true);
         expect(story.model.pinned).toStrictEqual(['MealyMachine.series', 'MealyMachine.make']);
         // The session changed, so the keeping is keyed anew; a box placed next is numbered after those of the session.
         expect(story.subscriptions.find((key) => key.startsWith('keep:'))).not.toBe(
@@ -211,6 +215,8 @@ describe('update', () => {
             view: { x: 0, y: 0, zoom: 2 },
             collapsed: [],
             pinned: [],
+            paletteWidth: Geometry.paletteWidths.initial,
+            rail: false,
           }),
         );
 
@@ -244,6 +250,120 @@ describe('update', () => {
           .expectExact(HtmlCommand.Focus)
           .resolve(HtmlCommand.Focus, { found: true });
       }),
+  );
+
+  it.effect(
+    'places a chosen primitive in the middle of the view, never exactly on a box, and highlights it',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        // The middle of a panel 800 by 600 at the origin, less half a Mealy machine, a header and a row of ports.
+        const middle = Geometry.snap({
+          x: 400 - Geometry.boxWidth / 2,
+          y: 300 - (Geometry.headerHeight + Geometry.portHeight) / 2,
+        });
+
+        story
+          .send(EditorMessage.ResizedCanvas({ width: 800, height: 600 }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }));
+
+        expect(story.model.design.boxes.map((box) => box.position)).toStrictEqual([
+          middle,
+          { x: middle.x + Geometry.nextBoxOffset, y: middle.y + Geometry.nextBoxOffset },
+        ]);
+        expect(story.model.selected).toStrictEqual({ _tag: 'Box', id: 'box-2' });
+        expect(story.model.inserted).toBe('box-2');
+      }),
+  );
+
+  it.effect(
+    'undoes and redoes every insert as one step, and a parameter written letter by letter as one',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+
+        story
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.UpdatedParameter({ name: 'structure', value: 'f' }))
+          .send(EditorMessage.UpdatedParameter({ name: 'structure', value: 'fu' }))
+          .send(EditorMessage.UpdatedParameter({ name: 'structure', value: 'fun' }));
+        expect(story.model.history.past).toHaveLength(3);
+
+        story.send(EditorMessage.PressedUndo());
+        expect(story.model.design.boxes.map((box) => box.parameters['structure'])).toStrictEqual([
+          '',
+          '',
+        ]);
+        story.send(EditorMessage.PressedUndo());
+        expect(story.model.design.boxes).toHaveLength(1);
+        story.send(EditorMessage.PressedRedo()).send(EditorMessage.PressedRedo());
+        expect(story.model.design.boxes.at(-1)?.parameters).toStrictEqual({ structure: 'fun' });
+        expect(story.model.history.future).toStrictEqual([]);
+        // A redo after a new change has nothing to go forward to.
+        story
+          .send(EditorMessage.PressedUndo())
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.PressedRedo());
+        expect(story.model.design.boxes).toHaveLength(3);
+      }),
+  );
+
+  it.effect('cancels a drag from the palette on Escape, placing nothing', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+
+      story
+        .send(EditorMessage.PressedPrimitive({ primitive: 'MealyMachine.make', x: 20, y: 40 }))
+        .send(EditorMessage.MovedPrimitive({ x: 500, y: 200 }))
+        .resolve(HtmlCommand.Measure, Option.some(canvasAt(200, 0)))
+        .send(EditorMessage.PressedEscape())
+        .send(EditorMessage.ReleasedPrimitive({ x: 500, y: 200 }));
+
+      expect(story.model.design.boxes).toStrictEqual([]);
+      expect(story.model.history.past).toStrictEqual([]);
+    }),
+  );
+
+  it.effect(
+    'widens and narrows the palette by its edge, within its widths, and folds it to its rail',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+
+        story
+          .send(EditorMessage.PressedPaletteEdge({ x: 256 }))
+          .send(EditorMessage.MovedPaletteEdge({ x: 300 }));
+        expect(story.model.paletteWidth).toBe(Geometry.paletteWidths.initial + 44);
+        story
+          .send(EditorMessage.MovedPaletteEdge({ x: 2000 }))
+          .send(EditorMessage.ReleasedPaletteEdge())
+          .send(EditorMessage.MovedPaletteEdge({ x: 0 }));
+        expect(story.model.paletteWidth).toBe(Geometry.paletteWidths.maximum);
+        story.send(EditorMessage.PressedPaletteEdgeArrow({ key: 'ArrowLeft' }));
+        expect(story.model.paletteWidth).toBe(Geometry.paletteWidths.maximum - Geometry.gridStep);
+        story.send(EditorMessage.ToggledRail());
+        expect(story.model.rail).toBe(true);
+      }),
+  );
+
+  it.effect('goes from the search into the list, and clears the search on Escape', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+
+      story
+        .send(EditorMessage.UpdatedSearch({ search: 'map' }))
+        .send(EditorMessage.PressedSearchDown())
+        .expectExact(HtmlCommand.Focus)
+        .resolve(HtmlCommand.Focus, { found: true });
+      expect(story.model.active).toBe('row:transformations:MealyMachine.mapOutput');
+      story
+        .send(EditorMessage.PressedSearchEscape())
+        .expectExact(HtmlCommand.Focus)
+        .resolve(HtmlCommand.Focus, { found: true });
+      expect(story.model.search).toBe('');
+    }),
   );
 
   it.effect('never gives the id of a deleted box to a new one', () =>
@@ -1157,32 +1277,88 @@ describe('view', () => {
   );
 
   it.effect(
-    'groups the palette by category, pins a primitive to the first group, and searches it',
+    'groups the palette by category, pins a primitive to a first group shown only while it holds one, and searches by title and category',
     () =>
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(Editor, {});
         const palette = HtmlLocator.role('complementary', { name: 'Palette' });
+        const search = HtmlLocator.role('searchbox', { name: 'Search' });
 
         scene
-          .expect(
-            Locator.inside(palette, Locator.text('Pin a box to keep it here, above the others.')),
-          )
-          .toExist()
+          .expect(Locator.inside(palette, Locator.text('Pinned')))
+          .toHaveCount(0)
+          .expect(search)
+          .toHaveAttribute('placeholder', 'Search primitives')
           .expect(Locator.inside(palette, HtmlLocator.role('button', { name: 'Series' })))
           .toHaveCount(1)
           .click(HtmlLocator.role('button', { name: 'Pin Series' }))
+          .expect(Locator.inside(palette, Locator.text('Pinned')))
+          .toExist()
           .expect(Locator.inside(palette, HtmlLocator.role('button', { name: 'Series' })))
           .toHaveCount(2)
           .expect(Locator.inside(palette, HtmlLocator.role('button', { name: 'Pin Series' })))
           .toHaveCount(2)
-          .type(HtmlLocator.role('searchbox', { name: 'Search' }), 'stream')
+          .expect(HtmlLocator.role('button', { name: 'Pin Parallel' }))
+          .toHaveAttribute('title', 'Pin')
+          // A search matches the title of a category, and the title of a primitive, whose matched part it marks.
+          .type(search, 'runs')
           .expect(Locator.inside(palette, HtmlLocator.role('button', { name: 'Series' })))
           .toHaveCount(0)
           .expect(Locator.inside(palette, HtmlLocator.role('button', { name: 'Behavior' })))
           .toHaveCount(1)
-          .type(HtmlLocator.role('searchbox', { name: 'Search' }), 'nothing like a box')
-          .expect(Locator.inside(palette, Locator.text('No box matches the search.')))
-          .toExist();
+          .type(search, 'map')
+          .expect(Locator.inside(palette, Locator.tag('mark')))
+          .toHaveCount(2)
+          .type(search, 'nothing like a box')
+          .expect(
+            Locator.inside(palette, Locator.text('No primitive matches “nothing like a box”.')),
+          )
+          .toExist()
+          .click(HtmlLocator.role('button', { name: 'Clear the search' }))
+          .expectExact(HtmlCommand.Focus)
+          .resolve(HtmlCommand.Focus, { found: true })
+          .expect(Locator.inside(palette, HtmlLocator.role('button', { name: 'Series' })))
+          .toHaveCount(2);
+      }),
+  );
+
+  it.effect(
+    'moves within the list of the palette by its keys, one stop of the order of focus',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        // Sends a key to the list, and resolves the focus it moves.
+        const press = (key: string) => {
+          story.send(EditorMessage.PressedPaletteKey({ key }));
+          if (story.current.pending.length > 0) story.resolve(HtmlCommand.Focus, { found: true });
+        };
+
+        expect(activeOf(story.model)).toBe('group:machines');
+        press('ArrowDown');
+        expect(story.model.active).toBe('row:machines:MealyMachine.make');
+        press('ArrowLeft');
+        expect(story.model.active).toBe('group:machines');
+        press('ArrowLeft');
+        expect(story.model.collapsed).toStrictEqual(['machines']);
+        press('ArrowDown');
+        expect(story.model.active).toBe('group:transformations');
+        press('ArrowUp');
+        press('ArrowRight');
+        expect(story.model.collapsed).toStrictEqual([]);
+        press('End');
+        expect(story.model.active).toBe('row:runs:MealyMachine.steps');
+        press('Home');
+        expect(story.model.active).toBe('group:machines');
+        press('s');
+        expect(story.model.active).toBe('row:compositions:MealyMachine.series');
+        press('s');
+        expect(story.model.active).toBe('row:runs:MealyMachine.steps');
+        press('p');
+        expect(story.model.pinned).toStrictEqual(['MealyMachine.steps']);
+        // The pinned group comes first now, and the row keeps its place in its category.
+        expect(story.model.active).toBe('row:runs:MealyMachine.steps');
+        press('Home');
+        expect(story.model.active).toBe('group:pinned');
       }),
   );
 

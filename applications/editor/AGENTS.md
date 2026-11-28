@@ -13,22 +13,33 @@ The notes of the editor, beside the workspace `AGENTS.md`. `EFFECT-UI.md` logs e
 
 ## Palette
 
-**The translator writes the palette from the theory, and no other file of the editor names a primitive.**
+**The translator writes the palette from the theory, and no other file of the editor names a primitive, but `src/Glyph.ts` for its glyph.**
 
 - `src/Palette.theory.ts` holds every primitive that the palette offers, each with the type that the theory gives every port and every parameter, the text of its definition in Lean, and the signature of its counterpart in Effect. The file is never edited by hand: the translator overwrites it whenever it runs, so a change starts in the theory.
 - `lake exe translator palette Simulation Falkara.Simulation.Coalgebra.MealyMachine ../applications/editor/src/Palette.theory.ts` in `theory` writes the file again after `lake build`, and `vp fmt applications/editor/src/Palette.theory.ts` in the root of the repository formats it.
 - `src/Palette.ts` holds the schemas of a type, a port, and a primitive, which `vp check` holds the written file to, and re-exports the primitives.
-- The palette groups the primitives by `Palette.categoryOf`, which reads the category from the types of the ports alone, so that the editor still names no primitive: a run where an output is a stream, else a machine, a transformation or a composition by whether it takes no input, one, or more. Each category has a glyph of its own in `src/EditorView.ts`, on every tile of it and on the header of every box of it, and three colors of a hue of its own in `Environment.ts`, verified in both schemes like every other color: the surface of its card in the palette, the tint of its glyphs and of the header of a box, and the ink of its glyphs. `src/Category.stylex.ts` carries them, set by a card, a tile and a box. The first group holds the primitives the person pinned.
-- `/` anywhere but in a field, and Command-K or Control-K anywhere, go to the search; Enter in it places the first primitive the palette shows for it.
-- A tile is dragged by pointer events, not by a native drag (`EFFECT-UI.md` entry 42): the box follows the pointer over the canvas and is placed where the pointer is released, drawn to the grid by `Geometry.attract`, as a box moved by its header is.
+- The palette groups the primitives by `Palette.categoryOf`, which reads the category from the types of the ports alone: a run where an output is a stream, else a machine, a transformation or a composition by whether it takes no input, one, or more. The groups lie in one quiet list on the panel, set apart by space and a small label alone; the first group holds the primitives the person pinned, and is shown only while it holds one, and a pinned primitive keeps its row in its category too.
+- Every primitive has a glyph of its own in `src/Glyph.ts`, which draws what it does, so that no two rows look alike; it is the one module that names primitives, and a primitive with no glyph there, as from a later theory, takes the glyph of its category. The glyph is on its row and on the header of every box of it, in the ink of its category on its tint. Each category has three colors of a hue of its own in `Environment.ts`, verified in both schemes like every other color; `src/Category.stylex.ts` carries them, set by a row and a box, and the palette shows the hue in its glyphs alone.
+- A row is one target, at least 32 pixels high. Its card, a short while after the pointer rests on it or the keyboard's focus comes to it, lies beside the palette, anchored to the row by CSS anchor positioning (`EFFECT-UI.md` entry 45), and says what the primitive makes and its ports; it takes no pointer and covers no row. The pin of a row is a target of 28 pixels with the title Pin or Unpin, in outline while the pointer is over the row, filled and always shown once pinned.
+- A click on a row, or Enter, places a box in the middle of the view, by the size of the canvas panel that a Subscription follows (`EFFECT-UI.md` entry 44), down the diagonal until no box lies exactly there; the box is selected and highlighted as it appears. A drag starts only after the pointer goes `Geometry.dragThreshold` from the press, and is dragged by pointer events, not by a native drag (`EFFECT-UI.md` entry 42): the box follows the pointer over the canvas, which shows a ring while it takes the drop, and is placed where the pointer is released, drawn to the grid by `Geometry.attract`, as a box moved by its header is. Released off the canvas, or given up by Escape, it places nothing.
+- The search matches the titles of primitives and of categories and marks the part it matches. `/` anywhere but in a field, and Command-K or Control-K anywhere, go to it; the arrow down goes from it into the list, Enter in it places the first primitive it shows, and Escape clears it and gives focus to the canvas.
+- The list is one stop of the order of focus, its items the groups and the rows: the arrows up and down, Home and End move between them, the arrow left and right close and open a group, a letter goes to the next row whose title starts with it, and P pins or unpins the primitive of a row.
+- The palette is as wide as its edge is dragged or moved by the arrow keys, between `Geometry.paletteWidths`, and folds to a rail of glyphs by its button or by Command-B or Control-B, where the card names each glyph.
+
+## History
+
+**Every change of the design is one step that undo goes back over and redo goes forward over, by Command-Z, Shift-Command-Z, or their Control keys.**
+
+- `recorded` in `src/Editor.ts` keeps the design before a change in `history`, a hundred at most. A change of the same kind right after another joins it: a parameter written letter by letter, a box moved key by key. A drag is one step as it ends, an insert by a click, a drop or Enter is one, and opening a design file is one.
+- The history is not kept for the next visit: a session restored starts with none.
 
 ## Session
 
-**Everything a person makes or sets outlasts a reload of the page: the design with every parameter written in the inspector, the view of the canvas, the closed groups and the pins of the palette, and the color scheme.**
+**Everything a person makes or sets outlasts a reload of the page: the design with every parameter written in the inspector, the view of the canvas, the closed groups, the pins, the width and the fold of the palette, and the color scheme.**
 
 - `src/Session.ts` reads the session the browser keeps under `falkara-editor/session` as a component of its own, as the switch of the color scheme reads its choice, so that no test of the editor resolves the reading (`EFFECT-UI.md` entry 38), and tells the editor, which takes it up unless a box was placed before the browser answered.
 - The editor keeps the session by a Subscription keyed on its JSON text: every change starts the keeping anew, and the browser keeps the session once it has rested for `keepDelay`, so that a drag is kept once rather than at every move. A Story or a Scene runs no Subscription, so no test of the editor resolves the keeping.
-- What a person does for a moment is not kept: the selection, a wire being drawn, a drag, the search, the last check and the last refusal.
+- What a person does for a moment is not kept: the selection, a wire being drawn, a drag, the search, the history, the last check and the last refusal. A session kept before a field was added to it reads that field as it starts, so that no session is lost to a newer editor.
 
 ## Wires
 
