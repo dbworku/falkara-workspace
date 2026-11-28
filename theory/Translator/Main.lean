@@ -286,7 +286,7 @@ def designOf (theory : Lean.Name) (package : String) (sources : List (Lean.Name 
     -- The expression of Effect of every binding, or the refusal of its box.
     let lowered ← outcome.design.bindings.mapM fun binding ↦ do
       match Effect.bindingExpressionOf theory binding with
-      | .ok expression => return Except.ok (binding.box, expression.print)
+      | .ok expression => return Except.ok (binding.box, binding.name, expression.print)
       | .error refusal =>
         return .error (DesignRefusal.untranslatable binding.box (← refusal.render.toString))
     let effects := lowered.filterMap (·.toOption)
@@ -297,7 +297,8 @@ def designOf (theory : Lean.Name) (package : String) (sources : List (Lean.Name 
       design := name
       refusals
       types := outcome.types
-      terms := outcome.terms.filterMap fun (box, lean) ↦ (effects.lookup box).map (box, lean, ·) }
+      terms := outcome.terms.filterMap fun (box, lean) ↦
+        (effects.lookup box).map fun (binding, effect) ↦ (box, { lean, effect, binding }) }
     let header := s!"Written by the translator from the design `{name}`, so every change by hand \
       is lost when the translator runs."
     if !refusals.isEmpty then return (diagnostics.render, none)

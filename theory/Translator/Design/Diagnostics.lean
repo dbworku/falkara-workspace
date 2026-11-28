@@ -13,9 +13,10 @@ public import Translator.Refusal
 The module defines the diagnostics of a design, which the editor reads from the file
 `<Name>.design.diagnostics.json`: the name of the design, whether Lean accepts it, every refusal
 with its kind, the box, the port, and the parameter that it names, and its message, the type of
-every box that the kernel of Lean checks, and its term in Lean and in Effect, each by the id of the
-box, and the JSON text of the diagnostics, an object of these fields in this order, indented by two
-spaces, a value to a line, as the editor writes the JSON text of a design.
+every box that the kernel of Lean checks, and its term in Lean, its expression in Effect, and the
+name that its program binds the expression to, each by the id of the box, and the JSON text of
+the diagnostics, an object of these fields in this order, indented by two spaces, a value to a
+line, as the editor writes the JSON text of a design.
 
 ## Implementation Notes
 
@@ -28,6 +29,17 @@ public section
 
 namespace Translator
 
+/-- What the diagnostics of a design say of a box that the kernel of Lean checks and the translator
+translates. -/
+structure Design.Term where
+  /-- The term of the box in Lean. -/
+  lean : String
+  /-- The expression of the box in Effect. -/
+  effect : String
+  /-- The name that the program of the design binds the expression to and exports. -/
+  binding : String
+  deriving Repr, BEq
+
 /-- The diagnostics of a design. -/
 structure Design.Diagnostics where
   /-- The name of the design. -/
@@ -37,9 +49,9 @@ structure Design.Diagnostics where
   /-- The type in Lean of the term of every box that the kernel of Lean checks, by the id of the
   box. -/
   types : List (String × String)
-  /-- The term in Lean and the expression in Effect of every box that the kernel of Lean checks
-  and the translator translates, by the id of the box. -/
-  terms : List (String × String × String)
+  /-- What the diagnostics say of every box that the kernel of Lean checks and the translator
+  translates, by the id of the box. -/
+  terms : List (String × Design.Term)
   deriving Repr, BEq
 
 /-- Gives the JSON text of a string, between double quotes with every character that JSON escapes
@@ -69,8 +81,9 @@ def Design.Diagnostics.render (diagnostics : Design.Diagnostics) : String :=
       "[\n" ++ ",\n".intercalate (refusals.map ("    " ++ ·)) ++ "\n  ]"),
     ("types", Design.objectOf "  " (diagnostics.types.map fun (box, type) ↦
       (box, Design.quotedOf type))),
-    ("terms", Design.objectOf "  " (diagnostics.terms.map fun (box, lean, effect) ↦
+    ("terms", Design.objectOf "  " (diagnostics.terms.map fun (box, term) ↦
       (box, Design.objectOf "    "
-        [("lean", Design.quotedOf lean), ("effect", Design.quotedOf effect)])))] ++ "\n"
+        [("lean", Design.quotedOf term.lean), ("effect", Design.quotedOf term.effect),
+          ("binding", Design.quotedOf term.binding)])))] ++ "\n"
 
 end Translator

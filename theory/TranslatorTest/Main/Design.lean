@@ -41,23 +41,28 @@ info: {
   "terms": {
     "box-1": {
       "lean": "{ V := Rat, str := TypeCat.ofHom fun state ↦ TypeCat.ofHom fun input ↦ (state + input, state + input) }",
-      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: Rational.Rational) => ({ output: Rational.sum(state, input), next: Rational.sum(state, input) }) })"
+      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: Rational.Rational) => ({ output: Rational.sum(state, input), next: Rational.sum(state, input) }) })",
+      "binding": "box1"
     },
     "box-2": {
       "lean": "{ V := Rat, str := TypeCat.ofHom fun state ↦ TypeCat.ofHom fun input ↦ (state + input, state + input) }",
-      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: Rational.Rational) => ({ output: Rational.sum(state, input), next: Rational.sum(state, input) }) })"
+      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: Rational.Rational) => ({ output: Rational.sum(state, input), next: Rational.sum(state, input) }) })",
+      "binding": "box2"
     },
     "box-3": {
       "lean": "MealyMachine.mapOutput box2 fun total ↦ total * 2",
-      "effect": "MealyMachine.mapOutput(box2, (total: Rational.Rational) => Rational.multiply(total, Rational.fromBigInt(2n)))"
+      "effect": "MealyMachine.mapOutput(box2, (total: Rational.Rational) => Rational.multiply(total, Rational.fromBigInt(2n)))",
+      "binding": "box3"
     },
     "box-4": {
       "lean": "MealyMachine.series box1 box3",
-      "effect": "MealyMachine.series(box1, box3)"
+      "effect": "MealyMachine.series(box1, box3)",
+      "binding": "box4"
     },
     "box-5": {
       "lean": "MealyMachine.behavior box4 (0, 0) (Stream'.cons 1 (Stream'.const 2))",
-      "effect": "MealyMachine.behavior(box4, [Rational.fromBigInt(0n), Rational.fromBigInt(0n)], Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(2n))), [Rational.fromBigInt(1n)]))"
+      "effect": "MealyMachine.behavior(box4, [Rational.fromBigInt(0n), Rational.fromBigInt(0n)], Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(2n))), [Rational.fromBigInt(1n)]))",
+      "binding": "box5"
     }
   }
 }
@@ -124,11 +129,13 @@ info: {
   "terms": {
     "box-1": {
       "lean": "{ V := Rat, str := TypeCat.ofHom fun state ↦ TypeCat.ofHom fun input ↦ (state + input, state + input) }",
-      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: Rational.Rational) => ({ output: Rational.sum(state, input), next: Rational.sum(state, input) }) })"
+      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: Rational.Rational) => ({ output: Rational.sum(state, input), next: Rational.sum(state, input) }) })",
+      "binding": "box1"
     },
     "box-2": {
       "lean": "{ V := Rat, str := TypeCat.ofHom fun state ↦ TypeCat.ofHom fun input ↦ (state, state) }",
-      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: string) => ({ output: state, next: state }) })"
+      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: string) => ({ output: state, next: state }) })",
+      "binding": "box2"
     }
   }
 }
@@ -218,7 +225,8 @@ info: {
   "terms": {
     "box-1": {
       "lean": "{ V := Rat, str := TypeCat.ofHom fun state ↦ TypeCat.ofHom fun input ↦ (input, state) }",
-      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: Rational.Rational) => ({ output: input, next: state }) })"
+      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: Rational.Rational) => ({ output: input, next: state }) })",
+      "binding": "box1"
     }
   }
 }
@@ -279,7 +287,8 @@ info: {
   "terms": {
     "box-1": {
       "lean": "{ V := Rat, str := TypeCat.ofHom fun state ↦ TypeCat.ofHom fun input ↦ (input, state) }",
-      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: Rational.Rational) => ({ output: input, next: state }) })"
+      "effect": "MealyMachine.make({ structure: (state: Rational.Rational) => (input: Rational.Rational) => ({ output: input, next: state }) })",
+      "binding": "box1"
     }
   }
 }
