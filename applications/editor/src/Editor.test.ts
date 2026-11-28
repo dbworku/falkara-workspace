@@ -6,7 +6,15 @@ import { describe, expect, it } from '@effect/vitest';
 import { Effect, Layer, Option } from 'effect';
 
 import { CopyDesign, Editor } from '#src/Editor';
-import { EditorMessage, activeOf, aimedOf, pointerOf, sourceOf } from '#src/EditorDefinition';
+import {
+  EditorMessage,
+  activeOf,
+  aimedOf,
+  outlineActiveOf,
+  pointerOf,
+  selectedBoxesOf,
+  sourceOf,
+} from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 
 /** The status of the canvas, which counts the boxes and the wires or says what wire is being drawn; the inspector has a status of its own, for the copy of the design file. */
@@ -14,6 +22,9 @@ const canvasStatus = Locator.inside(
   HtmlLocator.role('region', { name: 'Canvas' }),
   Locator.attr('role', 'status'),
 );
+
+/** The inspector, the panel on the right. */
+const inspector = HtmlLocator.role('complementary', { name: 'Inspector' });
 
 /** The canvas panel as a measurement gives it, 960 by 640 CSS pixels, with its top left corner at a place in the viewport. */
 const canvasAt = (x: number, y: number) => ({
@@ -109,8 +120,26 @@ describe('update', () => {
 
         // At twice the size, with the point of the canvas at 50, 50 in the corner of the panel.
         story
-          .send(EditorMessage.PressedCanvas({ pointer: 1, x: 300, y: 100 }))
-          .send(EditorMessage.PressedCanvas({ pointer: 2, x: 400, y: 100 }))
+          .send(
+            EditorMessage.PressedCanvas({
+              pointer: 1,
+              x: 300,
+              y: 100,
+              button: 0,
+              touch: true,
+              shift: false,
+            }),
+          )
+          .send(
+            EditorMessage.PressedCanvas({
+              pointer: 2,
+              x: 400,
+              y: 100,
+              button: 0,
+              touch: true,
+              shift: false,
+            }),
+          )
           .resolve(HtmlCommand.Measure, Option.some(canvasAt(200, 0)))
           .send(EditorMessage.MovedCanvas({ pointer: 2, x: 500, y: 100 }))
           .send(EditorMessage.ReleasedCanvas({ pointer: 1 }))
@@ -183,10 +212,16 @@ describe('update', () => {
             pinned: ['MealyMachine.series', 'MealyMachine.gone', 'MealyMachine.make'],
             paletteWidth: 9999,
             rail: true,
+            inspectorWidth: 1,
+            inspectorFolded: true,
+            file: { name: 'Kept.design.json', design },
           }),
         );
 
         expect(story.model.design).toStrictEqual(design);
+        expect(story.model.inspectorWidth).toBe(Geometry.inspectorWidths.minimum);
+        expect(story.model.inspectorFolded).toBe(true);
+        expect(story.model.file?.name).toBe('Kept.design.json');
         expect(story.model.view).toStrictEqual({ x: -40, y: 12, zoom: 1.5 });
         expect(story.model.collapsed).toStrictEqual(['runs']);
         expect(story.model.paletteWidth).toBe(Geometry.paletteWidths.maximum);
@@ -217,6 +252,9 @@ describe('update', () => {
             pinned: [],
             paletteWidth: Geometry.paletteWidths.initial,
             rail: false,
+            inspectorWidth: Geometry.inspectorWidths.initial,
+            inspectorFolded: false,
+            file: null,
           }),
         );
 
@@ -264,7 +302,7 @@ describe('update', () => {
         });
 
         story
-          .send(EditorMessage.ResizedCanvas({ width: 800, height: 600 }))
+          .send(EditorMessage.ResizedCanvas({ x: 0, y: 0, width: 800, height: 600 }))
           .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
           .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }));
 
@@ -278,17 +316,21 @@ describe('update', () => {
   );
 
   it.effect(
-    'undoes and redoes every insert as one step, and a parameter written letter by letter as one',
+    'undoes and redoes every insert as one step, and a parameter written letter by letter and taken as one',
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
+        const key = 'parameter:box-2:structure';
 
         story
           .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
           .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
-          .send(EditorMessage.UpdatedParameter({ name: 'structure', value: 'f' }))
-          .send(EditorMessage.UpdatedParameter({ name: 'structure', value: 'fu' }))
-          .send(EditorMessage.UpdatedParameter({ name: 'structure', value: 'fun' }));
+          .send(EditorMessage.UpdatedDraft({ key, value: 'f' }))
+          .send(EditorMessage.UpdatedDraft({ key, value: 'fu' }))
+          .send(EditorMessage.UpdatedDraft({ key, value: 'fun' }));
+        // The draft is no change of the design until it is taken.
+        expect(story.model.history.past).toHaveLength(2);
+        story.send(EditorMessage.SubmittedDraft());
         expect(story.model.history.past).toHaveLength(3);
 
         story.send(EditorMessage.PressedUndo());
@@ -391,7 +433,7 @@ describe('update', () => {
             EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.series', pointer: false }),
           );
 
-        story.send(EditorMessage.ClickedBox({ id: 'box-1' }));
+        story.send(EditorMessage.ClickedBox({ id: 'box-1', shift: false }));
         expect(story.model.selected).toStrictEqual({ _tag: 'Box', id: 'box-1' });
 
         story.send(EditorMessage.FocusedBox({ id: 'box-2' }));
@@ -412,8 +454,8 @@ describe('update', () => {
         );
 
         story
-          .send(EditorMessage.PressedBoxArrow({ id: 'box-1', key: 'ArrowRight' }))
-          .send(EditorMessage.PressedBoxArrow({ id: 'box-1', key: 'ArrowDown' }));
+          .send(EditorMessage.PressedBoxArrow({ id: 'box-1', key: 'ArrowRight', shift: false }))
+          .send(EditorMessage.PressedBoxArrow({ id: 'box-1', key: 'ArrowDown', shift: false }));
         expect(story.model.design.boxes[0]?.position).toStrictEqual({
           x: Geometry.firstBoxOffset + Geometry.gridStep,
           y: Geometry.firstBoxOffset + Geometry.gridStep,
@@ -421,8 +463,8 @@ describe('update', () => {
 
         Array.from({ length: 8 }).forEach(() => {
           story
-            .send(EditorMessage.PressedBoxArrow({ id: 'box-1', key: 'ArrowLeft' }))
-            .send(EditorMessage.PressedBoxArrow({ id: 'box-1', key: 'ArrowUp' }));
+            .send(EditorMessage.PressedBoxArrow({ id: 'box-1', key: 'ArrowLeft', shift: false }))
+            .send(EditorMessage.PressedBoxArrow({ id: 'box-1', key: 'ArrowUp', shift: false }));
         });
         expect(story.model.design.boxes[0]?.position).toStrictEqual({
           x: Geometry.firstBoxOffset - 7 * Geometry.gridStep,
@@ -441,11 +483,12 @@ describe('update', () => {
         );
 
         story
-          .send(EditorMessage.PressedHeader({ id: 'box-1', x: 500, y: 300 }))
+          .send(EditorMessage.PressedHeader({ id: 'box-1', x: 500, y: 300, shift: false }))
           .send(
             EditorMessage.MovedPointer({
               x: 500 + Geometry.gridStep * 2.4,
               y: 300 - Geometry.gridStep * 0.6,
+              alt: false,
             }),
           )
           .send(EditorMessage.ReleasedPointer());
@@ -468,8 +511,8 @@ describe('update', () => {
       );
 
       story
-        .send(EditorMessage.PressedHeader({ id: 'box-1', x: 500, y: 300 }))
-        .send(EditorMessage.MovedPointer({ x: 540, y: 290 }))
+        .send(EditorMessage.PressedHeader({ id: 'box-1', x: 500, y: 300, shift: false }))
+        .send(EditorMessage.MovedPointer({ x: 540, y: 290, alt: false }))
         .send(EditorMessage.CancelledPointer());
 
       expect(story.model.design.boxes[0]?.position).toStrictEqual({
@@ -486,7 +529,7 @@ describe('update', () => {
         EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
       );
 
-      story.send(EditorMessage.MovedPointer({ x: 540, y: 290 }));
+      story.send(EditorMessage.MovedPointer({ x: 540, y: 290, alt: false }));
 
       expect(story.model.design.boxes[0]?.position).toStrictEqual({
         x: Geometry.firstBoxOffset,
@@ -505,7 +548,16 @@ describe('update', () => {
         );
 
         story
-          .send(EditorMessage.PressedCanvas({ pointer: 1, x: 100, y: 100 }))
+          .send(
+            EditorMessage.PressedCanvas({
+              pointer: 1,
+              x: 100,
+              y: 100,
+              button: 0,
+              touch: true,
+              shift: false,
+            }),
+          )
           .send(EditorMessage.MovedCanvas({ pointer: 1, x: 160, y: 140 }))
           .send(EditorMessage.ReleasedCanvas({ pointer: 1 }));
         expect(story.model.view).toStrictEqual({ x: 60, y: 40, zoom: 1 });
@@ -525,7 +577,16 @@ describe('update', () => {
 
       story
         .send(EditorMessage.MovedCanvas({ pointer: 1, x: 160, y: 140 }))
-        .send(EditorMessage.PressedCanvas({ pointer: 1, x: 100, y: 100 }))
+        .send(
+          EditorMessage.PressedCanvas({
+            pointer: 1,
+            x: 100,
+            y: 100,
+            button: 0,
+            touch: true,
+            shift: false,
+          }),
+        )
         .send(EditorMessage.MovedCanvas({ pointer: 2, x: 160, y: 140 }));
 
       expect(story.model.view).toStrictEqual({ x: 0, y: 0, zoom: 1 });
@@ -554,7 +615,16 @@ describe('update', () => {
       const story = yield* Story.make(Editor, {});
 
       story
-        .send(EditorMessage.PressedCanvas({ pointer: 1, x: 500, y: 500 }))
+        .send(
+          EditorMessage.PressedCanvas({
+            pointer: 1,
+            x: 500,
+            y: 500,
+            button: 0,
+            touch: true,
+            shift: false,
+          }),
+        )
         .send(
           EditorMessage.MovedCanvas({
             pointer: 1,
@@ -787,11 +857,12 @@ describe('update', () => {
         // Three steps of the grid on the canvas are fifteen on the screen; the box goes past the origin.
         const before = story.model.design.boxes[0]?.position ?? { x: 0, y: 0 };
         story
-          .send(EditorMessage.PressedHeader({ id: 'box-1', x: 500, y: 300 }))
+          .send(EditorMessage.PressedHeader({ id: 'box-1', x: 500, y: 300, shift: false }))
           .send(
             EditorMessage.MovedPointer({
               x: 500 - Geometry.gridStep * 3 * Geometry.maximumZoom,
               y: 300 - Geometry.gridStep * Geometry.maximumZoom,
+              alt: false,
             }),
           )
           .send(EditorMessage.ReleasedPointer());
@@ -832,8 +903,26 @@ describe('update', () => {
         );
 
         story
-          .send(EditorMessage.PressedCanvas({ pointer: 1, x: 100, y: 100 }))
-          .send(EditorMessage.PressedCanvas({ pointer: 2, x: 200, y: 100 }))
+          .send(
+            EditorMessage.PressedCanvas({
+              pointer: 1,
+              x: 100,
+              y: 100,
+              button: 0,
+              touch: true,
+              shift: false,
+            }),
+          )
+          .send(
+            EditorMessage.PressedCanvas({
+              pointer: 2,
+              x: 200,
+              y: 100,
+              button: 0,
+              touch: true,
+              shift: false,
+            }),
+          )
           .expectExact(HtmlCommand.Measure)
           .resolve(HtmlCommand.Measure, Option.some(canvasAt(0, 0)))
           .send(EditorMessage.MovedCanvas({ pointer: 2, x: 300, y: 100 }));
@@ -856,8 +945,26 @@ describe('update', () => {
       const story = yield* Story.make(Editor, {});
       // The view at twice the size, with the point of the canvas at 50, 50 in the corner of the panel.
       story
-        .send(EditorMessage.PressedCanvas({ pointer: 1, x: 100, y: 100 }))
-        .send(EditorMessage.PressedCanvas({ pointer: 2, x: 200, y: 100 }))
+        .send(
+          EditorMessage.PressedCanvas({
+            pointer: 1,
+            x: 100,
+            y: 100,
+            button: 0,
+            touch: true,
+            shift: false,
+          }),
+        )
+        .send(
+          EditorMessage.PressedCanvas({
+            pointer: 2,
+            x: 200,
+            y: 100,
+            button: 0,
+            touch: true,
+            shift: false,
+          }),
+        )
         .resolve(HtmlCommand.Measure, Option.some(canvasAt(0, 0)))
         .send(EditorMessage.MovedCanvas({ pointer: 2, x: 300, y: 100 }))
         .send(EditorMessage.ReleasedCanvas({ pointer: 1 }))
@@ -875,11 +982,12 @@ describe('update', () => {
 
       // The pointer goes twice as far in the panel as the box on the canvas.
       story
-        .send(EditorMessage.PressedHeader({ id: 'box-1', x: 500, y: 300 }))
+        .send(EditorMessage.PressedHeader({ id: 'box-1', x: 500, y: 300, shift: false }))
         .send(
           EditorMessage.MovedPointer({
             x: 500 + Geometry.gridStep * 4,
             y: 300 + Geometry.gridStep * 2,
+            alt: false,
           }),
         )
         .send(EditorMessage.ReleasedPointer());
@@ -925,17 +1033,36 @@ describe('update', () => {
     }),
   );
 
-  it.effect('writes a parameter of the selected box', () =>
-    Effect.gen(function* () {
-      const story = yield* Story.make(Editor, {});
-      story.send(
-        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
-      );
+  it.effect(
+    'writes a parameter of a box as it is taken, gives a draft up on Escape, and keeps a coordinate until it is a number',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        story.send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+        );
 
-      story.send(EditorMessage.UpdatedParameter({ name: 'structure', value: 'counter' }));
+        story
+          .send(EditorMessage.UpdatedDraft({ key: 'parameter:box-1:structure', value: 'counter' }))
+          .send(EditorMessage.SubmittedDraft())
+          .send(EditorMessage.UpdatedDraft({ key: 'parameter:box-1:structure', value: 'gone' }))
+          .send(EditorMessage.RevertedDraft());
+        expect(story.model.design.boxes[0]?.parameters).toStrictEqual({ structure: 'counter' });
 
-      expect(story.model.design.boxes[0]?.parameters).toStrictEqual({ structure: 'counter' });
-    }),
+        story
+          .send(EditorMessage.UpdatedDraft({ key: 'x:box-1', value: 'far' }))
+          .send(EditorMessage.SubmittedDraft());
+        expect(story.model.draft).toStrictEqual({ key: 'x:box-1', value: 'far' });
+        expect(story.model.design.boxes[0]?.position.x).toBe(Geometry.firstBoxOffset);
+        story
+          .send(EditorMessage.UpdatedDraft({ key: 'x:box-1', value: '96' }))
+          .send(EditorMessage.SubmittedDraft())
+          .send(EditorMessage.SteppedDraft({ key: 'y:box-1', delta: Geometry.largeStep }));
+        expect(story.model.design.boxes[0]?.position).toStrictEqual({
+          x: 96,
+          y: Geometry.firstBoxOffset + Geometry.largeStep,
+        });
+      }),
   );
 
   it.effect('removes the wire named by the input port it enters', () =>
@@ -1129,8 +1256,11 @@ describe('update', () => {
         .send(EditorMessage.MovedWire({ x: 700, y: 400 }))
         .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
         .send(EditorMessage.ReleasedWire({ x: 700, y: 400 }))
+        // Released where no box lies, the wire opens the quick search there.
+        .resolve(HtmlCommand.Focus, { found: true })
         .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'machine', pointer: true }));
 
+      expect(story.model.quickAdd?.from).toStrictEqual({ box: 'box-1', port: 'machine' });
       expect(story.model.design.wires).toStrictEqual([]);
       expect(story.model.connecting).toBe(null);
       expect(story.model.dragged).toBe(false);
@@ -1269,8 +1399,10 @@ describe('view', () => {
           .fire(tile, 'click', { pointerType: 'mouse' })
           .expect(HtmlLocator.role('group', { name: 'Series 1' }))
           .toHaveAttribute('aria-current', 'true')
-          .expect(Locator.text(`MealyMachine.series at ${position.x}, ${position.y}`))
-          .toExist()
+          .expect(HtmlLocator.role('textbox', { name: 'X' }))
+          .toHaveValue(String(position.x))
+          .expect(HtmlLocator.role('textbox', { name: 'Y' }))
+          .toHaveValue(String(position.y))
           .expect(canvasStatus)
           .toHaveText('');
       }),
@@ -1372,7 +1504,9 @@ describe('view', () => {
         .toHaveAttribute('aria-current', 'true')
         .expect(canvasStatus)
         .toHaveText('')
-        .expect(HtmlLocator.role('heading', { name: 'Mealy machine 1' }))
+        .expect(HtmlLocator.role('textbox', { name: 'Name' }))
+        .toHaveValue('Mealy machine 1')
+        .expect(Locator.inside(inspector, Locator.text('Mealy machine · MealyMachine.make')))
         .toExist();
     }),
   );
@@ -1386,15 +1520,17 @@ describe('view', () => {
         Locator.text('Mealy machine'),
       );
 
-      // Before the press the move goes on to the canvas, which pans nothing while no press lasts.
-      scene.fire(header, 'pointermove', { x: 1, y: 1 }).expectIgnored();
+      // Before the press the move goes on to the canvas, which follows the pointer for a paste and moves no box.
+      scene.fire(header, 'pointermove', { x: 1, y: 1 });
 
       scene
         .fire(header, 'pointerdown', { button: 0, x: 100, y: 100 })
         .fire(header, 'pointermove', { x: 148, y: 116 })
         .fire(header, 'pointerup')
-        .expect(Locator.text('MealyMachine.make at 80, 48'))
-        .toExist();
+        .expect(HtmlLocator.role('textbox', { name: 'X' }))
+        .toHaveValue('80')
+        .expect(HtmlLocator.role('textbox', { name: 'Y' }))
+        .toHaveValue('48');
     }),
   );
 
@@ -1416,29 +1552,79 @@ describe('view', () => {
   );
 
   it.effect(
-    'pans by a press on the canvas, not by a press on a box, and by the arrow keys on the canvas',
+    'pans by a touch or the middle button on the canvas, not by a press on a box, and by the arrow keys on the canvas',
     () =>
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(Editor, {});
         scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
         const region = HtmlLocator.role('region', { name: 'Canvas' });
+        const box = HtmlLocator.role('group', { name: 'Mealy machine 1' });
 
         scene
-          .fire(HtmlLocator.role('group', { name: 'Mealy machine 1' }), 'pointerdown', {
+          .fire(box, 'pointerdown', { button: 0, pointerId: 1, x: 100, y: 100 })
+          .expectIgnored()
+          .fire(region, 'pointerdown', {
             button: 0,
             pointerId: 1,
+            pointerType: 'touch',
             x: 100,
             y: 100,
           })
-          .expectIgnored()
-          .fire(region, 'pointerdown', { button: 0, pointerId: 1, x: 100, y: 100 })
           .fire(region, 'pointermove', { pointerId: 1, x: 140, y: 100 })
           .fire(region, 'pointerup', { pointerId: 1 })
-          .fire(region, 'click', { pointerType: 'mouse' })
-          .expect(HtmlLocator.role('group', { name: 'Mealy machine 1' }))
+          .fire(region, 'click', { pointerType: 'touch' })
+          .expect(box)
           .toHaveAttribute('aria-current', 'true')
+          // The middle button pans over a box too.
+          .fire(box, 'pointerdown', { button: 1, pointerId: 2, x: 100, y: 100 })
+          .fire(region, 'pointermove', { pointerId: 2, x: 100, y: 140 })
+          .fire(region, 'pointerup', { pointerId: 2 })
+          .expect(region)
+          .toHaveAttribute('style', /--x-backgroundPosition:32px 32px/)
           .keydown(region, 'ArrowLeft')
           .expectDefaultPrevented();
+      }),
+  );
+
+  it.effect(
+    'selects every box a marquee touches, with those selected before where Shift is held',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        story
+          .send(EditorMessage.ResizedCanvas({ x: 0, y: 0, width: 960, height: 640 }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }));
+        const [first, second, third] = story.model.design.boxes;
+        // A press of the main button of a mouse that goes nowhere is a click, which deselects.
+        const press = (shift: boolean) =>
+          EditorMessage.PressedCanvas({ pointer: 1, x: 0, y: 0, button: 0, touch: false, shift });
+
+        story.send(press(false)).send(
+          EditorMessage.MovedCanvas({
+            pointer: 1,
+            x: (second?.position.x ?? 0) + 1,
+            y: (second?.position.y ?? 0) + 1,
+          }),
+        );
+        expect(story.model.selected).toStrictEqual({ _tag: 'Box', id: 'box-3' });
+        story.send(EditorMessage.ReleasedCanvas({ pointer: 1 }));
+        expect(selectedBoxesOf(story.model)).toStrictEqual(['box-1', 'box-2']);
+
+        story
+          .send(EditorMessage.ClickedCanvas())
+          .send(EditorMessage.ClickedBox({ id: third?.id ?? '', shift: false }))
+          .send(press(true))
+          .send(
+            EditorMessage.MovedCanvas({
+              pointer: 1,
+              x: (first?.position.x ?? 0) + 1,
+              y: (first?.position.y ?? 0) + 1,
+            }),
+          )
+          .send(EditorMessage.ReleasedCanvas({ pointer: 1 }));
+        expect(selectedBoxesOf(story.model)).toStrictEqual(['box-1', 'box-3']);
       }),
   );
 
@@ -1453,12 +1639,17 @@ describe('view', () => {
           .expectIgnored()
           .click(HtmlLocator.role('button', { name: 'Zoom in' }))
           .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
-          .expect(HtmlLocator.role('button', { name: 'Zoom 110%, reset to 100%' }))
+          .expect(HtmlLocator.role('button', { name: 'Zoom 110%' }))
           .toHaveText('110%')
           .fireDocument('keydown', { key: '-' })
           .expectDefaultPrevented()
           .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
-          .expect(HtmlLocator.role('button', { name: 'Zoom 100%, reset to 100%' }))
+          .expect(HtmlLocator.role('button', { name: 'Zoom 100%' }))
+          .toExist()
+          .fireDocument('keydown', { key: '=', meta: true })
+          .expectDefaultPrevented()
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
+          .expect(HtmlLocator.role('button', { name: 'Zoom 110%' }))
           .toExist()
           .fireDocument('keydown', { key: '-', editable: true })
           .expectIgnored();
@@ -1477,7 +1668,13 @@ describe('view', () => {
           .toHaveAttribute('style', /--x-backgroundSize:16px 16px/)
           .expect(region)
           .toHaveAttribute('style', /--x-backgroundPosition:-8px -8px/)
-          .fire(region, 'pointerdown', { button: 0, pointerId: 1, x: 100, y: 100 })
+          .fire(region, 'pointerdown', {
+            button: 0,
+            pointerId: 1,
+            pointerType: 'touch',
+            x: 100,
+            y: 100,
+          })
           .fire(region, 'pointermove', { pointerId: 1, x: -2900, y: 3100 })
           .fire(region, 'pointerup', { pointerId: 1 })
           .expect(region)
@@ -1501,8 +1698,8 @@ describe('view', () => {
       scene
         .keydown(HtmlLocator.role('group', { name: 'Mealy machine 1' }), 'ArrowRight')
         .expectDefaultPrevented()
-        .expect(Locator.text('MealyMachine.make at 48, 32'))
-        .toExist();
+        .expect(HtmlLocator.role('textbox', { name: 'X' }))
+        .toHaveValue('48');
     }),
   );
 
@@ -1512,7 +1709,7 @@ describe('view', () => {
       scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
       scene
-        .keydown(HtmlLocator.role('group', { name: 'Mealy machine 1' }), 'Tab')
+        .keydown(HtmlLocator.role('group', { name: 'Mealy machine 1' }), 'a')
         .expectIgnored()
         .expectDefaultPrevented(false);
     }),
@@ -1538,45 +1735,89 @@ describe('view', () => {
           }),
         )
         .toExist()
-        // The wire as it is seen, and the wider path under the pointer that selects it.
+        // The band that parts the wire where it crosses another, the wire as it is seen, and the wider path under the pointer that selects it.
         .expect(Locator.inside(Locator.attr('width', '1'), Locator.tag('path')))
-        .toHaveCount(2)
+        .toHaveCount(3)
         .expect(canvasStatus)
         .toHaveText('');
     }),
   );
 
   it.effect(
-    'lists every box and every wire in the inspector by name, marking and showing the one selected',
+    'outlines the design while nothing is selected, unfolds the wires of a box, and selects what a row shows',
     () =>
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(Editor, {});
-        const inspector = HtmlLocator.role('complementary', { name: 'Inspector' });
+        const row = (name: string | RegExp) =>
+          Locator.inside(inspector, HtmlLocator.role('treeitem', { name }));
         scene
-          .expect(Locator.inside(inspector, Locator.text('No box is placed yet.')))
+          .expect(Locator.inside(inspector, Locator.text('Nothing placed yet')))
           .toExist()
           .click(HtmlLocator.role('button', { name: 'Series' }))
           .click(HtmlLocator.role('button', { name: 'Map input' }))
           .click(HtmlLocator.role('button', { name: 'Output machine of Series 1' }))
-          .click(HtmlLocator.role('button', { name: 'Input machine of Map input 2' }));
+          .click(HtmlLocator.role('button', { name: 'Input machine of Map input 2' }))
+          .fireDocument('keydown', { key: 'Escape' });
 
         scene
-          .expect(Locator.inside(inspector, HtmlLocator.role('button', { name: 'Series 1' })))
-          .toHaveAttribute('aria-current', false)
-          .expect(HtmlLocator.role('button', { name: 'Series 1 → Map input 2: machine' }))
-          .toHaveAttribute('aria-current', 'true')
-          .expect(HtmlLocator.role('heading', { name: 'Series 1 → Map input 2: machine' }))
+          .expect(Locator.inside(inspector, Locator.text('2 boxes, 1 wire')))
           .toExist()
-          .click(Locator.inside(inspector, HtmlLocator.role('button', { name: 'Series 1' })))
+          .expect(row(/^Series 1/))
+          .toHaveAttribute('aria-expanded', 'false')
+          .click(Locator.inside(row(/^Series 1/), Locator.attr('title', 'Unfold its wires')))
+          .expect(row(/^machine → Map input 2/))
+          .toExist()
+          .click(row(/^Series 1/))
           .expectExact(HtmlCommand.Measure)
           .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
-          .expect(Locator.inside(inspector, HtmlLocator.role('button', { name: 'Series 1' })))
-          .toHaveAttribute('aria-current', 'true')
           .expect(HtmlLocator.role('group', { name: 'Series 1' }))
           .toHaveAttribute('aria-current', 'true')
-          .expect(HtmlLocator.role('heading', { name: 'Series 1' }))
+          .expect(HtmlLocator.role('textbox', { name: 'Name' }))
+          .toHaveValue('Series 1')
+          // The back control goes back to the outline, which kept its place.
+          .click(HtmlLocator.role('button', { name: 'Outline' }))
+          .expect(row(/^machine → Map input 2/))
           .toExist();
       }),
+  );
+
+  it.effect('moves within the outline by its keys, one stop of the order of focus', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+      story
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+        .send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+        )
+        .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'machine', pointer: false }))
+        .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'machine' }))
+        .send(EditorMessage.PressedEscape());
+      // Sends a key to the outline, and resolves the focus it moves.
+      const press = (key: string) => {
+        story.send(EditorMessage.PressedOutlineKey({ key }));
+        if (story.current.pending.length > 0) story.resolve(HtmlCommand.Focus, { found: true });
+      };
+
+      expect(outlineActiveOf(story.model)).toBe('box:box-1');
+      press('ArrowRight');
+      expect(story.model.expanded).toStrictEqual(['box-1']);
+      press('ArrowRight');
+      expect(story.model.outlineActive).toBe('wire:box-1:box-2:machine');
+      press('ArrowLeft');
+      expect(story.model.outlineActive).toBe('box:box-1');
+      press('End');
+      expect(story.model.outlineActive).toBe('box:box-2');
+      press('F2');
+      expect(story.model.draft).toStrictEqual({ key: 'outline:box-2', value: 'Map output 2' });
+      story
+        .send(EditorMessage.UpdatedDraft({ key: 'outline:box-2', value: 'Doubled' }))
+        .send(EditorMessage.SubmittedDraft());
+      expect(story.model.design.boxes[1]?.name).toBe('Doubled');
+      story
+        .send(EditorMessage.PressedOutlineKey({ key: 'Enter' }))
+        .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)));
+      expect(story.model.selected).toStrictEqual({ _tag: 'Box', id: 'box-2' });
+    }),
   );
 
   it.effect('selects a wire by a click on it, and removes it from the inspector', () =>
@@ -1594,18 +1835,20 @@ describe('view', () => {
         .fire(target, 'pointerdown', { button: 0, pointerId: 1, x: 100, y: 100 })
         .expectIgnored()
         .click(target)
-        .expect(HtmlLocator.role('heading', { name: 'Mealy machine 1 → Map output 2: machine' }))
+        .expect(HtmlLocator.role('heading', { name: 'Wire' }))
+        .toExist()
+        .expect(Locator.inside(inspector, Locator.text('Mealy machine 1 → Map output 2: machine')))
         .toExist()
         .click(
           HtmlLocator.role('button', {
-            name: 'Remove the wire Mealy machine 1 → Map output 2: machine',
+            name: 'Delete the wire Mealy machine 1 → Map output 2: machine',
           }),
         )
         .expectExact(HtmlCommand.Focus)
         .resolve(HtmlCommand.Focus, { found: true })
         .expect(Locator.inside(Locator.attr('width', '1'), Locator.tag('path')))
         .toHaveCount(0)
-        .expect(Locator.text('No wire is drawn yet.'))
+        .expect(Locator.text('2 boxes, 0 wires'))
         .toExist();
     }),
   );
@@ -1633,7 +1876,6 @@ describe('view', () => {
   it.effect('draws no wire whose types do not unify, and announces and shows why', () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(Editor, {});
-      const inspector = HtmlLocator.role('complementary', { name: 'Inspector' });
       const refusal =
         'Refused the wire from behavior of Behavior 2 into machine of Map output 3: the output gives Stream ?box-1.Output, and the input takes MealyMachine ?box-3.Input ?box-3.Output ?box-3.State.';
       scene
@@ -1650,13 +1892,18 @@ describe('view', () => {
         .click(HtmlLocator.role('button', { name: 'Input machine of Map output 3' }))
         .expect(canvasStatus)
         .toHaveText(refusal)
-        .expect(Locator.inside(inspector, Locator.text(refusal)))
-        .toExist()
         .expect(HtmlLocator.role('button', { name: 'Input machine of Map output 3' }))
         .toHaveAttribute('title', 'MealyMachine ?box-3.Input ?box-3.Output ?box-3.State')
-        // The one wire drawn, as it is seen and as the pointer selects it.
+        // The one wire drawn, its band, as it is seen and as the pointer selects it.
         .expect(Locator.inside(Locator.attr('width', '1'), Locator.tag('path')))
-        .toHaveCount(2)
+        .toHaveCount(3)
+        .expect(
+          Locator.inside(
+            HtmlLocator.role('region', { name: 'Notifications' }),
+            Locator.text(refusal),
+          ),
+        )
+        .toExist()
         .click(HtmlLocator.role('button', { name: 'Output behavior of Behavior 2' }))
         .fireDocument('keydown', { key: 'Escape' })
         .expect(canvasStatus)
@@ -1667,13 +1914,13 @@ describe('view', () => {
   it.effect('shows the type of every port of the selected box as the wires solve it', () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(Editor, {});
-      const inspector = HtmlLocator.role('complementary', { name: 'Inspector' });
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Series' }))
         .click(HtmlLocator.role('button', { name: 'Output machine of Mealy machine 1' }))
         .click(HtmlLocator.role('button', { name: 'Input second of Series 2' }))
-        .click(Locator.inside(inspector, HtmlLocator.role('button', { name: 'Series 2' })))
+        .fireDocument('keydown', { key: 'Escape' })
+        .click(Locator.inside(inspector, HtmlLocator.role('treeitem', { name: /^Series 2/ })))
         .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)));
 
       scene
@@ -1716,7 +1963,8 @@ describe('view', () => {
         .expect(
           Locator.inside(HtmlLocator.role('group', { name: 'Series 1' }), Locator.tag('span')),
         )
-        .toHaveCount(6)
+        // The title, and of every port its handle, the dot of the handle and its name.
+        .toHaveCount(10)
         .expect(HtmlLocator.role('button', { name: 'Input first of Series 1' }))
         .toHaveText('first')
         .expect(HtmlLocator.role('button', { name: 'Output machine of Series 1' }))
@@ -1753,54 +2001,65 @@ describe('view', () => {
     }),
   );
 
-  it.effect('writes a parameter of the selected box from its field in the inspector', () =>
-    Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
-      scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
+  it.effect(
+    'writes a parameter of the selected box from its field as Enter takes it, and shows it in the text of the design file',
+    () =>
+      Effect.gen(function* () {
+        const scene = yield* HtmlScene.make(Editor, {});
+        scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
-      scene
-        .type(HtmlLocator.role('textbox', { name: 'structure' }), 'counter')
-        .expect(HtmlLocator.role('textbox', { name: 'structure' }))
-        .toHaveValue('counter')
-        .expect(HtmlLocator.role('group', { name: 'Design file' }))
-        .toHaveText(/"parameters": \{ "structure": "counter" \}/);
-    }),
+        scene
+          .type(HtmlLocator.role('textbox', { name: 'structure' }), 'counter')
+          .keydown(HtmlLocator.role('textbox', { name: 'structure' }), 'Enter')
+          .expect(HtmlLocator.role('textbox', { name: 'structure' }))
+          .toHaveValue('counter')
+          .click(HtmlLocator.role('button', { name: 'File' }))
+          .resolve(HtmlCommand.Focus, { found: true })
+          .click(HtmlLocator.role('menuitem', { name: 'View JSON' }))
+          .expect(HtmlLocator.role('group', { name: 'Design file' }))
+          .toHaveText(/"structure": "counter"/);
+      }),
   );
 
-  it.effect('shows the design file indented by two spaces in a region the keyboard reaches', () =>
-    Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+  it.effect(
+    'shows the text of the design file in a dialog, every line numbered, in a region the keyboard reaches',
+    () =>
+      Effect.gen(function* () {
+        const scene = yield* HtmlScene.make(Editor, {});
 
-      scene
-        .expect(HtmlLocator.role('group', { name: 'Design file' }))
-        .toHaveAttribute('tabindex', '0');
-      // Read from the element itself, as the text an expectation compares has its white space collapsed.
-      expect(Locator.textOf(scene.get(HtmlLocator.role('group', { name: 'Design file' })))).toBe(
-        '{\n  "boxes": [],\n  "wires": []\n}',
-      );
-    }),
+        scene
+          .click(HtmlLocator.role('button', { name: 'File' }))
+          .resolve(HtmlCommand.Focus, { found: true })
+          .click(HtmlLocator.role('menuitem', { name: 'View JSON' }))
+          .expect(HtmlLocator.role('group', { name: 'Design file' }))
+          .toHaveAttribute('tabindex', '0');
+        // Read from the element itself, as the text an expectation compares has its white space collapsed; the numbers of the lines lead them.
+        expect(Locator.textOf(scene.get(HtmlLocator.role('group', { name: 'Design file' })))).toBe(
+          '1{2  "boxes": [],3  "wires": []4}',
+        );
+      }),
   );
 
-  it.effect('copies the design file and says so until the design changes', () =>
+  it.effect('copies the design file from the menu of the file and says so in a notification', () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(Editor, {});
-      const copied = Locator.inside(
-        HtmlLocator.role('complementary', { name: 'Inspector' }),
-        Locator.attr('role', 'status'),
-      );
 
       scene
-        .click(HtmlLocator.role('button', { name: 'Copy' }))
+        .click(HtmlLocator.role('button', { name: 'File' }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .click(HtmlLocator.role('menuitem', { name: 'Copy as JSON' }))
         .expectExact(CopyDesign)
         .resolve(
           CopyDesign,
           EditorMessage.SucceededCopyDesign({ json: '{\n  "boxes": [],\n  "wires": []\n}' }),
         )
-        .expect(copied)
-        .toHaveText('Copied.')
-        .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
-        .expect(copied)
-        .toHaveText('');
+        .expect(
+          Locator.inside(
+            HtmlLocator.role('region', { name: 'Notifications' }),
+            Locator.text('Copied the design file as JSON.'),
+          ),
+        )
+        .toExist();
     }),
   );
 
@@ -1809,18 +2068,20 @@ describe('view', () => {
       const scene = yield* HtmlScene.make(Editor, {});
 
       scene
-        .click(HtmlLocator.role('button', { name: 'Copy' }))
+        .click(HtmlLocator.role('button', { name: 'File' }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .click(HtmlLocator.role('menuitem', { name: 'Copy as JSON' }))
         .resolve(
           CopyDesign,
           EditorMessage.FailedCopyDesign({ json: '{\n  "boxes": [],\n  "wires": []\n}' }),
         )
         .expect(
           Locator.inside(
-            HtmlLocator.role('complementary', { name: 'Inspector' }),
-            Locator.attr('role', 'status'),
+            HtmlLocator.role('region', { name: 'Notifications' }),
+            Locator.text('Could not copy the design file. Select its text in View JSON instead.'),
           ),
         )
-        .toHaveText('Could not copy. Select the text instead.');
+        .toExist();
     }),
   );
 
@@ -1830,7 +2091,7 @@ describe('view', () => {
       scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
       scene
-        .click(HtmlLocator.role('button', { name: 'Delete Mealy machine 1' }))
+        .click(Locator.inside(inspector, HtmlLocator.role('button', { name: 'Delete' })))
         .expectExact(HtmlCommand.Focus)
         .resolve(HtmlCommand.Focus, { found: true })
         .expect(HtmlLocator.role('group', { name: 'Mealy machine 1' }))

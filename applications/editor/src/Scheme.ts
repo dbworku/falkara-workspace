@@ -1,6 +1,5 @@
 import { Command, Component, UiSchema } from '@effect/ui';
-import { Toggle } from '@effect/ui-kit';
-import { Html, HtmlHead } from '@effect/ui/html';
+import { Html, HtmlCommand, HtmlHead } from '@effect/ui/html';
 import * as stylex from '@stylexjs/stylex';
 import { Effect, Layer, Schema } from 'effect';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
@@ -30,8 +29,10 @@ export type SchemeModel = typeof SchemeModel.Type;
 
 /** A schema of what happens to the switch of the color scheme, each a fact named for its cause. */
 export const SchemeMessage = UiSchema.TaggedEnum({
-  /** A scheme was chosen by its button. */
+  /** A scheme was chosen by its item. */
   ClickedScheme: { scheme: SchemeChoice },
+  /** An arrow key was pressed on an item of the switch, which moves focus to the item of an index, going round. */
+  PressedSchemeKey: { index: Schema.Int },
   /** The browser gave the scheme it keeps under the key, as it was written, or nothing when it keeps none. */
   SucceededReadScheme: { stored: Schema.NullOr(Schema.String) },
   /** The browser refused to read its storage. */
@@ -45,12 +46,22 @@ export const SchemeMessage = UiSchema.TaggedEnum({
 /** What happens to the switch of the color scheme. */
 export type SchemeMessage = typeof SchemeMessage.Type;
 
+/** A schema of what the switch of the color scheme tells the editor it lies in. */
+export const SchemeEvents = UiSchema.TaggedEnum({
+  /** A scheme was chosen, which closes the menu the switch lies in. */
+  ChoseScheme: {},
+});
+
 /** The switch of the color scheme, as a component of its own: it keeps the choice in the browser and sets it on the document, apart from the design the editor holds. */
 export const SchemeDef = Html.component({
   name: 'Scheme',
   model: SchemeModel,
   message: SchemeMessage,
+  events: SchemeEvents,
 });
+
+/** An item of the switch, by its index, which the arrow keys move focus to. */
+const schemeItem = (index: number) => Html.ref(`scheme:${index}`, 'button');
 
 /** The Command that reads the scheme the browser keeps, and says what it read or that the browser refused. It reaches the storage through the key-value store of Effect, so that a test gives it one of its own. */
 export class ReadScheme extends Command.Service<ReadScheme>()('editor/ReadScheme', {
@@ -115,49 +126,71 @@ const schemes: ReadonlyArray<{
   { scheme: 'dark', label: 'Dark', glyph: ['M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z'] },
 ];
 
+/** The tick beside the chosen scheme, drawn on a square of sixteen. */
+const tick = ['M3 8.5l3 3 7-7'];
+
 /** The styles of the switch, every length and color from `stylex.env`, as those of the editor. */
 const styles = stylex.create({
-  // The switch is a row of three glyphs sunk into a well of the ground, the lowest level, the chosen one raised out of it, so that it stands out in either scheme.
+  // The switch is a group of the menu it lies in, under a quiet label, as a group of the palette is labelled.
   options: {
-    display: 'flex',
-    gap: 2,
-    padding: 2,
-    borderRadius: stylex.env.space.one,
-    backgroundColor: stylex.env.color.ground,
-  },
-  // A scheme is a glyph, named by its label, quiet until the pointer is over it, with a ring of the accent under the keyboard's focus.
-  option: {
     display: 'grid',
-    placeItems: 'center',
-    padding: stylex.env.space.half,
+    paddingBlockStart: stylex.env.space.half,
+    borderBlockStartColor: `color-mix(in oklch, ${stylex.env.color.border} 35%, transparent)`,
+    borderBlockStartStyle: 'solid',
+    borderBlockStartWidth: 1,
+    marginBlockStart: stylex.env.space.half,
+  },
+  label: {
+    paddingBlock: stylex.env.space.half,
+    paddingInline: stylex.env.space.one,
+    color: stylex.env.color.mutedText,
+    fontSize: stylex.env.fontSize.small,
+    fontWeight: 600,
+    letterSpacing: '0.03em',
+    textTransform: 'uppercase',
+  },
+  // A scheme is an item of the menu: the tick where it is chosen, its glyph and its label, washed under the pointer and the keyboard's focus, with a ring of the accent under the keyboard's focus.
+  option: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: stylex.env.space.one,
+    minHeight: 32,
+    paddingBlock: 0,
+    paddingInline: stylex.env.space.one,
     borderWidth: 0,
     borderRadius: stylex.env.space.half,
-    backgroundColor: 'transparent',
-    color: {
-      default: stylex.env.color.mutedText,
-      ':hover': stylex.env.color.text,
+    backgroundColor: {
+      default: 'transparent',
+      ':hover': stylex.env.color.wash,
+      ':focus-visible': stylex.env.color.wash,
     },
+    color: stylex.env.color.text,
+    fontFamily: 'inherit',
+    fontSize: 'inherit',
+    textAlign: 'start',
     cursor: 'pointer',
     outlineColor: stylex.env.color.accent,
-    outlineOffset: 2,
+    outlineOffset: -2,
     outlineStyle: { default: 'none', ':focus-visible': 'solid' },
     outlineWidth: 2,
   },
-  // The chosen scheme: raised out of the well with a shadow, in the accent, so that it is told apart by more than its color.
-  chosen: {
-    backgroundColor: stylex.env.color.raised,
-    boxShadow: '0 1px 3px color-mix(in oklch, black 25%, transparent)',
-    color: {
-      default: stylex.env.color.accent,
-      ':hover': stylex.env.color.accent,
-    },
-  },
   glyph: {
+    flexShrink: 0,
     fill: 'none',
     stroke: 'currentColor',
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
     strokeWidth: 1.5,
+  },
+  // The tick of the chosen scheme, in the accent; its place is kept by the others, so that the labels line up.
+  tick: {
+    color: stylex.env.color.accent,
+  },
+  untick: {
+    visibility: 'hidden',
+  },
+  muted: {
+    color: stylex.env.color.mutedText,
   },
   // The status is read aloud and not seen, as the switch has no room for a sentence beside it.
   status: {
@@ -178,7 +211,11 @@ export const SchemeNoDeps = SchemeDef.make({
   init: ($) => $.set({ chosen: null, forgotten: false }).run(ReadScheme.make()),
   update: {
     ClickedScheme: ($, { scheme }) =>
-      $.evolve({ chosen: scheme }).run(WriteScheme.make({ scheme })),
+      $.evolve({ chosen: scheme })
+        .run(WriteScheme.make({ scheme }))
+        .emit(SchemeEvents.ChoseScheme()),
+    PressedSchemeKey: ($, { index }) =>
+      $.run(HtmlCommand.Focus.make({ ref: schemeItem(index) }).pipe(Command.asNoop)),
     SucceededReadScheme: ($, { stored }) =>
       $.model.chosen !== null
         ? $.model
@@ -187,28 +224,50 @@ export const SchemeNoDeps = SchemeDef.make({
     SucceededWriteScheme: ($) => $.evolve({ forgotten: false }),
     FailedWriteScheme: ($) => $.evolve({ forgotten: true }),
   },
-  // The schemes as toggle buttons in a named group, each a glyph named by its label, which its title shows under the pointer, the chosen one pressed, with a status that says when the browser keeps no choice.
+  // The schemes as the radio items of a group of a menu, labelled Theme, each its tick where it is chosen, its glyph and its label, moved between by the arrow keys, with a status that says when the browser keeps no choice.
   view: (h, model) =>
-    styled(h.div.attrs({ role: 'group', 'aria-label': 'Color scheme' }), styles.options).children(
-      schemes.map(({ scheme, label, glyph }) =>
+    styled(h.div.attrs({ role: 'group', 'aria-label': 'Theme' }), styles.options).children(
+      styled(h.span.attr('aria-hidden', 'true'), styles.label).children('Theme'),
+      schemes.map(({ scheme, label, glyph }, index) =>
         styled(
-          Toggle(h, {
-            element: h.button.key(scheme).attrs({ 'aria-label': label, title: label }),
-            props: { pressed: model.chosen === scheme },
-            onToggle: () => SchemeMessage.ClickedScheme({ scheme }),
-          }),
+          h.button
+            .key(scheme)
+            .ref(schemeItem(index))
+            .attrs({
+              type: 'button',
+              role: 'menuitemradio',
+              'aria-checked': model.chosen === scheme ? 'true' : 'false',
+            })
+            .on('click', SchemeMessage.ClickedScheme({ scheme }))
+            .on(
+              'keydown',
+              ({ key }) =>
+                key === 'ArrowDown' || key === 'ArrowUp'
+                  ? SchemeMessage.PressedSchemeKey({
+                      index:
+                        (index + (key === 'ArrowDown' ? 1 : -1) + schemes.length) % schemes.length,
+                    })
+                  : undefined,
+              { preventDefault: true },
+            ),
           styles.option,
-          model.chosen === scheme && styles.chosen,
         ).children(
-          styled(
-            h.svg.attrs({
-              viewBox: '0 0 16 16',
-              width: '16',
-              height: '16',
-              'aria-hidden': 'true',
-            }),
-            styles.glyph,
-          ).children(glyph.map((path, index) => h.path.key(`${index}`).attr('d', path))),
+          [
+            { paths: tick, style: model.chosen === scheme ? styles.tick : styles.untick },
+            { paths: glyph, style: styles.muted },
+          ].map(({ paths, style }, at) =>
+            styled(
+              h.svg.key(`${at}`).attrs({
+                viewBox: '0 0 16 16',
+                width: '16',
+                height: '16',
+                'aria-hidden': 'true',
+              }),
+              styles.glyph,
+              style,
+            ).children(paths.map((path, each) => h.path.key(`${each}`).attr('d', path))),
+          ),
+          h.span.children(label),
         ),
       ),
       styled(h.p.attr('role', 'status'), styles.status).children(

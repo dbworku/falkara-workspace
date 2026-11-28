@@ -173,3 +173,16 @@ describe('setParameter', () => {
     expect(written.boxes.map((box) => box.parameters)).toStrictEqual([{ structure: 'toggle' }, {}]);
   });
 });
+
+describe('rename', () => {
+  it('names the box of the id, trimmed, and takes the name away for an empty one', () => {
+    const named = Design.rename('box-1', '  Counter ')(wired);
+
+    expect(named.boxes.map((box) => box.name)).toStrictEqual(['Counter', undefined]);
+    expect(Design.rename('box-1', ' ')(named).boxes[0]).toStrictEqual(wired.boxes[0]);
+  });
+
+  it('changes nothing Lean reads', () => {
+    expect(Design.isSameElaboration(Design.rename('box-2', 'Doubled')(wired), wired)).toBe(true);
+  });
+});

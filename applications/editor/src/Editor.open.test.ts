@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { HtmlFiles } from '@effect/ui/html';
+import { HtmlCommand, HtmlFiles } from '@effect/ui/html';
 import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing';
 import { Locator, Story } from '@effect/ui/testing';
 import { describe, expect, it } from '@effect/vitest';
@@ -33,11 +33,18 @@ const wiredFile = new File([JSON.stringify(wired, null, 2)], 'Wired.design.json'
   type: 'application/json',
 });
 
-/** The status of the design file in the inspector, which says how the last opening or copy went. */
-const fileStatus = Locator.inside(
-  HtmlLocator.role('complementary', { name: 'Inspector' }),
-  Locator.attr('role', 'status'),
-);
+/** The name of the design file in the header of the inspector. */
+const fileName = (name: string) =>
+  Locator.inside(
+    HtmlLocator.role('complementary', { name: 'Inspector' }),
+    HtmlLocator.role('heading', { name }),
+  );
+
+/** The notifications over the canvas, which say how the last opening or copy went. */
+const notifications = HtmlLocator.role('region', { name: 'Notifications' });
+
+/** The dot of the header that marks changes no file keeps. */
+const unsaved = HtmlLocator.role('img', { name: 'Unsaved changes' });
 
 describe('OpenDesign', () => {
   it.effect('opens a file that holds a design whose wires unify', () =>
@@ -140,11 +147,7 @@ describe('update', () => {
         expect(story.model.design).toStrictEqual(wired);
         expect(story.model.selected).toBeNull();
         expect(story.model.view).toStrictEqual({ x: 0, y: 0, zoom: 1 });
-        expect(story.model.opened).toStrictEqual({
-          _tag: 'Opened',
-          name: 'Wired.design.json',
-          design: wired,
-        });
+        expect(story.model.file).toStrictEqual({ name: 'Wired.design.json', design: wired });
         story.send(
           EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
         );
@@ -166,7 +169,7 @@ describe('update', () => {
         .expectNone();
 
       expect(story.model.design).toStrictEqual(Design.empty);
-      expect(story.model.opened).toBeNull();
+      expect(story.model.file).toBeNull();
     }),
   );
 
@@ -187,49 +190,60 @@ describe('update', () => {
         );
 
       expect(story.model.design).toStrictEqual(design);
-      expect(story.model.opened).toStrictEqual({
-        _tag: 'Refused',
-        name: 'Wired.design.json',
-        reason: 'A reason.',
-      });
+      expect(story.model.file).toBeNull();
+      expect(story.model.toasts.map(({ kind, text }) => ({ kind, text }))).toStrictEqual([
+        { kind: 'error', text: 'Could not open Wired.design.json. A reason.' },
+      ]);
     }),
   );
 });
 
 describe('view', () => {
-  it.effect('says the file was opened until the design changes', () =>
-    Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
-      const opened = yield* OpenDesign.make({ file: wiredFile }).effect;
+  it.effect(
+    'names the file opened from its menu in the header, and marks the changes it does not keep',
+    () =>
+      Effect.gen(function* () {
+        const scene = yield* HtmlScene.make(Editor, {});
+        const opened = yield* OpenDesign.make({ file: wiredFile }).effect;
 
-      scene
-        .click(HtmlLocator.role('button', { name: 'Open' }))
-        .expectExact(HtmlFiles.Pick)
-        .resolve(HtmlFiles.Pick, { opened: true, files: [wiredFile] })
-        .resolve(OpenDesign, opened)
-        .expect(fileStatus)
-        .toHaveText('Opened Wired.design.json.')
-        .expect(HtmlLocator.role('group', { name: 'Map output 5' }))
-        .toExist()
-        .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
-        .expect(fileStatus)
-        .toHaveText('');
-    }),
+        scene
+          .expect(fileName('Untitled design'))
+          .toExist()
+          .click(HtmlLocator.role('button', { name: 'File' }))
+          .resolve(HtmlCommand.Focus, { found: true })
+          .click(HtmlLocator.role('menuitem', { name: /^Open…/ }))
+          .expectExact(HtmlFiles.Pick)
+          .resolve(HtmlFiles.Pick, { opened: true, files: [wiredFile] })
+          .resolve(OpenDesign, opened)
+          .expect(fileName('Wired.design.json'))
+          .toExist()
+          .expect(Locator.inside(notifications, Locator.text('Opened Wired.design.json.')))
+          .toExist()
+          .expect(HtmlLocator.role('group', { name: 'Map output 5' }))
+          .toExist()
+          .expect(unsaved)
+          .toHaveCount(0)
+          .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
+          .expect(unsaved)
+          .toHaveCount(1);
+      }),
   );
 
-  it.effect('says why the file was refused, in place of what was said of the last copy', () =>
+  it.effect('says in a notification what was copied, and why a file was refused', () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(Editor, {});
 
       scene
-        .click(HtmlLocator.role('button', { name: 'Copy' }))
+        .click(HtmlLocator.role('button', { name: 'File' }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .click(HtmlLocator.role('menuitem', { name: 'Copy as JSON' }))
         .resolve(
           CopyDesign,
           EditorMessage.SucceededCopyDesign({ json: '{\n  "boxes": [],\n  "wires": []\n}' }),
         )
-        .expect(fileStatus)
-        .toHaveText('Copied.')
-        .click(HtmlLocator.role('button', { name: 'Open' }))
+        .expect(Locator.inside(notifications, Locator.text('Copied the design file as JSON.')))
+        .toExist()
+        .fireDocument('keydown', { key: 'o', meta: true })
         .resolve(HtmlFiles.Pick, { opened: true, files: [wiredFile] })
         .resolve(
           OpenDesign,
@@ -238,12 +252,10 @@ describe('view', () => {
             reason: 'The browser could not read the file.',
           }),
         )
-        .expect(fileStatus)
-        .toHaveText('Could not open Wired.design.json.')
         .expect(
           Locator.inside(
-            HtmlLocator.role('complementary', { name: 'Inspector' }),
-            Locator.text('The browser could not read the file.'),
+            notifications,
+            Locator.text('Could not open Wired.design.json. The browser could not read the file.'),
           ),
         )
         .toExist();

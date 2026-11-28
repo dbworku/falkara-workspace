@@ -1,8 +1,8 @@
 import { UiSchema } from '@effect/ui';
 import { Html } from '@effect/ui/html';
-import { Array, Option, Schema } from 'effect';
+import { Array, Option, Result, Schema } from 'effect';
 
-import { Design, Port, Position, isSameElaboration } from '#src/Design';
+import { Box, Design, Port, Position, Wire, add, connect, isSameElaboration } from '#src/Design';
 import * as Diagnostics from '#src/Diagnostics';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
@@ -97,24 +97,67 @@ export const Check = Schema.Union([
 /** The last check of the design by Lean. */
 export type Check = typeof Check.Type;
 
-/** A schema of the last design file chosen to be opened, by its name: opened, with the design it held, which tells whether the design changed since; or refused, for the reason the file is no design the editor could have made. */
-export const Opened = Schema.Union([
-  Schema.TaggedStruct('Opened', {
-    /** The name of the file. */
-    name: Schema.String,
-    /** The design the file held, which the canvas took. */
-    design: Design,
-  }),
-  Schema.TaggedStruct('Refused', {
-    /** The name of the file. */
-    name: Schema.String,
-    /** Why the design on the canvas stayed: the file could not be read, held no design, or held a wire whose types do not unify. */
-    reason: Schema.String,
-  }),
+/** A schema of the design file the design was last opened from or saved to: its name, and the design it holds, which tells whether the design changed since and has changes the file does not keep. */
+export const DesignFile = Schema.Struct({
+  /** The name of the file, as `Twice.design.json`. */
+  name: Schema.String,
+  /** The design the file holds. */
+  design: Design,
+});
+
+/** The design file the design was last opened from or saved to. */
+export type DesignFile = typeof DesignFile.Type;
+
+/** A schema of the items of the menu of the design file: open a file, save the design to its file, copy its text, view its text, and the sheet of every key of the editor. */
+export const FileItem = Schema.Literals(['open', 'save', 'copy', 'json', 'shortcuts']);
+
+/** An item of the menu of the design file. */
+export type FileItem = typeof FileItem.Type;
+
+/** A schema of a notification over the canvas: its number, which names it among the others, whether it tells of a success, which goes by itself, or of an error, which stays until the person dismisses it, what it says, what its one action does, if it has one, and whether the pointer rests on it, which holds it. */
+export const Toast = Schema.Struct({
+  /** The number of the notification, one more than that of the one before. */
+  id: Schema.Int,
+  /** Whether it tells of a success or of an error. */
+  kind: Schema.Literals(['success', 'error']),
+  /** What it says. */
+  text: Schema.String,
+  /** What its action does, if it has one: step to the first problem Lean found. */
+  action: Schema.NullOr(Schema.Literal('problems')),
+  /** Whether the pointer rests on it, which holds it where it would go by itself. */
+  paused: Schema.Boolean,
+});
+
+/** A notification over the canvas. */
+export type Toast = typeof Toast.Type;
+
+/** A schema of a line a dragged box is drawn to, as `Geometry.Guide` describes it. */
+export const Guide = Schema.Struct({
+  axis: Schema.Literals(['x', 'y']),
+  at: Schema.Finite,
+  from: Schema.Finite,
+  to: Schema.Finite,
+});
+
+/** A schema of a choice of the zoom menu: the view fitted to every box, or to the selected ones, or a level. */
+export const ZoomChoice = Schema.Union([Schema.Literals(['fit', 'selection']), Schema.Finite]);
+
+/** A choice of the zoom menu. */
+export type ZoomChoice = typeof ZoomChoice.Type;
+
+/** A schema of the items of the context menu: of a box, its renaming, its duplicate, the removal of its wires and its deletion; of a wire, its deletion; and of the canvas, a primitive added where the menu was opened, the boxes copied last pasted there, and the view fitted to every box. */
+export const MenuItem = Schema.Literals([
+  'rename',
+  'duplicate',
+  'disconnect',
+  'delete',
+  'add',
+  'paste',
+  'fit',
 ]);
 
-/** The last design file chosen to be opened. */
-export type Opened = typeof Opened.Type;
+/** An item of the context menu. */
+export type MenuItem = typeof MenuItem.Type;
 
 /** A schema of what the editor holds: the design, and what the person is doing to it, which no design file keeps. */
 export const EditorModel = Schema.Struct({
@@ -124,19 +167,71 @@ export const EditorModel = Schema.Struct({
   placed: Schema.Int,
   /** The box or the wire the inspector shows and the canvas highlights, if one is selected. */
   selected: Schema.NullOr(Entity),
+  /** The boxes selected with the selected box, by their ids, as by Shift and a click or by a marquee, which move, are copied and are deleted with it; none while one box or a wire or nothing is selected. */
+  also: Schema.Array(Schema.String),
   /** The output port a wire is being drawn from, until an input port is chosen or the drawing is given up. */
   connecting: Schema.NullOr(Port),
-  /** The box being dragged by its header: where the pointer pressed it and where the box lay then, so that every move places the box by how far the pointer went, and a cancelled drag puts it back. */
+  /** The boxes being dragged by the header of one of them: the box pressed, where the pointer pressed it and where every selected box lay then, so that every move places the boxes by how far the pointer went, and a cancelled drag puts them back. */
   dragging: Schema.NullOr(
     Schema.Struct({
-      /** The id of the box. */
+      /** The id of the box whose header was pressed. */
       box: Schema.String,
       /** Where the pointer pressed the header, in the viewport. */
       pointer: Position,
-      /** Where the box lay when it was pressed, on the canvas. */
-      origin: Position,
+      /** Where every box dragged lay when the header was pressed, on the canvas, by its id. */
+      origins: Schema.Record(Schema.String, Position),
     }),
   ),
+  /** The lines the box being dragged is drawn to, along the edges and the middles of the boxes beside it. */
+  guides: Schema.Array(Guide),
+  /** The marquee a pointer drags over the canvas where no box lies, which selects every box it touches: where the pointer pressed and where it is, in the viewport, and whether Shift was held, which adds the boxes to those selected. */
+  marquee: Schema.NullOr(
+    Schema.Struct({
+      /** The id of the pointer. */
+      pointer: Schema.Finite,
+      /** Where the pointer pressed, in the viewport. */
+      press: Position,
+      /** Where the pointer is, in the viewport. */
+      at: Position,
+      /** Whether the boxes it touches are added to those selected. */
+      additive: Schema.Boolean,
+    }),
+  ),
+  /** Where the pointer is over the canvas, on the canvas, which a paste places boxes at; nothing while it is elsewhere. */
+  cursor: Schema.NullOr(Position),
+  /** Whether Space is held while the pointer is over the canvas, which makes a press anywhere on it pan the view. */
+  spaceHeld: Schema.Boolean,
+  /** The wire the pointer is over, named by the input port it enters, whose ends the canvas highlights. */
+  hoveredWire: Schema.NullOr(Port),
+  /** The quick search of the primitives opened on the canvas: where on the canvas a box of the primitive chosen is placed, the text it is searched by, the option the keyboard is on, and the output port a wire released there leaves, if one was, which shows only the primitives that take it and wires the box placed. */
+  quickAdd: Schema.NullOr(
+    Schema.Struct({
+      /** Where on the canvas the box is placed. */
+      at: Position,
+      /** The text the primitives are searched by. */
+      query: Schema.String,
+      /** The index of the option the keyboard is on. */
+      active: Schema.Int,
+      /** The output port a wire released on the canvas leaves, if one was. */
+      from: Schema.NullOr(Port),
+    }),
+  ),
+  /** The context menu opened on the canvas: where on the canvas it was opened, and the box or the wire it was opened on, or nothing for the canvas itself. */
+  menu: Schema.NullOr(Schema.Struct({ at: Position, target: Schema.NullOr(Entity) })),
+  /** Whether the menu of the zoom levels is open. */
+  zoomMenu: Schema.Boolean,
+  /** The box whose name is being written on the canvas, and the name as it is written. */
+  renaming: Schema.NullOr(Schema.Struct({ box: Schema.String, text: Schema.String })),
+  /** The boxes copied last, with the wires between them, which a paste places again. */
+  clipboard: Schema.NullOr(Schema.Struct({ boxes: Schema.Array(Box), wires: Schema.Array(Wire) })),
+  /** The notifications over the canvas, the newest last. */
+  toasts: Schema.Array(Toast),
+  /** How many notifications were ever shown, which numbers the next one. */
+  toastCount: Schema.Int,
+  /** The index of the problem of the last check the person stepped to last, if they stepped to one. */
+  problem: Schema.NullOr(Schema.Int),
+  /** Whether the view last changed by a step the person asked for, as a fit or a step to a problem, which the canvas glides to rather than jumps; a pan or a zoom by the pointer follows it at once. */
+  gliding: Schema.Boolean,
   /** The press on an output port that may become a wire drawn by dragging: the port, where the pointer pressed it and where it is now, both in the viewport, and where the corner of the canvas panel lies in the viewport, once it is measured, which with the view places the pointer on the canvas. */
   drawing: Schema.NullOr(
     Schema.Struct({
@@ -179,8 +274,8 @@ export const EditorModel = Schema.Struct({
   rail: Schema.Boolean,
   /** The drag of the edge of the palette: where the pointer pressed it, in the viewport, and the width of the palette then. */
   resizing: Schema.NullOr(Schema.Struct({ pointer: Schema.Finite, from: Schema.Finite })),
-  /** The size of the canvas panel as the browser last gave it, which places a box chosen in the palette in the middle of the view; unknown until the browser gives it. */
-  panelSize: Schema.NullOr(Schema.Struct({ width: Schema.Finite, height: Schema.Finite })),
+  /** The rectangle of the canvas panel in the viewport as the browser last gave it, which places a box chosen in the palette in the middle of the view, fits the view to the boxes, and places a pointer on the canvas; unknown until the browser gives it. */
+  panel: Schema.NullOr(Rectangle),
   /** The box placed last from the palette, which the canvas highlights as it appears, so that the eye finds it. */
   inserted: Schema.NullOr(Schema.String),
   /** The designs before the one on the canvas, the last the latest, which undo goes back to, and those after it, the first the next, which redo goes forward to. */
@@ -202,17 +297,28 @@ export const EditorModel = Schema.Struct({
       origin: Schema.NullOr(Position),
     }),
   ),
-  /** The last copy of the design file to the clipboard: the text that was copied and whether the clipboard took it, which the inspector says for as long as the design file is that text. */
-  copied: Schema.NullOr(
-    Schema.Struct({
-      /** The text of the design file that was copied. */
-      json: Schema.String,
-      /** Whether the clipboard took the text. */
-      succeeded: Schema.Boolean,
-    }),
-  ),
-  /** The last design file chosen to be opened, which the inspector says: opened, for as long as the design stays what the file held; refused, until another file is chosen. */
-  opened: Schema.NullOr(Opened),
+  /** The design file the design was last opened from or saved to, which the header of the inspector names; none for a design never opened or saved, which is untitled. */
+  file: Schema.NullOr(DesignFile),
+  /** Whether the menu of the design file is open. */
+  fileMenu: Schema.Boolean,
+  /** The dialog open over the editor, if one is: the text of the design file, or the sheet of every key of the editor. */
+  dialog: Schema.NullOr(Schema.Literals(['json', 'shortcuts'])),
+  /** The boxes of the outline whose wires the person unfolded, by their ids. */
+  expanded: Schema.Array(Schema.String),
+  /** The row of the outline, by its key, that takes the keyboard's focus as the outline is tabbed into, as the outline is one stop of the order of focus; the first row where none is, or where it is no longer shown. */
+  outlineActive: Schema.NullOr(Schema.String),
+  /** The text the outline is filtered by, which shows only the boxes whose name holds it; the whole outline while it is empty. */
+  outlineFilter: Schema.String,
+  /** The box or the wire the pointer rests on in the outline, which the canvas highlights as it highlights what the pointer rests on there. */
+  highlighted: Schema.NullOr(Entity),
+  /** The field of the inspector being written, by its key, and the text as it stands, which the design takes as Enter is pressed or focus leaves the field, and which Escape gives up. */
+  draft: Schema.NullOr(Schema.Struct({ key: Schema.String, value: Schema.String })),
+  /** The width of the inspector in CSS pixels, which the person sets by dragging its edge, between `Geometry.inspectorWidths`. */
+  inspectorWidth: Schema.Finite,
+  /** Whether the inspector is folded to its rail. */
+  inspectorFolded: Schema.Boolean,
+  /** The drag of the edge of the inspector: where the pointer pressed it, in the viewport, and the width of the inspector then. */
+  resizingInspector: Schema.NullOr(Schema.Struct({ pointer: Schema.Finite, from: Schema.Finite })),
   /** The last wire refused as its types do not unify with those of the design, which the canvas announces and the inspector shows until a wire is drawn or started anew. */
   refused: Schema.NullOr(Typing.Mismatch),
   /** The last check of the design by Lean, if the design was ever checked. */
@@ -221,6 +327,54 @@ export const EditorModel = Schema.Struct({
 
 /** What the editor holds. */
 export type EditorModel = typeof EditorModel.Type;
+
+/** Whether the design has changes no file keeps: it differs from the design of its file, or, never opened or saved, it holds a box. */
+export const isDirty = (model: EditorModel): boolean =>
+  model.file === null
+    ? model.design.boxes.length > 0
+    : !Schema.toEquivalence(Design)(model.file.design, model.design);
+
+/** The name a box goes by where a person reads it, on the canvas and in the inspector alike: the name the person gave it, else the title of its primitive and the number the editor gave it, as `Series 1`. A box of a design file whose id is no number of the editor's goes by its id after the title, and a box whose primitive the palette does not offer by the name of the primitive. */
+export const boxName = (box: Box): string =>
+  box.name ??
+  `${Option.match(Palette.find(box.primitive), {
+    onNone: () => box.primitive,
+    onSome: (primitive) => primitive.title,
+  })} ${box.id.startsWith('box-') ? box.id.slice('box-'.length) : box.id}`;
+
+/** The rows of the outline, in the order they are shown and the keyboard moves between them: every box whose name holds the filter, in the order of the design, and under each box the person unfolded its wires, those it sends first and those it takes after; each with the key that names it among the rows and what it selects. */
+export const outlineRowsOf = (
+  model: EditorModel,
+): ReadonlyArray<{ readonly key: string; readonly entity: Entity; readonly box: Box }> =>
+  model.design.boxes
+    .filter((box) => boxName(box).toLowerCase().includes(model.outlineFilter.trim().toLowerCase()))
+    .flatMap((box) => [
+      { key: `box:${box.id}`, entity: { _tag: 'Box', id: box.id } as const, box },
+      ...(model.expanded.includes(box.id)
+        ? [
+            ...model.design.wires.filter((wire) => wire.from.box === box.id),
+            ...model.design.wires.filter((wire) => wire.to.box === box.id),
+          ].map((wire) => ({
+            key: `wire:${box.id}:${wire.to.box}:${wire.to.port}`,
+            entity: { _tag: 'Wire', to: wire.to } as const,
+            box,
+          }))
+        : []),
+    ]);
+
+/** The row of the outline that takes the keyboard's focus: the active one where it is shown, else the first. */
+export const outlineActiveOf = (model: EditorModel): string | null => {
+  const rows = outlineRowsOf(model);
+  return rows.some(({ key }) => key === model.outlineActive)
+    ? model.outlineActive
+    : (rows[0]?.key ?? null);
+};
+
+/** Why the text of a field of the inspector is no value the design can take, if it is none: a coordinate of a box is a number of CSS pixels. */
+export const invalidOf = (key: string, value: string): Option.Option<string> =>
+  (key.startsWith('x:') || key.startsWith('y:')) && !/^\s*-?\d+(\.\d+)?\s*$/.test(value)
+    ? Option.some('Write a number of pixels, such as 32.')
+    : Option.none();
 
 /** Whether the design changed since its last check in a way Lean reads: a box or a wire added or removed, or a parameter written anew; moving a box changes nothing Lean reads. */
 export const isStale = (model: EditorModel): boolean =>
@@ -327,22 +481,181 @@ export const pointerOf = (model: EditorModel): Option.Option<Position> =>
         y: (model.drawing.pointer.y - model.drawing.origin.y - model.view.y) / model.view.zoom,
       });
 
-/** The input port the pointer that drags a wire is over, if it is over one the wire can enter: an input port of another box than the one the wire leaves. Of boxes that overlap, the one placed last, which is drawn over the others, is taken. */
-export const aimedOf = (model: EditorModel): Option.Option<Port> =>
-  Option.flatMap(pointerOf(model), (pointer) =>
-    Array.findLast(
-      model.design.boxes.flatMap((box) =>
-        box.id === model.drawing?.from.box
-          ? []
-          : Option.match(Palette.find(box.primitive), {
-              onNone: () => [],
-              onSome: (primitive) =>
-                primitive.inputs.map((port, index) => ({ box, port: port.name, index })),
-            }),
-      ),
-      ({ box, index }) => Geometry.isOverInput(pointer, box.position, index),
-    ).pipe(Option.map(({ box, port }) => ({ box: box.id, port }))),
+/** Whether a wire from an output port can enter an input port of the design: the input lies on another box than the output, as no composition of the theory wires a box to itself, and the types of the design with the wire unify. */
+export const takes = (design: Design, from: Port, to: Port): boolean =>
+  from.box !== to.box &&
+  Result.isSuccess(Typing.solve(connect({ from, to })(design), Palette.primitives));
+
+/** Every input port of the design with where a wire enters it on the canvas, of the boxes whose primitive the palette offers. */
+const inputsOf = (design: Design) =>
+  design.boxes.flatMap((box) =>
+    Option.match(Palette.find(box.primitive), {
+      onNone: () => [],
+      onSome: (primitive) =>
+        primitive.inputs.map((port, index) => ({
+          to: { box: box.id, port: port.name },
+          box,
+          index,
+          anchor: Geometry.inputAnchor(box.position, index),
+        })),
+    }),
   );
+
+/** The input port the pointer that drags a wire is over, if it is over one. Of boxes that overlap, the one placed last, which is drawn over the others, is taken. */
+const overOf = (model: EditorModel): Option.Option<Port> =>
+  Option.flatMap(pointerOf(model), (pointer) =>
+    Option.map(
+      Array.findLast(inputsOf(model.design), ({ box, index }) =>
+        Geometry.isOverInput(pointer, box.position, index),
+      ),
+      ({ to }) => to,
+    ),
+  );
+
+/** The input port a dragged wire is drawn to, if one takes it at the pointer: the one the pointer is over, where it takes the wire; or, where the pointer is over none, of the input ports that take the wire, the nearest whose end lies within the snap radius of the pointer, over the zoom, so that a wire never needs precise aiming, while a port the person points at is never passed over for another. */
+export const aimedOf = (model: EditorModel): Option.Option<Port> =>
+  Option.flatMap(
+    Option.all([pointerOf(model), Option.fromNullishOr(model.drawing)]),
+    ([pointer, drawing]) =>
+      Option.match(overOf(model), {
+        onSome: (to) => (takes(model.design, drawing.from, to) ? Option.some(to) : Option.none()),
+        onNone: () =>
+          Option.map(
+            Array.head(
+              inputsOf(model.design)
+                .filter(({ to }) => takes(model.design, drawing.from, to))
+                .map((input) => ({
+                  ...input,
+                  distance: Math.hypot(pointer.x - input.anchor.x, pointer.y - input.anchor.y),
+                }))
+                .filter(({ distance }) => distance <= Geometry.snapRadius / model.view.zoom)
+                .sort((a, b) => a.distance - b.distance),
+            ),
+            ({ to }) => to,
+          ),
+      }),
+  );
+
+/** The input port the pointer that drags a wire is over where it does not take the wire: one of the box the wire leaves, or one whose types do not unify with the wire, which a release there is refused by. */
+export const rejectedOf = (model: EditorModel): Option.Option<Port> =>
+  Option.isSome(aimedOf(model)) ? Option.none() : overOf(model);
+
+/** The rectangle of the canvas a box takes: as wide as a box and as high as its header and the rows of the side with more ports, or its header alone where the palette does not offer its primitive. */
+export const boundsOfBox = (box: Box): Geometry.Bounds => ({
+  x: box.position.x,
+  y: box.position.y,
+  width: Geometry.boxWidth,
+  height: Geometry.boxHeight(
+    Option.match(Palette.find(box.primitive), {
+      onNone: () => 0,
+      onSome: (primitive) => Math.max(primitive.inputs.length, primitive.outputs.length),
+    }),
+  ),
+});
+
+/** The box of the design at a point of the canvas, if one lies there: of boxes that overlap, the one placed last, which is drawn over the others. */
+export const boxAt = (design: Design, point: Position): Option.Option<Box> =>
+  Array.findLast(design.boxes, (box) => {
+    const bounds = boundsOfBox(box);
+    return (
+      point.x >= bounds.x &&
+      point.x <= bounds.x + bounds.width &&
+      point.y >= bounds.y &&
+      point.y <= bounds.y + bounds.height
+    );
+  });
+
+/** The ids of every selected box, the one the inspector shows first, of the boxes the design has. */
+export const selectedBoxesOf = (model: EditorModel): ReadonlyArray<string> =>
+  [...(model.selected?._tag === 'Box' ? [model.selected.id] : []), ...model.also].filter((id) =>
+    model.design.boxes.some((box) => box.id === id),
+  );
+
+/** Where a point of the viewport lies on the canvas, through the place of the canvas panel in the viewport, its corner taken for the corner of the viewport until the browser gives it, and the view. */
+export const toCanvas = (model: EditorModel, point: Position): Position => ({
+  x: (point.x - (model.panel?.x ?? 0) - model.view.x) / model.view.zoom,
+  y: (point.y - (model.panel?.y ?? 0) - model.view.y) / model.view.zoom,
+});
+
+/** The rectangle of the canvas the marquee covers, if one is being dragged. */
+export const marqueeOf = (model: EditorModel): Option.Option<Geometry.Bounds> =>
+  Option.map(Option.fromNullishOr(model.marquee), (marquee) => {
+    const press = toCanvas(model, marquee.press);
+    const at = toCanvas(model, marquee.at);
+    return {
+      x: Math.min(press.x, at.x),
+      y: Math.min(press.y, at.y),
+      width: Math.abs(at.x - press.x),
+      height: Math.abs(at.y - press.y),
+    };
+  });
+
+/** The ids of the boxes the marquee touches, if one is being dragged. */
+export const marqueedOf = (model: EditorModel): ReadonlyArray<string> =>
+  Option.match(marqueeOf(model), {
+    onNone: () => [],
+    onSome: (area) =>
+      model.design.boxes
+        .filter((box) => {
+          const bounds = boundsOfBox(box);
+          return (
+            bounds.x < area.x + area.width &&
+            bounds.x + bounds.width > area.x &&
+            bounds.y < area.y + area.height &&
+            bounds.y + bounds.height > area.y
+          );
+        })
+        .map((box) => box.id),
+  });
+
+/** What Lean refuses of the design as it stands, the problems of its last check; none while it was never checked or changed since. */
+export const problemsOf = (model: EditorModel): ReadonlyArray<Diagnostics.Refusal> =>
+  Option.match(diagnosticsOf(model), {
+    onNone: () => [],
+    onSome: (diagnostics) => diagnostics.refusals,
+  });
+
+/** The view that shows boxes of the design whole, as large as the canvas panel allows but no larger than a largest zoom, if the browser gave the size of the panel and there are boxes to show. */
+export const fitOf = (
+  model: EditorModel,
+  design: Design,
+  ids: ReadonlyArray<string>,
+  largest: number,
+): Option.Option<View> =>
+  Option.flatMap(Option.fromNullishOr(model.panel), (panel) =>
+    Option.map(
+      Option.fromNullishOr(
+        Geometry.union(design.boxes.filter((box) => ids.includes(box.id)).map(boundsOfBox)),
+      ),
+      (bounds) => Geometry.fit(bounds, panel, largest),
+    ),
+  );
+
+/** The primitives the quick search offers, each with the input port of it a wire released on the canvas would enter: those whose title or category holds the search, as the palette shows them; and where a wire was released, only those with an input port that takes it, as a box of the primitive placed where the search was opened. */
+export const quickOptionsOf = (
+  model: EditorModel,
+): ReadonlyArray<{ readonly primitive: Palette.Primitive; readonly port: string | null }> =>
+  model.quickAdd === null
+    ? []
+    : Palette.primitives
+        .filter((primitive) => Palette.matches(primitive, model.quickAdd?.query ?? ''))
+        .flatMap(
+          (primitive): ReadonlyArray<{ primitive: Palette.Primitive; port: string | null }> => {
+            const from = model.quickAdd?.from ?? null;
+            if (from === null) return [{ primitive, port: null }];
+            const id = `box-${model.placed + 1}`;
+            const design = add({
+              id,
+              primitive: primitive.name,
+              position: model.quickAdd?.at ?? { x: 0, y: 0 },
+              parameters: Object.fromEntries(primitive.parameters.map(({ name }) => [name, ''])),
+            })(model.design);
+            return primitive.inputs
+              .filter((port) => takes(design, from, { box: id, port: port.name }))
+              .slice(0, 1)
+              .map((port) => ({ primitive, port: port.name }));
+          },
+        );
 
 /** The rectangle of the canvas a box or a wire of a design takes, if the design has it: a box from its corner, as wide as a box and as high as its header and the rows of the side with more ports; a wire between the ports it joins. A box whose primitive the palette does not offer has its header alone, and a wire into or out of it ends at the first row, as the view draws them. */
 export const boundsOf = (
@@ -352,18 +665,7 @@ export const boundsOf = (
   entity._tag === 'Box'
     ? Option.map(
         Array.findFirst(design.boxes, (box) => box.id === entity.id),
-        (box) => ({
-          x: box.position.x,
-          y: box.position.y,
-          width: Geometry.boxWidth,
-          height:
-            Geometry.headerHeight +
-            Geometry.portHeight *
-              Option.match(Palette.find(box.primitive), {
-                onNone: () => 0,
-                onSome: (primitive) => Math.max(primitive.inputs.length, primitive.outputs.length),
-              }),
-        }),
+        boundsOfBox,
       )
     : Option.flatMap(
         Array.findFirst(
@@ -459,8 +761,133 @@ export const EditorMessage = UiSchema.TaggedEnum({
   PressedPaletteEdgeArrow: { key: Arrow },
   /** The palette was folded to its rail or unfolded, by its button or its key. */
   ToggledRail: {},
-  /** The browser gave the size of the canvas panel, as it was first drawn or as it changed. */
-  ResizedCanvas: { width: Schema.Finite, height: Schema.Finite },
+  /** The browser gave the rectangle of the canvas panel in the viewport, as it was first drawn or as it changed. */
+  ResizedCanvas: {
+    x: Schema.Finite,
+    y: Schema.Finite,
+    width: Schema.Finite,
+    height: Schema.Finite,
+  },
+  /** A wheel or a trackpad scrolled over the canvas, at a place in the viewport, by a distance in CSS pixels on each axis, with Command or Control held or as a pinch of a trackpad, which zooms, or without, which pans. */
+  WheeledCanvas: {
+    x: Schema.Finite,
+    y: Schema.Finite,
+    dx: Schema.Finite,
+    dy: Schema.Finite,
+    zoom: Schema.Boolean,
+  },
+  /** Space was pressed while the pointer is over the canvas and focus in no field. */
+  PressedSpace: {},
+  /** Space was let go. */
+  ReleasedSpace: {},
+  /** The pointer moved over the canvas with no press on it lasting, to a place in the viewport. */
+  MovedOverCanvas: { x: Schema.Finite, y: Schema.Finite },
+  /** The pointer left the canvas. */
+  LeftCanvas: {},
+  /** The canvas was double-clicked where no box lies, at a place in the viewport. */
+  DoubleClickedCanvas: { x: Schema.Finite, y: Schema.Finite },
+  /** Tab, or Shift and Tab, was pressed on the canvas or on a box, which steps through the boxes. */
+  PressedCanvasTab: { shift: Schema.Boolean },
+  /** Enter was pressed on a box, which goes into its ports. */
+  PressedBoxEnter: { id: Schema.String },
+  /** The search of the quick search was written. */
+  UpdatedQuickAdd: { query: Schema.String },
+  /** A key was pressed in the quick search, by its name. */
+  PressedQuickAddKey: { key: Schema.String, shift: Schema.Boolean },
+  /** An option of the quick search was clicked, by its index. */
+  ChoseQuickAdd: { index: Schema.Int },
+  /** The context menu was asked for, by a right-click or a long press at a place in the viewport, on a box, a wire or the canvas itself. */
+  OpenedMenu: { x: Schema.Finite, y: Schema.Finite, target: Schema.NullOr(Entity) },
+  /** The key of the context menu, or Shift and F10, was pressed on the canvas or on a box, which opens the menu of what is selected. */
+  PressedMenuKey: {},
+  /** An item of the context menu was chosen. */
+  ChoseMenuItem: { item: MenuItem },
+  /** An arrow key, Home or End was pressed on an item of the menu of the file, or of the context menu or the zoom menu, which moves focus to the item of an index, going round. */
+  PressedMenuArrow: { index: Schema.Int, file: Schema.Boolean },
+  /** The button of the menu of the design file was clicked. */
+  ClickedFileMenu: {},
+  /** An item of the menu of the design file was chosen. */
+  ChoseFileItem: { item: FileItem },
+  /** The key that saves was pressed, anywhere. */
+  PressedSave: {},
+  /** The design was given to the browser to keep as a file, by its name. */
+  SavedDesign: { name: Schema.String, design: Design },
+  /** Files were dropped on the window. */
+  DroppedFiles: { files: Schema.Array(Schema.instanceOf(globalThis.File)) },
+  /** The open dialog was closed, by its button or by Escape. */
+  ClosedDialog: {},
+  /** The key of the sheet of every key was pressed, anywhere but in a field. */
+  PressedShortcutsKey: {},
+  /** The pointer came to rest on a row of the outline, or left it, which names what the row shows. */
+  HoveredOutline: { entity: Schema.NullOr(Entity) },
+  /** A row of the outline was clicked, by its key, which selects what it shows. */
+  ClickedOutlineRow: { key: Schema.String },
+  /** A box of the outline was unfolded or folded, by its id. */
+  ToggledOutlineBox: { id: Schema.String },
+  /** Focus came to a row of the outline, by its key. */
+  FocusedOutlineRow: { key: Schema.String },
+  /** A key was pressed on a row of the outline, by its name. */
+  PressedOutlineKey: { key: Schema.String },
+  /** The filter of the outline was written. */
+  UpdatedOutlineFilter: { filter: Schema.String },
+  /** A row of a box of the outline was double-clicked, which writes the name of the box in place. */
+  DoubleClickedOutlineRow: { id: Schema.String },
+  /** A field of the inspector was written, by its key. */
+  UpdatedDraft: { key: Schema.String, value: Schema.String },
+  /** Enter was pressed in the field being written, or focus left it, which the design takes. */
+  SubmittedDraft: {},
+  /** Escape was pressed in the field being written, which gives it up. */
+  RevertedDraft: {},
+  /** An arrow key was pressed in a field of a number, by its key, which steps the number by a distance. */
+  SteppedDraft: { key: Schema.String, delta: Schema.Finite },
+  /** The back control of the inspector was clicked, which goes back to the outline. */
+  ClickedBack: {},
+  /** A button of the inspector that duplicates the selected boxes was clicked. */
+  ClickedDuplicate: {},
+  /** The edge of the inspector was pressed by a pointer, at a place in the viewport. */
+  PressedInspectorEdge: { x: Schema.Finite },
+  /** The pointer that pressed the edge of the inspector moved, to a place in the viewport. */
+  MovedInspectorEdge: { x: Schema.Finite },
+  /** The pointer that pressed the edge of the inspector was lifted, or the browser took it over. */
+  ReleasedInspectorEdge: {},
+  /** An arrow key was pressed on the edge of the inspector, by its name. */
+  PressedInspectorEdgeArrow: { key: Arrow },
+  /** The inspector was folded to its rail or unfolded, by its button or its key. */
+  ToggledInspector: {},
+  /** A theme was chosen in the menu of the file, which closes it. */
+  ChoseTheme: {},
+  /** The zoom level was clicked, which opens and closes the menu of the zoom levels. */
+  ClickedZoomLevel: {},
+  /** A choice of the zoom menu was made, or its key pressed. */
+  ChoseZoom: { choice: ZoomChoice },
+  /** The title of a box was double-clicked, which writes its name. */
+  DoubleClickedTitle: { id: Schema.String },
+  /** The name of the box being renamed was written. */
+  UpdatedName: { text: Schema.String },
+  /** The name being written was taken, by Enter or by focus leaving it. */
+  SubmittedName: {},
+  /** The key that copies was pressed anywhere but in a field. */
+  PressedCopy: {},
+  /** The key that pastes was pressed anywhere but in a field. */
+  PressedPaste: {},
+  /** The key that duplicates was pressed anywhere but in a field. */
+  PressedDuplicate: {},
+  /** The stop button was clicked while the design runs. */
+  ClickedStop: {},
+  /** The chip of the problems of the last check was clicked, which steps to the next problem. */
+  ClickedProblems: {},
+  /** A notification was dismissed by its button, by its number. */
+  DismissedToast: { id: Schema.Int },
+  /** The time a notification of a success stays ran out, by its number. */
+  ExpiredToast: { id: Schema.Int },
+  /** The pointer came to rest on a notification or left it, by its number. */
+  HoveredToast: { id: Schema.Int, paused: Schema.Boolean },
+  /** The action of a notification was clicked, by its number. */
+  ClickedToastAction: { id: Schema.Int },
+  /** The pointer came over a wire, named by the input port it enters. */
+  EnteredWire: { to: Port },
+  /** The pointer left a wire. */
+  LeftWire: {},
   /** The key of undo was pressed. */
   PressedUndo: {},
   /** The key of redo was pressed. */
@@ -473,19 +900,22 @@ export const EditorMessage = UiSchema.TaggedEnum({
     pinned: Schema.Array(Schema.String),
     paletteWidth: Schema.Finite,
     rail: Schema.Boolean,
+    inspectorWidth: Schema.Finite,
+    inspectorFolded: Schema.Boolean,
+    file: Schema.NullOr(DesignFile),
   },
-  /** A box was clicked anywhere but on a port. */
-  ClickedBox: { id: Schema.String },
+  /** A box was clicked anywhere but on a port, with Shift held or not. */
+  ClickedBox: { id: Schema.String, shift: Schema.Boolean },
   /** Focus came to a box or to something in it, as by the Tab key. */
   FocusedBox: { id: Schema.String },
-  /** An arrow key was pressed on a box, by the name of the key. */
-  PressedBoxArrow: { id: Schema.String, key: Arrow },
+  /** An arrow key was pressed on a box, by the name of the key, with Shift held or not. */
+  PressedBoxArrow: { id: Schema.String, key: Arrow, shift: Schema.Boolean },
   /** Delete or Backspace was pressed on a box. */
   PressedBoxDelete: { id: Schema.String },
-  /** The header of a box was pressed by a pointer, at a place in the viewport. */
-  PressedHeader: { id: Schema.String, x: Schema.Finite, y: Schema.Finite },
-  /** The pointer that pressed a header moved, to a place in the viewport. */
-  MovedPointer: { x: Schema.Finite, y: Schema.Finite },
+  /** The header of a box was pressed by a pointer, at a place in the viewport, with Shift held or not. */
+  PressedHeader: { id: Schema.String, x: Schema.Finite, y: Schema.Finite, shift: Schema.Boolean },
+  /** The pointer that pressed a header moved, to a place in the viewport, with Alt held or not, which keeps the boxes off the grid and off the lines of the boxes beside them. */
+  MovedPointer: { x: Schema.Finite, y: Schema.Finite, alt: Schema.Boolean },
   /** The pointer that pressed a header was lifted. */
   ReleasedPointer: {},
   /** The press on a header was taken over by the browser, as by a scroll. */
@@ -506,8 +936,15 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ClickedInput: { box: Schema.String, port: Schema.String },
   /** The canvas was clicked where no box lies. */
   ClickedCanvas: {},
-  /** The canvas was pressed where no box lies, by a pointer of an id, at a place in the viewport. */
-  PressedCanvas: { pointer: Schema.Finite, x: Schema.Finite, y: Schema.Finite },
+  /** The canvas was pressed where no box lies, or anywhere by the middle button or with Space held, by a pointer of an id, at a place in the viewport: by a button of a mouse or a pen, by its number, or by a touch, with Shift held or not. */
+  PressedCanvas: {
+    pointer: Schema.Finite,
+    x: Schema.Finite,
+    y: Schema.Finite,
+    button: Schema.Int,
+    touch: Schema.Boolean,
+    shift: Schema.Boolean,
+  },
   /** A pointer pressing the canvas moved, to a place in the viewport. */
   MovedCanvas: { pointer: Schema.Finite, x: Schema.Finite, y: Schema.Finite },
   /** A pointer pressing the canvas was lifted. */
@@ -536,9 +973,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   PressedEscape: {},
   /** Delete or Backspace was pressed anywhere in the document but in a field or on a box, which handles it itself. */
   PressedDelete: {},
-  /** A parameter of the selected box was written in the inspector. */
-  UpdatedParameter: { name: Schema.String, value: Schema.String },
-  /** The delete button of the selected box was clicked in the inspector. */
+  /** The delete button of the selected boxes was clicked in the inspector. */
   ClickedDelete: {},
   /** The remove button of the selected wire was clicked in the inspector, the wire named by the input port it enters. */
   ClickedRemoveWire: { box: Schema.String, port: Schema.String },

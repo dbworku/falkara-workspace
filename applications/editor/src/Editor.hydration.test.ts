@@ -70,9 +70,9 @@ describe('color scheme', () => {
 
         expect(rendered.document.documentElement.getAttribute('data-scheme')).toBe(scheme);
         expect(
-          [...rendered.container.querySelectorAll('button[aria-pressed="true"]')].map((button) =>
-            button.getAttribute('aria-label'),
-          ),
+          [
+            ...rendered.container.querySelectorAll('[role="menuitemradio"][aria-checked="true"]'),
+          ].map((item) => item.textContent),
         ).toStrictEqual([label]);
       }).pipe(Effect.provide(TestHost.layer())),
   );
@@ -110,11 +110,10 @@ describe('color scheme', () => {
         ).toBe(
           'Refused the wire from behavior of Behavior 2 into machine of Map output 3: the output gives Stream ?box-1.Output, and the input takes MealyMachine ?box-3.Input ?box-3.Output ?box-3.State.',
         );
-        // The one wire drawn, as it is seen and as the pointer selects it.
-        // The paths of the wires, in their drawing a pixel wide, apart from the glyphs of the boxes.
+        // The one wire drawn, its band, as it is seen and as the pointer selects it: the paths of the wires, in their drawing a pixel wide, apart from the glyphs of the boxes.
         expect(
           rendered.container.querySelectorAll('[aria-label="Canvas"] svg[width="1"] path'),
-        ).toHaveLength(2);
+        ).toHaveLength(3);
       }).pipe(Effect.provide(TestHost.layer())),
   );
 });

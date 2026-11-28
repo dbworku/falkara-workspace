@@ -1,5 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
 
+/** The marker of a port, which its handle reads the pointer on, so that the handle grows while the pointer is over its port rather than over its box. */
+export const portMarker = stylex.defineMarker();
+
 /**
  * How the handle of a port is drawn, set by the port and read by its handle, so that the state of the port, and a pointer over it or focus on it, shows on the handle without the handle knowing of either. StyleX keeps variables in a `.stylex.ts` module of their own.
  */

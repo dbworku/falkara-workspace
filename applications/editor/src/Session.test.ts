@@ -15,7 +15,7 @@ import {
   sessionKey,
 } from '#src/Session';
 
-/** A session as the editor keeps it: one box, the view panned and zoomed, a closed group, a pin, and the palette widened. */
+/** A session as the editor keeps it: one box, the view panned and zoomed, a closed group, a pin, the palette widened, the inspector narrowed, and no file. */
 const kept = {
   design: {
     boxes: [
@@ -33,6 +33,9 @@ const kept = {
   pinned: ['MealyMachine.series'],
   paletteWidth: 320,
   rail: false,
+  inspectorWidth: 256,
+  inspectorFolded: false,
+  file: null,
 };
 
 describe('update', () => {
@@ -49,10 +52,17 @@ describe('update', () => {
     }),
   );
 
-  it.effect('reads a session kept before the palette was resized as one of the first width', () =>
+  it.effect('reads a session kept before the panels were resized as one of the first widths', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Session, {});
-      const { paletteWidth: _width, rail: _rail, ...older } = kept;
+      const {
+        paletteWidth: _width,
+        rail: _rail,
+        inspectorWidth: _inspector,
+        inspectorFolded: _folded,
+        file: _file,
+        ...older
+      } = kept;
 
       story
         .resolve(
@@ -61,7 +71,14 @@ describe('update', () => {
         )
         .emitted(
           SessionEvents.RestoredSession({
-            kept: { ...older, paletteWidth: Geometry.paletteWidths.initial, rail: false },
+            kept: {
+              ...older,
+              paletteWidth: Geometry.paletteWidths.initial,
+              rail: false,
+              inspectorWidth: Geometry.inspectorWidths.initial,
+              inspectorFolded: false,
+              file: null,
+            },
           }),
         );
     }),

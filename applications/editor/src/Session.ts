@@ -5,7 +5,7 @@ import { Effect, Exit, Layer, Schema } from 'effect';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
 
 import { Design } from '#src/Design';
-import { Group, View } from '#src/EditorDefinition';
+import { DesignFile, Group, View } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 import { localStorage } from '#src/Storage';
 import { styled } from '#src/Styled';
@@ -13,7 +13,7 @@ import { styled } from '#src/Styled';
 /** The key the browser keeps the session of the editor under in its local storage. */
 export const sessionKey = 'falkara-editor/session';
 
-/** A schema of what the editor keeps of a session for the next visit, everything a person made or set rather than did for a moment: the design, the parameters written in the inspector included, how the canvas is shown, the groups of the palette they closed, and the primitives they pinned. */
+/** A schema of what the editor keeps of a session for the next visit, everything a person made or set rather than did for a moment: the design, the parameters written in the inspector included, how the canvas is shown, the groups of the palette they closed, the primitives they pinned, the width and the fold of the palette and of the inspector, and the file of the design. */
 export const Kept = Schema.Struct({
   /** The design on the canvas. */
   design: Design,
@@ -29,6 +29,14 @@ export const Kept = Schema.Struct({
   ),
   /** Whether the palette is folded to its rail, which a session kept before the rail reads as unfolded. */
   rail: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  /** The width of the inspector, which a session kept before the inspector was resized reads as the width it starts at. */
+  inspectorWidth: Schema.Finite.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(Geometry.inspectorWidths.initial)),
+  ),
+  /** Whether the inspector is folded to its rail, which a session kept before reads as unfolded. */
+  inspectorFolded: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  /** The design file the design was last opened from or saved to, which a session kept before reads as none, the design untitled. */
+  file: Schema.NullOr(DesignFile).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
 });
 
 /** What the editor keeps of a session. */

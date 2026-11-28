@@ -26,6 +26,9 @@ export const portHeight = gridStep * 2;
 /** The diameter of the handle of a port, the dot on the edge of a box where the wires of the port end: large enough to read as a place to press, while the whole row of the port is the target. */
 export const handleSize = 14;
 
+/** The side of the target of a handle, the square around its dot that a pointer presses, out over the edge of the box too: the 24 CSS pixels WCAG 2.2 Target Size (Minimum) requires of a target, whatever size the dot is drawn at. */
+export const portTarget = 24;
+
 /** Where the first box is placed from the top left corner of the view, two steps of the grid clear of its edges. */
 export const firstBoxOffset = gridStep * 2;
 
@@ -50,6 +53,16 @@ export const paletteWidths = {
 
 /** The width of the rail the palette folds to: four steps of the grid, a glyph and the room around it. */
 export const railWidth = gridStep * 4;
+
+/** How many boxes the outline lists before it offers a filter: a dozen, about as many as a glance over the list takes in. */
+export const outlineFilterCount = 12;
+
+/** The widths the edge of the inspector is dragged between, and the width it starts at, in CSS pixels: no narrower than fifteen steps of the grid, so that a field and its label fit a line, and no wider than thirty, so that the canvas keeps the room and a line of the inspector stays short enough to read; it starts at twenty. */
+export const inspectorWidths = {
+  minimum: gridStep * 15,
+  initial: gridStep * 20,
+  maximum: gridStep * 30,
+};
 
 /** How strongly the grid draws a dragged box: the power the offset of the box from the nearest line of the grid is raised to, as a share of half a step. At three, a box the pointer would put a quarter of the way to the next line stays on the line, and one the pointer puts halfway lies halfway, so that the box rests on the grid unless the pointer is held well between two lines. */
 export const magnetPower = 3;
@@ -98,15 +111,27 @@ export const minimumZoom = 0.25;
 /** The largest zoom, the last of the levels. */
 export const maximumZoom = 5;
 
-/** Whether a point of the canvas lies over the input port at an index, from the top, of a box at a position: within the row of the port, from the outer edge of its handle to the middle of the box, where the output ports begin. */
-export const isOverInput = (point: Position, position: Position, index: number): boolean =>
-  point.x >= position.x - handleSize / 2 &&
-  point.x <= position.x + boxWidth / 2 &&
-  point.y >= position.y + headerHeight + portHeight * index &&
-  point.y < position.y + headerHeight + portHeight * (index + 1);
+/** The height of a box with a count of rows of ports, the rows of the side with more ports: its header and its rows. */
+export const boxHeight = (rows: number): number => headerHeight + portHeight * rows;
 
-/** A rectangle of the canvas that a wire goes around, the place of a box: its top left corner and its size, in CSS pixels of the canvas. */
-export interface Obstacle {
+/** How far every cluster of controls floating over the canvas keeps from the edges of the canvas panel and from the other clusters, in CSS pixels of the panel: the spacing unit of Falkara Presentation times one and a half, so that the clusters lie off the edges as the panels are padded. */
+export const floatMargin = gridStep * 0.75;
+
+/** The width of the canvas panel below which its two clusters of controls would meet, in CSS pixels: the navigation whole, the actions, and the margins between them and the edges, thirty-six steps of the grid. Narrower, the navigation keeps the zoom level and the fit alone. */
+export const compactCanvasWidth = gridStep * 36;
+
+/** How high a cluster of controls floating over the canvas is, in CSS pixels of the panel: its buttons, as high as the rows of the palette, and the padding of the cluster around them. */
+export const clusterHeight = 40;
+
+/** How far a view fitted to the boxes keeps them from every edge of the canvas panel, in CSS pixels of the panel: two steps of the grid from the top and the sides, and at the bottom clear of the clusters of controls, twice their height and margins, as they wrap to two rows in a narrow panel, so that no box ends up under them. */
+export const fitInsets = {
+  top: gridStep * 2,
+  side: gridStep * 2,
+  bottom: (clusterHeight + floatMargin) * 2 + floatMargin,
+};
+
+/** A rectangle of the canvas: its top left corner and its size, in CSS pixels of the canvas. */
+export interface Bounds {
   /** Where its left edge lies. */
   readonly x: number;
   /** Where its top edge lies. */
@@ -116,6 +141,90 @@ export interface Obstacle {
   /** Its height. */
   readonly height: number;
 }
+
+/** The smallest rectangle that holds every rectangle of a list, if it holds any. */
+export const union = (bounds: ReadonlyArray<Bounds>): Bounds | undefined =>
+  bounds.length === 0
+    ? undefined
+    : {
+        x: Math.min(...bounds.map((each) => each.x)),
+        y: Math.min(...bounds.map((each) => each.y)),
+        width:
+          Math.max(...bounds.map((each) => each.x + each.width)) -
+          Math.min(...bounds.map((each) => each.x)),
+        height:
+          Math.max(...bounds.map((each) => each.y + each.height)) -
+          Math.min(...bounds.map((each) => each.y)),
+      };
+
+/** The view that shows a rectangle of the canvas whole in the middle of a panel of a size, clear of the insets of a fitted view: as large as the room allows, but no larger than a largest zoom, and no smaller than the smallest zoom of the view. */
+export const fit = (
+  bounds: Bounds,
+  panel: { readonly width: number; readonly height: number },
+  largest: number,
+): { x: number; y: number; zoom: number } => {
+  const room = {
+    width: Math.max(panel.width - fitInsets.side * 2, 1),
+    height: Math.max(panel.height - fitInsets.top - fitInsets.bottom, 1),
+  };
+  const zoom = Math.min(
+    Math.max(
+      Math.min(room.width / Math.max(bounds.width, 1), room.height / Math.max(bounds.height, 1)),
+      minimumZoom,
+    ),
+    largest,
+  );
+  return {
+    x: fitInsets.side + room.width / 2 - (bounds.x + bounds.width / 2) * zoom,
+    y: fitInsets.top + room.height / 2 - (bounds.y + bounds.height / 2) * zoom,
+    zoom,
+  };
+};
+
+/** The view zoomed to a level with a point of the panel staying where it is, as the point under the cursor stays under it as a wheel zooms. */
+export const zoomAbout = (
+  view: { readonly x: number; readonly y: number; readonly zoom: number },
+  zoom: number,
+  point: Position,
+): { x: number; y: number; zoom: number } => ({
+  x: point.x - (point.x - view.x) * (zoom / view.zoom),
+  y: point.y - (point.y - view.y) * (zoom / view.zoom),
+  zoom,
+});
+
+/** How much a wheel zooms the view by for every CSS pixel it scrolls with Command or Control held, or a pinch of a trackpad, which the browser sends so: the factor of the zoom is e raised to the scroll times this, so that a notch of a wheel of a mouse, a hundred pixels, zooms by a little over a quarter, and the fine steps of a trackpad zoom smoothly. */
+export const wheelZoomRate = 0.0025;
+
+/** How far a dragged box is drawn to line up with an edge or the middle of a box beside it, in CSS pixels of the screen, at every zoom: as far as the hand of a person lets a box rest near a line without meaning it to stay off it. */
+export const alignThreshold = 6;
+
+/** How far from an input port a dragged wire is drawn to it, in CSS pixels of the screen, at every zoom: generous, as the wire snaps only to a port that takes it, so that it never needs precise aiming. */
+export const snapRadius = 40;
+
+/** The smallest size the glyph of a box is drawn at on the screen, in CSS pixels, however far the view zooms out: twelve, three quarters of its own sixteen, below which two glyphs are no longer told apart at a glance, as its title, not drawn there, leaves the glyph to stand for the box. */
+export const minimumGlyphSize = 12;
+
+/** The zoom below which the names of the ports are not drawn, as they would be smaller than nine CSS pixels, too small to read, and the zoom below which the titles of the boxes are not drawn, for the same reason, their glyph standing for them. */
+export const labelZooms = { ports: 0.65, titles: 0.55 };
+
+/** The zooms between which the dots of the grid fade out, as the view zooms out: at the larger the grid is drawn whole, at the smaller not at all, so that a canvas zoomed far out shows the boxes rather than a haze of dots. */
+export const gridFadeZooms = { full: 0.6, none: 0.3 };
+
+/** How wide the target of a wire is, its path unseen, in CSS pixels of the canvas: wide enough that a thin wire need not be hit exactly, narrow enough that two wires side by side stay two targets. */
+export const wireTargetWidth = 12;
+
+/** How far Shift and an arrow key move the selected boxes, four steps of the grid, where an arrow key alone moves them by one. */
+export const largeStep = gridStep * 4;
+
+/** How far a duplicate or a paste of boxes lies from what it was copied from, down and to the right, when no cursor places it: two steps of the grid, so that the copy is seen beside the original rather than over it. */
+export const copyOffset = gridStep * 2;
+
+/** Whether a point of the canvas lies over the input port at an index, from the top, of a box at a position: within the row of the port, from the outer edge of its handle to the middle of the box, where the output ports begin. */
+export const isOverInput = (point: Position, position: Position, index: number): boolean =>
+  point.x >= position.x - handleSize / 2 &&
+  point.x <= position.x + boxWidth / 2 &&
+  point.y >= position.y + headerHeight + portHeight * index &&
+  point.y < position.y + headerHeight + portHeight * (index + 1);
 
 /** How far a wire keeps from every box it goes around: half a step of the grid, the spacing unit, so that a wire never touches a box, let alone runs over it. */
 export const wireClearance = gridStep / 2;
@@ -145,7 +254,7 @@ const directions: ReadonlyArray<{ readonly di: number; readonly dj: number }> = 
 export const wireRoute = (
   from: Position,
   to: Position,
-  obstacles: ReadonlyArray<Obstacle>,
+  obstacles: ReadonlyArray<Bounds>,
 ): ReadonlyArray<Position> => {
   // Where the route turns away from its output and toward its input, a lead from each.
   const start = { x: from.x + wireLead, y: from.y };
@@ -304,6 +413,61 @@ export const wireRoute = (
       )
     );
   });
+};
+
+/** A line a dragged box was drawn to, along an edge or the middle of a box beside it: vertical at a place on the x axis, or horizontal on the y axis, and the stretch of the other axis it runs over, from the one box to the other. */
+export interface Guide {
+  /** The axis the place lies on: `x` for a vertical line, `y` for a horizontal one. */
+  readonly axis: 'x' | 'y';
+  /** Where the line lies on its axis. */
+  readonly at: number;
+  /** Where the line starts on the other axis. */
+  readonly from: number;
+  /** Where the line ends on the other axis. */
+  readonly to: number;
+}
+
+/**
+ * Where a dragged box lies for where the pointer would put it, and the lines it is drawn to: on each axis, where an edge or the middle of the box comes within the align threshold of an edge or the middle of another box, over the zoom, it lies on it, the nearest of them, and a guide shows the line between the two boxes; else it is drawn to the grid, as `attract` draws it.
+ */
+export const align = (
+  moving: Bounds,
+  others: ReadonlyArray<Bounds>,
+  zoom: number,
+): { readonly position: Position; readonly guides: ReadonlyArray<Guide> } => {
+  // The lines of a rectangle on an axis: its two edges and its middle.
+  const linesOf = (bounds: Bounds, axis: 'x' | 'y') =>
+    axis === 'x'
+      ? [bounds.x, bounds.x + bounds.width / 2, bounds.x + bounds.width]
+      : [bounds.y, bounds.y + bounds.height / 2, bounds.y + bounds.height];
+  const onAxis = (axis: 'x' | 'y') => {
+    const best = others
+      .flatMap((other) =>
+        linesOf(moving, axis).flatMap((line) =>
+          linesOf(other, axis).map((target) => ({ other, shift: target - line, at: target })),
+        ),
+      )
+      .filter(({ shift }) => Math.abs(shift) <= alignThreshold / zoom)
+      .sort((a, b) => Math.abs(a.shift) - Math.abs(b.shift))[0];
+    const start = axis === 'x' ? moving.x : moving.y;
+    if (best === undefined) return { place: attractCoordinate(start), guides: [] };
+    // Every other box on the line the box lies on now, each with a guide to it.
+    const place = start + best.shift;
+    const moved = axis === 'x' ? { ...moving, x: place } : { ...moving, y: place };
+    const guides = others
+      .filter((other) => linesOf(other, axis).includes(best.at))
+      .map((other): Guide => {
+        const across =
+          axis === 'x'
+            ? [moved.y, moved.y + moved.height, other.y, other.y + other.height]
+            : [moved.x, moved.x + moved.width, other.x, other.x + other.width];
+        return { axis, at: best.at, from: Math.min(...across), to: Math.max(...across) };
+      });
+    return { place: Math.round(place) + 0, guides };
+  };
+  const x = onAxis('x');
+  const y = onAxis('y');
+  return { position: { x: x.place, y: y.place }, guides: [...x.guides, ...y.guides] };
 };
 
 /** The path of a wire through the points of its route as SVG writes it: straight runs, each turn rounded by the corner radius, or by half the shorter of its two runs where that is less, so that two turns never overlap. */

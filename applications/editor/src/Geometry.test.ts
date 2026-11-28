@@ -184,6 +184,32 @@ describe('wireRoute', () => {
   });
 });
 
+describe('fit', () => {
+  it('shows the rectangle whole in the middle of the room the insets leave, never larger than the largest zoom', () => {
+    const panel = { width: 960, height: 640 };
+    const view = Geometry.fit({ x: 0, y: 0, width: 1600, height: 200 }, panel, 1);
+    const room = panel.width - Geometry.fitInsets.side * 2;
+
+    expect(view.zoom).toBe(room / 1600);
+    expect(view.x).toBeCloseTo(Geometry.fitInsets.side);
+    expect(Geometry.fit({ x: 0, y: 0, width: 100, height: 100 }, panel, 1).zoom).toBe(1);
+  });
+});
+
+describe('align', () => {
+  it('draws a box to the edge of a box beside it within the threshold, with a guide, and to the grid elsewhere', () => {
+    const other = { x: 0, y: 0, width: Geometry.boxWidth, height: 64 };
+    const moving = { x: 3, y: 203, width: Geometry.boxWidth, height: 64 };
+
+    expect(Geometry.align(moving, [other], 1)).toStrictEqual({
+      position: { x: 0, y: Geometry.attractCoordinate(203) },
+      guides: [{ axis: 'x', at: 0, from: 0, to: 267 }],
+    });
+    // Farther than the threshold over the zoom, the grid alone draws it.
+    expect(Geometry.align({ ...moving, x: 8 }, [other], 1).guides).toStrictEqual([]);
+  });
+});
+
 describe('wirePath', () => {
   it('draws straight runs and rounds every turn by the corner radius', () => {
     expect(

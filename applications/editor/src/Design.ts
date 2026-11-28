@@ -28,6 +28,8 @@ export const Box = Schema.Struct({
   id: Schema.String,
   /** The name of the primitive the box is, as the palette lists it. */
   primitive: Schema.String,
+  /** The name the person gave the box, which the canvas and the inspector show in place of the title of its primitive and its number; none while the person gave it none. Lean reads no name, as the translator names a box by its id. */
+  name: Schema.optionalKey(Schema.String),
   /** Where the top left corner of the box lies on the canvas. */
   position: Position,
   /** What the primitive takes besides its inputs, each as it is written, by the name of the parameter. */
@@ -97,15 +99,18 @@ export const fromJson = Schema.decodeExit(DesignJson);
 /** The JSON text of a design; or a failure with the reason when the design breaks what the schema checks. */
 export const toJson = Schema.encodeExit(DesignJson);
 
-/** Tells whether two designs give Lean the same terms to elaborate: the same boxes by id, primitive and parameters, in their order, and the same wires, wherever the boxes lie, as Lean reads no position. */
+/** Tells whether two designs give Lean the same terms to elaborate: the same boxes by id, primitive and parameters, in their order, and the same wires, wherever the boxes lie and whatever the person named them, as Lean reads no position and no name. */
 export const isSameElaboration: Equivalence.Equivalence<Design> = Equivalence.mapInput(
   Schema.toEquivalence(
     Schema.Struct({
-      boxes: Schema.Array(Box.mapFields(Struct.omit(['position']))),
+      boxes: Schema.Array(Box.mapFields(Struct.omit(['position', 'name']))),
       wires: Schema.Array(Wire),
     }),
   ),
-  (design: Design) => ({ boxes: design.boxes.map(Struct.omit(['position'])), wires: design.wires }),
+  (design: Design) => ({
+    boxes: design.boxes.map(Struct.omit(['position', 'name'])),
+    wires: design.wires,
+  }),
 );
 
 /** The design with nothing on the canvas, which every new design starts as. */
@@ -151,6 +156,20 @@ export const disconnect =
   (design: Design): Design => ({
     boxes: design.boxes,
     wires: design.wires.filter((wire) => wire.to.box !== to.box || wire.to.port !== to.port),
+  });
+
+/** The design with the box of an id named, or with its name taken away where the name is empty, so that it goes by the title of its primitive and its number again. */
+export const rename =
+  (id: string, name: string) =>
+  (design: Design): Design => ({
+    boxes: design.boxes.map((box) =>
+      box.id !== id
+        ? box
+        : name.trim() === ''
+          ? Struct.omit(box, ['name'])
+          : { ...box, name: name.trim() },
+    ),
+    wires: design.wires,
   });
 
 /** The design with a parameter of the box of an id written anew. */

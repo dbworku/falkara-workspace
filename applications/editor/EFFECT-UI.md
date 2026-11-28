@@ -347,7 +347,7 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 
 - **Tried:** keeping the size of the canvas panel in the model, so that a primitive chosen in the palette lands in the middle of the view without a measurement on every click.
 - **Happened:** the way Effect UI gives an element to code is a Mount on the element, and a Mount the view starts is work in flight in a Scene: a message step or the end of the test throws until `mounted` or `expectMount` names it. The canvas is in every Scene of the editor, so every one of them would have named the Mount. A Command that measures the panel on every click would have put a `resolve` after every click in every Story and Scene, as entry 38 says of a Command in `init`.
-- **Workaround:** a direct Subscription, `canvasSize` in `src/Editor.ts`, finds the panel in the document as it starts and follows its size with a `ResizeObserver`, sending `ResizedCanvas`. A Story or a Scene runs no Subscription, so the tests see no size and place a box as before, a little down and to the right of the last; `insertionOf` places it in the middle once the size is known.
+- **Workaround:** a direct Subscription, `canvas` in `src/Editor.ts`, finds the panel in the document as it starts and follows its rectangle with a `ResizeObserver`, sending `ResizedCanvas`. A Story or a Scene runs no Subscription, so the tests see no size and place a box as before, a little down and to the right of the last; `insertionOf` places it in the middle once the size is known.
 - **Source:** `ai-docs/src/10_ui/24_mounts.ts:108-112`, `packages/ui/src/Subscription.ts:340`.
 
 ### 45. The style of an element takes the CSS properties TypeScript's DOM knows, and StyleX knows fewer
@@ -356,3 +356,42 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** StyleX refuses `anchorName` and `positionAnchor` in `stylex.create`, as its types know neither. The `style` of an element of Effect UI takes the properties of `CSSStyleDeclaration` by their camel-case names, and refuses the kebab-case `anchor-name`.
 - **Workaround:** the row and the card carry `anchorName` and `positionAnchor` in their `style`, set after `styled`, which writes `style` only for the dynamic values of StyleX, of which neither element has any. Everything else of the card stays in StyleX, `anchor()` included as a string value.
 - **Source:** `packages/ui/src/html/Html.ts:1296-1301`.
+
+## The canvas as the workspace
+
+### 46. No element hears the wheel
+
+- **Tried:** panning the canvas by two fingers on a trackpad and zooming it by a pinch or by Command and the wheel, about the point under the pointer, with the page neither scrolling nor zooming.
+- **Happened:** `wheel` is not in the vocabulary of events, as the browser makes a listener on the document for it passive, and a passive listener cannot cancel the scroll or the zoom of the page. No handler of an element hears it, and `HtmlSubscription.onDocument` does not offer it either.
+- **Workaround:** the direct Subscription of entry 44, which already holds the canvas panel, adds a listener for `wheel` to the panel itself, not passive, cancels its default and sends `WheeledCanvas` with the place of the pointer, the distance in CSS pixels, and whether Command or Control was held, which a pinch of a trackpad sets. A Story or a Scene runs no Subscription, so the tests send `WheeledCanvas` themselves.
+- **Source:** `packages/ui/src/html/BrowserHost.ts:53-55`.
+
+### 47. A handler hears the keys of every descendant that has none, and cannot tell from which
+
+- **Tried:** stepping the selection through the boxes by Tab on a box, and going into its ports by Enter, while Tab and Enter on a port keep what a button does with them.
+- **Happened:** a `keydown` goes to the innermost element with a handler, so the handler of a box hears the keys of its ports too, and its `KeyPayload` says the key and whether the target takes text, never which element the target is. With `preventDefault`, the box would cancel Enter on a port, which is how a button is pressed.
+- **Workaround:** every port has a `keydown` handler of its own that sends nothing, so that a key on a port never reaches the box and keeps its default, and the clusters and the cards over the canvas do the same, so that their Tab never steps through the boxes.
+- **Source:** `packages/ui/src/html/Html.ts:320-347`, `packages/ui/src/html/Html.ts:752-754`.
+
+### 48. A table of shortcuts hears `keydown` alone
+
+- **Tried:** panning the canvas by a press while Space is held, which takes hearing Space go down and come up.
+- **Happened:** `HtmlSubscription.shortcuts` listens for `keydown`, and an instance has one `keydown` listener on the document, so a second `onDocument("keydown", …)` beside the table would replace it.
+- **Workaround:** Space going down is a row of the table, offered only while the pointer is over the canvas, and Space coming up is an `onDocument("keyup", …)` of its own, offered only while Space is held.
+- **Source:** `packages/ui/src/html/HtmlSubscription.ts:353-358`.
+
+## The inspector as an inspector
+
+### 49. An element typed by `ReturnType<typeof h.div>` widens what the component requires to `unknown`
+
+- **Tried:** sharing the attributes and the handlers of the rows of the outline in a function that takes the element of a row, typed `ReturnType<typeof h.div>`, and gives it back with them.
+- **Happened:** the type of the element so named loses the requirement it carries, which becomes `unknown`, and with it the requirement of the whole editor: `BrowserHost.mount` and `HtmlServer.renderToHtml` then ask for a service of type `unknown` that nothing provides, and every test that renders the editor fails to type, far from the cause.
+- **Workaround:** the row is built once as a value, `base`, with its attributes and handlers, and each kind of row goes on from it, so that its type is inferred rather than named.
+- **Source:** `packages/ui/src/html/Html.ts` (the element builders).
+
+### 50. A browser saves no file in place
+
+- **Tried:** Save, which writes the design back to the file it was opened from.
+- **Happened:** `HtmlFiles` picks files and downloads one, and a file picked gives its text and its name, never a handle to write it back through; the browser saves a download where the person keeps downloads.
+- **Workaround:** the Command `SaveDesign` downloads the design under the name of its file, and the editor takes the design as kept by that file from then on, so that the dot of unsaved changes goes.
+- **Source:** `packages/ui/src/html/HtmlFiles.ts:348-349`.

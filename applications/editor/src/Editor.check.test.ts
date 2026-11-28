@@ -127,12 +127,15 @@ describe('update', () => {
         expect(diagnosticsOf(story.model)).toStrictEqual(Option.some(accepted));
 
         // A box moved changes nothing Lean reads.
-        story.send(EditorMessage.PressedBoxArrow({ id: 'box-1', key: 'ArrowRight' }));
+        story.send(EditorMessage.PressedBoxArrow({ id: 'box-1', key: 'ArrowRight', shift: false }));
         expect(isStale(story.model)).toBe(false);
 
         story
-          .send(EditorMessage.ClickedBox({ id: 'box-1' }))
-          .send(EditorMessage.UpdatedParameter({ name: 'structure', value: 'fun x => x' }));
+          .send(EditorMessage.ClickedBox({ id: 'box-1', shift: false }))
+          .send(
+            EditorMessage.UpdatedDraft({ key: 'parameter:box-1:structure', value: 'fun x => x' }),
+          )
+          .send(EditorMessage.SubmittedDraft());
         expect(isStale(story.model)).toBe(true);
         expect(diagnosticsOf(story.model)).toStrictEqual(Option.none());
       }),
@@ -164,20 +167,26 @@ describe('update', () => {
         Effect.provide(CheckDesign.layerTest(accepted, { 'box-2': ['2', '8'] })),
       );
 
+      // A design with no box has nothing to run.
+      story.send(EditorMessage.ClickedRun()).expectNone();
+      story.send(
+        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+      );
+      const design = story.model.design;
+
       story.send(EditorMessage.ClickedRun()).expectExact(CheckDesign);
-      expect(story.model.check).toStrictEqual({
-        _tag: 'Checking',
-        design: Design.empty,
-        run: true,
-      });
+      expect(story.model.check).toStrictEqual({ _tag: 'Checking', design, run: true });
       story.resolve(CheckDesign, message);
 
       expect(story.model.check).toStrictEqual({
         _tag: 'Checked',
-        design: Design.empty,
+        design,
         diagnostics: accepted,
         outputs: { 'box-2': ['2', '8'] },
       });
+      expect(story.model.toasts.map(({ text }) => text)).toStrictEqual([
+        'Ran the design. The inspector shows what every stream gave.',
+      ]);
     }),
   );
 });
@@ -219,11 +228,23 @@ describe('view', () => {
           .expectExact(CheckDesign)
           .expect(canvasStatus)
           .toHaveText('Running the design.')
-          .expect(HtmlLocator.role('button', { name: 'Run' }))
+          // While it runs, the run is the button that stops it, and the chip of the check waits.
+          .expect(HtmlLocator.role('button', { name: 'Stop' }))
+          .toExist()
+          .expect(HtmlLocator.role('button', { name: 'Checking…' }))
           .toHaveAttribute('aria-disabled', 'true')
           .resolve(CheckDesign, message)
           .expect(canvasStatus)
           .toHaveText('Lean accepts the design, and its program ran.')
+          .expect(HtmlLocator.role('button', { name: 'No problems' }))
+          .toExist()
+          .expect(
+            Locator.inside(
+              HtmlLocator.role('region', { name: 'Notifications' }),
+              Locator.text('Ran the design. The inspector shows what every stream gave.'),
+            ),
+          )
+          .toExist()
           .click(HtmlLocator.role('group', { name: 'Map output 2' }))
           .expect(HtmlLocator.role('group', { name: 'Outputs of Map output 2 in Effect' }))
           .toHaveText('2, 8, 18')
@@ -250,11 +271,13 @@ describe('view', () => {
           .expectExact(CheckDesign)
           .expect(canvasStatus)
           .toHaveText('Checking the design with Lean.')
-          .expect(HtmlLocator.role('button', { name: 'Check' }))
+          .expect(HtmlLocator.role('button', { name: 'Checking…' }))
           .toHaveAttribute('aria-disabled', 'true')
           .resolve(CheckDesign, message)
           .expect(canvasStatus)
           .toHaveText('Lean accepts the design.')
+          .expect(HtmlLocator.role('button', { name: 'No problems' }))
+          .toExist()
           .click(HtmlLocator.role('group', { name: 'Map output 2' }))
           .expect(Locator.inside(inspector, Locator.text('Type: MealyMachine Rat Rat')))
           .toExist()
@@ -289,6 +312,10 @@ describe('view', () => {
           .expect(HtmlLocator.role('group', { name: 'Checked term of Mealy machine 1 in Lean' }))
           .toExist()
           .type(HtmlLocator.role('textbox', { name: 'structure' }), 'fun x => x')
+          // The text written is no change of the design until Enter takes it.
+          .expect(canvasStatus)
+          .toHaveText('Lean accepts the design.')
+          .keydown(HtmlLocator.role('textbox', { name: 'structure' }), 'Enter')
           .expect(canvasStatus)
           .toHaveText('Changed since the last check.')
           .expect(Locator.inside(inspector, Locator.text('Changed since the last check.')))
@@ -608,7 +635,7 @@ describe('color scheme', () => {
         expect(rendered.container.querySelector('[aria-label="Inspector"]')?.textContent).toContain(
           diagnostics.refusals[0]?.message,
         );
-        // The two machines of the series are edged alike and the series in the danger, and the wire Lean refuses is drawn otherwise than the one it does not.
+        // The two machines of the series are edged alike and the series in the danger, and the wire Lean refuses is drawn otherwise than the one it does not, over the bands of the ground under both, which are alike.
         expect(
           new Set(
             [
@@ -626,7 +653,7 @@ describe('color scheme', () => {
               ),
             ].map((wire) => wire.getAttribute('class')),
           ).size,
-        ).toBe(clicks.length === 1 ? 0 : 2);
+        ).toBe(clicks.length === 1 ? 0 : 3);
       }).pipe(Effect.provide(TestHost.layer())),
   );
 });

@@ -5,7 +5,14 @@ import { describe, expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
 
-import { ReadScheme, Scheme, SchemeMessage, WriteScheme, schemeKey } from '#src/Scheme';
+import {
+  ReadScheme,
+  Scheme,
+  SchemeEvents,
+  SchemeMessage,
+  WriteScheme,
+  schemeKey,
+} from '#src/Scheme';
 
 describe('update', () => {
   it.effect.each([
@@ -50,6 +57,7 @@ describe('update', () => {
 
         story
           .send(SchemeMessage.ClickedScheme({ scheme: 'dark' }))
+          .emitted(SchemeEvents.ChoseScheme())
           .expectExact(WriteScheme)
           .resolve(WriteScheme, SchemeMessage.FailedWriteScheme());
         expect(story.model).toStrictEqual({ chosen: 'dark', forgotten: true });
@@ -57,6 +65,7 @@ describe('update', () => {
 
         story
           .send(SchemeMessage.ClickedScheme({ scheme: 'light' }))
+          .emitted(SchemeEvents.ChoseScheme())
           .resolve(WriteScheme, SchemeMessage.SucceededWriteScheme());
         expect(story.model).toStrictEqual({ chosen: 'light', forgotten: false });
       }),
@@ -69,6 +78,7 @@ describe('update', () => {
       story
         .keepPending(ReadScheme)
         .send(SchemeMessage.ClickedScheme({ scheme: 'dark' }))
+        .emitted(SchemeEvents.ChoseScheme())
         .resolve(WriteScheme, SchemeMessage.SucceededWriteScheme())
         .resolve(ReadScheme, SchemeMessage.SucceededReadScheme({ stored: 'light' }));
 
@@ -78,23 +88,26 @@ describe('update', () => {
 });
 
 describe('view', () => {
-  it.effect('offers the schemes as toggle buttons in a named group, the chosen one pressed', () =>
+  it.effect('offers the schemes as the radio items of the group Theme, the chosen one ticked', () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(Scheme, {});
-      const group = HtmlLocator.role('group', { name: 'Color scheme' });
+      const group = HtmlLocator.role('group', { name: 'Theme' });
+      const item = (name: string) =>
+        Locator.inside(group, HtmlLocator.role('menuitemradio', { name }));
 
       scene
-        .expect(Locator.inside(group, Locator.attr('aria-pressed', 'true')))
+        .expect(Locator.inside(group, Locator.attr('aria-checked', 'true')))
         .toHaveCount(0)
         .resolve(ReadScheme, SchemeMessage.SucceededReadScheme({ stored: 'dark' }))
-        .expect(Locator.inside(group, HtmlLocator.role('button', { name: 'Dark' })))
-        .toHaveAttribute('aria-pressed', 'true')
-        .click(HtmlLocator.role('button', { name: 'Light' }))
+        .expect(item('Dark'))
+        .toHaveAttribute('aria-checked', 'true')
+        .click(item('Light'))
+        .emitted(SchemeEvents.ChoseScheme())
         .resolve(WriteScheme, SchemeMessage.FailedWriteScheme())
-        .expect(HtmlLocator.role('button', { name: 'Light' }))
-        .toHaveAttribute('aria-pressed', 'true')
-        .expect(HtmlLocator.role('button', { name: 'Dark' }))
-        .toHaveAttribute('aria-pressed', 'false')
+        .expect(item('Light'))
+        .toHaveAttribute('aria-checked', 'true')
+        .expect(item('Dark'))
+        .toHaveAttribute('aria-checked', 'false')
         .expect(Locator.attr('role', 'status'))
         .toHaveText('The browser keeps no choice here, so this one lasts until the page is left.');
     }),
