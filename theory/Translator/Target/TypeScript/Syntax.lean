@@ -215,6 +215,8 @@ inductive Expression where
   | parenthesized (expression : Expression)
   /-- An expression whose arrays TypeScript reads as read-only tuples, such as `[x, y] as const`. -/
   | asConst (expression : Expression)
+  /-- The strict equality of two values, such as `inputs === undefined`. -/
+  | strictEquals (left right : Expression)
 
 /-- A property of an object. -/
 inductive Property where
@@ -246,8 +248,17 @@ inductive Statement where
   | expression (documentation : Option Documentation) (expression : Expression)
   /-- A return with nothing where a condition holds, `if (condition) { return; }`. -/
   | returnIf (condition : Expression)
+  /-- A return of a value where a condition holds, `if (condition) return value;`. -/
+  | returnWhen (condition value : Expression)
   /-- A return of a value, `return value;`. -/
   | «return» (value : Expression)
+  /-- A function, exported or not, with its documentation comment, which its first overload takes,
+  its overloads, and its implementation by its type parameters, its parameters, the last of them
+  optional where the overloads leave it out, its result, and the statements of its body. -/
+  | function (documentation : Option Documentation) (exported : Bool) (name : String)
+      (overloads : List Member) (typeParameters : List TypeParameter)
+      (parameters : List Parameter) (optional : Bool) (result : TypeExpression)
+      (statements : List Statement)
 
 end
 

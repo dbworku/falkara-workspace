@@ -68,9 +68,9 @@ export interface Transpose {
 export const transpose: Transpose = Function.dual(2, <Key, Tone, Transposed, V>(
 organ: Organ<Key, Tone, V>,
 interval: (tone: Tone) => Transposed,
-): Organ<Key, Transposed, V> => ({ str: (state) => {
+): Organ<Key, Transposed, V> => ({ str: (state: V) => {
 const step = organ.str(state);
-return (key) => ({ tone: interval(step(key).tone), next: step(key).next });
+return (key: Key) => ({ tone: interval(step(key).tone), next: step(key).next });
 } }));
 
 /** A music box that sounds a tone from every state and moves to its next state upon a key. */

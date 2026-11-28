@@ -27,6 +27,11 @@ A structural rule maps a constructor of Lean to a constructor of the target that
 values, such as `Option.some` to `Option.some`, so it holds by the form of the two alone, while an
 assumption, such as that `Rational.sum` adds two rational numbers, holds only where a vector checks
 it against the value that the kernel of Lean computes.
+
+A template binds no name of its own around an argument, so no argument meets a name that the
+template binds. A function of two parameters that a target takes where Lean takes a function that
+gives a function is the argument with its two arrows merged, which binds the names that the theory
+writes, and an adapter that a template holds as it stands is closed, which the audit checks.
 -/
 
 public section
@@ -46,6 +51,11 @@ inductive Template where
   | call (callee : Template) (arguments : List Template)
   /-- An array by its elements. -/
   | array (elements : List Template)
+  /-- The argument at an index, a function that gives a function, as one function of both
+  parameters. -/
+  | uncurried (index : Nat)
+  /-- An expression of the target that names no argument and no variable but its own. -/
+  | closed (expression : TypeScript.Expression)
   deriving Repr, BEq
 
 /-- The trust that a rule of a target earns. -/
@@ -66,22 +76,72 @@ inductive Rule where
   | unavailable (reason : String)
   deriving Repr, BEq
 
-/-- Gives the expression that a template takes at the expressions of the arguments, or none where
-it names an argument that the application does not give. -/
-def Template.instantiate (arguments : List TypeScript.Expression) :
-    Template → Option TypeScript.Expression
-  | .argument index => arguments[index]?
-  | .symbol name => some (.symbol name)
-  | .literal value => some (.literal value)
+/-- Gives the expression that a template takes at the expressions of the arguments of the
+application of a primitive, or refuses where it names an argument that the application does not
+give or takes for a function that gives a function an argument that is no such function. -/
+def Template.instantiate (primitive : String) (arguments : List TypeScript.Expression) :
+    Template → Except Refusal TypeScript.Expression
+  | .argument index => match arguments[index]? with
+    | some expression => pure expression
+    | none => throw (.templateArity primitive)
+  | .symbol name => pure (.symbol name)
+  | .literal value => pure (.literal value)
   | .call callee templates => do
-    return .call (← Template.instantiate arguments callee) (← instantiateAll templates)
+    return .call (← Template.instantiate primitive arguments callee) (← instantiateAll templates)
   | .array templates => .array <$> instantiateAll templates
+  | .uncurried index => match arguments[index]? with
+    | some (.arrow [] [first] _ none (.expression (.arrow [] [second] _ none body))) =>
+      pure (.arrow [] [first, second] .inline none body)
+    | some _ => throw (.uncurriedArgument primitive index)
+    | none => throw (.templateArity primitive)
+  | .closed expression => pure expression
 where
   /-- Gives the expressions that the templates take, in order. -/
-  instantiateAll : List Template → Option (List TypeScript.Expression)
-    | [] => some []
+  instantiateAll : List Template → Except Refusal (List TypeScript.Expression)
+    | [] => pure []
     | template :: rest => do
-      return (← Template.instantiate arguments template) :: (← instantiateAll rest)
+      return (← Template.instantiate primitive arguments template) :: (← instantiateAll rest)
+
+/-- Gives the names that a pattern of a parameter binds, within the depth that the fuel allows. -/
+def bindingNamesOf : Nat → TypeScript.Binding → List String
+  | 0, _ => []
+  | fuel + 1, binding =>
+    match binding with
+    | .identifier name => [name]
+    | .object properties => properties.flatMap fun (_, binding) ↦ bindingNamesOf fuel binding
+    | .array elements => elements.flatMap (bindingNamesOf fuel)
+
+/-- Tells whether an expression names no variable but those that it binds itself or that are bound
+around it, and tells so of no expression whose depth exceeds the fuel or whose arrow function takes
+a block, which the check does not read. -/
+def isClosed (bound : List String) : Nat → TypeScript.Expression → Bool
+  | 0, _ => false
+  | fuel + 1, expression =>
+    match expression with
+    | .identifier name => bound.contains name
+    | .symbol _ | .literal _ => true
+    | .member whole _ | .not whole | .parenthesized whole | .asConst whole =>
+      isClosed bound fuel whole
+    | .element whole index | .strictEquals whole index =>
+      isClosed bound fuel whole && isClosed bound fuel index
+    | .call callee arguments =>
+      isClosed bound fuel callee && arguments.all (isClosed bound fuel)
+    | .instantiation generic _ => isClosed bound fuel generic
+    | .arrow _ parameters _ _ (.expression body) =>
+      isClosed (bound ++ parameters.flatMap fun | .mk binding _ => bindingNamesOf fuel binding)
+        fuel body
+    | .arrow _ _ _ _ (.block _) => false
+    | .object properties => properties.all fun | .mk _ _ value => isClosed bound fuel value
+    | .array elements => elements.all (isClosed bound fuel)
+
+/-- Gives the expressions that a template holds as they stand, the expressions that name no
+argument. -/
+def Template.closedOf : Template → List TypeScript.Expression
+  | .closed expression => [expression]
+  | .call callee templates => Template.closedOf callee ++ templates.attach.flatMap
+      fun ⟨template, _⟩ ↦ Template.closedOf template
+  | .array templates => templates.attach.flatMap fun ⟨template, _⟩ ↦ Template.closedOf template
+  | .argument _ | .symbol _ | .literal _ | .uncurried _ => []
 
 /-- Gives the reason why the target does not implement a primitive, where it does not. -/
 def unavailableOf (rule : Falkara.Translation.Primitive → Rule)
@@ -91,13 +151,21 @@ def unavailableOf (rule : Falkara.Translation.Primitive → Rule)
   | .implemented .. => none
 
 /-- Gives a refusal for every rule of a target that assumes a statement of its primitive where no
-vector checks the primitive, given the rule of the target and whether a primitive has a vector. -/
+vector checks the primitive, and for every rule whose template holds an expression that names a
+variable it does not bind, given the rule of the target and whether a primitive has a vector. -/
 def audit (rule : Falkara.Translation.Primitive → Rule)
     (verified : Falkara.Translation.Primitive → Bool) : List Refusal :=
-  Falkara.Translation.Primitive.all.filterMap fun primitive ↦
+  Falkara.Translation.Primitive.all.flatMap fun primitive ↦
     match rule primitive with
-    | .implemented _ (.assumption statement) =>
-      if verified primitive then none else some (.unverifiedRule primitive.word statement)
-    | _ => none
+    | .implemented template trust =>
+      let unverified := match trust with
+        | .assumption statement =>
+          if verified primitive then [] else [Refusal.unverifiedRule primitive.word statement]
+        | _ => []
+      -- An expression of a template is closed within the depth of a small expression.
+      let open_ := (template.closedOf.filter fun expression ↦ !isClosed [] 64 expression).map
+        fun _ ↦ Refusal.openTemplate primitive.word
+      unverified ++ open_
+    | .unavailable _ => []
 
 end Translator.Target

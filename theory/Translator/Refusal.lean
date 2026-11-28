@@ -116,6 +116,15 @@ inductive Refusal where
   | templateArity (primitive : String)
   /-- The rule of a target assumes a statement of its primitive that no vector checks. -/
   | unverifiedRule (primitive statement : String)
+  /-- The template of the rule of a target takes an argument for a function that gives a function,
+  and the application gives another expression. -/
+  | uncurriedArgument (primitive : String) (index : Nat)
+  /-- The template of the rule of a target holds an expression that names a variable it does not
+  bind. -/
+  | openTemplate (primitive : String)
+  /-- A step of an accumulating map gives the object of a functor whose declaration names its
+  fields, where the map takes a pair. -/
+  | recordStep (expression : Lean.Expr)
   /-- A morphism of an axiom of a functor has no expression. -/
   | noMorphism (morphism : Lean.Expr)
   /-- An axiom of a functor is no equality. -/
@@ -212,8 +221,9 @@ inductive Refusal where
   opens no function for every parameter of its signature. -/
   | bodyParameters (name : Lean.Name)
   /-- A function that a module of a package re-exports from the generated module takes a stream as
-  its last parameter, which the translator writes no body for. -/
-  | pipeableBody (name : Lean.Name)
+  its last parameter and a type parameter or a parameter by a name that the body that passes the
+  stream on takes for its own. -/
+  | reservedName (name : Lean.Name) (reserved : String)
   /-- The body of a function that a module of a package re-exports from the generated module names
   the module of the package, which the generated module imports as a type alone. -/
   | bodyReference (name : Lean.Name)
@@ -297,6 +307,13 @@ def Refusal.render : Refusal → Lean.MessageData
       that the application of the primitive does not give."
   | .unverifiedRule primitive statement => m!"The rule of the target for `{primitive}` assumes \
       that {statement}, and no vector checks it."
+  | .uncurriedArgument primitive index => m!"The rule of the target for `{primitive}` takes its \
+      argument {index} for a function that gives a function, and the application gives another \
+      expression."
+  | .openTemplate primitive => m!"The rule of the target for `{primitive}` holds an expression \
+      that names a variable it does not bind."
+  | .recordStep expression => m!"`{expression}` has no expression in TypeScript, as its step gives \
+      the object of a functor whose declaration names its fields, where the map takes a pair."
   | .noMorphism morphism => m!"`{morphism}` has no expression in TypeScript."
   | .noEquality statement => m!"`{statement}` has no predicate in TypeScript, as it is no \
       equality."
@@ -376,8 +393,8 @@ def Refusal.render : Refusal → Lean.MessageData
   | .noBody name => m!"`{name}` has no body in TypeScript, as it has no value in the environment."
   | .bodyParameters name => m!"`{name}` has no body in TypeScript, as its definition opens no \
       function for every parameter of its signature."
-  | .pipeableBody name => m!"`{name}` has no body in TypeScript, as it takes a stream as its last \
-      parameter, which the translator writes no body for."
+  | .reservedName name reserved => m!"`{name}` has no body in TypeScript, as it takes a stream as \
+      its last parameter and names a parameter `{reserved}`, which the body takes for its own."
   | .bodyReference name => m!"`{name}` has no body in TypeScript, as its body names the module of \
       the package, which the generated module imports as a type alone."
   | .paletteType name type => m!"`{name}` has no primitive in the palette, as the palette has no \

@@ -375,7 +375,13 @@ def vectorsOf : Lean.MetaM (List Core.Vector) := do
   Falkara.Translation.Primitive.all.flatMapM fun primitive ↦
     (Falkara.Translation.vectorsOf environment primitive).mapM fun vector ↦ do
       let (tree, expected) ← reifyVector vector
-      match tree.toTerm { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
+      -- Every parameter of a function of a vector takes its closed type, as a target infers no
+      -- type of the parameters of a function that it composes before it passes it on.
+      let context ← contextOf .anonymous
+      let types ← (Lean.Design.candidateTypesOf tree.source).eraseDups.filterMapM fun type ↦ do
+        return (← Lean.Design.coreTypeOf context .anonymous type).map (type, ·)
+      match tree.toTerm
+          { rules, streams := [], unavailable := Target.unavailableOf Effect.rule, types }
           (tree.source.approxDepth.toNat + 256) with
       | .ok term => return { primitive, term, expected }
       | .error refusal => Lean.throwError refusal.render

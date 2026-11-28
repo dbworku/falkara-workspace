@@ -139,13 +139,15 @@ inductive Structural where
   | coercion
   /-- The first element of a stream. -/
   | head
+  /-- The morphism of the category of types that a function gives. -/
+  | morphism
   deriving Repr, DecidableEq
 
 /-- Every structural part, in the order of its declaration. -/
 def Structural.all : List Structural :=
   [.functor, .functorObject, .functorMap, .toPrefunctor, .prefunctorObject, .category, .types,
     .typeFunctor, .identityFunctor, .identityMorphism, .composition, .hom, .typeHom, .opposite, .toOpposite,
-    .fromOpposite, .pair, .first, .second, .coercion, .head]
+    .fromOpposite, .pair, .first, .second, .coercion, .head, .morphism]
 
 /-- Gives the word that names a structural part in the command `translation_rule`. -/
 def Structural.word : Structural → String
@@ -170,6 +172,7 @@ def Structural.word : Structural → String
   | .second => "second"
   | .coercion => "coercion"
   | .head => "head"
+  | .morphism => "morphism"
 
 /-- An operation of a library that a target implements by a rule of its own. -/
 inductive Primitive where
@@ -217,6 +220,12 @@ inductive Primitive where
   | sumGetRight
   /-- The sum that is its right summand. -/
   | sumRight
+  /-- The stream of the outputs that a step gives from a state upon the elements of a stream one
+  after another, each from the state that the step before gives. -/
+  | streamMapAccum
+  /-- The stream of a state and of every state that a step gives upon the elements of a stream one
+  after another. -/
+  | streamScan
   deriving Repr, DecidableEq
 
 /-- Every primitive, in the order of its declaration. -/
@@ -224,7 +233,7 @@ def Primitive.all : List Primitive :=
   [.rationalLiteral, .rationalNegate, .rationalAdd, .rationalSubtract, .rationalMultiply,
     .optionSome, .optionNone, .streamMap, .sequenceMap, .streamZip, .streamCons, .streamTail,
     .sequenceDestruct, .streamConst, .sequenceNil, .sequenceCons, .optionMap, .streamUnfold,
-    .sequenceUnfold, .sumGetRight, .sumRight]
+    .sequenceUnfold, .sumGetRight, .sumRight, .streamMapAccum, .streamScan]
 
 /-- Gives the word that names a primitive in the command `translation_rule`. -/
 def Primitive.word : Primitive → String
@@ -249,6 +258,8 @@ def Primitive.word : Primitive → String
   | .sequenceUnfold => "sequenceUnfold"
   | .sumGetRight => "sumGetRight"
   | .sumRight => "sumRight"
+  | .streamMapAccum => "streamMapAccum"
+  | .streamScan => "streamScan"
 
 /-- The action of a rule: what a translator reads an application of its constant as. -/
 inductive Action where

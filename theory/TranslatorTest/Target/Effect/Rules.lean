@@ -10,8 +10,9 @@ import Falkara.Translation.Vectors
 The module defines the checks of the rules of Effect: every primitive takes a rule, the
 constructors of an option and the empty sequence are structural, the arithmetic and the streams
 assume the statements that vectors check, and the first element of a sequence has none, with the
-expression that every implemented rule gives at the arguments `a` and `b`. The audit of the rules
-of Effect over the vectors that the theory records refuses none.
+expression that every implemented rule gives at the arguments `a` and `b`, and at a step of two
+parameters, `b`, and the stream `c` for the accumulating map and the scan. The audit of the rules
+of Effect over the vectors that the theory records refuses none, and finds no adapter open.
 
 ## Implementation Notes
 
@@ -43,12 +44,23 @@ streamUnfold: Stream.unfold(b, Function.flow(a, Effect.succeed)) (assumption)
 sequenceUnfold: Stream.unfold(b, Function.flow(a, Option.getOrUndefined, Effect.succeed)) (assumption)
 sumGetRight: Result.getSuccess(a) (assumption)
 sumRight: Result.succeed(a) (structural)
+streamMapAccum: Stream.mapAccum(c, Function.constant(b), Function.flow((current, input) => step, ([output, next]) => [next, [output]] as const)) (assumption)
+streamScan: Stream.scan(c, Function.constant(b), (current, input) => step) (assumption)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Falkara.Translation.Primitive.all.map fun primitive ↦
+  -- A step of an accumulating map and of a scan is a function that gives a function, and the
+  -- stream is the third argument.
+  let arguments := match primitive with
+    | .streamMapAccum | .streamScan =>
+      [.arrow [] [.mk (.identifier "current") none] .inline none
+          (.expression (.arrow [] [.mk (.identifier "input") none] .inline none
+            (.expression (.identifier "step")))),
+        .identifier "b", .identifier "c"]
+    | _ => [.identifier "a", .identifier "b"]
   let written := match Effect.rule primitive with
     | .implemented template trust =>
-      let expression := (template.instantiate [.identifier "a", .identifier "b"]).map
+      let expression := (template.instantiate primitive.word arguments).toOption.map
         TypeScript.Expression.print
       let kind := match trust with
         | .erasure => "erasure"

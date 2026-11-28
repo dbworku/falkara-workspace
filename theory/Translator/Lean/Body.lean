@@ -33,7 +33,10 @@ does, or that takes a parameter apart at once refuses, as the body would name no
 The carrier of a parameter, such as `first.V`, takes the type parameter that the signature gives it,
 `FirstState` where several parameters bundle types and `State` otherwise, as the type parameters of
 a function name its carriers, so the type of a product of carriers names the type parameters of the
-function. A carrier that is the carrier of a parameter alone takes no type, as a target infers it.
+function. A type parameter of the definition is the type parameter of the signature of the same
+name. Every function of the body whose parameter is of such a type, or of a product of them, takes
+the type, as a target infers no type of the parameters of a function that it composes before it
+passes it on, such as the step of an accumulating map.
 -/
 
 public section
@@ -102,8 +105,11 @@ parameters of its signature, or refuses with the reason where the definition has
 no function binding a name for every parameter of the signature, or has no term of the core. -/
 def bodyOf (context : Elaborate.TermContext) (packageNamespace name : Lean.Name) :
     Lean.MetaM (Except Refusal Core.Body) := do
-  parametersOf context.rules (← Lean.getConstInfo name) fun _ rest value? ↦ do
+  parametersOf context.rules (← Lean.getConstInfo name) fun typeParameters rest value? ↦ do
     let some value := value? | return .error (.noBody name)
+    -- A type parameter is the type parameter of the signature of the same name.
+    let named ← typeParameters.toList.mapM fun parameter ↦ do
+      return (parameter, ← binderNameOf parameter)
     let arity := rest.getForallArity
     Lean.Meta.lambdaBoundedTelescope value arity fun parameters body ↦ do
       let names ← parameters.toList.mapM fun parameter ↦ do
@@ -113,9 +119,10 @@ def bodyOf (context : Elaborate.TermContext) (packageNamespace name : Lean.Name)
       let some names := names.mapM id | return .error (.bodyParameters name)
       unless names.length == arity do return .error (.bodyParameters name)
       let expected ← Lean.Meta.instantiateForall rest parameters
-      let carriers ← carriersOf parameters.toList
-      let types := (productsOf (fuelOf body) body).filterMap fun product ↦
-        (carrierTypeOf context.rules carriers (fuelOf product) product).map (product, ·)
+      let carriers := named ++ (← carriersOf parameters.toList)
+      let types := carriers.map (fun (carrier, name) ↦ (carrier, Core.TypeTerm.parameter name)) ++
+        (productsOf (fuelOf body) body).filterMap fun product ↦
+          (carrierTypeOf context.rules carriers (fuelOf product) product).map (product, ·)
       let tree ← reifyTerm context.rules packageNamespace (fuelOf body) (some expected) body
       return do
         let term ← tree.toTerm { context with types }

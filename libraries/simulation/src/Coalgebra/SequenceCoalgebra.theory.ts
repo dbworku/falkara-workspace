@@ -91,7 +91,7 @@ export const steps: Steps = <Output, State>(
   Stream.unfold(
     state,
     Function.flow(
-      (current) => {
+      (current: State) => {
         const step = coalgebra.structure(current);
         return Option.map(step, (step) => [step, step.next] as const);
       },
@@ -118,7 +118,7 @@ export const mapOutput: MapOutput = Function.dual(
     coalgebra: SequenceCoalgebra<Output, State>,
     f: (output: Output) => MappedOutput,
   ): SequenceCoalgebra<MappedOutput, State> => ({
-    structure: (state) => {
+    structure: (state: State) => {
       const step = coalgebra.structure(state);
       return Option.map(step, (step) => ({ output: f(step.output), next: step.next }));
     },

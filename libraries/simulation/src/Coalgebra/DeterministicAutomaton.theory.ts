@@ -1,9 +1,9 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.DeterministicAutomaton`, so every change by hand is lost when the translator runs.
-import type { HKT, Stream } from 'effect';
+import { Function, type HKT, Stream } from 'effect';
 
 import type * as Coalgebra from '#src/Coalgebra.theory';
 import type * as Module from '#src/Coalgebra/DeterministicAutomaton';
-import type * as MealyMachine from '#src/Coalgebra/MealyMachine.theory';
+import * as MealyMachine from '#src/Coalgebra/MealyMachine.theory';
 import type * as Functor from '#src/Functor.theory';
 import type * as BinaryProductFunctor from '#src/Functor/BinaryProductFunctor.theory';
 import type * as ExponentFunctor from '#src/Functor/ExponentFunctor.theory';
@@ -57,6 +57,40 @@ export interface Behavior {
   ): <E = never, R = never>(inputs: Stream.Stream<Input, E, R>) => Stream.Stream<Output, E, R>;
 }
 
+/**
+ * The behavior of a deterministic automaton, which gives from every state upon a stream of inputs the stream of the outputs of the state and of every state that the inputs lead to one after another.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export function behavior<Input, Output, State, E = never, R = never>(
+  automaton: DeterministicAutomaton<Input, Output, State>,
+  state: State,
+  inputs: Stream.Stream<Input, E, R>,
+): Stream.Stream<Output, E, R>;
+export function behavior<Input, Output, State>(
+  automaton: DeterministicAutomaton<Input, Output, State>,
+  state: State,
+): <E = never, R = never>(inputs: Stream.Stream<Input, E, R>) => Stream.Stream<Output, E, R>;
+export function behavior<Input, Output, State, E, R>(
+  automaton: DeterministicAutomaton<Input, Output, State>,
+  state: State,
+  inputs?: Stream.Stream<Input, E, R>,
+):
+  | Stream.Stream<Output, E, R>
+  | ((inputs: Stream.Stream<Input, E, R>) => Stream.Stream<Output, E, R>) {
+  if (inputs === undefined) return (piped) => behavior(automaton, state, piped);
+  return Stream.map(
+    Stream.scan(inputs, Function.constant(state), (current: State, input: Input) => {
+      const step = automaton.structure(current);
+      return step.next(input);
+    }),
+    (current: State) => {
+      const step = automaton.structure(current);
+      return step.output;
+    },
+  );
+}
+
 /** The automaton that maps every output of a deterministic automaton by a function, upon the state space of the automaton. */
 export interface MapOutput {
   <Input, Output, MappedOutput, State>(
@@ -88,20 +122,23 @@ export type ToMealyMachine = <Input, Output, State>(
   automaton: DeterministicAutomaton<Input, Output, State>,
 ) => MealyMachine.MealyMachine<Input, Output, State>;
 
+/** The Mealy machine that a deterministic automaton runs as, which gives upon every input the output of the state and the state that the input leads to, upon the state space of the automaton. */
+export const toMealyMachine: ToMealyMachine = <Input, Output, State>(
+  automaton: DeterministicAutomaton<Input, Output, State>,
+): MealyMachine.MealyMachine<Input, Output, State> =>
+  MealyMachine.make({
+    structure: (state: State) => {
+      const step = automaton.structure(state);
+      return (input: Input) => ({ output: step.output, next: step.next(input) });
+    },
+  });
+
 /** A contract of the functions of the theory that the module `Coalgebra/DeterministicAutomaton` of the package implements. */
 interface Contract {
-  /**
-   * The behavior of a deterministic automaton, which gives from every state upon a stream of inputs the stream of the outputs of the state and of every state that the inputs lead to one after another.
-   *
-   * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
-   */
-  readonly behavior: Behavior;
   /** The automaton that maps every output of a deterministic automaton by a function, upon the state space of the automaton. */
   readonly mapOutput: MapOutput;
   /** The automaton that maps every input by a function before a deterministic automaton takes it, upon the state space of the automaton. */
   readonly mapInput: MapInput;
-  /** The Mealy machine that a deterministic automaton runs as, which gives upon every input the output of the state and the state that the input leads to, upon the state space of the automaton. */
-  readonly toMealyMachine: ToMealyMachine;
 }
 
 /** A check of the module `Coalgebra/DeterministicAutomaton` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */

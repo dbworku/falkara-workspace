@@ -5,7 +5,12 @@ import type * as MealyMachine from '#src/Coalgebra/MealyMachine';
 import type * as Functor from '#src/Functor';
 import type * as EffectFunctor from '#src/Functor/EffectFunctor';
 
-export { type DeterministicAutomaton, make } from '#src/Coalgebra/DeterministicAutomaton.theory';
+export {
+  behavior,
+  type DeterministicAutomaton,
+  make,
+  toMealyMachine,
+} from '#src/Coalgebra/DeterministicAutomaton.theory';
 
 /** The automaton that maps every output of a deterministic automaton by a function, upon the state space of the automaton. */
 export const mapOutput: {
@@ -54,14 +59,6 @@ export const mapInput: {
     },
   }),
 );
-
-/** The Mealy machine that a deterministic automaton runs as, which gives upon every input the output of the state and the state that the input leads to, upon the state space of the automaton. */
-export const toMealyMachine: Theory.ToMealyMachine = (automaton) => ({
-  structure: (state) => (input) => {
-    const { output, next } = automaton.structure(state);
-    return { output, next: next(input) };
-  },
-});
 
 /** The Mealy machine that a deterministic automaton whose every transition is an effect runs as, which gives upon every input the output of the state and the state that the input leads to, upon the state space of the automaton. */
 export const toMealyMachineEffect = <Input, Output, State, E, R>(
@@ -128,43 +125,6 @@ export function behaviorEffect<Input, Output, State, E2, R2, E, R>(
       (current, input) => {
         const { output, next } = automaton.structure(current);
         return Effect.map(next(input), (following) => [following, [output]] as const);
-      },
-      // The state that the last input leads to gives its output once the inputs end.
-      { onHalt: (current) => [automaton.structure(current).output] },
-    ),
-  );
-}
-
-/**
- * The behavior of a deterministic automaton, which gives from every state upon a stream of inputs the stream of the outputs of the state and of every state that the inputs lead to one after another.
- *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
- */
-export function behavior<Input, Output, State, E = never, R = never>(
-  automaton: Theory.DeterministicAutomaton<Input, Output, State>,
-  state: State,
-  inputs: Stream.Stream<Input, E, R>,
-): Stream.Stream<Output, E, R>;
-export function behavior<Input, Output, State>(
-  automaton: Theory.DeterministicAutomaton<Input, Output, State>,
-  state: State,
-): <E = never, R = never>(inputs: Stream.Stream<Input, E, R>) => Stream.Stream<Output, E, R>;
-export function behavior<Input, Output, State, E, R>(
-  automaton: Theory.DeterministicAutomaton<Input, Output, State>,
-  state: State,
-  inputs?: Stream.Stream<Input, E, R>,
-):
-  | Stream.Stream<Output, E, R>
-  | ((inputs: Stream.Stream<Input, E, R>) => Stream.Stream<Output, E, R>) {
-  // Without the inputs, the behavior waits for them, so that a stream of inputs pipes into it.
-  if (inputs === undefined) return (piped) => behavior(automaton, state, piped);
-  // A transition without effects runs at once, without an effect for every input.
-  return inputs.pipe(
-    Stream.mapAccum(
-      () => state,
-      (current, input) => {
-        const { output, next } = automaton.structure(current);
-        return [next(input), [output]] as const;
       },
       // The state that the last input leads to gives its output once the inputs end.
       { onHalt: (current) => [automaton.structure(current).output] },

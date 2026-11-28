@@ -97,6 +97,7 @@ def Expression.symbols : Expression → List (Symbol × Usage)
   | .identifier _ | .literal _ => []
   | .symbol imported => [(imported, .value)]
   | .member whole _ | .not whole | .parenthesized whole | .asConst whole => whole.symbols
+  | .strictEquals left right => left.symbols ++ right.symbols
   | .element whole index => whole.symbols ++ index.symbols
   | .call callee arguments => callee.symbols ++ arguments.flatMap Expression.symbols
   | .instantiation generic typeArguments =>
@@ -135,6 +136,11 @@ def Statement.symbols : Statement → List (Symbol × Usage)
         | none => []) ++
       members.flatMap Member.symbols
   | .expression _ inner | .returnIf inner | .«return» inner => inner.symbols
+  | .returnWhen condition value => condition.symbols ++ value.symbols
+  | .function _ _ _ overloads typeParameters parameters _ result statements =>
+    overloads.flatMap Member.symbols ++ typeParameters.flatMap TypeParameter.symbols ++
+      parameters.flatMap Parameter.symbols ++ result.symbols ++
+      statements.flatMap Statement.symbols
 
 end
 

@@ -6,6 +6,7 @@ Authors: Filip Falcon
 module
 
 import Aesop.BuiltinRules
+import Falkara.Simulation.Stream
 import Falkara.TranslationRule
 import Mathlib.CategoryTheory.Types.Basic
 import Mathlib.Data.Seq.Defs
@@ -28,9 +29,14 @@ A list and an array take the same former, as a target writes both as an array.
 The arithmetic of the rational numbers holds at `Rat` alone, as the operators of Lean are generic
 over their types and a target implements the arithmetic of the rational numbers alone.
 
-The function that a morphism of a concrete category gives is the morphism, applied or not, and the
-morphism of the category of types that a function gives is the function, as a morphism of the
-category of types is a function in every target.
+The function that a morphism of a concrete category gives is the morphism, applied or not, as a
+morphism of the category of types is a function in every target. The morphism of the category of
+types that a function gives is a structural part rather than an erasure, so that a target that is
+Lean, the round trip of the translator, gives the morphism back wherever the theory makes one.
+
+The accumulating map and the scan of a stream are the combinators of the theory, `Stream'.mapAccum`
+and `Stream'.scan`, which Mathlib lacks, so the module imports the module of the theory that states
+them, and no other.
 -/
 
 -- The formers of the types of the core.
@@ -74,7 +80,7 @@ translation_rule Prod.snd 3 structural second
 translation_rule DFunLike.coe 6 structural coercion
 translation_rule DFunLike.coe 5 erase 4
 translation_rule CategoryTheory.ConcreteCategory.hom 9 erase 8
-translation_rule TypeCat.ofHom 3 erase 2
+translation_rule TypeCat.ofHom 3 structural morphism
 translation_rule Stream'.head 2 structural head
 
 -- The primitives of a target.
@@ -99,3 +105,5 @@ translation_rule Stream'.corec' 4 primitive streamUnfold
 translation_rule Stream'.Seq.corec 4 primitive sequenceUnfold
 translation_rule Sum.getRight? 3 primitive sumGetRight
 translation_rule Sum.inr 3 primitive sumRight
+translation_rule Stream'.mapAccum 6 primitive streamMapAccum
+translation_rule Stream'.scan 5 primitive streamScan

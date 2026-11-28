@@ -84,7 +84,7 @@ def Core.Term.mentions : Nat → String → Core.Term → Bool
     match term with
     | .bound bound | .sample bound => bound == name
     | .natural _ => false
-    | .element inner _ | .field inner _ => Core.Term.mentions fuel name inner
+    | .element inner _ | .field inner _ | .morphism inner => Core.Term.mentions fuel name inner
     | .pair _ first second | .apply first second | .applyMorphism first second =>
       Core.Term.mentions fuel name first || Core.Term.mentions fuel name second
     | .lambda _ body => Core.Term.mentions fuel name body
@@ -180,6 +180,7 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
           match arguments[kept]? with
           | some (.mk kept _) => translate kept
           | none => throw (.noTestExpression source)
+        | .structural .morphism, [function] => return .morphism (← translate function)
         | .primitive primitive, explicit => do
           if let some reason := context.unavailable primitive then
             throw (.unavailablePrimitive source reason)
@@ -217,6 +218,11 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
                 | _ => .lambda ⟨.name current, none⟩
                     (.bind result (.apply step (.bound current)) pair)
               return .primitive primitive [paired, seed]
+          | .streamMapAccum, _ =>
+            -- A step that gives a record refuses, as the template takes a pair apart, and no step
+            -- of the theory gives one.
+            if fields.isSome then throw (.recordStep source)
+            else return .primitive primitive (← explicit.mapM translate)
           | .streamMap, [function, stream] | .sequenceMap, [function, stream] =>
             -- A component of a pair as the function takes apart the elements of the stream.
             let mapped ← match function with

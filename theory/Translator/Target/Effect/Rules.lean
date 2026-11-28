@@ -32,6 +32,12 @@ theory composes with `Effect.succeed` by `Function.flow`, after `Option.getOrUnd
 sequence, whose step gives an option where `Stream.unfold` takes a value or `undefined`. The
 composition names no parameter, so no argument of the template binds a name of the term.
 
+The accumulating map and the scan of a stream take the stream first, their state lazily by
+`Function.constant`, and a step of both parameters at once, which the template merges from the step
+of the theory, a function that gives a function. The accumulating map of Effect gives the next
+state before the list of the outputs, so the step of the theory composes with a closed adapter,
+`([output, next]) => [next, [output]] as const`.
+
 The first element and the rest of a sequence have no rule, as a stream of Effect gives them only by
 an effect.
 -/
@@ -118,5 +124,28 @@ def rule : Falkara.Translation.Primitive → Target.Rule
         failure")
   | .sumRight =>
     .implemented (.call (.symbol (.effect "Result" "succeed")) [.argument 0]) .structural
+  | .streamMapAccum =>
+    -- The step gives the output and the next state, where `Stream.mapAccum` takes the next state
+    -- and the list of the outputs.
+    .implemented
+      (.call (.symbol (.effect "Stream" "mapAccum"))
+        [.argument 2, .call (.symbol (.effect "Function" "constant")) [.argument 1],
+          .call (.symbol (.effect "Function" "flow"))
+            [.uncurried 0,
+              .closed (.arrow []
+                [.mk (.array [.identifier "output", .identifier "next"]) none] .inline none
+                (.expression (.asConst (.array [.identifier "next",
+                  .array [.identifier "output"]]))))]])
+      (.assumption "`Stream.mapAccum(s, Function.constant(state), Function.flow(f, ([output, \
+        next]) => [next, [output]] as const))` gives the first component of the pair that `f` \
+        gives from the state upon every element of `s`, in order, each from the second component \
+        of the pair before, from `state` on")
+  | .streamScan =>
+    .implemented
+      (.call (.symbol (.effect "Stream" "scan"))
+        [.argument 2, .call (.symbol (.effect "Function" "constant")) [.argument 1],
+          .uncurried 0])
+      (.assumption "`Stream.scan(s, Function.constant(state), f)` gives `state` and then the \
+        state that `f` gives from the state before upon every element of `s`, in order")
 
 end Translator.Effect

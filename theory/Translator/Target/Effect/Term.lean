@@ -148,6 +148,7 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .pair (some (firstName, secondName)) first second =>
     return .expression (.object [.mk none firstName (expressionOf (← lowerBody context first)),
       .mk none secondName (expressionOf (← lowerBody context second))])
+  | .morphism function => lowerBody context function
   | .apply function argument | .applyMorphism function argument =>
     return .expression (.call (expressionOf (← lowerBody context function))
       [expressionOf (← lowerBody context argument)])
@@ -194,9 +195,7 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     let arguments ← lowerTerms context arguments
     match rule primitive with
     | .implemented template _ =>
-      match template.instantiate arguments with
-      | some expression => return .expression expression
-      | none => throw (.templateArity primitive.word)
+      return .expression (← template.instantiate primitive.word arguments)
     | .unavailable _ => throw (.templateArity primitive.word)
 
 /-- Gives the expressions of TypeScript that terms take, in order. -/

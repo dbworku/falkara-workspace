@@ -32,10 +32,12 @@ streams as streams of Effect, and the module of the package takes a stream of in
 or need services and passes both on to the outputs, as the contract admits a function more general
 than the theory states.
 
-The theory states the behavior on infinite streams alone, whereas a stream of Effect may end. On a
-stream of inputs that ends, the module of the package gives the output of every state that the
-inputs lead through and then the output of the state that the last input leads to, one output more
-than the inputs, as the automaton gives an output from every state it reaches.
+The behavior is the output of every state of the scan of the transitions, `Stream'.scan`, the state
+itself first, which TypeScript writes by the scan of Effect. The theory states the behavior on
+infinite streams alone, whereas a stream of Effect may end. On a stream of inputs that ends, the
+scan of Effect gives the state and every state that the inputs lead to, so the behavior gives the
+output of the state that the last input leads to as well, one output more than the inputs, as the
+automaton gives an output from every state it reaches.
 
 The automaton gives the next state upon an input in a lawful monad, the identity monad `Id` unless
 a monad is given, and its output without one, so that a transition may take an effect, such as one
@@ -81,11 +83,13 @@ another. -/
 def DeterministicAutomaton.behavior {Input Output : Type u}
     (automaton : DeterministicAutomaton Input Output) (state : automaton.V)
     (inputs : Stream' Input) : Stream' Output :=
-  Stream'.corec'
-    (fun (current, rest) ↦
+  (Stream'.scan
+    (fun current input ↦
       let step : Output × (Input ⟶ automaton.V) := automaton.str current
-      (step.1, step.2 rest.head, rest.tail))
-    (state, inputs)
+      step.2 input)
+    state inputs).map fun current ↦
+      let step : Output × (Input ⟶ automaton.V) := automaton.str current
+      step.1
 
 /-- The automaton that maps every output of a deterministic automaton by a function, upon the state
 space of the automaton. -/
@@ -146,7 +150,13 @@ theorem behavior_eq {Input Output : Type u}
     let step : Output × (Input ⟶ automaton.V) := automaton.str state
     automaton.behavior state inputs =
       Stream'.cons step.1 (automaton.behavior (step.2 inputs.head) inputs.tail) :=
-  Stream'.corec'_eq _ _
+  -- The map of the scan is the unfold of the output and the next state of every state, which the
+  -- equation of the unfold opens.
+  Stream'.corec'_eq
+    (fun (pair : automaton.V × Stream' Input) ↦
+      let step : Output × (Input ⟶ automaton.V) := automaton.str pair.1
+      (step.1, step.2 pair.2.head, pair.2.tail))
+    (state, inputs)
 
 /-- The behavior of the automaton that maps every output of a deterministic automaton maps every
 output of the behavior of the automaton. -/

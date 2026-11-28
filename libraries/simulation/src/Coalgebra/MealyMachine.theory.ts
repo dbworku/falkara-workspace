@@ -1,5 +1,5 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the translator runs.
-import { Function, type HKT, type Stream } from 'effect';
+import { Function, type HKT, Stream } from 'effect';
 
 import type * as Coalgebra from '#src/Coalgebra.theory';
 import type * as Module from '#src/Coalgebra/MealyMachine';
@@ -57,6 +57,42 @@ export interface Behavior {
 }
 
 /**
+ * The behavior of a Mealy machine, which gives from every state upon a stream of inputs the stream of the outputs that the machine gives upon the inputs one after another.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export function behavior<Input, Output, State, E = never, R = never>(
+  machine: MealyMachine<Input, Output, State>,
+  state: State,
+  inputs: Stream.Stream<Input, E, R>,
+): Stream.Stream<Output, E, R>;
+export function behavior<Input, Output, State>(
+  machine: MealyMachine<Input, Output, State>,
+  state: State,
+): <E = never, R = never>(inputs: Stream.Stream<Input, E, R>) => Stream.Stream<Output, E, R>;
+export function behavior<Input, Output, State, E, R>(
+  machine: MealyMachine<Input, Output, State>,
+  state: State,
+  inputs?: Stream.Stream<Input, E, R>,
+):
+  | Stream.Stream<Output, E, R>
+  | ((inputs: Stream.Stream<Input, E, R>) => Stream.Stream<Output, E, R>) {
+  if (inputs === undefined) return (piped) => behavior(machine, state, piped);
+  return Stream.mapAccum(
+    inputs,
+    Function.constant(state),
+    Function.flow(
+      (current: State, input: Input) => {
+        const step = machine.structure(current);
+        const result = step(input);
+        return [result.output, result.next] as const;
+      },
+      ([output, next]) => [next, [output]] as const,
+    ),
+  );
+}
+
+/**
  * The steps of a Mealy machine, which gives from every state upon a stream of inputs the stream of the steps that the machine takes upon the inputs one after another, each an output with the next state, the behavior of the machine whose output is the whole step.
  *
  * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
@@ -73,6 +109,46 @@ export interface Steps {
   ): <E = never, R = never>(
     inputs: Stream.Stream<Input, E, R>,
   ) => Stream.Stream<{ readonly output: Output; readonly next: State }, E, R>;
+}
+
+/**
+ * The steps of a Mealy machine, which gives from every state upon a stream of inputs the stream of the steps that the machine takes upon the inputs one after another, each an output with the next state, the behavior of the machine whose output is the whole step.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export function steps<Input, Output, State, E = never, R = never>(
+  machine: MealyMachine<Input, Output, State>,
+  state: State,
+  inputs: Stream.Stream<Input, E, R>,
+): Stream.Stream<{ readonly output: Output; readonly next: State }, E, R>;
+export function steps<Input, Output, State>(
+  machine: MealyMachine<Input, Output, State>,
+  state: State,
+): <E = never, R = never>(
+  inputs: Stream.Stream<Input, E, R>,
+) => Stream.Stream<{ readonly output: Output; readonly next: State }, E, R>;
+export function steps<Input, Output, State, E, R>(
+  machine: MealyMachine<Input, Output, State>,
+  state: State,
+  inputs?: Stream.Stream<Input, E, R>,
+):
+  | Stream.Stream<{ readonly output: Output; readonly next: State }, E, R>
+  | ((
+      inputs: Stream.Stream<Input, E, R>,
+    ) => Stream.Stream<{ readonly output: Output; readonly next: State }, E, R>) {
+  if (inputs === undefined) return (piped) => steps(machine, state, piped);
+  return Stream.mapAccum(
+    inputs,
+    Function.constant(state),
+    Function.flow(
+      (current: State, input: Input) => {
+        const step = machine.structure(current);
+        const result = step(input);
+        return [result, result.next] as const;
+      },
+      ([output, next]) => [next, [output]] as const,
+    ),
+  );
 }
 
 /** The machine that maps every output of a Mealy machine by a function, upon the state space of the machine. */
@@ -95,9 +171,9 @@ export const mapOutput: MapOutput = Function.dual(
     machine: MealyMachine<Input, Output, State>,
     f: (output: Output) => MappedOutput,
   ): MealyMachine<Input, MappedOutput, State> => ({
-    structure: (state) => {
+    structure: (state: State) => {
       const step = machine.structure(state);
-      return (input) => {
+      return (input: Input) => {
         const result = step(input);
         return { output: f(result.output), next: result.next };
       };
@@ -141,7 +217,7 @@ export const series: Series = Function.dual(
     structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
       const firstStep = first.structure(firstState);
       const secondStep = second.structure(secondState);
-      return (input) => {
+      return (input: Input) => {
         const firstResult = firstStep(input);
         const secondResult = secondStep(firstResult.output);
         return {
@@ -188,7 +264,7 @@ export const parallel: Parallel = Function.dual(
     structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
       const firstStep = first.structure(firstState);
       const secondStep = second.structure(secondState);
-      return ([firstInput, secondInput]) => {
+      return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) => {
         const firstResult = firstStep(firstInput);
         const secondResult = secondStep(secondInput);
         return {
@@ -202,18 +278,6 @@ export const parallel: Parallel = Function.dual(
 
 /** A contract of the functions of the theory that the module `Coalgebra/MealyMachine` of the package implements. */
 interface Contract {
-  /**
-   * The behavior of a Mealy machine, which gives from every state upon a stream of inputs the stream of the outputs that the machine gives upon the inputs one after another.
-   *
-   * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
-   */
-  readonly behavior: Behavior;
-  /**
-   * The steps of a Mealy machine, which gives from every state upon a stream of inputs the stream of the steps that the machine takes upon the inputs one after another, each an output with the next state, the behavior of the machine whose output is the whole step.
-   *
-   * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
-   */
-  readonly steps: Steps;
   /** The machine that maps every input by a function before a Mealy machine takes it, upon the state space of the machine. */
   readonly mapInput: MapInput;
 }

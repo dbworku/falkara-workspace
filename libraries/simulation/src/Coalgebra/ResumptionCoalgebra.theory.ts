@@ -56,7 +56,9 @@ export type ToSequenceCoalgebra = <Output, Done, State>(
 export const toSequenceCoalgebra: ToSequenceCoalgebra = <Output, Done, State>(
   coalgebra: ResumptionCoalgebra<Output, Done, State>,
 ): SequenceCoalgebra.SequenceCoalgebra<Output, State> =>
-  SequenceCoalgebra.make({ structure: (state) => Result.getSuccess(coalgebra.structure(state)) });
+  SequenceCoalgebra.make({
+    structure: (state: State) => Result.getSuccess(coalgebra.structure(state)),
+  });
 
 /**
  * The behavior of a resumption coalgebra, which gives from every state the sequence of the outputs that the coalgebra gives from the state on until it gives a result.

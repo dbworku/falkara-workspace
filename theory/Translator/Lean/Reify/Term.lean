@@ -254,11 +254,15 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
             else pure arguments
           | _ => pure arguments
         | _, _ => pure arguments
-      -- An erasure expected at a morphism of the category of types keeps a function into the
-      -- codomain of the morphism, as the morphism is the function in every target, so the body of
-      -- the function expects the codomain that its place names rather than the one Lean infers.
-      let domains ← match rule, expected with
-        | some { action := .erase kept, .. }, some type => do
+      -- The morphism that a function gives, or an erasure, expected at a morphism of the category
+      -- of types keeps a function into the codomain of the morphism, so the body of the function
+      -- expects the codomain that its place names rather than the one Lean infers.
+      let kept? := match rule with
+        | some { action := .erase kept, .. } => some kept
+        | some { action := .structural .morphism, .. } => some (arguments.length - 1)
+        | _ => none
+      let domains ← match kept?, expected with
+        | some kept, some type => do
           let shape ← normalizedOf rules type
           let codomain := match shape.getAppArgs with
             | #[_, _, _, codomain] =>
@@ -306,6 +310,14 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
               | .primitive .sequenceUnfold, .app _ element => recordFieldsOf? rules element
               | .primitive .sequenceUnfold, _ => pure none
               | _, codomain => recordFieldsOf? rules codomain
+            | _ => pure none
+          | .primitive .streamMapAccum, [_, _, _, step, _, _] =>
+            -- The step of an accumulating map that gives the object of a functor whose declaration
+            -- names its fields gives a record where the map takes a pair.
+            match ← Lean.Meta.whnf (← shapeOf rules fuel step) with
+            | .forallE _ _ (.forallE _ _ codomain _) _ =>
+              if codomain.hasLooseBVars then pure none
+              else recordFieldsOf? rules (← normalizedOf rules codomain.headBeta)
             | _ => pure none
           | _, _ => pure none
         return .apply name .plain typed fields expression

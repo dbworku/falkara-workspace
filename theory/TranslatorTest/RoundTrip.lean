@@ -37,15 +37,10 @@ each for its reason.
 The body of every function that the reading reads is printed back into Lean as a function of its
 parameters and closed against the definition it was read from, by `rfl` or else by the congruence
 of the unfold that both apply, at steps that differ by an option mapped by the pair of the
-components of every pair, the identity by the eta rule of pairs, which `Option.map_id'` closes. The
-bodies of the stream and the resumption coalgebras, the combinators of a Mealy machine, the steps
-and the map of the outputs of a sequence coalgebra, and the map of the outputs and the Mealy
-machine of a deterministic automaton close by `rfl`, and the behavior of a sequence coalgebra by the
-congruence, as its step gives a record within an option, which the translation maps to a pair. The
-map of the inputs of a deterministic automaton reads but does not elaborate, as its morphism lies
-within a pair, where the printing takes it for a function, as it takes a function for a morphism
-only where the function leads a field. Every other function has no body that the reading reads, as
-its body takes the head of a stream, which a target takes only by an effect.
+components of every pair, the identity by the eta rule of pairs, which `Option.map_id'` closes.
+Every body that the reading reads closes by `rfl` but the behavior of a sequence coalgebra, which
+closes by the congruence, as its step gives a record within an option, which the translation maps
+to a pair.
 
 ## Implementation Notes
 
@@ -147,13 +142,12 @@ info: [("Falkara.Simulation.Coalgebra", "a bundled structure is a declaration of
     return (name.toString, result)
 
 /--
-info: [("Falkara.Simulation.MealyMachine.behavior", "the body has no term of the core"),
-  ("Falkara.Simulation.MealyMachine.steps", "the body has no term of the core"),
+info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation.MealyMachine.steps", "rfl"),
   ("Falkara.Simulation.MealyMachine.mapOutput", "rfl"), ("Falkara.Simulation.MealyMachine.mapInput", "rfl"),
   ("Falkara.Simulation.MealyMachine.series", "rfl"), ("Falkara.Simulation.MealyMachine.parallel", "rfl"),
-  ("Falkara.Simulation.DeterministicAutomaton.behavior", "the body has no term of the core"),
+  ("Falkara.Simulation.DeterministicAutomaton.behavior", "rfl"),
   ("Falkara.Simulation.DeterministicAutomaton.mapOutput", "rfl"),
-  ("Falkara.Simulation.DeterministicAutomaton.mapInput", "the text does not elaborate"),
+  ("Falkara.Simulation.DeterministicAutomaton.mapInput", "rfl"),
   ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine", "rfl"),
   ("Falkara.Simulation.SequenceCoalgebra.behavior", "a congruence"),
   ("Falkara.Simulation.SequenceCoalgebra.steps", "rfl"), ("Falkara.Simulation.SequenceCoalgebra.mapOutput", "rfl"),

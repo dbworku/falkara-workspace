@@ -8,6 +8,7 @@ module
 public import Falkara.Simulation.Functor
 public import Falkara.Simulation.Functor.BinaryProductFunctor
 public import Falkara.Simulation.Functor.ExponentFunctor
+public import Falkara.Simulation.Stream
 public import Mathlib.CategoryTheory.Endofunctor.Algebra
 public import Mathlib.Data.Stream.Defs
 
@@ -33,7 +34,9 @@ and gives a function from the streams of inputs to the streams of outputs, which
 exercise describes the final Mealy machine: the output at every position depends on the inputs up
 to that position alone. TypeScript writes both streams as streams of Effect, and the module of the
 package takes a stream of inputs that may fail or need services and passes both on to the outputs,
-as the contract admits a function more general than the theory states.
+as the contract admits a function more general than the theory states. The behavior and the steps
+are the accumulating map of the step of the machine, `Stream'.mapAccum`, which TypeScript writes
+by the accumulating map of Effect.
 
 The machine gives its step upon an input in a lawful monad, the identity monad `Id` unless a monad
 is given, as `StreamCoalgebra` does, so that a step may take an effect, such as one of
@@ -78,11 +81,12 @@ of the outputs that the machine gives upon the inputs one after another. -/
     stream of the outputs that the machine gives upon the inputs one after another."]
 def MealyMachine.behavior {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) : Stream' Output :=
-  Stream'.corec'
-    (fun (current, rest) ↦
+  Stream'.mapAccum
+    (fun current input ↦
       let step : Input ⟶ Output × machine.V := machine.str current
-      ((step rest.head).1, (step rest.head).2, rest.tail))
-    (state, inputs)
+      let result : Output × machine.V := step input
+      (result.1, result.2))
+    state inputs
 
 /-- The steps of a Mealy machine, which gives from every state upon a stream of inputs the stream of
 the steps that the machine takes upon the inputs one after another, each an output with the next
@@ -95,11 +99,12 @@ state, the behavior of the machine whose output is the whole step. -/
 def MealyMachine.steps {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) :
     Stream' ((binaryProductFunctor.obj Output).obj machine.V) :=
-  Stream'.corec'
-    (fun (current, rest) ↦
+  Stream'.mapAccum
+    (fun current input ↦
       let step : Input ⟶ Output × machine.V := machine.str current
-      (step rest.head, (step rest.head).2, rest.tail))
-    (state, inputs)
+      let result : Output × machine.V := step input
+      (result, result.2))
+    state inputs
 
 /-- The machine that maps every output of a Mealy machine by a function, upon the state space of
 the machine. -/
@@ -184,7 +189,7 @@ theorem behavior_eq {Input Output : Type u} (machine : MealyMachine Input Output
     let step : Input ⟶ Output × machine.V := machine.str state
     machine.behavior state inputs =
       Stream'.cons (step inputs.head).1 (machine.behavior (step inputs.head).2 inputs.tail) :=
-  Stream'.corec'_eq _ _
+  Stream'.mapAccum_eq _ _ _
 
 /-- The behavior of a Mealy machine at a state upon a stream of inputs is the stream of the outputs
 of its steps. -/
@@ -193,8 +198,7 @@ of its steps. -/
     r"Running a Mealy machine gives the outputs of its steps."]
 theorem behavior_eq_map_steps {Input Output : Type u}
     (machine : MealyMachine Input Output) (state : machine.V) (inputs : Stream' Input) :
-    machine.behavior state inputs = (machine.steps state inputs).map Prod.fst := by
-  simp only [MealyMachine.behavior, MealyMachine.steps, Stream'.corec', Stream'.corec_def]
+    machine.behavior state inputs = (machine.steps state inputs).map Prod.fst :=
   rfl
 
 /-- The behavior of the machine that maps every output of a Mealy machine maps every output of the

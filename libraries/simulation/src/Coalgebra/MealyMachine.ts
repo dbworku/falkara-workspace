@@ -6,11 +6,13 @@ import type * as BinaryProductFunctor from '#src/Functor/BinaryProductFunctor';
 import type * as EffectFunctor from '#src/Functor/EffectFunctor';
 
 export {
+  behavior,
   type MealyMachine,
   make,
   mapOutput,
   parallel,
   series,
+  steps,
 } from '#src/Coalgebra/MealyMachine.theory';
 
 /** The machine that maps every output of a Mealy machine whose every step is an effect by a function, upon the state space of the machine. */
@@ -250,69 +252,4 @@ export function behaviorEffect<Input, Output, State, E2, R2, E, R>(
   // Without the inputs, the behavior waits for them, so that a stream of inputs pipes into it.
   if (inputs === undefined) return (piped) => behaviorEffect(machine, state, piped);
   return Stream.map(stepsEffect(machine, state, inputs), (step) => step.output);
-}
-
-/**
- * The steps of a Mealy machine, which gives from every state upon a stream of inputs the stream of the steps that the machine takes upon the inputs one after another, each an output with the next state, the behavior of the machine whose output is the whole step.
- *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
- */
-export function steps<Input, Output, State, E = never, R = never>(
-  machine: Theory.MealyMachine<Input, Output, State>,
-  state: State,
-  inputs: Stream.Stream<Input, E, R>,
-): Stream.Stream<BinaryProductFunctor.Product<Output, State>, E, R>;
-export function steps<Input, Output, State>(
-  machine: Theory.MealyMachine<Input, Output, State>,
-  state: State,
-): <E = never, R = never>(
-  inputs: Stream.Stream<Input, E, R>,
-) => Stream.Stream<BinaryProductFunctor.Product<Output, State>, E, R>;
-export function steps<Input, Output, State, E, R>(
-  machine: Theory.MealyMachine<Input, Output, State>,
-  state: State,
-  inputs?: Stream.Stream<Input, E, R>,
-):
-  | Stream.Stream<BinaryProductFunctor.Product<Output, State>, E, R>
-  | ((
-      inputs: Stream.Stream<Input, E, R>,
-    ) => Stream.Stream<BinaryProductFunctor.Product<Output, State>, E, R>) {
-  // Without the inputs, the steps wait for them, so that a stream of inputs pipes into them.
-  if (inputs === undefined) return (piped) => steps(machine, state, piped);
-  // A step without effects runs at once, without an effect for every input.
-  return inputs.pipe(
-    Stream.mapAccum(
-      () => state,
-      (current, input) => {
-        const step = machine.structure(current)(input);
-        return [step.next, [step]] as const;
-      },
-    ),
-  );
-}
-
-/**
- * The behavior of a Mealy machine, which gives from every state upon a stream of inputs the stream of the outputs that the machine gives upon the inputs one after another.
- *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
- */
-export function behavior<Input, Output, State, E = never, R = never>(
-  machine: Theory.MealyMachine<Input, Output, State>,
-  state: State,
-  inputs: Stream.Stream<Input, E, R>,
-): Stream.Stream<Output, E, R>;
-export function behavior<Input, Output, State>(
-  machine: Theory.MealyMachine<Input, Output, State>,
-  state: State,
-): <E = never, R = never>(inputs: Stream.Stream<Input, E, R>) => Stream.Stream<Output, E, R>;
-export function behavior<Input, Output, State, E, R>(
-  machine: Theory.MealyMachine<Input, Output, State>,
-  state: State,
-  inputs?: Stream.Stream<Input, E, R>,
-):
-  | Stream.Stream<Output, E, R>
-  | ((inputs: Stream.Stream<Input, E, R>) => Stream.Stream<Output, E, R>) {
-  // Without the inputs, the behavior waits for them, so that a stream of inputs pipes into it.
-  if (inputs === undefined) return (piped) => behavior(machine, state, piped);
-  return Stream.map(steps(machine, state, inputs), (step) => step.output);
 }

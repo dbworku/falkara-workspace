@@ -86,11 +86,12 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
     source: {
       lean: `def MealyMachine.behavior {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) : Stream' Output :=
-  Stream'.corec'
-    (fun (current, rest) ↦
+  Stream'.mapAccum
+    (fun current input ↦
       let step : Input ⟶ Output × machine.V := machine.str current
-      ((step rest.head).1, (step rest.head).2, rest.tail))
-    (state, inputs)`,
+      let result : Output × machine.V := step input
+      (result.1, result.2))
+    state inputs`,
       effect: `export interface Behavior {
 <Input, Output, State, E = never, R = never>(machine: MealyMachine<Input, Output, State>, state: State, inputs: Stream.Stream<Input, E, R>): Stream.Stream<Output, E, R>;
 <Input, Output, State>(machine: MealyMachine<Input, Output, State>, state: State): <E = never, R = never>(inputs: Stream.Stream<Input, E, R>) => Stream.Stream<Output, E, R>;
@@ -142,11 +143,12 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       lean: `def MealyMachine.steps {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) :
     Stream' ((binaryProductFunctor.obj Output).obj machine.V) :=
-  Stream'.corec'
-    (fun (current, rest) ↦
+  Stream'.mapAccum
+    (fun current input ↦
       let step : Input ⟶ Output × machine.V := machine.str current
-      (step rest.head, (step rest.head).2, rest.tail))
-    (state, inputs)`,
+      let result : Output × machine.V := step input
+      (result, result.2))
+    state inputs`,
       effect: `export interface Steps {
 <Input, Output, State, E = never, R = never>(machine: MealyMachine<Input, Output, State>, state: State, inputs: Stream.Stream<Input, E, R>): Stream.Stream<{ readonly output: Output; readonly next: State }, E, R>;
 <Input, Output, State>(machine: MealyMachine<Input, Output, State>, state: State): <E = never, R = never>(inputs: Stream.Stream<Input, E, R>) => Stream.Stream<{ readonly output: Output; readonly next: State }, E, R>;

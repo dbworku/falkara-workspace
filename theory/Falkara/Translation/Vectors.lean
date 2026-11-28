@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public import Falkara.Simulation.Stream
 public import Mathlib.Data.Seq.Defs
 public import Mathlib.Tactic.ToAdditive
 
@@ -34,6 +35,10 @@ bound to a name, and a pair nested in a pair. The map of an option takes the vec
 whose step maps an option, as a vector holds a stream, a sequence, or a rational number, and no
 option. The right summand of a sum is structural and checks within the vector of the right summand
 as an option, whose sequence goes on without end, so its prefix holds three elements.
+
+The accumulating map and the scan take a step whose two parameters and, for the accumulating map,
+whose two components differ, and inputs that differ over the three elements of the prefix, so a
+target that swaps the parameters, the components, or the order of the inputs fails its vector.
 -/
 
 @[expose] public section
@@ -97,6 +102,16 @@ def sequenceUnfold : Stream'.Seq Rat :=
     (fun (option : Option Rat) ↦ Option.map (fun number ↦ (number, (none : Option Rat))) option)
     (some 1)
 
+/-- The differences and the sums that a step gives from 0 upon 1, 2, and then 3 without end. -/
+def streamMapAccum : Stream' Rat :=
+  Stream'.mapAccum (fun (total number : Rat) ↦ (total - number, total + 2 * number)) 0
+    (Stream'.cons 1 (Stream'.cons 2 (Stream'.const 3)))
+
+/-- The states that a step gives from 1 upon 1, 2, and then 3 without end. -/
+def streamScan : Stream' Rat :=
+  Stream'.scan (fun (total number : Rat) ↦ total * 2 + number) 1
+    (Stream'.cons 1 (Stream'.cons 2 (Stream'.const 3)))
+
 /-- The rational numbers from 0 on, which a step gives as the right summand of a sum. -/
 def sumGetRight : Stream'.Seq Rat :=
   Stream'.Seq.corec
@@ -121,3 +136,5 @@ translation_vector streamUnfold Falkara.Translation.Vectors.streamUnfoldPattern
 translation_vector optionMap Falkara.Translation.Vectors.sequenceUnfold
 translation_vector sequenceUnfold Falkara.Translation.Vectors.sequenceUnfold
 translation_vector sumGetRight Falkara.Translation.Vectors.sumGetRight
+translation_vector streamMapAccum Falkara.Translation.Vectors.streamMapAccum
+translation_vector streamScan Falkara.Translation.Vectors.streamScan

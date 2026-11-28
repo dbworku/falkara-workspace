@@ -181,7 +181,8 @@ describe('Translation', () => {
           Stream.unfold(
             Option.some(Rational.fromBigInt(1n)),
             Function.flow(
-              (option) => Option.map(option, (number) => [number, Option.none()] as const),
+              (option: Option.Option<Rational.Rational>) =>
+                Option.map(option, (number: Rational.Rational) => [number, Option.none()] as const),
               Option.getOrUndefined,
               Effect.succeed,
             ),
@@ -202,7 +203,7 @@ describe('Translation', () => {
           Stream.unfold(
             Rational.fromBigInt(0n),
             Function.flow(
-              (number) =>
+              (number: Rational.Rational) =>
                 [
                   Rational.multiply(number, number),
                   Rational.sum(number, Rational.fromBigInt(1n)),
@@ -225,7 +226,7 @@ describe('Translation', () => {
         Stream.take(
           Stream.unfold(
             [Rational.fromBigInt(0n), Rational.fromBigInt(1n)] as const,
-            Function.flow(([first, second]) => {
+            Function.flow(([first, second]: readonly [Rational.Rational, Rational.Rational]) => {
               const sum = Rational.sum(first, second);
               return [first, [second, sum] as const] as const;
             }, Effect.succeed),
@@ -246,7 +247,8 @@ describe('Translation', () => {
           Stream.unfold(
             Option.some(Rational.fromBigInt(1n)),
             Function.flow(
-              (option) => Option.map(option, (number) => [number, Option.none()] as const),
+              (option: Option.Option<Rational.Rational>) =>
+                Option.map(option, (number: Rational.Rational) => [number, Option.none()] as const),
               Option.getOrUndefined,
               Effect.succeed,
             ),
@@ -267,7 +269,7 @@ describe('Translation', () => {
           Stream.unfold(
             Rational.fromBigInt(0n),
             Function.flow(
-              (number) =>
+              (number: Rational.Rational) =>
                 Result.getSuccess(
                   Result.succeed([number, Rational.sum(number, Rational.fromBigInt(1n))] as const),
                 ),
@@ -280,6 +282,60 @@ describe('Translation', () => {
       ),
     );
     const expected = [Rational.fromBigInt(0n), Rational.fromBigInt(1n), Rational.fromBigInt(2n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Stream.mapAccum(s, Function.constant(state), Function.flow(f, ([output, next]) => [next, [output]] as const))` gives the first component of the pair that `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on. */
+  it('streamMapAccum', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          Stream.mapAccum(
+            Stream.prepend(
+              Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                Rational.fromBigInt(2n),
+              ]),
+              [Rational.fromBigInt(1n)],
+            ),
+            Function.constant(Rational.fromBigInt(0n)),
+            Function.flow(
+              (total: Rational.Rational, number: Rational.Rational) =>
+                [
+                  Rational.subtract(total, number),
+                  Rational.sum(total, Rational.multiply(Rational.fromBigInt(2n), number)),
+                ] as const,
+              ([output, next]) => [next, [output]] as const,
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(-1n), Rational.fromBigInt(0n), Rational.fromBigInt(3n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Stream.scan(s, Function.constant(state), f)` gives `state` and then the state that `f` gives from the state before upon every element of `s`, in order. */
+  it('streamScan', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          Stream.scan(
+            Stream.prepend(
+              Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                Rational.fromBigInt(2n),
+              ]),
+              [Rational.fromBigInt(1n)],
+            ),
+            Function.constant(Rational.fromBigInt(1n)),
+            (total: Rational.Rational, number: Rational.Rational) =>
+              Rational.sum(Rational.multiply(total, Rational.fromBigInt(2n)), number),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(1n), Rational.fromBigInt(3n), Rational.fromBigInt(8n)];
     expect(actual).toEqual(expected);
   });
 });

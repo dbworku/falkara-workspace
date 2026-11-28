@@ -30,7 +30,9 @@ target infers both from the term in every other place.
 The application of a morphism stays apart from the application of a function, as every target
 applies a morphism as a function while Lean applies it by its function, `ConcreteCategory.hom`, so
 that a target that is Lean, the round trip of the translator, applies a morphism that a `let`
-binds, whose type Lean reads as the object of a functor rather than as a morphism.
+binds, whose type Lean reads as the object of a functor rather than as a morphism. The morphism
+that a function gives stays apart from the function for the same reason, as Lean makes it by
+`TypeCat.ofHom` and every other target takes the function.
 
 A variable that a test draws reads its value from the data of the test, while the data itself is a
 term of its own, as the first element of a stream that a test draws is the first element of the
@@ -79,6 +81,8 @@ inductive Term where
   | pair (fields : Option (String × String)) (first second : Term)
   /-- The application of a function to an argument. -/
   | apply (function argument : Term)
+  /-- The morphism of the category of types that a function gives. -/
+  | morphism (function : Term)
   /-- The application of a morphism of the category of types to an argument. -/
   | applyMorphism (morphism argument : Term)
   /-- A function of one parameter by its binder. -/

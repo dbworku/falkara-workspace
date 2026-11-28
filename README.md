@@ -26,7 +26,7 @@ Lean proves the mathematics in its own model, such as the identity monad and inf
 
 The translator writes the form of the mathematics of a package, its names, types, and comments, and the meaning of a function only by its rules, so a change to the meaning of the mathematics starts in the theory.
 
-A design of the editor goes one step further. The kernel of Lean checks the term of every box, and the translator writes the program of the design from the checked terms, with a test that compares the first elements of every stream of the program with those that the kernel computes. The program calls the functions of the package, some of which are still written by hand, such as the behavior of a Mealy machine, so the test checks the chain from the design to the program, and the property tests of the fourth way still bind those functions to the theory.
+A design of the editor goes one step further. The kernel of Lean checks the term of every box, and the translator writes the program of the design from the checked terms, with a test that compares the first elements of every stream of the program with those that the kernel computes. The program calls functions of the package that the translator writes from their definitions, such as the behavior of a Mealy machine, so the test checks the chain from the design to the program by the rules of the translator alone, and the property tests of the fourth way bind those functions to the theory as well.
 
 ## License
 

@@ -109,7 +109,10 @@ def TypeExpression.print : TypeExpression → String
   | .function typeParameters parameters result =>
     s!"<{", ".intercalate (typeParameters.map TypeParameter.print)}>\
       ({", ".intercalate (parameters.map Parameter.print)}) => {result.print}"
-  | .union members => " | ".intercalate (members.map TypeExpression.print)
+  -- A function type binds looser than a union, so it takes parentheses as a member of one.
+  | .union members => " | ".intercalate (members.map fun member ↦ match member with
+    | .function .. => s!"({member.print})"
+    | _ => member.print)
   | .query name => s!"typeof {name.print}"
 
 /-- Gives the text of a member of an interface or of a type of objects, its documentation comment
@@ -187,6 +190,7 @@ def Expression.print : Expression → String
   | .not operand => s!"!{operand.print}"
   | .parenthesized inner => s!"({inner.print})"
   | .asConst inner => s!"{inner.print} as const"
+  | .strictEquals left right => s!"{left.print} === {right.print}"
 
 /-- Gives the text of a property of an object, its documentation comment included. -/
 def Property.print : Property → String
@@ -223,7 +227,22 @@ def Statement.print : Statement → String
   | .expression documentation inner =>
     s!"{(documentation.map (·.print)).getD ""}{inner.print};\n"
   | .returnIf condition => s!"if ({condition.print}) \{\nreturn;\n}\n"
+  | .returnWhen condition value => s!"if ({condition.print}) return {value.print};\n"
   | .«return» value => s!"return {value.print};\n"
+  | .function documentation exported name overloads typeParameters parameters optional result
+      statements =>
+    let export_ := if exported then "export " else ""
+    let generics := if typeParameters.isEmpty then "" else
+      s!"<{", ".intercalate (typeParameters.map TypeParameter.print)}>"
+    -- The last parameter takes `?` where it is optional.
+    let written := parameters.zipIdx.map fun (parameter, index) ↦
+      match parameter, optional && index + 1 == parameters.length with
+      | .mk binding (some type), true => s!"{binding.print}?: {type.print}"
+      | parameter, _ => parameter.print
+    s!"{(documentation.map (·.print)).getD ""}\
+      {String.join (overloads.map fun overload ↦ s!"{export_}function {name}{overload.print};\n")}\
+      {export_}function {name}{generics}(\n{String.join (written.map (s!"{·},\n"))}): \
+      {result.print} \{\n{String.join (statements.map Statement.print)}}\n"
 
 /-- Gives the text of the statements of a block or a module, with a blank line before every
 documented statement after the first. -/
@@ -232,7 +251,7 @@ def Statement.printBlock : List Statement → String
   | first :: rest => first.print ++ String.join (rest.map fun statement ↦
     let opening := match statement with
       | .constant (some _) .. | .typeAlias (some _) .. | .interface (some _) ..
-      | .expression (some _) _ => "\n"
+      | .expression (some _) _ | .function (some _) .. => "\n"
       | _ => ""
     opening ++ statement.print)
 

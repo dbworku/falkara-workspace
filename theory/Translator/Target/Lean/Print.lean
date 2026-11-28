@@ -34,11 +34,10 @@ A product takes the text of the pair of its two fields, as the object of a funct
 declaration names the fields is the pair that the functor gives, which the check reduces.
 
 A term names its fields by the names that a target gives them, so the printing takes the projection
-of Lean of every field from its context. The reading erases every `TypeCat.ofHom`, so a function
-that leads a field of a structure, past the values that the field binds, takes it back, as every
-field of a kind of system whose value is a function is a morphism of the category of types, the
-functions of a Mealy machine at both of its levels. A structure takes its carrier where the core
-gives it, as a product of carriers, which Lean infers from no pattern, and `_` otherwise.
+of Lean of every field from its context. A morphism that a function gives takes the constant of its
+rule, `TypeCat.ofHom`, wherever the theory makes one, as the core keeps it apart from the function.
+A structure takes its carrier where the core gives it, as a product of carriers, which Lean infers
+from no pattern, and `_` otherwise.
 
 A morphism applies by `ConcreteCategory.hom`, whose argument Lean unifies with a morphism by
 unfolding its type, so a morphism that a `let` binds applies, whose type Lean reads as the object of
@@ -146,12 +145,11 @@ def Binder.toLean (context : Context) (binder : Core.Binder) : Except String Str
 
 /-- Gives the text of Lean that a term of the core takes, or the reason where it has none: a
 variable by its name, a natural number as a literal, an element of a pair and a field by their
-projections, a pair, an application, the application of a morphism by the function of the morphism,
-which the rules give, a function by its binder, a binding as a `let`, a structure
-by its anonymous constructor with its carrier, `_` where the core leaves it to a target, every
-function that leads a field, past the values that it binds, as a morphism of the category of types,
-a function of the theory by its declaration, and a primitive by the constant that the rules give
-it, each on its explicit arguments. -/
+projections, a pair, an application, the application of a morphism by the function of the morphism
+and the morphism of a function by its constructor, each as the rules give them, a function by its
+binder, a binding as a `let`, a structure by its anonymous constructor with its carrier, `_` where
+the core leaves it to a target, a function of the theory by its declaration, and a primitive by the
+constant that the rules give it, each on its explicit arguments. -/
 def Term.toLean (context : TermContext) : Nat → Core.Term → Except String String
   | 0, _ => throw "printing the term takes more steps than its depth"
   | fuel + 1, term =>
@@ -170,6 +168,8 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
     | .applyMorphism morphism argument => do
       return s!"({← constantOf context.toContext (.erase 8)} {← print morphism} \
         {← print argument})"
+    | .morphism function => do
+      return s!"({← constantOf context.toContext (.structural .morphism)} {← print function})"
     | .lambda binder body => do
       return s!"(fun {← Binder.toLean context.toContext binder} ↦ {← print body})"
     | .bind name value body => return s!"(let {name} := {← print value}; {← print body})"
@@ -177,18 +177,7 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
       let carrier ← match carrier with
         | some type => TypeTerm.toLean context.toContext type
         | none => pure "_"
-      let ofHom ← constantOf context.toContext (.erase 2)
-      -- A function that leads a field, past the values it binds, is a morphism of the category of
-      -- types, which `TypeCat.ofHom` makes of the function.
-      let rec morphismOf : Nat → Core.Term → Except String String
-        | 0, _ => throw "printing the term takes more steps than its depth"
-        | depth + 1, .lambda binder body => do
-          return s!"({ofHom} (fun {← Binder.toLean context.toContext binder} ↦ \
-            {← morphismOf depth body}))"
-        | depth + 1, .bind name value body => do
-          return s!"(let {name} := {← print value}; {← morphismOf depth body})"
-        | _, term => print term
-      let values ← fields.mapM fun (_, value) ↦ morphismOf fuel value
+      let values ← fields.mapM fun (_, value) ↦ print value
       return s!"⟨{", ".intercalate (carrier :: values)}⟩"
     | .global reference arguments => do
       return s!"({reference.declaration}{String.join (← arguments.mapM fun argument ↦ do
