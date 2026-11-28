@@ -94,3 +94,8 @@ translation_rule Stream'.Seq.destruct 2 primitive sequenceDestruct
 translation_rule Stream'.const 2 primitive streamConst
 translation_rule Stream'.Seq.nil 1 primitive sequenceNil
 translation_rule Stream'.Seq.cons 3 primitive sequenceCons
+translation_rule Option.map 4 primitive optionMap
+translation_rule Stream'.corec' 4 primitive streamUnfold
+translation_rule Stream'.Seq.corec 4 primitive sequenceUnfold
+translation_rule Sum.getRight? 3 primitive sumGetRight
+translation_rule Sum.inr 3 primitive sumRight

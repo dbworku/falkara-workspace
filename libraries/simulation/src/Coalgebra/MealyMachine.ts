@@ -5,21 +5,13 @@ import type * as Functor from '#src/Functor';
 import type * as BinaryProductFunctor from '#src/Functor/BinaryProductFunctor';
 import type * as EffectFunctor from '#src/Functor/EffectFunctor';
 
-export { type MealyMachine, make } from '#src/Coalgebra/MealyMachine.theory';
-
-/** The machine that maps every output of a Mealy machine by a function, upon the state space of the machine. */
-export const mapOutput: Theory.MapOutput = Function.dual(
-  2,
-  <Input, Output, MappedOutput, State>(
-    machine: Theory.MealyMachine<Input, Output, State>,
-    f: (output: Output) => MappedOutput,
-  ): Theory.MealyMachine<Input, MappedOutput, State> => ({
-    structure: (state) => (input) => {
-      const step = machine.structure(state)(input);
-      return { output: f(step.output), next: step.next };
-    },
-  }),
-);
+export {
+  type MealyMachine,
+  make,
+  mapOutput,
+  parallel,
+  series,
+} from '#src/Coalgebra/MealyMachine.theory';
 
 /** The machine that maps every output of a Mealy machine whose every step is an effect by a function, upon the state space of the machine. */
 export const mapOutputEffect: {
@@ -67,23 +59,6 @@ export const mapInput: {
   }),
 );
 
-/** The machine that feeds every output of a Mealy machine into another as its input, upon the pairs of the states of the two machines. */
-export const series: Theory.Series = Function.dual(
-  2,
-  <Input, Middle, Output, FirstState, SecondState>(
-    first: Theory.MealyMachine<Input, Middle, FirstState>,
-    second: Theory.MealyMachine<Middle, Output, SecondState>,
-  ): Theory.MealyMachine<Input, Output, readonly [FirstState, SecondState]> => ({
-    structure:
-      ([firstState, secondState]) =>
-      (input) => {
-        const firstStep = first.structure(firstState)(input);
-        const secondStep = second.structure(secondState)(firstStep.output);
-        return { output: secondStep.output, next: [firstStep.next, secondStep.next] as const };
-      },
-  }),
-);
-
 /** The machine that feeds every output of a Mealy machine whose every step is an effect into another as its input, upon the pairs of the states of the two machines, running the effect of the first machine before the effect of the second. */
 export const seriesEffect: {
   <Input, Middle, Output, FirstState, SecondState, E, R, E2, R2>(
@@ -125,30 +100,6 @@ export const seriesEffect: {
             next: [firstStep.next, secondStep.next] as const,
           })),
         ),
-  }),
-);
-
-/** The machine that runs two Mealy machines side by side, each upon its part of every input, upon the pairs of the states of the two machines. */
-export const parallel: Theory.Parallel = Function.dual(
-  2,
-  <FirstInput, FirstOutput, SecondInput, SecondOutput, FirstState, SecondState>(
-    first: Theory.MealyMachine<FirstInput, FirstOutput, FirstState>,
-    second: Theory.MealyMachine<SecondInput, SecondOutput, SecondState>,
-  ): Theory.MealyMachine<
-    readonly [FirstInput, SecondInput],
-    readonly [FirstOutput, SecondOutput],
-    readonly [FirstState, SecondState]
-  > => ({
-    structure:
-      ([firstState, secondState]) =>
-      ([firstInput, secondInput]) => {
-        const firstStep = first.structure(firstState)(firstInput);
-        const secondStep = second.structure(secondState)(secondInput);
-        return {
-          output: [firstStep.output, secondStep.output] as const,
-          next: [firstStep.next, secondStep.next] as const,
-        };
-      },
   }),
 );
 

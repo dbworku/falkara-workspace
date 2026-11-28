@@ -38,6 +38,11 @@ sequenceDestruct: unavailable
 streamConst: Stream.forever(Stream.succeed(a)) (assumption)
 sequenceNil: Stream.empty (structural)
 sequenceCons: Stream.prepend(b, [a]) (assumption)
+optionMap: Option.map(b, a) (assumption)
+streamUnfold: Stream.unfold(b, Function.flow(a, Effect.succeed)) (assumption)
+sequenceUnfold: Stream.unfold(b, Function.flow(a, Option.getOrUndefined, Effect.succeed)) (assumption)
+sumGetRight: Result.getSuccess(a) (assumption)
+sumRight: Result.succeed(a) (structural)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Falkara.Translation.Primitive.all.map fun primitive ↦

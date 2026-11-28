@@ -215,7 +215,7 @@ describe('Coalgebra/MealyMachine', () => {
           Stream.take(
             MealyMachine.behavior(
               MealyMachine.series(first, second),
-              [firstState, secondState],
+              [firstState, secondState] as const,
               Stream.fromIterable(inputs),
             ),
             inputs.length,
@@ -270,7 +270,7 @@ describe('Coalgebra/MealyMachine', () => {
           Stream.take(
             MealyMachine.behavior(
               MealyMachine.parallel(first, second),
-              [firstState, secondState],
+              [firstState, secondState] as const,
               Stream.fromIterable(inputs),
             ),
             inputs.length,

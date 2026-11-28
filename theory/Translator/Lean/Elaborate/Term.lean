@@ -43,6 +43,11 @@ pairs, so the translation keeps the two streams alone. The map of a stream by a 
 takes a function of one parameter, `value`, that takes the component apart as the elements of the
 stream are, records or tuples.
 
+The unfold of a stream or a sequence takes a step that gives a pair, while the structure of a
+coalgebra gives the record of its functor, which Lean takes for the same pair. A step that gives a
+record is therefore the function that binds what the step gives and gives the pair of its fields,
+within the map of the option for a sequence, under names that the step leaves free.
+
 A primitive that the target does not implement refuses with the reason of the target, which the
 translation takes as an argument, so it names no target.
 
@@ -70,6 +75,24 @@ structure Elaborate.TermContext where
   the parameters of the functions and the carriers of the structures of a design, and none
   elsewhere. -/
   types : List (Lean.Expr × Core.TypeTerm) := []
+
+/-- Tells whether a term of the core names a variable by a name anywhere, bound inside the term or
+not, and tells so where the fuel runs out, so that a name it denies is free of the term. -/
+def Core.Term.mentions : Nat → String → Core.Term → Bool
+  | 0, _, _ => true
+  | fuel + 1, name, term =>
+    match term with
+    | .bound bound | .sample bound => bound == name
+    | .natural _ => false
+    | .element inner _ | .field inner _ => Core.Term.mentions fuel name inner
+    | .pair _ first second | .apply first second =>
+      Core.Term.mentions fuel name first || Core.Term.mentions fuel name second
+    | .lambda _ body => Core.Term.mentions fuel name body
+    | .bind bound value body =>
+      bound == name || Core.Term.mentions fuel name value || Core.Term.mentions fuel name body
+    | .construct _ _ fields => fields.any fun (_, value) ↦ Core.Term.mentions fuel name value
+    | .global _ arguments | .primitive _ arguments =>
+      arguments.any (Core.Term.mentions fuel name)
 
 /-- Gives the type that the first argument of an application names, where it names one. -/
 def TermTree.domainOf : List TermArgument → Option Lean.Name
@@ -168,6 +191,31 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
               | _ => false
             unless paired do throw (.zipWithoutPairs source function.source)
             return .primitive primitive [← translate first, ← translate second]
+          | .streamUnfold, [step, seed] | .sequenceUnfold, [step, seed] => do
+            let step ← translate step
+            let seed ← translate seed
+            match fields.bind fun names ↦ do return (← names.lookup `fst, ← names.lookup `snd) with
+            | none => return .primitive primitive [step, seed]
+            | some (first, second) =>
+              -- A step that gives a record gives the pair of its fields, under names that the
+              -- step and the seed leave free, so that the step reads the variables it reads and
+              -- no name hides one of the seed.
+              let fresh := fun (candidates : List String) ↦
+                candidates.find? fun name ↦
+                  !Core.Term.mentions fuel name step && !Core.Term.mentions fuel name seed
+              let some current := fresh ["state", "current", "seed"]
+                | throw (.noTestExpression source)
+              let some result := fresh ["step", "result", "pair"]
+                | throw (.noTestExpression source)
+              let pair := Core.Term.pair none (.field (.bound result) first)
+                (.field (.bound result) second)
+              let paired := match primitive with
+                | .sequenceUnfold => Core.Term.lambda ⟨.name current, none⟩
+                    (.primitive .optionMap
+                      [.lambda ⟨.name result, none⟩ pair, .apply step (.bound current)])
+                | _ => .lambda ⟨.name current, none⟩
+                    (.bind result (.apply step (.bound current)) pair)
+              return .primitive primitive [paired, seed]
           | .streamMap, [function, stream] | .sequenceMap, [function, stream] =>
             -- A component of a pair as the function takes apart the elements of the stream.
             let mapped ← match function with

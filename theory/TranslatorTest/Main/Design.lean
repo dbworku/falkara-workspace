@@ -61,7 +61,7 @@ info: {
     },
     "box-5": {
       "lean": "MealyMachine.behavior box4 (0, 0) (Stream'.cons 1 (Stream'.const 2))",
-      "effect": "MealyMachine.behavior(box4, [Rational.fromBigInt(0n), Rational.fromBigInt(0n)], Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(2n))), [Rational.fromBigInt(1n)]))",
+      "effect": "MealyMachine.behavior(box4, [Rational.fromBigInt(0n), Rational.fromBigInt(0n)] as const, Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(2n))), [Rational.fromBigInt(1n)]))",
       "binding": "box5"
     }
   }
@@ -83,7 +83,7 @@ export const box3 = MealyMachine.mapOutput(box2, (total: Rational.Rational) => R
 export const box4 = MealyMachine.series(box1, box3);
 
 /** The term of the box `box-5` of the design, which the kernel of Lean checks. */
-export const box5 = MealyMachine.behavior(box4, [Rational.fromBigInt(0n), Rational.fromBigInt(0n)], Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(2n))), [Rational.fromBigInt(1n)]));
+export const box5 = MealyMachine.behavior(box4, [Rational.fromBigInt(0n), Rational.fromBigInt(0n)] as const, Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(2n))), [Rational.fromBigInt(1n)]));
 // Written by the translator from the design `Twice`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
 import { Effect, Rational, Stream } from 'effect';

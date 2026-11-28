@@ -28,9 +28,10 @@ function inside the body, such as the structure of a coalgebra, takes the types 
 from the result.
 
 A bundled structure that the module declares is the object of its fields, as its constructor gives
-that object, so the body names no value of the module of the package. A body that names one
-refuses, as the generated module imports the module of the package as a type alone, and the module
-of the package imports the generated module.
+that object, and every other structure and every function that the body names lies in a generated
+module, so the body names no value of a module of the package. A body that would name one refuses,
+as the generated module imports the module of the package as a type alone, and the module of the
+package imports the generated module.
 
 A function whose last parameter is a stream takes no body, as Effect writes such a function with
 the channels of the stream, which the theory does not state.
@@ -41,13 +42,13 @@ public section
 namespace Translator.Effect
 
 /-- Gives the implementation of a function of the core with a body, given the bundled structures of
-its module, or refuses where the body names fewer parameters than the signature, the last parameter
-is a stream, the lowering of the body refuses, or the body names a value of the module of the
-package. -/
+its module and the functions that the generated modules implement, by their modules and their
+names, or refuses where the body names fewer parameters than the signature, the last parameter is a
+stream, the lowering of the body refuses, or the body names a value of a module of the package. -/
 def implementationOf (context : Context) (bundles : List Core.Reference)
-    (reference : Core.Reference) (documentation : Core.Documentation)
-    (typeParameters : List String) (signature : Core.TypeTerm) (body : Core.Body) :
-    Except Refusal TypeScript.Statement := do
+    (generated : List (Lean.Name × String)) (reference : Core.Reference)
+    (documentation : Core.Documentation) (typeParameters : List String)
+    (signature : Core.TypeTerm) (body : Core.Body) : Except Refusal TypeScript.Statement := do
   let (parameters, result) := match signature with
     | .function [] parameters result => (parameters, result)
     | signature => ([], signature)
@@ -57,7 +58,9 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   if form == .pipeable then throw (.pipeableBody reference.declaration)
   let written := (body.parameters.zip parameters).map fun (name, parameter) ↦ match parameter with
     | .mk _ type => TypeScript.Parameter.mk (.identifier name) (some (lowerType context type))
-  let termContext : TermContext := { theory := context.theory, readers := [], bundles }
+  let termContext : TermContext :=
+    { theory := context.theory, readers := [], module := some context.mainModule, bundles,
+      generated }
   let lowered ← match ← lowerBody termContext body.term with
     | .expression (.object properties) => pure (.expression (.parenthesized (.object properties)))
     | lowered => pure lowered

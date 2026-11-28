@@ -17,15 +17,16 @@ Every module of the theory is one of two kinds, and only the second has somethin
 
 ### What the Bridge Checks
 
-Lean proves the mathematics in its own model, such as the identity monad and infinite streams, not in the runtime of Effect. The translator of the theory therefore binds the package to the theory in three ways:
+Lean proves the mathematics in its own model, such as the identity monad and infinite streams, not in the runtime of Effect. The translator of the theory therefore binds the package to the theory in four ways:
 
 1. Values, such as the white of Falkara Presentation, are computed by Lean and written as they are.
-2. Functions written by hand must have the types that the theory gives them, or the package does not compile.
-3. Theorems become property tests of the functions written by hand, which compare streams on finite prefixes.
+2. Functions whose module asks for them, such as `MealyMachine.series` of Falkara Simulation, are written from their definitions in Lean by the rules of the translator. Every rule that assumes a statement of Effect has a vector, a value that the kernel of Lean computes and a test compares, and a round trip prints every body back into Lean and closes it against its definition.
+3. Functions written by hand must have the types that the theory gives them, or the package does not compile.
+4. Theorems become property tests of the functions, written by hand or by the translator, which compare streams on finite prefixes.
 
-The translator writes the form of the mathematics of a package, its names, types, and comments, and never its meaning, so a change to the meaning of the mathematics starts in the theory.
+The translator writes the form of the mathematics of a package, its names, types, and comments, and the meaning of a function only by its rules, so a change to the meaning of the mathematics starts in the theory.
 
-A design of the editor goes one step further. The kernel of Lean checks the term of every box, and the translator writes the program of the design from the checked terms, with a test that compares the first elements of every stream of the program with those that the kernel computes. The program calls the functions of the package written by hand, so the test checks the chain from the design to the program, and the property tests of the third way still bind those functions to the theory.
+A design of the editor goes one step further. The kernel of Lean checks the term of every box, and the translator writes the program of the design from the checked terms, with a test that compares the first elements of every stream of the program with those that the kernel computes. The program calls the functions of the package, some of which are still written by hand, such as the behavior of a Mealy machine, so the test checks the chain from the design to the program, and the property tests of the fourth way still bind those functions to the theory.
 
 ## License
 

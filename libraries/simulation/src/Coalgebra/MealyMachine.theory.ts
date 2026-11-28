@@ -1,5 +1,5 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the translator runs.
-import type { HKT, Stream } from 'effect';
+import { Function, type HKT, type Stream } from 'effect';
 
 import type * as Coalgebra from '#src/Coalgebra.theory';
 import type * as Module from '#src/Coalgebra/MealyMachine';
@@ -88,6 +88,23 @@ export interface MapOutput {
   ) => MealyMachine<Input, MappedOutput, State>;
 }
 
+/** The machine that maps every output of a Mealy machine by a function, upon the state space of the machine. */
+export const mapOutput: MapOutput = Function.dual(
+  2,
+  <Input, Output, MappedOutput, State>(
+    machine: MealyMachine<Input, Output, State>,
+    f: (output: Output) => MappedOutput,
+  ): MealyMachine<Input, MappedOutput, State> => ({
+    structure: (state) => {
+      const step = machine.structure(state);
+      return (input) => {
+        const result = step(input);
+        return { output: f(result.output), next: result.next };
+      };
+    },
+  }),
+);
+
 /** The machine that maps every input by a function before a Mealy machine takes it, upon the state space of the machine. */
 export interface MapInput {
   <Input, MappedInput, Output, State>(
@@ -114,6 +131,28 @@ export interface Series {
   ) => MealyMachine<Input, Output, readonly [FirstState, SecondState]>;
 }
 
+/** The machine that feeds every output of a Mealy machine into another as its input, upon the pairs of the states of the two machines. */
+export const series: Series = Function.dual(
+  2,
+  <Input, Middle, Output, FirstState, SecondState>(
+    first: MealyMachine<Input, Middle, FirstState>,
+    second: MealyMachine<Middle, Output, SecondState>,
+  ): MealyMachine<Input, Output, readonly [FirstState, SecondState]> => ({
+    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+      const firstStep = first.structure(firstState);
+      const secondStep = second.structure(secondState);
+      return (input) => {
+        const firstResult = firstStep(input);
+        const secondResult = secondStep(firstResult.output);
+        return {
+          output: secondResult.output,
+          next: [firstResult.next, secondResult.next] as const,
+        };
+      };
+    },
+  }),
+);
+
 /** The machine that runs two Mealy machines side by side, each upon its part of every input, upon the pairs of the states of the two machines. */
 export interface Parallel {
   <FirstInput, FirstOutput, SecondInput, SecondOutput, FirstState, SecondState>(
@@ -135,6 +174,32 @@ export interface Parallel {
   >;
 }
 
+/** The machine that runs two Mealy machines side by side, each upon its part of every input, upon the pairs of the states of the two machines. */
+export const parallel: Parallel = Function.dual(
+  2,
+  <FirstInput, FirstOutput, SecondInput, SecondOutput, FirstState, SecondState>(
+    first: MealyMachine<FirstInput, FirstOutput, FirstState>,
+    second: MealyMachine<SecondInput, SecondOutput, SecondState>,
+  ): MealyMachine<
+    readonly [FirstInput, SecondInput],
+    readonly [FirstOutput, SecondOutput],
+    readonly [FirstState, SecondState]
+  > => ({
+    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+      const firstStep = first.structure(firstState);
+      const secondStep = second.structure(secondState);
+      return ([firstInput, secondInput]) => {
+        const firstResult = firstStep(firstInput);
+        const secondResult = secondStep(secondInput);
+        return {
+          output: [firstResult.output, secondResult.output] as const,
+          next: [firstResult.next, secondResult.next] as const,
+        };
+      };
+    },
+  }),
+);
+
 /** A contract of the functions of the theory that the module `Coalgebra/MealyMachine` of the package implements. */
 interface Contract {
   /**
@@ -149,14 +214,8 @@ interface Contract {
    * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
    */
   readonly steps: Steps;
-  /** The machine that maps every output of a Mealy machine by a function, upon the state space of the machine. */
-  readonly mapOutput: MapOutput;
   /** The machine that maps every input by a function before a Mealy machine takes it, upon the state space of the machine. */
   readonly mapInput: MapInput;
-  /** The machine that feeds every output of a Mealy machine into another as its input, upon the pairs of the states of the two machines. */
-  readonly series: Series;
-  /** The machine that runs two Mealy machines side by side, each upon its part of every input, upon the pairs of the states of the two machines. */
-  readonly parallel: Parallel;
 }
 
 /** A check of the module `Coalgebra/MealyMachine` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */

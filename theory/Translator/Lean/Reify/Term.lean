@@ -29,9 +29,10 @@ the type that Lean infers unfolds it: a local that a `have` binds takes the type
 than the type the `have` ascribes, a morphism applied to an argument the result of the morphism, and
 a component of a pair the type of the component.
 
-A pair, a component of a pair, and the map of a stream take the names of the fields of the pair from
-the type that the reading gives it, the pair itself, the pair taken apart, and an element of the
-stream mapped, as the form of a pair follows from its type, which a later phase no longer knows. A
+A pair, a component of a pair, the map of a stream, and the unfold of a stream or a sequence take
+the names of the fields of the pair from the type that the reading gives it, the pair itself, the
+pair taken apart, an element of the stream mapped, and what the step of the unfold gives, as the
+form of a pair follows from its type, which a later phase no longer knows. A
 pair takes first the type that its place expects of it: the type of an equation for its sides, and
 the binder of the function for an argument. Lean infers a pair as the product of its components,
 which names no fields, while the type that its place expects keeps the functor that names them.
@@ -240,6 +241,19 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
         | _ => none
       let rule := Translation.ruleOf? rules name arguments.length domain
       let domains ← domainsOf arguments (← Lean.Meta.inferType expression.getAppFn)
+      -- A function that maps an option takes its parameter at the type of the element of the
+      -- option as the reading gives it, which keeps the functor that names the fields of a pair,
+      -- where the binder of the function names the product of its components alone.
+      let arguments ← match rule, arguments with
+        | some { action := .primitive .optionMap, .. },
+            [element, mapped, .lam binder domain body binderInfo, option] => do
+          match (← normalizedOf rules (← shapeOf rules fuel option).headBeta) with
+          | .app _ shape =>
+            if ← Lean.Meta.isDefEq shape domain then
+              pure [element, mapped, .lam binder shape body binderInfo, option]
+            else pure arguments
+          | _ => pure arguments
+        | _, _ => pure arguments
       -- An erasure expected at a morphism of the category of types keeps a function into the
       -- codomain of the morphism, as the morphism is the function in every target, so the body of
       -- the function expects the codomain that its place names rather than the one Lean infers.
@@ -277,6 +291,21 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
           | .primitive .streamMap, [_, _, _, stream] | .primitive .sequenceMap, [_, _, _, stream] =>
             match ← shapeOf rules fuel stream with
             | .app _ element => recordFieldsOf? rules element
+            | _ => pure none
+          | .primitive .streamUnfold, [_, _, step, _]
+          | .primitive .sequenceUnfold, [_, _, step, _] =>
+            -- A step that gives the object of a functor whose declaration names its fields, as the
+            -- structure of a coalgebra does, gives a record where the unfold takes a pair, within
+            -- an option for a sequence.
+            match ← Lean.Meta.whnf (← shapeOf rules fuel step) with
+            | .forallE _ _ codomain _ =>
+              if codomain.hasLooseBVars then pure none else
+              -- The category of types gives its objects through `fun X ↦ X`, which a beta step
+              -- removes.
+              match rule.action, ← normalizedOf rules codomain.headBeta with
+              | .primitive .sequenceUnfold, .app _ element => recordFieldsOf? rules element
+              | .primitive .sequenceUnfold, _ => pure none
+              | _, codomain => recordFieldsOf? rules codomain
             | _ => pure none
           | _, _ => pure none
         return .apply name .plain typed fields expression

@@ -4,22 +4,13 @@ import type * as Theory from '#src/Coalgebra/SequenceCoalgebra.theory';
 import type * as BinaryProductFunctor from '#src/Functor/BinaryProductFunctor';
 import type * as EffectFunctor from '#src/Functor/EffectFunctor';
 
-export { make, type SequenceCoalgebra } from '#src/Coalgebra/SequenceCoalgebra.theory';
-
-/** The coalgebra that maps every output of a sequence coalgebra by a function, upon the state space of the coalgebra. */
-export const mapOutput: Theory.MapOutput = Function.dual(
-  2,
-  <Output, MappedOutput, State>(
-    coalgebra: Theory.SequenceCoalgebra<Output, State>,
-    f: (output: Output) => MappedOutput,
-  ): Theory.SequenceCoalgebra<MappedOutput, State> => ({
-    structure: (state) =>
-      Option.map(coalgebra.structure(state), (step) => ({
-        output: f(step.output),
-        next: step.next,
-      })),
-  }),
-);
+export {
+  behavior,
+  make,
+  mapOutput,
+  type SequenceCoalgebra,
+  steps,
+} from '#src/Coalgebra/SequenceCoalgebra.theory';
 
 /** The coalgebra that maps every output of a sequence coalgebra whose every step is an effect by a function, upon the state space of the coalgebra. */
 export const mapOutputEffect: {
@@ -78,22 +69,3 @@ export const behaviorEffect = <Output, State, E, R>(
   coalgebra: Theory.SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
   state: State,
 ): Stream.Stream<Output, E, R> => Stream.map(stepsEffect(coalgebra, state), (step) => step.output);
-
-/**
- * The steps of a sequence coalgebra, which gives from every state the sequence of the steps that the coalgebra takes from the state on until it gives nothing, each an output with the next state, the behavior of the coalgebra whose output is the whole step.
- *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
- */
-export const steps: Theory.Steps = (coalgebra, state) =>
-  stepsEffect(
-    makeEffect({ structure: (current) => Effect.succeed(coalgebra.structure(current)) }),
-    state,
-  );
-
-/**
- * The behavior of a sequence coalgebra, which gives from every state the sequence of the outputs that the coalgebra gives from the state on until it gives nothing.
- *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
- */
-export const behavior: Theory.Behavior = (coalgebra, state) =>
-  Stream.map(steps(coalgebra, state), (step) => step.output);

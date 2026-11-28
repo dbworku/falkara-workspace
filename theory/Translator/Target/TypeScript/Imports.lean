@@ -96,7 +96,7 @@ as a type alone. -/
 def Expression.symbols : Expression → List (Symbol × Usage)
   | .identifier _ | .literal _ => []
   | .symbol imported => [(imported, .value)]
-  | .member whole _ | .not whole | .parenthesized whole => whole.symbols
+  | .member whole _ | .not whole | .parenthesized whole | .asConst whole => whole.symbols
   | .element whole index => whole.symbols ++ index.symbols
   | .call callee arguments => callee.symbols ++ arguments.flatMap Expression.symbols
   | .instantiation generic typeArguments =>

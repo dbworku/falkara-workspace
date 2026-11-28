@@ -205,13 +205,26 @@ inductive Primitive where
   | sequenceNil
   /-- The sequence of an element followed by a sequence. -/
   | sequenceCons
+  /-- The option of the value that a function gives at the value of an option. -/
+  | optionMap
+  /-- The stream of the first components of the pairs that a step gives from a seed on, each from
+  the second component of the pair before. -/
+  | streamUnfold
+  /-- The sequence of the first components of the pairs that a step gives from a seed on, each from
+  the second component of the pair before, until the step gives none. -/
+  | sequenceUnfold
+  /-- The right summand of a sum as an option, none where the sum is its left summand. -/
+  | sumGetRight
+  /-- The sum that is its right summand. -/
+  | sumRight
   deriving Repr, DecidableEq
 
 /-- Every primitive, in the order of its declaration. -/
 def Primitive.all : List Primitive :=
   [.rationalLiteral, .rationalNegate, .rationalAdd, .rationalSubtract, .rationalMultiply,
     .optionSome, .optionNone, .streamMap, .sequenceMap, .streamZip, .streamCons, .streamTail,
-    .sequenceDestruct, .streamConst, .sequenceNil, .sequenceCons]
+    .sequenceDestruct, .streamConst, .sequenceNil, .sequenceCons, .optionMap, .streamUnfold,
+    .sequenceUnfold, .sumGetRight, .sumRight]
 
 /-- Gives the word that names a primitive in the command `translation_rule`. -/
 def Primitive.word : Primitive → String
@@ -231,6 +244,11 @@ def Primitive.word : Primitive → String
   | .streamConst => "streamConst"
   | .sequenceNil => "sequenceNil"
   | .sequenceCons => "sequenceCons"
+  | .optionMap => "optionMap"
+  | .streamUnfold => "streamUnfold"
+  | .sequenceUnfold => "sequenceUnfold"
+  | .sumGetRight => "sumGetRight"
+  | .sumRight => "sumRight"
 
 /-- The action of a rule: what a translator reads an application of its constant as. -/
 inductive Action where

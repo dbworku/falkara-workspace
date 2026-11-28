@@ -18,7 +18,8 @@ against the declaration of the theory it was read from by `rfl`: a type by the c
 rules of the translator give its formers, a type parameter and the object of a type lambda by their
 names, the object of a functor that is a parameter by the object of a functor, the object of a type
 constructor that is a parameter by its application, and a function type by its parameters; a value
-by its rational numbers, its pairs, and the anonymous constructors of its structures.
+by its rational numbers, its pairs, and the anonymous constructors of its structures; and a term,
+the body of a function, by the forms of Lean that the reading reads.
 
 ## Implementation Notes
 
@@ -31,6 +32,13 @@ has no text, and the round trip lists it with the reason rather than printing it
 
 A product takes the text of the pair of its two fields, as the object of a functor whose
 declaration names the fields is the pair that the functor gives, which the check reduces.
+
+A term names its fields by the names that a target gives them, so the printing takes the projection
+of Lean of every field from its context. The reading erases every `TypeCat.ofHom`, so a function
+that leads a field of a structure, past the values that the field binds, takes it back, as every
+field of a kind of system whose value is a function is a morphism of the category of types, the
+functions of a Mealy machine at both of its levels. A structure takes its carrier where the core
+gives it, as a product of carriers, which Lean infers from no pattern, and `_` otherwise.
 -/
 
 public section
@@ -47,6 +55,9 @@ structure Context where
   functors : List String
   /-- The name of the local that stands for the object of a type lambda. -/
   target : String
+  /-- The text of Lean of every type parameter that stands for a field of a parameter, such as
+  `first.V` for `FirstState`. -/
+  parameters : List (String × String) := []
 
 /-- Gives the text of the constant that the rules give an action, or the reason where they give
 none. -/
@@ -63,7 +74,7 @@ def TypeTerm.toLean (context : Context) : Core.TypeTerm → Except String String
   | .string => constantOf context (.type .string)
   | .boolean => constantOf context (.type .boolean)
   | .unit => constantOf context (.type .unit)
-  | .parameter name => pure name
+  | .parameter name => pure ((context.parameters.lookup name).getD name)
   | .target => pure context.target
   | .option element => do
     return s!"({← constantOf context (.type .option)} {← TypeTerm.toLean context element})"
@@ -109,6 +120,74 @@ def NamedType.parametersToLean (context : Context) :
       {← NamedType.parametersToLean context rest}"
 
 end
+
+/-- What a printing of a term knows beyond what a printing of a type knows: the projection of Lean
+that every field of the core takes, such as `str` for `structure` and `1` for `output`. -/
+structure TermContext extends Context where
+  /-- The projection of Lean of every field of the core, by the name of the field. -/
+  fields : List (String × String)
+
+/-- Gives the text of Lean that a pattern of the core takes. -/
+def Pattern.toLean : Core.Pattern → String
+  | .name name => name
+  | .pair _ first second => s!"({Pattern.toLean first}, {Pattern.toLean second})"
+  | .unit => "_"
+
+/-- Gives the text of Lean that the binder of a function takes, with the type of its parameter
+where the core gives one. -/
+def Binder.toLean (context : Context) (binder : Core.Binder) : Except String String :=
+  match binder.type with
+  | some type => return s!"({Pattern.toLean binder.pattern} : {← TypeTerm.toLean context type})"
+  | none => pure (Pattern.toLean binder.pattern)
+
+/-- Gives the text of Lean that a term of the core takes, or the reason where it has none: a
+variable by its name, a natural number as a literal, an element of a pair and a field by their
+projections, a pair, an application, a function by its binder, a binding as a `let`, a structure
+by its anonymous constructor with its carrier, `_` where the core leaves it to a target, every
+function that leads a field, past the values that it binds, as a morphism of the category of types,
+a function of the theory by its declaration, and a primitive by the constant that the rules give
+it, each on its explicit arguments. -/
+def Term.toLean (context : TermContext) : Nat → Core.Term → Except String String
+  | 0, _ => throw "printing the term takes more steps than its depth"
+  | fuel + 1, term =>
+    let print := Term.toLean context fuel
+    match term with
+    | .bound name => pure name
+    | .sample name => throw s!"the data `{name}` of a test have no term of Lean"
+    | .natural value => pure (toString value)
+    | .element pair index => return s!"({← print pair}).{index + 1}"
+    | .field value name => do
+      let some projection := context.fields.lookup name
+        | throw s!"the field `{name}` has no projection of Lean"
+      return s!"({← print value}).{projection}"
+    | .pair _ first second => return s!"({← print first}, {← print second})"
+    | .apply function argument => return s!"({← print function} {← print argument})"
+    | .lambda binder body => do
+      return s!"(fun {← Binder.toLean context.toContext binder} ↦ {← print body})"
+    | .bind name value body => return s!"(let {name} := {← print value}; {← print body})"
+    | .construct _ carrier fields => do
+      let carrier ← match carrier with
+        | some type => TypeTerm.toLean context.toContext type
+        | none => pure "_"
+      let ofHom ← constantOf context.toContext (.erase 2)
+      -- A function that leads a field, past the values it binds, is a morphism of the category of
+      -- types, which `TypeCat.ofHom` makes of the function.
+      let rec morphismOf : Nat → Core.Term → Except String String
+        | 0, _ => throw "printing the term takes more steps than its depth"
+        | depth + 1, .lambda binder body => do
+          return s!"({ofHom} (fun {← Binder.toLean context.toContext binder} ↦ \
+            {← morphismOf depth body}))"
+        | depth + 1, .bind name value body => do
+          return s!"(let {name} := {← print value}; {← morphismOf depth body})"
+        | _, term => print term
+      let values ← fields.mapM fun (_, value) ↦ morphismOf fuel value
+      return s!"⟨{", ".intercalate (carrier :: values)}⟩"
+    | .global reference arguments => do
+      return s!"({reference.declaration}{String.join (← arguments.mapM fun argument ↦ do
+        return s!" {← print argument}")})"
+    | .primitive primitive arguments => do
+      return s!"({← constantOf context.toContext (.primitive primitive)}\
+        {String.join (← arguments.mapM fun argument ↦ do return s!" {← print argument}")})"
 
 /-- Gives the text of Lean that a value of the core takes. -/
 def Value.toLean (context : Context) : Core.Value → Except String String

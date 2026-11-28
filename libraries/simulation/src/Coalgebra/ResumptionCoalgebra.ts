@@ -5,7 +5,13 @@ import * as SequenceCoalgebra from '#src/Coalgebra/SequenceCoalgebra';
 import type * as BinaryProductFunctor from '#src/Functor/BinaryProductFunctor';
 import type * as EffectFunctor from '#src/Functor/EffectFunctor';
 
-export { make, type ResumptionCoalgebra } from '#src/Coalgebra/ResumptionCoalgebra.theory';
+export {
+  behavior,
+  make,
+  type ResumptionCoalgebra,
+  steps,
+  toSequenceCoalgebra,
+} from '#src/Coalgebra/ResumptionCoalgebra.theory';
 
 /**
  * Creates a `ResumptionCoalgebra` whose every step is an effect, from its field `structure`, taking its types from the annotations of the parameters of the field and from the effects it gives.
@@ -15,11 +21,6 @@ export { make, type ResumptionCoalgebra } from '#src/Coalgebra/ResumptionCoalgeb
 export const makeEffect = <Output, Done, State, E, R>(
   fields: Theory.ResumptionCoalgebra<Output, Done, State, EffectFunctor.EffectFunctor<E, R>>,
 ) => fields;
-
-/** The sequence coalgebra that a resumption coalgebra runs as without its result, which gives nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra. */
-export const toSequenceCoalgebra: Theory.ToSequenceCoalgebra = (coalgebra) => ({
-  structure: (state) => Result.getSuccess(coalgebra.structure(state)),
-});
 
 /** The sequence coalgebra that a resumption coalgebra whose every step is an effect runs as without its result, which gives nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra. */
 export const toSequenceCoalgebraEffect = <Output, Done, State, E, R>(
@@ -89,19 +90,3 @@ export const behaviorEffect = <Output, Done, State, E, R>(
   state: State,
 ): Stream.Stream<Output, E, R> =>
   SequenceCoalgebra.behaviorEffect(toSequenceCoalgebraEffect(coalgebra), state);
-
-/**
- * The steps of a resumption coalgebra, which gives from every state the sequence of the steps that the coalgebra takes from the state on until it gives a result, each an output with the next state.
- *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
- */
-export const steps: Theory.Steps = (coalgebra, state) =>
-  SequenceCoalgebra.steps(toSequenceCoalgebra(coalgebra), state);
-
-/**
- * The behavior of a resumption coalgebra, which gives from every state the sequence of the outputs that the coalgebra gives from the state on until it gives a result.
- *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
- */
-export const behavior: Theory.Behavior = (coalgebra, state) =>
-  SequenceCoalgebra.behavior(toSequenceCoalgebra(coalgebra), state);

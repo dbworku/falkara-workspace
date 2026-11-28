@@ -15,9 +15,10 @@ import Translator.Lean.Reify.Term
 # Body
 
 The module defines the reading of the body of a function of the theory: the term of its definition,
-as the kernel of Lean holds it, after its type parameters, read at the type of the function and
-translated into a term of the core, with a parameter for every function that the definition opens
-for a parameter of its signature.
+as the kernel of Lean holds it, after its type parameters and under a local for every parameter of
+its signature, read at the type of its result and translated into a term of the core, with the
+name of every parameter, and with the type of the core of every carrier that the body builds as a
+product of the carriers of its parameters, such as `first.V × second.V`.
 
 ## Implementation Notes
 
@@ -25,36 +26,100 @@ The body is the value of the definition as it stands, neither unfolded nor reduc
 the core keeps the form that the theory writes, and what the reading unfolds is the rules of the
 translator alone.
 
-The definition opens a function for every parameter of its signature, each binding a name, so a
-definition that leaves a parameter to its body, as an eta-reduced definition does, or that takes a
-parameter apart at once refuses, as the body would name no parameter.
+The definition opens a function for every parameter of its signature, each binding a name that the
+theory writes, so a definition that leaves a parameter to its body, as an eta-reduced definition
+does, or that takes a parameter apart at once refuses, as the body would name no parameter.
+
+The carrier of a parameter, such as `first.V`, takes the type parameter that the signature gives it,
+`FirstState` where several parameters bundle types and `State` otherwise, as the type parameters of
+a function name its carriers, so the type of a product of carriers names the type parameters of the
+function. A carrier that is the carrier of a parameter alone takes no type, as a target infers it.
 -/
 
 public section
 
 namespace Translator.Lean
 
-/-- Gives the parameters and the body of the term of a function that opens a function binding a
-name for each of a number of parameters, or none where it opens fewer. -/
-def parametersOfTerm : Nat → Core.Term → Option (List String × Core.Term)
-  | 0, term => some ([], term)
-  | count + 1, .lambda ⟨.name name, _⟩ body => do
-    let (names, term) ← parametersOfTerm count body
-    return (name :: names, term)
-  | _ + 1, _ => none
+/-- Gives the type of the core of a carrier that a body builds of the carriers of its parameters,
+given every projection of the carrier of a parameter with the name of its type parameter: the type
+parameter for a carrier of a parameter and the product of the types of its components for a
+product, or none for any other type. -/
+def carrierTypeOf (rules : List Falkara.Translation.Rule)
+    (carriers : List (Lean.Expr × String)) : Nat → Lean.Expr → Option Core.TypeTerm
+  | 0, _ => none
+  | fuel + 1, expression =>
+    match carriers.lookup expression, expression.getAppFn, expression.getAppArgs with
+    | some name, _, _ => some (.parameter name)
+    | none, .const product _, #[first, second] =>
+      if Falkara.Translation.formerOf? rules product == some .product then do
+        return .product none [.mk "fst" (← carrierTypeOf rules carriers fuel first),
+          .mk "snd" (← carrierTypeOf rules carriers fuel second)]
+      else none
+    | none, _, _ => none
+
+/-- Gives every subterm of an expression that is an application of a constant to two arguments, as
+a product of two types is, each once. -/
+def productsOf : Nat → Lean.Expr → List Lean.Expr
+  | 0, _ => []
+  | fuel + 1, expression =>
+    let inner := match expression with
+      | .app function argument => productsOf fuel function ++ productsOf fuel argument
+      | .lam _ domain body _ | .forallE _ domain body _ =>
+        productsOf fuel domain ++ productsOf fuel body
+      | .letE _ type value body _ =>
+        productsOf fuel type ++ productsOf fuel value ++ productsOf fuel body
+      | .mdata _ expression | .proj _ _ expression => productsOf fuel expression
+      | _ => []
+    let own := match expression.getAppFn, expression.getAppArgs with
+      | .const _ _, #[_, _] => [expression]
+      | _, _ => []
+    (own ++ inner).eraseDups
+
+/-- Gives the projection of the carrier of every parameter of a function that bundles a type, in
+both forms that Lean holds a projection in, with the name of the type parameter that the signature
+of the function gives it, the name of the field after the parameter where several parameters bundle
+types, such as `FirstState`, and the name of the field alone otherwise. -/
+def carriersOf (parameters : List Lean.Expr) : Lean.MetaM (List (Lean.Expr × String)) := do
+  let bundled ← parameters.filterMapM fun parameter ↦ do
+    let some structureName ← bundledOf (← Lean.Meta.whnfR (← Lean.Meta.inferType parameter))
+      | return none
+    let fields ← (Lean.getStructureFields (← Lean.getEnv) structureName).toList.zipIdx.filterM
+      fun (field, _) ↦ do
+        return (← Lean.Meta.whnfR (← Lean.Meta.inferType
+          (← Lean.Meta.mkProjection parameter field))).isSort
+    return some (parameter, structureName, fields)
+  let several := bundled.length > 1
+  bundled.flatMapM fun (parameter, structureName, fields) ↦ do
+    let binder ← binderNameOf parameter
+    fields.flatMapM fun (field, index) ↦ do
+      let fieldName ← fieldNameOf structureName field
+      let name := if several then s!"{binder.capitalize}{fieldName}" else fieldName
+      return [(← Lean.Meta.mkProjection parameter field, name),
+        (.proj structureName index parameter, name)]
 
 /-- Gives the body of a function of the theory, the term of its definition by the names of the
 parameters of its signature, or refuses with the reason where the definition has no value, opens
-no function for every parameter of the signature, or has no term of the core. -/
+no function binding a name for every parameter of the signature, or has no term of the core. -/
 def bodyOf (context : Elaborate.TermContext) (packageNamespace name : Lean.Name) :
     Lean.MetaM (Except Refusal Core.Body) := do
   parametersOf context.rules (← Lean.getConstInfo name) fun _ rest value? ↦ do
     let some value := value? | return .error (.noBody name)
-    let tree ← reifyTerm context.rules packageNamespace (fuelOf value) (some rest) value
-    return do
-      let term ← tree.toTerm context (tree.source.approxDepth.toNat + unfoldingDepth)
-      let some (parameters, term) := parametersOfTerm rest.getForallArity term
-        | throw (.bodyParameters name)
-      return { parameters, term }
+    let arity := rest.getForallArity
+    Lean.Meta.lambdaBoundedTelescope value arity fun parameters body ↦ do
+      let names ← parameters.toList.mapM fun parameter ↦ do
+        let .fvar parameterId := parameter | return none
+        let userName ← parameterId.getUserName
+        return if userName.hasMacroScopes then none else some userName.toString
+      let some names := names.mapM id | return .error (.bodyParameters name)
+      unless names.length == arity do return .error (.bodyParameters name)
+      let expected ← Lean.Meta.instantiateForall rest parameters
+      let carriers ← carriersOf parameters.toList
+      let types := (productsOf (fuelOf body) body).filterMap fun product ↦
+        (carrierTypeOf context.rules carriers (fuelOf product) product).map (product, ·)
+      let tree ← reifyTerm context.rules packageNamespace (fuelOf body) (some expected) body
+      return do
+        let term ← tree.toTerm { context with types }
+          (tree.source.approxDepth.toNat + unfoldingDepth)
+        return { parameters := names, term }
 
 end Translator.Lean

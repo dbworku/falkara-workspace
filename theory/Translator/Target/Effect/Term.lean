@@ -42,9 +42,16 @@ parentheses, which TypeScript would read as a block otherwise.
 The type of a parameter names every declaration of the theory after the namespace of its module,
 as a term with the type of a parameter is written outside every module of the theory.
 
-A bundled structure is the object of its fields in the body of a function of its module, as its
-constructor gives that object and the generated module takes no value of the module of the package,
-which imports the generated module.
+A pair without names of fields is a read-only tuple, `[x, y] as const`, as every product of the
+theory is one, and TypeScript reads an array that nothing types as an array of the union of its
+elements, as where a function that gives a pair is the step of `Stream.unfold`.
+
+The body of a function lies in a generated module, which takes no value of a module of the package,
+as the module of the package imports the generated module. A bundled structure of its module is
+the object of its fields there, as its constructor gives that object, and every other structure
+takes the constructor of the generated module of its declaration. A function of the theory is
+called in the generated module of its declaration, where that module implements it, and refuses
+otherwise.
 
 The one value of the type of one value is no parameter of a function, and a pattern refuses it as
 a component of a pair, which no reading of the theory gives.
@@ -63,10 +70,15 @@ structure TermContext where
   /-- The expression that reads a variable from the data of the test, by the name of the
   variable. -/
   readers : List (String × TypeScript.Expression)
-  /-- The bundled structures that a term builds as an object, as their constructor gives the
-  object of its fields itself, where the term is the body of a function of their module, which
-  takes no value of the module of the package. -/
+  /-- The module of the theory whose generated module the term is the body of a function of, where
+  it is one, as such a term takes no value of a module of the package. -/
+  module : Option Lean.Name := none
+  /-- The bundled structures of that module, which the term builds as an object, as their
+  constructor gives the object of its fields itself. -/
   bundles : List Core.Reference := []
+  /-- The functions whose generated module implements them, by their module and their name, which
+  the body of a function calls there. -/
+  generated : List (Lean.Name × String) := []
 
 /-- Gives the symbol of a member of the module of the package that holds a declaration, which a
 test imports as a namespace after the last word of the module of the theory. -/
@@ -76,6 +88,18 @@ def packageOf (theory : Lean.Name) (reference : Core.Reference) (member : String
       | .str _ last => last
       | _ => "")
     (pathOf theory reference.module) member
+
+/-- Gives the expression of a member of the generated module that holds a declaration, in the body
+of a function of a module: the name alone where the module is the same, and the symbol of the
+generated module of the declaration otherwise, which the file imports as a namespace after the last
+word of the module of the theory. -/
+def theoryMemberOf (theory module : Lean.Name) (reference : Core.Reference) (member : String) :
+    TypeScript.Expression :=
+  if reference.module == module then .identifier member
+  else .symbol (.theory (match reference.module with
+      | .str _ last => last
+      | _ => "")
+    (pathOf theory reference.module) member)
 
 /-- Gives the pattern of TypeScript that a pattern of the core binds a parameter to, or refuses
 where the one value of the type of one value is a component of a pair. -/
@@ -119,8 +143,8 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
       (.literal (.number index)))
   | .field term name => return .expression (.member (expressionOf (← lowerBody context term)) name)
   | .pair none first second =>
-    return .expression (.array
-      [expressionOf (← lowerBody context first), expressionOf (← lowerBody context second)])
+    return .expression (.asConst (.array
+      [expressionOf (← lowerBody context first), expressionOf (← lowerBody context second)]))
   | .pair (some (firstName, secondName)) first second =>
     return .expression (.object [.mk none firstName (expressionOf (← lowerBody context first)),
       .mk none secondName (expressionOf (← lowerBody context second))])
@@ -145,17 +169,27 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     let rest ← lowerBody { context with readers := context.readers.filter (·.1 != name) } body
     return .block (.constant none false name none (expressionOf (← lowerBody context value)) ::
       statementsOf rest)
-  | .construct reference _ fields =>
-    if context.bundles.contains reference then
-      return .expression (.object (← lowerFields context fields))
-    else
+  | .construct reference _ fields => do
+    let object := TypeScript.Expression.object (← lowerFields context fields)
+    match context.module with
+    | none => return .expression (.call
+        (.symbol (packageOf context.theory reference (constructorNameOf reference))) [object])
+    | some module =>
+      if context.bundles.contains reference then return .expression object
+      else return .expression (.call
+        (theoryMemberOf context.theory module reference (constructorNameOf reference)) [object])
+  | .global reference arguments => do
+    let arguments ← lowerTerms context arguments
+    match context.module with
+    | none => return .expression (.call
+        (.symbol (packageOf context.theory reference (valueNameOf reference))) arguments)
+    | some module =>
+      -- A function whose generated module does not implement it lies in the module of the
+      -- package alone, which the generated module never takes a value of.
+      unless context.generated.contains (reference.module, valueNameOf reference) do
+        throw (.bodyReference reference.declaration)
       return .expression (.call
-        (.symbol (packageOf context.theory reference (constructorNameOf reference)))
-        [.object (← lowerFields context fields)])
-  | .global reference arguments =>
-    return .expression (.call
-      (.symbol (packageOf context.theory reference (valueNameOf reference)))
-      (← lowerTerms context arguments))
+        (theoryMemberOf context.theory module reference (valueNameOf reference)) arguments)
   | .primitive primitive arguments => do
     let arguments ← lowerTerms context arguments
     match rule primitive with

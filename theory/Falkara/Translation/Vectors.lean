@@ -27,6 +27,13 @@ checks.
 
 A stream repeats a value from its third element on, so a prefix of three elements tells apart the
 primitives of the streams, and a sequence ends after two elements, so its prefix holds every one.
+
+A stream or a sequence that a step unfolds takes a step that is a function, so its vector checks as
+well the readings of a function that are no primitive: a pattern that takes the seed apart, a value
+bound to a name, and a pair nested in a pair. The map of an option takes the vector of the sequence
+whose step maps an option, as a vector holds a stream, a sequence, or a rational number, and no
+option. The right summand of a sum is structural and checks within the vector of the right summand
+as an option, whose sequence goes on without end, so its prefix holds three elements.
 -/
 
 @[expose] public section
@@ -74,6 +81,27 @@ def sequenceMap : Stream'.Seq Rat :=
   Stream'.Seq.map Prod.snd
     (Stream'.Seq.cons ((1 : Rat), 2) (Stream'.Seq.cons (3, 4) Stream'.Seq.nil))
 
+/-- The squares of the rational numbers from 0 on, which a step gives from a seed on. -/
+def streamUnfold : Stream' Rat :=
+  Stream'.corec' (fun (number : Rat) ↦ (number * number, number + 1)) 0
+
+/-- The numbers of Fibonacci, which a step that takes its seed apart and binds a value gives. -/
+def streamUnfoldPattern : Stream' Rat :=
+  Stream'.corec' (fun ((first, second) : Rat × Rat) ↦
+    let sum := first + second
+    (first, second, sum)) (0, 1)
+
+/-- The sequence of a rational number, which a step that maps an option gives once and then ends. -/
+def sequenceUnfold : Stream'.Seq Rat :=
+  Stream'.Seq.corec
+    (fun (option : Option Rat) ↦ Option.map (fun number ↦ (number, (none : Option Rat))) option)
+    (some 1)
+
+/-- The rational numbers from 0 on, which a step gives as the right summand of a sum. -/
+def sumGetRight : Stream'.Seq Rat :=
+  Stream'.Seq.corec
+    (fun (number : Rat) ↦ (Sum.inr (number, number + 1) : Rat ⊕ (Rat × Rat)).getRight?) 0
+
 end Falkara.Translation.Vectors
 
 translation_vector rationalLiteral Falkara.Translation.Vectors.rationalLiteral
@@ -88,3 +116,8 @@ translation_vector streamZip Falkara.Translation.Vectors.streamZip
 translation_vector streamMap Falkara.Translation.Vectors.streamMap
 translation_vector sequenceCons Falkara.Translation.Vectors.sequenceCons
 translation_vector sequenceMap Falkara.Translation.Vectors.sequenceMap
+translation_vector streamUnfold Falkara.Translation.Vectors.streamUnfold
+translation_vector streamUnfold Falkara.Translation.Vectors.streamUnfoldPattern
+translation_vector optionMap Falkara.Translation.Vectors.sequenceUnfold
+translation_vector sequenceUnfold Falkara.Translation.Vectors.sequenceUnfold
+translation_vector sumGetRight Falkara.Translation.Vectors.sumGetRight

@@ -88,10 +88,12 @@ it cannot read or write.
 
 ## Implementation Notes
 
-The mode `design` alone elaborates the texts of Lean that a design holds, so it alone imports the
-modules of the theory with their environment extensions and runs their initializers, by
+The mode `design` alone elaborates the texts of Lean that a design holds, by
 `Translator.Lean.Design`, the one module of the translator that imports the elaborator of Lean, and
-the program takes the interpreter of Lean for it.
+the program takes the interpreter of Lean for it. The modes `design` and the writing of the files
+import the modules of the theory with their environment extensions and run their initializers, the
+one for the notations of the texts and the other for the information of the matchers that the body
+of a function takes its patterns apart by.
 
 The program writes a file for every module of the theory rather than for every module of the
 package, so that the package keeps a module of its own beside every module of the theory, as Effect
@@ -229,11 +231,15 @@ def coreModuleOf (packageNamespace module : Lean.Name) (reexported : List String
   return { core with declarations }
 
 /-- Gives the file of TypeScript that holds the declarations of a module of the core of the theory
-of a package, or refuses with the reason of the first body without an implementation. -/
+of a package, given the functions that the generated modules of the package implement, by their
+modules and their names, or refuses with the reason of the first body without an
+implementation. -/
 def printedFileOf (theory : Lean.Name)
-    (core : Core.Module Core.TypeTerm Core.Argument Core.Schema) : Except Refusal String := do
+    (core : Core.Module Core.TypeTerm Core.Argument Core.Schema)
+    (generated : List (Lean.Name × String) := []) : Except Refusal String := do
   let statements ← Effect.lowerModule
     { theory, mainModule := core.module, channels := false } (pathOf theory core.module) core
+    generated
   return TypeScript.Module.print {
     header := s!"Written by the translator from `{core.module}`, so every change by hand is lost \
       when the translator runs."
@@ -246,7 +252,8 @@ the body of every function whose name a module of the package would re-export fr
 with the reason of the first declaration or body without one. -/
 def fileOf (theory packageNamespace module : Lean.Name) (reexported : List String := []) :
     Lean.MetaM String := do
-  match printedFileOf theory (← coreModuleOf packageNamespace module reexported) with
+  match printedFileOf theory (← coreModuleOf packageNamespace module reexported)
+      (reexported.map (module, ·)) with
   | .ok file => return file
   | .error refusal => Lean.throwError refusal.render
 
@@ -449,10 +456,14 @@ def main (arguments : List String) : IO Unit := do
   let theory := Lean.Name.mkStr `Falkara directoryOfTheory
   let modules ← Translator.modulesOf directoryOfTheory
   -- The rules of the translator and their vectors lie in modules of their own, which the theory
-  -- never imports.
+  -- never imports. The body of a function reads the matchers of its patterns, whose information
+  -- an extension of the environment holds, so the program loads the extensions as it imports,
+  -- which takes the initializers of the imported modules.
+  Translator.Lean.Design.enableInitializers
   let environment ← Lean.importModules
     ((modules ++ [`Falkara.Translation.Rules, `Falkara.Translation.Vectors]).map
       ({ module := · })).toArray {}
+    (loadExts := true)
   let sources := modules.map (Translator.Lean.Source.moduleOf environment)
   -- A comment under a role whose function the translator never derives fails the program before
   -- it writes a file, as no file takes the comment.
@@ -460,19 +471,25 @@ def main (arguments : List String) : IO Unit := do
     (source.declarations ++ source.theorems).flatMapM Translator.surplusOf)
   unless surplus.isEmpty do
     throw (IO.userError ("\n\n".intercalate (← surplus.mapM (·.render.toString))))
+  -- The module of the package asks for the body of a function by re-exporting it, and the body of
+  -- a function calls a function of another module where that module asks for its body as well.
+  let handwrittenOf := fun (module : Lean.Name) ↦ do
+    let path := (System.FilePath.mk directory / Translator.pathOf theory module).addExtension "ts"
+    if ← path.pathExists then some <$> IO.FS.readFile path else pure none
+  let generated ← sources.flatMapM fun source ↦ do
+    let specifier := s!"#src/{Translator.pathOf theory source.module}.theory"
+    return ((← handwrittenOf source.module).map (Translator.reexportedOf specifier)).getD []
+      |>.map (source.module, ·)
   sources.forM fun source ↦ do
     let module := source.module
     let path := System.FilePath.mk directory / Translator.pathOf theory module
     if !source.declarations.isEmpty then
       if let some parent := path.parent then IO.FS.createDirAll parent
       let specifier := s!"#src/{Translator.pathOf theory module}.theory"
-      -- The module of the package asks for the body of a function by re-exporting it.
-      let handwritten ← if ← (path.addExtension "ts").pathExists then
-          some <$> IO.FS.readFile (path.addExtension "ts")
-        else pure none
+      let handwritten ← handwrittenOf module
       let core ← Translator.runIn environment (Translator.coreModuleOf theory module
         ((handwritten.map (Translator.reexportedOf specifier)).getD []))
-      match Translator.printedFileOf theory core with
+      match Translator.printedFileOf theory core generated with
       | .ok file => IO.FS.writeFile (path.addExtension "theory.ts") file
       | .error refusal => throw (IO.userError (← refusal.render.toString))
       if let some text := handwritten then

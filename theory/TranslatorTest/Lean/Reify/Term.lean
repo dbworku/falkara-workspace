@@ -172,31 +172,25 @@ info: fun Input
                     secondState
                 TypeCat.ofHom
                   fun input
+                    have firstResult
+                      DFunLike.coe
+                        CategoryTheory.ConcreteCategory.hom
+                          firstStep
+                        input
+                    have secondResult
+                      DFunLike.coe
+                        CategoryTheory.ConcreteCategory.hom
+                          secondStep
+                        Prod.fst {output, next}
+                          firstResult
                     Prod.mk {output, next}
                       Prod.fst {output, next}
-                        DFunLike.coe
-                          CategoryTheory.ConcreteCategory.hom
-                            secondStep
-                          Prod.fst {output, next}
-                            DFunLike.coe
-                              CategoryTheory.ConcreteCategory.hom
-                                firstStep
-                              input
+                        secondResult
                       Prod.mk
                         Prod.snd {output, next}
-                          DFunLike.coe
-                            CategoryTheory.ConcreteCategory.hom
-                              firstStep
-                            input
+                          firstResult
                         Prod.snd {output, next}
-                          DFunLike.coe
-                            CategoryTheory.ConcreteCategory.hom
-                              secondStep
-                            Prod.fst {output, next}
-                              DFunLike.coe
-                                CategoryTheory.ConcreteCategory.hom
-                                  firstStep
-                                input
+                          secondResult
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do

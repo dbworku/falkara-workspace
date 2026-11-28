@@ -141,15 +141,15 @@ expect(actual).toEqual(expected);
 it.prop('MusicBox.snd_str_apply', { boxTable: tableOf(Schema.Struct({ tone: Schema.Literals([0, 1, 2]), next: tableOf(Schema.Literals([0, 1, 2])) })), state: Schema.Literals([0, 1, 2]), key: Schema.Literals([0, 1, 2]) }, ({ boxTable, state, key }) => {
 const box = Organ.musicBox({ str: (v: 0 | 1 | 2) => ({ tone: boxTable[v].tone, next: (key: 0 | 1 | 2) => boxTable[v].next[key] }) });
 const step = box.str(state);
-const actual = [step.tone, step.next(key)][1];
+const actual = ([step.tone, step.next(key)] as const)[1];
 const expected = step.next(key);
 expect(actual).toEqual(expected);
 });
 
 /** The pair of the parts of the pair of a pause and a toll is the pair of the pause and the toll. */
 it.prop('mk_fst_snd_pause_toll', { pause: Schema.Option(Schema.Literals([0, 1, 2])), toll: Schema.Result(Schema.Literals([0, 1, 2]), Schema.Void) }, ({ pause, toll }) => {
-const actual = [[pause, toll][0], [pause, toll][1]];
-const expected = [pause, toll];
+const actual = [([pause, toll] as const)[0], ([pause, toll] as const)[1]] as const;
+const expected = [pause, toll] as const;
 expect(actual).toEqual(expected);
 });
 

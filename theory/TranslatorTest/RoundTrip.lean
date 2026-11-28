@@ -1,8 +1,12 @@
 module
 
+meta import Lean.Elab.Tactic
 meta import Lean.Elab.Term
 meta import Lean.Parser.Term
+meta import Translator.Lean.Body
 meta import Translator.Main
+meta import Translator.Target
+meta import Translator.Target.Effect.Rules
 meta import Translator.Target.Lean.Print
 import Falkara.Translation.Rules
 import all Falkara.References
@@ -29,6 +33,19 @@ that of the functor of the exponents, whose morphism of the category of types th
 function, while Mathlib wraps the function in a structure of one field, `TypeCat.Hom`, and a
 bundled structure, a class of functors, and a function have no term of Lean that the core gives,
 each for its reason.
+
+The body of every function that the reading reads is printed back into Lean as a function of its
+parameters and closed against the definition it was read from, by `rfl` or else by the congruence
+of the unfold that both apply, at steps that differ by an option mapped by the pair of the
+components of every pair, the identity by the eta rule of pairs, which `Option.map_id'` closes. The
+bodies of the stream and the resumption coalgebras, of a sequence coalgebra but its behavior, and
+the maps of the outputs of a deterministic automaton and of the inputs of a stream coalgebra close
+by `rfl`, and the behavior of a sequence coalgebra by the congruence, as its step gives a record
+within an option, which the translation maps to a pair. The bodies of a Mealy machine, and of a
+deterministic automaton that gives a morphism, read but do not elaborate, as a morphism that a
+`let` binds applies in Lean only where the `let` names its type, which the core does not hold.
+Every other function has no body that the reading reads, as its body takes the head of a stream,
+which a target takes only by an effect.
 
 ## Implementation Notes
 
@@ -127,4 +144,73 @@ info: [("Falkara.Simulation.Coalgebra", "a bundled structure is a declaration of
       | .functorClass, _ => pure "a class of functors is a declaration of fields"
       | .function, _ => pure "a function unbundles its systems"
       | _, _ => pure "the declaration has no term of the core"
+    return (name.toString, result)
+
+/--
+info: [("Falkara.Simulation.MealyMachine.behavior", "the body has no term of the core"),
+  ("Falkara.Simulation.MealyMachine.steps", "the body has no term of the core"),
+  ("Falkara.Simulation.MealyMachine.mapOutput", "the text does not elaborate"),
+  ("Falkara.Simulation.MealyMachine.mapInput", "the text does not elaborate"),
+  ("Falkara.Simulation.MealyMachine.series", "the text does not elaborate"),
+  ("Falkara.Simulation.MealyMachine.parallel", "the text does not elaborate"),
+  ("Falkara.Simulation.DeterministicAutomaton.behavior", "the body has no term of the core"),
+  ("Falkara.Simulation.DeterministicAutomaton.mapOutput", "rfl"),
+  ("Falkara.Simulation.DeterministicAutomaton.mapInput", "the text does not elaborate"),
+  ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine", "the text does not elaborate"),
+  ("Falkara.Simulation.SequenceCoalgebra.behavior", "a congruence"),
+  ("Falkara.Simulation.SequenceCoalgebra.steps", "rfl"), ("Falkara.Simulation.SequenceCoalgebra.mapOutput", "rfl"),
+  ("Falkara.Simulation.ResumptionCoalgebra.toSequenceCoalgebra", "rfl"),
+  ("Falkara.Simulation.ResumptionCoalgebra.behavior", "rfl"), ("Falkara.Simulation.ResumptionCoalgebra.steps", "rfl"),
+  ("Falkara.Simulation.StreamCoalgebra.behavior", "rfl"), ("Falkara.Simulation.StreamCoalgebra.steps", "rfl"),
+  ("Falkara.Simulation.StreamCoalgebra.mapOutput", "rfl"), ("Falkara.Simulation.StreamCoalgebra.toMealyMachine", "rfl")]
+-/
+#guard_msgs in
+#eval show Lean.Elab.TermElabM (List (String × String)) from do
+  let rules ← rulesOf
+  let environment ← Lean.getEnv
+  let modules := environment.header.moduleNames.toList.filter (`Falkara.Simulation).isPrefixOf
+  let names ← (modules.flatMap fun module ↦ (Source.moduleOf environment module).declarations)
+    |>.filterM fun name ↦ return (← kindOf name) matches .function
+  let context : Elaborate.TermContext :=
+    { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
+  -- The fields of the core take the names that the attribute `counterpart` gives them: the
+  -- structure of a coalgebra and the output and the next state of the product of a step.
+  let fields := [("structure", "str"), ("output", "1"), ("next", "2")]
+  names.mapM fun name ↦ do
+    let result ← match ← bodyOf context `Falkara.Simulation name with
+      | .error _ => pure "the body has no term of the core"
+      | .ok body =>
+        parametersOf rules (← Lean.getConstInfo name) fun _ rest value? ↦ do
+          let some value := value? | return "the function has no value"
+          Lean.Meta.lambdaBoundedTelescope value rest.getForallArity fun parameters _ ↦ do
+            -- A type parameter of a carrier is the carrier of its parameter, such as `first.V`.
+            let carriers ← (← carriersOf parameters.toList).mapM fun (projection, name) ↦ do
+              return (name, toString (← Lean.Meta.ppExpr projection))
+            let printing : LeanTarget.TermContext :=
+              { rules, functors := [], target := "target", parameters := carriers, fields }
+            let .ok text := LeanTarget.Term.toLean printing (fuelOf value) body.term
+              | return "the core has no term of Lean"
+            let binders := " ".intercalate body.parameters
+            let .ok parsed := Lean.Parser.runParserCategory (← Lean.getEnv) `term
+                s!"fun {binders} ↦ {text}"
+              | return "the text does not parse"
+            let printed ← try
+                let printed ← Lean.Elab.Term.withoutErrToSorry
+                  (Lean.Elab.Term.elabTermEnsuringType parsed (some rest))
+                Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing
+                pure (some (← Lean.instantiateMVars printed))
+              catch _ => pure none
+            let some printed := printed | return "the text does not elaborate"
+            if ← Lean.Meta.isDefEq printed value then return "rfl"
+            -- The two bodies at the parameters, as the unfold that they apply is closed by its
+            -- congruence.
+            let goal ← Lean.Meta.mkFreshExprMVar (← Lean.Meta.mkEq (printed.beta parameters)
+              (value.beta parameters))
+            let .mvar goalId := goal | return "the term differs"
+            let .ok tactic := Lean.Parser.runParserCategory (← Lean.getEnv) `tactic
+                "(congr 1; funext current; exact Option.map_id')"
+              | return "the tactic does not parse"
+            let remaining ← try Lean.Elab.Tactic.run goalId (Lean.Elab.Tactic.evalTactic tactic)
+              catch _ => pure [goalId]
+            return if remaining.isEmpty then "a congruence" else "the term differs"
     return (name.toString, result)

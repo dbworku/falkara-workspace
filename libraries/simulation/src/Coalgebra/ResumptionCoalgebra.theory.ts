@@ -1,9 +1,8 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.ResumptionCoalgebra`, so every change by hand is lost when the translator runs.
-import type { HKT, Result, Stream } from 'effect';
+import { type HKT, Result, type Stream } from 'effect';
 
 import type * as Coalgebra from '#src/Coalgebra.theory';
-import type * as Module from '#src/Coalgebra/ResumptionCoalgebra';
-import type * as SequenceCoalgebra from '#src/Coalgebra/SequenceCoalgebra.theory';
+import * as SequenceCoalgebra from '#src/Coalgebra/SequenceCoalgebra.theory';
 import type * as Functor from '#src/Functor.theory';
 import type * as BinaryCoproductFunctor from '#src/Functor/BinaryCoproductFunctor.theory';
 import type * as BinaryProductFunctor from '#src/Functor/BinaryProductFunctor.theory';
@@ -53,6 +52,12 @@ export type ToSequenceCoalgebra = <Output, Done, State>(
   coalgebra: ResumptionCoalgebra<Output, Done, State>,
 ) => SequenceCoalgebra.SequenceCoalgebra<Output, State>;
 
+/** The sequence coalgebra that a resumption coalgebra runs as without its result, which gives nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra. */
+export const toSequenceCoalgebra: ToSequenceCoalgebra = <Output, Done, State>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State>,
+): SequenceCoalgebra.SequenceCoalgebra<Output, State> =>
+  SequenceCoalgebra.make({ structure: (state) => Result.getSuccess(coalgebra.structure(state)) });
+
 /**
  * The behavior of a resumption coalgebra, which gives from every state the sequence of the outputs that the coalgebra gives from the state on until it gives a result.
  *
@@ -64,6 +69,16 @@ export type Behavior = <Output, Done, State>(
 ) => Stream.Stream<Output>;
 
 /**
+ * The behavior of a resumption coalgebra, which gives from every state the sequence of the outputs that the coalgebra gives from the state on until it gives a result.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export const behavior: Behavior = <Output, Done, State>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State>,
+  state: State,
+): Stream.Stream<Output> => SequenceCoalgebra.behavior(toSequenceCoalgebra(coalgebra), state);
+
+/**
  * The steps of a resumption coalgebra, which gives from every state the sequence of the steps that the coalgebra takes from the state on until it gives a result, each an output with the next state.
  *
  * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
@@ -73,23 +88,13 @@ export type Steps = <Output, Done, State>(
   state: State,
 ) => Stream.Stream<{ readonly output: Output; readonly next: State }>;
 
-/** A contract of the functions of the theory that the module `Coalgebra/ResumptionCoalgebra` of the package implements. */
-interface Contract {
-  /** The sequence coalgebra that a resumption coalgebra runs as without its result, which gives nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra. */
-  readonly toSequenceCoalgebra: ToSequenceCoalgebra;
-  /**
-   * The behavior of a resumption coalgebra, which gives from every state the sequence of the outputs that the coalgebra gives from the state on until it gives a result.
-   *
-   * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
-   */
-  readonly behavior: Behavior;
-  /**
-   * The steps of a resumption coalgebra, which gives from every state the sequence of the steps that the coalgebra takes from the state on until it gives a result, each an output with the next state.
-   *
-   * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
-   */
-  readonly steps: Steps;
-}
-
-/** A check of the module `Coalgebra/ResumptionCoalgebra` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */
-type _Implemented<Implementation extends Contract = typeof Module> = Implementation;
+/**
+ * The steps of a resumption coalgebra, which gives from every state the sequence of the steps that the coalgebra takes from the state on until it gives a result, each an output with the next state.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export const steps: Steps = <Output, Done, State>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State>,
+  state: State,
+): Stream.Stream<{ readonly output: Output; readonly next: State }> =>
+  SequenceCoalgebra.steps(toSequenceCoalgebra(coalgebra), state);

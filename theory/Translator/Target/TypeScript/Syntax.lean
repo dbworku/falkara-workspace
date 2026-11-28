@@ -213,6 +213,8 @@ inductive Expression where
   | not (operand : Expression)
   /-- An expression between parentheses. -/
   | parenthesized (expression : Expression)
+  /-- An expression whose arrays TypeScript reads as read-only tuples, such as `[x, y] as const`. -/
+  | asConst (expression : Expression)
 
 /-- A property of an object. -/
 inductive Property where

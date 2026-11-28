@@ -97,9 +97,12 @@ def contractOf (context : Context) (path : String)
 
 /-- Gives the declarations of TypeScript of a module of the core, every declaration in the order of
 the module, a function with a body with its implementation after its signature, and the contract of
-the module after them, or refuses with the reason of the first body without an implementation. -/
+the module after them, given the functions that the generated modules of the package implement, by
+their modules and their names, or refuses with the reason of the first body without an
+implementation. -/
 def lowerModule (context : Context) (path : String)
-    (module : Core.Module Core.TypeTerm Core.Argument Core.Schema) :
+    (module : Core.Module Core.TypeTerm Core.Argument Core.Schema)
+    (generated : List (Lean.Name × String) := []) :
     Except Refusal (List TypeScript.Statement) := do
   let bundles := module.declarations.filterMap fun
     | .bundle reference .. => some reference
@@ -108,7 +111,7 @@ def lowerModule (context : Context) (path : String)
     let statements := lowerDeclaration context module.functorClass declaration
     match declaration with
     | .function reference documentation typeParameters bundledParameters signature (some body) =>
-      return statements ++ [← implementationOf context bundles reference documentation
+      return statements ++ [← implementationOf context bundles generated reference documentation
         (typeParameters ++ bundledParameters) signature body]
     | _ => return statements
   return declarations ++ contractOf context path module

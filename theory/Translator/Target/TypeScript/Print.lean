@@ -153,8 +153,18 @@ def Expression.print : Expression → String
   | .identifier name => name
   | .symbol imported => imported.print
   | .literal value => value.print
-  | .member whole name => s!"{whole.print}.{name}"
-  | .element whole index => s!"{whole.print}[{index.print}]"
+  -- An assertion binds looser than a member, an element, and a call, so it takes parentheses
+  -- where it is their object.
+  | .member whole name =>
+    let text := whole.print
+    match whole with
+    | .asConst _ => s!"({text}).{name}"
+    | _ => s!"{text}.{name}"
+  | .element whole index =>
+    let text := whole.print
+    match whole with
+    | .asConst _ => s!"({text})[{index.print}]"
+    | _ => s!"{text}[{index.print}]"
   | .call callee arguments =>
     s!"{callee.print}({", ".intercalate (arguments.map Expression.print)})"
   | .instantiation generic typeArguments =>
@@ -176,6 +186,7 @@ def Expression.print : Expression → String
   | .array elements => s!"[{", ".intercalate (elements.map Expression.print)}]"
   | .not operand => s!"!{operand.print}"
   | .parenthesized inner => s!"({inner.print})"
+  | .asConst inner => s!"{inner.print} as const"
 
 /-- Gives the text of a property of an object, its documentation comment included. -/
 def Property.print : Property → String

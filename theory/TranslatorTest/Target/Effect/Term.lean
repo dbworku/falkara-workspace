@@ -30,7 +30,7 @@ open Translator Translator.Effect
 /--
 info: Stream.map(Stream.fromIterable(value), (value) => value.tone)
 Organ.play(organ, keys[0], { tone: x, next: y })
-Point.make({ first: [x, y][1] })
+Point.make({ first: ([x, y] as const)[1] })
 Stream.prepend(Stream.drop(Stream.fromIterable(value), 1), [step(key)])
 Rational.fromBigInt(3n)
 -/

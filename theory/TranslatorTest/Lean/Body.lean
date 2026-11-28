@@ -14,8 +14,9 @@ package re-exports from the generated module. The organ that transposes the tone
 its body from its definition: the structure of the organ that the module declares as the object of
 its fields, its step as a constant, and the pair of the tone and the next state as the record that
 the functor of the tones names, inside `Function.dual`, as its first parameter is an organ, and it
-leaves the contract. The coordinate shifted by an offset takes no body, as it builds a structure of
-data, whose constructor the generated module would take from the module of the package.
+leaves the contract. The coordinate shifted by an offset builds a structure of data, which takes
+the constructor that the generated module declares, as the constructor of a structure of data
+brands the value.
 
 ## Implementation Notes
 
@@ -99,7 +100,37 @@ type _Implemented<Implementation extends Contract = typeof Module> = Implementat
   IO.print
     (← Translator.fileOf `TranslatorTest `Geometry `TranslatorTest.Fixture.Organ ["transpose"])
 
-/-- error: `Geometry.Coordinate.shift` has no body in TypeScript, as its body names the module of the package, which the generated module imports as a type alone. -/
+/--
+info: // Written by the translator from `TranslatorTest.Fixture.Coordinate`, so every change by hand is lost when the translator runs.
+import { Brand, Function, Rational, Schema } from 'effect';
+
+/** A schema of a coordinate of a point, which decodes its value. */
+export const Coordinate = Schema.Struct({
+/** The value of the coordinate. */
+value: Schema.Rational,
+}).pipe(Schema.brand('Coordinate'));
+
+/** A coordinate of a point. */
+export type Coordinate = typeof Coordinate.Type;
+
+/** Brands a coordinate from its value without a check. */
+export const make = Brand.nominal<Coordinate>();
+
+/** The coordinate whose value is 1. */
+export const unit: Coordinate = make({ value: Rational.fromBigInt(1n) });
+
+/** The coordinate shifted by an offset. */
+export interface Shift {
+(coordinate: Coordinate, offset: Rational.Rational): Coordinate;
+(offset: Rational.Rational): (coordinate: Coordinate) => Coordinate;
+}
+
+/** The coordinate shifted by an offset. */
+export const shift: Shift = Function.dual(2, (
+coordinate: Coordinate,
+offset: Rational.Rational,
+): Coordinate => make({ value: Rational.sum(coordinate.value, offset) }));
+-/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   IO.print
