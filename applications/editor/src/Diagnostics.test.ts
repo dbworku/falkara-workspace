@@ -32,7 +32,7 @@ describe('fromJson', () => {
   it('reads the term of every box the kernel checked', () => {
     expect(
       Diagnostics.fromJson(
-        '{"design":"Twice","accepted":true,"refusals":[],"types":{"box-3":"MealyMachine Rat Rat"},"terms":{"box-3":{"lean":"MealyMachine.mapOutput box2 fun total => total * 2","effect":"MealyMachine.mapOutput(box2, (total: Rational.Rational) => Rational.multiply(total, Rational.fromBigInt(2n)))"}}}',
+        '{"design":"Twice","accepted":true,"refusals":[],"types":{"box-3":"MealyMachine Rat Rat"},"terms":{"box-3":{"lean":"MealyMachine.mapOutput box2 fun total => total * 2","effect":"MealyMachine.mapOutput(box2, (total: Rational.Rational) => Rational.multiply(total, Rational.fromBigInt(2n)))","binding":"box3"}}}',
       ),
     ).toStrictEqual(
       Exit.succeed({
@@ -45,6 +45,7 @@ describe('fromJson', () => {
             lean: 'MealyMachine.mapOutput box2 fun total => total * 2',
             effect:
               'MealyMachine.mapOutput(box2, (total: Rational.Rational) => Rational.multiply(total, Rational.fromBigInt(2n)))',
+            binding: 'box3',
           },
         },
       }),

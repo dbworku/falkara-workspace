@@ -11,23 +11,31 @@ import {
   EditorMessage,
   type EditorModel,
   type Entity,
+  type Group,
   aimedOf,
+  groupsOf,
   diagnosticsOf,
   isStale,
+  placementOf,
   pointerOf,
   sourceOf,
 } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
 import { Scheme } from '#src/Scheme';
-import { styled } from '#src/Styled';
+import { Session } from '#src/Session';
+import { type Style, styled } from '#src/Styled';
 import * as Typing from '#src/Typing';
 
 // Relative, as StyleX finds variables by the path of the module that defines them.
+import { category } from './Category.stylex';
 import { handle } from './Port.stylex';
 
 /** The canvas panel, the view the canvas is panned and zoomed in. Named so that focus is moved to it when the box that held focus is deleted and focus would otherwise be lost to the document, and so that it is measured when a pointer needs a place on the canvas: a pointer event says where the pointer is in the viewport, and the place of the panel in the viewport, with the view, turns that into a place among the boxes. */
 export const canvas = Html.ref('canvas', 'section');
+
+/** The field of the search of the palette. Named so that the keys that go to the search move focus to it. */
+export const searchField = Html.ref('search', 'input');
 
 /** The styles of the editor. Every length and color comes from `stylex.env`, which the Vite config works out with Falkara Presentation, save the geometry of the canvas, which the view passes in CSS pixels from `Geometry`, as the wires are drawn from the same numbers. */
 const styles = stylex.create({
@@ -61,10 +69,70 @@ const styles = stylex.create({
     marginBlock: 0,
     fontSize: stylex.env.fontSize.heading,
   },
+  // A section of a panel is named by a quiet label in capitals, as a group of the palette is, so that the panels read alike.
   subheading: {
-    marginBlockStart: stylex.env.space.two,
+    marginBlockStart: stylex.env.space.three,
     marginBlockEnd: 0,
-    fontSize: stylex.env.fontSize.body,
+    color: stylex.env.color.mutedText,
+    fontSize: stylex.env.fontSize.small,
+    fontWeight: 600,
+    letterSpacing: '0.03em',
+    textTransform: 'uppercase',
+  },
+  // The name of what the inspector shows, the one large title of the panel.
+  title: {
+    marginBlock: 0,
+    fontSize: stylex.env.fontSize.heading,
+    fontWeight: 700,
+  },
+  // Where a box comes from and where it lies, quiet and in the type of code, as the design file writes them.
+  meta: {
+    marginBlockStart: stylex.env.space.one,
+    marginBlockEnd: 0,
+    color: stylex.env.color.mutedText,
+    fontFamily: 'ui-monospace, monospace',
+    fontSize: stylex.env.fontSize.small,
+  },
+  // A port of the inspected box: its name, quiet, above its type.
+  portType: {
+    display: 'grid',
+    gap: 2,
+    marginBlockStart: stylex.env.space.oneAndHalf,
+    marginBlockEnd: 0,
+  },
+  portLabel: {
+    color: stylex.env.color.mutedText,
+    fontSize: stylex.env.fontSize.small,
+    fontWeight: 600,
+  },
+  // A type as the wires solve it, in the type of code on the ground with rounded corners, broken anywhere rather than pushed past the panel.
+  typeText: {
+    justifySelf: 'start',
+    paddingBlock: 2,
+    paddingInline: stylex.env.space.one,
+    borderRadius: stylex.env.space.half,
+    backgroundColor: stylex.env.color.ground,
+    color: stylex.env.color.text,
+    fontFamily: 'ui-monospace, monospace',
+    fontSize: stylex.env.fontSize.small,
+    overflowWrap: 'anywhere',
+  },
+  // A part of a panel that opens and closes, named as a section is, its marker kept, as no chevron takes its place.
+  fold: {
+    color: {
+      default: stylex.env.color.mutedText,
+      ':hover': stylex.env.color.text,
+    },
+    fontSize: stylex.env.fontSize.small,
+    fontWeight: 600,
+    letterSpacing: '0.03em',
+    textTransform: 'uppercase',
+    cursor: 'pointer',
+    userSelect: 'none',
+    outlineColor: stylex.env.color.accent,
+    outlineOffset: 2,
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
+    outlineWidth: 2,
   },
   list: {
     display: 'grid',
@@ -74,9 +142,244 @@ const styles = stylex.create({
     padding: 0,
     listStyleType: 'none',
   },
-  // An item of the palette is dragged by the pointer: it shows that it can be grabbed.
-  primitive: {
+  // What is read aloud and not seen, as the label of the search, which its glyph and its placeholder show.
+  unseen: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
+  },
+  // The search of the palette: a field with the glyph of a lens inside its start, which takes no pointer, so that a click on it reaches the field.
+  search: {
+    position: 'relative',
+  },
+  searchGlyph: {
+    position: 'absolute',
+    insetBlockStart: '50%',
+    insetInlineStart: stylex.env.space.one,
+    color: stylex.env.color.mutedText,
+    pointerEvents: 'none',
+    transform: 'translateY(-50%)',
+  },
+  searchField: {
+    paddingInlineStart: `calc(${stylex.env.space.one} * 2 + 16px)`,
+    borderRadius: stylex.env.space.one,
+  },
+  // A group of the palette is a card on the surface of its category, with rounded corners, so that the categories read apart at a glance; it is opened and closed by its summary: a quiet label in capitals in its top left corner, which the glyphs of its tiles need not repeat, and a chevron in its top right corner that turns as it opens, with a ring of the accent under the keyboard's focus, as a button has. The marker the browser draws is left out, as the chevron takes its place.
+  group: {
+    marginBlockStart: stylex.env.space.oneAndHalf,
+    padding: stylex.env.space.half,
+    borderRadius: stylex.env.space.oneAndHalf,
+    backgroundColor: category.surface,
+  },
+  // A glyph in the ink of its category.
+  inked: {
+    color: category.ink,
+  },
+  // The title of a group, cut short by an ellipsis where the panel is too narrow for it, rather than pushed past its edge.
+  groupTitle: {
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  summary: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: stylex.env.space.one,
+    paddingBlock: stylex.env.space.half,
+    paddingInline: stylex.env.space.half,
+    borderRadius: stylex.env.space.half,
+    color: {
+      default: stylex.env.color.mutedText,
+      ':hover': stylex.env.color.text,
+    },
+    fontSize: stylex.env.fontSize.small,
+    fontWeight: 600,
+    letterSpacing: '0.03em',
+    textTransform: 'uppercase',
+    listStyleType: 'none',
+    cursor: 'pointer',
+    userSelect: 'none',
+    outlineColor: stylex.env.color.accent,
+    outlineOffset: 2,
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
+    outlineWidth: 2,
+    '::-webkit-details-marker': { display: 'none' },
+  },
+  // The chevron of a group, in the top right corner of its card, which points along the summary while the group is closed and down once it opens, turning between, but where the person asks for less motion.
+  chevron: {
+    marginInlineStart: 'auto',
+    transitionDuration: {
+      default: '160ms',
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
+    transitionProperty: 'transform',
+    transitionTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)',
+  },
+  chevronOpen: {
+    transform: 'rotate(90deg)',
+  },
+  // The tiles of a group, one above another, each as wide as the panel, close together, as each is set off by its wash under the pointer.
+  tiles: {
+    display: 'grid',
+    gap: 2,
+    marginBlockStart: stylex.env.space.half,
+    marginBlockEnd: 0,
+    padding: 0,
+    listStyleType: 'none',
+  },
+  // An item of the palette: its tile, with the pin over the end of the tile, so that every tile is as wide as the others. Its description lies under it, over the items below, while the pointer is over the item or the keyboard's focus is in it.
+  item: {
+    position: 'relative',
+  },
+  // A tile is a button flat on its card, raised under the pointer, that shows the glyph of its category on its tint and the title of its primitive on one line, so that every tile is as high as the others, with a ring of the accent under the keyboard's focus. A press on it may drag a box of it onto the canvas, so it shows it can be grabbed, a touch that pans along the palette scrolls it, and dragging selects no text.
+  tile: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: stylex.env.space.oneAndHalf,
+    boxSizing: 'border-box',
+    width: '100%',
+    paddingBlock: stylex.env.space.half,
+    paddingInlineStart: stylex.env.space.half,
+    paddingInlineEnd: stylex.env.space.three,
+    borderWidth: 0,
+    borderRadius: stylex.env.space.one,
+    backgroundColor: {
+      default: 'transparent',
+      ':hover': stylex.env.color.raised,
+    },
+    color: stylex.env.color.text,
+    fontFamily: 'inherit',
+    fontSize: 'inherit',
+    fontWeight: 500,
+    lineHeight: 'inherit',
+    overflow: 'hidden',
+    textAlign: 'start',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
     cursor: 'grab',
+    touchAction: 'pan-y',
+    userSelect: 'none',
+    outlineColor: stylex.env.color.accent,
+    outlineOffset: 2,
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
+    outlineWidth: 2,
+    transitionDuration: {
+      default: '120ms',
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
+    transitionProperty: 'background-color',
+  },
+  // The tile whose box is being dragged, on the tint of its category, as the header of the box it carries is.
+  lifted: {
+    backgroundColor: {
+      default: category.tint,
+      ':hover': category.tint,
+    },
+    cursor: 'grabbing',
+  },
+  // The glyph of a category on a tile, in its ink on its tint, in a square of three steps of space with rounded corners.
+  badge: {
+    display: 'grid',
+    flexShrink: 0,
+    placeItems: 'center',
+    width: stylex.env.space.three,
+    height: stylex.env.space.three,
+    borderRadius: stylex.env.space.half,
+    backgroundColor: category.tint,
+    color: category.ink,
+  },
+  // The pin of a primitive, a quiet glyph over the end of its tile, shown while the pointer is over its item or the keyboard's focus is in it, and always, in the accent, once the primitive is pinned.
+  pin: {
+    position: 'absolute',
+    insetBlockStart: '50%',
+    insetInlineEnd: stylex.env.space.half,
+    display: 'grid',
+    placeItems: 'center',
+    padding: stylex.env.space.half,
+    borderWidth: 0,
+    borderRadius: stylex.env.space.half,
+    backgroundColor: 'transparent',
+    color: {
+      default: stylex.env.color.mutedText,
+      ':hover': stylex.env.color.text,
+    },
+    cursor: 'pointer',
+    opacity: {
+      default: 0,
+      [stylex.when.ancestor(':hover')]: 1,
+      [stylex.when.ancestor(':focus-within')]: 1,
+    },
+    transform: 'translateY(-50%)',
+    outlineColor: stylex.env.color.accent,
+    outlineOffset: 2,
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
+    outlineWidth: 2,
+  },
+  pinned: {
+    color: {
+      default: stylex.env.color.accent,
+      ':hover': stylex.env.color.accent,
+    },
+    opacity: 1,
+  },
+  // The description of a primitive, raised over the items below its own while the pointer is over the item or the keyboard's focus is in it, but not after a press, which leaves focus on the tile, and rising into place as it fades in, but where the person asks for less motion. It takes no pointer, so that the pointer reaches the items under it.
+  tooltip: {
+    position: 'absolute',
+    insetBlockStart: '100%',
+    insetInlineStart: 0,
+    insetInlineEnd: 0,
+    zIndex: 1,
+    marginBlockStart: stylex.env.space.half,
+    paddingBlock: stylex.env.space.one,
+    paddingInline: stylex.env.space.oneAndHalf,
+    borderRadius: stylex.env.space.one,
+    backgroundColor: stylex.env.color.raised,
+    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 40%, transparent), 0 8px 24px color-mix(in oklch, black 22%, transparent)`,
+    color: stylex.env.color.text,
+    fontSize: stylex.env.fontSize.small,
+    pointerEvents: 'none',
+    opacity: {
+      default: 0,
+      [stylex.when.ancestor(':hover')]: 1,
+      [stylex.when.ancestor(':has(:focus-visible)')]: 1,
+    },
+    transform: {
+      default: 'translateY(-4px)',
+      [stylex.when.ancestor(':hover')]: 'none',
+      [stylex.when.ancestor(':has(:focus-visible)')]: 'none',
+    },
+    transitionDuration: {
+      default: '140ms',
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
+    transitionProperty: 'opacity, transform',
+    transitionTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)',
+  },
+  // A glyph, drawn in the color of the text around it.
+  icon: {
+    flexShrink: 0,
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    strokeWidth: 1.5,
+  },
+  // The box a drag from the palette would place, under the pointer where it would lie, lifted off the canvas by a deeper shadow, faint, as it is not placed yet, and taking no pointer.
+  ghost: (height: number) => ({
+    height,
+    opacity: 0.85,
+    pointerEvents: 'none',
+    boxShadow: `inset 0 0 0 2px ${stylex.env.color.accent}, 0 16px 32px color-mix(in oklch, black 30%, transparent)`,
+  }),
+  // A box being dragged by its header, lifted off the canvas by a deeper shadow, as a box dragged from the palette is.
+  carried: {
+    boxShadow: `inset 0 0 0 2px ${stylex.env.color.accent}, 0 16px 32px color-mix(in oklch, black 30%, transparent)`,
+    cursor: 'grabbing',
+    zIndex: 1,
   },
   description: {
     marginBlockStart: stylex.env.space.half,
@@ -84,33 +387,56 @@ const styles = stylex.create({
     color: stylex.env.color.mutedText,
     fontSize: stylex.env.fontSize.small,
   },
-  // A button is a raised surface edged by the border, which shows it can be pressed: under the pointer its edge takes the color of text, and under the keyboard's focus a ring of the accent stands off it.
+  // A button is a soft surface of the wash, named by its words, which the tint takes over under the pointer, with rounded corners and a ring of the accent standing off it under the keyboard's focus.
   button: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: stylex.env.space.one,
     paddingBlock: stylex.env.space.half,
     paddingInline: stylex.env.space.oneAndHalf,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: {
-      default: stylex.env.color.border,
-      ':hover': stylex.env.color.text,
+    borderWidth: 0,
+    borderRadius: stylex.env.space.one,
+    backgroundColor: {
+      default: stylex.env.color.wash,
+      ':hover': stylex.env.color.tint,
     },
-    borderRadius: stylex.env.space.half,
-    backgroundColor: stylex.env.color.raised,
     color: stylex.env.color.text,
     fontFamily: 'inherit',
     fontSize: 'inherit',
+    fontWeight: 500,
     lineHeight: 'inherit',
     cursor: 'pointer',
     outlineColor: stylex.env.color.accent,
     outlineOffset: 2,
     outlineStyle: { default: 'none', ':focus-visible': 'solid' },
     outlineWidth: 2,
-  },
-  danger: {
-    borderColor: {
-      default: stylex.env.color.danger,
-      ':hover': stylex.env.color.text,
+    transitionDuration: {
+      default: '120ms',
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
+    transitionProperty: 'background-color',
+  },
+  // The button of what the canvas is for, the run of the design: filled with the accent, its words in the color of the panel, and glowing in the accent under the pointer, as its fill keeps the contrast its words are verified at.
+  primary: {
+    backgroundColor: {
+      default: stylex.env.color.accent,
+      ':hover': stylex.env.color.accent,
+    },
+    boxShadow: {
+      default: 'none',
+      ':hover': `0 2px 10px color-mix(in oklch, ${stylex.env.color.accent} 45%, transparent)`,
+    },
+    color: stylex.env.color.panel,
+    fontWeight: 600,
+  },
+  // A deletion is said in the danger, on nothing until the pointer is over it, and then on the wash.
+  danger: {
+    backgroundColor: {
+      default: 'transparent',
+      ':hover': stylex.env.color.wash,
+    },
+    boxShadow: `inset 0 0 0 1px ${stylex.env.color.danger}`,
     color: stylex.env.color.danger,
   },
   // The canvas panel is the view the canvas is panned and zoomed in, which the editor draws itself rather than scroll: what lies beyond its edges is clipped, and a press on it pans the view, a touch too, rather than scroll the page. Clipped rather than hidden, as a box that overflows a hidden panel still lets the browser scroll it, as it did when focus moved within it, which shifted the bars over the canvas and every point a pointer gives against the view. It shows the ground, the lowest level, under the panels on either side, and a ring of the accent inside its edge while it has the keyboard's focus.
@@ -129,21 +455,19 @@ const styles = stylex.create({
   panning: {
     cursor: 'grabbing',
   },
-  // The status of the canvas stays in a corner of the panel, over the canvas, however it is panned: a raised bar, edged by the border where it meets the canvas.
+  // The status of the canvas floats in a corner of the panel, over the canvas, however it is panned: a raised card with rounded corners, lifted off the canvas by a soft shadow, as the bar of the check is.
   status: {
     position: 'absolute',
-    insetBlockStart: 0,
-    insetInlineStart: 0,
+    insetBlockStart: stylex.env.space.oneAndHalf,
+    insetInlineStart: stylex.env.space.oneAndHalf,
     zIndex: 1,
+    maxWidth: '60%',
     margin: 0,
-    paddingBlock: stylex.env.space.half,
-    paddingInline: stylex.env.space.two,
-    borderColor: stylex.env.color.border,
-    borderStyle: 'solid',
-    borderWidth: 0,
-    borderBlockEndWidth: 1,
-    borderInlineEndWidth: 1,
+    paddingBlock: stylex.env.space.one,
+    paddingInline: stylex.env.space.oneAndHalf,
+    borderRadius: stylex.env.space.oneAndHalf,
     backgroundColor: stylex.env.color.raised,
+    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 35%, transparent), 0 4px 16px color-mix(in oklch, black 18%, transparent)`,
     color: stylex.env.color.mutedText,
     fontSize: stylex.env.fontSize.small,
   },
@@ -154,28 +478,44 @@ const styles = stylex.create({
   // The check of the design and the zoom of the view stay in the other corner of the panel, over the canvas, a raised bar as the status is.
   toolbar: {
     position: 'absolute',
-    insetBlockStart: 0,
-    insetInlineEnd: 0,
+    insetBlockStart: stylex.env.space.oneAndHalf,
+    insetInlineEnd: stylex.env.space.oneAndHalf,
     zIndex: 1,
     display: 'flex',
+    alignItems: 'center',
     gap: stylex.env.space.one,
     padding: stylex.env.space.half,
-    borderColor: stylex.env.color.border,
-    borderStyle: 'solid',
-    borderWidth: 0,
-    borderBlockEndWidth: 1,
-    borderInlineStartWidth: 1,
+    borderRadius: stylex.env.space.oneAndHalf,
     backgroundColor: stylex.env.color.raised,
+    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 35%, transparent), 0 4px 16px color-mix(in oklch, black 18%, transparent)`,
     cursor: 'default',
   },
-  // The buttons of the zoom side by side, closer to each other than to the check.
+  // The buttons of the zoom side by side in a well of the wash, closer to each other than to the check, each flat on the well until the pointer is over it.
   zoom: {
     display: 'flex',
-    gap: stylex.env.space.half,
+    gap: 2,
+    padding: 2,
+    borderRadius: stylex.env.space.one,
+    backgroundColor: stylex.env.color.wash,
   },
-  // A control on the canvas has square corners, as everything on the canvas has.
+  // A control of the bar is compact, so that the bar stays small over the canvas.
   square: {
-    borderRadius: 0,
+    paddingInline: stylex.env.space.one,
+  },
+  // A button of the zoom, flat on its well, raised to the tint under the pointer.
+  flat: {
+    backgroundColor: {
+      default: 'transparent',
+      ':hover': stylex.env.color.tint,
+    },
+    fontVariantNumeric: 'tabular-nums',
+  },
+  // A line between the groups of the bar.
+  divider: {
+    alignSelf: 'stretch',
+    width: 1,
+    marginBlock: stylex.env.space.half,
+    backgroundColor: `color-mix(in oklch, ${stylex.env.color.border} 40%, transparent)`,
   },
   // The square grid boxes are placed on, drawn as the background of the panel itself, so that it runs across the whole panel at every pan and zoom and has no edge, as the canvas has none. A dot marks where two lines of the grid cross, the corners a box is placed at and the points its wires end at: a dot is quiet beside a line across the panel, while its color keeps the contrast of a graphic, so that the grid shows in either scheme. Each dot is the middle of a tile as large as the spacing of the dots on the screen, the tiles laid from half a tile before the origin of the canvas, so that the dots fall on the origin and on every line the spacing takes. A dot keeps its size on the screen at every zoom.
   grid: (spacing: number, x: number, y: number) => ({
@@ -228,15 +568,16 @@ const styles = stylex.create({
     stroke: stylex.env.color.accent,
     strokeDasharray: '6 4',
   },
-  // A box is placed by a transform from the corner of the canvas. It is a raised surface, its border an inset shadow, which takes no room, so that the rows of its ports lie exactly where the wires are drawn to, under a soft shadow that lifts it off the canvas. Its corners are square, as everything on the canvas is, so that its edges run along the lines of the grid. Under the keyboard's focus a ring of the accent stands off it.
+  // A box is placed by a transform from the corner of the canvas. It is a raised surface, its border an inset shadow, which takes no room, so that the rows of its ports lie exactly where the wires are drawn to, under two soft shadows that lift it off the canvas. Its corners are rounded by a spacing unit, less than half a row, so that its edges still run along the lines of the grid and its ports, in the middle of their rows, stay clear of the corners. Under the keyboard's focus a ring of the accent stands off it.
   box: (x: number, y: number, width: number) => ({
     position: 'absolute',
     insetBlockStart: 0,
     insetInlineStart: 0,
     transform: `translate(${x}px, ${y}px)`,
     width,
+    borderRadius: stylex.env.space.one,
     backgroundColor: stylex.env.color.raised,
-    boxShadow: `inset 0 0 0 1px ${stylex.env.color.border}, 0 2px 6px color-mix(in oklch, black 25%, transparent)`,
+    boxShadow: `inset 0 0 0 1px ${stylex.env.color.border}, 0 1px 2px color-mix(in oklch, black 14%, transparent), 0 6px 16px color-mix(in oklch, black 14%, transparent)`,
     outlineColor: stylex.env.color.accent,
     outlineOffset: 3,
     outlineStyle: { default: 'none', ':focus-visible': 'solid' },
@@ -244,20 +585,27 @@ const styles = stylex.create({
   }),
   // The selected box: edged twice as thick in the accent, with a glow of the accent around it, so that it stands out by more than its color.
   selected: {
-    boxShadow: `inset 0 0 0 2px ${stylex.env.color.accent}, 0 0 0 3px color-mix(in oklch, ${stylex.env.color.accent} 35%, transparent), 0 2px 6px color-mix(in oklch, black 25%, transparent)`,
+    boxShadow: `inset 0 0 0 2px ${stylex.env.color.accent}, 0 0 0 4px color-mix(in oklch, ${stylex.env.color.accent} 30%, transparent), 0 6px 16px color-mix(in oklch, black 14%, transparent)`,
   },
   // A box Lean refuses: edged twice as thick in the danger, so that it stands out by more than its color.
   refusedBox: {
-    boxShadow: `inset 0 0 0 2px ${stylex.env.color.danger}, 0 2px 6px color-mix(in oklch, black 25%, transparent)`,
+    boxShadow: `inset 0 0 0 2px ${stylex.env.color.danger}, 0 1px 2px color-mix(in oklch, black 14%, transparent), 0 6px 16px color-mix(in oklch, black 14%, transparent)`,
   },
   // A selected box Lean refuses: edged in the danger, with the glow of the accent around it that marks what is selected.
   selectedRefusedBox: {
-    boxShadow: `inset 0 0 0 2px ${stylex.env.color.danger}, 0 0 0 3px color-mix(in oklch, ${stylex.env.color.accent} 35%, transparent), 0 2px 6px color-mix(in oklch, black 25%, transparent)`,
+    boxShadow: `inset 0 0 0 2px ${stylex.env.color.danger}, 0 0 0 4px color-mix(in oklch, ${stylex.env.color.accent} 30%, transparent), 0 6px 16px color-mix(in oklch, black 14%, transparent)`,
   },
-  // The header is what a box is dragged by. A touch on it drags the box rather than scrolls the canvas, and dragging selects no text. A faint line, within its height, parts it from the ports.
+  // The header of a box lies on the tint of its category, so that the box reads as of the category it was taken from in the palette. The tint is painted by the box itself, as high as the header, under the inset shadow that is its border, which a background of the header would cover.
+  headerTint: (height: number) => ({
+    backgroundImage: `linear-gradient(${category.tint}, ${category.tint})`,
+    backgroundRepeat: 'no-repeat',
+    backgroundSize: `100% ${height}px`,
+  }),
+  // The header is what a box is dragged by: the glyph of its category in its ink, and its title. A touch on it drags the box rather than scrolls the canvas, and dragging selects no text. A faint line, within its height, parts it from the ports.
   header: (height: number) => ({
     display: 'flex',
     alignItems: 'center',
+    gap: stylex.env.space.one,
     boxSizing: 'border-box',
     height,
     borderBlockEndColor: `color-mix(in oklch, ${stylex.env.color.border} 50%, transparent)`,
@@ -392,7 +740,7 @@ const styles = stylex.create({
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: stylex.env.color.border,
-    borderRadius: stylex.env.space.half,
+    borderRadius: stylex.env.space.one,
     backgroundColor: stylex.env.color.ground,
     color: stylex.env.color.text,
     fontFamily: 'inherit',
@@ -407,15 +755,16 @@ const styles = stylex.create({
   action: {
     marginBlockStart: stylex.env.space.oneAndHalf,
   },
-  // The lists of every box and every wire, an item to a line.
+  // The lists of every box and every wire, an item to a line, close together.
   entities: {
     display: 'grid',
+    gap: 2,
     marginBlockStart: stylex.env.space.one,
     marginBlockEnd: 0,
     padding: 0,
     listStyleType: 'none',
   },
-  // An item of a list is a button the width of the panel, its name read from the start, a line of it the height WCAG 2.2 Target Size (Minimum) asks of a target at the least.
+  // An item of a list is a button the width of the panel with rounded corners, flat on the panel and washed under the pointer, its name read from the start, a line of it the height WCAG 2.2 Target Size (Minimum) asks of a target at the least.
   entity: {
     boxSizing: 'border-box',
     width: '100%',
@@ -423,7 +772,8 @@ const styles = stylex.create({
     paddingBlock: stylex.env.space.half,
     paddingInline: stylex.env.space.one,
     borderWidth: 0,
-    backgroundColor: { default: 'transparent', ':hover': stylex.env.color.raised },
+    borderRadius: stylex.env.space.one,
+    backgroundColor: { default: 'transparent', ':hover': stylex.env.color.wash },
     boxShadow: 'none',
     color: stylex.env.color.text,
     fontFamily: 'inherit',
@@ -436,12 +786,11 @@ const styles = stylex.create({
     outlineStyle: { default: 'none', ':focus-visible': 'solid' },
     outlineWidth: 2,
   },
-  // The item of what is selected: raised, in the accent, bold, and marked by a bar of the accent at its start, as the canvas edges what is selected in the accent.
+  // The item of what is selected: on the tint, bold, and marked by a bar of the accent at its start, as the canvas edges what is selected in the accent.
   currentEntity: {
-    backgroundColor: stylex.env.color.raised,
+    backgroundColor: { default: stylex.env.color.tint, ':hover': stylex.env.color.tint },
     boxShadow: `inset 3px 0 0 ${stylex.env.color.accent}`,
-    color: stylex.env.color.accent,
-    fontWeight: 700,
+    fontWeight: 600,
   },
   file: {
     marginBlockStart: stylex.env.space.three,
@@ -458,9 +807,9 @@ const styles = stylex.create({
   json: {
     maxBlockSize: '24rem',
     marginBlock: stylex.env.space.one,
-    padding: stylex.env.space.one,
+    padding: stylex.env.space.oneAndHalf,
     overflow: 'auto',
-    borderRadius: stylex.env.space.half,
+    borderRadius: stylex.env.space.one,
     backgroundColor: stylex.env.color.ground,
     fontFamily: 'ui-monospace, monospace',
     fontSize: stylex.env.fontSize.small,
@@ -471,13 +820,13 @@ const styles = stylex.create({
   source: {
     marginBlockStart: stylex.env.space.two,
   },
-  // A text of Lean or Effect as it is written, every line whole and its corners square, as the canvas has them: a line longer than the panel scrolls rather than break within a name, and a text longer than the block scrolls within it.
+  // A text of Lean or Effect as it is written, every line whole, on the ground with rounded corners, as the design file is: a line longer than the panel scrolls rather than break within a name, and a text longer than the block scrolls within it.
   code: {
     maxBlockSize: '16rem',
     marginBlock: stylex.env.space.one,
-    padding: stylex.env.space.one,
+    padding: stylex.env.space.oneAndHalf,
     overflow: 'auto',
-    borderRadius: 0,
+    borderRadius: stylex.env.space.one,
     backgroundColor: stylex.env.color.ground,
     fontFamily: 'ui-monospace, monospace',
     fontSize: stylex.env.fontSize.small,
@@ -486,35 +835,196 @@ const styles = stylex.create({
   },
 });
 
-/** The type a primitive dragged from the palette is carried by, its name the data: a type of the editor's own, so that the canvas takes no other drag, such as text or a file. */
-const primitiveType = 'application/x-falkara-primitive';
+/** The colors of every group of the palette, set on its card, on a tile and on a box of its category for what lies in them to read: the neutral colors of the editor for the pinned group, whose tiles each take the colors of their own category, and the three colors of its hue for every category. */
+const groupColors = stylex.create({
+  pinned: {
+    [category.surface]: stylex.env.color.wash,
+    [category.tint]: stylex.env.color.tint,
+    [category.ink]: stylex.env.color.accent,
+  },
+  machines: {
+    [category.surface]: stylex.env.color.machinesSurface,
+    [category.tint]: stylex.env.color.machinesTint,
+    [category.ink]: stylex.env.color.machinesInk,
+  },
+  transformations: {
+    [category.surface]: stylex.env.color.transformationsSurface,
+    [category.tint]: stylex.env.color.transformationsTint,
+    [category.ink]: stylex.env.color.transformationsInk,
+  },
+  compositions: {
+    [category.surface]: stylex.env.color.compositionsSurface,
+    [category.tint]: stylex.env.color.compositionsTint,
+    [category.ink]: stylex.env.color.compositionsInk,
+  },
+  runs: {
+    [category.surface]: stylex.env.color.runsSurface,
+    [category.tint]: stylex.env.color.runsTint,
+    [category.ink]: stylex.env.color.runsInk,
+  },
+});
 
-/** The palette: every primitive as a button that places a box of it, with what the primitive makes. The whole item is dragged onto the canvas, to place the box where it is dropped; the button is the way that needs no pointer. Under the primitives, the switch of the color scheme. */
-const palette = EditorDef.fragment((h) =>
-  styled(h.aside.attr('aria-label', 'Palette'), styles.panel).children(
-    styled(h.h2, styles.heading).children('Palette'),
-    styled(h.ul, styles.list).children(
-      Palette.primitives.map((primitive) =>
-        styled(
-          h.li
-            .key(primitive.name)
-            .draggable({ [primitiveType]: primitive.name }, { effectAllowed: 'copy' }),
-          styles.primitive,
-        ).children(
-          styled(
-            Button(h, {
-              onPress: EditorMessage.ClickedPrimitive({ primitive: primitive.name }),
-            }),
-            styles.button,
-          ).children(primitive.title),
-          styled(h.p, styles.description).children(primitive.description),
-        ),
-      ),
-    ),
-    // The switch of the color scheme, a component of its own, at the end of the panel.
-    Scheme(h, { key: 'scheme', props: {} }),
+/** The glyphs of the editor, by name. */
+type Glyph = Group | 'search' | 'chevron' | 'check' | 'run';
+
+/** A glyph of the editor, drawn on a square of sixteen, for the eye alone, as the words beside it say the same: for a group, a pin for the pinned primitives, a square that holds its state for the machines, the arrow that maps a value to another for the transformations, two squares joined for the compositions, and values that flow on for the runs; the lens of the search and the chevron of a group; and the tick of the check and the triangle of the run. */
+const icon = EditorDef.fragment((h, glyph: Glyph, style?: Style) =>
+  styled(
+    h.svg.attrs({ viewBox: '0 0 16 16', width: '16', height: '16', 'aria-hidden': 'true' }),
+    styles.icon,
+    style,
+  ).children(
+    (
+      {
+        pinned: ['M6 2h4', 'M7 2v4l-2 3h6l-2-3V2', 'M8 9v5'],
+        machines: ['M2.5 2.5h11v11h-11z', 'M8 7v2', 'M7 8h2'],
+        transformations: ['M2.5 5v6', 'M2.5 8h10', 'M10 5.5l2.5 2.5-2.5 2.5'],
+        compositions: ['M1.5 5h5v6h-5z', 'M9.5 5h5v6h-5z', 'M6.5 8h3'],
+        runs: ['M2 8h.01', 'M5.5 8h.01', 'M9 8h4.5', 'M11.5 6l2 2-2 2'],
+        search: ['M7 2.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M10.5 10.5l3 3'],
+        chevron: ['M6 4l4 4-4 4'],
+        check: ['M3 8.5l3 3 7-7'],
+        run: ['M5 3.5v9l7.5-4.5z'],
+      } satisfies Record<Glyph, ReadonlyArray<string>>
+    )[glyph].map((path, index) => h.path.key(`${index}`).attr('d', path)),
   ),
 );
+
+/**
+ * The palette, named by its label alone, as its search and its groups show what it is: a search, and the groups of the primitives, each opened and closed by its summary, first the primitives the person pinned and then every category, in the order a design flows. A primitive is a tile that shows the glyph of its category and its title; its description shows under it while the pointer is over it or the keyboard's focus is in it, and a pin beside it pins it to the first group. A click on a tile, or Enter, places a box of the primitive; a drag from it carries the box onto the canvas, where it follows the pointer as a box moved does and is placed where the pointer is released. A search shows only the primitives whose title, description or category holds it, every group open.
+ */
+const palette = EditorDef.fragment((h, model: EditorModel) => {
+  // The search as it is compared, without the spaces around it and in lower case, as is every text it is compared with.
+  const query = model.search.trim();
+  const groups = groupsOf(model);
+  return styled(h.aside.attr('aria-label', 'Palette'), styles.panel).children(
+    Field(h, {
+      key: 'search',
+      view: (field) =>
+        styled(field.root(h.div), styles.search).children(
+          styled(field.label(h.label), styles.unseen).children('Search'),
+          icon(h, 'search', styles.searchGlyph),
+          styled(
+            Input(h, {
+              element: field.control(
+                h.input
+                  .ref(searchField)
+                  .attrs({ type: 'search', placeholder: 'Search boxes', 'aria-keyshortcuts': '/' })
+                  .on('keydown', ({ key }) =>
+                    key === 'Enter' ? EditorMessage.SubmittedSearch() : undefined,
+                  ),
+              ),
+              props: { value: model.search },
+              onUpdate: ({ value }) => EditorMessage.UpdatedSearch({ search: value }),
+            }),
+            styles.control,
+            styles.searchField,
+          ),
+        ),
+    }),
+    query !== '' && groups.every(({ primitives }) => primitives.length === 0)
+      ? [styled(h.p.key('no-match'), styles.description).children('No box matches the search.')]
+      : [],
+    // A group a search leaves empty is left out, but the pinned group while there is no search, which says how to fill it. A group is open while a search shows it, else unless the person closed it; a toggle the search made is heard as nothing.
+    groups
+      .filter(
+        ({ group, primitives }) => primitives.length > 0 || (group === 'pinned' && query === ''),
+      )
+      .map(({ group, title, primitives }) => {
+        const isOpen = query !== '' || !model.collapsed.includes(group);
+        return styled(h.details.key(group).open(isOpen), groupColors[group], styles.group)
+          .on('toggle', ({ open }) =>
+            query === '' && open === model.collapsed.includes(group)
+              ? EditorMessage.ToggledGroup({ group, open })
+              : undefined,
+          )
+          .children(
+            styled(h.summary, styles.summary).children(
+              styled(h.span, styles.groupTitle).children(title),
+              icon(h, 'chevron', [styles.chevron, isOpen && styles.chevronOpen]),
+            ),
+            primitives.length === 0
+              ? styled(h.p, styles.description).children(
+                  'Pin a box to keep it here, above the others.',
+                )
+              : styled(h.ul, styles.tiles).children(
+                  primitives.map((primitive) => {
+                    const isPinned = model.pinned.includes(primitive.name);
+                    // The id of the description, which the tile is described by, of the group too, as a pinned primitive shows in two groups.
+                    const description = `palette-${group}-${primitive.name}`;
+                    // A press on the tile may become a drag that places a box, and holds the pointer from then on. The click that ends a press, or that Enter makes, comes with the kind of pointer that made it, none for the keyboard.
+                    const tile = h.button
+                      .attrs({ type: 'button', 'aria-describedby': description })
+                      .on(
+                        'pointerdown',
+                        ({ button, x, y }) =>
+                          button === 0
+                            ? EditorMessage.PressedPrimitive({ primitive: primitive.name, x, y })
+                            : undefined,
+                        { capturePointer: true },
+                      )
+                      .on('click', ({ pointerType }) =>
+                        EditorMessage.ClickedPrimitive({
+                          primitive: primitive.name,
+                          pointer: pointerType !== '',
+                        }),
+                      );
+                    // Whether a box of this primitive is being dragged from the palette.
+                    const isLifted = model.placing?.primitive === primitive.name;
+                    return styled(
+                      h.li.key(primitive.name),
+                      groupColors[Palette.categoryOf(primitive)],
+                      styles.item,
+                      stylex.defaultMarker(),
+                    ).children(
+                      // The moves and the end of the press are heard only while it lasts.
+                      styled(
+                        isLifted
+                          ? tile
+                              .on('pointermove', ({ x, y }) =>
+                                EditorMessage.MovedPrimitive({ x, y }),
+                              )
+                              .on('pointerup', ({ x, y }) =>
+                                EditorMessage.ReleasedPrimitive({ x, y }),
+                              )
+                              .on('pointercancel', EditorMessage.CancelledPrimitive())
+                          : tile,
+                        styles.tile,
+                        isLifted && model.dragged && styles.lifted,
+                      ).children(
+                        styled(h.span, styles.badge).children(
+                          icon(h, Palette.categoryOf(primitive)),
+                        ),
+                        primitive.title,
+                      ),
+                      styled(
+                        h.button
+                          .attrs({
+                            type: 'button',
+                            'aria-label': `Pin ${primitive.title}`,
+                            'aria-pressed': isPinned ? 'true' : 'false',
+                          })
+                          .on('click', EditorMessage.ClickedPin({ primitive: primitive.name })),
+                        styles.pin,
+                        isPinned && styles.pinned,
+                      ).children(icon(h, 'pinned')),
+                      styled(
+                        h.span.attrs({ id: description, role: 'tooltip' }),
+                        styles.tooltip,
+                      ).children(primitive.description),
+                    );
+                  }),
+                ),
+          );
+      }),
+    // The reading of the session the browser keeps, a component of its own, which tells the editor what it read and says where the browser keeps nothing.
+    Session(h, {
+      key: 'session',
+      props: {},
+      onEmit: { RestoredSession: ({ kept }) => EditorMessage.RestoredSession(kept) },
+    }),
+  );
+});
 
 /** A box of the design with the primitive it is of; a box whose primitive the palette does not offer, as in a design file written for a later theory, is shown by the name of the primitive, with no ports. */
 const placedOf = (box: Design.Box) => ({
@@ -559,18 +1069,22 @@ const wireNameOf = (placed: ReadonlyArray<ReturnType<typeof placedOf>>, wire: De
 const refusalOf = (placed: ReadonlyArray<ReturnType<typeof placedOf>>, mismatch: Typing.Mismatch) =>
   `Refused the wire from ${mismatch.wire.from.port} of ${nameOf(placed, mismatch.wire.from.box)} into ${mismatch.wire.to.port} of ${nameOf(placed, mismatch.wire.to.box)}: the output gives ${Typing.format(mismatch.from)}, and the input takes ${Typing.format(mismatch.to)}.`;
 
-/** Says how the last check of the design stands, as the status of the canvas announces it: running, accepted, refused with the count of the refusals, failed with the reason, or changed since; nothing while the design was never checked. */
+/** Says how the last check of the design stands, as the status of the canvas announces it: checking or running, accepted, and run where it was, refused with the count of the refusals, failed with the reason, or changed since; nothing while the design was never checked. */
 const checkStatusOf = (model: EditorModel): Option.Option<string> =>
   model.check === null
     ? Option.none()
     : model.check._tag === 'Checking'
-      ? Option.some('Checking the design with Lean.')
+      ? Option.some(model.check.run ? 'Running the design.' : 'Checking the design with Lean.')
       : isStale(model)
         ? Option.some('Changed since the last check.')
         : model.check._tag === 'Failed'
           ? Option.some(`The check failed: ${model.check.reason}`)
           : model.check.diagnostics.accepted
-            ? Option.some('Lean accepts the design.')
+            ? Option.some(
+                model.check.outputs === null
+                  ? 'Lean accepts the design.'
+                  : 'Lean accepts the design, and its program ran.',
+              )
             : Option.some(
                 `Lean refuses the design: ${model.check.diagnostics.refusals.length} ${model.check.diagnostics.refusals.length === 1 ? 'refusal' : 'refusals'}.`,
               );
@@ -590,9 +1104,24 @@ const checkedTermOf = (model: EditorModel, id: string): Result.Result<Diagnostic
               () => 'Lean gave this box no term.',
             );
 
+/** The first elements the stream of a box gave as the last run of the design took them, if the design was run and has not changed since in a way Lean reads, and the box is a stream. */
+const outputsOf = (model: EditorModel, id: string): Option.Option<ReadonlyArray<string>> =>
+  model.check?._tag === 'Checked' && !isStale(model) && model.check.outputs !== null
+    ? Record.get(model.check.outputs, id)
+    : Option.none();
+
 /** The canvas: the wires, drawn under the boxes, and every box with its header and its ports. */
 const stage = EditorDef.fragment((h, model: EditorModel) => {
   const placed = model.design.boxes.map(placedOf);
+  // The place of every box, which every wire goes around: as wide as a box and as high as its header and the rows of the side with more ports, as the boxes are drawn.
+  const obstacles = placed.map(({ box, primitive }) => ({
+    x: box.position.x,
+    y: box.position.y,
+    width: Geometry.boxWidth,
+    height:
+      Geometry.headerHeight +
+      Geometry.portHeight * Math.max(primitive.inputs.length, primitive.outputs.length),
+  }));
   const source = sourceOf(model);
   const aimed = aimedOf(model);
   // The types of the design as its wires solve them; a design whose types do not unify, as one read from a file may be, solves none, and its ports show their own types.
@@ -662,18 +1191,13 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
       ({ key }) => (Schema.is(Arrow)(key) ? EditorMessage.PressedCanvasArrow({ key }) : undefined),
       { preventDefault: true },
     )
-    .dropTarget({ accepts: [primitiveType], dropEffect: 'copy' })
-    .on('drop', ({ data, x, y }) =>
-      Option.match(Option.fromNullishOr(data[primitiveType]), {
-        onNone: () => undefined,
-        onSome: (primitive) => EditorMessage.DroppedPrimitive({ primitive, x, y }),
-      }),
-    )
     .children(
-      // The status says what wire is being drawn, else why the last wire was refused, in the danger, else how many boxes and wires the design has and how its last check stands, in the danger where Lean refuses the design or the check failed.
+      // The status says what wire is being drawn, else why the last wire was refused, in the danger, else how the last check of the design stands, in the danger where Lean refuses the design or the check failed. With nothing to say, it is read aloud as nothing and not seen, so that no bar lies over the canvas for nothing.
       styled(
         h.p.attr('role', 'status'),
-        styles.status,
+        source === null && model.refused === null && Option.isNone(checkStatusOf(model))
+          ? styles.unseen
+          : styles.status,
         source === null &&
           (model.refused !== null ||
             (model.check !== null &&
@@ -686,10 +1210,7 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
           ? `Drawing a wire from ${source.port} of ${nameOf(placed, source.box)}. Choose an input port of another box, or press Escape.`
           : model.refused !== null
             ? refusalOf(placed, model.refused)
-            : [
-                `Boxes: ${model.design.boxes.length}. Wires: ${model.design.wires.length}.`,
-                ...Option.toArray(checkStatusOf(model)),
-              ].join(' '),
+            : Option.getOrElse(checkStatusOf(model), () => ''),
       ),
       // The check of the design and the zoom of the view. A press on the bar pans nothing, so that a click reaches its buttons rather than the canvas, which would hold the pointer.
       styled(h.div, styles.toolbar)
@@ -703,7 +1224,18 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
             }),
             styles.button,
             styles.square,
-          ).children('Check'),
+          ).children(icon(h, 'check'), 'Check'),
+          // The run checks the design too, and runs its program where Lean accepts it; it waits for the check running, as the check does. It is what the canvas is for, so it is the primary button.
+          styled(
+            Button(h, {
+              props: { disabled: model.check?._tag === 'Checking', focusableWhenDisabled: true },
+              onPress: EditorMessage.ClickedRun(),
+            }),
+            styles.button,
+            styles.square,
+            styles.primary,
+          ).children(icon(h, 'run'), 'Run'),
+          styled(h.span.attr('aria-hidden', 'true'), styles.divider),
           // The zoom of the view, which the keys +, - and 0 change too.
           styled(h.div.attrs({ role: 'group', 'aria-label': 'Zoom' }), styles.zoom).children(
             styled(
@@ -716,6 +1248,7 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
               }).attr('aria-label', 'Zoom out'),
               styles.button,
               styles.square,
+              styles.flat,
             ).children('−'),
             styled(
               Button(h, { onPress: EditorMessage.ClickedZoom({ direction: 'reset' }) }).attr(
@@ -724,6 +1257,7 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
               ),
               styles.button,
               styles.square,
+              styles.flat,
             ).children(`${Math.round(model.view.zoom * 100)}%`),
             styled(
               Button(h, {
@@ -735,8 +1269,12 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
               }).attr('aria-label', 'Zoom in'),
               styles.button,
               styles.square,
+              styles.flat,
             ).children('+'),
           ),
+          styled(h.span.attr('aria-hidden', 'true'), styles.divider),
+          // The switch of the color scheme, a component of its own, at the end of the bar, out of the way of the palette.
+          Scheme(h, { key: 'scheme', props: {} }),
         ),
       styled(h.div, styles.canvas(model.view.x, model.view.y, model.view.zoom)).children(
         // The wires are drawn for the eye and the pointer alone: the ports and the inspector say the same in words, and the inspector selects a wire by the keyboard. The drawing is a pixel at the origin, in CSS pixels of the canvas, its paths overflowing it.
@@ -753,19 +1291,22 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
             const to = placed.find(({ box }) => box.id === wire.to.box);
             if (from === undefined || to === undefined) return [];
             const path = Geometry.wirePath(
-              Geometry.outputAnchor(
-                from.box.position,
-                Math.max(
-                  from.primitive.outputs.findIndex((port) => port.name === wire.from.port),
-                  0,
+              Geometry.wireRoute(
+                Geometry.outputAnchor(
+                  from.box.position,
+                  Math.max(
+                    from.primitive.outputs.findIndex((port) => port.name === wire.from.port),
+                    0,
+                  ),
                 ),
-              ),
-              Geometry.inputAnchor(
-                to.box.position,
-                Math.max(
-                  to.primitive.inputs.findIndex((port) => port.name === wire.to.port),
-                  0,
+                Geometry.inputAnchor(
+                  to.box.position,
+                  Math.max(
+                    to.primitive.inputs.findIndex((port) => port.name === wire.to.port),
+                    0,
+                  ),
                 ),
+                obstacles,
               ),
             );
             // The wire as it is seen, in the accent while it is selected and in the danger while Lean refuses the input it enters; and over it the same path, unseen and as wide as a step of the grid, which is what the pointer clicks to select the wire. SVG's own attribute lets the pointer at that path alone, as the drawing of the wires lets it at nothing. A press on it pans nothing, so that its click reaches it rather than the canvas, which would hold the pointer.
@@ -799,20 +1340,25 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
                   styled(h.path.key('drawing'), styles.wire, styles.drawing).attr(
                     'd',
                     Geometry.wirePath(
-                      Geometry.outputAnchor(
-                        box.position,
-                        Math.max(
-                          primitive.outputs.findIndex((port) => port.name === source.port),
-                          0,
+                      Geometry.wireRoute(
+                        Geometry.outputAnchor(
+                          box.position,
+                          Math.max(
+                            primitive.outputs.findIndex((port) => port.name === source.port),
+                            0,
+                          ),
                         ),
+                        end,
+                        obstacles,
                       ),
-                      end,
                     ),
                   ),
                 ],
           ),
         ),
         placed.map(({ box, primitive }) => {
+          // The category of the box, where the palette offers its primitive; a box of a primitive it does not offer keeps the neutral colors and shows no glyph.
+          const known = Option.map(Palette.find(box.primitive), Palette.categoryOf);
           const header = styled(h.div, styles.header(Geometry.headerHeight))
             .on(
               'pointerdown',
@@ -820,7 +1366,10 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
                 button === 0 ? EditorMessage.PressedHeader({ id: box.id, x, y }) : undefined,
               { capturePointer: true },
             )
-            .children(primitive.title);
+            .children(
+              Option.toArray(Option.map(known, (found) => icon(h, found, styles.inked))),
+              primitive.title,
+            );
           // What Lean says of the box, where it refuses something of it.
           const messages = refusals
             .filter((refusal) => refusal.box === box.id)
@@ -836,12 +1385,15 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
               'aria-current': isSelected ? 'true' : undefined,
               'aria-description': messages.length === 0 ? undefined : messages.join(' '),
             }),
+            Option.match(known, { onNone: () => null, onSome: (found) => groupColors[found] }),
             styles.box(box.position.x, box.position.y, Geometry.boxWidth),
+            styles.headerTint(Geometry.headerHeight),
             messages.length === 0
               ? isSelected && styles.selected
               : isSelected
                 ? styles.selectedRefusedBox
                 : styles.refusedBox,
+            model.dragging?.box === box.id && styles.carried,
           )
             .on('pointerdown', () => undefined)
             .on('click', EditorMessage.ClickedBox({ id: box.id }))
@@ -958,6 +1510,53 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
               ),
             );
         }),
+        // The box a drag from the palette would place, over the others, where it would lie: as wide and as high as a box of its primitive, its header titled, for the eye alone, as the palette names what is dragged.
+        Option.match(
+          Option.all([
+            placementOf(model),
+            Option.flatMap(Option.fromNullishOr(model.placing), ({ primitive }) =>
+              Palette.find(primitive),
+            ),
+          ]),
+          {
+            onNone: () => [],
+            onSome: ([place, primitive]) => [
+              styled(
+                h.div.key('placing').attr('aria-hidden', 'true'),
+                groupColors[Palette.categoryOf(primitive)],
+                styles.box(place.x, place.y, Geometry.boxWidth),
+                styles.headerTint(Geometry.headerHeight),
+                styles.ghost(
+                  Geometry.headerHeight +
+                    Geometry.portHeight *
+                      Math.max(primitive.inputs.length, primitive.outputs.length),
+                ),
+              ).children(
+                styled(h.div, styles.header(Geometry.headerHeight)).children(
+                  icon(h, Palette.categoryOf(primitive), styles.inked),
+                  primitive.title,
+                ),
+                // Its ports, each a row with its handle and its name, as the box shows them once it is placed, so that nothing of it changes as it is released.
+                styled(h.div, styles.ports).children(
+                  (['inputs', 'outputs'] as const).map((side) =>
+                    styled(h.div.key(side), styles.side).children(
+                      primitive[side].map((port) =>
+                        styled(
+                          h.div.key(port.name),
+                          styles.port(Geometry.portHeight),
+                          side === 'inputs' ? styles.input : styles.output,
+                        ).children(
+                          styled(h.span, styles.handle(Geometry.handleSize)),
+                          styled(h.span, styles.name).children(port.name),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          },
+        ),
       ),
     );
 });
@@ -970,7 +1569,7 @@ const codeBlock = EditorDef.fragment((h, key: string, label: string, text: strin
   ).children(text),
 );
 
-/** The texts of the primitive of a box in Lean and in Effect: the definition and the signature the primitive is declared by, always, and the term the kernel of Lean checked for the box and the expression the translator writes for it, after a check of the design as it stands, else why there are none. The editor writes no term itself, as the translator is the one that gives them. */
+/** The texts of the primitive of a box in Lean and in Effect: the definition and the signature the primitive is declared by, always, the term the kernel of Lean checked for the box and the expression the translator writes for it, after a check of the design as it stands, else why there are none, and the first elements the expression gave, after a run of a box that is a stream. The editor writes no term and computes no element itself, as the translator and its program are the ones that give them. */
 const sourcePanel = EditorDef.fragment(
   (
     h,
@@ -978,9 +1577,10 @@ const sourcePanel = EditorDef.fragment(
     primitive: Palette.Primitive,
     checked: Result.Result<Diagnostics.Term, string>,
     type: Option.Option<string>,
+    outputs: Option.Option<ReadonlyArray<string>>,
   ) =>
     styled(h.details.key('lean'), styles.source).children(
-      h.summary('Lean'),
+      styled(h.summary, styles.fold).children('Lean'),
       styled(h.h4, styles.subheading).children('Lean'),
       codeBlock(h, 'definition', `Definition of ${primitive.title} in Lean`, primitive.source.lean),
       Result.match(checked, {
@@ -1006,6 +1606,15 @@ const sourcePanel = EditorDef.fragment(
         onSuccess: (term) =>
           codeBlock(h, 'expression', `Expression of ${name} in Effect`, term.effect),
       }),
+      Option.match(outputs, {
+        onNone: () => [],
+        onSome: (outputs) => [
+          styled(h.p.key('outputs-note'), styles.description).children(
+            `The first ${outputs.length} elements the program gave:`,
+          ),
+          codeBlock(h, 'outputs', `Outputs of ${name} in Effect`, outputs.join(', ')),
+        ],
+      }),
     ),
 );
 
@@ -1019,11 +1628,12 @@ const inspectedBox = EditorDef.fragment(
     refusals: ReadonlyArray<Diagnostics.Refusal>,
     checked: Result.Result<Diagnostics.Term, string>,
     type: Option.Option<string>,
+    outputs: Option.Option<ReadonlyArray<string>>,
   ) =>
     h.div.key(box.id).children(
-      styled(h.h3, styles.subheading).children(name),
+      styled(h.h3, styles.title).children(name),
       styled(h.p, styles.description).children(primitive.description),
-      styled(h.p, styles.description).children(
+      styled(h.p, styles.meta).children(
         `${primitive.name} at ${box.position.x}, ${box.position.y}`,
       ),
       // What Lean refuses of the box that names no port and no parameter of its primitive, such as a type it leaves open or a port the primitive lacks.
@@ -1038,9 +1648,12 @@ const inspectedBox = EditorDef.fragment(
             refusal.message,
           ),
         ),
+      // Every port by its name, and under it its type as the wires solve it, in the type of code; the colon between them is read aloud and not seen.
       primitive.inputs.flatMap((port) => [
-        styled(h.p.key(`input:${port.name}`), styles.description).children(
-          `Input ${port.name}: ${typeTextOf(substitution, box, primitive, port)}`,
+        styled(h.p.key(`input:${port.name}`), styles.portType).children(
+          styled(h.span, styles.portLabel).children(`Input ${port.name}`),
+          styled(h.span, styles.unseen).children(': '),
+          styled(h.code, styles.typeText).children(typeTextOf(substitution, box, primitive, port)),
         ),
         ...refusals
           .filter((refusal) => refusal.port === port.name)
@@ -1053,8 +1666,10 @@ const inspectedBox = EditorDef.fragment(
           ),
       ]),
       primitive.outputs.map((port) =>
-        styled(h.p.key(`output:${port.name}`), styles.description).children(
-          `Output ${port.name}: ${typeTextOf(substitution, box, primitive, port)}`,
+        styled(h.p.key(`output:${port.name}`), styles.portType).children(
+          styled(h.span, styles.portLabel).children(`Output ${port.name}`),
+          styled(h.span, styles.unseen).children(': '),
+          styled(h.code, styles.typeText).children(typeTextOf(substitution, box, primitive, port)),
         ),
       ),
       // A parameter Lean refuses is invalid, its field pointing at what Lean says of it, which the status of the canvas has announced already.
@@ -1090,7 +1705,7 @@ const inspectedBox = EditorDef.fragment(
             ),
         });
       }),
-      sourcePanel(h, name, primitive, checked, type),
+      sourcePanel(h, name, primitive, checked, type, outputs),
       styled(
         Button(h, { onPress: EditorMessage.ClickedDelete() }),
         styles.button,
@@ -1104,7 +1719,7 @@ const inspectedBox = EditorDef.fragment(
 const inspectedWire = EditorDef.fragment(
   (h, name: string, wire: Design.Wire, from: string, to: string, carried: string) =>
     h.div.key(`${wire.to.box}:${wire.to.port}`).children(
-      styled(h.h3, styles.subheading).children(name),
+      styled(h.h3, styles.title).children(name),
       styled(h.p, styles.description).children(
         `A wire from the output ${wire.from.port} of ${from} into the input ${wire.to.port} of ${to}.`,
       ),
@@ -1153,7 +1768,6 @@ const inspector = EditorDef.fragment((h, model: EditorModel) => {
     onSome: (diagnostics) => diagnostics.refusals,
   });
   return styled(h.aside.attr('aria-label', 'Inspector'), styles.panel).children(
-    styled(h.h2, styles.heading).children('Inspector'),
     // Why the last wire was refused, in the danger, above what is selected; the status of the canvas announces it.
     model.refused === null
       ? []
@@ -1188,6 +1802,7 @@ const inspector = EditorDef.fragment((h, model: EditorModel) => {
                   Option.flatMap(diagnostics, (diagnostics) =>
                     Record.get(diagnostics.types, found.box.id),
                   ),
+                  outputsOf(model, found.box.id),
                 ),
             ),
         ),
@@ -1230,7 +1845,7 @@ const inspector = EditorDef.fragment((h, model: EditorModel) => {
           'Choose a primitive in the palette, or drag it onto the canvas, to place a box. Select a box or a wire on the canvas or in the lists below to inspect it. Arrow keys move a selected box, and Delete removes what is selected.',
         ),
     ),
-    styled(h.h3, styles.subheading).children(`Boxes (${placed.length})`),
+    styled(h.h3, styles.subheading).children('Boxes'),
     placed.length === 0
       ? styled(h.p, styles.description).children('No box is placed yet.')
       : styled(h.ul, styles.entities).children(
@@ -1244,7 +1859,7 @@ const inspector = EditorDef.fragment((h, model: EditorModel) => {
             ),
           ),
         ),
-    styled(h.h3, styles.subheading).children(`Wires (${model.design.wires.length})`),
+    styled(h.h3, styles.subheading).children('Wires'),
     model.design.wires.length === 0
       ? styled(h.p, styles.description).children('No wire is drawn yet.')
       : styled(h.ul, styles.entities).children(
@@ -1261,7 +1876,7 @@ const inspector = EditorDef.fragment((h, model: EditorModel) => {
           ),
         ),
     styled(h.details, styles.file).children(
-      h.summary('Design file'),
+      styled(h.summary, styles.fold).children('Design file'),
       Exit.match(Design.toJson(model.design), {
         // The text of the file with a button that opens a design file in place of the design on the canvas and a button that copies the text, and one status of the last of them: how the copy went for as long as the design stays what was copied; else that a file was opened, for as long as the design stays what the file held, or refused, for the reason that follows in the danger. The text is a region of its own that scrolls both ways and takes focus, so that the keyboard scrolls it too.
         onSuccess: (json) => [
@@ -1308,5 +1923,5 @@ const inspector = EditorDef.fragment((h, model: EditorModel) => {
 
 /** The editor as it is drawn: the palette, the canvas and the inspector, in the order they are read and reached by keyboard. */
 export const view = EditorDef.view((h, model) =>
-  styled(h.main, styles.editor).children(palette(h), stage(h, model), inspector(h, model)),
+  styled(h.main, styles.editor).children(palette(h, model), stage(h, model), inspector(h, model)),
 );

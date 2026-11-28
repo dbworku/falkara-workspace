@@ -324,3 +324,19 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** the scheme is the state of the switch, a component of its own inside the editor (entry 38), and a Scene treats a child as a leaf that only `childEmit` speaks for, so no step of a Scene of the editor reaches the switch or its `ReadScheme`. A `Story` of the editor holds no scheme at all.
 - **Workaround:** the tests in both schemes are `ssr` tests, which keep the choice in the local storage of happy-dom, hydrate, and click the buttons of the document themselves, with the DOM that entry 23 needs: the refused wire in `src/Editor.hydration.test.ts`, the refusals of Lean in `src/Editor.check.test.ts`.
 - **Source:** `packages/ui/src/testing/Scene.ts:14-18`.
+
+## The palette in groups, and magnetic dragging
+
+### 42. A drag source shows only the image the browser draws of it
+
+- **Tried:** dragging a primitive from the palette as a box moved on the canvas is dragged: the box itself following the pointer over the canvas, drawn to the grid as it goes.
+- **Happened:** `draggable` takes the data and the allowed effect alone, so the browser draws its own image of the dragged element, the tile, at the pointer, and nothing of the canvas moves until the drop. There is no option for `setDragImage`, and a native drag image could not be drawn to the grid anyway, as the browser places it.
+- **Workaround:** the palette drags by pointer events instead of a native drag: the tile holds the pointer from its press on (`capturePointer`), the editor keeps the press in `placing`, and the canvas draws the box it would place where `placementOf` puts it, by the same `Geometry.attract` as a box moved. The canvas takes no drop any more.
+- **Source:** `packages/ui/src/html/Html.ts:1106-1125`.
+
+### 43. A pointer event says where the pointer is, never what is under it
+
+- **Tried:** telling, as a drag from the palette is released, whether the pointer is over the canvas.
+- **Happened:** a `PointerPayload` carries the button, the position in the viewport, the keys held, and the id and kind of the pointer, and a press that holds the pointer sends every later event to the element that pressed, so the tile hears the release wherever it is and nothing says what lies under it.
+- **Workaround:** the first move that makes the press a drag measures the canvas panel with `HtmlCommand.measure`, and `placementOf` places a box only while the pointer lies inside that rectangle. A press that stays a click measures nothing, so a click on a tile issues no Command that a test must resolve.
+- **Source:** `packages/ui/src/html/Html.ts:287-297`, `packages/ui/src/html/Html.ts:649-666`.

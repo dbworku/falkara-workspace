@@ -1,7 +1,7 @@
 import { Clipboard } from '@effect/platform-browser';
-import { Command, Component, Head, type UiStruct } from '@effect/ui';
+import { Command, Component, Head, Subscription, type UiStruct } from '@effect/ui';
 import { HtmlCommand, HtmlFiles, HtmlSubscription } from '@effect/ui/html';
-import { Array, Effect, Exit, Layer, Option, Result, Schema } from 'effect';
+import { Array, Effect, Exit, Layer, Option, Result, Schema, Stream } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 
 import * as Design from '#src/Design';
@@ -15,10 +15,14 @@ import {
   type ZoomDirection,
   aimedOf,
   boundsOf,
+  groupsOf,
+  placementOf,
 } from '#src/EditorDefinition';
-import { canvas, view } from '#src/EditorView';
+import { canvas, searchField, view } from '#src/EditorView';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
+import { KeptJson, keep } from '#src/Session';
+import { localStorage } from '#src/Storage';
 import * as Typing from '#src/Typing';
 
 /** The Command that zooms the view a way about the centre of the canvas panel: it works out the level to go to from the view as it is, the next level in or out, or the size of the canvas itself, and measures the panel, whose centre nothing else gives. */
@@ -89,13 +93,13 @@ const pannedView = (
   };
 };
 
-/** What placing a box of a primitive at a place of the canvas changes, after a count of boxes placed before it: the design gains the box, numbered after every box placed before it so that no id is given twice, on the grid nearest the place, with every parameter of the primitive empty; and the box is selected, so that the inspector shows it at once. */
+/** What placing a box of a primitive at a place of the canvas changes, after a count of boxes placed before it: the design gains the box, numbered after every box placed before it so that no id is given twice, at the place, with every parameter of the primitive empty; and the box is selected, so that the inspector shows it at once. */
 const withBox = (placed: number, primitive: Palette.Primitive, place: Design.Position) =>
   ({
     design: Design.add({
       id: `box-${placed + 1}`,
       primitive: primitive.name,
-      position: Geometry.snap(place),
+      position: place,
       parameters: Object.fromEntries(primitive.parameters.map(({ name }) => [name, ''])),
     }),
     placed: placed + 1,
@@ -186,40 +190,48 @@ export const OpenDesign = Command.make(
     ),
 );
 
-/** The Command that has the translator check a design: it posts the design file to `/design/check`, which the development server answers with the diagnostics the translator wrote, and says what came back, or why nothing did. It reaches the server through the HTTP client of Effect, so that a test gives it diagnostics of its own. */
+/** The Command that has the translator check a design, and run its program where it is to: it posts the design file to `/design/check`, which the development server answers with the diagnostics the translator wrote, or to `/design/run`, which it answers with the diagnostics and the first elements of every stream of the program, and says what came back, or why nothing did. It reaches the server through the HTTP client of Effect, so that a test gives it diagnostics of its own. */
 export class CheckDesign extends Command.Service<CheckDesign>()('editor/CheckDesign', {
-  args: { design: Design.Design },
+  args: { design: Design.Design, run: Schema.Boolean },
   success: EditorMessage,
 }) {
-  /** The Command over the HTTP client of Effect, whose answer must have a status of success and be diagnostics. */
+  /** The Command over the HTTP client of Effect, whose answer must have a status of success and be an answer of the development server. */
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
-      return ({ design }) =>
+      return ({ design, run }) =>
         Schema.encodeEffect(Design.DesignJson)(design).pipe(
           Effect.flatMap((json) =>
             client.execute(
-              HttpClientRequest.post('/design/check').pipe(
+              HttpClientRequest.post(run ? '/design/run' : '/design/check').pipe(
                 HttpClientRequest.bodyText(json, 'application/json'),
               ),
             ),
           ),
-          Effect.flatMap(HttpClientResponse.schemaBodyJson(Diagnostics.Diagnostics)),
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(Diagnostics.Answer)),
           Effect.match({
-            onSuccess: (diagnostics) => EditorMessage.SucceededCheckDesign({ diagnostics }),
+            onSuccess: ({ diagnostics, outputs }) =>
+              EditorMessage.SucceededCheckDesign({ diagnostics, outputs }),
             onFailure: (error) => EditorMessage.FailedCheckDesign({ reason: error.message }),
           }),
         );
     }),
   );
 
-  /** The Command over diagnostics given in place of the translator, which it answers every design with, for a test. */
-  static readonly layerTest = (diagnostics: Diagnostics.Diagnostics) =>
-    this.toLayer(() => Effect.succeed(EditorMessage.SucceededCheckDesign({ diagnostics })));
+  /** The Command over diagnostics and outputs given in place of the translator and the program, which it answers every design with, the outputs only where the design is run, for a test. */
+  static readonly layerTest = (
+    diagnostics: Diagnostics.Diagnostics,
+    outputs: Diagnostics.Outputs = {},
+  ) =>
+    this.toLayer(({ run }) =>
+      Effect.succeed(
+        EditorMessage.SucceededCheckDesign({ diagnostics, outputs: run ? outputs : null }),
+      ),
+    );
 }
 
 /**
- * The editor without the Layers it provides itself, for a test that provides its own. A primitive chosen in the palette places a box of it on the canvas, and one dragged from the palette places it where it is dropped; a box is selected by a click, by focus or from the inspector, moved on the grid by dragging its header or by the arrow keys, and deleted by Delete or from the inspector; a wire is drawn by dragging from an output port to an input port of another box, or by choosing the one and then the other, as the keyboard does, is refused where the types of the design with it do not unify, and is selected by a click or from the inspector and removed by Delete or from the inspector. A design file is opened from the inspector, in place of the design on the canvas, when it holds a design the editor could have made. The design is checked by Lean from the bar over the canvas, and what Lean refuses is marked on the canvas and said in the inspector until the design changes. The view is panned by dragging the canvas or by the arrow keys on it, and zoomed by its buttons, by keys and by a pinch. Everything it holds beyond the design is what the person is doing at the moment.
+ * The editor without the Layers it provides itself, for a test that provides its own. The palette is searched and its groups opened and closed, and a primitive is pinned to its first group; a primitive chosen in the palette places a box of it on the canvas, and one dragged from the palette places it where it is released, the box following the pointer as one moved does; a box is selected by a click, by focus or from the inspector, moved by dragging its header, drawn to the grid as it follows the pointer, or on the grid by the arrow keys, and deleted by Delete or from the inspector; a wire is drawn by dragging from an output port to an input port of another box, or by choosing the one and then the other, as the keyboard does, is refused where the types of the design with it do not unify, and is selected by a click or from the inspector and removed by Delete or from the inspector. A design file is opened from the inspector, in place of the design on the canvas, when it holds a design the editor could have made. The design is checked by Lean, or checked and run, from the bar over the canvas, and what Lean refuses is marked on the canvas and said in the inspector until the design changes. The view is panned by dragging the canvas or by the arrow keys on it, and zoomed by its buttons, by keys and by a pinch. Everything it holds beyond the design is what the person is doing at the moment.
  */
 export const EditorNoDeps = EditorDef.make({
   init: () => ({
@@ -230,6 +242,10 @@ export const EditorNoDeps = EditorDef.make({
     dragging: null,
     drawing: null,
     dragged: false,
+    placing: null,
+    search: '',
+    collapsed: [],
+    pinned: [],
     view: { x: 0, y: 0, zoom: 1 },
     panning: null,
     copied: null,
@@ -238,35 +254,143 @@ export const EditorNoDeps = EditorDef.make({
     check: null,
   }),
   update: {
-    // A box of the primitive, set a little down and to the right of the last from the top left corner of the view, the point of the canvas that lies there, so that it is in view however the canvas is panned and zoomed. A name the palette does not offer places nothing.
-    ClickedPrimitive: ($, { primitive }) =>
-      Option.match(Palette.find(primitive), {
-        onNone: () => $.model,
-        onSome: (found) =>
-          $.evolve(
-            withBox($.model.placed, found, {
-              x:
-                -$.model.view.x / $.model.view.zoom +
-                Geometry.firstBoxOffset +
-                Geometry.nextBoxOffset * ($.model.placed % Geometry.nextBoxCount),
-              y:
-                -$.model.view.y / $.model.view.zoom +
-                Geometry.firstBoxOffset +
-                Geometry.nextBoxOffset * ($.model.placed % Geometry.nextBoxCount),
-            }),
-          ),
+    // A box of the primitive, set a little down and to the right of the last from the top left corner of the view, the point of the canvas that lies there, on the grid nearest it, so that it is in view however the canvas is panned and zoomed. A name the palette does not offer places nothing. The click a pointer sends as it ends a drag places nothing of its own: the drag placed its box, or gave it up.
+    ClickedPrimitive: ($, { primitive, pointer }) =>
+      pointer && $.model.dragged
+        ? $.evolve({ dragged: false })
+        : Option.match(Palette.find(primitive), {
+            onNone: () => $.model,
+            onSome: (found) =>
+              $.evolve(
+                withBox(
+                  $.model.placed,
+                  found,
+                  Geometry.snap({
+                    x:
+                      -$.model.view.x / $.model.view.zoom +
+                      Geometry.firstBoxOffset +
+                      Geometry.nextBoxOffset * ($.model.placed % Geometry.nextBoxCount),
+                    y:
+                      -$.model.view.y / $.model.view.zoom +
+                      Geometry.firstBoxOffset +
+                      Geometry.nextBoxOffset * ($.model.placed % Geometry.nextBoxCount),
+                  }),
+                ),
+              ),
+          }),
+    // The press may become a drag that places a box.
+    PressedPrimitive: ($, { primitive, x, y }) =>
+      $.evolve({
+        placing: { primitive, press: { x, y }, pointer: { x, y }, panel: null },
+        dragged: false,
       }),
-    // A box of the primitive where it was dropped: the point of the canvas under the pointer, through the view, lies in the middle of its header, which is where a box is held. A name the palette does not offer places nothing.
-    DroppedPrimitive: ($, { primitive, x, y }) =>
-      Option.match(Palette.find(primitive), {
-        onNone: () => $.model,
-        onSome: (found) =>
-          $.evolve(
-            withBox($.model.placed, found, {
-              x: (x - $.model.view.x) / $.model.view.zoom - Geometry.boxWidth / 2,
-              y: (y - $.model.view.y) / $.model.view.zoom - Geometry.headerHeight / 2,
-            }),
+    CompletedMeasurePlacing: ($, { panel }) =>
+      $.evolve({ placing: (placing) => (placing === null ? null : { ...placing, panel }) }),
+    // The box follows the pointer once it goes farther than the drag threshold from where it pressed, which makes the press a drag. A pointer event says where the pointer is in the viewport alone, so the canvas panel is measured then, which tells whether the pointer is over the canvas and with the view places it there; a press that stays a click measures nothing.
+    MovedPrimitive: ($, { x, y }) =>
+      $.model.placing === null
+        ? $.model
+        : $.model.dragged ||
+            Math.hypot(x - $.model.placing.press.x, y - $.model.placing.press.y) <=
+              Geometry.dragThreshold
+          ? $.evolve({ placing: { ...$.model.placing, pointer: { x, y } } })
+          : $.evolve({ placing: { ...$.model.placing, pointer: { x, y } }, dragged: true }).run(
+              HtmlCommand.measure(canvas, (rect) =>
+                EditorMessage.CompletedMeasurePlacing({
+                  panel: Option.match(rect, {
+                    onNone: () => null,
+                    onSome: (rect) => ({
+                      x: rect.x,
+                      y: rect.y,
+                      width: rect.width,
+                      height: rect.height,
+                    }),
+                  }),
+                }),
+              ),
+            ),
+    // A drag released over the canvas places the box where it followed the pointer to; released anywhere else, it places nothing. A press that never became a drag is a click, which the browser sends next. A name the palette does not offer places nothing.
+    ReleasedPrimitive: ($, { x, y }) =>
+      $.model.placing === null
+        ? $.model
+        : Option.match(
+            Option.all([
+              Palette.find($.model.placing.primitive),
+              placementOf({ ...$.model, placing: { ...$.model.placing, pointer: { x, y } } }),
+            ]),
+            {
+              onNone: () => $.evolve({ placing: null }),
+              onSome: ([found, place]) =>
+                $.evolve({ ...withBox($.model.placed, found, place), placing: null }),
+            },
           ),
+    CancelledPrimitive: ($) => $.evolve({ placing: null, dragged: false }),
+    UpdatedSearch: ($, { search }) => $.evolve({ search }),
+    PressedSearchKey: ($) =>
+      $.run(HtmlCommand.Focus.make({ ref: searchField }).pipe(Command.asNoop)),
+    // The first primitive the palette shows for the search, at the top of its first group, is placed as a click on it places it, so that a box is found and placed without leaving the keyboard; a search that shows none places nothing.
+    SubmittedSearch: ($) =>
+      Option.match(
+        Array.findFirst(
+          groupsOf($.model).flatMap(({ primitives }) => primitives),
+          () => true,
+        ),
+        {
+          onNone: () => $.model,
+          onSome: (primitive) =>
+            $.evolve(
+              withBox(
+                $.model.placed,
+                primitive,
+                Geometry.snap({
+                  x:
+                    -$.model.view.x / $.model.view.zoom +
+                    Geometry.firstBoxOffset +
+                    Geometry.nextBoxOffset * ($.model.placed % Geometry.nextBoxCount),
+                  y:
+                    -$.model.view.y / $.model.view.zoom +
+                    Geometry.firstBoxOffset +
+                    Geometry.nextBoxOffset * ($.model.placed % Geometry.nextBoxCount),
+                }),
+              ),
+            ),
+        },
+      ),
+    ToggledGroup: ($, { group, open }) =>
+      $.evolve({
+        collapsed: (collapsed) =>
+          open
+            ? collapsed.filter((closed) => closed !== group)
+            : [...collapsed.filter((closed) => closed !== group), group],
+      }),
+    // A pinned primitive is unpinned, and any other pinned after the others.
+    ClickedPin: ($, { primitive }) =>
+      $.evolve({
+        pinned: (pinned) =>
+          pinned.includes(primitive)
+            ? pinned.filter((name) => name !== primitive)
+            : [...pinned, primitive],
+      }),
+    // The session the browser keeps is taken up as the editor starts: its design and its view, unless a box was placed before the browser answered, which the person is working on; and its closed groups and its pins, those the palette still offers, first, before every pin made meanwhile. A box placed next is numbered after the highest number the design gives a box, so that no id is given twice.
+    RestoredSession: ($, { design, view, collapsed, pinned }) =>
+      $.evolve({
+        ...($.model.design.boxes.length > 0
+          ? {}
+          : {
+              design,
+              view,
+              placed: Math.max(
+                0,
+                ...design.boxes.map((box) =>
+                  /^box-[1-9][0-9]*$/.test(box.id) ? Number(box.id.slice('box-'.length)) : 0,
+                ),
+              ),
+            }),
+        collapsed: (current) => [...new Set([...collapsed, ...current])],
+        pinned: (current) => [
+          ...pinned.filter((name) => Option.isSome(Palette.find(name))),
+          ...current.filter((name) => !pinned.includes(name)),
+        ],
       }),
     ClickedBox: ($, { id }) => $.evolve({ selected: { _tag: 'Box', id } }),
     FocusedBox: ($, { id }) => $.evolve({ selected: { _tag: 'Box', id } }),
@@ -318,14 +442,14 @@ export const EditorNoDeps = EditorDef.make({
             }),
         },
       ),
-    // The box goes as far from where it lay as the pointer went from where it pressed, over the zoom, as the pointer moves in the viewport and the box on the canvas, to the nearest place on the grid.
+    // The box goes as far from where it lay as the pointer went from where it pressed, over the zoom, as the pointer moves in the viewport and the box on the canvas, drawn to the grid, as a box dragged from the palette is.
     MovedPointer: ($, { x, y }) =>
       $.model.dragging === null
         ? $.model
         : $.evolve({
             design: Design.move(
               $.model.dragging.box,
-              Geometry.snap({
+              Geometry.attract({
                 x: $.model.dragging.origin.x + (x - $.model.dragging.pointer.x) / $.model.view.zoom,
                 y: $.model.dragging.origin.y + (y - $.model.dragging.pointer.y) / $.model.view.zoom,
               }),
@@ -646,20 +770,29 @@ export const EditorNoDeps = EditorDef.make({
     ClickedCheck: ($) =>
       $.model.check?._tag === 'Checking'
         ? $.model
-        : $.evolve({ check: { _tag: 'Checking', design: $.model.design } }).run(
-            CheckDesign.make({ design: $.model.design }),
+        : $.evolve({ check: { _tag: 'Checking', design: $.model.design, run: false } }).run(
+            CheckDesign.make({ design: $.model.design, run: false }),
+          ),
+    // The design as it stands goes to the translator and its program runs where Lean accepts it; a check still running is left to finish, as the button waits for it.
+    ClickedRun: ($) =>
+      $.model.check?._tag === 'Checking'
+        ? $.model
+        : $.evolve({ check: { _tag: 'Checking', design: $.model.design, run: true } }).run(
+            CheckDesign.make({ design: $.model.design, run: true }),
           ),
     // The outcome belongs to the design being checked, the one check that runs at a time.
-    SucceededCheckDesign: ($, { diagnostics }) =>
+    SucceededCheckDesign: ($, { diagnostics, outputs }) =>
       $.model.check?._tag === 'Checking'
-        ? $.evolve({ check: { _tag: 'Checked', design: $.model.check.design, diagnostics } })
+        ? $.evolve({
+            check: { _tag: 'Checked', design: $.model.check.design, diagnostics, outputs },
+          })
         : $.model,
     FailedCheckDesign: ($, { reason }) =>
       $.model.check?._tag === 'Checking'
         ? $.evolve({ check: { _tag: 'Failed', design: $.model.check.design, reason } })
         : $.model,
   },
-  // The keys of the editor are heard on the whole document, wherever focus is: Escape, in a field too, while there is a wire to give up or something to deselect; Delete and Backspace, anywhere but in a field, while something is selected; and the keys that zoom the view anywhere but in a field, as the browser's own zoom with Control or Command is left to the browser. A key an element has handled, as a box handles Delete, is left alone.
+  // The keys of the editor are heard on the whole document, wherever focus is: Escape, in a field too, while there is a wire to give up or something to deselect; Delete and Backspace, anywhere but in a field, while something is selected; `/` anywhere but in a field and Command-K or Control-K anywhere, which go to the search of the palette; and the keys that zoom the view anywhere but in a field, as the browser's own zoom with Control or Command is left to the browser. A key an element has handled, as a box handles Delete, is left alone.
   subscriptions: ({ model }) => [
     HtmlSubscription.shortcuts([
       ...(model.connecting !== null || model.drawing !== null || model.selected !== null
@@ -671,22 +804,42 @@ export const EditorNoDeps = EditorDef.make({
             { key: 'Delete', message: EditorMessage.PressedDelete() },
             { key: 'Backspace', message: EditorMessage.PressedDelete() },
           ]),
+      { key: '/', message: EditorMessage.PressedSearchKey() },
+      { key: 'k', mod: true, message: EditorMessage.PressedSearchKey(), whileTyping: true },
       { key: '+', message: EditorMessage.PressedZoom({ direction: 'in' }) },
       { key: '=', message: EditorMessage.PressedZoom({ direction: 'in' }) },
       { key: '-', message: EditorMessage.PressedZoom({ direction: 'out' }) },
       { key: '0', message: EditorMessage.PressedZoom({ direction: 'reset' }) },
     ]),
+    // The session as the browser keeps it, keyed on its text, so that every change of the design, the view, the groups or the pins starts the keeping anew, and the browser keeps the session once it rests.
+    ...Exit.match(
+      Schema.encodeExit(KeptJson)({
+        design: model.design,
+        view: model.view,
+        collapsed: model.collapsed,
+        pinned: model.pinned,
+      }),
+      {
+        onFailure: () => [],
+        onSuccess: (json) => [
+          Subscription.make('keep', [json], ([kept]) =>
+            Stream.fromEffect(keep(kept)).pipe(Stream.drain),
+          ),
+        ],
+      },
+    ),
   ],
   view,
   head: () => [Head.title('Falkara Workspace')],
 });
 
-/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser, and the Command that checks the design, over the fetch of the browser. */
+/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser, the Command that checks the design, over the fetch of the browser, and the local storage of the browser, which keeps the session. */
 export const Editor = EditorNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
       CheckDesign.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+      localStorage,
     ),
   ),
 );

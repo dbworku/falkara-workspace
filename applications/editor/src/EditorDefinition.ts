@@ -34,6 +34,27 @@ export const Pointer = Schema.Struct({
 /** A pointer pressing the canvas. */
 export type Pointer = typeof Pointer.Type;
 
+/** A schema of a rectangle in the viewport: where its top left corner lies, and its size, in CSS pixels. */
+export const Rectangle = Schema.Struct({
+  /** How far the left edge lies from the left of the viewport. */
+  x: Schema.Finite,
+  /** How far the top edge lies from the top of the viewport. */
+  y: Schema.Finite,
+  /** The width. */
+  width: Schema.Finite,
+  /** The height. */
+  height: Schema.Finite,
+});
+
+/** A rectangle in the viewport. */
+export type Rectangle = typeof Rectangle.Type;
+
+/** A schema of the groups of the palette: the primitives the person pinned, first, and every category of primitives. */
+export const Group = Schema.Union([Schema.Literal('pinned'), Palette.Category]);
+
+/** A group of the palette. */
+export type Group = typeof Group.Type;
+
 /** A schema of what can be selected in the design: a box, by its id, or a wire, by the input port it enters, which names it, as no input port takes two wires. */
 export const Entity = Schema.Union([
   Schema.TaggedStruct('Box', {
@@ -49,17 +70,21 @@ export const Entity = Schema.Union([
 /** What can be selected in the design: a box or a wire. */
 export type Entity = typeof Entity.Type;
 
-/** A schema of the last check of the design by Lean: running, done with the diagnostics the translator wrote, or failed before the translator answered; each with the design it checks, which tells whether the design changed since. */
+/** A schema of the last check of the design by Lean, which a run of the design makes too: running, done with the diagnostics the translator wrote and the outputs of a run, or failed before the translator answered; each with the design it checks, which tells whether the design changed since. */
 export const Check = Schema.Union([
   Schema.TaggedStruct('Checking', {
     /** The design being checked. */
     design: Design,
+    /** Whether the program of the design is to run once Lean accepts it. */
+    run: Schema.Boolean,
   }),
   Schema.TaggedStruct('Checked', {
     /** The design that was checked. */
     design: Design,
     /** What the translator wrote of the design. */
     diagnostics: Diagnostics.Diagnostics,
+    /** The first elements of every stream the program gave, if the design was run. */
+    outputs: Schema.NullOr(Diagnostics.Outputs),
   }),
   Schema.TaggedStruct('Failed', {
     /** The design that was to be checked. */
@@ -125,8 +150,27 @@ export const EditorModel = Schema.Struct({
       origin: Schema.NullOr(Position),
     }),
   ),
-  /** Whether the pointer went farther than the drag threshold since it last pressed an output port or the canvas, which makes the press a drag: a wire follows the pointer or the view pans, and the click the browser sends as the press ends does nothing of its own. */
+  /** Whether the pointer went farther than the drag threshold since it last pressed an output port, the canvas or a primitive of the palette, which makes the press a drag: a wire follows the pointer, the view pans, or a box of the primitive follows it onto the canvas, and the click the browser sends as the press ends does nothing of its own. */
   dragged: Schema.Boolean,
+  /** The press on a primitive of the palette that may become a drag that places a box of it: the primitive, where the pointer pressed and where it is now, both in the viewport, and the rectangle of the canvas panel in the viewport once it is measured, which tells whether the pointer is over the canvas and with the view places it there. */
+  placing: Schema.NullOr(
+    Schema.Struct({
+      /** The name of the primitive pressed. */
+      primitive: Schema.String,
+      /** Where the pointer pressed, in the viewport. */
+      press: Position,
+      /** Where the pointer is, in the viewport. */
+      pointer: Position,
+      /** The rectangle of the canvas panel in the viewport, until it is measured. */
+      panel: Schema.NullOr(Rectangle),
+    }),
+  ),
+  /** The text the palette is searched by, which shows only the primitives whose title, description or category holds it, every category open; the whole palette while it is empty. */
+  search: Schema.String,
+  /** The groups of the palette the person closed, which stay closed until they are opened again, unless a search shows them. */
+  collapsed: Schema.Array(Group),
+  /** The primitives the person pinned, by name, in the order they were pinned, which the first group of the palette shows. */
+  pinned: Schema.Array(Schema.String),
   /** How the canvas is shown in its panel, which panning and zooming change and no design file keeps. */
   view: View,
   /** The pointers pressing the canvas where no box lies, which pan the view, and with two, as two fingers, zoom it: where each is now, where they were and how the view was as the last of them pressed, and where the top left corner of the canvas panel lies in the viewport once it is measured, which places the pointers in the panel. */
@@ -171,6 +215,54 @@ export const diagnosticsOf = (model: EditorModel): Option.Option<Diagnostics.Dia
   model.check?._tag === 'Checked' && !isStale(model)
     ? Option.some(model.check.diagnostics)
     : Option.none();
+
+/** The groups of the palette, in the order it shows them, each with its title and the primitives of it that the search shows: first the primitives the person pinned, in the order they were pinned, then every category with its primitives in the order of the theory. */
+export const groupsOf = (
+  model: EditorModel,
+): ReadonlyArray<{
+  readonly group: Group;
+  readonly title: string;
+  readonly primitives: ReadonlyArray<Palette.Primitive>;
+}> =>
+  [
+    {
+      group: 'pinned' as const,
+      title: 'Pinned',
+      primitives: model.pinned.flatMap((name) => Option.toArray(Palette.find(name))),
+    },
+    ...Palette.categories.map(({ category, title }) => ({
+      group: category,
+      title,
+      primitives: Palette.primitives.filter(
+        (primitive) => Palette.categoryOf(primitive) === category,
+      ),
+    })),
+  ].map(({ group, title, primitives }) => ({
+    group,
+    title,
+    primitives: primitives.filter((primitive) => Palette.matches(primitive, model.search)),
+  }));
+
+/** Where a box of the primitive dragged from the palette would lie on the canvas, if the press is a drag, the canvas panel is measured, and the pointer is over it: the point of the canvas under the pointer, through the view, in the middle of the header of the box, where a box is held, drawn to the grid as a box dragged on the canvas is, so that a box placed from the palette and a box moved follow the pointer alike. */
+export const placementOf = (model: EditorModel): Option.Option<Position> =>
+  model.placing === null ||
+  model.placing.panel === null ||
+  !model.dragged ||
+  model.placing.pointer.x < model.placing.panel.x ||
+  model.placing.pointer.y < model.placing.panel.y ||
+  model.placing.pointer.x > model.placing.panel.x + model.placing.panel.width ||
+  model.placing.pointer.y > model.placing.panel.y + model.placing.panel.height
+    ? Option.none()
+    : Option.some(
+        Geometry.attract({
+          x:
+            (model.placing.pointer.x - model.placing.panel.x - model.view.x) / model.view.zoom -
+            Geometry.boxWidth / 2,
+          y:
+            (model.placing.pointer.y - model.placing.panel.y - model.view.y) / model.view.zoom -
+            Geometry.headerHeight / 2,
+        }),
+      );
 
 /** The output port a wire is being drawn from by either way, if one is: the port chosen by a click or by the keyboard, or the port a drag started on. */
 export const sourceOf = (model: EditorModel): Port | null =>
@@ -275,10 +367,35 @@ export const ZoomDirection = Schema.Literals(['in', 'out', 'reset']);
 
 /** A schema of what happens in the editor, each a fact named for its cause. */
 export const EditorMessage = UiSchema.TaggedEnum({
-  /** A primitive of the palette was chosen, by its name. */
-  ClickedPrimitive: { primitive: Schema.String },
-  /** A primitive of the palette was dragged onto the canvas and dropped, by its name, at a place in the canvas panel, from its top left corner. */
-  DroppedPrimitive: { primitive: Schema.String, x: Schema.Finite, y: Schema.Finite },
+  /** A primitive of the palette was clicked, by its name, by a pointer or, as by Enter, by none. */
+  ClickedPrimitive: { primitive: Schema.String, pointer: Schema.Boolean },
+  /** A primitive of the palette was pressed by a pointer, by its name, at a place in the viewport. */
+  PressedPrimitive: { primitive: Schema.String, x: Schema.Finite, y: Schema.Finite },
+  /** The canvas panel was measured after a primitive was pressed: its rectangle in the viewport, or nothing when it is not drawn. */
+  CompletedMeasurePlacing: { panel: Schema.NullOr(Rectangle) },
+  /** The pointer that pressed a primitive moved, to a place in the viewport. */
+  MovedPrimitive: { x: Schema.Finite, y: Schema.Finite },
+  /** The pointer that pressed a primitive was lifted, at a place in the viewport. */
+  ReleasedPrimitive: { x: Schema.Finite, y: Schema.Finite },
+  /** The press on a primitive was taken over by the browser, as by a scroll of the palette. */
+  CancelledPrimitive: {},
+  /** The search of the palette was written. */
+  UpdatedSearch: { search: Schema.String },
+  /** A key that goes to the search was pressed: `/` anywhere in the document but in a field, or Command-K or Control-K anywhere. */
+  PressedSearchKey: {},
+  /** Enter was pressed in the search. */
+  SubmittedSearch: {},
+  /** A group of the palette was opened or closed. */
+  ToggledGroup: { group: Group, open: Schema.Boolean },
+  /** The pin of a primitive of the palette was clicked, by the name of the primitive. */
+  ClickedPin: { primitive: Schema.String },
+  /** The browser gave the session it keeps, as the editor starts: the design, how the canvas is shown, the closed groups of the palette, and the pinned primitives. */
+  RestoredSession: {
+    design: Design,
+    view: View,
+    collapsed: Schema.Array(Group),
+    pinned: Schema.Array(Schema.String),
+  },
   /** A box was clicked anywhere but on a port. */
   ClickedBox: { id: Schema.String },
   /** Focus came to a box or to something in it, as by the Tab key. */
@@ -363,8 +480,13 @@ export const EditorMessage = UiSchema.TaggedEnum({
   RefusedDesign: { name: Schema.String, reason: Schema.String },
   /** The check button was clicked. */
   ClickedCheck: {},
-  /** The translator checked the design being checked and wrote its diagnostics. */
-  SucceededCheckDesign: { diagnostics: Diagnostics.Diagnostics },
+  /** The run button was clicked. */
+  ClickedRun: {},
+  /** The translator checked the design being checked and wrote its diagnostics, with the first elements of every stream of its program where the design was run. */
+  SucceededCheckDesign: {
+    diagnostics: Diagnostics.Diagnostics,
+    outputs: Schema.NullOr(Diagnostics.Outputs),
+  },
   /** The check of the design being checked brought back no diagnostics, as the request failed or its answer was no diagnostics, for a reason. */
   FailedCheckDesign: { reason: Schema.String },
 });

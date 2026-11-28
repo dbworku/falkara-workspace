@@ -5,6 +5,7 @@ import * as stylex from '@stylexjs/stylex';
 import { Effect, Layer, Schema } from 'effect';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
 
+import { localStorage } from '#src/Storage';
 import { styled } from '#src/Styled';
 
 /** A schema of the color schemes the editor is shown in: the one the system prefers, which the browser follows, or the light or the dark one, as the person chose. */
@@ -89,74 +90,84 @@ export class WriteScheme extends Command.Service<WriteScheme>()('editor/WriteSch
   );
 }
 
-/** The local storage of the browser as the key-value store of Effect, reached afresh by every read and write. A browser that blocks the storage of the site throws as soon as the storage is asked for, which the store of Effect would do as it is built, failing the editor as it starts; asked for within each read and write, it fails that read or write alone, as the typed error of the store. */
-const localStorage = KeyValueStore.layerStorage(() => ({
-  get length() {
-    return globalThis.localStorage.length;
+/** The schemes the switch offers, in its order, each with its label, which names its button, and its glyph, drawn on a square of sixteen: a screen for the scheme of the system, a sun for the light, and a moon for the dark. */
+const schemes: ReadonlyArray<{
+  readonly scheme: SchemeChoice;
+  readonly label: string;
+  readonly glyph: ReadonlyArray<string>;
+}> = [
+  { scheme: 'system', label: 'System', glyph: ['M2 3h12v8H2z', 'M6 14h4', 'M8 11v3'] },
+  {
+    scheme: 'light',
+    label: 'Light',
+    glyph: [
+      'M8 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5',
+      'M8 1.5v1.5',
+      'M8 13v1.5',
+      'M1.5 8H3',
+      'M13 8h1.5',
+      'M3.4 3.4l1 1',
+      'M11.6 11.6l1 1',
+      'M3.4 12.6l1-1',
+      'M11.6 4.4l1-1',
+    ],
   },
-  clear: () => globalThis.localStorage.clear(),
-  getItem: (key: string) => globalThis.localStorage.getItem(key),
-  key: (index: number) => globalThis.localStorage.key(index),
-  removeItem: (key: string) => globalThis.localStorage.removeItem(key),
-  setItem: (key: string, value: string) => globalThis.localStorage.setItem(key, value),
-}));
-
-/** The schemes the switch offers, in its order, with the label of each. */
-const schemes: ReadonlyArray<{ readonly scheme: SchemeChoice; readonly label: string }> = [
-  { scheme: 'system', label: 'System' },
-  { scheme: 'light', label: 'Light' },
-  { scheme: 'dark', label: 'Dark' },
+  { scheme: 'dark', label: 'Dark', glyph: ['M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z'] },
 ];
 
 /** The styles of the switch, every length and color from `stylex.env`, as those of the editor. */
 const styles = stylex.create({
-  scheme: {
-    marginBlockStart: stylex.env.space.three,
-  },
-  heading: {
-    marginBlock: 0,
-    fontSize: stylex.env.fontSize.body,
-  },
+  // The switch is a row of three glyphs sunk into a well of the ground, the lowest level, the chosen one raised out of it, so that it stands out in either scheme.
   options: {
     display: 'flex',
-    flexWrap: 'wrap',
-    gap: stylex.env.space.half,
-    marginBlockStart: stylex.env.space.one,
+    gap: 2,
+    padding: 2,
+    borderRadius: stylex.env.space.one,
+    backgroundColor: stylex.env.color.ground,
   },
-  // A scheme is a button as those of the editor are: raised, edged by the border, its edge in the color of text under the pointer, and a ring of the accent under the keyboard's focus.
+  // A scheme is a glyph, named by its label, quiet until the pointer is over it, with a ring of the accent under the keyboard's focus.
   option: {
-    paddingBlock: stylex.env.space.half,
-    paddingInline: stylex.env.space.one,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: {
-      default: stylex.env.color.border,
+    display: 'grid',
+    placeItems: 'center',
+    padding: stylex.env.space.half,
+    borderWidth: 0,
+    borderRadius: stylex.env.space.half,
+    backgroundColor: 'transparent',
+    color: {
+      default: stylex.env.color.mutedText,
       ':hover': stylex.env.color.text,
     },
-    borderRadius: stylex.env.space.half,
-    backgroundColor: stylex.env.color.raised,
-    color: stylex.env.color.text,
-    fontFamily: 'inherit',
-    fontSize: stylex.env.fontSize.small,
-    lineHeight: 'inherit',
     cursor: 'pointer',
     outlineColor: stylex.env.color.accent,
     outlineOffset: 2,
     outlineStyle: { default: 'none', ':focus-visible': 'solid' },
     outlineWidth: 2,
   },
-  // The chosen scheme: in the accent, bold, and edged twice as thick, so that it is told apart by more than its color.
+  // The chosen scheme: raised out of the well with a shadow, in the accent, so that it is told apart by more than its color.
   chosen: {
-    borderColor: stylex.env.color.accent,
-    boxShadow: `inset 0 0 0 1px ${stylex.env.color.accent}`,
-    color: stylex.env.color.accent,
-    fontWeight: 700,
+    backgroundColor: stylex.env.color.raised,
+    boxShadow: '0 1px 3px color-mix(in oklch, black 25%, transparent)',
+    color: {
+      default: stylex.env.color.accent,
+      ':hover': stylex.env.color.accent,
+    },
   },
+  glyph: {
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    strokeWidth: 1.5,
+  },
+  // The status is read aloud and not seen, as the switch has no room for a sentence beside it.
   status: {
-    marginBlockStart: stylex.env.space.half,
-    marginBlockEnd: 0,
-    color: stylex.env.color.mutedText,
-    fontSize: stylex.env.fontSize.small,
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    margin: 0,
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
   },
 });
 
@@ -176,24 +187,28 @@ export const SchemeNoDeps = SchemeDef.make({
     SucceededWriteScheme: ($) => $.evolve({ forgotten: false }),
     FailedWriteScheme: ($) => $.evolve({ forgotten: true }),
   },
-  // The schemes as toggle buttons in a named group, the chosen one pressed, with a status that says when the browser keeps no choice.
+  // The schemes as toggle buttons in a named group, each a glyph named by its label, which its title shows under the pointer, the chosen one pressed, with a status that says when the browser keeps no choice.
   view: (h, model) =>
-    styled(h.div, styles.scheme).children(
-      styled(h.h2.attr('id', 'scheme-heading'), styles.heading).children('Color scheme'),
-      styled(
-        h.div.attrs({ role: 'group', 'aria-labelledby': 'scheme-heading' }),
-        styles.options,
-      ).children(
-        schemes.map(({ scheme, label }) =>
+    styled(h.div.attrs({ role: 'group', 'aria-label': 'Color scheme' }), styles.options).children(
+      schemes.map(({ scheme, label, glyph }) =>
+        styled(
+          Toggle(h, {
+            element: h.button.key(scheme).attrs({ 'aria-label': label, title: label }),
+            props: { pressed: model.chosen === scheme },
+            onToggle: () => SchemeMessage.ClickedScheme({ scheme }),
+          }),
+          styles.option,
+          model.chosen === scheme && styles.chosen,
+        ).children(
           styled(
-            Toggle(h, {
-              element: h.button.key(scheme),
-              props: { pressed: model.chosen === scheme },
-              onToggle: () => SchemeMessage.ClickedScheme({ scheme }),
+            h.svg.attrs({
+              viewBox: '0 0 16 16',
+              width: '16',
+              height: '16',
+              'aria-hidden': 'true',
             }),
-            styles.option,
-            model.chosen === scheme && styles.chosen,
-          ).children(label),
+            styles.glyph,
+          ).children(glyph.map((path, index) => h.path.key(`${index}`).attr('d', path))),
         ),
       ),
       styled(h.p.attr('role', 'status'), styles.status).children(

@@ -37,12 +37,14 @@ export const Refusal = Schema.Struct({
 /** A refusal of a design by the translator. */
 export type Refusal = typeof Refusal.Type;
 
-/** A schema of the term of a box as the translator writes it: the term the kernel of Lean checked, and the expression of Effect the translator writes for it. */
+/** A schema of the term of a box as the translator writes it: the term the kernel of Lean checked, the expression of Effect the translator writes for it, and the name the program of the design binds the expression to. */
 export const Term = Schema.Struct({
   /** The term of the box in Lean, which the kernel checked. */
   lean: Schema.String,
   /** The expression of the box in Effect, which the translator writes from the term. */
   effect: Schema.String,
+  /** The name the program of the design binds the expression to and exports. */
+  binding: Schema.String,
 });
 
 /** The term of a box as the translator writes it. */
@@ -74,3 +76,23 @@ export const DiagnosticsJson = Schema.fromJsonString(Diagnostics);
 
 /** The diagnostics a JSON text holds; or a failure with the reason when the text is not JSON or not diagnostics. */
 export const fromJson = Schema.decodeExit(DiagnosticsJson);
+
+/** A schema of the first elements of every stream of the program of a design, each as Lean writes a value of its type, by the id of the box whose binding is the stream. */
+export const Outputs = Schema.Record(Schema.String, Schema.Array(Schema.String));
+
+/** The first elements of every stream of the program of a design. */
+export type Outputs = typeof Outputs.Type;
+
+/** A schema of what the development server answers to a check of a design, at `/design/check`, and to a run, at `/design/run`: the diagnostics of the design, and for a run the first elements of every stream of its program, none where Lean refuses the design, as it has no program. */
+export const Answer = Schema.Struct({
+  /** The diagnostics the translator wrote of the design. */
+  diagnostics: Diagnostics,
+  /** The first elements of every stream of the program, by the id of the box, where the design was run. */
+  outputs: Schema.NullOr(Outputs),
+});
+
+/** What the development server answers to a check or a run of a design. */
+export type Answer = typeof Answer.Type;
+
+/** A schema of what the development server answers as its JSON text. */
+export const AnswerJson = Schema.fromJsonString(Answer);

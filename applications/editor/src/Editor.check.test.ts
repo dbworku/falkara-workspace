@@ -12,6 +12,7 @@ import type * as Diagnostics from '#src/Diagnostics';
 import { CheckDesign, CopyDesign, Editor, EditorNoDeps } from '#src/Editor';
 import { EditorMessage, diagnosticsOf, isStale } from '#src/EditorDefinition';
 import { schemeKey } from '#src/Scheme';
+import { localStorage } from '#src/Storage';
 
 /** The status of the canvas, which counts the boxes and the wires and says how the last check of the design stands. */
 const canvasStatus = Locator.inside(
@@ -33,11 +34,13 @@ const accepted: Diagnostics.Diagnostics = {
       lean: '⟨Rat, TypeCat.ofHom fun state => TypeCat.ofHom fun input => (state + input, state + input)⟩',
       effect:
         'MealyMachine.make({ structure: (state: Rational.Rational) => (input: Rational.Rational) => ({ output: Rational.sum(state, input), next: Rational.sum(state, input) }) })',
+      binding: 'box1',
     },
     'box-2': {
       lean: 'MealyMachine.mapOutput box1 fun total => total * 2',
       effect:
         'MealyMachine.mapOutput(box1, (total: Rational.Rational) => Rational.multiply(total, Rational.fromBigInt(2n)))',
+      binding: 'box2',
     },
   },
 };
@@ -94,7 +97,7 @@ const missingInput: Diagnostics.Diagnostics = {
 
 /** Gives what the Command answers over its test layer, which answers every design with the same diagnostics. */
 const checkedWith = (diagnostics: Diagnostics.Diagnostics) =>
-  CheckDesign.make({ design: Design.empty }).effect.pipe(
+  CheckDesign.make({ design: Design.empty, run: false }).effect.pipe(
     Effect.provide(CheckDesign.layerTest(diagnostics)),
   );
 
@@ -105,13 +108,19 @@ describe('update', () => {
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
         story
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput' }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(
+            EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+          )
           .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'machine', pointer: false }))
           .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'machine' }));
 
         story.send(EditorMessage.ClickedCheck()).expectExact(CheckDesign);
-        expect(story.model.check).toStrictEqual({ _tag: 'Checking', design: story.model.design });
+        expect(story.model.check).toStrictEqual({
+          _tag: 'Checking',
+          design: story.model.design,
+          run: false,
+        });
         expect(diagnosticsOf(story.model)).toStrictEqual(Option.none());
 
         story.resolve(CheckDesign, yield* checkedWith(accepted));
@@ -147,6 +156,30 @@ describe('update', () => {
       });
     }),
   );
+
+  it.effect('runs the design and keeps the outputs of its program with the diagnostics', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+      const message = yield* CheckDesign.make({ design: Design.empty, run: true }).effect.pipe(
+        Effect.provide(CheckDesign.layerTest(accepted, { 'box-2': ['2', '8'] })),
+      );
+
+      story.send(EditorMessage.ClickedRun()).expectExact(CheckDesign);
+      expect(story.model.check).toStrictEqual({
+        _tag: 'Checking',
+        design: Design.empty,
+        run: true,
+      });
+      story.resolve(CheckDesign, message);
+
+      expect(story.model.check).toStrictEqual({
+        _tag: 'Checked',
+        design: Design.empty,
+        diagnostics: accepted,
+        outputs: { 'box-2': ['2', '8'] },
+      });
+    }),
+  );
 });
 
 describe('view', () => {
@@ -168,6 +201,39 @@ describe('view', () => {
   );
 
   it.effect(
+    'runs the design, announces that its program ran, and shows the outputs of the selected box',
+    () =>
+      Effect.gen(function* () {
+        const scene = yield* HtmlScene.make(Editor, {});
+        const message = yield* CheckDesign.make({ design: Design.empty, run: true }).effect.pipe(
+          Effect.provide(CheckDesign.layerTest(accepted, { 'box-2': ['2', '8', '18'] })),
+        );
+        scene
+          .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
+          .click(HtmlLocator.role('button', { name: 'Map output' }))
+          .click(HtmlLocator.role('button', { name: 'Output machine of Mealy machine 1' }))
+          .click(HtmlLocator.role('button', { name: 'Input machine of Map output 2' }));
+
+        scene
+          .click(HtmlLocator.role('button', { name: 'Run' }))
+          .expectExact(CheckDesign)
+          .expect(canvasStatus)
+          .toHaveText('Running the design.')
+          .expect(HtmlLocator.role('button', { name: 'Run' }))
+          .toHaveAttribute('aria-disabled', 'true')
+          .resolve(CheckDesign, message)
+          .expect(canvasStatus)
+          .toHaveText('Lean accepts the design, and its program ran.')
+          .click(HtmlLocator.role('group', { name: 'Map output 2' }))
+          .expect(HtmlLocator.role('group', { name: 'Outputs of Map output 2 in Effect' }))
+          .toHaveText('2, 8, 18')
+          .click(HtmlLocator.role('group', { name: 'Mealy machine 1' }))
+          .expect(HtmlLocator.role('group', { name: 'Outputs of Mealy machine 1 in Effect' }))
+          .toHaveCount(0);
+      }),
+  );
+
+  it.effect(
     'announces that Lean accepts the design and shows the checked term and expression of the selected box',
     () =>
       Effect.gen(function* () {
@@ -183,12 +249,12 @@ describe('view', () => {
           .click(HtmlLocator.role('button', { name: 'Check' }))
           .expectExact(CheckDesign)
           .expect(canvasStatus)
-          .toHaveText('Boxes: 2. Wires: 1. Checking the design with Lean.')
+          .toHaveText('Checking the design with Lean.')
           .expect(HtmlLocator.role('button', { name: 'Check' }))
           .toHaveAttribute('aria-disabled', 'true')
           .resolve(CheckDesign, message)
           .expect(canvasStatus)
-          .toHaveText('Boxes: 2. Wires: 1. Lean accepts the design.')
+          .toHaveText('Lean accepts the design.')
           .click(HtmlLocator.role('group', { name: 'Map output 2' }))
           .expect(Locator.inside(inspector, Locator.text('Type: MealyMachine Rat Rat')))
           .toExist()
@@ -219,12 +285,12 @@ describe('view', () => {
           .click(HtmlLocator.role('group', { name: 'Mealy machine 1' }))
           .keydown(HtmlLocator.role('group', { name: 'Mealy machine 1' }), 'ArrowRight')
           .expect(canvasStatus)
-          .toHaveText('Boxes: 2. Wires: 1. Lean accepts the design.')
+          .toHaveText('Lean accepts the design.')
           .expect(HtmlLocator.role('group', { name: 'Checked term of Mealy machine 1 in Lean' }))
           .toExist()
           .type(HtmlLocator.role('textbox', { name: 'structure' }), 'fun x => x')
           .expect(canvasStatus)
-          .toHaveText('Boxes: 2. Wires: 1. Changed since the last check.')
+          .toHaveText('Changed since the last check.')
           .expect(Locator.inside(inspector, Locator.text('Changed since the last check.')))
           .toHaveCount(2)
           .expect(HtmlLocator.role('group', { name: 'Checked term of Mealy machine 1 in Lean' }))
@@ -252,7 +318,7 @@ describe('view', () => {
           .click(HtmlLocator.role('button', { name: 'Check' }))
           .resolve(CheckDesign, message)
           .expect(canvasStatus)
-          .toHaveText('Boxes: 3. Wires: 2. Lean refuses the design: 1 refusal.')
+          .toHaveText('Lean refuses the design: 1 refusal.')
           .expect(HtmlLocator.role('group', { name: 'Series 3' }))
           .toHaveAttribute('aria-description', refusal)
           .expect(HtmlLocator.role('group', { name: 'Mealy machine 2' }))
@@ -276,7 +342,7 @@ describe('view', () => {
         .click(HtmlLocator.role('button', { name: 'Check' }))
         .resolve(CheckDesign, message)
         .expect(canvasStatus)
-        .toHaveText('Boxes: 1. Wires: 0. Lean refuses the design: 1 refusal.')
+        .toHaveText('Lean refuses the design: 1 refusal.')
         .expect(HtmlLocator.role('group', { name: 'Mealy machine 1' }))
         .toHaveAttribute('aria-description', refusal)
         .expect(HtmlLocator.role('textbox', { name: 'structure' }))
@@ -297,7 +363,7 @@ describe('view', () => {
         .click(HtmlLocator.role('button', { name: 'Check' }))
         .resolve(CheckDesign, message)
         .expect(canvasStatus)
-        .toHaveText('Boxes: 1. Wires: 0. Lean refuses the design: 1 refusal.')
+        .toHaveText('Lean refuses the design: 1 refusal.')
         .expect(HtmlLocator.role('group', { name: 'Map output 1' }))
         .toHaveAttribute('aria-description', refusal)
         .expect(Locator.inside(inspector, Locator.text(refusal)))
@@ -316,7 +382,7 @@ describe('view', () => {
           EditorMessage.FailedCheckDesign({ reason: 'Transport: the server is down' }),
         )
         .expect(canvasStatus)
-        .toHaveText('Boxes: 0. Wires: 0. The check failed: Transport: the server is down');
+        .toHaveText('The check failed: Transport: the server is down');
     }),
   );
 });
@@ -326,7 +392,7 @@ describe('CheckDesign', () => {
     Effect.gen(function* () {
       const posted: Array<{ method: string; url: string; body: string }> = [];
 
-      const message = yield* CheckDesign.make({ design: Design.empty }).effect.pipe(
+      const message = yield* CheckDesign.make({ design: Design.empty, run: false }).effect.pipe(
         Effect.provide(
           CheckDesign.layer.pipe(
             Layer.provide(
@@ -344,7 +410,7 @@ describe('CheckDesign', () => {
                     });
                     return HttpClientResponse.fromWeb(
                       request,
-                      new Response(JSON.stringify(accepted), {
+                      new Response(JSON.stringify({ diagnostics: accepted, outputs: null }), {
                         headers: { 'content-type': 'application/json' },
                       }),
                     );
@@ -356,16 +422,56 @@ describe('CheckDesign', () => {
         ),
       );
 
-      expect(message).toStrictEqual(EditorMessage.SucceededCheckDesign({ diagnostics: accepted }));
+      expect(message).toStrictEqual(
+        EditorMessage.SucceededCheckDesign({ diagnostics: accepted, outputs: null }),
+      );
       expect(posted).toStrictEqual([
         { method: 'POST', url: '/design/check', body: '{\n  "boxes": [],\n  "wires": []\n}' },
       ]);
     }),
   );
 
+  it.effect('posts a design to be run and reads the outputs the server answers', () =>
+    Effect.gen(function* () {
+      const posted: Array<string> = [];
+
+      const message = yield* CheckDesign.make({ design: Design.empty, run: true }).effect.pipe(
+        Effect.provide(
+          CheckDesign.layer.pipe(
+            Layer.provide(
+              Layer.succeed(
+                HttpClient.HttpClient,
+                HttpClient.make((request, url) =>
+                  Effect.sync(() => {
+                    posted.push(url.pathname);
+                    return HttpClientResponse.fromWeb(
+                      request,
+                      new Response(
+                        JSON.stringify({ diagnostics: accepted, outputs: { 'box-2': ['2', '8'] } }),
+                        { headers: { 'content-type': 'application/json' } },
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(message).toStrictEqual(
+        EditorMessage.SucceededCheckDesign({
+          diagnostics: accepted,
+          outputs: { 'box-2': ['2', '8'] },
+        }),
+      );
+      expect(posted).toStrictEqual(['/design/run']);
+    }),
+  );
+
   it.effect('says why when the development server answers with a failure', () =>
     Effect.gen(function* () {
-      const message = yield* CheckDesign.make({ design: Design.empty }).effect.pipe(
+      const message = yield* CheckDesign.make({ design: Design.empty, run: false }).effect.pipe(
         Effect.provide(
           CheckDesign.layer.pipe(
             Layer.provide(
@@ -391,7 +497,7 @@ describe('CheckDesign', () => {
 
   it.effect('says why when the development server answers with no diagnostics', () =>
     Effect.gen(function* () {
-      const message = yield* CheckDesign.make({ design: Design.empty }).effect.pipe(
+      const message = yield* CheckDesign.make({ design: Design.empty, run: false }).effect.pipe(
         Effect.provide(
           CheckDesign.layer.pipe(
             Layer.provide(
@@ -435,7 +541,7 @@ describe('color scheme', () => {
           'Input second of Series 3',
         ],
         refused: 'Series 3',
-        status: 'Boxes: 3. Wires: 2. Lean refuses the design: 1 refusal.',
+        status: 'Lean refuses the design: 1 refusal.',
       },
       {
         scheme,
@@ -443,7 +549,7 @@ describe('color scheme', () => {
         diagnostics: parameterType,
         clicks: ['Mealy machine'],
         refused: 'Mealy machine 1',
-        status: 'Boxes: 1. Wires: 0. Lean refuses the design: 1 refusal.',
+        status: 'Lean refuses the design: 1 refusal.',
       },
       {
         scheme,
@@ -451,7 +557,7 @@ describe('color scheme', () => {
         diagnostics: missingInput,
         clicks: ['Map output'],
         refused: 'Map output 1',
-        status: 'Boxes: 1. Wires: 0. Lean refuses the design: 1 refusal.',
+        status: 'Lean refuses the design: 1 refusal.',
       },
     ]),
   )(
@@ -465,6 +571,7 @@ describe('color scheme', () => {
               Layer.mergeAll(
                 CheckDesign.layerTest(diagnostics),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
+                localStorage,
               ),
             ),
           ),
@@ -513,9 +620,11 @@ describe('color scheme', () => {
         ).toBe(clicks.length === 1 ? 1 : 2);
         expect(
           new Set(
-            [...rendered.container.querySelectorAll('path:not([pointer-events])')].map((wire) =>
-              wire.getAttribute('class'),
-            ),
+            [
+              ...rendered.container.querySelectorAll(
+                '[aria-label="Canvas"] svg[width="1"] path:not([pointer-events])',
+              ),
+            ].map((wire) => wire.getAttribute('class')),
           ).size,
         ).toBe(clicks.length === 1 ? 0 : 2);
       }).pipe(Effect.provide(TestHost.layer())),

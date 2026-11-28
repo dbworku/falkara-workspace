@@ -14,7 +14,7 @@ describe('prerendering', () => {
 
       expect(rendered.html).toContain('aria-label="Palette"');
       expect(rendered.html).toContain('Mealy machine');
-      expect(rendered.html).toContain('Boxes: 0. Wires: 0.');
+      expect(rendered.html).toContain('aria-label="Canvas"');
       expect(rendered.html).toContain('aria-label="Inspector"');
     }).pipe(Effect.provide(TestHost.layer())),
   );
@@ -25,7 +25,12 @@ describe('prerendering', () => {
       Effect.gen(function* () {
         const rendered = yield* ssr(Editor, {}, { static: true });
 
-        expect(rendered.adopted).toStrictEqual(['/Editor', '/Editor/Scheme[scheme]']);
+        expect(rendered.adopted).toStrictEqual([
+          '/Editor',
+          '/Editor/Field[search]',
+          '/Editor/Session[session]',
+          '/Editor/Scheme[scheme]',
+        ]);
       }).pipe(Effect.provide(TestHost.layer())),
   );
 
@@ -65,8 +70,8 @@ describe('color scheme', () => {
 
         expect(rendered.document.documentElement.getAttribute('data-scheme')).toBe(scheme);
         expect(
-          [...rendered.container.querySelectorAll('button[aria-pressed="true"]')].map(
-            (button) => button.textContent,
+          [...rendered.container.querySelectorAll('button[aria-pressed="true"]')].map((button) =>
+            button.getAttribute('aria-label'),
           ),
         ).toStrictEqual([label]);
       }).pipe(Effect.provide(TestHost.layer())),
@@ -106,7 +111,10 @@ describe('color scheme', () => {
           'Refused the wire from behavior of Behavior 2 into machine of Map output 3: the output gives Stream ?box-1.Output, and the input takes MealyMachine ?box-3.Input ?box-3.Output ?box-3.State.',
         );
         // The one wire drawn, as it is seen and as the pointer selects it.
-        expect(rendered.container.querySelectorAll('path')).toHaveLength(2);
+        // The paths of the wires, in their drawing a pixel wide, apart from the glyphs of the boxes.
+        expect(
+          rendered.container.querySelectorAll('[aria-label="Canvas"] svg[width="1"] path'),
+        ).toHaveLength(2);
       }).pipe(Effect.provide(TestHost.layer())),
   );
 });

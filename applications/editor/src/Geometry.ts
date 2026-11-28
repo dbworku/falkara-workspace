@@ -41,6 +41,24 @@ export const snap = (position: Position): Position => ({
   y: Math.round(position.y / gridStep) * gridStep + 0,
 });
 
+/** How strongly the grid draws a dragged box: the power the offset of the box from the nearest line of the grid is raised to, as a share of half a step. At three, a box the pointer would put a quarter of the way to the next line stays on the line, and one the pointer puts halfway lies halfway, so that the box rests on the grid unless the pointer is held well between two lines. */
+export const magnetPower = 3;
+
+/** Where a dragged box lies on one axis for where the pointer would put it: drawn to the nearest line of the grid, the more the nearer it is, by the magnet power, in whole CSS pixels. The place grows with the pointer without a jump and takes every value, so that the box follows the pointer smoothly, clings to the grid, and still lies between two lines where it is held there. Adding zero turns a negative zero into zero, as `snap` does. */
+export const attractCoordinate = (value: number): number =>
+  Math.round(
+    Math.round(value / gridStep) * gridStep +
+      (gridStep / 2) *
+        Math.sign(value - Math.round(value / gridStep) * gridStep) *
+        Math.abs((value - Math.round(value / gridStep) * gridStep) / (gridStep / 2)) ** magnetPower,
+  ) + 0;
+
+/** Where a dragged box lies for where the pointer would put it, drawn to the grid on each axis on its own, which a box moved by the pointer and a box dragged from the palette alike take. */
+export const attract = (position: Position): Position => ({
+  x: attractCoordinate(position.x),
+  y: attractCoordinate(position.y),
+});
+
 /** Where a wire enters the input port at an index, from the top, of a box at a position: the middle of the row of the port, on the left edge of the box. */
 export const inputAnchor = (position: Position, index: number): Position => ({
   x: position.x,
@@ -77,8 +95,219 @@ export const isOverInput = (point: Position, position: Position, index: number):
   point.y >= position.y + headerHeight + portHeight * index &&
   point.y < position.y + headerHeight + portHeight * (index + 1);
 
-/** The path of a wire from an output anchor to an input anchor as SVG writes it: a cubic curve that leaves to the right and enters from the left, bent by half the distance between the anchors and by a port row at least, so that a wire between boxes one above the other still reads as a curve. */
-export const wirePath = (from: Position, to: Position): string => {
-  const bend = Math.max(Math.abs(to.x - from.x) / 2, portHeight);
-  return `M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${to.x - bend} ${to.y}, ${to.x} ${to.y}`;
+/** A rectangle of the canvas that a wire goes around, the place of a box: its top left corner and its size, in CSS pixels of the canvas. */
+export interface Obstacle {
+  /** Where its left edge lies. */
+  readonly x: number;
+  /** Where its top edge lies. */
+  readonly y: number;
+  /** Its width. */
+  readonly width: number;
+  /** Its height. */
+  readonly height: number;
+}
+
+/** How far a wire keeps from every box it goes around: half a step of the grid, the spacing unit, so that a wire never touches a box, let alone runs over it. */
+export const wireClearance = gridStep / 2;
+
+/** How far a wire runs straight out of its output port and into its input port before it turns: a step of the grid, past the clearance, so that a wire always leaves its box and enters the next square to their edges. */
+export const wireLead = gridStep;
+
+/** What a turn costs a route, as a length in CSS pixels: two steps of the grid, so that a route takes a detour of up to that length rather than turn once more, and reads as few straight runs. */
+export const bendCost = gridStep * 2;
+
+/** The radius a wire turns on, half a step of the grid, or less where a run is shorter than a step, so that every turn is round. */
+export const cornerRadius = gridStep / 2;
+
+/** The directions a route runs in, east and west along a row, south and north along a column, as the steps of the indices of the lines it runs between; each direction and its reverse are next to each other, so that the reverse of the one at an index is at the index with its lowest bit flipped. */
+const directions: ReadonlyArray<{ readonly di: number; readonly dj: number }> = [
+  { di: 1, dj: 0 },
+  { di: -1, dj: 0 },
+  { di: 0, dj: 1 },
+  { di: 0, dj: -1 },
+];
+
+/**
+ * The route of a wire from an output anchor to an input anchor around every box: the points it runs through, from the one to the other, in straight runs along rows and columns. It leaves the output to the right and enters the input from the left, each by the lead, and between them keeps the clearance from every box, the boxes of its own ports too, so that it never runs over a box, nor under one, where the box would hide it.
+ *
+ * The route runs on the lines of its ends, of the edges of every box widened by the clearance, and of the middle between every two such lines next to each other, so that it goes down the middle of a gap between boxes. Of the routes on them it takes the one shortest by length and by the cost of its turns, found by Dijkstra's algorithm over the points where the lines cross and the direction the route arrives in, never turning back on itself. A box over an end of the route, which it cannot keep clear of, is not gone around; where the other boxes still leave no way, as where they wall an end in, the route runs straight from end to end.
+ */
+export const wireRoute = (
+  from: Position,
+  to: Position,
+  obstacles: ReadonlyArray<Obstacle>,
+): ReadonlyArray<Position> => {
+  // Where the route turns away from its output and toward its input, a lead from each.
+  const start = { x: from.x + wireLead, y: from.y };
+  const end = { x: to.x - wireLead, y: to.y };
+  // Every box widened by the clearance, which the route may run along and never into; but a box over an end of the route, as one laid over the port of another, which the route cannot keep clear of, so that the route still goes around every other.
+  const blocks = obstacles
+    .map((obstacle) => ({
+      left: obstacle.x - wireClearance,
+      right: obstacle.x + obstacle.width + wireClearance,
+      top: obstacle.y - wireClearance,
+      bottom: obstacle.y + obstacle.height + wireClearance,
+    }))
+    .filter(
+      (block) =>
+        ![start, end].some(
+          (point) =>
+            point.x > block.left &&
+            point.x < block.right &&
+            point.y > block.top &&
+            point.y < block.bottom,
+        ),
+    );
+  // The lines of the route on one axis, from the coordinates on it: each coordinate once, and the middle between every two next to each other, in order.
+  const linesOf = (coordinates: ReadonlyArray<number>): ReadonlyArray<number> => {
+    const sorted = [...new Set(coordinates)].sort((a, b) => a - b);
+    return [
+      ...new Set([
+        ...sorted,
+        ...sorted.flatMap((coordinate, index) =>
+          index === 0 ? [] : [((sorted[index - 1] ?? coordinate) + coordinate) / 2],
+        ),
+      ]),
+    ].sort((a, b) => a - b);
+  };
+  const xs = linesOf([start.x, end.x, ...blocks.flatMap((block) => [block.left, block.right])]);
+  const ys = linesOf([start.y, end.y, ...blocks.flatMap((block) => [block.top, block.bottom])]);
+  const startNode = xs.indexOf(start.x) * ys.length + ys.indexOf(start.y);
+  const endNode = xs.indexOf(end.x) * ys.length + ys.indexOf(end.y);
+  // The cost of the cheapest way found to every point in every direction it may arrive in, and the state it came from.
+  const cost = new Float64Array(xs.length * ys.length * directions.length).fill(Infinity);
+  const previous = new Int32Array(xs.length * ys.length * directions.length).fill(-1);
+  // A binary heap of states by cost, the cheapest at its root.
+  const heap: Array<{ readonly cost: number; readonly state: number }> = [];
+  const push = (entry: { readonly cost: number; readonly state: number }) => {
+    heap.push(entry);
+    for (let index = heap.length - 1; index > 0;) {
+      const parent = (index - 1) >> 1;
+      const above = heap[parent];
+      if (above === undefined || above.cost <= entry.cost) break;
+      heap[index] = above;
+      heap[parent] = entry;
+      index = parent;
+    }
+  };
+  const pop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (top === undefined || last === undefined || heap.length === 0) return top;
+    heap[0] = last;
+    for (let index = 0; ;) {
+      const left = index * 2 + 1;
+      const smallest = [left, left + 1].reduce(
+        (best, child) =>
+          (heap[child]?.cost ?? Infinity) < (heap[best]?.cost ?? Infinity) ? child : best,
+        index,
+      );
+      if (smallest === index) break;
+      const child = heap[smallest];
+      if (child === undefined) break;
+      heap[smallest] = last;
+      heap[index] = child;
+      index = smallest;
+    }
+    return top;
+  };
+  // The route arrives at its start going east, out of its output.
+  cost[startNode * directions.length] = 0;
+  push({ cost: 0, state: startNode * directions.length });
+  for (let entry = pop(); entry !== undefined; entry = pop()) {
+    if (entry.cost > (cost[entry.state] ?? Infinity)) continue;
+    const node = Math.floor(entry.state / directions.length);
+    const arrived = entry.state % directions.length;
+    const i = Math.floor(node / ys.length);
+    const j = node % ys.length;
+    directions.forEach(({ di, dj }, direction) => {
+      const x = xs[i];
+      const y = ys[j];
+      const nextX = xs[i + di];
+      const nextY = ys[j + dj];
+      // The route never turns back on itself.
+      if (direction === (arrived ^ 1) || x === undefined || y === undefined) return;
+      if (nextX === undefined || nextY === undefined) return;
+      const next = (i + di) * ys.length + (j + dj);
+      // A run that crosses into a box widened by the clearance, or ends within one, is no way, save at the end of the route.
+      const isBlocked = blocks.some(
+        (block) =>
+          (dj === 0
+            ? y > block.top &&
+              y < block.bottom &&
+              Math.max(x, nextX) > block.left &&
+              Math.min(x, nextX) < block.right
+            : x > block.left &&
+              x < block.right &&
+              Math.max(y, nextY) > block.top &&
+              Math.min(y, nextY) < block.bottom) ||
+          (next !== endNode &&
+            nextX > block.left &&
+            nextX < block.right &&
+            nextY > block.top &&
+            nextY < block.bottom),
+      );
+      if (isBlocked) return;
+      const state = next * directions.length + direction;
+      const reached =
+        entry.cost +
+        Math.abs(nextX - x) +
+        Math.abs(nextY - y) +
+        (direction === arrived ? 0 : bendCost);
+      if (reached >= (cost[state] ?? Infinity)) return;
+      cost[state] = reached;
+      previous[state] = entry.state;
+      push({ cost: reached, state });
+    });
+  }
+  // The cheapest arrival at the end of the route, which then runs east into its input: a turn to do so costs as any other, and an arrival going west would turn back on itself.
+  const arrival = [0, 2, 3].reduce<{ readonly cost: number; readonly state: number } | undefined>(
+    (best, direction) => {
+      const state = endNode * directions.length + direction;
+      const total = (cost[state] ?? Infinity) + (direction === 0 ? 0 : bendCost);
+      return total < (best?.cost ?? Infinity) ? { cost: total, state } : best;
+    },
+    undefined,
+  );
+  if (arrival === undefined || startNode < 0 || endNode < 0) return [from, to];
+  // The points of the route from its start to its end, then from its output to its input, without the points on a straight run.
+  const states: Array<number> = [];
+  for (let state = arrival.state; state !== -1; state = previous[state] ?? -1)
+    states.unshift(state);
+  const points = [
+    from,
+    ...states.map((state) => {
+      const node = Math.floor(state / directions.length);
+      return { x: xs[Math.floor(node / ys.length)] ?? 0, y: ys[node % ys.length] ?? 0 };
+    }),
+    to,
+  ];
+  return points.filter((point, index) => {
+    const before = points[index - 1];
+    const after = points[index + 1];
+    return (
+      before === undefined ||
+      after === undefined ||
+      !(
+        (before.x === point.x && point.x === after.x) ||
+        (before.y === point.y && point.y === after.y)
+      )
+    );
+  });
 };
+
+/** The path of a wire through the points of its route as SVG writes it: straight runs, each turn rounded by the corner radius, or by half the shorter of its two runs where that is less, so that two turns never overlap. */
+export const wirePath = (points: ReadonlyArray<Position>): string =>
+  points
+    .map((point, index) => {
+      const before = points[index - 1];
+      const after = points[index + 1];
+      if (before === undefined) return `M ${point.x} ${point.y}`;
+      if (after === undefined) return `L ${point.x} ${point.y}`;
+      const into = Math.hypot(point.x - before.x, point.y - before.y);
+      const outOf = Math.hypot(after.x - point.x, after.y - point.y);
+      const radius = Math.min(cornerRadius, into / 2, outOf / 2);
+      // Where the turn starts, a radius before the point along the run into it, and where it ends, a radius after it along the run out of it.
+      return `L ${point.x - ((point.x - before.x) / into) * radius} ${point.y - ((point.y - before.y) / into) * radius} Q ${point.x} ${point.y} ${point.x + ((after.x - point.x) / outOf) * radius} ${point.y + ((after.y - point.y) / outOf) * radius}`;
+    })
+    .join(' ');

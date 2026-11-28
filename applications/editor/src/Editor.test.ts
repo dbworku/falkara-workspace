@@ -35,8 +35,10 @@ describe('update', () => {
         const story = yield* Story.make(Editor, {});
 
         story
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.series' }));
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(
+            EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.series', pointer: false }),
+          );
 
         expect(story.model.design.boxes).toStrictEqual([
           {
@@ -64,50 +66,183 @@ describe('update', () => {
       const story = yield* Story.make(Editor, {});
 
       story
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.unknown' }))
-        .send(
-          EditorMessage.DroppedPrimitive({ primitive: 'MealyMachine.unknown', x: 300, y: 200 }),
-        );
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.unknown', pointer: false }))
+        .send(EditorMessage.PressedPrimitive({ primitive: 'MealyMachine.unknown', x: 0, y: 0 }))
+        .send(EditorMessage.MovedPrimitive({ x: 300, y: 200 }))
+        .resolve(HtmlCommand.Measure, Option.some(canvasAt(0, 0)))
+        .send(EditorMessage.ReleasedPrimitive({ x: 300, y: 200 }));
 
       expect(story.model.design.boxes).toStrictEqual([]);
     }),
   );
 
   it.effect(
-    'places a dropped primitive with the middle of its header at the nearest place on the grid to the pointer, at every zoom',
+    'places a primitive dragged from the palette with the middle of its header under the pointer, drawn to the grid, at every zoom',
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
 
-        story.send(
-          EditorMessage.DroppedPrimitive({ primitive: 'MealyMachine.series', x: 300, y: 196 }),
-        );
-        expect(story.model.design.boxes[0]).toStrictEqual({
-          id: 'box-1',
-          primitive: 'MealyMachine.series',
-          position: Geometry.snap({
-            x: 300 - Geometry.boxWidth / 2,
-            y: 196 - Geometry.headerHeight / 2,
-          }),
-          parameters: {},
-        });
+        // The canvas panel lies 200 CSS pixels right of the left of the viewport, past the palette.
+        story
+          .send(EditorMessage.PressedPrimitive({ primitive: 'MealyMachine.series', x: 20, y: 40 }))
+          .send(EditorMessage.MovedPrimitive({ x: 500, y: 196 }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(200, 0)));
+        expect(story.model.design.boxes).toStrictEqual([]);
+        story
+          .send(EditorMessage.ReleasedPrimitive({ x: 500, y: 196 }))
+          .send(
+            EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.series', pointer: true }),
+          );
+        expect(story.model.design.boxes).toStrictEqual([
+          {
+            id: 'box-1',
+            primitive: 'MealyMachine.series',
+            position: Geometry.attract({
+              x: 300 - Geometry.boxWidth / 2,
+              y: 196 - Geometry.headerHeight / 2,
+            }),
+            parameters: {},
+          },
+        ]);
         expect(story.model.selected).toStrictEqual({ _tag: 'Box', id: 'box-1' });
+        expect(story.model.placing).toBeNull();
 
         // At twice the size, with the point of the canvas at 50, 50 in the corner of the panel.
         story
-          .send(EditorMessage.PressedCanvas({ pointer: 1, x: 100, y: 100 }))
-          .send(EditorMessage.PressedCanvas({ pointer: 2, x: 200, y: 100 }))
-          .resolve(HtmlCommand.Measure, Option.some(canvasAt(0, 0)))
-          .send(EditorMessage.MovedCanvas({ pointer: 2, x: 300, y: 100 }))
+          .send(EditorMessage.PressedCanvas({ pointer: 1, x: 300, y: 100 }))
+          .send(EditorMessage.PressedCanvas({ pointer: 2, x: 400, y: 100 }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(200, 0)))
+          .send(EditorMessage.MovedCanvas({ pointer: 2, x: 500, y: 100 }))
           .send(EditorMessage.ReleasedCanvas({ pointer: 1 }))
           .send(EditorMessage.ReleasedCanvas({ pointer: 2 }))
-          .send(EditorMessage.DroppedPrimitive({ primitive: 'MealyMachine.make', x: 600, y: 400 }));
+          .send(EditorMessage.PressedPrimitive({ primitive: 'MealyMachine.make', x: 20, y: 40 }))
+          .send(EditorMessage.MovedPrimitive({ x: 800, y: 400 }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(200, 0)))
+          .send(EditorMessage.ReleasedPrimitive({ x: 800, y: 400 }));
         expect(story.model.design.boxes[1]?.position).toStrictEqual(
-          Geometry.snap({
+          Geometry.attract({
             x: 50 + 600 / 2 - Geometry.boxWidth / 2,
             y: 50 + 400 / 2 - Geometry.headerHeight / 2,
           }),
         );
+      }),
+  );
+
+  it.effect(
+    'places nothing where a drag from the palette is released off the canvas, or taken over by the browser',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+
+        story
+          .send(EditorMessage.PressedPrimitive({ primitive: 'MealyMachine.make', x: 20, y: 40 }))
+          .send(EditorMessage.MovedPrimitive({ x: 120, y: 40 }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(200, 0)))
+          .send(EditorMessage.ReleasedPrimitive({ x: 120, y: 40 }))
+          .send(EditorMessage.PressedPrimitive({ primitive: 'MealyMachine.make', x: 20, y: 40 }))
+          .send(EditorMessage.MovedPrimitive({ x: 500, y: 200 }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(200, 0)))
+          .send(EditorMessage.CancelledPrimitive());
+
+        expect(story.model.design.boxes).toStrictEqual([]);
+        expect(story.model.placing).toBeNull();
+      }),
+  );
+
+  it('draws a dragged box to the grid, clinging near a line and reaching halfway between two', () => {
+    expect(
+      Geometry.attract({ x: Geometry.gridStep * 3 + 2, y: -Geometry.gridStep - 3 }),
+    ).toStrictEqual({ x: Geometry.gridStep * 3, y: -Geometry.gridStep });
+    expect(Geometry.attractCoordinate(Geometry.gridStep * 2.5)).toBe(Geometry.gridStep * 2.5);
+    expect(Geometry.attractCoordinate(-0.4)).toBe(0);
+  });
+
+  it.effect(
+    'takes up the session the browser keeps, its pins first, and keeps the session as it changes',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        const design = {
+          boxes: [
+            {
+              id: 'box-4',
+              primitive: 'MealyMachine.make',
+              position: { x: 64, y: 32 },
+              parameters: { structure: 'fun s i => (i, s)' },
+            },
+          ],
+          wires: [],
+        };
+        const keys = story.subscriptions;
+
+        story.send(EditorMessage.ClickedPin({ primitive: 'MealyMachine.make' })).send(
+          EditorMessage.RestoredSession({
+            design,
+            view: { x: -40, y: 12, zoom: 1.5 },
+            collapsed: ['runs'],
+            pinned: ['MealyMachine.series', 'MealyMachine.gone', 'MealyMachine.make'],
+          }),
+        );
+
+        expect(story.model.design).toStrictEqual(design);
+        expect(story.model.view).toStrictEqual({ x: -40, y: 12, zoom: 1.5 });
+        expect(story.model.collapsed).toStrictEqual(['runs']);
+        expect(story.model.pinned).toStrictEqual(['MealyMachine.series', 'MealyMachine.make']);
+        // The session changed, so the keeping is keyed anew; a box placed next is numbered after those of the session.
+        expect(story.subscriptions.find((key) => key.startsWith('keep:'))).not.toBe(
+          keys.find((key) => key.startsWith('keep:')),
+        );
+        story.send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+        );
+        expect(story.model.design.boxes.at(-1)?.id).toBe('box-5');
+      }),
+  );
+
+  it.effect('keeps the design placed before the browser gave the session it keeps', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+
+      story
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.series', pointer: false }))
+        .send(
+          EditorMessage.RestoredSession({
+            design: { boxes: [], wires: [] },
+            view: { x: 0, y: 0, zoom: 2 },
+            collapsed: [],
+            pinned: [],
+          }),
+        );
+
+      expect(story.model.design.boxes.map((box) => box.primitive)).toStrictEqual([
+        'MealyMachine.series',
+      ]);
+      expect(story.model.view.zoom).toBe(1);
+    }),
+  );
+
+  it.effect(
+    'places the first primitive the search shows on Enter, a pinned one before the others, and goes to the search by its key',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+
+        story
+          .send(EditorMessage.UpdatedSearch({ search: ' MAP ' }))
+          .send(EditorMessage.SubmittedSearch())
+          .send(EditorMessage.ClickedPin({ primitive: 'MealyMachine.mapInput' }))
+          .send(EditorMessage.SubmittedSearch())
+          .send(EditorMessage.UpdatedSearch({ search: 'nothing like a box' }))
+          .send(EditorMessage.SubmittedSearch());
+        expect(story.model.design.boxes.map((box) => box.primitive)).toStrictEqual([
+          'MealyMachine.mapOutput',
+          'MealyMachine.mapInput',
+        ]);
+
+        story
+          .send(EditorMessage.PressedSearchKey())
+          .expectExact(HtmlCommand.Focus)
+          .resolve(HtmlCommand.Focus, { found: true });
       }),
   );
 
@@ -116,10 +251,10 @@ describe('update', () => {
       const story = yield* Story.make(Editor, {});
 
       story
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
         .send(EditorMessage.ClickedDelete())
         .resolve(HtmlCommand.Focus, { found: true })
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }));
 
       expect(story.model.design.boxes.map((box) => box.id)).toStrictEqual(['box-2']);
     }),
@@ -131,8 +266,10 @@ describe('update', () => {
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
         story
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.series' }));
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(
+            EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.series', pointer: false }),
+          );
 
         story.send(EditorMessage.ClickedBox({ id: 'box-1' }));
         expect(story.model.selected).toStrictEqual({ _tag: 'Box', id: 'box-1' });
@@ -150,7 +287,9 @@ describe('update', () => {
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
-        story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+        story.send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+        );
 
         story
           .send(EditorMessage.PressedBoxArrow({ id: 'box-1', key: 'ArrowRight' }))
@@ -173,11 +312,13 @@ describe('update', () => {
   );
 
   it.effect(
-    'drags a box as far as the pointer goes from where it pressed the header, to the nearest place on the grid',
+    'drags a box as far as the pointer goes from where it pressed the header, drawn to the grid',
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
-        story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+        story.send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+        );
 
         story
           .send(EditorMessage.PressedHeader({ id: 'box-1', x: 500, y: 300 }))
@@ -189,10 +330,12 @@ describe('update', () => {
           )
           .send(EditorMessage.ReleasedPointer());
 
-        expect(story.model.design.boxes[0]?.position).toStrictEqual({
-          x: Geometry.firstBoxOffset + Geometry.gridStep * 2,
-          y: Geometry.firstBoxOffset - Geometry.gridStep,
-        });
+        expect(story.model.design.boxes[0]?.position).toStrictEqual(
+          Geometry.attract({
+            x: Geometry.firstBoxOffset + Geometry.gridStep * 2.4,
+            y: Geometry.firstBoxOffset - Geometry.gridStep * 0.6,
+          }),
+        );
         expect(story.model.dragging).toBe(null);
       }),
   );
@@ -200,7 +343,9 @@ describe('update', () => {
   it.effect('puts a box back where it lay when the browser takes the drag over', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
-      story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+      story.send(
+        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+      );
 
       story
         .send(EditorMessage.PressedHeader({ id: 'box-1', x: 500, y: 300 }))
@@ -217,7 +362,9 @@ describe('update', () => {
   it.effect('ignores a pointer that moves while no box is dragged', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
-      story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+      story.send(
+        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+      );
 
       story.send(EditorMessage.MovedPointer({ x: 540, y: 290 }));
 
@@ -233,7 +380,9 @@ describe('update', () => {
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
-        story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+        story.send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+        );
 
         story
           .send(EditorMessage.PressedCanvas({ pointer: 1, x: 100, y: 100 }))
@@ -294,7 +443,7 @@ describe('update', () => {
           }),
         )
         .send(EditorMessage.ReleasedCanvas({ pointer: 1 }))
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }));
 
       expect(story.model.design.boxes[0]?.position).toStrictEqual(
         Geometry.snap({
@@ -309,8 +458,10 @@ describe('update', () => {
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
       story
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput' }));
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+        .send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+        );
 
       story.send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'machine', pointer: false }));
       expect(story.model.connecting).toStrictEqual({ box: 'box-1', port: 'machine' });
@@ -326,7 +477,9 @@ describe('update', () => {
   it.effect('draws no wire into the box it leaves, nor without an output port chosen', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
-      story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput' }));
+      story.send(
+        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+      );
 
       story.send(EditorMessage.ClickedInput({ box: 'box-1', port: 'machine' }));
       expect(story.model.design.wires).toStrictEqual([]);
@@ -345,10 +498,18 @@ describe('update', () => {
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
         story
-          .send(EditorMessage.DroppedPrimitive({ primitive: 'MealyMachine.behavior', x: 0, y: 0 }))
           .send(
-            EditorMessage.DroppedPrimitive({ primitive: 'MealyMachine.mapOutput', x: 100, y: 50 }),
-          );
+            EditorMessage.PressedPrimitive({ primitive: 'MealyMachine.behavior', x: -100, y: 0 }),
+          )
+          .send(EditorMessage.MovedPrimitive({ x: 0, y: 0 }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(0, 0)))
+          .send(EditorMessage.ReleasedPrimitive({ x: 0, y: 0 }))
+          .send(
+            EditorMessage.PressedPrimitive({ primitive: 'MealyMachine.mapOutput', x: -100, y: 0 }),
+          )
+          .send(EditorMessage.MovedPrimitive({ x: 100, y: 50 }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(0, 0)))
+          .send(EditorMessage.ReleasedPrimitive({ x: 100, y: 50 }));
         // Where a pointer over the input port of the second box lies in the viewport, the canvas panel lying at the corner of the viewport.
         const input = Geometry.inputAnchor(
           story.model.design.boxes[1]?.position ?? { x: 0, y: 0 },
@@ -385,7 +546,9 @@ describe('update', () => {
   it.effect('gives up the wire being drawn when its output port is clicked again', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
-      story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+      story.send(
+        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+      );
 
       story
         .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'machine', pointer: false }))
@@ -399,7 +562,7 @@ describe('update', () => {
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
       story
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
         .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'machine', pointer: false }));
 
       story.send(EditorMessage.PressedEscape());
@@ -455,15 +618,21 @@ describe('update', () => {
         });
         expect(story.model.view).toStrictEqual({ x: 0, y: 0, zoom: Geometry.minimumZoom });
 
-        // Dropped at the corner of the panel, the first box lies left of and above the origin.
+        // Released at the corner of the panel, the first box lies left of and above the origin.
         story
-          .send(EditorMessage.DroppedPrimitive({ primitive: 'MealyMachine.make', x: 0, y: 0 }))
+          .send(EditorMessage.PressedPrimitive({ primitive: 'MealyMachine.make', x: -100, y: 0 }))
+          .send(EditorMessage.MovedPrimitive({ x: 0, y: 0 }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(0, 0)))
+          .send(EditorMessage.ReleasedPrimitive({ x: 0, y: 0 }))
           .send(
-            EditorMessage.DroppedPrimitive({ primitive: 'MealyMachine.mapOutput', x: 100, y: 50 }),
-          );
+            EditorMessage.PressedPrimitive({ primitive: 'MealyMachine.mapOutput', x: -100, y: 0 }),
+          )
+          .send(EditorMessage.MovedPrimitive({ x: 100, y: 50 }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(0, 0)))
+          .send(EditorMessage.ReleasedPrimitive({ x: 100, y: 50 }));
         expect(story.model.design.boxes.map((box) => box.position)).toStrictEqual([
-          Geometry.snap({ x: -Geometry.boxWidth / 2, y: -Geometry.headerHeight / 2 }),
-          Geometry.snap({
+          Geometry.attract({ x: -Geometry.boxWidth / 2, y: -Geometry.headerHeight / 2 }),
+          Geometry.attract({
             x: 100 / Geometry.minimumZoom - Geometry.boxWidth / 2,
             y: 50 / Geometry.minimumZoom - Geometry.headerHeight / 2,
           }),
@@ -538,7 +707,9 @@ describe('update', () => {
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
-        story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+        story.send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+        );
 
         story
           .send(EditorMessage.PressedCanvas({ pointer: 1, x: 100, y: 100 }))
@@ -573,8 +744,10 @@ describe('update', () => {
         .send(EditorMessage.ReleasedCanvas({ pointer: 2 }));
 
       story
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput' }));
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+        .send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+        );
       expect(story.model.design.boxes.map((box) => box.position)).toStrictEqual([
         { x: 80, y: 80 },
         { x: 112, y: 112 },
@@ -614,8 +787,10 @@ describe('update', () => {
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
       story
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput' }))
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+        .send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+        )
         .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'machine', pointer: false }))
         .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'machine' }));
 
@@ -633,7 +808,9 @@ describe('update', () => {
   it.effect('writes a parameter of the selected box', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
-      story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+      story.send(
+        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+      );
 
       story.send(EditorMessage.UpdatedParameter({ name: 'structure', value: 'counter' }));
 
@@ -645,8 +822,10 @@ describe('update', () => {
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
       story
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput' }))
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+        .send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+        )
         .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'machine', pointer: false }))
         .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'machine' }));
 
@@ -666,8 +845,10 @@ describe('update', () => {
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
         story
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput' }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(
+            EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+          )
           .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'machine', pointer: false }))
           .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'machine' }));
         expect(story.model.selected).toStrictEqual({
@@ -698,7 +879,9 @@ describe('update', () => {
   it.effect('deletes the selected box on Delete pressed anywhere but on it', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
-      story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+      story.send(
+        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+      );
 
       story
         .send(EditorMessage.PressedDelete())
@@ -714,8 +897,10 @@ describe('update', () => {
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
       story
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput' }))
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+        .send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+        )
         .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'machine', pointer: false }))
         .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'machine' }));
 
@@ -743,10 +928,14 @@ describe('update', () => {
           bottom: 300,
         };
         story
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
-          .send(
-            EditorMessage.DroppedPrimitive({ primitive: 'MealyMachine.series', x: 2000, y: 1200 }),
-          );
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.PressedPrimitive({ primitive: 'MealyMachine.series', x: -100, y: 0 }))
+          .send(EditorMessage.MovedPrimitive({ x: 2000, y: 1200 }))
+          .resolve(
+            HtmlCommand.Measure,
+            Option.some({ ...panel, width: 4000, height: 3000, right: 4000, bottom: 3000 }),
+          )
+          .send(EditorMessage.ReleasedPrimitive({ x: 2000, y: 1200 }));
         const far = story.model.design.boxes[1]?.position ?? { x: 0, y: 0 };
 
         story
@@ -786,8 +975,10 @@ describe('update', () => {
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
       story
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput' }));
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+        .send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+        );
 
       story
         .send(EditorMessage.PressedOutput({ box: 'box-1', port: 'machine', x: 530, y: 188 }))
@@ -809,7 +1000,9 @@ describe('update', () => {
   it.effect('starts no wire by the click the pointer sends as its drag ends', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
-      story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+      story.send(
+        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+      );
 
       story
         .send(EditorMessage.PressedOutput({ box: 'box-1', port: 'machine', x: 530, y: 188 }))
@@ -827,7 +1020,9 @@ describe('update', () => {
   it.effect('takes a press on an output port that goes nowhere for the click it is', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
-      story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+      story.send(
+        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+      );
 
       story
         .send(EditorMessage.PressedOutput({ box: 'box-1', port: 'machine', x: 530, y: 188 }))
@@ -847,8 +1042,12 @@ describe('update', () => {
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
         story
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput' }))
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput' }));
+          .send(
+            EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+          )
+          .send(
+            EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.mapOutput', pointer: false }),
+          );
 
         story
           .send(EditorMessage.PressedOutput({ box: 'box-1', port: 'machine', x: 530, y: 188 }))
@@ -869,7 +1068,9 @@ describe('update', () => {
   it.effect('gives up a dragged wire on Escape and when the browser takes the press over', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
-      story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+      story.send(
+        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+      );
 
       story
         .send(EditorMessage.PressedOutput({ box: 'box-1', port: 'machine', x: 530, y: 188 }))
@@ -902,14 +1103,14 @@ describe('view', () => {
           .fire(output, 'pointerdown', { button: 0, x: 530, y: 188 })
           .fire(output, 'pointermove', { x: 600, y: 300 })
           .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
-          .expect(Locator.tag('path'))
+          .expect(Locator.inside(Locator.attr('width', '1'), Locator.tag('path')))
           .toHaveAttribute('d', /240 80 .* 300 200$/)
           .expect(canvasStatus)
           .toHaveText(/^Drawing a wire from machine of Mealy machine 1\./)
           .expect(HtmlLocator.role('button', { name: 'Input machine of Map output 2' }))
           .toHaveAttribute('aria-disabled', false)
           .fire(output, 'pointermove', { x: 360, y: 210 })
-          .expect(Locator.tag('path'))
+          .expect(Locator.inside(Locator.attr('width', '1'), Locator.tag('path')))
           .toHaveAttribute('d', /240 80 .* 64 112$/)
           .fire(output, 'pointerup', { x: 360, y: 210 })
           // The click the browser sends to the port that held the pointer as the press ends.
@@ -921,43 +1122,67 @@ describe('view', () => {
           )
           .toExist()
           .expect(canvasStatus)
-          .toHaveText('Boxes: 2. Wires: 1.');
+          .toHaveText('');
       }),
   );
 
   it.effect(
-    'places a primitive dragged from the palette where it is dropped on the canvas, and takes no other drag',
+    'places a primitive dragged from the palette where it is released on the canvas, its box following the pointer',
     () =>
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(Editor, {});
-        const position = Geometry.snap({
+        const tile = HtmlLocator.role('button', { name: 'Series' });
+        const position = Geometry.attract({
           x: 300 - Geometry.boxWidth / 2,
           y: 196 - Geometry.headerHeight / 2,
         });
 
         scene
-          .expect(
-            Locator.inside(
-              HtmlLocator.role('complementary', { name: 'Palette' }),
-              Locator.attr('draggable', 'true'),
-            ),
-          )
-          .toHaveCount(7)
-          .drop(HtmlLocator.role('region', { name: 'Canvas' }), {
-            data: { 'application/x-falkara-primitive': 'MealyMachine.series' },
-            x: 300,
-            y: 196,
-          })
-          .expectDefaultPrevented()
+          .fire(tile, 'pointerdown', { button: 0, x: 20, y: 40 })
+          .fire(tile, 'pointermove', { x: 300, y: 196 })
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(0, 0)))
+          .expect(HtmlLocator.role('group', { name: 'Series 1' }))
+          .toHaveCount(0)
+          .expect(canvasStatus)
+          .toHaveText('')
+          .fire(tile, 'pointerup', { x: 300, y: 196 })
+          .fire(tile, 'click', { pointerType: 'mouse' })
           .expect(HtmlLocator.role('group', { name: 'Series 1' }))
           .toHaveAttribute('aria-current', 'true')
           .expect(Locator.text(`MealyMachine.series at ${position.x}, ${position.y}`))
+          .toExist()
+          .expect(canvasStatus)
+          .toHaveText('');
+      }),
+  );
+
+  it.effect(
+    'groups the palette by category, pins a primitive to the first group, and searches it',
+    () =>
+      Effect.gen(function* () {
+        const scene = yield* HtmlScene.make(Editor, {});
+        const palette = HtmlLocator.role('complementary', { name: 'Palette' });
+
+        scene
+          .expect(
+            Locator.inside(palette, Locator.text('Pin a box to keep it here, above the others.')),
+          )
+          .toExist()
+          .expect(Locator.inside(palette, HtmlLocator.role('button', { name: 'Series' })))
+          .toHaveCount(1)
+          .click(HtmlLocator.role('button', { name: 'Pin Series' }))
+          .expect(Locator.inside(palette, HtmlLocator.role('button', { name: 'Series' })))
+          .toHaveCount(2)
+          .expect(Locator.inside(palette, HtmlLocator.role('button', { name: 'Pin Series' })))
+          .toHaveCount(2)
+          .type(HtmlLocator.role('searchbox', { name: 'Search' }), 'stream')
+          .expect(Locator.inside(palette, HtmlLocator.role('button', { name: 'Series' })))
+          .toHaveCount(0)
+          .expect(Locator.inside(palette, HtmlLocator.role('button', { name: 'Behavior' })))
+          .toHaveCount(1)
+          .type(HtmlLocator.role('searchbox', { name: 'Search' }), 'nothing like a box')
+          .expect(Locator.inside(palette, Locator.text('No box matches the search.')))
           .toExist();
-        expect(() =>
-          scene.drop(HtmlLocator.role('region', { name: 'Canvas' }), {
-            data: { 'text/plain': 'MealyMachine.series' },
-          }),
-        ).toThrow();
       }),
   );
 
@@ -970,7 +1195,7 @@ describe('view', () => {
         .expect(HtmlLocator.role('group', { name: 'Mealy machine 1' }))
         .toHaveAttribute('aria-current', 'true')
         .expect(canvasStatus)
-        .toHaveText('Boxes: 1. Wires: 0.')
+        .toHaveText('')
         .expect(HtmlLocator.role('heading', { name: 'Mealy machine 1' }))
         .toExist();
     }),
@@ -1138,10 +1363,10 @@ describe('view', () => {
         )
         .toExist()
         // The wire as it is seen, and the wider path under the pointer that selects it.
-        .expect(Locator.tag('path'))
+        .expect(Locator.inside(Locator.attr('width', '1'), Locator.tag('path')))
         .toHaveCount(2)
         .expect(canvasStatus)
-        .toHaveText('Boxes: 2. Wires: 1.');
+        .toHaveText('');
     }),
   );
 
@@ -1202,7 +1427,7 @@ describe('view', () => {
         )
         .expectExact(HtmlCommand.Focus)
         .resolve(HtmlCommand.Focus, { found: true })
-        .expect(Locator.tag('path'))
+        .expect(Locator.inside(Locator.attr('width', '1'), Locator.tag('path')))
         .toHaveCount(0)
         .expect(Locator.text('No wire is drawn yet.'))
         .toExist();
@@ -1225,7 +1450,7 @@ describe('view', () => {
         .expectDefaultPrevented()
         .resolve(HtmlCommand.Focus, { found: true })
         .expect(canvasStatus)
-        .toHaveText('Boxes: 2. Wires: 0.');
+        .toHaveText('');
     }),
   );
 
@@ -1254,12 +1479,12 @@ describe('view', () => {
         .expect(HtmlLocator.role('button', { name: 'Input machine of Map output 3' }))
         .toHaveAttribute('title', 'MealyMachine ?box-3.Input ?box-3.Output ?box-3.State')
         // The one wire drawn, as it is seen and as the pointer selects it.
-        .expect(Locator.tag('path'))
+        .expect(Locator.inside(Locator.attr('width', '1'), Locator.tag('path')))
         .toHaveCount(2)
         .click(HtmlLocator.role('button', { name: 'Output behavior of Behavior 2' }))
         .fireDocument('keydown', { key: 'Escape' })
         .expect(canvasStatus)
-        .toHaveText('Boxes: 3. Wires: 1.');
+        .toHaveText('');
     }),
   );
 
@@ -1348,10 +1573,7 @@ describe('view', () => {
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Output machine of Mealy machine 1' }));
 
-      scene
-        .fireDocument('keydown', { key: 'Escape' })
-        .expect(canvasStatus)
-        .toHaveText('Boxes: 1. Wires: 0.');
+      scene.fireDocument('keydown', { key: 'Escape' }).expect(canvasStatus).toHaveText('');
     }),
   );
 

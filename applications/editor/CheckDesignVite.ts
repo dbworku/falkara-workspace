@@ -1,18 +1,58 @@
 import { NodeHttpServer, NodeServices } from '@effect/platform-node';
-import { Effect, Exit, FileSystem, Layer, Path, Scope, Stream } from 'effect';
+import {
+  Data,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Path,
+  Rational,
+  Schema,
+  Scope,
+  Stream,
+} from 'effect';
 import { HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { ChildProcess } from 'effect/process';
 import type { Plugin } from 'vite-plus';
 
+import * as Diagnostics from './src/Diagnostics';
+
 /** The name the development server gives every design it checks, as the translator names the files it reads and writes after the design. */
 const designName = 'Editor';
 
+/** How many of the first elements of every stream of the program of a design a run gives, twice the five the translator checks the program against, so that a run shows the program beyond what its test checks. */
+const outputCount = 10;
+
+/** The program of a design could not be loaded or failed as it ran, for a reason. */
+class ProgramError extends Data.TaggedError('ProgramError')<{ readonly message: string }> {}
+
+/** Writes a value of the program of a design as Lean writes a value of its type: a rational number as an integer or a fraction, a string between quotes, a pair as a product, and a record by its fields, so that the outputs read as the kernel of Lean prints its values. */
+const textOf = (value: unknown): string =>
+  Rational.isRational(value)
+    ? value.denominator === 1n
+      ? `${value.numerator}`
+      : `${value.numerator}/${value.denominator}`
+    : typeof value === 'string'
+      ? JSON.stringify(value)
+      : globalThis.Array.isArray(value)
+        ? `(${value.map(textOf).join(', ')})`
+        : typeof value === 'object' && value !== null
+          ? `{ ${Object.entries(value)
+              .map(([name, field]) => `${name} := ${textOf(field)}`)
+              .join(', ')} }`
+          : String(value);
+
+/** Tells whether a value the program of a design exports is a stream, whose first elements a run takes. The translator writes every program at the identity monad, so its streams fail with nothing and need no service. */
+const isStream = (value: unknown): value is Stream.Stream<unknown> => Stream.isStream(value);
+
 /**
- * Answers a request of the editor at a root, the directory of the editor, to check a design: writes the design file the request posts into a directory of its own, has `lake exe translator design Simulation <design file> <directory>` check it from the `theory` directory of the repository, two levels above the root, and answers with the diagnostics the translator writes there, `<Name>.design.diagnostics.json`, as JSON. The directory is removed once the answer is made.
+ * Answers a request of the editor at a root, the directory of the editor, to check a design or to run it: writes the design file the request posts into a directory of its own, has `lake exe translator design Simulation <design file> <directory>` check it from the `theory` directory of the repository, two levels above the root, and answers with the diagnostics the translator writes there, `<Name>.design.diagnostics.json`, as JSON. The directory is removed once the answer is made.
  *
- * The translator writes the diagnostics and exits with 0 whatever Lean refuses, as a refusal is a value of the diagnostics. Every other end is answered with the status 500 and the reason as text: a translator that exits otherwise, with what it wrote, or a file that cannot be written or read. A request other than a post is answered with the status 405.
+ * Both answer as `Diagnostics.Answer`, a run with the first elements of every stream that the program of a design Lean accepts gives as well: it loads the program the translator wrote, `<Name>.design.ts`, into the server, which Node.js runs as it is, its types stripped, and takes the elements of every box whose binding is a stream. The directory of a run lies in the package `libraries/simulation`, so that the program imports the package by its name and Effect as the package does. Node.js keeps every program it loaded until the server stops.
+ *
+ * The translator writes the diagnostics and exits with 0 whatever Lean refuses, as a refusal is a value of the diagnostics. Every other end is answered with the status 500 and the reason as text: a translator that exits otherwise, with what it wrote, a file that cannot be written or read, or a program that cannot be loaded or fails. A request other than a post is answered with the status 405, and a post of anything but JSON with the status 415, as a page of another site posts JSON to the server only with the consent of the server, which Vite gives only to its own origins, while a check elaborates the texts of the design in Lean, which can run code.
  */
-const check = (root: string) =>
+const answer = (root: string, run: boolean) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     if (request.method !== 'POST')
@@ -20,10 +60,21 @@ const check = (root: string) =>
         status: 405,
         headers: { allow: 'POST' },
       });
+    if (!(request.headers['content-type'] ?? '').startsWith('application/json'))
+      return HttpServerResponse.text('Expected a design file as application/json.', {
+        status: 415,
+      });
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    // The directory the design file and what the translator writes lie in, removed with the scope of the request.
-    const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: 'falkara-design-' });
+    // The directory the design file and what the translator writes lie in, removed with the scope of the request: one of the system for a check, one in the package of the program for a run.
+    const directory = yield* fileSystem.makeTempDirectoryScoped(
+      run
+        ? {
+            directory: path.resolve(root, '..', '..', 'libraries', 'simulation'),
+            prefix: '.design-',
+          }
+        : { prefix: 'falkara-design-' },
+    );
     // The design file, named as the translator reads a design.
     const design = path.join(directory, `${designName}.design.json`);
     yield* fileSystem.writeFileString(design, yield* request.text);
@@ -38,17 +89,47 @@ const check = (root: string) =>
       [translator.all.pipe(Stream.decodeText(), Stream.mkString), translator.exitCode],
       { concurrency: 'unbounded' },
     );
-    return exitCode === 0
-      ? HttpServerResponse.text(
-          yield* fileSystem.readFileString(
-            path.join(directory, `${designName}.design.diagnostics.json`),
-          ),
-          { contentType: 'application/json' },
+    if (exitCode !== 0)
+      return HttpServerResponse.text(
+        `Expected the translator to exit with 0, and it exited with ${exitCode}:\n${output}`,
+        { status: 500 },
+      );
+    const diagnostics = yield* fileSystem.readFileString(
+      path.join(directory, `${designName}.design.diagnostics.json`),
+    );
+    const decoded = yield* Schema.decodeEffect(Diagnostics.DiagnosticsJson)(diagnostics);
+    // The program the translator wrote, loaded where the design is run and Lean accepts it, as a design Lean refuses has none.
+    const program =
+      run && decoded.accepted
+        ? yield* path.toFileUrl(path.join(directory, `${designName}.design.ts`)).pipe(
+            Effect.flatMap((url) =>
+              Effect.tryPromise({
+                try: (): Promise<Record<string, unknown>> => import(/* @vite-ignore */ url.href),
+                catch: (cause) =>
+                  new ProgramError({
+                    message: `The program of the design could not be loaded: ${String(cause)}`,
+                  }),
+              }),
+            ),
+          )
+        : {};
+    // The first elements of every box whose binding is a stream, by the id of the box, where the design is run.
+    const outputs = run
+      ? Object.fromEntries(
+          yield* Effect.forEach(Object.entries(decoded.terms), ([box, term]) => {
+            const value = program[term.binding];
+            return isStream(value)
+              ? Stream.runCollect(Stream.take(value, outputCount)).pipe(
+                  Effect.map((elements) => [[box, elements.map(textOf)] as const]),
+                )
+              : Effect.succeed([]);
+          }).pipe(Effect.map((entries) => entries.flat())),
         )
-      : HttpServerResponse.text(
-          `Expected the translator to exit with 0, and it exited with ${exitCode}:\n${output}`,
-          { status: 500 },
-        );
+      : null;
+    return HttpServerResponse.text(
+      yield* Schema.encodeEffect(Diagnostics.AnswerJson)({ diagnostics: decoded, outputs }),
+      { contentType: 'application/json' },
+    );
   }).pipe(
     Effect.scoped,
     Effect.catch((error) =>
@@ -57,7 +138,7 @@ const check = (root: string) =>
   );
 
 /**
- * Creates the plugin of the development server that serves `/design/check`, where the editor posts its design for the translator to check, as `check` answers it. It runs in development alone, as the build serves nothing and the editor is deployed as a document of its own. The services of Node.js it reads files and runs the translator with live as long as the server, which closes them as it closes.
+ * Creates the plugin of the development server that serves `/design/check`, where the editor posts its design for the translator to check, and `/design/run`, where it posts its design to be checked and run, as `answer` answers them. It runs in development alone, as the build serves nothing and the editor is deployed as a document of its own. The services of Node.js it reads files and runs the translator with live as long as the server, which closes them as it closes.
  */
 export const plugin = (): Plugin => ({
   name: 'falkara-editor-check-design',
@@ -68,11 +149,19 @@ export const plugin = (): Plugin => ({
       Effect.gen(function* () {
         // The scope the services of Node.js and every request run in, closed with the server.
         const scope = yield* Scope.make();
-        // The handler of Node.js that runs `check` upon every request to the path.
-        const handler = yield* NodeHttpServer.makeHandler(check(server.config.root), {
-          scope,
-        }).pipe(Effect.provideContext(yield* Layer.buildWithScope(NodeServices.layer, scope)));
-        server.middlewares.use('/design/check', handler);
+        // The services of Node.js every request runs with.
+        const services = yield* Layer.buildWithScope(NodeServices.layer, scope);
+        // The handlers of Node.js that run `answer` upon every request to their paths, the one to check and the one to run.
+        for (const [route, run] of [
+          ['/design/check', false],
+          ['/design/run', true],
+        ] as const)
+          server.middlewares.use(
+            route,
+            yield* NodeHttpServer.makeHandler(answer(server.config.root, run), { scope }).pipe(
+              Effect.provideContext(services),
+            ),
+          );
         // The context the plugin is set up in, which the scope is closed in once the server closes.
         const context = yield* Effect.context<never>();
         server.httpServer?.once('close', () =>

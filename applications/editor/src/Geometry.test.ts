@@ -137,16 +137,74 @@ describe('isOverInput', () => {
   });
 });
 
+describe('wireRoute', () => {
+  it('runs between two free anchors in two straight runs and a turn down the middle', () => {
+    expect(Geometry.wireRoute({ x: 0, y: 0 }, { x: 200, y: 100 }, [])).toStrictEqual([
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 100 },
+      { x: 200, y: 100 },
+    ]);
+  });
+
+  it('goes around a box between the anchors, never over it, keeping the clearance', () => {
+    const box = { x: 80, y: -40, width: 40, height: 80 };
+
+    const route = Geometry.wireRoute({ x: 0, y: 0 }, { x: 200, y: 0 }, [box]);
+
+    expect(route[0]).toStrictEqual({ x: 0, y: 0 });
+    expect(route.at(-1)).toStrictEqual({ x: 200, y: 0 });
+    // No point of any run lies within the box widened by the clearance.
+    expect(
+      route.slice(1).every((point, index) => {
+        const before = route[index] ?? point;
+        return [0, 0.25, 0.5, 0.75, 1].every((share) => {
+          const x = before.x + (point.x - before.x) * share;
+          const y = before.y + (point.y - before.y) * share;
+          return !(
+            x > box.x - Geometry.wireClearance &&
+            x < box.x + box.width + Geometry.wireClearance &&
+            y > box.y - Geometry.wireClearance &&
+            y < box.y + box.height + Geometry.wireClearance
+          );
+        });
+      }),
+    ).toBe(true);
+  });
+
+  it('leaves its output and enters its input square by the lead, where the input lies left of the output', () => {
+    const output = { x: 0, y: 0, width: 100, height: 64 };
+    const input = { x: -40, y: 120, width: 100, height: 64 };
+
+    const route = Geometry.wireRoute({ x: 100, y: 48 }, { x: -40, y: 168 }, [output, input]);
+
+    expect(route[1]).toStrictEqual({ x: 100 + Geometry.wireLead, y: 48 });
+    expect(route.at(-2)).toStrictEqual({ x: -40 - Geometry.wireLead, y: 168 });
+    expect(route.length).toBeGreaterThan(4);
+  });
+});
+
 describe('wirePath', () => {
-  it('leaves to the right and enters from the left, bent by half the distance', () => {
-    expect(Geometry.wirePath({ x: 0, y: 0 }, { x: 200, y: 100 })).toBe(
-      'M 0 0 C 100 0, 100 100, 200 100',
+  it('draws straight runs and rounds every turn by the corner radius', () => {
+    expect(
+      Geometry.wirePath([
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+        { x: 100, y: 100 },
+        { x: 200, y: 100 },
+      ]),
+    ).toBe(
+      `M 0 0 L ${100 - Geometry.cornerRadius} 0 Q 100 0 100 ${Geometry.cornerRadius} L 100 ${100 - Geometry.cornerRadius} Q 100 100 ${100 + Geometry.cornerRadius} 100 L 200 100`,
     );
   });
 
-  it('stays a curve between anchors one above the other', () => {
-    expect(Geometry.wirePath({ x: 0, y: 0 }, { x: 0, y: 100 })).toBe(
-      `M 0 0 C ${Geometry.portHeight} 0, ${-Geometry.portHeight} 100, 0 100`,
-    );
+  it('rounds a turn by half the shorter run where that is less than the radius', () => {
+    expect(
+      Geometry.wirePath([
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+        { x: 4, y: 100 },
+      ]),
+    ).toBe('M 0 0 L 2 0 Q 4 0 4 2 L 4 100');
   });
 });

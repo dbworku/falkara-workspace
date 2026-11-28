@@ -127,7 +127,7 @@ describe('update', () => {
         const story = yield* Story.make(Editor, {});
         const opened = yield* OpenDesign.make({ file: wiredFile }).effect;
         story
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
           .send(EditorMessage.PressedCanvasArrow({ key: 'ArrowLeft' }));
 
         story
@@ -145,7 +145,9 @@ describe('update', () => {
           name: 'Wired.design.json',
           design: wired,
         });
-        story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+        story.send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+        );
         expect(story.model.design.boxes.map((box) => box.id)).toStrictEqual([
           'box-1',
           'box-5',
@@ -171,7 +173,9 @@ describe('update', () => {
   it.effect('keeps the design on the canvas when the file is refused', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
-      story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+      story.send(
+        EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }),
+      );
       const design = story.model.design;
 
       story

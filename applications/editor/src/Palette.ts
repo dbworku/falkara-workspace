@@ -137,3 +137,35 @@ export { primitives } from '#src/Palette.theory';
 /** Finds the primitive of a name, if the palette offers it. */
 export const find = (name: string): Option.Option<Primitive> =>
   Array.findFirst(Theory.primitives, (primitive) => primitive.name === name);
+
+/** A schema of the categories the palette groups the primitives in, in the order a design flows: the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, and the runs of a machine, whose output is a stream. */
+export const Category = Schema.Literals(['machines', 'transformations', 'compositions', 'runs']);
+
+/** A category the palette groups primitives in. */
+export type Category = typeof Category.Type;
+
+/** The categories in the order the palette shows them, each with its title. */
+export const categories: ReadonlyArray<{ readonly category: Category; readonly title: string }> = [
+  { category: 'machines', title: 'Machines' },
+  { category: 'transformations', title: 'Transformations' },
+  { category: 'compositions', title: 'Compositions' },
+  { category: 'runs', title: 'Runs' },
+];
+
+/** Whether a primitive matches a search: whether its title, its description or the title of its category holds the search, without the spaces around it, in any case; every primitive matches an empty search. */
+export const matches = (primitive: Primitive, search: string): boolean =>
+  [
+    primitive.title,
+    primitive.description,
+    categories.find(({ category }) => category === categoryOf(primitive))?.title ?? '',
+  ].some((text) => text.toLowerCase().includes(search.trim().toLowerCase()));
+
+/** The category of a primitive, read from the types of its ports as the theory states them, so that no file of the editor names a primitive: a run where an output is a stream, else by how many inputs it takes, a machine where none, a transformation where one, and a composition where more. */
+export const categoryOf = (primitive: Primitive): Category =>
+  primitive.outputs.some((port) => port.type._tag === 'Stream')
+    ? 'runs'
+    : primitive.inputs.length === 0
+      ? 'machines'
+      : primitive.inputs.length === 1
+        ? 'transformations'
+        : 'compositions';
