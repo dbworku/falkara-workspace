@@ -6,8 +6,15 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        // The module Effect still marks unstable that the build of the editor rests on by choice: the rational numbers the values of the design language are worked out in.
-        "allowedUnstableApis": ["effect/Rational"],
+        // The modules Effect still marks unstable that the build and the development server of the editor rest on by choice: the rational numbers the values of the design language are worked out in, and the services of Node.js, the files, the paths, the child processes, and the HTTP request and response with which the development server has the translator check a design.
+        "allowedUnstableApis": [
+          "effect/Rational",
+          "@effect/platform-node",
+          "effect/FileSystem",
+          "effect/Path",
+          "effect/process",
+          "effect/http"
+        ],
         // The packages marked experimental that the build of the editor rests on by choice: the Vite plugin of Effect UI and its devtools, every API of which is experimental.
         "allowedExperimentalApis": ["@effect/ui", "@effect/ui-devtools"]
       }

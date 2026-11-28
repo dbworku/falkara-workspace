@@ -14,7 +14,7 @@ const scaleOptions = {
 /**
  * The colors of the editor, the one decision of the design language that Falkara Presentation leaves to a project, each in the light scheme and in the dark, written in oklch() as the library reads it. They share the hue of the accent, save the danger, so that the grays read as one family with it.
  *
- * The backgrounds are three levels: the ground, which the canvas and the gaps between the panels show; the panel, which the palette and the inspector lie on; and the raised surface of what lies on them, a box, a button, the bars over the canvas. In the light scheme the panel and the raised surface are both white, as a border and a shadow lift a box off the grey ground; in the dark scheme light is what lifts, so each level is lighter than the one under it, the ground darkest. The colors drawn on them are the text and the quieter text of descriptions, the border of a box, a button, a field and a port, the dots of the grid, the accent of what is selected, focused or being connected, and the danger of a deletion. The dark scheme keeps the hue of each and lowers the chroma of the accent and the danger, so that they read as the same colors on a dark ground without glaring.
+ * The backgrounds are three levels: the ground, which the canvas and the gaps between the panels show; the panel, which the palette and the inspector lie on; and the raised surface of what lies on them, a box, a button, the bars over the canvas. In the light scheme the panel and the raised surface are both white, as a border and a shadow lift a box off the grey ground; in the dark scheme light is what lifts, so each level is lighter than the one under it, the ground darkest. The colors drawn on them are the text and the quieter text of descriptions, the border of a box, a button, a field and a port, the dots of the grid, the accent of what is selected, focused or being connected, and the danger of a deletion and of what the editor or Lean refuses. The dark scheme keeps the hue of each and lowers the chroma of the accent and the danger, so that they read as the same colors on a dark ground without glaring.
  */
 const colors = {
   ground: { light: 'oklch(96% 0.006 265)', dark: 'oklch(16% 0.012 265)' },
@@ -28,7 +28,7 @@ const colors = {
   danger: { light: 'oklch(42% 0.16 27)', dark: 'oklch(78% 0.12 27)' },
 };
 
-/** Every color of text against every background it is set on, by the names of the colors: text, quieter text, the accent of a selected item or port and the danger of a deletion, on the ground, a panel and a raised surface. */
+/** Every color of text against every background it is set on, by the names of the colors: text, quieter text, the accent of a selected item or port, and the danger of a deletion and of what the editor or Lean refuses, on the ground, a panel and a raised surface. */
 const pairs = [
   { text: 'text', background: 'ground' },
   { text: 'text', background: 'panel' },
@@ -38,13 +38,14 @@ const pairs = [
   { text: 'mutedText', background: 'raised' },
   { text: 'accent', background: 'panel' },
   { text: 'accent', background: 'raised' },
+  { text: 'danger', background: 'panel' },
   { text: 'danger', background: 'raised' },
 ] as const;
 
 /** The contrast ratio WCAG 2.2 Non-text Contrast requires of a component's boundary or state and of a graphic that tells something, against what lies next to it. */
 const nonTextContrastRatio = Rational.fromBigInt(3n);
 
-/** Every color drawn as a boundary, a state or a graphic against every background it lies on, by the names of the colors: the border of a box, a button, a field and a port on each level; a dot of the grid on the ground; the accent of a selected box on its surface, of a selected wire on the ground and of focus on a panel; and a wire, drawn in the color of text, on the ground. */
+/** Every color drawn as a boundary, a state or a graphic against every background it lies on, by the names of the colors: the border of a box, a button, a field and a port on each level; a dot of the grid on the ground; the accent of a selected box on its surface, of a selected wire on the ground and of focus on a panel; a wire, drawn in the color of text, on the ground; and the danger of the outline of a box Lean refuses on its surface and of a wire Lean refuses on the ground. */
 const boundaries = [
   { element: 'border', background: 'ground' },
   { element: 'border', background: 'panel' },
@@ -54,6 +55,8 @@ const boundaries = [
   { element: 'accent', background: 'ground' },
   { element: 'accent', background: 'panel' },
   { element: 'text', background: 'ground' },
+  { element: 'danger', background: 'raised' },
+  { element: 'danger', background: 'ground' },
 ] as const;
 
 /** The failure of a color drawn as a boundary, a state or a graphic whose contrast against its background falls short of what WCAG 2.2 Non-text Contrast requires. */

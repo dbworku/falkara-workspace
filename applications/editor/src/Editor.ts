@@ -1,9 +1,11 @@
 import { Clipboard } from '@effect/platform-browser';
 import { Command, Component, Head, type UiStruct } from '@effect/ui';
-import { HtmlCommand, HtmlSubscription } from '@effect/ui/html';
-import { Array, Effect, Exit, Layer, Option, Schema } from 'effect';
+import { HtmlCommand, HtmlFiles, HtmlSubscription } from '@effect/ui/html';
+import { Array, Effect, Exit, Layer, Option, Result, Schema } from 'effect';
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 
 import * as Design from '#src/Design';
+import * as Diagnostics from '#src/Diagnostics';
 import {
   EditorDef,
   EditorMessage,
@@ -17,6 +19,7 @@ import {
 import { canvas, view } from '#src/EditorView';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
+import * as Typing from '#src/Typing';
 
 /** The Command that zooms the view a way about the centre of the canvas panel: it works out the level to go to from the view as it is, the next level in or out, or the size of the canvas itself, and measures the panel, whose centre nothing else gives. */
 const zoomAboutCentre = (view: View, direction: typeof ZoomDirection.Type) =>
@@ -93,13 +96,25 @@ const withBox = (placed: number, primitive: Palette.Primitive, place: Design.Pos
       id: `box-${placed + 1}`,
       primitive: primitive.name,
       position: Geometry.snap(place),
-      parameters: Object.fromEntries(primitive.parameters.map((name) => [name, ''])),
+      parameters: Object.fromEntries(primitive.parameters.map(({ name }) => [name, ''])),
     }),
     placed: placed + 1,
     selected: { _tag: 'Box', id: `box-${placed + 1}` },
   }) satisfies UiStruct.EvolveFields<EditorModel>;
 
-/** What deleting the box of an id from a design changes: the design loses the box and its wires, and nothing the person was doing keeps naming either, the selection neither the box nor a wire of it. */
+/** What drawing a wire into a design changes, when the types of the design with the wire unify: the design gains the wire, which is selected, so that the inspector shows it at once, and no refusal stands. Otherwise the design stays as it is and keeps the refusal of the wire, which the canvas announces and the inspector shows. */
+const withWire = (design: Design.Design, wire: Design.Wire) =>
+  Result.match(Typing.solve(Design.connect(wire)(design), Palette.primitives), {
+    onSuccess: () =>
+      ({
+        design: Design.connect(wire),
+        selected: { _tag: 'Wire', to: wire.to },
+        refused: null,
+      }) satisfies UiStruct.EvolveFields<EditorModel>,
+    onFailure: (mismatch) => ({ refused: mismatch }) satisfies UiStruct.EvolveFields<EditorModel>,
+  });
+
+/** What deleting the box of an id from a design changes: the design loses the box and its wires, and nothing the person was doing keeps naming either, the selection neither the box nor a wire of it, and no refusal a wire into or out of it. */
 const withoutBox = (id: string, design: Design.Design) =>
   ({
     design: Design.remove(id),
@@ -119,6 +134,8 @@ const withoutBox = (id: string, design: Design.Design) =>
     connecting: (connecting) => (connecting?.box === id ? null : connecting),
     dragging: (dragging) => (dragging?.box === id ? null : dragging),
     drawing: (drawing) => (drawing?.from.box === id ? null : drawing),
+    refused: (refused) =>
+      refused?.wire.from.box === id || refused?.wire.to.box === id ? null : refused,
   }) satisfies UiStruct.EvolveFields<EditorModel>;
 
 /** The Command that writes the text of the design file to the clipboard, and says whether the clipboard took it. It reaches the clipboard through the service of Effect, so that a test gives it one of its own. */
@@ -140,8 +157,69 @@ export class CopyDesign extends Command.Service<CopyDesign>()('editor/CopyDesign
   );
 }
 
+/** The Command that reads a design file the person chose and says whether it holds a design the editor could have made: a text the schema of the design file decodes, whose wires unify as the editor draws them. A file read anew interrupts the read before it, so that the last file chosen is the one opened. */
+export const OpenDesign = Command.make(
+  'editor/OpenDesign',
+  { args: { file: Schema.instanceOf(File) }, mode: 'switch' },
+  ({ file }) =>
+    HtmlFiles.readAsText(file).pipe(
+      Effect.flatMap(Schema.decodeEffect(Design.DesignJson)),
+      Effect.match({
+        onFailure: (error) =>
+          EditorMessage.RefusedDesign({
+            name: file.name,
+            reason:
+              error._tag === 'FileReadError'
+                ? 'The browser could not read the file.'
+                : `The file holds no design: ${error.message}`,
+          }),
+        onSuccess: (design) =>
+          Result.match(Typing.solve(design, Palette.primitives), {
+            onSuccess: () => EditorMessage.OpenedDesign({ name: file.name, design }),
+            onFailure: (mismatch) =>
+              EditorMessage.RefusedDesign({
+                name: file.name,
+                reason: `The wire from ${mismatch.wire.from.port} of ${mismatch.wire.from.box} into ${mismatch.wire.to.port} of ${mismatch.wire.to.box} does not unify: the output gives ${Typing.format(mismatch.from)}, and the input takes ${Typing.format(mismatch.to)}.`,
+              }),
+          }),
+      }),
+    ),
+);
+
+/** The Command that has the translator check a design: it posts the design file to `/design/check`, which the development server answers with the diagnostics the translator wrote, and says what came back, or why nothing did. It reaches the server through the HTTP client of Effect, so that a test gives it diagnostics of its own. */
+export class CheckDesign extends Command.Service<CheckDesign>()('editor/CheckDesign', {
+  args: { design: Design.Design },
+  success: EditorMessage,
+}) {
+  /** The Command over the HTTP client of Effect, whose answer must have a status of success and be diagnostics. */
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
+      return ({ design }) =>
+        Schema.encodeEffect(Design.DesignJson)(design).pipe(
+          Effect.flatMap((json) =>
+            client.execute(
+              HttpClientRequest.post('/design/check').pipe(
+                HttpClientRequest.bodyText(json, 'application/json'),
+              ),
+            ),
+          ),
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(Diagnostics.Diagnostics)),
+          Effect.match({
+            onSuccess: (diagnostics) => EditorMessage.SucceededCheckDesign({ diagnostics }),
+            onFailure: (error) => EditorMessage.FailedCheckDesign({ reason: error.message }),
+          }),
+        );
+    }),
+  );
+
+  /** The Command over diagnostics given in place of the translator, which it answers every design with, for a test. */
+  static readonly layerTest = (diagnostics: Diagnostics.Diagnostics) =>
+    this.toLayer(() => Effect.succeed(EditorMessage.SucceededCheckDesign({ diagnostics })));
+}
+
 /**
- * The editor without the Layers it provides itself, for a test that provides its own. A primitive chosen in the palette places a box of it on the canvas, and one dragged from the palette places it where it is dropped; a box is selected by a click, by focus or from the inspector, moved on the grid by dragging its header or by the arrow keys, and deleted by Delete or from the inspector; a wire is drawn by dragging from an output port to an input port of another box, or by choosing the one and then the other, as the keyboard does, and is selected by a click or from the inspector and removed by Delete or from the inspector. The view is panned by dragging the canvas or by the arrow keys on it, and zoomed by its buttons, by keys and by a pinch. Everything it holds beyond the design is what the person is doing at the moment.
+ * The editor without the Layers it provides itself, for a test that provides its own. A primitive chosen in the palette places a box of it on the canvas, and one dragged from the palette places it where it is dropped; a box is selected by a click, by focus or from the inspector, moved on the grid by dragging its header or by the arrow keys, and deleted by Delete or from the inspector; a wire is drawn by dragging from an output port to an input port of another box, or by choosing the one and then the other, as the keyboard does, is refused where the types of the design with it do not unify, and is selected by a click or from the inspector and removed by Delete or from the inspector. A design file is opened from the inspector, in place of the design on the canvas, when it holds a design the editor could have made. The design is checked by Lean from the bar over the canvas, and what Lean refuses is marked on the canvas and said in the inspector until the design changes. The view is panned by dragging the canvas or by the arrow keys on it, and zoomed by its buttons, by keys and by a pinch. Everything it holds beyond the design is what the person is doing at the moment.
  */
 export const EditorNoDeps = EditorDef.make({
   init: () => ({
@@ -155,6 +233,9 @@ export const EditorNoDeps = EditorDef.make({
     view: { x: 0, y: 0, zoom: 1 },
     panning: null,
     copied: null,
+    opened: null,
+    refused: null,
+    check: null,
   }),
   update: {
     // A box of the primitive, set a little down and to the right of the last from the top left corner of the view, the point of the canvas that lies there, so that it is in view however the canvas is panned and zoomed. A name the palette does not offer places nothing.
@@ -259,8 +340,8 @@ export const EditorNoDeps = EditorDef.make({
             design: Design.move($.model.dragging.box, $.model.dragging.origin),
             dragging: null,
           }),
-    // A wire starts at the port, or the wire that started there is given up when the port is clicked again.
-    // The click a pointer sends as it ends a drag starts no wire of its own: the drag drew its wire or gave it up.
+    // A wire starts at the port, or the wire that started there is given up when the port is clicked again; either way the refusal of the last wire is done with.
+    // The click a pointer sends as it ends a drag starts no wire of its own: the drag drew its wire, gave it up, or was refused.
     ClickedOutput: ($, { box, port, pointer }) =>
       pointer && $.model.dragged
         ? $.evolve({ dragged: false })
@@ -268,13 +349,15 @@ export const EditorNoDeps = EditorDef.make({
             selected: { _tag: 'Box', id: box },
             connecting: (connecting) =>
               connecting?.box === box && connecting.port === port ? null : { box, port },
+            refused: null,
           }),
-    // The press may become a drag that draws a wire, or stay the click it starts as.
+    // The press may become a drag that draws a wire, or stay the click it starts as; the refusal of the last wire is done with.
     PressedOutput: ($, { box, port, x, y }) =>
       $.evolve({
         selected: { _tag: 'Box', id: box },
         dragged: false,
         drawing: { from: { box, port }, press: { x, y }, pointer: { x, y }, origin: null },
+        refused: null,
       }),
     CompletedMeasureCanvas: ($, { origin }) =>
       $.evolve({ drawing: (drawing) => (drawing === null ? null : { ...drawing, origin }) }),
@@ -300,7 +383,7 @@ export const EditorNoDeps = EditorDef.make({
                 }),
               ),
             ),
-    // A drag released over an input port the wire can enter draws the wire, which is selected, so that the inspector shows it at once; released anywhere else, it draws nothing. A press that never became a drag is a click, which the browser sends next.
+    // A drag released over an input port the wire can enter draws the wire where its types unify, or keeps its refusal where they do not; released anywhere else, it draws nothing. A press that never became a drag is a click, which the browser sends next.
     ReleasedWire: ($, { x, y }) =>
       Option.match(Option.fromNullishOr($.model.drawing), {
         onNone: () => $.model,
@@ -308,21 +391,16 @@ export const EditorNoDeps = EditorDef.make({
           Option.match(aimedOf({ ...$.model, drawing: { ...drawing, pointer: { x, y } } }), {
             onNone: () => $.evolve({ drawing: null }),
             onSome: (to) =>
-              $.evolve({
-                design: Design.connect({ from: drawing.from, to }),
-                selected: { _tag: 'Wire', to },
-                drawing: null,
-              }),
+              $.evolve({ ...withWire($.model.design, { from: drawing.from, to }), drawing: null }),
           }),
       }),
     CancelledWire: ($) => $.evolve({ drawing: null }),
-    // The wire being drawn enters the port, and is selected. Without a wire being drawn, or from the same box, which no composition of the theory wires to itself, the click changes nothing.
+    // The wire being drawn enters the port where its types unify, and is selected, or is refused where they do not; either way it is no longer being drawn. Without a wire being drawn, or from the same box, which no composition of the theory wires to itself, the click changes nothing.
     ClickedInput: ($, { box, port }) =>
       $.model.connecting === null || $.model.connecting.box === box
         ? $.model
         : $.evolve({
-            design: Design.connect({ from: $.model.connecting, to: { box, port } }),
-            selected: { _tag: 'Wire', to: { box, port } },
+            ...withWire($.model.design, { from: $.model.connecting, to: { box, port } }),
             connecting: null,
           }),
     // A click on the canvas deselects and gives up the wire started by a click; the click a pointer sends as it ends a pan only ends the pan.
@@ -528,6 +606,58 @@ export const EditorNoDeps = EditorDef.make({
       }),
     SucceededCopyDesign: ($, { json }) => $.evolve({ copied: { json, succeeded: true } }),
     FailedCopyDesign: ($, { json }) => $.evolve({ copied: { json, succeeded: false } }),
+    // The browser's picker offers JSON files, and neither the outcome of the file chosen before nor that of the last copy is said any longer, as the status says the last of them.
+    ClickedOpen: ($) =>
+      $.evolve({ opened: null, copied: null }).run(
+        HtmlFiles.pick(({ files }) => EditorMessage.PickedDesignFile({ files }), {
+          accept: ['.json', 'application/json'],
+        }),
+      ),
+    // The file chosen is read; a picker dismissed reads nothing.
+    PickedDesignFile: ($, { files }) =>
+      Option.match(Array.head(files), {
+        onNone: () => $.model,
+        onSome: (file) => $.run(OpenDesign.make({ file })),
+      }),
+    // The design of the file takes the place of the one on the canvas, shown from the origin at its own size, as the file places its boxes; nothing the person was doing to the design before stays, nor anything said of it. A box placed next is numbered after the highest number the file gives a box, so that no id is given twice.
+    OpenedDesign: ($, { name, design }) =>
+      $.evolve({
+        design,
+        placed: Math.max(
+          0,
+          ...design.boxes.map((box) =>
+            /^box-[1-9][0-9]*$/.test(box.id) ? Number(box.id.slice('box-'.length)) : 0,
+          ),
+        ),
+        selected: null,
+        connecting: null,
+        dragging: null,
+        drawing: null,
+        dragged: false,
+        view: { x: 0, y: 0, zoom: 1 },
+        panning: null,
+        copied: null,
+        opened: { _tag: 'Opened', name, design },
+        refused: null,
+        check: null,
+      }),
+    RefusedDesign: ($, { name, reason }) => $.evolve({ opened: { _tag: 'Refused', name, reason } }),
+    // The design as it stands goes to the translator; a check still running is left to finish, as the button waits for it.
+    ClickedCheck: ($) =>
+      $.model.check?._tag === 'Checking'
+        ? $.model
+        : $.evolve({ check: { _tag: 'Checking', design: $.model.design } }).run(
+            CheckDesign.make({ design: $.model.design }),
+          ),
+    // The outcome belongs to the design being checked, the one check that runs at a time.
+    SucceededCheckDesign: ($, { diagnostics }) =>
+      $.model.check?._tag === 'Checking'
+        ? $.evolve({ check: { _tag: 'Checked', design: $.model.check.design, diagnostics } })
+        : $.model,
+    FailedCheckDesign: ($, { reason }) =>
+      $.model.check?._tag === 'Checking'
+        ? $.evolve({ check: { _tag: 'Failed', design: $.model.check.design, reason } })
+        : $.model,
   },
   // The keys of the editor are heard on the whole document, wherever focus is: Escape, in a field too, while there is a wire to give up or something to deselect; Delete and Backspace, anywhere but in a field, while something is selected; and the keys that zoom the view anywhere but in a field, as the browser's own zoom with Control or Command is left to the browser. A key an element has handled, as a box handles Delete, is left alone.
   subscriptions: ({ model }) => [
@@ -551,7 +681,12 @@ export const EditorNoDeps = EditorDef.make({
   head: () => [Head.title('Falkara Workspace')],
 });
 
-/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser. */
+/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser, and the Command that checks the design, over the fetch of the browser. */
 export const Editor = EditorNoDeps.pipe(
-  Component.provide(CopyDesign.layer.pipe(Layer.provide(Clipboard.layer))),
+  Component.provide(
+    Layer.mergeAll(
+      CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
+      CheckDesign.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+    ),
+  ),
 );

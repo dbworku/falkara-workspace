@@ -1,4 +1,4 @@
-import { Schema } from 'effect';
+import { Equivalence, Schema, Struct } from 'effect';
 
 /** A schema of a place on the canvas, from its origin, which has no edge: a place left of or above the origin is negative. Measured in CSS pixels. */
 export const Position = Schema.Struct({
@@ -96,6 +96,17 @@ export const fromJson = Schema.decodeExit(DesignJson);
 
 /** The JSON text of a design; or a failure with the reason when the design breaks what the schema checks. */
 export const toJson = Schema.encodeExit(DesignJson);
+
+/** Tells whether two designs give Lean the same terms to elaborate: the same boxes by id, primitive and parameters, in their order, and the same wires, wherever the boxes lie, as Lean reads no position. */
+export const isSameElaboration: Equivalence.Equivalence<Design> = Equivalence.mapInput(
+  Schema.toEquivalence(
+    Schema.Struct({
+      boxes: Schema.Array(Box.mapFields(Struct.omit(['position']))),
+      wires: Schema.Array(Wire),
+    }),
+  ),
+  (design: Design) => ({ boxes: design.boxes.map(Struct.omit(['position'])), wires: design.wires }),
+);
 
 /** The design with nothing on the canvas, which every new design starts as. */
 export const empty: Design = { boxes: [], wires: [] };

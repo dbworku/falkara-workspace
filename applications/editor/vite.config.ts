@@ -4,6 +4,7 @@ import stylex from '@stylexjs/unplugin';
 import { Effect } from 'effect';
 import { defineConfig } from 'vite-plus';
 
+import * as CheckDesignVite from './CheckDesignVite';
 import { environment } from './Environment';
 
 // The values of the design language, which the styles read at compile time through `stylex.env`. They are worked out here, at the edge of the build, which stops with the reason of Falkara Presentation when it refuses one.
@@ -20,6 +21,8 @@ export default defineConfig({
     DevToolsVite.plugin({ port: 4778, dispatch: true }),
     // The document of the editor rendered ahead of the browser: on every request of the development server, and once by the build, which writes it as `index.html` for the browser entry to hydrate.
     HtmlServerVite.plugin({ entry: '/src/Prerender.ts' }),
+    // The check of a design by the translator, which the development server alone answers, at `/design/check`.
+    CheckDesignVite.plugin(),
   ],
   optimizeDeps: {
     entries: ['src/Entrypoint.ts'],

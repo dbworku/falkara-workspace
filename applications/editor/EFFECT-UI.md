@@ -315,3 +315,12 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** 266.54 kB, 91.90 kB gzipped, became 274.84 kB with the grid, whose step the browser now takes from the Space module of `@falkara/presentation` (8.30 kB, none of it Effect UI's), 277.15 kB with panning, 280.40 kB with zooming, 280.96 kB with dragging from the palette, 285.70 kB with the inspector of every box and wire, and 301.30 kB, 102.72 kB gzipped, with the color schemes. The switch alone took 15.60 kB: a second component with a head, which brings in `HtmlHead`, two Command services and Effect's `KeyValueStore`; what share is Effect UI's was not measured.
 - **Workaround:** none sought.
 - **Source:** the output of `vp build` in this directory.
+
+## Typed ports and the check of a design
+
+### 41. A Scene of the editor cannot choose a color scheme
+
+- **Tried:** testing in a `Scene`, in the light and the dark scheme, that a wire whose types do not unify is not drawn and is announced, and that what Lean refuses of a design is drawn.
+- **Happened:** the scheme is the state of the switch, a component of its own inside the editor (entry 38), and a Scene treats a child as a leaf that only `childEmit` speaks for, so no step of a Scene of the editor reaches the switch or its `ReadScheme`. A `Story` of the editor holds no scheme at all.
+- **Workaround:** the tests in both schemes are `ssr` tests, which keep the choice in the local storage of happy-dom, hydrate, and click the buttons of the document themselves, with the DOM that entry 23 needs: the refused wire in `src/Editor.hydration.test.ts`, the refusals of Lean in `src/Editor.check.test.ts`.
+- **Source:** `packages/ui/src/testing/Scene.ts:14-18`.

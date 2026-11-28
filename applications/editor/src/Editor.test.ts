@@ -339,6 +339,49 @@ describe('update', () => {
     }),
   );
 
+  it.effect(
+    'refuses a wire whose types do not unify, by a click or a drag, and keeps the refusal until a wire is started anew',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        story
+          .send(EditorMessage.DroppedPrimitive({ primitive: 'MealyMachine.behavior', x: 0, y: 0 }))
+          .send(
+            EditorMessage.DroppedPrimitive({ primitive: 'MealyMachine.mapOutput', x: 100, y: 50 }),
+          );
+        // Where a pointer over the input port of the second box lies in the viewport, the canvas panel lying at the corner of the viewport.
+        const input = Geometry.inputAnchor(
+          story.model.design.boxes[1]?.position ?? { x: 0, y: 0 },
+          0,
+        );
+
+        story
+          .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'behavior', pointer: false }))
+          .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'machine' }));
+        expect(story.model.design.wires).toStrictEqual([]);
+        expect(story.model.connecting).toBe(null);
+        expect(story.model.selected).toStrictEqual({ _tag: 'Box', id: 'box-1' });
+        expect(story.model.refused?.wire).toStrictEqual({
+          from: { box: 'box-1', port: 'behavior' },
+          to: { box: 'box-2', port: 'machine' },
+        });
+
+        story.send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'behavior', pointer: false }));
+        expect(story.model.refused).toBe(null);
+
+        story
+          .send(EditorMessage.PressedEscape())
+          .send(EditorMessage.PressedOutput({ box: 'box-1', port: 'behavior', x: 200, y: 100 }))
+          .send(EditorMessage.MovedWire({ x: input.x + 10, y: input.y }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(0, 0)))
+          .send(EditorMessage.ReleasedWire({ x: input.x, y: input.y }))
+          .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'behavior', pointer: true }));
+        expect(story.model.design.wires).toStrictEqual([]);
+        expect(story.model.drawing).toBe(null);
+        expect(story.model.refused?.wire.to).toStrictEqual({ box: 'box-2', port: 'machine' });
+      }),
+  );
+
   it.effect('gives up the wire being drawn when its output port is clicked again', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
@@ -899,7 +942,7 @@ describe('view', () => {
               Locator.attr('draggable', 'true'),
             ),
           )
-          .toHaveCount(5)
+          .toHaveCount(7)
           .drop(HtmlLocator.role('region', { name: 'Canvas' }), {
             data: { 'application/x-falkara-primitive': 'MealyMachine.series' },
             x: 300,
@@ -1186,6 +1229,72 @@ describe('view', () => {
     }),
   );
 
+  it.effect('draws no wire whose types do not unify, and announces and shows why', () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(Editor, {});
+      const inspector = HtmlLocator.role('complementary', { name: 'Inspector' });
+      const refusal =
+        'Refused the wire from behavior of Behavior 2 into machine of Map output 3: the output gives Stream ?box-1.Output, and the input takes MealyMachine ?box-3.Input ?box-3.Output ?box-3.State.';
+      scene
+        .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
+        .click(HtmlLocator.role('button', { name: 'Behavior' }))
+        .click(HtmlLocator.role('button', { name: 'Map output' }))
+        .click(HtmlLocator.role('button', { name: 'Output machine of Mealy machine 1' }))
+        .click(HtmlLocator.role('button', { name: 'Input machine of Behavior 2' }));
+
+      scene
+        .expect(HtmlLocator.role('button', { name: 'Output behavior of Behavior 2' }))
+        .toHaveAttribute('title', 'Stream ?box-1.Output')
+        .click(HtmlLocator.role('button', { name: 'Output behavior of Behavior 2' }))
+        .click(HtmlLocator.role('button', { name: 'Input machine of Map output 3' }))
+        .expect(canvasStatus)
+        .toHaveText(refusal)
+        .expect(Locator.inside(inspector, Locator.text(refusal)))
+        .toExist()
+        .expect(HtmlLocator.role('button', { name: 'Input machine of Map output 3' }))
+        .toHaveAttribute('title', 'MealyMachine ?box-3.Input ?box-3.Output ?box-3.State')
+        // The one wire drawn, as it is seen and as the pointer selects it.
+        .expect(Locator.tag('path'))
+        .toHaveCount(2)
+        .click(HtmlLocator.role('button', { name: 'Output behavior of Behavior 2' }))
+        .fireDocument('keydown', { key: 'Escape' })
+        .expect(canvasStatus)
+        .toHaveText('Boxes: 3. Wires: 1.');
+    }),
+  );
+
+  it.effect('shows the type of every port of the selected box as the wires solve it', () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(Editor, {});
+      const inspector = HtmlLocator.role('complementary', { name: 'Inspector' });
+      scene
+        .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
+        .click(HtmlLocator.role('button', { name: 'Series' }))
+        .click(HtmlLocator.role('button', { name: 'Output machine of Mealy machine 1' }))
+        .click(HtmlLocator.role('button', { name: 'Input second of Series 2' }))
+        .click(Locator.inside(inspector, HtmlLocator.role('button', { name: 'Series 2' })))
+        .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)));
+
+      scene
+        .expect(
+          Locator.inside(
+            inspector,
+            Locator.text('Input second: MealyMachine ?box-1.Input ?box-1.Output ?box-1.State'),
+          ),
+        )
+        .toExist()
+        .expect(
+          Locator.inside(
+            inspector,
+            Locator.text(
+              'Output machine: MealyMachine ?box-2.Input ?box-1.Output (?box-2.FirstState × ?box-1.State)',
+            ),
+          ),
+        )
+        .toExist();
+    }),
+  );
+
   it.effect('keeps an input port focusable and inert while no wire is drawn', () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(Editor, {});
@@ -1255,7 +1364,7 @@ describe('view', () => {
         .type(HtmlLocator.role('textbox', { name: 'structure' }), 'counter')
         .expect(HtmlLocator.role('textbox', { name: 'structure' }))
         .toHaveValue('counter')
-        .expect(Locator.tag('pre'))
+        .expect(HtmlLocator.role('group', { name: 'Design file' }))
         .toHaveText(/"parameters": \{ "structure": "counter" \}/);
     }),
   );

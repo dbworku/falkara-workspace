@@ -1,7 +1,9 @@
 import { describe, expect, it } from '@effect/vitest';
-import { Exit } from 'effect';
+import { Exit, Schema } from 'effect';
 
 import * as Design from '#src/Design';
+
+import twice from '../designs/Twice.design.json';
 
 /** A design of two boxes with a wire from the first into the second. */
 const wired: Design.Design = {
@@ -46,6 +48,20 @@ describe('fromJson', () => {
     );
   });
 
+  it('reads the sample design of the translator, `designs/Twice.design.json`', () => {
+    const design = Schema.decodeExit(Design.Design)(twice);
+
+    expect(Exit.map(design, (design) => design.boxes.map((box) => box.primitive))).toStrictEqual(
+      Exit.succeed([
+        'MealyMachine.make',
+        'MealyMachine.make',
+        'MealyMachine.mapOutput',
+        'MealyMachine.series',
+        'MealyMachine.behavior',
+      ]),
+    );
+  });
+
   it('refuses a text that is not JSON', () => {
     expect(Exit.isFailure(Design.fromJson('{"boxes":'))).toBe(true);
   });
@@ -77,6 +93,23 @@ describe('fromJson', () => {
     const design = Design.toJson({ boxes: wired.boxes, wires: [...wired.wires, ...wired.wires] });
 
     expect(Exit.isFailure(design)).toBe(true);
+  });
+});
+
+describe('isSameElaboration', () => {
+  it('takes a design with a box moved for the same, as Lean reads no position', () => {
+    expect(Design.isSameElaboration(wired, Design.move('box-2', { x: 8, y: 16 })(wired))).toBe(
+      true,
+    );
+  });
+
+  it('tells a design apart from one with a parameter written anew or a wire removed', () => {
+    expect(
+      Design.isSameElaboration(wired, Design.setParameter('box-1', 'structure', 'toggle')(wired)),
+    ).toBe(false);
+    expect(
+      Design.isSameElaboration(wired, Design.disconnect({ box: 'box-2', port: 'machine' })(wired)),
+    ).toBe(false);
   });
 });
 

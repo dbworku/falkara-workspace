@@ -1,0 +1,248 @@
+// @vitest-environment happy-dom
+import { HtmlFiles } from '@effect/ui/html';
+import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing';
+import { Locator, Story } from '@effect/ui/testing';
+import { describe, expect, it } from '@effect/vitest';
+import { Effect } from 'effect';
+
+import * as Design from '#src/Design';
+import { CopyDesign, Editor, OpenDesign } from '#src/Editor';
+import { EditorMessage } from '#src/EditorDefinition';
+
+/** A design file as a person keeps it: a Mealy machine wired into the machine that maps its outputs, numbered `box-1` and `box-5`, as after three boxes were deleted. */
+const wired: Design.Design = {
+  boxes: [
+    {
+      id: 'box-1',
+      primitive: 'MealyMachine.make',
+      position: { x: 32, y: 32 },
+      parameters: { structure: 'fun (state input : Rat) => (state + input, state + input)' },
+    },
+    {
+      id: 'box-5',
+      primitive: 'MealyMachine.mapOutput',
+      position: { x: 320, y: 32 },
+      parameters: { f: 'fun total => total * 2' },
+    },
+  ],
+  wires: [{ from: { box: 'box-1', port: 'machine' }, to: { box: 'box-5', port: 'machine' } }],
+};
+
+/** The file the person chooses, which holds the design `wired` as the editor writes it. */
+const wiredFile = new File([JSON.stringify(wired, null, 2)], 'Wired.design.json', {
+  type: 'application/json',
+});
+
+/** The status of the design file in the inspector, which says how the last opening or copy went. */
+const fileStatus = Locator.inside(
+  HtmlLocator.role('complementary', { name: 'Inspector' }),
+  Locator.attr('role', 'status'),
+);
+
+describe('OpenDesign', () => {
+  it.effect('opens a file that holds a design whose wires unify', () =>
+    Effect.gen(function* () {
+      const message = yield* OpenDesign.make({ file: wiredFile }).effect;
+
+      expect(message).toStrictEqual(
+        EditorMessage.OpenedDesign({ name: 'Wired.design.json', design: wired }),
+      );
+    }),
+  );
+
+  it.effect('refuses a file that holds no JSON', () =>
+    Effect.gen(function* () {
+      const file = new File(['{"boxes":'], 'Broken.design.json');
+
+      const message = yield* OpenDesign.make({ file }).effect;
+
+      expect(message).toStrictEqual(
+        EditorMessage.RefusedDesign({
+          name: 'Broken.design.json',
+          reason: 'The file holds no design: Expected a valid JSON string',
+        }),
+      );
+    }),
+  );
+
+  it.effect('refuses a file whose wire joins no box of the design', () =>
+    Effect.gen(function* () {
+      const file = new File(
+        [JSON.stringify({ boxes: [], wires: [wired.wires[0]] })],
+        'Unjoined.design.json',
+      );
+
+      const message = yield* OpenDesign.make({ file }).effect;
+
+      expect(message).toStrictEqual(
+        EditorMessage.RefusedDesign({
+          name: 'Unjoined.design.json',
+          reason:
+            'The file holds no design: Expected every wire to join two boxes of the design\n  at ["wires"]',
+        }),
+      );
+    }),
+  );
+
+  it.effect('refuses a file whose wire does not unify, as the editor never draws one', () =>
+    Effect.gen(function* () {
+      const file = new File(
+        [
+          JSON.stringify({
+            boxes: [
+              {
+                id: 'box-1',
+                primitive: 'MealyMachine.behavior',
+                position: { x: 0, y: 0 },
+                parameters: { state: '0', inputs: "Stream'.const 1" },
+              },
+              wired.boxes[1],
+            ],
+            wires: [
+              { from: { box: 'box-1', port: 'behavior' }, to: { box: 'box-5', port: 'machine' } },
+            ],
+          }),
+        ],
+        'Mismatched.design.json',
+      );
+
+      const message = yield* OpenDesign.make({ file }).effect;
+
+      expect(message).toStrictEqual(
+        EditorMessage.RefusedDesign({
+          name: 'Mismatched.design.json',
+          reason:
+            'The wire from behavior of box-1 into machine of box-5 does not unify: the output gives Stream ?box-1.Output, and the input takes MealyMachine ?box-5.Input ?box-5.Output ?box-5.State.',
+        }),
+      );
+    }),
+  );
+});
+
+describe('update', () => {
+  it.effect(
+    'opens the file chosen in place of the design, from the origin, and numbers the next box after those of the file',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        const opened = yield* OpenDesign.make({ file: wiredFile }).effect;
+        story
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }))
+          .send(EditorMessage.PressedCanvasArrow({ key: 'ArrowLeft' }));
+
+        story
+          .send(EditorMessage.ClickedOpen())
+          .expectExact(HtmlFiles.Pick)
+          .resolve(HtmlFiles.Pick, { opened: true, files: [wiredFile] })
+          .expectExact(OpenDesign)
+          .resolve(OpenDesign, opened);
+
+        expect(story.model.design).toStrictEqual(wired);
+        expect(story.model.selected).toBeNull();
+        expect(story.model.view).toStrictEqual({ x: 0, y: 0, zoom: 1 });
+        expect(story.model.opened).toStrictEqual({
+          _tag: 'Opened',
+          name: 'Wired.design.json',
+          design: wired,
+        });
+        story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+        expect(story.model.design.boxes.map((box) => box.id)).toStrictEqual([
+          'box-1',
+          'box-5',
+          'box-6',
+        ]);
+      }),
+  );
+
+  it.effect('reads nothing when the picker is dismissed', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+
+      story
+        .send(EditorMessage.ClickedOpen())
+        .resolve(HtmlFiles.Pick, { opened: true, files: [] })
+        .expectNone();
+
+      expect(story.model.design).toStrictEqual(Design.empty);
+      expect(story.model.opened).toBeNull();
+    }),
+  );
+
+  it.effect('keeps the design on the canvas when the file is refused', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+      story.send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make' }));
+      const design = story.model.design;
+
+      story
+        .send(EditorMessage.ClickedOpen())
+        .resolve(HtmlFiles.Pick, { opened: true, files: [wiredFile] })
+        .resolve(
+          OpenDesign,
+          EditorMessage.RefusedDesign({ name: 'Wired.design.json', reason: 'A reason.' }),
+        );
+
+      expect(story.model.design).toStrictEqual(design);
+      expect(story.model.opened).toStrictEqual({
+        _tag: 'Refused',
+        name: 'Wired.design.json',
+        reason: 'A reason.',
+      });
+    }),
+  );
+});
+
+describe('view', () => {
+  it.effect('says the file was opened until the design changes', () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(Editor, {});
+      const opened = yield* OpenDesign.make({ file: wiredFile }).effect;
+
+      scene
+        .click(HtmlLocator.role('button', { name: 'Open' }))
+        .expectExact(HtmlFiles.Pick)
+        .resolve(HtmlFiles.Pick, { opened: true, files: [wiredFile] })
+        .resolve(OpenDesign, opened)
+        .expect(fileStatus)
+        .toHaveText('Opened Wired.design.json.')
+        .expect(HtmlLocator.role('group', { name: 'Map output 5' }))
+        .toExist()
+        .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
+        .expect(fileStatus)
+        .toHaveText('');
+    }),
+  );
+
+  it.effect('says why the file was refused, in place of what was said of the last copy', () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(Editor, {});
+
+      scene
+        .click(HtmlLocator.role('button', { name: 'Copy' }))
+        .resolve(
+          CopyDesign,
+          EditorMessage.SucceededCopyDesign({ json: '{\n  "boxes": [],\n  "wires": []\n}' }),
+        )
+        .expect(fileStatus)
+        .toHaveText('Copied.')
+        .click(HtmlLocator.role('button', { name: 'Open' }))
+        .resolve(HtmlFiles.Pick, { opened: true, files: [wiredFile] })
+        .resolve(
+          OpenDesign,
+          EditorMessage.RefusedDesign({
+            name: 'Wired.design.json',
+            reason: 'The browser could not read the file.',
+          }),
+        )
+        .expect(fileStatus)
+        .toHaveText('Could not open Wired.design.json.')
+        .expect(
+          Locator.inside(
+            HtmlLocator.role('complementary', { name: 'Inspector' }),
+            Locator.text('The browser could not read the file.'),
+          ),
+        )
+        .toExist();
+    }),
+  );
+});

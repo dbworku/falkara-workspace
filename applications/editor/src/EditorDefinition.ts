@@ -2,9 +2,11 @@ import { UiSchema } from '@effect/ui';
 import { Html } from '@effect/ui/html';
 import { Array, Option, Schema } from 'effect';
 
-import { Design, Port, Position } from '#src/Design';
+import { Design, Port, Position, isSameElaboration } from '#src/Design';
+import * as Diagnostics from '#src/Diagnostics';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
+import * as Typing from '#src/Typing';
 
 /** A schema of how the canvas is shown in its panel: where the origin of the canvas lies in the panel, in CSS pixels of the panel, and the factor the canvas is drawn larger or smaller by. A point of the canvas lies in the panel at the point times the zoom, plus the origin. The canvas has no edge, so the view pans without limit. */
 export const View = Schema.Struct({
@@ -46,6 +48,48 @@ export const Entity = Schema.Union([
 
 /** What can be selected in the design: a box or a wire. */
 export type Entity = typeof Entity.Type;
+
+/** A schema of the last check of the design by Lean: running, done with the diagnostics the translator wrote, or failed before the translator answered; each with the design it checks, which tells whether the design changed since. */
+export const Check = Schema.Union([
+  Schema.TaggedStruct('Checking', {
+    /** The design being checked. */
+    design: Design,
+  }),
+  Schema.TaggedStruct('Checked', {
+    /** The design that was checked. */
+    design: Design,
+    /** What the translator wrote of the design. */
+    diagnostics: Diagnostics.Diagnostics,
+  }),
+  Schema.TaggedStruct('Failed', {
+    /** The design that was to be checked. */
+    design: Design,
+    /** Why no diagnostics came back, as the request or the reading of the answer failed. */
+    reason: Schema.String,
+  }),
+]);
+
+/** The last check of the design by Lean. */
+export type Check = typeof Check.Type;
+
+/** A schema of the last design file chosen to be opened, by its name: opened, with the design it held, which tells whether the design changed since; or refused, for the reason the file is no design the editor could have made. */
+export const Opened = Schema.Union([
+  Schema.TaggedStruct('Opened', {
+    /** The name of the file. */
+    name: Schema.String,
+    /** The design the file held, which the canvas took. */
+    design: Design,
+  }),
+  Schema.TaggedStruct('Refused', {
+    /** The name of the file. */
+    name: Schema.String,
+    /** Why the design on the canvas stayed: the file could not be read, held no design, or held a wire whose types do not unify. */
+    reason: Schema.String,
+  }),
+]);
+
+/** The last design file chosen to be opened. */
+export type Opened = typeof Opened.Type;
 
 /** A schema of what the editor holds: the design, and what the person is doing to it, which no design file keeps. */
 export const EditorModel = Schema.Struct({
@@ -107,10 +151,26 @@ export const EditorModel = Schema.Struct({
       succeeded: Schema.Boolean,
     }),
   ),
+  /** The last design file chosen to be opened, which the inspector says: opened, for as long as the design stays what the file held; refused, until another file is chosen. */
+  opened: Schema.NullOr(Opened),
+  /** The last wire refused as its types do not unify with those of the design, which the canvas announces and the inspector shows until a wire is drawn or started anew. */
+  refused: Schema.NullOr(Typing.Mismatch),
+  /** The last check of the design by Lean, if the design was ever checked. */
+  check: Schema.NullOr(Check),
 });
 
 /** What the editor holds. */
 export type EditorModel = typeof EditorModel.Type;
+
+/** Whether the design changed since its last check in a way Lean reads: a box or a wire added or removed, or a parameter written anew; moving a box changes nothing Lean reads. */
+export const isStale = (model: EditorModel): boolean =>
+  model.check !== null && !isSameElaboration(model.check.design, model.design);
+
+/** The diagnostics of the design as it stands: those of the last check, if it is done and the design has not changed since in a way Lean reads. */
+export const diagnosticsOf = (model: EditorModel): Option.Option<Diagnostics.Diagnostics> =>
+  model.check?._tag === 'Checked' && !isStale(model)
+    ? Option.some(model.check.diagnostics)
+    : Option.none();
 
 /** The output port a wire is being drawn from by either way, if one is: the port chosen by a click or by the keyboard, or the port a drag started on. */
 export const sourceOf = (model: EditorModel): Port | null =>
@@ -134,7 +194,8 @@ export const aimedOf = (model: EditorModel): Option.Option<Port> =>
           ? []
           : Option.match(Palette.find(box.primitive), {
               onNone: () => [],
-              onSome: (primitive) => primitive.inputs.map((port, index) => ({ box, port, index })),
+              onSome: (primitive) =>
+                primitive.inputs.map((port, index) => ({ box, port: port.name, index })),
             }),
       ),
       ({ box, index }) => Geometry.isOverInput(pointer, box.position, index),
@@ -178,14 +239,22 @@ export const boundsOf = (
                 from.position,
                 Option.match(Palette.find(from.primitive), {
                   onNone: () => 0,
-                  onSome: (primitive) => Math.max(primitive.outputs.indexOf(wire.from.port), 0),
+                  onSome: (primitive) =>
+                    Math.max(
+                      primitive.outputs.findIndex((port) => port.name === wire.from.port),
+                      0,
+                    ),
                 }),
               );
               const end = Geometry.inputAnchor(
                 to.position,
                 Option.match(Palette.find(to.primitive), {
                   onNone: () => 0,
-                  onSome: (primitive) => Math.max(primitive.inputs.indexOf(wire.to.port), 0),
+                  onSome: (primitive) =>
+                    Math.max(
+                      primitive.inputs.findIndex((port) => port.name === wire.to.port),
+                      0,
+                    ),
                 }),
               );
               return {
@@ -284,6 +353,20 @@ export const EditorMessage = UiSchema.TaggedEnum({
   SucceededCopyDesign: { json: Schema.String },
   /** The clipboard refused the text of the design file, as a browser does outside a secure page or without permission. */
   FailedCopyDesign: { json: Schema.String },
+  /** The open button of the design file was clicked. */
+  ClickedOpen: {},
+  /** The file picker settled, with the files chosen, none when it was dismissed or the browser did not open it. */
+  PickedDesignFile: { files: Schema.Array(Schema.instanceOf(File)) },
+  /** A design file was read and held a design the editor could have made, by the name of the file. */
+  OpenedDesign: { name: Schema.String, design: Design },
+  /** A design file was refused, by its name, for a reason. */
+  RefusedDesign: { name: Schema.String, reason: Schema.String },
+  /** The check button was clicked. */
+  ClickedCheck: {},
+  /** The translator checked the design being checked and wrote its diagnostics. */
+  SucceededCheckDesign: { diagnostics: Diagnostics.Diagnostics },
+  /** The check of the design being checked brought back no diagnostics, as the request failed or its answer was no diagnostics, for a reason. */
+  FailedCheckDesign: { reason: Schema.String },
 });
 
 /** What happens in the editor. */
