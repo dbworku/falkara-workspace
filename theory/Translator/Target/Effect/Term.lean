@@ -148,7 +148,7 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .pair (some (firstName, secondName)) first second =>
     return .expression (.object [.mk none firstName (expressionOf (← lowerBody context first)),
       .mk none secondName (expressionOf (← lowerBody context second))])
-  | .apply function argument =>
+  | .apply function argument | .applyMorphism function argument =>
     return .expression (.call (expressionOf (← lowerBody context function))
       [expressionOf (← lowerBody context argument)])
   | .lambda binder body => do

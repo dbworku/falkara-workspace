@@ -85,7 +85,7 @@ def Core.Term.mentions : Nat → String → Core.Term → Bool
     | .bound bound | .sample bound => bound == name
     | .natural _ => false
     | .element inner _ | .field inner _ => Core.Term.mentions fuel name inner
-    | .pair _ first second | .apply first second =>
+    | .pair _ first second | .apply first second | .applyMorphism first second =>
       Core.Term.mentions fuel name first || Core.Term.mentions fuel name second
     | .lambda _ body => Core.Term.mentions fuel name body
     | .bind bound value body =>
@@ -163,7 +163,8 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
                 (TermTree.domainOf erasedArguments) with
             | some { action := .erase kept, .. } =>
               match erasedArguments[kept]? with
-              | some (.mk morphism _) => return .apply (← translate morphism) (← translate argument)
+              | some (.mk morphism _) =>
+                return .applyMorphism (← translate morphism) (← translate argument)
               | none => throw (.noTestExpression source)
             | _ => throw (.noTestExpression source)
           | _ => throw (.noTestExpression source)

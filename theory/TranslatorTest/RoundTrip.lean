@@ -38,14 +38,14 @@ The body of every function that the reading reads is printed back into Lean as a
 parameters and closed against the definition it was read from, by `rfl` or else by the congruence
 of the unfold that both apply, at steps that differ by an option mapped by the pair of the
 components of every pair, the identity by the eta rule of pairs, which `Option.map_id'` closes. The
-bodies of the stream and the resumption coalgebras, of a sequence coalgebra but its behavior, and
-the maps of the outputs of a deterministic automaton and of the inputs of a stream coalgebra close
-by `rfl`, and the behavior of a sequence coalgebra by the congruence, as its step gives a record
-within an option, which the translation maps to a pair. The bodies of a Mealy machine, and of a
-deterministic automaton that gives a morphism, read but do not elaborate, as a morphism that a
-`let` binds applies in Lean only where the `let` names its type, which the core does not hold.
-Every other function has no body that the reading reads, as its body takes the head of a stream,
-which a target takes only by an effect.
+bodies of the stream and the resumption coalgebras, the combinators of a Mealy machine, the steps
+and the map of the outputs of a sequence coalgebra, and the map of the outputs and the Mealy
+machine of a deterministic automaton close by `rfl`, and the behavior of a sequence coalgebra by the
+congruence, as its step gives a record within an option, which the translation maps to a pair. The
+map of the inputs of a deterministic automaton reads but does not elaborate, as its morphism lies
+within a pair, where the printing takes it for a function, as it takes a function for a morphism
+only where the function leads a field. Every other function has no body that the reading reads, as
+its body takes the head of a stream, which a target takes only by an effect.
 
 ## Implementation Notes
 
@@ -149,14 +149,12 @@ info: [("Falkara.Simulation.Coalgebra", "a bundled structure is a declaration of
 /--
 info: [("Falkara.Simulation.MealyMachine.behavior", "the body has no term of the core"),
   ("Falkara.Simulation.MealyMachine.steps", "the body has no term of the core"),
-  ("Falkara.Simulation.MealyMachine.mapOutput", "the text does not elaborate"),
-  ("Falkara.Simulation.MealyMachine.mapInput", "the text does not elaborate"),
-  ("Falkara.Simulation.MealyMachine.series", "the text does not elaborate"),
-  ("Falkara.Simulation.MealyMachine.parallel", "the text does not elaborate"),
+  ("Falkara.Simulation.MealyMachine.mapOutput", "rfl"), ("Falkara.Simulation.MealyMachine.mapInput", "rfl"),
+  ("Falkara.Simulation.MealyMachine.series", "rfl"), ("Falkara.Simulation.MealyMachine.parallel", "rfl"),
   ("Falkara.Simulation.DeterministicAutomaton.behavior", "the body has no term of the core"),
   ("Falkara.Simulation.DeterministicAutomaton.mapOutput", "rfl"),
   ("Falkara.Simulation.DeterministicAutomaton.mapInput", "the text does not elaborate"),
-  ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine", "the text does not elaborate"),
+  ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine", "rfl"),
   ("Falkara.Simulation.SequenceCoalgebra.behavior", "a congruence"),
   ("Falkara.Simulation.SequenceCoalgebra.steps", "rfl"), ("Falkara.Simulation.SequenceCoalgebra.mapOutput", "rfl"),
   ("Falkara.Simulation.ResumptionCoalgebra.toSequenceCoalgebra", "rfl"),
@@ -176,7 +174,9 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "the body has no term of the
   -- The fields of the core take the names that the attribute `counterpart` gives them: the
   -- structure of a coalgebra and the output and the next state of the product of a step.
   let fields := [("structure", "str"), ("output", "1"), ("next", "2")]
-  names.mapM fun name ↦ do
+  -- The elaboration of a printed body adds the matchers of its patterns to the environment, which
+  -- the check leaves as it found it.
+  names.mapM fun name ↦ Lean.withoutModifyingEnv do
     let result ← match ← bodyOf context `Falkara.Simulation name with
       | .error _ => pure "the body has no term of the core"
       | .ok body =>

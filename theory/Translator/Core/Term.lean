@@ -13,10 +13,10 @@ public import Translator.Core.Type
 
 The module defines the terms of the core of the translator, which neither the theory nor a target
 dictates: a variable, the data that a test draws for a variable, a natural number, an element of a
-tuple, a field of a record or a structure, a pair, the application of a function, a function of one
-parameter by the pattern that takes its argument apart, a value bound to a name in a term, the
-construction of a structure of the theory from its fields, the call of a function of the theory,
-and the application of a primitive of a target.
+tuple, a field of a record or a structure, a pair, the application of a function or of a morphism
+of the category of types, a function of one parameter by the pattern that takes its argument
+apart, a value bound to a name in a term, the construction of a structure of the theory from its
+fields, the call of a function of the theory, and the application of a primitive of a target.
 
 ## Implementation Notes
 
@@ -26,6 +26,11 @@ a target. A pattern of a pair holds them for the same reason.
 
 A parameter and the carrier of a structure hold a type only where a target cannot infer it, as a
 target infers both from the term in every other place.
+
+The application of a morphism stays apart from the application of a function, as every target
+applies a morphism as a function while Lean applies it by its function, `ConcreteCategory.hom`, so
+that a target that is Lean, the round trip of the translator, applies a morphism that a `let`
+binds, whose type Lean reads as the object of a functor rather than as a morphism.
 
 A variable that a test draws reads its value from the data of the test, while the data itself is a
 term of its own, as the first element of a stream that a test draws is the first element of the
@@ -74,6 +79,8 @@ inductive Term where
   | pair (fields : Option (String × String)) (first second : Term)
   /-- The application of a function to an argument. -/
   | apply (function argument : Term)
+  /-- The application of a morphism of the category of types to an argument. -/
+  | applyMorphism (morphism argument : Term)
   /-- A function of one parameter by its binder. -/
   | lambda (binder : Binder) (body : Term)
   /-- A value bound to a name in a body. -/

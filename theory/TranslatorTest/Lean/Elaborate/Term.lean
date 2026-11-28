@@ -141,7 +141,8 @@ error: `unknown` has no expression in a test of TypeScript.
     | .ok term =>
       return term == .construct streamCoalgebra none [("structure",
         .lambda ⟨.name "state", none⟩
-          (.bind "step" (.apply (.field (.bound "coalgebra") "structure") (.bound "state"))
+          (.bind "step"
+            (.applyMorphism (.field (.bound "coalgebra") "structure") (.bound "state"))
             (.pair (some ("output", "next"))
               (.apply (.bound "f") (.field (.bound "step") "output"))
               (.field (.bound "step") "next"))))]

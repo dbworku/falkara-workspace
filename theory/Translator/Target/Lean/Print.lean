@@ -39,6 +39,10 @@ that leads a field of a structure, past the values that the field binds, takes i
 field of a kind of system whose value is a function is a morphism of the category of types, the
 functions of a Mealy machine at both of its levels. A structure takes its carrier where the core
 gives it, as a product of carriers, which Lean infers from no pattern, and `_` otherwise.
+
+A morphism applies by `ConcreteCategory.hom`, whose argument Lean unifies with a morphism by
+unfolding its type, so a morphism that a `let` binds applies, whose type Lean reads as the object of
+a functor, where an application by coercion would find no function.
 -/
 
 public section
@@ -142,7 +146,8 @@ def Binder.toLean (context : Context) (binder : Core.Binder) : Except String Str
 
 /-- Gives the text of Lean that a term of the core takes, or the reason where it has none: a
 variable by its name, a natural number as a literal, an element of a pair and a field by their
-projections, a pair, an application, a function by its binder, a binding as a `let`, a structure
+projections, a pair, an application, the application of a morphism by the function of the morphism,
+which the rules give, a function by its binder, a binding as a `let`, a structure
 by its anonymous constructor with its carrier, `_` where the core leaves it to a target, every
 function that leads a field, past the values that it binds, as a morphism of the category of types,
 a function of the theory by its declaration, and a primitive by the constant that the rules give
@@ -162,6 +167,9 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
       return s!"({← print value}).{projection}"
     | .pair _ first second => return s!"({← print first}, {← print second})"
     | .apply function argument => return s!"({← print function} {← print argument})"
+    | .applyMorphism morphism argument => do
+      return s!"({← constantOf context.toContext (.erase 8)} {← print morphism} \
+        {← print argument})"
     | .lambda binder body => do
       return s!"(fun {← Binder.toLean context.toContext binder} ↦ {← print body})"
     | .bind name value body => return s!"(let {name} := {← print value}; {← print body})"
