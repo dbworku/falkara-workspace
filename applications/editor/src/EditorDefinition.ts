@@ -114,7 +114,7 @@ export const FileItem = Schema.Literals(['open', 'save', 'copy', 'json', 'shortc
 /** An item of the menu of the design file. */
 export type FileItem = typeof FileItem.Type;
 
-/** A schema of a notification over the canvas: its number, which names it among the others, whether it tells of a success, which goes by itself, or of an error, which stays until the person dismisses it, what it says, what its one action does, if it has one, and whether the pointer rests on it, which holds it. */
+/** A schema of a notification over the canvas: its number, which names it among the others, whether it tells of a success, which goes by itself, or of an error, which stays until the person dismisses it, what it says, what its one action does, if it has one, whether the pointer rests on it, which holds it, and how long it has left to stay, which a hold keeps. */
 export const Toast = Schema.Struct({
   /** The number of the notification, one more than that of the one before. */
   id: Schema.Int,
@@ -126,6 +126,10 @@ export const Toast = Schema.Struct({
   action: Schema.NullOr(Schema.Literal('problems')),
   /** Whether the pointer rests on it, which holds it where it would go by itself. */
   paused: Schema.Boolean,
+  /** How many milliseconds it has left to stay, counted from when it was last shown or let go. */
+  remaining: Schema.Finite,
+  /** The time of the clock, in milliseconds, at which it was last shown or let go, once the clock has told it, which a hold counts its stay from. */
+  shownAt: Schema.NullOr(Schema.Finite),
 });
 
 /** A notification over the canvas. */
@@ -882,6 +886,10 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ExpiredToast: { id: Schema.Int },
   /** The pointer came to rest on a notification or left it, by its number. */
   HoveredToast: { id: Schema.Int, paused: Schema.Boolean },
+  /** The clock told the time a notification of a success was shown or let go at, in milliseconds. */
+  ShowedToast: { id: Schema.Int, at: Schema.Finite },
+  /** The clock told the time the pointer came to rest on a notification of a success at, in milliseconds. */
+  HeldToast: { id: Schema.Int, at: Schema.Finite },
   /** The action of a notification was clicked, by its number. */
   ClickedToastAction: { id: Schema.Int },
   /** The pointer came over a wire, named by the input port it enters. */
@@ -961,6 +969,8 @@ export const EditorMessage = UiSchema.TaggedEnum({
   PressedZoom: { direction: ZoomDirection },
   /** The canvas panel was measured to zoom the view about its centre: the zoom to go to, and the centre of the panel in the panel, or nothing when it is not drawn. */
   CompletedMeasureZoom: { zoom: Schema.Finite, centre: Schema.NullOr(Position) },
+  /** The canvas panel was measured to fit the view to boxes of the design: the boxes, by their ids, and the rectangle of the panel in the viewport, or nothing when it is not drawn. */
+  CompletedMeasureFit: { ids: Schema.Array(Schema.String), panel: Schema.NullOr(Rectangle) },
   /** A wire was clicked on the canvas, the wire named by the input port it enters. */
   ClickedWire: { to: Port },
   /** A box or a wire was clicked in the lists of the inspector. */

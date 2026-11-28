@@ -10,6 +10,7 @@ import {
   EditorMessage,
   activeOf,
   aimedOf,
+  boundsOfBox,
   outlineActiveOf,
   pointerOf,
   selectedBoxesOf,
@@ -891,6 +892,70 @@ describe('update', () => {
       });
       expect(story.model.view.zoom).toBe(Geometry.minimumZoom);
     }),
+  );
+
+  it.effect(
+    'fits the view to the panel as it is measured, not as the browser last told of it, as right after a panel folds',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        story
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.ResizedCanvas({ x: 200, y: 0, width: 400, height: 640 }));
+
+        story
+          .send(EditorMessage.ChoseZoom({ choice: 'fit' }))
+          .expectExact(HtmlCommand.Measure)
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(200, 0)));
+
+        // The box placed, as the first is, at the first offset.
+        const bounds = boundsOfBox({
+          id: 'box-1',
+          primitive: 'MealyMachine.make',
+          position: { x: Geometry.firstBoxOffset, y: Geometry.firstBoxOffset },
+          parameters: { structure: '' },
+        });
+        expect(story.model.view).toStrictEqual(Geometry.fit(bounds, canvasAt(200, 0), 1));
+        expect(story.model.view).not.toStrictEqual(
+          Geometry.fit(bounds, { width: 400, height: 640 }, 1),
+        );
+        expect(story.model.panel).toStrictEqual({ x: 200, y: 0, width: 960, height: 640 });
+      }),
+  );
+
+  it.effect(
+    'holds a notification of a success while the pointer rests on it, keeping what is left of its stay',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        story.send(
+          EditorMessage.SucceededCopyDesign({ json: '{\n  "boxes": [],\n  "wires": []\n}' }),
+        );
+        // The notification shown last is numbered by the count of those shown.
+        const id = story.model.toastCount;
+
+        story
+          .send(EditorMessage.ShowedToast({ id, at: 1000 }))
+          .send(EditorMessage.HoveredToast({ id, paused: true }))
+          .send(EditorMessage.HeldToast({ id, at: 2500 }));
+        expect(story.model.toasts).toMatchObject([
+          { paused: true, remaining: 2500, shownAt: null },
+        ]);
+
+        story
+          .send(EditorMessage.HoveredToast({ id, paused: false }))
+          .send(EditorMessage.ShowedToast({ id, at: 9000 }))
+          .send(EditorMessage.HoveredToast({ id, paused: true }))
+          .send(EditorMessage.HeldToast({ id, at: 10000 }));
+        expect(story.model.toasts).toMatchObject([{ remaining: 1500 }]);
+
+        story.send(EditorMessage.ExpiredToast({ id }));
+        expect(story.model.toasts).toHaveLength(1);
+        story
+          .send(EditorMessage.HoveredToast({ id, paused: false }))
+          .send(EditorMessage.ExpiredToast({ id }));
+        expect(story.model.toasts).toStrictEqual([]);
+      }),
   );
 
   it.effect(

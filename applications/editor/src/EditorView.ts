@@ -513,7 +513,7 @@ const styles = stylex.create({
   filled: {
     fill: 'currentColor',
   },
-  // The card of a row: what the primitive makes and its ports, beside the palette, at the top of its row, which it is anchored to by CSS anchor positioning, over the canvas rather than the list, which it never covers. Fixed, it is clipped by no panel that scrolls. It takes the pointer nowhere, so that a click or a drag reaches what lies under it. It shows a short while after the pointer comes to rest on the row or the keyboard's focus comes to it, so that a pointer passing over the list shows none, and goes at once; it fades in and out, but where the person asks for less motion.
+  // The card of a row: what the primitive makes and its ports, beside the palette, at the top of its row, which it is anchored to by CSS anchor positioning, over the canvas rather than the list, which it never covers. Fixed, it is clipped by no panel that scrolls. It takes the pointer nowhere, so that a click or a drag reaches what lies under it. It shows a short while after the pointer comes to rest on the row or the keyboard's focus comes to it, so that a pointer passing over the list shows none, fading in but where the person asks for less motion, and goes at once, with no fade, so that a card never lingers as it goes, as it would where the page is drawn before its styles reach it, every card fading out from where it was drawn as text.
   card: {
     position: 'fixed',
     insetBlockStart: 'anchor(top)',
@@ -541,8 +541,15 @@ const styles = stylex.create({
       [stylex.when.ancestor(':has(:focus-visible)')]: '400ms',
     },
     transitionDuration: {
-      default: '120ms',
-      '@media (prefers-reduced-motion: reduce)': '0s',
+      default: '0s',
+      [stylex.when.ancestor(':hover')]: {
+        default: '120ms',
+        '@media (prefers-reduced-motion: reduce)': '0s',
+      },
+      [stylex.when.ancestor(':has(:focus-visible)')]: {
+        default: '120ms',
+        '@media (prefers-reduced-motion: reduce)': '0s',
+      },
     },
     transitionProperty: 'opacity',
   },
@@ -729,11 +736,11 @@ const styles = stylex.create({
     minHeight: 32,
     paddingInline: stylex.env.space.one,
   },
-  // A control of the navigation, flat on its cluster, washed under the pointer, quiet while it does nothing.
+  // A flat control, as of the navigation on its cluster, quiet while it does nothing, and under the pointer a film of the text, which darkens what it lies on in the light scheme and lightens it in the dark, on a panel and on a raised surface alike, as the wash is as light as the raised surface in the dark.
   flat: {
     backgroundColor: {
       default: 'transparent',
-      ':hover': stylex.env.color.wash,
+      ':hover': `color-mix(in oklch, ${stylex.env.color.text} 8%, transparent)`,
     },
     fontVariantNumeric: 'tabular-nums',
   },

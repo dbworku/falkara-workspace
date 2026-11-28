@@ -1,7 +1,19 @@
 import { Clipboard } from '@effect/platform-browser';
 import { Command, Component, Head, Subscription, UiStruct } from '@effect/ui';
 import { HtmlCommand, HtmlFiles, HtmlSubscription } from '@effect/ui/html';
-import { Array, Effect, Exit, Layer, Option, Result, Schema, Stream, Struct } from 'effect';
+import {
+  Array,
+  Clock,
+  Duration,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  Result,
+  Schema,
+  Stream,
+  Struct,
+} from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 
 import * as Design from '#src/Design';
@@ -59,6 +71,18 @@ import * as Palette from '#src/Palette';
 import { KeptJson, keep } from '#src/Session';
 import { localStorage } from '#src/Storage';
 import * as Typing from '#src/Typing';
+
+/** The Command that fits the view to boxes of the design: it measures the canvas panel as the browser lays it out now, so that a fit right after the palette or the inspector folds, or the window is resized, takes the panel as it is, not as the browser last told of it, which it does only after the layout. */
+const fitting = (ids: ReadonlyArray<string>) =>
+  HtmlCommand.measure(canvas, (rect) =>
+    EditorMessage.CompletedMeasureFit({
+      ids,
+      panel: Option.match(rect, {
+        onNone: () => null,
+        onSome: (rect) => ({ x: rect.x, y: rect.y, width: rect.width, height: rect.height }),
+      }),
+    }),
+  );
 
 /** The Command that zooms the view a way about the centre of the canvas panel: it works out the level to go to from the view as it is, the next level in or out, or the size of the canvas itself, and measures the panel, whose centre nothing else gives. */
 const zoomAboutCentre = (view: View, direction: typeof ZoomDirection.Type) =>
@@ -141,8 +165,8 @@ const recorded = (model: EditorModel, kind: string | null) =>
     edit: kind,
   }) satisfies UiStruct.EvolveFields<EditorModel>;
 
-/** How long a notification of a success stays before it goes by itself, while the pointer does not rest on it. */
-const toastDuration = '4 seconds';
+/** How long a notification of a success stays before it goes by itself, in milliseconds, while the pointer does not rest on it. */
+const toastDuration = 4000;
 
 /** What showing a notification changes: it joins the others, numbered after every one shown before, and one that says the same goes, so that a step repeated shows its outcome once. */
 const withToast = (
@@ -154,7 +178,15 @@ const withToast = (
   ({
     toasts: [
       ...model.toasts.filter((toast) => toast.text !== text),
-      { id: model.toastCount + 1, kind, text, action, paused: false },
+      {
+        id: model.toastCount + 1,
+        kind,
+        text,
+        action,
+        paused: false,
+        remaining: toastDuration,
+        shownAt: null,
+      },
     ],
     toastCount: model.toastCount + 1,
   }) satisfies UiStruct.EvolveFields<EditorModel>;
@@ -957,17 +989,7 @@ export const EditorNoDeps = EditorDef.make({
       if (item === 'paste' && $.model.clipboard !== null)
         return done(withCopy(closed, $.model.clipboard, menu.at));
       if (item === 'fit')
-        return done(
-          Option.match(
-            fitOf(
-              $.model,
-              $.model.design,
-              $.model.design.boxes.map((box) => box.id),
-              1,
-            ),
-            { onNone: () => closed, onSome: (view) => ({ ...closed, ...gliding(view) }) },
-          ),
-        );
+        return done(closed).run(fitting($.model.design.boxes.map((box) => box.id)));
       return done(closed);
     },
     // The arrows move focus between the items of the menu open, going round, as a menu of the system does.
@@ -982,32 +1004,39 @@ export const EditorNoDeps = EditorDef.make({
       $.evolve({ zoomMenu: (open) => !open, menu: null, quickAdd: null }).run(
         HtmlCommand.Focus.make({ ref: menuItem(0) }).pipe(Command.asNoop),
       ),
-    // The view fits every box, or the selected ones, as large as the panel shows them whole but never larger than their own size, or goes to a level about the middle of the panel; either glides there.
+    // The view fits every box, or the selected ones, as large as the panel shows them whole but never larger than their own size, or goes to a level about the middle of the panel; either glides there, once the panel is measured as it is laid out now.
     ChoseZoom: ($, { choice }) =>
       typeof choice === 'number'
-        ? $.evolve({
-            zoomMenu: false,
-            ...gliding(
-              Geometry.zoomAbout($.model.view, choice, {
-                x: ($.model.panel?.width ?? 0) / 2,
-                y: ($.model.panel?.height ?? 0) / 2,
+        ? $.evolve({ zoomMenu: false }).run(
+            HtmlCommand.measure(canvas, (rect) =>
+              EditorMessage.CompletedMeasureZoom({
+                zoom: choice,
+                centre: Option.match(rect, {
+                  onNone: () => null,
+                  onSome: (rect) => ({ x: rect.width / 2, y: rect.height / 2 }),
+                }),
               }),
             ),
-          })
-        : $.evolve({
-            zoomMenu: false,
-            ...Option.match(
-              fitOf(
-                $.model,
-                $.model.design,
-                choice === 'fit'
-                  ? $.model.design.boxes.map((box) => box.id)
-                  : selectedBoxesOf($.model),
-                1,
-              ),
-              { onNone: () => ({}), onSome: gliding },
+          )
+        : $.evolve({ zoomMenu: false }).run(
+            fitting(
+              choice === 'fit'
+                ? $.model.design.boxes.map((box) => box.id)
+                : selectedBoxesOf($.model),
             ),
-          }),
+          ),
+    // The panel as it was measured is the panel from now on, as the browser tells of a change of its size only after it is laid out, and the view fits the boxes in it.
+    CompletedMeasureFit: ($, { ids, panel }) =>
+      $.evolve({
+        panel: (old) => panel ?? old,
+        ...Option.match(
+          fitOf({ ...$.model, panel: panel ?? $.model.panel }, $.model.design, ids, 1),
+          {
+            onNone: () => ({}),
+            onSome: gliding,
+          },
+        ),
+      }),
     // The title of the box turns into a field holding its name, which focus goes to.
     DoubleClickedTitle: ($, { id }) =>
       $.evolve({
@@ -1083,6 +1112,25 @@ export const EditorNoDeps = EditorDef.make({
     HoveredToast: ($, { id, paused }) =>
       $.evolve({
         toasts: (toasts) => toasts.map((toast) => (toast.id === id ? { ...toast, paused } : toast)),
+      }),
+    ShowedToast: ($, { id, at }) =>
+      $.evolve({
+        toasts: (toasts) =>
+          toasts.map((toast) => (toast.id === id ? { ...toast, shownAt: at } : toast)),
+      }),
+    // A notification held keeps what is left of its stay, the time since it was shown or let go taken off, so that it stays only that long once the pointer leaves it.
+    HeldToast: ($, { id, at }) =>
+      $.evolve({
+        toasts: (toasts) =>
+          toasts.map((toast) =>
+            toast.id === id && toast.shownAt !== null
+              ? {
+                  ...toast,
+                  remaining: Math.max(toast.remaining - (at - toast.shownAt), 0),
+                  shownAt: null,
+                }
+              : toast,
+          ),
       }),
     // The action of a notification of the problems of a check steps to the first of them, and the notification goes.
     ClickedToastAction: ($, { id }) =>
@@ -2132,15 +2180,33 @@ export const EditorNoDeps = EditorDef.make({
         panel.removeEventListener('wheel', wheel);
       };
     }),
-    // Every notification of a success goes by itself once it has stayed its time, which starts anew whenever the pointer leaves it.
+    // Every notification of a success goes by itself once it has stayed its time, which the pointer resting on it holds and leaving it lets go on from where it was held: the clock tells when it is shown or let go, and when it is held, which takes the time between off what is left.
     ...model.toasts
-      .filter((toast) => toast.kind === 'success' && !toast.paused)
+      .filter((toast) => toast.kind === 'success')
       .map((toast) =>
-        Subscription.make(`toast:${toast.id}`, [toast.id], ([id]) =>
-          Stream.fromEffect(
-            Effect.sleep(toastDuration).pipe(Effect.as(EditorMessage.ExpiredToast({ id }))),
-          ),
-        ),
+        toast.paused
+          ? Subscription.make(`held:${toast.id}`, [toast.id], ([id]) =>
+              Stream.fromEffect(
+                Clock.currentTimeMillis.pipe(
+                  Effect.map((at) => EditorMessage.HeldToast({ id, at })),
+                ),
+              ),
+            )
+          : Subscription.make(`toast:${toast.id}`, [toast.id, toast.remaining], ([id, remaining]) =>
+              Stream.fromEffect(
+                Clock.currentTimeMillis.pipe(
+                  Effect.map((at) => EditorMessage.ShowedToast({ id, at })),
+                ),
+              ).pipe(
+                Stream.concat(
+                  Stream.fromEffect(
+                    Effect.sleep(Duration.millis(remaining)).pipe(
+                      Effect.as(EditorMessage.ExpiredToast({ id })),
+                    ),
+                  ),
+                ),
+              ),
+            ),
       ),
     // The session as the browser keeps it, keyed on its text, so that every change of the design, the view, the groups, the pins or the palette starts the keeping anew, and the browser keeps the session once it rests.
     ...Exit.match(
