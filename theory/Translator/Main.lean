@@ -14,6 +14,7 @@ public import Translator.Target.TypeScript.Syntax
 
 import Translator.Design.Diagnostics
 import Translator.Export
+import Translator.Lean.Body
 import Translator.Lean.Design
 import Translator.Lean.Elaborate.Declaration
 import Translator.Lean.Elaborate.Theorem
@@ -51,7 +52,10 @@ such as `import type * as Functor from '#src/Functor.theory';`, as a value where
 of its declarations and as a type otherwise. A file whose module defines a refinement imports the
 condition of the refinement as a value from the module of checks that the package keeps beside the
 module of the package, such as `Filename.check.ts`. A file whose module defines functions or
-functors ends with a contract, which names the module of the package beside the file as a type. The
+functors ends with a contract, which names the module of the package beside the file as a type. A
+function that the module of the package re-exports from the file takes its body from the theory
+instead: the program reads its definition, writes its implementation into the file, and leaves it
+out of the contract, and fails with the reason where the definition has no implementation. The
 program writes the theorems of a module that the theory gives a counterpart in TypeScript into the
 file of tests of the same name, such as `Colorimetry/Tristimulus.theory.test.ts`, as the translator
 reads a theorem into a tree under its variables, translates it into a specification of the core,
@@ -61,7 +65,8 @@ function the translator never derives from it, such as `constructor` on a functi
 a declaration that lacks the comment of a function the translator derives from it. The program then
 checks the module of the package beside every file, such as `Colorimetry/Tristimulus.ts`, by the
 module `Export`, and fails with a reason for every declaration that the module leaves out of its
-re-exports and every implementation whose comment differs from the theory.
+re-exports, every implementation whose comment differs from the theory, and every function that it
+implements although the file implements it.
 
 Given the word `palette`, the directory of the theory of a package, a module of the theory, such as
 `Falkara.Simulation.Coalgebra.MealyMachine`, and a file, the program writes instead the palette of
@@ -196,34 +201,54 @@ def surplusOf (name : Lean.Name) : Lean.MetaM (List Refusal) := do
       (.surplusComment name)
 
 /-- Gives the module of the core that a module of the theory of a package takes, with every
-declaration that the theory gives a counterpart in TypeScript, or fails with the reason of the first
-declaration without one. -/
-def coreModuleOf (packageNamespace module : Lean.Name) :
+declaration that the theory gives a counterpart in TypeScript, and the body of every function whose
+name the module of the package re-exports from the generated module, or fails with the reason of
+the first declaration or body without one. -/
+def coreModuleOf (packageNamespace module : Lean.Name) (reexported : List String := []) :
     Lean.MetaM (Core.Module Core.TypeTerm Core.Argument Core.Schema) := do
   -- The module names the declarations of its own module alone and every other after the namespace
   -- of its module.
   Lean.withEnv ((← Lean.getEnv).setMainModule module) do
+  let context ← contextOf packageNamespace
   let trees ← reifyModule packageNamespace module
-  match Module.toCore (← contextOf packageNamespace) trees with
-  | .ok core => return core
-  | .error refusal => Lean.throwError refusal.render
+  let core ← match Module.toCore context trees with
+    | .ok core => pure core
+    | .error refusal => Lean.throwError refusal.render
+  let termContext : Elaborate.TermContext :=
+    { rules := context.rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
+  let declarations ← core.declarations.mapM fun declaration ↦ do
+    match declaration with
+    | .function reference documentation typeParameters bundledParameters signature none => do
+      unless reexported.contains (Effect.valueNameOf reference) do return declaration
+      let body ← match ← bodyOf termContext packageNamespace reference.declaration with
+        | .ok body => pure body
+        | .error refusal => Lean.throwError refusal.render
+      return .function reference documentation typeParameters bundledParameters signature
+        (some body)
+    | declaration => return declaration
+  return { core with declarations }
 
 /-- Gives the file of TypeScript that holds the declarations of a module of the core of the theory
-of a package. -/
+of a package, or refuses with the reason of the first body without an implementation. -/
 def printedFileOf (theory : Lean.Name)
-    (core : Core.Module Core.TypeTerm Core.Argument Core.Schema) : String :=
-  let statements := Effect.lowerModule
+    (core : Core.Module Core.TypeTerm Core.Argument Core.Schema) : Except Refusal String := do
+  let statements ← Effect.lowerModule
     { theory, mainModule := core.module, channels := false } (pathOf theory core.module) core
-  TypeScript.Module.print {
+  return TypeScript.Module.print {
     header := s!"Written by the translator from `{core.module}`, so every change by hand is lost \
       when the translator runs."
     imports := TypeScript.importsOf (statements.flatMap TypeScript.Statement.symbols)
     statements }
 
 /-- Gives the file of TypeScript that holds the declarations of a module of the theory of a package
-that the theory gives a counterpart in TypeScript, named without the namespace of the package. -/
-def fileOf (theory packageNamespace module : Lean.Name) : Lean.MetaM String := do
-  return printedFileOf theory (← coreModuleOf packageNamespace module)
+that the theory gives a counterpart in TypeScript, named without the namespace of the package, with
+the body of every function whose name a module of the package would re-export from it, or fails
+with the reason of the first declaration or body without one. -/
+def fileOf (theory packageNamespace module : Lean.Name) (reexported : List String := []) :
+    Lean.MetaM String := do
+  match printedFileOf theory (← coreModuleOf packageNamespace module reexported) with
+  | .ok file => return file
+  | .error refusal => Lean.throwError refusal.render
 
 /-- Gives the file of TypeScript that holds the palette of the editor that a module of the theory of
 a package takes, given the namespaces of the theory and of the package and the text of the file of
@@ -440,14 +465,21 @@ def main (arguments : List String) : IO Unit := do
     let path := System.FilePath.mk directory / Translator.pathOf theory module
     if !source.declarations.isEmpty then
       if let some parent := path.parent then IO.FS.createDirAll parent
-      let core ← Translator.runIn environment (Translator.coreModuleOf theory module)
-      IO.FS.writeFile (path.addExtension "theory.ts") (Translator.printedFileOf theory core)
-      if ← (path.addExtension "ts").pathExists then
-        let mismatches := Translator.mismatchesOf (path.addExtension "ts").toString
-          s!"#src/{Translator.pathOf theory module}.theory"
-          (← IO.FS.readFile (path.addExtension "ts"))
+      let specifier := s!"#src/{Translator.pathOf theory module}.theory"
+      -- The module of the package asks for the body of a function by re-exporting it.
+      let handwritten ← if ← (path.addExtension "ts").pathExists then
+          some <$> IO.FS.readFile (path.addExtension "ts")
+        else pure none
+      let core ← Translator.runIn environment (Translator.coreModuleOf theory module
+        ((handwritten.map (Translator.reexportedOf specifier)).getD []))
+      match Translator.printedFileOf theory core with
+      | .ok file => IO.FS.writeFile (path.addExtension "theory.ts") file
+      | .error refusal => throw (IO.userError (← refusal.render.toString))
+      if let some text := handwritten then
+        let mismatches := Translator.mismatchesOf (path.addExtension "ts").toString specifier text
           (core.declarations.flatMap Translator.reexportsOf)
           (core.declarations.flatMap (Translator.implementationsOf core.functorClass))
+          (core.declarations.flatMap Translator.generatedOf)
         unless mismatches.isEmpty do
           throw (IO.userError ("\n\n".intercalate (← mismatches.mapM (·.render.toString))))
     if !source.theorems.isEmpty then

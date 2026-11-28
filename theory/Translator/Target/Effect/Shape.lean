@@ -171,6 +171,36 @@ def headOf : Core.TypeTerm → Option String
   | .named reference _ _ => some reference.declaration.toString
   | .parameter _ | .target | .product (some _) _ | .apply .. | .function .. => none
 
+/-- The form that a function takes in TypeScript: one signature, a second signature without its
+last parameter where its last parameter is a stream, or a second signature without its first
+parameter where it is an operation on a type, as Effect writes a function that a pipe applies. -/
+inductive FunctionForm where
+  /-- One signature. -/
+  | plain
+  /-- A second signature without the last parameter, a stream. -/
+  | pipeable
+  /-- A second signature without the first parameter, the operand of an operation on a type. -/
+  | dual
+  deriving Repr, DecidableEq
+
+/-- Gives the form that a function of its parameters and its result takes in TypeScript: a second
+signature without its last parameter where the parameter is a stream, a second signature without its
+first parameter where the function has more than one parameter and the first is of the type of the
+result or of the same declaration, and one signature otherwise. -/
+def formOf (parameters : List Core.NamedType) (result : Core.TypeTerm) : FunctionForm :=
+  match parameters with
+  | [] => .plain
+  | first :: rest =>
+    let firstType := match first with | .mk _ type => type
+    let isStream := fun (type : Core.NamedType) ↦ match type with
+      | .mk _ (.stream _) | .mk _ (.sequence _) => true
+      | _ => false
+    if parameters.getLast?.any isStream then .pipeable
+    else if !rest.isEmpty &&
+        (firstType == result || (headOf firstType).isSome && headOf firstType == headOf result)
+    then .dual
+    else .plain
+
 /-- Gives the declaration of TypeScript of the signature of a function: a type alias of its function
 type, or an interface with the signature and the signature without its last parameter where its
 last parameter is a stream, or without its first parameter where it is an operation on a type, with
@@ -198,25 +228,20 @@ def functionStatementOf (context : Context) (documentation : TypeScript.Document
     else []
   let functionType := TypeScript.Statement.typeAlias (some documentation) true name []
     (.function (generics typeParameters ++ channels) written resultType)
-  match parameters with
-  | [] => functionType
-  | first :: rest =>
-    let firstType := match first with | .mk _ type => type
-    let restTypes := rest.map fun | .mk _ type => type
-    if parameters.getLast?.any isStream then
-      .interface (some documentation) true name [] none
-        [.call (generics typeParameters ++ channels) written resultType,
-          .call (generics typeParameters) written.dropLast
-            (.function channels written.getLast?.toList resultType)]
-    else if !rest.isEmpty &&
-        (firstType == result || (headOf firstType).isSome && headOf firstType == headOf result)
-    then
-      let (outer, inner) := typeParameters.partition fun parameter ↦
-        restTypes.any (TypeTerm.mentions parameter)
-      .interface (some documentation) true name [] none
-        [.call (generics typeParameters ++ channels) written resultType,
-          .call (generics outer) written.tail
-            (.function (generics inner) written.head?.toList resultType)]
-    else functionType
+  match formOf parameters result with
+  | .plain => functionType
+  | .pipeable =>
+    .interface (some documentation) true name [] none
+      [.call (generics typeParameters ++ channels) written resultType,
+        .call (generics typeParameters) written.dropLast
+          (.function channels written.getLast?.toList resultType)]
+  | .dual =>
+    let restTypes := parameters.tail.map fun | .mk _ type => type
+    let (outer, inner) := typeParameters.partition fun parameter ↦
+      restTypes.any (TypeTerm.mentions parameter)
+    .interface (some documentation) true name [] none
+      [.call (generics typeParameters ++ channels) written resultType,
+        .call (generics outer) written.tail
+          (.function (generics inner) written.head?.toList resultType)]
 
 end Translator.Effect

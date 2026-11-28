@@ -275,7 +275,7 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
   | .alias reference documentation typeParameters type =>
     [.typeAlias (some (documentationOf documentation)) true (typeNameOf reference)
       (typeParametersOf context [type] typeParameters) (lowerType context type)]
-  | .function reference documentation typeParameters bundledParameters signature =>
+  | .function reference documentation typeParameters bundledParameters signature _ =>
     [functionStatementOf context (documentationOf documentation) (typeNameOf reference)
       (typeParameters ++ bundledParameters) signature]
   | .value reference documentation type value =>

@@ -10,7 +10,9 @@ The module defines the checks of the contract of a module of the core: a module 
 an instance takes the declaration of the function and the contract after it, which names the
 function and then the instance under the name of the class of functors, as the functor takes the
 name of its module, and the check of the module of the package, while a module without a function
-and an instance takes no contract.
+and an instance takes no contract. A function with a body takes its implementation after its
+signature and leaves the contract, so a module whose one function has a body takes no contract,
+and a body that names fewer parameters than the signature refuses.
 
 ## Implementation Notes
 
@@ -50,10 +52,52 @@ type _Implemented<Implementation extends Contract = typeof Module> = Implementat
             { name := "F", kind := .functor, default := none }],
         .function { declaration := `Chime.next, module := `Fixture.Chime, words := ["Next"] }
           (documentation "Gives the next state of a chime.") [] []
-          (.function [] [.mk "state" .rational] .rational)]
+          (.function [] [.mk "state" .rational] .rational) none]
     functorClass :=
       some { declaration := `Functor, module := `Fixture.Functor, words := ["Functor"] } }
-  IO.print (TypeScript.Statement.printBlock (lowerModule context "Chime" module))
+  match lowerModule context "Chime" module with
+  | .ok statements => IO.print (TypeScript.Statement.printBlock statements)
+  | .error _ => IO.print "refused"
+
+/--
+info: /** Gives the next state of a chime. */
+export type Next = (state: Rational.Rational) => Rational.Rational;
+
+/** Gives the next state of a chime. */
+export const next: Next = (
+state: Rational.Rational,
+): Rational.Rational => state;
+-/
+#guard_msgs in
+#eval
+  let context : Context := { theory := `Fixture, mainModule := `Fixture.Chime, channels := false }
+  let documentation := { text := "Gives the next state of a chime.", addresses := [] }
+  let module : Core.Module Core.TypeTerm Core.Argument Core.Schema := {
+    module := `Fixture.Chime
+    declarations :=
+      [.function { declaration := `Chime.next, module := `Fixture.Chime, words := ["Next"] }
+          documentation [] [] (.function [] [.mk "state" .rational] .rational)
+          (some { parameters := ["state"], term := .bound "state" })]
+    functorClass := none }
+  match lowerModule context "Chime" module with
+  | .ok statements => IO.print (TypeScript.Statement.printBlock statements)
+  | .error _ => IO.print "refused"
+
+/-- info: refused -/
+#guard_msgs in
+#eval
+  let context : Context := { theory := `Fixture, mainModule := `Fixture.Chime, channels := false }
+  let documentation := { text := "Gives the next state of a chime.", addresses := [] }
+  let module : Core.Module Core.TypeTerm Core.Argument Core.Schema := {
+    module := `Fixture.Chime
+    declarations :=
+      [.function { declaration := `Chime.next, module := `Fixture.Chime, words := ["Next"] }
+          documentation [] [] (.function [] [.mk "state" .rational] .rational)
+          (some { parameters := [], term := .bound "state" })]
+    functorClass := none }
+  match lowerModule context "Chime" module with
+  | .ok statements => IO.print (TypeScript.Statement.printBlock statements)
+  | .error _ => IO.print "refused"
 
 /-- info: 0 -/
 #guard_msgs in

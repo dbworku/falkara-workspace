@@ -22,7 +22,10 @@ implemented under its name, each with the comment of the theory. The check gives
 module that re-exports every name, even in a statement that breaks over lines, and implements every
 function with the comment of the theory, even beside a name that merely opens with the name of a
 function, and a reason for a name that the module re-exports from another module alone, an
-implementation whose comment differs, one with no comment, and one that is missing.
+implementation whose comment differs, one with no comment, one that is missing, and one of a
+function whose body the translator writes. The names that a module re-exports from the generated
+module are found in every statement that re-exports from it, and in no statement that re-exports
+from another module.
 -/
 
 public section
@@ -93,7 +96,7 @@ meta def implementationsOf (name : Lean.Name) : Lean.MetaM (List (String × Stri
       "/** The function that the checks implement. */\n\
         export const pointOf = (coordinate: number) => point({ x: coordinate });\n\n" ++
       "export const pointOfOrigin = pointOf(0);\n")
-    ["Point", "point", "origin"] (← implementationsOf ``Geometry.pointOf)
+    ["Point", "point", "origin"] (← implementationsOf ``Geometry.pointOf) []
   refusals.mapM (·.render.toString)
 
 /--
@@ -107,7 +110,7 @@ info: ["Geometry.ts: `point` is missing, which the module re-exports from `#src/
       "export { point } from '#src/Geometry.check';\n" ++
       "/** A point. */\n" ++
       "export const pointOf: Theory.PointOf = (coordinate) => point({ x: coordinate });\n")
-    ["Point", "point"] (← implementationsOf ``Geometry.pointOf)
+    ["Point", "point"] (← implementationsOf ``Geometry.pointOf) []
   refusals.mapM (·.render.toString)
 
 /--
@@ -118,7 +121,7 @@ info: ["Geometry.ts:2: `export const pointOf: Theory.PointOf = (coordinate) => p
   let refusals := Translator.mismatchesOf "Geometry.ts" "#src/Geometry.theory"
     ("export { type Point, point } from '#src/Geometry.theory';\n" ++
       "export const pointOf: Theory.PointOf = (coordinate) => point({ x: coordinate });\n")
-    ["Point", "point"] (← implementationsOf ``Geometry.pointOf)
+    ["Point", "point"] (← implementationsOf ``Geometry.pointOf) []
   refusals.mapM (·.render.toString)
 
 /--
@@ -128,7 +131,7 @@ info: ["Geometry.ts: `export const pointOf` is missing, which the module takes w
 #eval show Lean.MetaM (List String) from do
   let refusals := Translator.mismatchesOf "Geometry.ts" "#src/Geometry.theory"
     "export type { Point } from '#src/Geometry.theory';\n"
-    ["Point"] (← implementationsOf ``Geometry.pointOf)
+    ["Point"] (← implementationsOf ``Geometry.pointOf) []
   refusals.mapM (·.render.toString)
 
 /-- info: [] -/
@@ -139,7 +142,7 @@ info: ["Geometry.ts: `export const pointOf` is missing, which the module takes w
       "export function pointOf(coordinate: number): Point;\n" ++
       "export function pointOf(coordinate: number): Point {\n" ++
       "  return point({ x: coordinate });\n}\n")
-    [] (← implementationsOf ``Geometry.pointOf)
+    [] (← implementationsOf ``Geometry.pointOf) []
   refusals.mapM (·.render.toString)
 
 /-- info: [] -/
@@ -149,8 +152,33 @@ info: ["Geometry.ts: `export const pointOf` is missing, which the module takes w
     ("/** Gives the `Functor` instance of a `Functor.Const`. */\n" ++
       "const const_ = () => make({ map: () => Function.identity });\n\n" ++
       "export { const_ as const };\n")
-    [] [("const_", "/** Gives the `Functor` instance of a `Functor.Const`. */\n")]
+    [] [("const_", "/** Gives the `Functor` instance of a `Functor.Const`. */\n")] []
   refusals.mapM (·.render.toString)
+
+/-- info: ["Geometry.ts: `pointOf` is implemented, which the module re-exports from the generated module, where the translator writes its body."] -/
+#guard_msgs in
+#eval show Lean.MetaM (List String) from do
+  let refusals := Translator.mismatchesOf "Geometry.ts" "#src/Geometry.theory"
+    ("export { pointOf } from '#src/Geometry.theory';\n\n" ++
+      "export const pointOf = (coordinate: number) => point({ x: coordinate });\n")
+    ["pointOf"] [] ["pointOf"]
+  refusals.mapM (·.render.toString)
+
+/-- info: [] -/
+#guard_msgs in
+#eval show Lean.MetaM (List String) from do
+  let refusals := Translator.mismatchesOf "Geometry.ts" "#src/Geometry.theory"
+    ("export { pointOf } from '#src/Geometry.theory';\n\n" ++
+      "export const pointOfOrigin = pointOf(0);\n")
+    ["pointOf"] [] ["pointOf"]
+  refusals.mapM (·.render.toString)
+
+/-- info: ["Point", "pointOf", "origin"] -/
+#guard_msgs in
+#eval Translator.reexportedOf "#src/Geometry.theory"
+  ("export {\n  type Point,\n  pointOf,\n} from '#src/Geometry.theory';\n" ++
+    "export { origin } from '#src/Geometry.theory';\n" ++
+    "export { point } from '#src/Geometry.check';\n")
 
 /-- info: ["Walker", "make", "StepMove"] -/
 #guard_msgs in

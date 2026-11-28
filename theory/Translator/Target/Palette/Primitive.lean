@@ -162,7 +162,7 @@ def primitivesOf (theory packageNamespace : Lean.Name) (definitions : List (Lean
             ((Effect.lowerDeclaration context module.functorClass declaration).filter fun
               | .constant _ _ constant .. => constant == Effect.constructorNameOf reference
               | _ => false) } }
-    | .function reference documentation typeParameters bundledParameters signature => do
+    | .function reference documentation typeParameters bundledParameters signature _ => do
       let name := reference.declaration
       let (explicit, result) := match signature with
         | .function [] parameters result => (parameters, result)

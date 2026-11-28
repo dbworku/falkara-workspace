@@ -203,6 +203,20 @@ inductive Refusal where
   | missingImplementation (path binding comment : String)
   /-- An implementation in a module of a package takes another comment than the theory gives. -/
   | implementationComment (path : String) (line : Nat) (text comment : String)
+  /-- A module of a package implements a function that it re-exports from the generated module. -/
+  | surplusImplementation (path binding : String)
+  /-- A function that a module of a package re-exports from the generated module has no value in
+  the environment. -/
+  | noBody (name : Lean.Name)
+  /-- The definition of a function that a module of a package re-exports from the generated module
+  opens no function for every parameter of its signature. -/
+  | bodyParameters (name : Lean.Name)
+  /-- A function that a module of a package re-exports from the generated module takes a stream as
+  its last parameter, which the translator writes no body for. -/
+  | pipeableBody (name : Lean.Name)
+  /-- The body of a function that a module of a package re-exports from the generated module names
+  the module of the package, which the generated module imports as a type alone. -/
+  | bodyReference (name : Lean.Name)
   /-- A declaration has no primitive in the palette, as the palette has no type for a type of its
   ports or its parameters. -/
   | paletteType (name : Lean.Name) (type : String)
@@ -357,6 +371,15 @@ def Refusal.render : Refusal → Lean.MessageData
       missing, which the module takes with the comment of the theory right above it:\n{comment}"
   | .implementationComment path line text comment => m!"{path}:{line}: `{text}` takes the \
       comment of the theory right above it:\n{comment}"
+  | .surplusImplementation path binding => m!"{path}: `{binding}` is implemented, which the module \
+      re-exports from the generated module, where the translator writes its body."
+  | .noBody name => m!"`{name}` has no body in TypeScript, as it has no value in the environment."
+  | .bodyParameters name => m!"`{name}` has no body in TypeScript, as its definition opens no \
+      function for every parameter of its signature."
+  | .pipeableBody name => m!"`{name}` has no body in TypeScript, as it takes a stream as its last \
+      parameter, which the translator writes no body for."
+  | .bodyReference name => m!"`{name}` has no body in TypeScript, as its body names the module of \
+      the package, which the generated module imports as a type alone."
   | .paletteType name type => m!"`{name}` has no primitive in the palette, as the palette has no \
       type for {type}."
   | .undeterminedImplicit name parameter => m!"`{name}` has no primitive in the palette, as its \

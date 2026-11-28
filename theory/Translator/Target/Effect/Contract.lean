@@ -6,25 +6,31 @@ Authors: Filip Falcon
 module
 
 public import Translator.Core.Declaration
+public import Translator.Refusal
 public import Translator.Target.Effect.Type
 
+import Translator.Target.Effect.Body
 import Translator.Target.Effect.Declaration
 import Translator.Target.Effect.Shape
 
 /-!
 # Contract
 
-The module defines the contract of a module of the core, an interface that names every function as
-the module of the package beside the file exports it, such as `behavior`, and the instance of the
-class of functors that every functor takes, such as `functor`, and a type that fails to compile
-where that module leaves a function out or gives it another type, as a signature of a module in ML
-requires of the module, and the declarations of TypeScript of a whole module.
+The module defines the contract of a module of the core, an interface that names every function
+without a body as the module of the package beside the file exports it, such as `behavior`, and the
+instance of the class of functors that every functor takes, such as `functor`, and a type that
+fails to compile where that module leaves a function out or gives it another type, as a signature
+of a module in ML requires of the module, and the declarations of TypeScript of a whole module,
+every function with a body with its implementation after its signature.
 
 ## Implementation Notes
 
 The contract and its check stay unexported, as they concern the module of the package alone, and
 the check takes a name that opens with `_`, as Oxlint takes such a name for a declaration that is
 meant to stay unused.
+
+A function with a body leaves the contract, as the file implements it and the module of the package
+re-exports it, so the module and the file never both implement a function.
 
 An instance takes the type parameters of its functor and an instance of every functor among them,
 such as the functors of a composite, whose action on morphisms it applies, named as the functor in
@@ -66,9 +72,10 @@ an instance, given the path of the module, whose module of the package the check
 def contractOf (context : Context) (path : String)
     (module : Core.Module Core.TypeTerm Core.Argument Core.Schema) :
     List TypeScript.Statement :=
-  -- The functions come first and the instances after them, each in the order of the module.
+  -- The functions come first and the instances after them, each in the order of the module, and a
+  -- function with a body is implemented by the file itself.
   let functions := module.declarations.filter fun
-    | .function .. => true
+    | .function _ _ _ _ _ none => true
     | _ => false
   let instances := module.declarations.filter fun
     | .instance .. => true
@@ -89,11 +96,21 @@ def contractOf (context : Context) (path : String)
         (.reference (.identifier "Implementation") [])]
 
 /-- Gives the declarations of TypeScript of a module of the core, every declaration in the order of
-the module and the contract of the module after them. -/
+the module, a function with a body with its implementation after its signature, and the contract of
+the module after them, or refuses with the reason of the first body without an implementation. -/
 def lowerModule (context : Context) (path : String)
     (module : Core.Module Core.TypeTerm Core.Argument Core.Schema) :
-    List TypeScript.Statement :=
-  module.declarations.flatMap (lowerDeclaration context module.functorClass) ++
-    contractOf context path module
+    Except Refusal (List TypeScript.Statement) := do
+  let bundles := module.declarations.filterMap fun
+    | .bundle reference .. => some reference
+    | _ => none
+  let declarations ← module.declarations.flatMapM fun declaration ↦ do
+    let statements := lowerDeclaration context module.functorClass declaration
+    match declaration with
+    | .function reference documentation typeParameters bundledParameters signature (some body) =>
+      return statements ++ [← implementationOf context bundles reference documentation
+        (typeParameters ++ bundledParameters) signature body]
+    | _ => return statements
+  return declarations ++ contractOf context path module
 
 end Translator.Effect

@@ -10,6 +10,7 @@ public import Translator.Core.Type
 public import Translator.Design.Diagnostics
 public import Translator.Design.Read
 public import Translator.Export
+public import Translator.Lean.Body
 public import Translator.Lean.Design
 public import Translator.Lean.Elaborate.Declaration
 public import Translator.Lean.Elaborate.Term
@@ -28,6 +29,7 @@ public import Translator.Main
 public import Translator.Path
 public import Translator.Refusal
 public import Translator.Target
+public import Translator.Target.Effect.Body
 public import Translator.Target.Effect.Contract
 public import Translator.Target.Effect.Declaration
 public import Translator.Target.Effect.Design

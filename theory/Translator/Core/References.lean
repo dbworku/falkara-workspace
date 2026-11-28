@@ -106,7 +106,7 @@ def Declaration.references : Declaration TypeTerm Argument Schema → List Refer
         law.right.references
   | .alias _ _ typeParameters type => typeParameters.flatMap TypeParameter.references ++
     type.references
-  | .function _ _ _ _ signature => signature.references
+  | .function _ _ _ _ signature _ => signature.references
   | .value _ _ type contents => type.references ++ contents.references
   | .instance _ _ typeParameters => typeParameters.flatMap TypeParameter.references
 

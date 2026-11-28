@@ -35,7 +35,8 @@ open Translator.Core
           documentation ["X"] []
           (.function []
             [.mk "coordinate" (.named coordinate [] []), .mk "value" (.parameter "X")]
-            (.option (.named point [] []))),
+            (.option (.named point [] [])))
+          none,
         .value { point with declaration := `Geometry.origin, words := ["Origin"] } documentation
           (.named point [] []) (.structure point [("first", .rational 0 1)])]
     functorClass := none }

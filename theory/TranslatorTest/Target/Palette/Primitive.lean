@@ -70,7 +70,8 @@ info: [("Walker.make",
         ⟨"The walker that reverses every input.", []⟩ ["Input"] ["State"]
         (.function [] [.mk "walker" walkerOf,
           .mk "reverse" (.function [] [.mk "input" (.parameter "Input")] (.parameter "Input"))]
-          walkerOf)] }
+          walkerOf)
+        none] }
   match Palette.primitivesOf `Geometry `Geometry
       [(`Geometry.Walker, "abbrev Walker"), (`Geometry.Walker.retrace, "def Walker.retrace")]
       module with
@@ -89,7 +90,7 @@ info: [("Walker.make",
         .function
           { declaration := `Geometry.Walker.drift, module := `Geometry.Walker, words := ["drift"] }
           ⟨"The trace of a state.", []⟩ ["State", "Trace"] []
-          (.function [] [.mk "state" (.parameter "State")] (.parameter "Trace"))] }
+          (.function [] [.mk "state" (.parameter "State")] (.parameter "Trace")) none] }
   then Lean.throwError refusal.render
 
 /-- error: `Geometry.Walker.drift` has no primitive in the palette, as Lean holds no range of its source. -/
@@ -100,5 +101,5 @@ info: [("Walker.make",
         .function
           { declaration := `Geometry.Walker.drift, module := `Geometry.Walker, words := ["drift"] }
           ⟨"The state after a state.", []⟩ ["State"] []
-          (.function [] [.mk "state" (.parameter "State")] (.parameter "State"))] }
+          (.function [] [.mk "state" (.parameter "State")] (.parameter "State")) none] }
   then Lean.throwError refusal.render

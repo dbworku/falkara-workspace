@@ -1,5 +1,5 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.StreamCoalgebra`, so every change by hand is lost when the translator runs.
-import type { HKT, Stream } from 'effect';
+import { Function, type HKT, type Stream } from 'effect';
 
 import type * as Coalgebra from '#src/Coalgebra.theory';
 import type * as MealyMachine from '#src/Coalgebra/MealyMachine.theory';
@@ -64,6 +64,20 @@ export interface MapOutput {
   ): <State>(coalgebra: StreamCoalgebra<Output, State>) => StreamCoalgebra<MappedOutput, State>;
 }
 
+/** The coalgebra that maps every output of a stream coalgebra by a function, upon the state space of the coalgebra. */
+export const mapOutput: MapOutput = Function.dual(
+  2,
+  <Output, MappedOutput, State>(
+    coalgebra: StreamCoalgebra<Output, State>,
+    f: (output: Output) => MappedOutput,
+  ): StreamCoalgebra<MappedOutput, State> => ({
+    structure: (state) => {
+      const step = coalgebra.structure(state);
+      return { output: f(step.output), next: step.next };
+    },
+  }),
+);
+
 /** The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra. */
 export type ToMealyMachine = <Output, State>(
   coalgebra: StreamCoalgebra<Output, State>,
@@ -83,8 +97,6 @@ interface Contract {
    * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
    */
   readonly steps: Steps;
-  /** The coalgebra that maps every output of a stream coalgebra by a function, upon the state space of the coalgebra. */
-  readonly mapOutput: MapOutput;
   /** The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra. */
   readonly toMealyMachine: ToMealyMachine;
 }

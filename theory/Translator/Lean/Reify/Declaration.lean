@@ -593,8 +593,10 @@ def reifyDeclaration (packageNamespace name : Lean.Name) :
       -- field whose value is a type, such as `State` of a coalgebra.
       unbundledOf rest value? fun bundledParameters unbundled ↦ do
         let unbundled ← normalizedOf rules unbundled
+        -- The body is read apart, where a target takes the function from the theory.
         return [.function reference (← comment ()) (typeParameters.map (·.name))
-          (← bundledParameters.mapM binderNameOf) (← reify context (fuelOf unbundled) unbundled)]
+          (← bundledParameters.mapM binderNameOf) (← reify context (fuelOf unbundled) unbundled)
+          none]
     | .value =>
       unless parameters.isEmpty do Lean.throwError (Refusal.render (.parametricValue name))
       -- The value is evaluated apart from the reading, by the kernel of Lean alone.

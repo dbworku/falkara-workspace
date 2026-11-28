@@ -6,21 +6,7 @@ import type * as Functor from '#src/Functor';
 import type * as BinaryProductFunctor from '#src/Functor/BinaryProductFunctor';
 import type * as EffectFunctor from '#src/Functor/EffectFunctor';
 
-export { make, type StreamCoalgebra } from '#src/Coalgebra/StreamCoalgebra.theory';
-
-/** The coalgebra that maps every output of a stream coalgebra by a function, upon the state space of the coalgebra. */
-export const mapOutput: Theory.MapOutput = Function.dual(
-  2,
-  <Output, MappedOutput, State>(
-    coalgebra: Theory.StreamCoalgebra<Output, State>,
-    f: (output: Output) => MappedOutput,
-  ): Theory.StreamCoalgebra<MappedOutput, State> => ({
-    structure: (state) => {
-      const step = coalgebra.structure(state);
-      return { output: f(step.output), next: step.next };
-    },
-  }),
-);
+export { make, mapOutput, type StreamCoalgebra } from '#src/Coalgebra/StreamCoalgebra.theory';
 
 /** The coalgebra that maps every output of a stream coalgebra whose every step is an effect by a function, upon the state space of the coalgebra. */
 export const mapOutputEffect: {

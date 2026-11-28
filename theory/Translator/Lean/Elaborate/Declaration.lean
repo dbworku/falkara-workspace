@@ -102,9 +102,9 @@ def Declaration.toCore (context : Elaborate.Context) :
   | .alias reference documentation typeParameters type => do
     return .alias reference documentation (← typeParameters.mapM (TypeParameter.toCore context))
       (← type.toType context)
-  | .function reference documentation typeParameters bundledParameters signature => do
+  | .function reference documentation typeParameters bundledParameters signature body => do
     return .function reference documentation typeParameters bundledParameters
-      (← signature.toType context)
+      (← signature.toType context) body
   | .value reference documentation type value => do
     return .value reference documentation (← type.toType context) value
   | .instance reference documentation typeParameters => do

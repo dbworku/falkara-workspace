@@ -21,7 +21,9 @@ element of a tuple by its index, a field by its name, a pair as a tuple or a rec
 of a function as a call, a function of one parameter as an arrow function, whose parameter takes a
 pair apart as an array or an object and annotates its type where the core gives one, a value bound
 to a name as a constant of a block that returns the body, a structure by the constructor of its
-module, a function of the theory by its name in its module, and a primitive by the rule of Effect.
+module, or as the object of its fields where it is bundled and the term is the body of a function of
+its module, a function of the theory by its name in its module, and a primitive by the rule of
+Effect.
 
 ## Implementation Notes
 
@@ -40,6 +42,10 @@ parentheses, which TypeScript would read as a block otherwise.
 The type of a parameter names every declaration of the theory after the namespace of its module,
 as a term with the type of a parameter is written outside every module of the theory.
 
+A bundled structure is the object of its fields in the body of a function of its module, as its
+constructor gives that object and the generated module takes no value of the module of the package,
+which imports the generated module.
+
 The one value of the type of one value is no parameter of a function, and a pattern refuses it as
 a component of a pair, which no reading of the theory gives.
 -/
@@ -57,6 +63,10 @@ structure TermContext where
   /-- The expression that reads a variable from the data of the test, by the name of the
   variable. -/
   readers : List (String × TypeScript.Expression)
+  /-- The bundled structures that a term builds as an object, as their constructor gives the
+  object of its fields itself, where the term is the body of a function of their module, which
+  takes no value of the module of the package. -/
+  bundles : List Core.Reference := []
 
 /-- Gives the symbol of a member of the module of the package that holds a declaration, which a
 test imports as a namespace after the last word of the module of the theory. -/
@@ -136,9 +146,12 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     return .block (.constant none false name none (expressionOf (← lowerBody context value)) ::
       statementsOf rest)
   | .construct reference _ fields =>
-    return .expression (.call
-      (.symbol (packageOf context.theory reference (constructorNameOf reference)))
-      [.object (← lowerFields context fields)])
+    if context.bundles.contains reference then
+      return .expression (.object (← lowerFields context fields))
+    else
+      return .expression (.call
+        (.symbol (packageOf context.theory reference (constructorNameOf reference)))
+        [.object (← lowerFields context fields)])
   | .global reference arguments =>
     return .expression (.call
       (.symbol (packageOf context.theory reference (valueNameOf reference)))

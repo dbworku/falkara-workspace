@@ -6,6 +6,7 @@ Authors: Filip Falcon
 module
 
 public import Translator.Core.Reference
+public import Translator.Core.Term
 
 /-!
 # Declaration
@@ -13,9 +14,9 @@ public import Translator.Core.Reference
 The module defines the declarations of the core and the modules that hold them: a structure of
 data with its schema, a refinement of a schema by a condition, a structure with type parameters, a
 bundled structure, a functor or a type constructor as a type lambda, a curried functor, a class of
-functors with its laws, a type alias, a function by its signature, a value, and the instance of the
-class of functors that a functor takes, each with its documentation and the documentation of every
-function that a target derives from it.
+functors with its laws, a type alias, a function by its signature and its body, a value, and the
+instance of the class of functors that a functor takes, each with its documentation and the
+documentation of every function that a target derives from it.
 
 ## Implementation Notes
 
@@ -23,7 +24,8 @@ A declaration takes its types, the arguments of its type constructors, and its s
 parameters, so the reading of the theory holds its trees in the same form and the translation of
 a declaration maps its trees one by one.
 
-A function holds its signature alone and no body, as every function of the theory is still
+A function holds its signature and, where a target takes the function from the theory, its body,
+the term of its definition by the names of its parameters, and no body where the function is
 implemented by hand.
 -/
 
@@ -79,6 +81,15 @@ inductive Value where
   | structure (declaration : Reference) (fields : List (String × Value))
   /-- A pair of two values. -/
   | pair (first second : Value)
+  deriving Repr, BEq
+
+/-- The body of a function, the term of its definition by the names of its parameters, in the order
+of its signature. -/
+structure Body where
+  /-- The names of the parameters. -/
+  parameters : List String
+  /-- The term that the function gives. -/
+  term : Term
   deriving Repr, BEq
 
 /-- A morphism of the category of types in a law of a class of functors. -/
@@ -165,10 +176,10 @@ inductive Declaration (τ κ σ : Type) where
   /-- A type alias. -/
   | alias (reference : Reference) (documentation : Documentation)
       (typeParameters : List (TypeParameter κ)) (type : τ)
-  /-- A function by its type parameters, those of its bundled parameters after them, and its
-  signature. -/
+  /-- A function by its type parameters, those of its bundled parameters after them, its
+  signature, and its body, where a target takes the function from the theory. -/
   | function (reference : Reference) (documentation : Documentation)
-      (typeParameters bundledParameters : List String) (signature : τ)
+      (typeParameters bundledParameters : List String) (signature : τ) (body : Option Body)
   /-- A value by its type and its value. -/
   | value (reference : Reference) (documentation : Documentation) (type : τ) (value : Value)
   /-- The instance of the class of functors that a functor, a curried functor, or a type
