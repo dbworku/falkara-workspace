@@ -59,6 +59,8 @@ monadicStreamMap: Stream.map(b, a) (assumption)
 optionGetD: Option.getOrElse(a, Function.constant(b)) (assumption)
 sumMap: Result.map(b, a) (assumption)
 sumLeft: Result.fail(a) (structural)
+resumptionUnfold: Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(b, Function.flow(a, (step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] as const, Effect.succeed))))) (assumption)
+monadicResumptionUnfold: Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(b, Function.flow(a, Effect.map((step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] as const)))))) (assumption)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Falkara.Translation.Primitive.all.map fun primitive ↦

@@ -1,5 +1,5 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.ResumptionCoalgebra`, so every change by hand is lost when the translator runs.
-import { Effect, type HKT, Result, type Stream } from 'effect';
+import { Array, Channel, Effect, Exit, Function, type HKT, Option, Result, Stream } from 'effect';
 
 import type * as Coalgebra from '#src/Coalgebra.theory';
 import * as SequenceCoalgebra from '#src/Coalgebra/SequenceCoalgebra.theory';
@@ -167,3 +167,94 @@ export const stepsEffect: StepsEffect = <Output, Done, State, E, R>(
   state: State,
 ): Stream.Stream<{ readonly output: Output; readonly next: State }, E, R> =>
   SequenceCoalgebra.stepsEffect(toSequenceCoalgebraEffect(coalgebra), state);
+
+/**
+ * The channel of a resumption coalgebra, which emits from every state the outputs that the coalgebra gives from the state on and ends with the result that the coalgebra gives at last.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export type Channel = <Output, Done, State>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State>,
+  state: State,
+) => Channel.Channel<Array.NonEmptyReadonlyArray<Output>, never, Done>;
+
+/**
+ * The channel of a resumption coalgebra, which emits from every state the outputs that the coalgebra gives from the state on and ends with the result that the coalgebra gives at last.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export const channel: Channel = <Output, Done, State>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State>,
+  state: State,
+): Channel.Channel<Array.NonEmptyReadonlyArray<Output>, never, Done> =>
+  Channel.flattenTake(
+    Channel.flattenArray(
+      Stream.toChannel(
+        Stream.paginate(
+          state,
+          Function.flow(
+            (current: State) =>
+              Result.map(coalgebra.structure(current), (step) => [step.output, step.next] as const),
+            (step) =>
+              [
+                [
+                  Result.match(step, {
+                    onFailure: Exit.succeed,
+                    onSuccess: (pair) => Array.of(pair[0]),
+                  }),
+                ],
+                Option.map(Result.getSuccess(step), (pair) => pair[1]),
+              ] as const,
+            Effect.succeed,
+          ),
+        ),
+      ),
+    ),
+  );
+
+/**
+ * The channel of a resumption coalgebra whose every step is an effect, which emits from every state the outputs that the coalgebra gives from the state on, ends with the result that the coalgebra gives at last, and fails where a step fails.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export type ChannelEffect = <Output, Done, State, E, R>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State, EffectFunctor.EffectFunctor<E, R>>,
+  state: State,
+) => Channel.Channel<Array.NonEmptyReadonlyArray<Output>, E, Done, unknown, unknown, unknown, R>;
+
+/**
+ * The channel of a resumption coalgebra whose every step is an effect, which emits from every state the outputs that the coalgebra gives from the state on, ends with the result that the coalgebra gives at last, and fails where a step fails.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export const channelEffect: ChannelEffect = <Output, Done, State, E, R>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State, EffectFunctor.EffectFunctor<E, R>>,
+  state: State,
+): Channel.Channel<Array.NonEmptyReadonlyArray<Output>, E, Done, unknown, unknown, unknown, R> =>
+  Channel.flattenTake(
+    Channel.flattenArray(
+      Stream.toChannel(
+        Stream.paginate(
+          state,
+          Function.flow(
+            (current: State) =>
+              Effect.map(coalgebra.structure(current), (step) =>
+                Result.map(step, (step) => [step.output, step.next] as const),
+              ),
+            Effect.map(
+              (step) =>
+                [
+                  [
+                    Result.match(step, {
+                      onFailure: Exit.succeed,
+                      onSuccess: (pair) => Array.of(pair[0]),
+                    }),
+                  ],
+                  Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                ] as const,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );

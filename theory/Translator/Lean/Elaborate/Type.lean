@@ -44,7 +44,7 @@ A binary sum translates its right summand before its left one, and a computation
 requirements its success, its failure, and its requirements in that order, as the target writes
 them in that order. A stream in a monad takes a type at the monad of Effect alone, the stream of
 the effects of its failures and its requirements, as the declaration that states the monad gives
-them.
+them, and so does a resumption in a monad, the resumption of those effects.
 -/
 
 public section
@@ -128,6 +128,34 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
         return .effectStream element failure (← requirements.toType context)
       else throw (Refusal.foreignMonadicStream monad.source)
     | some .monadicStream, [monad, _] => throw (Refusal.foreignMonadicStream monad.source)
+    | some .resumption, [element, result] => do
+      let element ← element.toType context
+      return .resumption element (← result.toType context)
+    -- A resumption in a monad is a resumption of effects at the monad of Effect, as a stream in a
+    -- monad is.
+    | some .monadicResumption,
+        [monad@(.declared reference _ [.mk failure _ _ _, .mk requirements _ _ _] _), element,
+          result] =>
+      if context.effect == some reference then do
+        let element ← element.toType context
+        let result ← result.toType context
+        let failure ← failure.toType context
+        return .effectResumption element result failure (← requirements.toType context)
+      else throw (Refusal.foreignMonadicResumption monad.source)
+    | some .monadicResumption,
+        [monad@(.constant reader [requirements, .constant except [failure] _] _), element,
+          result] =>
+      if Falkara.Translation.formerOf? context.rules reader ==
+            some Falkara.Translation.Former.reader &&
+          Falkara.Translation.formerOf? context.rules except ==
+            some Falkara.Translation.Former.except then do
+        let element ← element.toType context
+        let result ← result.toType context
+        let failure ← failure.toType context
+        return .effectResumption element result failure (← requirements.toType context)
+      else throw (Refusal.foreignMonadicResumption monad.source)
+    | some .monadicResumption, [monad, _, _] =>
+      throw (Refusal.foreignMonadicResumption monad.source)
     | _, _ => throw (.notExported name)
   | .declared reference _ arguments _ => do
     let (ordered, variances) :=

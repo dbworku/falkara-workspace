@@ -5,9 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.Simulation.MonadicStream
-public import Mathlib.Control.Basic
-public import Mathlib.Tactic.ToAdditive
+public import Falkara.Simulation.MonadicResumption
 
 import Falkara.TranslationRule
 
@@ -53,6 +51,11 @@ the core has no condition, so that the stream gives its first elements and then 
 that its state gives, and a target that runs a step out of order or beyond the elements that a
 prefix takes fails its vector. The default of an option serves these vectors alone, and takes
 vectors of its own.
+
+A resumption takes its prefixes of every count of steps up to four, and so does a resumption in the
+model of Effect, whose result is the number of the step that gives it rather than a constant, so
+that a target that ends a step early or late fails its vector, and whose second vector fails after
+an output, so that a target that reads the failure as a result fails its vector.
 -/
 
 @[expose] public section
@@ -230,6 +233,41 @@ def monadicStreamMap : Falkara.Simulation.MonadicStream (ReaderT PUnit (Except R
         (input.map fun number ↦ (pure number : ReaderT PUnit (Except Rat) Rat)).getD (throw total))
       1 (Stream'.cons (some 1) (Stream'.cons (some 2) (Stream'.const none))))
 
+/-- The resumption of the numbers that the first of two options holds, each step moving the second
+option first, which ends with a result once the first option holds none. -/
+def resumptionUnfold : Falkara.Simulation.Resumption Rat Rat :=
+  Falkara.Simulation.Resumption.corec (fun ((current, following) : Option Rat × Option Rat) ↦
+    (current.map fun number ↦
+      (Sum.inr (number, following, (none : Option Rat)) :
+        Rat ⊕ (Rat × Option Rat × Option Rat))).getD (Sum.inl 7))
+    (some 1, some 2)
+
+/-- The resumption of effects of the number that the first of two options holds, which ends with
+the number of the second step as its result, as the second option holds no option of its own. -/
+def monadicResumptionUnfold :
+    Falkara.Simulation.MonadicResumption (ReaderT PUnit (Except Rat)) Rat Rat :=
+  Falkara.Simulation.MonadicResumption.unfold
+    (fun ((current, following) : Option Rat × Option (Option Rat)) ↦
+      (fun (number : Rat) ↦
+        (following.map fun (next : Option Rat) ↦
+          (Sum.inr (number, next, (none : Option (Option Rat))) :
+            Rat ⊕ (Rat × Option Rat × Option (Option Rat)))).getD (Sum.inl number)) <$>
+        (current.map fun number ↦ (pure number : ReaderT PUnit (Except Rat) Rat)).getD (throw 7))
+    (some 1, some (some 2))
+
+/-- The resumption of effects of the number that the first of two options holds, which fails in its
+second step, as the second option leaves the first option of the next state none. -/
+def monadicResumptionUnfoldFails :
+    Falkara.Simulation.MonadicResumption (ReaderT PUnit (Except Rat)) Rat Rat :=
+  Falkara.Simulation.MonadicResumption.unfold
+    (fun ((current, following) : Option Rat × Option (Option Rat)) ↦
+      (fun (number : Rat) ↦
+        (following.map fun (next : Option Rat) ↦
+          (Sum.inr (number, next, (none : Option (Option Rat))) :
+            Rat ⊕ (Rat × Option Rat × Option (Option Rat)))).getD (Sum.inl number)) <$>
+        (current.map fun number ↦ (pure number : ReaderT PUnit (Except Rat) Rat)).getD (throw 7))
+    (some 1, some none)
+
 end Falkara.Translation.Vectors
 
 translation_vector rationalLiteral Falkara.Translation.Vectors.rationalLiteral
@@ -269,3 +307,7 @@ translation_vector monadicStreamUnfoldOption
 translation_vector monadicStreamMapAccum Falkara.Translation.Vectors.monadicStreamMapAccum
 translation_vector monadicStreamScan Falkara.Translation.Vectors.monadicStreamScan
 translation_vector monadicStreamMap Falkara.Translation.Vectors.monadicStreamMap
+translation_vector resumptionUnfold Falkara.Translation.Vectors.resumptionUnfold
+translation_vector monadicResumptionUnfold Falkara.Translation.Vectors.monadicResumptionUnfold
+translation_vector monadicResumptionUnfold
+  Falkara.Translation.Vectors.monadicResumptionUnfoldFails

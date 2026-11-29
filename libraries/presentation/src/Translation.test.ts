@@ -1,6 +1,6 @@
 // Written by the translator from the vectors of its rules, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Function, Option, Rational, Result, Stream } from 'effect';
+import { Array, Channel, Effect, Exit, Function, Option, Rational, Result, Stream } from 'effect';
 
 describe('Translation', () => {
   /** Checks that `Rational.fromBigInt(n)` is the rational number `n`. */
@@ -751,6 +751,257 @@ describe('Translation', () => {
       ),
     );
     const expected = [Rational.fromBigInt(0n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(s, Function.flow(f, (step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] as const, Effect.succeed)))))` emits the first components of the pairs that `f` gives from `s` on, each from the second component of the pair before, one for every pull, and ends with the failure of the result that `f` gives where it gives one. */
+  it('resumptionUnfold', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.fromChannel(
+                Channel.concatWith(
+                  Channel.map(
+                    Channel.flattenTake(
+                      Channel.flattenArray(
+                        Stream.toChannel(
+                          Stream.paginate(
+                            [
+                              Option.some(Rational.fromBigInt(1n)),
+                              Option.some(Rational.fromBigInt(2n)),
+                            ] as const,
+                            Function.flow(
+                              ([current, following]: readonly [
+                                Option.Option<Rational.Rational>,
+                                Option.Option<Rational.Rational>,
+                              ]) =>
+                                Option.getOrElse(
+                                  Option.map(current, (number: Rational.Rational) =>
+                                    Result.succeed([
+                                      number,
+                                      [following, Option.none()] as const,
+                                    ] as const),
+                                  ),
+                                  Function.constant(Result.fail(Rational.fromBigInt(7n))),
+                                ),
+                              (step) =>
+                                [
+                                  [
+                                    Result.match(step, {
+                                      onFailure: Exit.succeed,
+                                      onSuccess: (pair) => Array.of(pair[0]),
+                                    }),
+                                  ],
+                                  Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                ] as const,
+                              Effect.succeed,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Array.map(Result.succeed),
+                  ),
+                  (done) => Channel.succeed(Array.of(Result.fail(done))),
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Result.succeed(Rational.fromBigInt(1n))]),
+      Result.succeed([
+        Result.succeed(Rational.fromBigInt(1n)),
+        Result.succeed(Rational.fromBigInt(2n)),
+      ]),
+      Result.succeed([
+        Result.succeed(Rational.fromBigInt(1n)),
+        Result.succeed(Rational.fromBigInt(2n)),
+        Result.fail(Rational.fromBigInt(7n)),
+      ]),
+      Result.succeed([
+        Result.succeed(Rational.fromBigInt(1n)),
+        Result.succeed(Rational.fromBigInt(2n)),
+        Result.fail(Rational.fromBigInt(7n)),
+      ]),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(s, Function.flow(f, Effect.map((step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] as const))))))` emits the first components of the pairs that the effects of `f` give from `s` on, each from the second component of the pair before, running an effect of `f` for every pull in order, ends with the failure of the result that an effect gives where it gives one, without a further effect, and fails where an effect fails. */
+  it('monadicResumptionUnfold', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.fromChannel(
+                Channel.concatWith(
+                  Channel.map(
+                    Channel.flattenTake(
+                      Channel.flattenArray(
+                        Stream.toChannel(
+                          Stream.paginate(
+                            [
+                              Option.some(Rational.fromBigInt(1n)),
+                              Option.some(Option.some(Rational.fromBigInt(2n))),
+                            ] as const,
+                            Function.flow(
+                              ([current, following]: readonly [
+                                Option.Option<Rational.Rational>,
+                                Option.Option<Option.Option<Rational.Rational>>,
+                              ]) =>
+                                Effect.map(
+                                  Option.getOrElse(
+                                    Option.map(current, (number: Rational.Rational) =>
+                                      Effect.succeed(number),
+                                    ),
+                                    Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                                  ),
+                                  (number: Rational.Rational) =>
+                                    Option.getOrElse(
+                                      Option.map(
+                                        following,
+                                        (next: Option.Option<Rational.Rational>) =>
+                                          Result.succeed([
+                                            number,
+                                            [next, Option.none()] as const,
+                                          ] as const),
+                                      ),
+                                      Function.constant(Result.fail(number)),
+                                    ),
+                                ),
+                              Effect.map(
+                                (step) =>
+                                  [
+                                    [
+                                      Result.match(step, {
+                                        onFailure: Exit.succeed,
+                                        onSuccess: (pair) => Array.of(pair[0]),
+                                      }),
+                                    ],
+                                    Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                  ] as const,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Array.map(Result.succeed),
+                  ),
+                  (done) => Channel.succeed(Array.of(Result.fail(done))),
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Result.succeed(Rational.fromBigInt(1n))]),
+      Result.succeed([
+        Result.succeed(Rational.fromBigInt(1n)),
+        Result.fail(Rational.fromBigInt(2n)),
+      ]),
+      Result.succeed([
+        Result.succeed(Rational.fromBigInt(1n)),
+        Result.fail(Rational.fromBigInt(2n)),
+      ]),
+      Result.succeed([
+        Result.succeed(Rational.fromBigInt(1n)),
+        Result.fail(Rational.fromBigInt(2n)),
+      ]),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(s, Function.flow(f, Effect.map((step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] as const))))))` emits the first components of the pairs that the effects of `f` give from `s` on, each from the second component of the pair before, running an effect of `f` for every pull in order, ends with the failure of the result that an effect gives where it gives one, without a further effect, and fails where an effect fails. */
+  it('monadicResumptionUnfold', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.fromChannel(
+                Channel.concatWith(
+                  Channel.map(
+                    Channel.flattenTake(
+                      Channel.flattenArray(
+                        Stream.toChannel(
+                          Stream.paginate(
+                            [
+                              Option.some(Rational.fromBigInt(1n)),
+                              Option.some(Option.none()),
+                            ] as const,
+                            Function.flow(
+                              ([current, following]: readonly [
+                                Option.Option<Rational.Rational>,
+                                Option.Option<Option.Option<Rational.Rational>>,
+                              ]) =>
+                                Effect.map(
+                                  Option.getOrElse(
+                                    Option.map(current, (number: Rational.Rational) =>
+                                      Effect.succeed(number),
+                                    ),
+                                    Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                                  ),
+                                  (number: Rational.Rational) =>
+                                    Option.getOrElse(
+                                      Option.map(
+                                        following,
+                                        (next: Option.Option<Rational.Rational>) =>
+                                          Result.succeed([
+                                            number,
+                                            [next, Option.none()] as const,
+                                          ] as const),
+                                      ),
+                                      Function.constant(Result.fail(number)),
+                                    ),
+                                ),
+                              Effect.map(
+                                (step) =>
+                                  [
+                                    [
+                                      Result.match(step, {
+                                        onFailure: Exit.succeed,
+                                        onSuccess: (pair) => Array.of(pair[0]),
+                                      }),
+                                    ],
+                                    Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                  ] as const,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Array.map(Result.succeed),
+                  ),
+                  (done) => Channel.succeed(Array.of(Result.fail(done))),
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Result.succeed(Rational.fromBigInt(1n))]),
+      Result.fail(Rational.fromBigInt(7n)),
+      Result.fail(Rational.fromBigInt(7n)),
+      Result.fail(Rational.fromBigInt(7n)),
+    ];
     expect(actual).toEqual(expected);
   });
 });

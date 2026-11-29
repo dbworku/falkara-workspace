@@ -79,6 +79,8 @@ inductive Refusal where
   | noTypeLambda (constructor : Lean.Expr)
   /-- A stream in a monad takes a monad other than the monad of Effect. -/
   | foreignMonadicStream (monad : Lean.Expr)
+  /-- A resumption in a monad takes a monad other than the monad of Effect. -/
+  | foreignMonadicResumption (monad : Lean.Expr)
   /-- A module of a package re-exports the instance of a functor that the rules of the translator
   give no equation. -/
   | noInstanceEquation (functor : Lean.Name)
@@ -292,6 +294,8 @@ def Refusal.render : Refusal → Lean.MessageData
   | .noTypeLambda constructor => m!"`{constructor}` has no type lambda in TypeScript."
   | .foreignMonadicStream monad => m!"A stream in the monad `{monad}` has no type in TypeScript, \
       as a stream in a monad takes one at the monad of Effect alone."
+  | .foreignMonadicResumption monad => m!"A resumption in the monad `{monad}` has no type in \
+      TypeScript, as a resumption in a monad takes one at the monad of Effect alone."
   | .noInstanceEquation functor => m!"The instance of `{functor}` has no body in TypeScript, as \
       the rules of the translator give its functor no equation of its action on a morphism."
   | .noInstanceEquality equation => m!"`{equation}` gives no body of an instance, as it is no \

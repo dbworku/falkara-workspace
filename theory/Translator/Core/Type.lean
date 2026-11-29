@@ -74,6 +74,11 @@ inductive TypeTerm where
   /-- A stream whose elements come one computation after another, each of which reads
   requirements and may fail. -/
   | effectStream (element failure requirements : TypeTerm)
+  /-- A resumption, a stream of outputs that may end in a result. -/
+  | resumption (element result : TypeTerm)
+  /-- A resumption whose steps come one computation after another, each of which reads
+  requirements and may fail. -/
+  | effectResumption (element result failure requirements : TypeTerm)
   /-- The object of a type constructor at a type. -/
   | apply (constructor : Constructor) (argument : TypeTerm)
   /-- A declaration of the theory with its arguments, each with the polarities at which the

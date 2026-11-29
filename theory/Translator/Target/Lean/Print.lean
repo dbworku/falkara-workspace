@@ -42,7 +42,9 @@ unfolding its type, so a morphism that a `let` binds applies, whose type Lean re
 a functor, where an application by coercion would find no function.
 
 An operation of the monad that the body of a function takes as a type parameter takes the type of
-a computation of the monad, `(pure x : m _)`, as Lean infers the monad of `pure` from no argument.
+a computation of the monad, `(pure x : m _)`, as Lean infers the monad of `pure` from no argument,
+and the map of a sum takes the type of a sum, `(f <$> x : Sum _ _)`, as Lean infers no sum from the
+step of a coalgebra, whose type is the object of a functor.
 -/
 
 public section
@@ -104,6 +106,14 @@ def TypeTerm.toLean (context : Context) : Core.TypeTerm → Except String String
       ({← constantOf context (.type .reader)} {← TypeTerm.toLean context requirements} \
       ({← constantOf context (.type .except)} {← TypeTerm.toLean context failure})) \
       {← TypeTerm.toLean context element})"
+  | .resumption element result => do
+    return s!"({← constantOf context (.type .resumption)} {← TypeTerm.toLean context element} \
+      {← TypeTerm.toLean context result})"
+  | .effectResumption element result failure requirements => do
+    return s!"({← constantOf context (.type .monadicResumption)} \
+      ({← constantOf context (.type .reader)} {← TypeTerm.toLean context requirements} \
+      ({← constantOf context (.type .except)} {← TypeTerm.toLean context failure})) \
+      {← TypeTerm.toLean context element} {← TypeTerm.toLean context result})"
   | .apply constructor argument => do
     let argument ← TypeTerm.toLean context argument
     match constructor with
@@ -197,9 +207,12 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
     | .primitive primitive arguments => do
       let applied := s!"({← constantOf context.toContext (.primitive primitive)}\
         {String.join (← arguments.mapM fun argument ↦ do return s!" {← print argument}")})"
-      -- An operation of the monad that the function takes as a type parameter names the monad,
-      -- which Lean infers from no argument of `pure`, and from no other where the argument is a
-      -- `let` of a step.
+      -- The map of a sum names the sum, which Lean infers from no argument where the argument is
+      -- the step of a coalgebra, whose type is the object of a functor. An operation of the monad
+      -- that the function takes as a type parameter names the monad, which Lean infers from no
+      -- argument of `pure`, and from no other where the argument is a `let` of a step.
+      if primitive == .sumMap then
+        return s!"({applied} : {← constantOf context.toContext (.type .sum)} _ _)"
       match context.monad with
       | some monad =>
         if context.rules.any fun rule ↦

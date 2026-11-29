@@ -9,8 +9,10 @@ import Falkara.Translation.Vectors
 
 The module defines the checks of the reading of the vectors of the primitives: the kernel of Lean
 computes the value of a rational number and the first elements of a stream of pairs and of a
-sequence, which ends before three elements, and the result of a computation of the model of Effect,
-the value it gives and the value it fails with.
+sequence, which ends before three elements, the result of a computation of the model of Effect,
+the value it gives and the value it fails with, and the prefixes of a resumption and of a
+resumption in the model of Effect, the outputs and the result once reached, and the value that a
+step fails with.
 
 ## Implementation Notes
 
@@ -35,11 +37,33 @@ info: [Translator.Core.Expected.value (Translator.Core.Value.rational (-6) 1),
     return (← reifyVector { primitive := .rationalMultiply, declaration }).2
 
 /--
-info: [Translator.Core.Expected.result false (Translator.Core.Value.rational (-3) 1),
- Translator.Core.Expected.result true (Translator.Core.Value.rational 1 1)]
+info: [Translator.Core.Expected.result (Sum.inr (Translator.Core.Value.rational (-3) 1)),
+ Translator.Core.Expected.result (Sum.inl (Translator.Core.Value.rational 1 1))]
 -/
 #guard_msgs in
 #eval show Lean.MetaM (List Core.Expected) from do
   [``Falkara.Translation.Vectors.monadBind,
       ``Falkara.Translation.Vectors.monadBindFirstFails].mapM fun declaration ↦ do
     return (← reifyVector { primitive := .monadBind, declaration }).2
+
+/--
+info: [Translator.Core.Expected.resumptionPrefixes
+   [Sum.inr ([], none),
+    Sum.inr ([Translator.Core.Value.rational 1 1], none),
+    Sum.inr ([Translator.Core.Value.rational 1 1, Translator.Core.Value.rational 2 1], none),
+    Sum.inr ([Translator.Core.Value.rational 1 1, Translator.Core.Value.rational 2 1],
+     some (Translator.Core.Value.rational 7 1)),
+    Sum.inr ([Translator.Core.Value.rational 1 1, Translator.Core.Value.rational 2 1],
+     some (Translator.Core.Value.rational 7 1))],
+ Translator.Core.Expected.resumptionPrefixes
+   [Sum.inr ([], none),
+    Sum.inr ([Translator.Core.Value.rational 1 1], none),
+    Sum.inl (Translator.Core.Value.rational 7 1),
+    Sum.inl (Translator.Core.Value.rational 7 1),
+    Sum.inl (Translator.Core.Value.rational 7 1)]]
+-/
+#guard_msgs in
+#eval show Lean.MetaM (List Core.Expected) from do
+  [``Falkara.Translation.Vectors.resumptionUnfold,
+      ``Falkara.Translation.Vectors.monadicResumptionUnfoldFails].mapM fun declaration ↦ do
+    return (← reifyVector { primitive := .monadicResumptionUnfold, declaration }).2

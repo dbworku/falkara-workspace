@@ -92,6 +92,8 @@ inductive Keyword where
   | void
   /-- The type of no value at all. -/
   | never
+  /-- The type of every value, which a value must be narrowed from before use. -/
+  | unknown
   deriving Repr, DecidableEq
 
 /-- The variance that a type parameter declares with the modifiers `in` and `out`. -/

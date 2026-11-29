@@ -81,12 +81,18 @@ inductive Former where
   | identity
   /-- The streams in a monad of a type, whose elements come one computation after another. -/
   | monadicStream
+  /-- The resumptions of a type of outputs and a type of results, which end in a result where they
+  end. -/
+  | resumption
+  /-- The resumptions in a monad of a type of outputs and a type of results, whose steps come one
+  computation after another. -/
+  | monadicResumption
   deriving Repr, DecidableEq
 
 /-- Every former, in the order of its declaration. -/
 def Former.all : List Former :=
   [.rational, .string, .boolean, .unit, .option, .array, .stream, .sequence, .product, .sum,
-    .reader, .except, .identity, .monadicStream]
+    .reader, .except, .identity, .monadicStream, .resumption, .monadicResumption]
 
 /-- Gives the word that names a former in the command `translation_rule`. -/
 def Former.word : Former → String
@@ -104,6 +110,8 @@ def Former.word : Former → String
   | .except => "except"
   | .identity => "identity"
   | .monadicStream => "monadicStream"
+  | .resumption => "resumption"
+  | .monadicResumption => "monadicResumption"
 
 /-- A structural part of a type or a term that a translator takes apart by a reading of its own. -/
 inductive Structural where
@@ -151,13 +159,16 @@ inductive Structural where
   | head
   /-- The morphism of the category of types that a function gives. -/
   | morphism
+  /-- The prefix of a resumption at a count of steps, the outputs and the result where it is
+  reached, which an evaluation of a vector reads. -/
+  | resumptionPrefix
   deriving Repr, DecidableEq
 
 /-- Every structural part, in the order of its declaration. -/
 def Structural.all : List Structural :=
   [.functor, .functorObject, .functorMap, .toPrefunctor, .prefunctorObject, .category, .types,
     .typeFunctor, .identityFunctor, .identityMorphism, .composition, .hom, .typeHom, .opposite, .toOpposite,
-    .fromOpposite, .pair, .first, .second, .coercion, .head, .morphism]
+    .fromOpposite, .pair, .first, .second, .coercion, .head, .morphism, .resumptionPrefix]
 
 /-- Gives the word that names a structural part in the command `translation_rule`. -/
 def Structural.word : Structural → String
@@ -183,6 +194,7 @@ def Structural.word : Structural → String
   | .coercion => "coercion"
   | .head => "head"
   | .morphism => "morphism"
+  | .resumptionPrefix => "resumptionPrefix"
 
 /-- An operation of a library that a target implements by a rule of its own. -/
 inductive Primitive where
@@ -267,6 +279,12 @@ inductive Primitive where
   | sumMap
   /-- The sum that is its left summand. -/
   | sumLeft
+  /-- The resumption of the outputs that a step gives from a seed on, each from the state that the
+  step before gives, which ends with the result that a step gives. -/
+  | resumptionUnfold
+  /-- The resumption in a monad of the outputs that a step in the monad gives from a seed on, each
+  from the state that the step before gives, which ends with the result that a step gives. -/
+  | monadicResumptionUnfold
   deriving Repr, DecidableEq
 
 /-- Every primitive, in the order of its declaration. -/
@@ -276,7 +294,8 @@ def Primitive.all : List Primitive :=
     .sequenceDestruct, .streamConst, .sequenceNil, .sequenceCons, .optionMap, .streamUnfold,
     .sequenceUnfold, .sumGetRight, .sumRight, .streamMapAccum, .streamScan, .monadPure, .monadMap,
     .monadBind, .computationFail, .monadicStreamUnfold, .monadicStreamUnfoldOption,
-    .monadicStreamMapAccum, .monadicStreamScan, .monadicStreamMap, .optionGetD, .sumMap, .sumLeft]
+    .monadicStreamMapAccum, .monadicStreamScan, .monadicStreamMap, .optionGetD, .sumMap, .sumLeft,
+    .resumptionUnfold, .monadicResumptionUnfold]
 
 /-- Gives the word that names a primitive in the command `translation_rule`. -/
 def Primitive.word : Primitive → String
@@ -315,6 +334,8 @@ def Primitive.word : Primitive → String
   | .optionGetD => "optionGetD"
   | .sumMap => "sumMap"
   | .sumLeft => "sumLeft"
+  | .resumptionUnfold => "resumptionUnfold"
+  | .monadicResumptionUnfold => "monadicResumptionUnfold"
 
 /-- The action of a rule: what a translator reads an application of its constant as. -/
 inductive Action where

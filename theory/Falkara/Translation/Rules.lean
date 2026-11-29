@@ -6,7 +6,7 @@ Authors: Filip Falcon
 module
 
 import Aesop.BuiltinRules
-import Falkara.Simulation.MonadicStream
+import Falkara.Simulation.MonadicResumption
 import Falkara.TranslationRule
 import Mathlib.CategoryTheory.Types.Basic
 
@@ -35,7 +35,10 @@ Lean, the round trip of the translator, gives the morphism back wherever the the
 
 The accumulating map and the scan of a stream are the combinators of the theory, `Stream'.mapAccum`
 and `Stream'.scan`, which Mathlib lacks, and so are the streams in a monad and their combinators,
-`MonadicStream`, so the module imports the modules of the theory that state them, and no other.
+`MonadicStream`, the resumptions, `Resumption`, which face the final coalgebra of Mathlib, and the
+resumptions in a monad, `MonadicResumption`, so the module imports the modules of the theory that
+state them, and no other. The prefix of a resumption is structural, as the evaluation of a vector
+alone reads it, and no target writes it.
 
 The operations of a monad, `pure`, `<$>`, and `>>=`, hold at a monad that is a parameter, as the
 theory states every function in a monad for every lawful monad, and at `ReaderT`, the monad by
@@ -134,3 +137,10 @@ translation_rule Falkara.Simulation.MonadicStream.unfoldOption 6 primitive
 translation_rule Falkara.Simulation.MonadicStream.mapAccum 8 primitive monadicStreamMapAccum
 translation_rule Falkara.Simulation.MonadicStream.scan 7 primitive monadicStreamScan
 translation_rule Falkara.Simulation.MonadicStream.map 6 primitive monadicStreamMap
+
+-- The resumptions, and the resumptions in a monad.
+translation_rule Falkara.Simulation.Resumption 2 type resumption
+translation_rule Falkara.Simulation.Resumption.corec 5 primitive resumptionUnfold
+translation_rule Falkara.Simulation.Resumption.take 4 structural resumptionPrefix
+translation_rule Falkara.Simulation.MonadicResumption 3 type monadicResumption
+translation_rule Falkara.Simulation.MonadicResumption.unfold 7 primitive monadicResumptionUnfold

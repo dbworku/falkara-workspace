@@ -245,11 +245,12 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
         | _ => .every
       let rule := Translation.ruleOf? rules name arguments.length domain
       let domains ← domainsOf arguments (← Lean.Meta.inferType expression.getAppFn)
-      -- The function that maps an option or a computation, or that a computation binds, by the
-      -- indices of the function and of the value, and whether it binds.
+      -- The function that maps an option, a sum, or a computation, or that a computation binds,
+      -- by the indices of the function and of the value, and whether it binds.
       let mapped? : Option (Nat × Nat × Bool) := match rule with
         | some { action := .primitive .optionMap, .. } => some (2, 3, false)
-        | some { action := .primitive .monadMap, .. } => some (4, 5, false)
+        | some { action := .primitive .monadMap, .. } | some { action := .primitive .sumMap, .. } =>
+          some (4, 5, false)
         | some { action := .primitive .monadBind, .. } => some (5, 4, true)
         | _ => none
       -- Such a function takes its parameter at the type of the element of the value as the reading

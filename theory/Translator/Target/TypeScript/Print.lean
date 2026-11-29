@@ -61,6 +61,7 @@ def Keyword.print : Keyword → String
   | .boolean => "boolean"
   | .void => "void"
   | .never => "never"
+  | .unknown => "unknown"
 
 /-- Gives the text of a name that a type refers to. -/
 def TypeName.print : TypeName → String

@@ -21,10 +21,15 @@ prefix of three elements of it where the vector is a stream or a sequence, equal
 kernel of Lean computes, the result of a computation, which `Effect.result` gives as the result
 that it succeeds or fails with, equals the result that the kernel computes, and the result of the
 prefix of every count of a stream of effects equals the result of the prefix that the kernel
-computes, with the statement that the rule assumes as its comment, and the file of the tests of
-every vector.
+computes, and so does the prefix of every count of steps of a resumption, with the statement that
+the rule assumes as its comment, and the file of the tests of every vector.
 
 ## Implementation Notes
+
+A channel of Effect gives its result only once it ends, so the test of a resumption reads it as
+one stream, its outputs as successes and then its result as a failure, by `Channel.concatWith`,
+whose prefix of a count is the prefix of the resumption of the count of steps, as every step gives
+one output or the result.
 
 A vector names no module of the package, so its test reads the same in every package, and every
 package takes the file of every vector, as every package computes by the rules of Effect.
@@ -45,11 +50,12 @@ def lowerVector (vector : Core.Vector) : Except Refusal TypeScript.Statement := 
           [.call (.symbol (.effect "Stream" "runCollect"))
             [.call (.symbol (.effect "Stream" "take")) [actual, .literal (.number 3)]]],
         .array (values.map initializerOf))
-    | .result failed value =>
+    | .result result =>
       (.call (.symbol (.effect "Effect" "runSync"))
           [.call (.symbol (.effect "Effect" "result")) [actual]],
-        .call (.symbol (.effect "Result" (if failed then "fail" else "succeed")))
-          [initializerOf value])
+        match result with
+        | .inl failure => .call (.symbol (.effect "Result" "fail")) [initializerOf failure]
+        | .inr value => .call (.symbol (.effect "Result" "succeed")) [initializerOf value])
     | .prefixes results =>
       -- The prefix of every count runs the stream anew, as a stream of Effect describes its
       -- effects rather than holds them.
@@ -60,9 +66,38 @@ def lowerVector (vector : Core.Vector) : Except Refusal TypeScript.Statement := 
               [.call (.symbol (.effect "Effect" "result"))
                 [.call (.symbol (.effect "Stream" "runCollect"))
                   [.call (.symbol (.effect "Stream" "take")) [actual, .identifier "count"]]]]))],
-        .array (results.map fun (failed, value) ↦
-          .call (.symbol (.effect "Result" (if failed then "fail" else "succeed")))
-            [initializerOf value]))
+        .array (results.map fun
+          | .inl failure => .call (.symbol (.effect "Result" "fail")) [initializerOf failure]
+          | .inr value => .call (.symbol (.effect "Result" "succeed")) [initializerOf value]))
+    | .resumptionPrefixes results =>
+      -- The outputs and then the result are the elements of one stream, the outputs as successes
+      -- and the result as a failure, so that the prefix of a count of steps is the prefix of the
+      -- stream of the count.
+      (.call (.member (.array ((List.range results.length).map fun count ↦
+          .literal (.number count))) "map")
+          [.arrow [] [.mk (.identifier "count") none] .inline none
+            (.expression (.call (.symbol (.effect "Effect" "runSync"))
+              [.call (.symbol (.effect "Effect" "result"))
+                [.call (.symbol (.effect "Stream" "runCollect"))
+                  [.call (.symbol (.effect "Stream" "take"))
+                    [.call (.symbol (.effect "Stream" "fromChannel"))
+                      [.call (.symbol (.effect "Channel" "concatWith"))
+                        [.call (.symbol (.effect "Channel" "map"))
+                          [actual, .call (.symbol (.effect "Array" "map"))
+                            [.symbol (.effect "Result" "succeed")]],
+                          .arrow [] [.mk (.identifier "done") none] .inline none
+                            (.expression (.call (.symbol (.effect "Channel" "succeed"))
+                              [.call (.symbol (.effect "Array" "of"))
+                                [.call (.symbol (.effect "Result" "fail"))
+                                  [.identifier "done"]]]))]],
+                      .identifier "count"]]]]))],
+        .array (results.map fun
+          | .inl failure => .call (.symbol (.effect "Result" "fail")) [initializerOf failure]
+          | .inr (outputs, result) => .call (.symbol (.effect "Result" "succeed"))
+            [.array (outputs.map (fun output ↦
+                .call (.symbol (.effect "Result" "succeed")) [initializerOf output]) ++
+              result.toList.map fun result ↦
+                .call (.symbol (.effect "Result" "fail")) [initializerOf result])]))
   let statement := match rule vector.primitive with
     | .implemented _ (.assumption statement) => statement
     | _ => vector.primitive.word

@@ -20,7 +20,9 @@ declaration gives, and the value that the kernel of Lean computes for it, the va
 three elements where it is a stream or a sequence, its result where it is a computation of the
 model of Effect, and the results of its prefixes of every count up to four where it is a stream in
 that model, as a vector of such a stream gives its elements and then fails within four elements, so
-that the results tell the order of the effects and the element at which the stream fails.
+that the results tell the order of the effects and the element at which the stream fails, and the
+prefixes of every count of steps up to four where it is a resumption or a resumption in that
+model, so that they tell the step at which the resumption gives its result or fails.
 
 ## Implementation Notes
 
@@ -46,19 +48,30 @@ def reifyVector (vector : Falkara.Translation.Vector) :
   let expression := Lean.mkConst vector.declaration
   let expected ← match information.type with
     | .app (.app (.const former _) _) _ =>
-      -- A stream in the model of Effect gives the results of its prefixes up to four elements.
-      if Falkara.Translation.formerOf? rules former == some .monadicStream then
+      -- A stream in the model of Effect gives the results of its prefixes up to four elements,
+      -- and a resumption its prefixes up to four steps.
+      match Falkara.Translation.formerOf? rules former with
+      | some .monadicStream =>
         pure (Evaluate.prefixResultsOf environment .anonymous vector.declaration unfoldingDepth
           information.type expression 4 |>.map Core.Expected.prefixes)
-      else pure (Evaluate.valueOf environment .anonymous vector.declaration unfoldingDepth
+      | some .resumption =>
+        pure (Evaluate.resumptionPrefixesOf environment .anonymous vector.declaration
+          unfoldingDepth information.type expression 4 |>.map Core.Expected.resumptionPrefixes)
+      | _ => pure (Evaluate.valueOf environment .anonymous vector.declaration unfoldingDepth
         information.type expression |>.map Core.Expected.value)
     | .app (.app (.app (.const former _) _) _) _ =>
-      -- A computation of the model of Effect gives its result.
-      if Falkara.Translation.formerOf? rules former == some .reader then
+      -- A computation of the model of Effect gives its result, and a resumption in the model the
+      -- results of its prefixes up to four steps.
+      match Falkara.Translation.formerOf? rules former with
+      | some .reader =>
         pure (Evaluate.resultOf environment .anonymous vector.declaration unfoldingDepth
-          information.type expression |>.map
-            fun (failed, value) ↦ Core.Expected.result failed value)
-      else pure (Evaluate.valueOf environment .anonymous vector.declaration unfoldingDepth
+          information.type expression
+          (Evaluate.literalOf environment .anonymous vector.declaration unfoldingDepth) |>.map
+            Core.Expected.result)
+      | some .monadicResumption =>
+        pure (Evaluate.resumptionPrefixesOf environment .anonymous vector.declaration
+          unfoldingDepth information.type expression 4 |>.map Core.Expected.resumptionPrefixes)
+      | _ => pure (Evaluate.valueOf environment .anonymous vector.declaration unfoldingDepth
         information.type expression |>.map Core.Expected.value)
     | .app (.const former _) _ =>
       if Falkara.Translation.formerOf? rules former == some .stream ||

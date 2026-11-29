@@ -1,0 +1,109 @@
+/-
+Copyright (c) 2026 Filip Falcon. All rights reserved.
+Released under MIT license as described in the file LICENSE.
+Authors: Filip Falcon
+-/
+module
+
+public import Mathlib.Data.PFunctor.Univariate.M
+
+/-!
+# Resumption
+
+The module defines the resumptions, the finite or infinite sequences of outputs that end in a
+result where they end, as the final coalgebra of the functor that gives either a result or an output
+and a next state, the resumption that a step unfolds from a seed, its step, and its prefix at a
+count of steps. The step of the resumption that a step unfolds is the step that the step gives, and
+every map from the seeds whose step is so is that unfold, which makes the resumptions the final
+coalgebra.
+
+## Implementation Notes
+
+Jacobs proves that every finite Kripke polynomial functor has a final coalgebra and gives this one
+no description of its own. Mathlib constructs the final coalgebra of every polynomial functor as
+`PFunctor.M`, whose shapes are here the results and the outputs, with no position at a result and
+one at an output, and states no face of it that a step of the functor reaches, as it states
+`Stream'.Seq` for the sequences. The module states that face, the corecursor and the step of the
+functor, on which the other modules rely, so that only the module names `PFunctor.M`.
+
+The result comes first in the sum, as the functor of the binary coproducts takes it, and the output
+before the state, as the functor of the binary products takes it.
+-/
+
+@[expose] public section
+
+namespace Falkara.Simulation
+
+universe u
+
+/-- The polynomial functor that gives either a result or an output and a next state. -/
+def resumptionFunctor (α β : Type u) : PFunctor.{u, u} :=
+  ⟨β ⊕ α, fun shape ↦ Sum.elim (fun _ ↦ PEmpty) (fun _ ↦ PUnit) shape⟩
+
+/-- A resumption, a finite or an infinite sequence of outputs that ends in a result where it ends:
+the final coalgebra of the functor that gives either a result or an output and a next state. -/
+def Resumption (α β : Type u) : Type u :=
+  PFunctor.M (resumptionFunctor α β)
+
+namespace Resumption
+
+variable {α β σ : Type u}
+
+/-- The resumption of the outputs that a step gives from a seed on, each from the state that the
+step before gives, which ends with the result that a step gives. -/
+def corec (step : σ → β ⊕ (α × σ)) (state : σ) : Resumption α β :=
+  PFunctor.M.corec (fun current ↦
+    match step current with
+    | .inl result => (⟨.inl result, PEmpty.elim⟩ : resumptionFunctor α β σ)
+    | .inr (output, next) => ⟨.inr output, fun _ ↦ next⟩) state
+
+/-- The step of a resumption: its result, or its first output and the rest of it. -/
+def destruct (resumption : Resumption α β) : β ⊕ (α × Resumption α β) :=
+  match PFunctor.M.dest resumption with
+  | ⟨.inl result, _⟩ => .inl result
+  | ⟨.inr output, rest⟩ => .inr (output, rest PUnit.unit)
+
+/-- The prefix of a resumption at a count of steps: the first outputs, at most as many as the
+count, and the result where the resumption reaches it within the count. -/
+def take : ℕ → Resumption α β → List α × Option β
+  | 0, _ => ([], none)
+  | count + 1, resumption =>
+    match resumption.destruct with
+    | .inl result => ([], some result)
+    | .inr (output, rest) => (take count rest).map (output :: ·) id
+
+/-- The step of the resumption that a step unfolds is the step that the step gives at the seed, with
+the resumption unfolded from the next state. -/
+theorem destruct_corec (step : σ → β ⊕ (α × σ)) (state : σ) :
+    (corec step state).destruct =
+      (fun (next : α × σ) ↦ (next.1, corec step next.2)) <$> step state := by
+  unfold destruct corec
+  rw [PFunctor.M.dest_corec]
+  rcases step state with result | ⟨output, next⟩ <;> rfl
+
+/-- Every map from the seeds whose step is the step that a step gives is the resumption that the
+step unfolds. -/
+theorem corec_unique (step : σ → β ⊕ (α × σ)) (f : σ → Resumption α β)
+    (h : ∀ state, (f state).destruct = (fun (next : α × σ) ↦ (next.1, f next.2)) <$> step state) :
+    f = corec step := by
+  refine PFunctor.M.corec_unique _ f fun state ↦ ?_
+  have hs := h state
+  unfold destruct at hs
+  rcases hd : PFunctor.M.dest (f state) with ⟨shape, rest⟩
+  rw [hd] at hs
+  rcases shape with result | output <;> rcases hstep : step state with result' | ⟨output', next⟩ <;>
+    rw [hstep] at hs
+  · cases hs
+    congr 1
+    funext position
+    exact position.elim
+  · cases hs
+  · cases hs
+  · obtain ⟨rfl, hrest⟩ := Prod.mk.inj (Sum.inr.inj hs)
+    congr 1
+    funext position
+    exact hrest
+
+end Resumption
+
+end Falkara.Simulation

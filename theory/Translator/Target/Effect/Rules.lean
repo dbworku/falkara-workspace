@@ -51,6 +51,14 @@ unfolds, its accumulating map, and its scan are those of Effect whose steps are 
 `Stream.unfold`, `Stream.mapAccumEffect`, and `Stream.scanEffect`, and its map is `Stream.map`.
 The step of the accumulating map composes with the effect of the closed adapter of the
 accumulating map of a stream, `Effect.map(([output, next]) => [next, [output]] as const)`.
+
+A resumption is a channel of Effect that emits the outputs and ends with the result, as a stream
+of Effect ends with no value, and Effect unfolds no channel, so a resumption unfolds by the stream
+whose pages are effects, `Stream.paginate`, whose every page is one `Take` of Effect, the output
+or the exit of the result, with the next state where the step goes on, and `Channel.flattenTake`
+ends the channel with the value of the exit. The step composes with a closed adapter of a sum to
+a page, before `Effect.succeed` for a resumption and under `Effect.map` for a resumption in a
+monad.
 -/
 
 public section
@@ -232,5 +240,52 @@ def rule : Falkara.Translation.Primitive → Target.Rule
     .implemented (.call (.symbol (.effect "Stream" "map")) [.argument 1, .argument 0])
       (.assumption "`Stream.map(s, f)` gives `f` of every element of the stream of effects `s`, \
         in order, and fails where `s` fails")
+  | .resumptionUnfold =>
+    .implemented
+      (.call (.symbol (.effect "Channel" "flattenTake"))
+        [.call (.symbol (.effect "Channel" "flattenArray"))
+          [.call (.symbol (.effect "Stream" "toChannel"))
+            [.call (.symbol (.effect "Stream" "paginate"))
+              [.argument 1,
+                .call (.symbol (.effect "Function" "flow"))
+                  [.argument 0, .closed pageOf, .symbol (.effect "Effect" "succeed")]]]]])
+      (.assumption "`Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(s, \
+        Function.flow(f, (step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: \
+        (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] \
+        as const, Effect.succeed)))))` emits the first components of the pairs that `f` gives \
+        from `s` on, each from the second component of the pair before, one for every pull, and \
+        ends with the failure of the result that `f` gives where it gives one")
+  | .monadicResumptionUnfold =>
+    .implemented
+      (.call (.symbol (.effect "Channel" "flattenTake"))
+        [.call (.symbol (.effect "Channel" "flattenArray"))
+          [.call (.symbol (.effect "Stream" "toChannel"))
+            [.call (.symbol (.effect "Stream" "paginate"))
+              [.argument 1,
+                .call (.symbol (.effect "Function" "flow"))
+                  [.argument 0, .call (.symbol (.effect "Effect" "map")) [.closed pageOf]]]]]])
+      (.assumption "`Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(s, \
+        Function.flow(f, Effect.map((step) => [[Result.match(step, { onFailure: Exit.succeed, \
+        onSuccess: (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => \
+        pair[1])] as const))))))` emits the first components of the pairs that the effects of `f` \
+        give from `s` on, each from the second component of the pair before, running an effect \
+        of `f` for every pull in order, ends with the failure of the result that an effect gives \
+        where it gives one, without a further effect, and fails where an effect fails")
+where
+  /-- The page of `Stream.paginate` that a step of a resumption takes: the `Take` of its output,
+  or of the exit of its result, and its next state where it goes on. -/
+  pageOf : TypeScript.Expression :=
+    .arrow [] [.mk (.identifier "step") none] .inline none
+      (.expression (.asConst (.array
+        [.array [.call (.symbol (.effect "Result" "match"))
+            [.identifier "step",
+              .object [.mk none "onFailure" (.symbol (.effect "Exit" "succeed")),
+                .mk none "onSuccess" (.arrow [] [.mk (.identifier "pair") none] .inline none
+                  (.expression (.call (.symbol (.effect "Array" "of"))
+                    [.element (.identifier "pair") (.literal (.number 0))])))]]],
+          .call (.symbol (.effect "Option" "map"))
+            [.call (.symbol (.effect "Result" "getSuccess")) [.identifier "step"],
+              .arrow [] [.mk (.identifier "pair") none] .inline none
+                (.expression (.element (.identifier "pair") (.literal (.number 1))))]])))
 
 end Translator.Effect

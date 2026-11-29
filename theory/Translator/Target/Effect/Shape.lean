@@ -61,6 +61,11 @@ def polaritiesOf (parameter : String) (positive : Bool) : Core.TypeTerm → List
   | .effect success failure requirements | .effectStream success failure requirements =>
     polaritiesOf parameter positive success ++ polaritiesOf parameter positive failure ++
       polaritiesOf parameter positive requirements
+  | .resumption element result =>
+    polaritiesOf parameter positive element ++ polaritiesOf parameter positive result
+  | .effectResumption element result failure requirements =>
+    polaritiesOf parameter positive element ++ polaritiesOf parameter positive result ++
+      polaritiesOf parameter positive failure ++ polaritiesOf parameter positive requirements
   | .apply constructor argument =>
     constructorPolaritiesOf parameter positive constructor ++
       polaritiesOf parameter positive argument ++ polaritiesOf parameter (!positive) argument
@@ -131,6 +136,10 @@ def TypeTerm.mentions (name : String) : Core.TypeTerm → Bool
   | .effect success failure requirements | .effectStream success failure requirements =>
     TypeTerm.mentions name success || TypeTerm.mentions name failure ||
       TypeTerm.mentions name requirements
+  | .resumption element result => TypeTerm.mentions name element || TypeTerm.mentions name result
+  | .effectResumption element result failure requirements =>
+    TypeTerm.mentions name element || TypeTerm.mentions name result ||
+      TypeTerm.mentions name failure || TypeTerm.mentions name requirements
   | .apply constructor argument =>
     Constructor.mentions name constructor || TypeTerm.mentions name argument
   | .named _ arguments _ => arguments.any (Argument.mentions name)
@@ -169,6 +178,8 @@ def headOf : Core.TypeTerm → Option String
   | .sum .. => some "Sum"
   | .effect .. => some "ReaderT"
   | .effectStream .. => some "MonadicStream"
+  | .resumption .. => some "Resumption"
+  | .effectResumption .. => some "MonadicResumption"
   | .named reference _ _ => some reference.declaration.toString
   | .parameter _ | .target | .product (some _) _ | .apply .. | .function .. => none
 

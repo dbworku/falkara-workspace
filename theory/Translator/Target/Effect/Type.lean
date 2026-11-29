@@ -93,6 +93,15 @@ def lowerType (context : Context) : Core.TypeTerm → TypeScript.TypeExpression
   | .effectStream element failure requirements =>
     .reference (.symbol (.effect "Stream" "Stream"))
       [lowerType context element, lowerType context failure, lowerType context requirements]
+  | .resumption element result =>
+    .reference (.symbol (.effect "Channel" "Channel"))
+      [.reference (.symbol (.effect "Array" "NonEmptyReadonlyArray")) [lowerType context element],
+        .keyword .never, lowerType context result]
+  | .effectResumption element result failure requirements =>
+    .reference (.symbol (.effect "Channel" "Channel"))
+      [.reference (.symbol (.effect "Array" "NonEmptyReadonlyArray")) [lowerType context element],
+        lowerType context failure, lowerType context result, .keyword .unknown,
+        .keyword .unknown, .keyword .unknown, lowerType context requirements]
   | .apply constructor argument =>
     .reference (.symbol (.effect "HKT" "Kind"))
       [lowerConstructor context constructor, .keyword .never, .keyword .never, .keyword .never,

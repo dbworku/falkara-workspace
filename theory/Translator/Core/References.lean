@@ -30,6 +30,9 @@ def TypeTerm.references : TypeTerm → List Reference
   | .sum left right => left.references ++ right.references
   | .effect success failure requirements | .effectStream success failure requirements =>
     success.references ++ failure.references ++ requirements.references
+  | .resumption element result => element.references ++ result.references
+  | .effectResumption element result failure requirements =>
+    element.references ++ result.references ++ failure.references ++ requirements.references
   | .apply constructor argument => constructor.references ++ argument.references
   | .named reference arguments _ => reference :: arguments.flatMap Argument.references
   | .function _ parameters result => parameters.flatMap NamedType.references ++ result.references

@@ -121,18 +121,22 @@ structure Specification where
   deriving Repr, BEq
 
 /-- The value that the kernel of Lean computes for a vector: a value, the values of the first
-elements of a stream or a sequence, or the result of a computation, the value that it gives or the
-value that it fails with. -/
+elements of a stream or a sequence, or the result of a computation, the value that it fails with
+or the value that it gives, as the left and the right summand of a sum. -/
 inductive Expected where
   /-- A value. -/
   | value (value : Value)
   /-- The values of the first elements of a stream or a sequence. -/
   | prefix (values : List Value)
-  /-- The result of a computation, whether it fails and the value that it gives or fails with. -/
-  | result (failed : Bool) (value : Value)
+  /-- The result of a computation, the value that it fails with or the value that it gives. -/
+  | result (result : Value ⊕ Value)
   /-- The results of the computations of the prefixes of a stream in a monad at every count from
-  0 on, each whether it fails and the prefix that it gives or the value that it fails with. -/
-  | prefixes (results : List (Bool × Value))
+  0 on, each the value that it fails with or the prefix that it gives. -/
+  | prefixes (results : List (Value ⊕ Value))
+  /-- The prefixes of a resumption, or the results of the computations of the prefixes of a
+  resumption in a monad, at every count of steps from 0 on, each the value that it fails with, or
+  the outputs and the result where it is reached. -/
+  | resumptionPrefixes (results : List (Value ⊕ (List Value × Option Value)))
   deriving Repr, BEq
 
 /-- A vector of a primitive as a check of the rule of a target: the term that applies the

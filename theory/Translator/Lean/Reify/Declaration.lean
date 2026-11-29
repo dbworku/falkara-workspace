@@ -480,8 +480,8 @@ and otherwise the function at the identity monad and at the monad of Effect, wit
 parameters `E` and `R` of the failures and the requirements of Effect as its leading binders, each
 with every instance on the monad that Lean synthesizes at it, or the function at the identity monad
 alone, where the reading takes the identity monad alone, as the palette of the editor does. A run
-of a system in a monad, a function that gives a stream in the monad, is read at the monad of
-Effect alone, and not at all where the reading takes the identity monad alone. Gives
+of a system in a monad, a function that gives a stream or a resumption in the monad, is read at the
+monad of Effect alone, and not at all where the reading takes the identity monad alone. Gives
 none where the function takes no monad, and refuses where Lean synthesizes no instance or the theory
 gives the monad of Effect no counterpart. -/
 def functionMonadsOf (rules : List Translation.Rule) (information : Lean.ConstantInfo)
@@ -508,10 +508,13 @@ def functionMonadsOf (rules : List Translation.Rule) (information : Lean.Constan
         first == monad && (Translation.ruleOf? rules constant expression.getAppNumArgs
           .parameter).any (·.domain == .parameter)
       | _, _ => false).isSome
-    -- A run of a system in a monad gives a stream in the monad, which a target writes at the monad
-    -- of Effect alone, as the identity monad runs a system by its behavior.
+    -- A run of a system in a monad gives a stream or a resumption in the monad, which a target
+    -- writes at the monad of Effect alone, as the identity monad runs a system by its behavior or
+    -- its channel.
     let run := (body.find? fun expression ↦ match expression.getAppFn with
-      | .const constant _ => Translation.formerOf? rules constant == some .monadicStream
+      | .const constant _ =>
+        Translation.formerOf? rules constant == some .monadicStream ||
+          Translation.formerOf? rules constant == some .monadicResumption
       | _ => false).isSome
     if !applies && !run && !identityAlone then
       let binderName ← binderNameOf monad
