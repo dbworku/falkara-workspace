@@ -31,7 +31,7 @@ corollary, and TypeScript writes their steps as values alone. The coalgebra that
 and the Mealy machine of a coalgebra are stated for every lawful monad, and the behavior and the
 steps in a monad, `behaviorM` and `stepsM`, are the unfold of the step in the monad, a stream in the
 monad by its prefixes, which in the identity monad are the prefixes of the behavior and of the
-steps.
+steps. Their laws hold in every lawful monad as well.
 
 The behavior takes its name from the behavior map of Jacobs, which some works call an unfold, and
 its stream from `Stream'.corec'` of Mathlib, whose step gives the output and the next state
@@ -167,6 +167,49 @@ theorem stepsM_take {Output : Type u} (coalgebra : StreamCoalgebra Output)
     (state : coalgebra.V) (count : ℕ) :
     coalgebra.stepsM state count = (coalgebra.steps state).take count :=
   MonadicStream.unfold_id _ _ _
+
+/-- In every lawful monad, the behavior of a stream coalgebra is the stream of the outputs of its
+steps. -/
+theorem behaviorM_eq_map_stepsM {Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (coalgebra : StreamCoalgebra Output m) (state : coalgebra.V) (count : ℕ) :
+    coalgebra.behaviorM state count =
+      MonadicStream.map (fun (step : Output × coalgebra.V) ↦ step.1) (coalgebra.stepsM state)
+        count := by
+  -- The two maps meet on the computation of the pair, which the step of the coalgebra is.
+  have h (step : m (Output × coalgebra.V)) :
+      (fun (step : Output × coalgebra.V) ↦ (step.1, step.2)) <$> step =
+      (fun (result : (Output × coalgebra.V) × coalgebra.V) ↦ (result.1.1, result.2)) <$>
+        (fun (step : Output × coalgebra.V) ↦ (step, step.2)) <$> step := by
+    rw [Functor.map_map]
+  exact (congrArg (MonadicStream.unfold · state count) (funext fun _ ↦ h _)).trans
+    (MonadicStream.unfold_map _ _ state count)
+
+/-- In every lawful monad, the behavior of the coalgebra that maps every output of a stream
+coalgebra maps every output of the behavior of the coalgebra. -/
+theorem behaviorM_mapOutput {Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (coalgebra : StreamCoalgebra Output m)
+    (f : (output : Output) → MappedOutput) (state : coalgebra.V) (count : ℕ) :
+    (coalgebra.mapOutput f).behaviorM state count =
+      MonadicStream.map f (coalgebra.behaviorM state) count := by
+  -- The two maps meet on the computation of the pair, which the step of the coalgebra is.
+  have h (step : m (Output × coalgebra.V)) :
+      (fun (step : MappedOutput × coalgebra.V) ↦ (step.1, step.2)) <$>
+        (fun (step : Output × coalgebra.V) ↦ (f step.1, step.2)) <$> step =
+      (fun (result : Output × coalgebra.V) ↦ (f result.1, result.2)) <$>
+        (fun (step : Output × coalgebra.V) ↦ (step.1, step.2)) <$> step := by
+    rw [Functor.map_map, Functor.map_map]
+  exact (congrArg (MonadicStream.unfold · state count) (funext fun _ ↦ h _)).trans
+    (MonadicStream.unfold_map _ f state count)
+
+/-- In every lawful monad, the Mealy machine of a stream coalgebra behaves upon any inputs as the
+coalgebra. -/
+theorem behaviorM_toMealyMachine {Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (coalgebra : StreamCoalgebra Output m) (state : coalgebra.V)
+    (inputs : Stream' PUnit) (count : ℕ) :
+    coalgebra.toMealyMachine.behaviorM state inputs count = coalgebra.behaviorM state count :=
+  MonadicStream.mapAccum_eq_unfold (fun current ↦
+    (fun (step : Output × coalgebra.V) ↦ (step.1, step.2)) <$>
+      (coalgebra.str current : m (Output × coalgebra.V))) state inputs count
 
 /-- The behavior of a stream coalgebra at a state opens with the output that the coalgebra gives
 from the state and goes on with the behavior at the next state. -/

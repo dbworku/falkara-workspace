@@ -38,7 +38,8 @@ by the accumulating map of Effect.
 The behavior and the steps in a monad, `behaviorM` and `stepsM`, are the accumulating map of the
 step of the machine in the monad, a stream in the monad by its prefixes, which in the identity
 monad are the prefixes of the behavior and of the steps, and which TypeScript writes at the monad
-of `EffectFunctor` alone, by the accumulating map of Effect whose step is an effect.
+of `EffectFunctor` alone, by the accumulating map of Effect whose step is an effect. The laws of
+the maps of the outputs and of the inputs hold in every lawful monad as well.
 
 The machine gives its step upon an input in a lawful monad, the identity monad `Id` unless a monad
 is given, as `StreamCoalgebra` does, so that a step may take an effect, such as one of
@@ -262,6 +263,54 @@ theorem stepsM_take {Input Output : Type u} (machine : MealyMachine Input Output
     (state : machine.V) (inputs : Stream' Input) (count : ℕ) :
     machine.stepsM state inputs count = (machine.steps state inputs).take count :=
   MonadicStream.mapAccum_id _ _ _ _
+
+/-- In every lawful monad, the behavior of a Mealy machine upon a stream of inputs is the stream of
+the outputs of its steps. -/
+theorem behaviorM_eq_map_stepsM {Input Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (machine : MealyMachine Input Output m) (state : machine.V)
+    (inputs : Stream' Input) (count : ℕ) :
+    machine.behaviorM state inputs count =
+      MonadicStream.map (fun (step : Output × machine.V) ↦ step.1) (machine.stepsM state inputs)
+        count := by
+  -- The two maps meet on the computation of the pair, which a step of the machine is.
+  have h (step : m (Output × machine.V)) :
+      (fun (step : Output × machine.V) ↦ (step.1, step.2)) <$> step =
+      (fun (result : (Output × machine.V) × machine.V) ↦ (result.1.1, result.2)) <$>
+        (fun (step : Output × machine.V) ↦ (step, step.2)) <$> step := by
+    rw [Functor.map_map]
+  exact (congrArg (MonadicStream.mapAccum · state inputs count)
+    (funext fun _ ↦ funext fun _ ↦ h _)).trans (MonadicStream.mapAccum_map _ _ state inputs count)
+
+/-- In every lawful monad, the behavior of the machine that maps every output of a Mealy machine
+maps every output of the behavior of the machine. -/
+theorem behaviorM_mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (machine : MealyMachine Input Output m)
+    (f : (output : Output) → MappedOutput) (state : machine.V) (inputs : Stream' Input)
+    (count : ℕ) :
+    (machine.mapOutput f).behaviorM state inputs count =
+      MonadicStream.map f (machine.behaviorM state inputs) count := by
+  -- The two maps meet on the computation of the pair, which a step of the machine is.
+  have h (step : m (Output × machine.V)) :
+      (fun (step : MappedOutput × machine.V) ↦ (step.1, step.2)) <$>
+        (fun (step : Output × machine.V) ↦ (f step.1, step.2)) <$> step =
+      (fun (result : Output × machine.V) ↦ (f result.1, result.2)) <$>
+        (fun (step : Output × machine.V) ↦ (step.1, step.2)) <$> step := by
+    rw [Functor.map_map, Functor.map_map]
+  exact (congrArg (MonadicStream.mapAccum · state inputs count)
+    (funext fun _ ↦ funext fun _ ↦ h _)).trans (MonadicStream.mapAccum_map _ f state inputs count)
+
+/-- In every lawful monad, the behavior of the machine that maps every input of a Mealy machine is
+the behavior of the machine upon the mapped inputs. -/
+theorem behaviorM_mapInput {Input MappedInput Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (machine : MealyMachine Input Output m)
+    (f : (input : MappedInput) → Input) (state : machine.V) (inputs : Stream' MappedInput)
+    (count : ℕ) :
+    (machine.mapInput f).behaviorM state inputs count =
+      machine.behaviorM state (inputs.map f) count :=
+  MonadicStream.mapAccum_inputs_map (fun current input ↦
+    let step : Input ⟶ m (Output × machine.V) := machine.str current
+    (fun (result : Output × machine.V) ↦ (result.1, result.2)) <$> step input) f state inputs
+    count
 
 /-- The behavior of a Mealy machine at a state upon a stream of inputs opens with the output that
 the machine gives upon the first input and goes on with the behavior at the next state upon the rest

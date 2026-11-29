@@ -43,7 +43,9 @@ of `EffectFunctor`, whereas the output of a state stays a value that observing t
 twice. The automata in the identity monad are those of the section. The behavior in a monad,
 `behaviorM`, is the map of the scan of the transitions in the monad, so it gives the output of a
 state before the transition from the state runs, and the output of the state whose transition fails
-before the failure.
+before the failure. The laws of the maps of the outputs and of the inputs hold in every lawful monad
+as well, while the Mealy machine of an automaton behaves as the automaton in the identity monad
+alone, as the machine gives the output of a state after its transition runs.
 
 The Mealy machine of an automaton gives upon every input the output of its state, so that it gives
 on infinite streams the behavior of the automaton, and its steps and its compositions are those of
@@ -185,6 +187,34 @@ theorem behaviorM_take {Input Output : Type u} (automaton : DeterministicAutomat
   simp only [MonadicStream.map]
   rw [MonadicStream.scan_id]
   rfl
+
+/-- In every lawful monad, the behavior of the automaton that maps every output of a deterministic
+automaton maps every output of the behavior of the automaton. -/
+theorem behaviorM_mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u}
+    [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m)
+    (f : (output : Output) → MappedOutput) (state : automaton.V) (inputs : Stream' Input)
+    (count : ℕ) :
+    (automaton.mapOutput f).behaviorM state inputs count =
+      MonadicStream.map f (automaton.behaviorM state inputs) count :=
+  (MonadicStream.map_map f
+    (fun current ↦
+      let step : Output × (Input ⟶ m automaton.V) := automaton.str current
+      step.1)
+    (MonadicStream.scan
+      (fun current input ↦
+        let step : Output × (Input ⟶ m automaton.V) := automaton.str current
+        step.2 input)
+      state inputs) count).symm
+
+/-- In every lawful monad, the behavior of the automaton that maps every input of a deterministic
+automaton is the behavior of the automaton upon the mapped inputs. -/
+theorem behaviorM_mapInput {Input MappedInput Output : Type u} {m : Type u → Type u}
+    [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m)
+    (f : (input : MappedInput) → Input) (state : automaton.V) (inputs : Stream' MappedInput)
+    (count : ℕ) :
+    (automaton.mapInput f).behaviorM state inputs count =
+      automaton.behaviorM state (inputs.map f) count :=
+  congrArg (List.map _ <$> ·) (MonadicStream.scan_inputs_map _ f state inputs count)
 
 /-- The behavior of a deterministic automaton at a state upon a stream of inputs opens with the
 output of the state and goes on with the behavior at the state that the first input leads to upon

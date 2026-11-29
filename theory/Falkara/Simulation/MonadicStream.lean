@@ -20,7 +20,9 @@ a count, and the streams that a step unfolds from a seed, until it gives nothing
 that a step takes through the elements of a stream from a state, as an accumulating map or a scan,
 and that a function maps. In the identity monad, every prefix of each is the prefix of the stream
 or the sequence of Mathlib that the same step gives, and in every lawful monad, the map of the
-outputs of an unfold is the unfold of the step that maps its outputs.
+outputs of an unfold or an accumulating map is the combinator of the step that maps its outputs,
+the accumulating map and the scan of mapped inputs are those of the step that maps its inputs, an
+accumulating map that reads no input is an unfold, and two maps are the map of their composite.
 
 ## Implementation Notes
 
@@ -151,6 +153,84 @@ theorem unfold_map {σ β γ : Type u} (step : σ → m (β × σ)) (f : β → 
   induction count generalizing state with
   | zero => simp [unfold, map]
   | succ count ih => simp [unfold, map, ih, map_bind, bind_map_left, Functor.map_map]
+
+/-- In every lawful monad, the map of the outputs of an unfold until the step gives none is the
+unfold of the step that maps its outputs. -/
+theorem unfoldOption_map {σ β γ : Type u} (step : σ → m (Option (β × σ))) (f : β → γ)
+    (state : σ) (count : ℕ) :
+    unfoldOption (fun current ↦
+      (fun (result : Option (β × σ)) ↦ result.map fun result ↦ (f result.1, result.2)) <$>
+        step current) state count = map f (unfoldOption step state) count := by
+  induction count generalizing state with
+  | zero => simp [unfoldOption, map]
+  | succ count ih =>
+    simp only [unfoldOption, map, map_bind, bind_map_left]
+    congr 1
+    funext result
+    rcases result with _ | result
+    · simp
+    · simp [ih, map, Functor.map_map]
+
+/-- In every lawful monad, the map of the outputs of an accumulating map is the accumulating map of
+the step that maps its outputs. -/
+theorem mapAccum_map {σ α β γ : Type u} (step : σ → α → m (β × σ)) (f : β → γ) (state : σ)
+    (inputs : Stream' α) (count : ℕ) :
+    mapAccum (fun current input ↦ (fun (result : β × σ) ↦ (f result.1, result.2)) <$>
+      step current input) state inputs count = map f (mapAccum step state inputs) count := by
+  rw [mapAccum, mapAccum, ← unfold_map]
+  congr 1
+  funext ⟨current, rest⟩
+  simp [Functor.map_map]
+
+/-- In every lawful monad, the accumulating map of the step that maps its inputs is the accumulating
+map of the mapped inputs. -/
+theorem mapAccum_inputs_map {σ α γ β : Type u} (step : σ → α → m (β × σ)) (f : γ → α)
+    (state : σ) (inputs : Stream' γ) (count : ℕ) :
+    mapAccum (fun current input ↦ step current (f input)) state inputs count =
+      mapAccum step state (inputs.map f) count := by
+  induction count generalizing state inputs with
+  | zero => rfl
+  | succ count ih =>
+    simp only [mapAccum, unfold, Stream'.head_map, Stream'.tail_map, bind_map_left] at ih ⊢
+    congr 1
+    funext result
+    rw [ih]
+
+/-- In every lawful monad, the accumulating map of a step that reads no input is the unfold of the
+step. -/
+theorem mapAccum_eq_unfold {σ α β : Type u} (step : σ → m (β × σ)) (state : σ)
+    (inputs : Stream' α) (count : ℕ) :
+    mapAccum (fun current (_ : α) ↦ step current) state inputs count =
+      unfold step state count := by
+  induction count generalizing state inputs with
+  | zero => rfl
+  | succ count ih =>
+    simp only [mapAccum, unfold, bind_map_left] at ih ⊢
+    congr 1
+    funext result
+    rw [ih]
+
+omit [LawfulMonad m] in
+/-- In every monad, the scan of the step that maps its inputs is the scan of the mapped inputs. -/
+theorem scan_inputs_map {σ α γ : Type u} (step : σ → α → m σ) (f : γ → α) (state : σ)
+    (inputs : Stream' γ) (count : ℕ) :
+    scan (fun current input ↦ step current (f input)) state inputs count =
+      scan step state (inputs.map f) count := by
+  induction count generalizing state inputs with
+  | zero => rfl
+  | succ count ih =>
+    cases count with
+    | zero => rfl
+    | succ count =>
+      simp only [scan, Stream'.head_map, Stream'.tail_map]
+      congr 1
+      funext next
+      rw [ih]
+
+/-- In every lawful monad, two maps of a stream in the monad are the map of their composite. -/
+theorem map_map {α β γ : Type u} (f : β → γ) (g : α → β) (stream : MonadicStream m α)
+    (count : ℕ) : map f (map g stream) count = map (f ∘ g) stream count := by
+  simp [map, Functor.map_map]
 
 end MonadicStream
 
