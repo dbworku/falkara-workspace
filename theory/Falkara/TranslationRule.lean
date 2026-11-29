@@ -29,10 +29,13 @@ with the constant, the number of arguments that an application of it takes, afte
 constant that its first argument names, or `parameter` for a first argument that is a parameter,
 where the rule holds there alone, and the action of the rule:
 `type` with the word of a former, `structural` with the word of a structural part, `primitive` with
-the word of a primitive, or `erase` with the index of the argument that the application stands for.
-A vector takes the word of its primitive and a closed declaration of the theory, and the equation of
+the word of a primitive, `erase` with the index of the argument that the application stands for, or
+`check` for the function of the same name in the module of checks of the package.
+A vector takes the word of its primitive and a closed declaration of the theory, the equation of
 an instance, `translation_instance`, a functor and the theorem that states its action on a morphism
-at a value.
+at a value, the sample of a functor that takes functors, `translation_sample`, the functor and a
+declaration that applies it to functors with instances, and the equation of a value,
+`translation_value`, a closed declaration and the theorem that states it equal to a closed term.
 
 ## Implementation Notes
 
@@ -52,10 +55,10 @@ public meta section
 
 namespace Falkara.TranslationRule
 
-/-- The syntax of the action of a rule: a former, a structural part, or a primitive by its word, or
-the erasure of an application to the argument at an index. -/
+/-- The syntax of the action of a rule: a former, a structural part, or a primitive by its word, the
+erasure of an application to the argument at an index, or a check. -/
 syntax translationAction := (&"type" ident) <|> (&"structural" ident) <|> (&"primitive" ident) <|>
-  (&"erase" num)
+  (&"erase" num) <|> &"check"
 
 /-- The syntax of where a rule holds: at a first argument that is a parameter, or at one that a
 constant names. -/
@@ -72,6 +75,14 @@ syntax (name := translationVector) "translation_vector " ident ppSpace ident : c
 /-- The syntax of the equation of an instance: the functor and the theorem that states its action
 on a morphism at a value. -/
 syntax (name := translationInstance) "translation_instance " ident ppSpace ident : command
+
+/-- The syntax of the sample of a functor that takes functors: the functor and the declaration that
+applies it to functors with instances. -/
+syntax (name := translationSample) "translation_sample " ident ppSpace ident : command
+
+/-- The syntax of the equation of a value: the closed declaration and the theorem that states its
+value. -/
+syntax (name := translationValue) "translation_value " ident ppSpace ident : command
 
 /-- Gives the constant that an identifier names, recording the module of the constant as one that
 the module of the command uses, or fails where the identifier names no constant. -/
@@ -107,8 +118,9 @@ def actionOf (action : Lean.TSyntax ``translationAction) :
     .primitive <$>
       wordOf "primitive" Translation.Primitive.all Translation.Primitive.word ⟨argument⟩
   | "erase", _, some kept => pure (.erase kept)
-  | _, _, _ => Lean.throwErrorAt action "An action is a former, a structural part, a primitive, or \
-      an erasure."
+  | "check", _, _ => pure .check
+  | _, _, _ => Lean.throwErrorAt action "An action is a former, a structural part, a primitive, \
+      an erasure, or a check."
 
 /-- The command that gives a constant a rule of a translator, refusing a name that names no
 constant, a number of arguments beyond the binders of the type of the constant, an erasure of an
@@ -170,5 +182,46 @@ def elaborateInstance : Lean.Elab.Command.CommandElab := fun command ↦ do
     Lean.throwErrorAt command m!"`{functor}` has an equation of its instance already."
   Lean.modifyEnv (Translation.translationExtension.addEntry ·
     (.instanceEquation { functor, equation := equationName }))
+
+/-- The command that gives a functor that takes functors its sample, refusing a name that names no
+constant, a sample that is no definition or whose value applies another functor, and a second
+sample of one functor. -/
+@[command_elab translationSample]
+def elaborateSample : Lean.Elab.Command.CommandElab := fun command ↦ do
+  let `(translation_sample $functor:ident $sample:ident) := command
+    | Lean.throwErrorAt command "A sample takes a functor and a declaration."
+  let functor ← constantOf functor
+  let sampleName ← constantOf sample
+  let some (.defnInfo information) := (← Lean.getEnv).find? sampleName
+    | Lean.throwErrorAt sample m!"`{sampleName}` is no definition."
+  let head ← Lean.Elab.Command.liftTermElabM
+    (Lean.Meta.lambdaTelescope information.value fun _ body ↦ pure body.getAppFn)
+  unless head.isConstOf functor do
+    Lean.throwErrorAt sample m!"`{sampleName}` is no sample of `{functor}`, as its value applies \
+      another functor."
+  if (Translation.instanceSampleOf? (← Lean.getEnv) functor).isSome then
+    Lean.throwErrorAt command m!"`{functor}` has a sample already."
+  Lean.modifyEnv (Translation.translationExtension.addEntry ·
+    (.instanceSample { functor, sample := sampleName }))
+
+/-- The command that gives a closed declaration the equation of its value, refusing a name that
+names no constant, an equation that is no theorem, a statement that is no equality of the
+declaration and a closed term, and a second equation of one declaration. -/
+@[command_elab translationValue]
+def elaborateValue : Lean.Elab.Command.CommandElab := fun command ↦ do
+  let `(translation_value $value:ident $equation:ident) := command
+    | Lean.throwErrorAt command "An equation of a value takes a declaration and a theorem."
+  let value ← constantOf value
+  let equationName ← constantOf equation
+  let some (.thmInfo information) := (← Lean.getEnv).find? equationName
+    | Lean.throwErrorAt equation m!"`{equationName}` is no theorem."
+  -- A statement without binders is closed, so its right side is a closed term.
+  unless information.type.eq?.any (·.2.1.isConstOf value) do
+    Lean.throwErrorAt equation m!"`{equationName}` states no value of `{value}`, as it is no \
+      equality of `{value}` and a closed term."
+  if (Translation.valueEquationOf? (← Lean.getEnv) value).isSome then
+    Lean.throwErrorAt command m!"`{value}` has an equation of its value already."
+  Lean.modifyEnv (Translation.translationExtension.addEntry ·
+    (.valueEquation { value, equation := equationName }))
 
 end Falkara.TranslationRule

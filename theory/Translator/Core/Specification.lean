@@ -12,7 +12,9 @@ public import Translator.Core.Declaration
 
 The module defines a theorem as a declarative test: the data that the test draws for every variable,
 the hypotheses whose breaking values it skips, the values that the leading `have`s of the conclusion
-bind, the two sides of the conclusion, and the way it compares them.
+bind, the two sides of the conclusion, and the way it compares them. It defines as well a law of the
+class of functors as a test of an instance: the instance at its type arguments, the data of the
+morphisms of the law and of a value of the functor, which the predicate of the law takes.
 
 ## Implementation Notes
 
@@ -23,6 +25,10 @@ table of its structure, so a draw names the form of the data rather than a schem
 Two streams compare by a prefix of each, as long as the one stream that the test draws or of a fixed
 length where it draws none, and an infinite stream has every element of its prefix, which a
 sequence need not have.
+
+A test of a law takes every type parameter of the instance at the three values, but the
+requirements of a computation, which a test runs without providing any, and an instance of a
+functor that takes functors at the instances of a sample of the theory.
 -/
 
 public section
@@ -72,6 +78,45 @@ def Draw.fieldsRead : List (String × Draw) → Bool
   | (_, draw) :: rest => draw.reads || Draw.fieldsRead rest
 
 end
+
+/-- Tells whether two values of the data that a draw gives compare in a target: data, a function
+whose values compare at each of the three values, and a computation of data by its result. -/
+def Draw.compares : Draw → Bool
+  | .table _ image => image.compares
+  | .computation _ value => !value.reads
+  | draw => !draw.reads
+
+/-- A type argument of an instance that a test of a law of the class of functors calls. -/
+inductive InstanceArgument where
+  /-- The type of the three values that the test draws. -/
+  | values
+  /-- The requirements of a computation, of which a test provides none. -/
+  | requirements
+  deriving Repr, DecidableEq
+
+/-- An instance of the class of functors that a test of a law calls: the declaration of its functor,
+its type arguments, and the instances of the functors that it takes. -/
+inductive LawInstance where
+  /-- An instance by the declaration of its functor, its type arguments, and its instances. -/
+  | mk (functor : Reference) (typeArguments : List InstanceArgument)
+      (instances : List LawInstance)
+  deriving Repr, BEq
+
+/-- A law of the class of functors as a test of an instance: the documentation of the law, the
+instance, the name of the law, the data that the test draws for every morphism of the law, and the
+data of a value of the functor. -/
+structure InstanceLaw where
+  /-- The documentation of the law. -/
+  documentation : Documentation
+  /-- The instance. -/
+  «instance» : LawInstance
+  /-- The name of the law, the field of the class that states it. -/
+  law : String
+  /-- The data of every morphism of the law, by its name. -/
+  morphisms : List (String × Draw)
+  /-- The data of a value of the functor. -/
+  value : Draw
+  deriving Repr, BEq
 
 /-- A variable of a theorem that a test draws. -/
 inductive Variable where

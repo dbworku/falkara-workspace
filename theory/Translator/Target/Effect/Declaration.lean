@@ -20,10 +20,11 @@ The module defines the declarations of TypeScript that a declaration of the core
 structure of data takes a schema of Effect branded by its name, with a field for every field of the
 structure, as `Schema.Struct({ X: Schema.Rational, … }).pipe(Schema.brand('Tristimulus'))`, a type
 of the same name for what the schema decodes, and a constructor, which brands a value by
-`Brand.nominal`. A refinement takes the schema of its type with a filter that calls its condition
-and the brand of its name, and a type of the same name. A structure with type parameters takes an
-interface with a field for every field and a constructor that gives a value as a caller writes it. A
-bundled structure takes the same interface, extending the label of its structure where it has one,
+`Brand.nominal`. A refinement takes the schema of its type with a filter that calls its condition,
+the function of the theory, and the brand of its name, and a type of the same name. A structure
+with type parameters takes an interface with a field for every field and a constructor that gives a
+value as a caller writes it. A bundled structure takes the same interface, extending the label of
+its structure where it has one,
 and a constructor that takes an instance of the class of functors for every functor among its type
 parameters before its fields. A functor and a type constructor take an interface that extends the
 type lambda of Effect, with their object at the object of the lambda as its type, and a curried
@@ -96,6 +97,17 @@ def instanceSignatureOf (context : Context) (functorClass : Option Core.Referenc
 and its words in camel case otherwise. -/
 def constructorNameOf (reference : Core.Reference) : String :=
   if reference.takesModuleName then "make" else valueNameOf reference
+
+/-- Gives the expression of a member of the module that holds a declaration, in a module: the name
+alone where the module is the same, and the symbol of the module of the declaration otherwise,
+which the file imports as a namespace after the last word of the module of the theory. -/
+def theoryMemberOf (theory module : Lean.Name) (reference : Core.Reference) (member : String) :
+    TypeScript.Expression :=
+  if reference.module == module then .identifier member
+  else .symbol (.theory (match reference.module with
+      | .str _ last => last
+      | _ => "")
+    (pathOf theory reference.module) member)
 
 /-- Gives the type of TypeScript that the object of a type lambda that is a parameter takes at a
 type, `HKT.Kind<F, never, never, never, X>`. -/
@@ -201,8 +213,8 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
         (.call (.member (lowerSchema context base) "pipe")
           [.call (.symbol (.effect "Schema" "check"))
               [.call (.symbol (.effect "Schema" "makeFilter"))
-                [.symbol (.check (pathOf context.theory condition.module)
-                  (valueNameOf condition))]],
+                [theoryMemberOf context.theory context.mainModule condition
+                  (valueNameOf condition)]],
             .call (.symbol (.effect "Schema" "brand")) [.literal (.string typeName)]]),
       .typeAlias (some (documentationOf documentation)) true typeName []
         (.query (.qualified typeName "Type"))]

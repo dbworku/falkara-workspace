@@ -127,8 +127,8 @@ def testModuleOf (name : Lean.Name) : Lean.MetaM Unit := do
 expects of it where the place expects one, where no rule of the translator holds there: a field of
 a structure that the theory labels, the constructor of a structure that the theory gives a
 counterpart, the constructor of a bundled structure that the theory labels at the declaration of
-the theory that the expected type names, a function that the theory gives a counterpart, or
-nothing, in that order. -/
+the theory that the expected type names, a function or a value that the theory gives a
+counterpart, or nothing, in that order. -/
 def headOf (packageNamespace name : Lean.Name) (expected : Option Lean.Expr)
     (arguments : List Lean.Expr) : Lean.MetaM Head := do
   let environment ← Lean.getEnv
@@ -162,8 +162,10 @@ def headOf (packageNamespace name : Lean.Name) (expected : Option Lean.Expr)
         return .bundle (← declarationReferenceOf packageNamespace kind) (fields.zip types)
           constructor.numParams
   if ExportTypeScript.isExported environment name &&
-      !(environment.find? name matches some (.thmInfo _)) && arguments.length > 0 then
-    if (← kindOf name) matches .function then
+      !(environment.find? name matches some (.thmInfo _)) then
+    -- A function of the theory is applied to arguments, and a value of the theory to none.
+    if (← kindOf name) matches .function && arguments.length > 0 ||
+        (← kindOf name) matches .value && arguments.isEmpty then
       testModuleOf name
       return .function (← declarationReferenceOf packageNamespace name)
   return .plain

@@ -3,49 +3,53 @@ module
 meta import Translator.Main
 import Falkara.Translation.Rules
 
+import all Falkara.Cli.Filename
+import all Falkara.References
 import all TranslatorTest.Fixture.Bell
 import all TranslatorTest.Fixture.Carillon
 import all TranslatorTest.Fixture.Clock
 import all TranslatorTest.Fixture.Coordinate
 import all TranslatorTest.Fixture.Point
 import all TranslatorTest.Fixture.Walker
+import TranslatorTest.Fixture.Instances
 import all Mathlib.CategoryTheory.Endofunctor.Algebra
 import all Mathlib.CategoryTheory.Functor.Basic
 
 /-!
 # Main
 
-The module defines the checks of the files that the translator writes for the modules of the theory.
-A module whose structure names a structure of another module imports that structure as a value, as
-its schema names the schema of the other, imports from Effect only the modules its declarations
-name, and ends with the contract of its functions. A module with no function and no structure of
-another module imports nothing beyond Effect and ends with no contract, and a module with a value
-imports from Effect the module whose function writes the value as a value. A module whose
-structures take type parameters or a function writes them as interfaces, imports the structure of
-another module that an interface names as a type, and imports nothing from Effect where its
-declarations name no module of Effect. A module with functors ends with a contract that takes an
-instance of its class of functors for every functor, a function of the type parameters of the
-functor and of an instance of every functor among them. A module whose bundled structure applies a
+The module defines the checks of the files that the translator writes for the modules of the theory,
+every function and every instance with its implementation, by its body or by the equation of its
+functor that the fixture `Instances` gives. A module whose structure names a structure of another
+module imports that structure as a value, as its schema names the schema of the other, and imports
+from Effect only the modules its declarations name. A module with a value imports from Effect the
+module whose function writes the value as a value. A module whose structures take type parameters
+or a function writes them as interfaces, imports the structure of another module that an interface
+names as a type, and imports nothing from Effect where its declarations name no module of Effect,
+and a function that a field gives takes its arguments at once. A module with functors gives every
+functor the instance of its class of functors, a function of an instance of every functor among
+its type parameters. A module whose bundled structure applies a
 functor of another module to a structure that the theory labels extends the label at the functor
 and imports both as types from their module, and its function of a bundled structure and a state
 takes a type parameter for the state space and a stream of Effect for a stream of Mathlib. A module
 whose bundled structure takes a type constructor as a parameter with a default value writes the
 parameter as a type lambda after the state space, with the type lambda of the identity functor for
 the identity monad as its default, and a constructor at the default, and writes a type constructor
-of an effect as the type lambda of an effect of Effect, whose instance the contract takes as that
-of a functor. Its function of two bundled structures
-names their state spaces after their parameters, gives its result the state space its definition
-gives, and takes as well the signature without its first parameter, whose function takes the type
-parameters that the first parameter alone names, and its stream of coproducts holds results of
-Effect.
+of an effect as the type lambda of an effect of Effect, whose instance maps an effect as that of a
+functor. Its function of two bundled structures names their state spaces after their parameters,
+gives its result the state space its definition gives, and takes as well the signature without its
+first parameter, whose function takes the type parameters that the first parameter alone names, and
+its stream of coproducts holds results of Effect. The module of filenames of Falkara Cli calls the
+check of every condition
+whose rule is a check, from the module of checks that it imports as the namespace `Check`, and
+filters its refinement by the condition of the module itself.
 -/
 
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Point`, so every change by hand is lost when the translator runs.
-import { Brand, type Option, Schema } from 'effect';
+import { Brand, Option, Schema } from 'effect';
 
-import * as Coordinate from '#src/Fixture/Coordinate.theory';
-import type * as Module from '#src/Fixture/Point';
+import * as Coordinate from '#src/Fixture/Coordinate';
 
 /** A schema of a point, which decodes its first coordinate. */
 export const Point = Schema.Struct({
@@ -60,16 +64,9 @@ export type Point = typeof Point.Type;
 export const make = Brand.nominal<Point>();
 
 /** Gives the point at a coordinate. */
-export type PointAt = (coordinate: Coordinate.Coordinate) => Option.Option<Point>;
-
-/** A contract of the functions of the theory that the module `Fixture/Point` of the package implements. */
-interface Contract {
-/** Gives the point at a coordinate. */
-readonly pointAt: PointAt;
-}
-
-/** A check of the module `Fixture/Point` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */
-type _Implemented<Implementation extends Contract = typeof Module> = Implementation;
+export const pointAt = (
+coordinate: Coordinate.Coordinate,
+): Option.Option<Point> => Option.some(make({ first: coordinate }));
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -77,9 +74,7 @@ type _Implemented<Implementation extends Contract = typeof Module> = Implementat
 
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Coordinate`, so every change by hand is lost when the translator runs.
-import { Brand, Rational, Schema } from 'effect';
-
-import type * as Module from '#src/Fixture/Coordinate';
+import { Brand, Function, Rational, Schema } from 'effect';
 
 /** A schema of a coordinate of a point, which decodes its value. */
 export const Coordinate = Schema.Struct({
@@ -97,19 +92,10 @@ export const make = Brand.nominal<Coordinate>();
 export const unit: Coordinate = make({ value: Rational.fromBigInt(1n) });
 
 /** The coordinate shifted by an offset. */
-export interface Shift {
-(coordinate: Coordinate, offset: Rational.Rational): Coordinate;
-(offset: Rational.Rational): (coordinate: Coordinate) => Coordinate;
-}
-
-/** A contract of the functions of the theory that the module `Fixture/Coordinate` of the package implements. */
-interface Contract {
-/** The coordinate shifted by an offset. */
-readonly shift: Shift;
-}
-
-/** A check of the module `Fixture/Coordinate` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */
-type _Implemented<Implementation extends Contract = typeof Module> = Implementation;
+export const shift: { (coordinate: Coordinate, offset: Rational.Rational): Coordinate; (offset: Rational.Rational): (coordinate: Coordinate) => Coordinate } = Function.dual(2, (
+coordinate: Coordinate,
+offset: Rational.Rational,
+): Coordinate => make({ value: Rational.sum(coordinate.value, offset) }));
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -117,8 +103,7 @@ type _Implemented<Implementation extends Contract = typeof Module> = Implementat
 
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Walker`, so every change by hand is lost when the translator runs.
-import type * as Coordinate from '#src/Fixture/Coordinate.theory';
-import type * as Module from '#src/Fixture/Walker';
+import type * as Coordinate from '#src/Fixture/Coordinate';
 
 /** A step of a walk, the state it reaches and the trace it leaves. */
 export interface Step<out State, out Trace> {
@@ -144,7 +129,11 @@ readonly move: StepMove<State, Input, Trace>;
 export const make = <State, Input, Trace>(fields: Walker<State, Input, Trace>) => fields;
 
 /** Gives the state a walker reaches from a state upon an input. */
-export type Next = <State, Input, Trace>(walker: Walker<State, Input, Trace>, state: State, input: Input) => State;
+export const next = <State, Input, Trace>(
+walker: Walker<State, Input, Trace>,
+state: State,
+input: Input,
+): State => walker.move(state, input).state;
 
 /** A course that turns every coordinate into another. */
 export interface Course {
@@ -154,15 +143,6 @@ readonly turn: (coordinate: Coordinate.Coordinate) => Coordinate.Coordinate;
 
 /** Creates a course from the function that turns a coordinate. */
 export const course = (fields: Course) => fields;
-
-/** A contract of the functions of the theory that the module `Fixture/Walker` of the package implements. */
-interface Contract {
-/** Gives the state a walker reaches from a state upon an input. */
-readonly next: Next;
-}
-
-/** A check of the module `Fixture/Walker` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */
-type _Implemented<Implementation extends Contract = typeof Module> = Implementation;
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -171,8 +151,6 @@ type _Implemented<Implementation extends Contract = typeof Module> = Implementat
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Clock`, so every change by hand is lost when the translator runs.
 import { Function, type HKT } from 'effect';
-
-import type * as Module from '#src/Fixture/Clock';
 
 /** A clock that ticks from every state to its next state. */
 export interface Clock<in out V> {
@@ -206,15 +184,24 @@ export interface ChimeFunctor<out B> extends HKT.TypeLambda {
 readonly type: readonly [B, this['Target']];
 }
 
+/** Gives the gear of the functor of the chimes, which maps the next state and keeps the chime. */
+export const chimeFunctor = <B>(): Gear<ChimeFunctor<B>> => gear<ChimeFunctor<B>>({ map: (f) => (value) => [value[0], f(value[1])] as const });
+
 /** The curried functor of the chimes, which maps every type of chimes to the functor of the chimes. */
 export interface ChimesFunctor<out X> extends HKT.TypeLambda {
 readonly type: readonly [X, this['Target']];
 }
 
+/** Gives the gear of the functor of the chimes at a type of chimes. */
+export const chimesFunctor = <X>(): Gear<ChimesFunctor<X>> => gear<ChimesFunctor<X>>({ map: (f) => (value) => [value[0], f(value[1])] as const });
+
 /** The curried functor of the dials, which maps every type of settings to the functor that turns a setting into the next state. */
 export interface DialsFunctor<in Setting> extends HKT.TypeLambda {
 readonly type: (setting: Setting) => this['Target'];
 }
+
+/** Gives the gear of the functor of the dials at a type of settings. */
+export const dialsFunctor = <Setting>(): Gear<DialsFunctor<Setting>> => gear<DialsFunctor<Setting>>({ map: (f) => (value) => (setting) => f(value(setting)) });
 
 /** A gear, a functor that a clockwork moves its states by. */
 export interface Gear<in out Motion extends HKT.TypeLambda> extends HKT.TypeClass<Motion> {
@@ -241,20 +228,8 @@ export interface GearTrain<in out Driver extends HKT.TypeLambda, out Follower ex
 readonly type: HKT.Kind<Follower, never, never, never, HKT.Kind<Driver, never, never, never, this['Target']>>;
 }
 
-/** A contract of the functions of the theory that the module `Fixture/Clock` of the package implements. */
-interface Contract {
-/** Gives the gear of the functor of the chimes, which maps the next state and keeps the chime. */
-readonly chimeFunctor: <B>() => Gear<ChimeFunctor<B>>;
-/** Gives the gear of the functor of the chimes at a type of chimes. */
-readonly chimesFunctor: <X>() => Gear<ChimesFunctor<X>>;
-/** Gives the gear of the functor of the dials at a type of settings. */
-readonly dialsFunctor: <Setting>() => Gear<DialsFunctor<Setting>>;
 /** Gives the gear of a gear train from the gears of its driver and its follower. */
-readonly gearTrain: <Driver extends HKT.TypeLambda, Follower extends HKT.TypeLambda>(driver: Gear<Driver>, follower: Gear<Follower>) => Gear<GearTrain<Driver, Follower>>;
-}
-
-/** A check of the module `Fixture/Clock` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */
-type _Implemented<Implementation extends Contract = typeof Module> = Implementation;
+export const gearTrain = <Driver extends HKT.TypeLambda, Follower extends HKT.TypeLambda>(driver: Gear<Driver>, follower: Gear<Follower>): Gear<GearTrain<Driver, Follower>> => gear<GearTrain<Driver, Follower>>({ map: (f) => (value) => follower.map(driver.map(f))(value) });
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -262,10 +237,9 @@ type _Implemented<Implementation extends Contract = typeof Module> = Implementat
 
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Bell`, so every change by hand is lost when the translator runs.
-import type { Stream } from 'effect';
+import { Effect, Function, Stream } from 'effect';
 
-import type * as Module from '#src/Fixture/Bell';
-import type * as Clock from '#src/Fixture/Clock.theory';
+import type * as Clock from '#src/Fixture/Clock';
 
 /** A bell that rings a chime and moves to its next state. */
 export interface Bell<out B, in out V> extends Clock.Clockwork<Clock.ChimesFunctor<B>, V> {
@@ -277,24 +251,22 @@ readonly str: (v: V) => readonly [B, V];
 export const make = <B, V>(fields: Bell<B, V>) => fields;
 
 /** The peal of a bell, the stream of the chimes that it rings from a state on. */
-export type Peal = <B, V>(bell: Bell<B, V>, state: V) => Stream.Stream<B>;
+export const peal = <B, V>(
+bell: Bell<B, V>,
+state: V,
+): Stream.Stream<B> => Stream.unfold(state, Function.flow(bell.str, Effect.succeed));
 
 /** The answer of a bell to the chimes it hears, every chime it hears with the chime it rings. */
-export interface Answer {
-<B, V, E = never, R = never>(bell: Bell<B, V>, state: V, heard: Stream.Stream<B, E, R>): Stream.Stream<readonly [B, B], E, R>;
-<B, V>(bell: Bell<B, V>, state: V): <E = never, R = never>(heard: Stream.Stream<B, E, R>) => Stream.Stream<readonly [B, B], E, R>;
+export function answer<B, V, E = never, R = never>(bell: Bell<B, V>, state: V, heard: Stream.Stream<B, E, R>): Stream.Stream<readonly [B, B], E, R>;
+export function answer<B, V>(bell: Bell<B, V>, state: V): <E = never, R = never>(heard: Stream.Stream<B, E, R>) => Stream.Stream<readonly [B, B], E, R>;
+export function answer<B, V, E, R>(
+bell: Bell<B, V>,
+state: V,
+heard?: Stream.Stream<B, E, R>,
+): Stream.Stream<readonly [B, B], E, R> | ((heard: Stream.Stream<B, E, R>) => Stream.Stream<readonly [B, B], E, R>) {
+if (heard === undefined) return (piped) => answer(bell, state, piped);
+return Stream.zip(heard, peal(bell, state));
 }
-
-/** A contract of the functions of the theory that the module `Fixture/Bell` of the package implements. */
-interface Contract {
-/** The peal of a bell, the stream of the chimes that it rings from a state on. */
-readonly peal: Peal;
-/** The answer of a bell to the chimes it hears, every chime it hears with the chime it rings. */
-readonly answer: Answer;
-}
-
-/** A check of the module `Fixture/Bell` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */
-type _Implemented<Implementation extends Contract = typeof Module> = Implementation;
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -302,20 +274,25 @@ type _Implemented<Implementation extends Contract = typeof Module> = Implementat
 
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Carillon`, so every change by hand is lost when the translator runs.
-import type { Effect, HKT, Result, Stream } from 'effect';
+import { Effect, Function, type HKT, Result, Stream } from 'effect';
 
-import type * as Module from '#src/Fixture/Carillon';
-import type * as Clock from '#src/Fixture/Clock.theory';
+import * as Clock from '#src/Fixture/Clock';
 
 /** The resting functor, which moves no state. */
 export interface RestingFunctor extends HKT.TypeLambda {
 readonly type: this['Target'];
 }
 
+/** Gives the gear of the resting functor, which maps every state as it is. */
+export const restingFunctor = (): Clock.Gear<RestingFunctor> => Clock.gear<RestingFunctor>({ map: (f) => (value) => f(value) });
+
 /** A belfry, the monad of the peals that read a rope of type `R` and either fail with a crack of type `E` or ring. */
 export interface Belfry<out E, out R> extends HKT.TypeLambda {
 readonly type: Effect.Effect<this['Target'], E, R>;
 }
+
+/** Gives the gear of a belfry, which maps the chime that a peal rings. */
+export const belfry = <E, R>(): Clock.Gear<Belfry<E, R>> => Clock.gear<Belfry<E, R>>({ map: (f) => (value) => Effect.map(value, f) });
 
 /** A carillon that rings a chime and moves to its next state in a monad. */
 export interface Carillon<in out B, in out V, out m extends HKT.TypeLambda = RestingFunctor> extends Clock.Clockwork<Clock.GearTrain<Clock.ChimesFunctor<B>, m>, V> {
@@ -330,34 +307,100 @@ export const make = <B, V>(fields: Carillon<B, V>) => fields;
 export const makeEffect = <B, V, E, R>(fields: Carillon<B, V, Belfry<E, R>>) => fields;
 
 /** The rounds of a carillon, every chime that it rings with the next state. */
-export type Rounds = <B, V>(carillon: Carillon<B, V>, state: V) => Stream.Stream<readonly [B, V]>;
+export const rounds = <B, V>(
+carillon: Carillon<B, V>,
+state: V,
+): Stream.Stream<readonly [B, V]> => Stream.unfold(state, Function.flow((current: V) => {
+const step = carillon.str(current);
+return [step, step[1]] as const;
+}, Effect.succeed));
 
 /** The carillon that rings two carillons side by side and keeps the chime of the first after a choice, upon the pairs of their states. */
-export interface Pair {
-<B, FirstV, SecondV>(first: Carillon<B, FirstV>, second: Carillon<B, SecondV>, choice: (chime: B) => B): Carillon<B, readonly [FirstV, SecondV]>;
-<B, SecondV>(second: Carillon<B, SecondV>, choice: (chime: B) => B): <FirstV>(first: Carillon<B, FirstV>) => Carillon<B, readonly [FirstV, SecondV]>;
-}
+export const pair: { <B, FirstV, SecondV>(first: Carillon<B, FirstV>, second: Carillon<B, SecondV>, choice: (chime: B) => B): Carillon<B, readonly [FirstV, SecondV]>; <B, SecondV>(second: Carillon<B, SecondV>, choice: (chime: B) => B): <FirstV>(first: Carillon<B, FirstV>) => Carillon<B, readonly [FirstV, SecondV]> } = Function.dual(3, <B, FirstV, SecondV>(
+first: Carillon<B, FirstV>,
+second: Carillon<B, SecondV>,
+choice: (chime: B) => B,
+): Carillon<B, readonly [FirstV, SecondV]> => ({ str: ([firstState, secondState]: readonly [FirstV, SecondV]) => {
+const firstStep = first.str(firstState);
+const secondStep = second.str(secondState);
+return [choice(firstStep[0]), [firstStep[1], secondStep[1]] as const] as const;
+} }));
 
 /** The tolls of a carillon, a pause before every chime that it rings. */
-export type Tolls = <B, V>(carillon: Carillon<B, V>, state: V) => Stream.Stream<Result.Result<B, void>>;
-
-/** A contract of the functions of the theory that the module `Fixture/Carillon` of the package implements. */
-interface Contract {
-/** The rounds of a carillon, every chime that it rings with the next state. */
-readonly rounds: Rounds;
-/** The carillon that rings two carillons side by side and keeps the chime of the first after a choice, upon the pairs of their states. */
-readonly pair: Pair;
-/** The tolls of a carillon, a pause before every chime that it rings. */
-readonly tolls: Tolls;
-/** Gives the gear of the resting functor, which maps every state as it is. */
-readonly restingFunctor: () => Clock.Gear<RestingFunctor>;
-/** Gives the gear of a belfry, which maps the chime that a peal rings. */
-readonly belfry: <E, R>() => Clock.Gear<Belfry<E, R>>;
-}
-
-/** A check of the module `Fixture/Carillon` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */
-type _Implemented<Implementation extends Contract = typeof Module> = Implementation;
+export const tolls = <B, V>(
+carillon: Carillon<B, V>,
+state: V,
+): Stream.Stream<Result.Result<B, void>> => Stream.map(rounds(carillon, state), (round) => Result.succeed(round[0]));
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   IO.print (← Translator.fileOf `TranslatorTest `Geometry `TranslatorTest.Fixture.Carillon)
+
+/--
+info: // Written by the translator from `Falkara.Cli.Filename`, so every change by hand is lost when the translator runs.
+import { Schema } from 'effect';
+
+import * as Check from '#src/Filename.check';
+
+/**
+ * Tells whether a name is a portable filename, 1 to 255 characters of the portable filename character set.
+ *
+ * @see https://doi.org/10.1109/IEEESTD.2024.10555529 3.264
+ */
+export const isPortableFilename = (
+name: string,
+): boolean => Check.isPortableFilename(name);
+
+/**
+ * Tells whether a name starts with a hyphen-minus, which a program takes as an option when the name is passed as an argument on the command line.
+ *
+ * @see https://doi.org/10.1109/IEEESTD.2024.10555529 3.264
+ */
+export const hasLeadingHyphenMinus = (
+name: string,
+): boolean => Check.hasLeadingHyphenMinus(name);
+
+/**
+ * Tells whether a name ends with a period, which Windows drops from the name of a file or a directory.
+ *
+ * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions
+ */
+export const hasTrailingPeriod = (
+name: string,
+): boolean => Check.hasTrailingPeriod(name);
+
+/**
+ * Tells whether a name is one that Windows reserves for a device, alone or followed by an extension, in either case.
+ *
+ * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions
+ */
+export const isReservedName = (
+name: string,
+): boolean => Check.isReservedName(name);
+
+/**
+ * Tells whether a name is a filename that names a file or a directory in the same way on every system, a portable filename that starts with no hyphen-minus, ends with no period, and is no name that Windows reserves.
+ *
+ * @see https://doi.org/10.1109/IEEESTD.2024.10555529 3.146
+ */
+export const isFilename = (
+name: string,
+): boolean => Check.isFilename(name);
+
+/**
+ * A schema that decodes a filename from a string, failing where the string would name a file or a directory differently on some system.
+ *
+ * @see https://doi.org/10.1109/IEEESTD.2024.10555529 3.146
+ */
+export const Filename = Schema.String.pipe(Schema.check(Schema.makeFilter(isFilename)), Schema.brand('Filename'));
+
+/**
+ * A filename that names a file or a directory in the same way on every system.
+ *
+ * @see https://doi.org/10.1109/IEEESTD.2024.10555529 3.146
+ */
+export type Filename = typeof Filename.Type;
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  IO.print (← Translator.fileOf `Falkara.Cli `Falkara.Cli `Falkara.Cli.Filename)

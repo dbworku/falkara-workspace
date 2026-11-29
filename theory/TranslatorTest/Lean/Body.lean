@@ -1,22 +1,26 @@
 module
 
+meta import Translator.Lean.Body
 meta import Translator.Main
+meta import Translator.Target.Effect.Module
+meta import Translator.Target.Effect.Rules
+meta import Translator.Target.TypeScript.Print
 import Falkara.Translation.Rules
 
 import all TranslatorTest.Fixture.Coordinate
 import all TranslatorTest.Fixture.Organ
+import TranslatorTest.Fixture.Instances
 
 /-!
 # Body
 
-The module defines the checks of the bodies of the functions of the theory that a module of a
-package re-exports from the generated module. The organ that transposes the tones of an organ takes
-its body from its definition: the structure of the organ that the module declares as the object of
-its fields, its step as a constant, and the pair of the tone and the next state as the record that
-the functor of the tones names, inside `Function.dual`, as its first parameter is an organ, and it
-leaves the contract. The coordinate shifted by an offset builds a structure of data, which takes
-the constructor that the generated module declares, as the constructor of a structure of data
-brands the value.
+The module defines the checks of the bodies of the functions of the theory. The organ that
+transposes the tones of an organ takes its body from its definition: the structure of the organ
+that the module declares as the object of its fields, its step as a constant, and the pair of the
+tone and the next state as the record that the functor of the tones names, inside `Function.dual`,
+as its first parameter is an organ, of the type of its two signatures. The coordinate shifted by an
+offset builds a structure of data, which takes the constructor that its module declares, as the
+constructor of a structure of data brands the value.
 
 ## Implementation Notes
 
@@ -26,18 +30,7 @@ refuses.
 -/
 
 /--
-info: // Written by the translator from `TranslatorTest.Fixture.Organ`, so every change by hand is lost when the translator runs.
-import { Function, type HKT, type Stream } from 'effect';
-
-import type * as Clock from '#src/Fixture/Clock.theory';
-import type * as Module from '#src/Fixture/Organ';
-
-/** The curried functor of the tones, which maps every type of tones to the functor that gives a tone and the next state. */
-export interface TonesFunctor<out Tone> extends HKT.TypeLambda {
-readonly type: readonly [Tone, this['Target']];
-}
-
-/** An organ that sounds a tone upon every key and moves to its next state. */
+info: /** An organ that sounds a tone upon every key and moves to its next state. */
 export interface Organ<in Key, out Tone, in out V> extends Clock.Clockwork<Clock.GearTrain<TonesFunctor<Tone>, Clock.DialsFunctor<Key>>, V> {
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => (key: Key) => { readonly tone: Tone; readonly next: V };
@@ -46,26 +39,8 @@ readonly str: (v: V) => (key: Key) => { readonly tone: Tone; readonly next: V };
 /** Creates an organ from the function that gives its tone and its next state upon a key. */
 export const make = <Key, Tone, V>(fields: Organ<Key, Tone, V>) => fields;
 
-/** The tones that an organ plays from a state upon the keys one after another. */
-export interface Play {
-<Key, Tone, V, E = never, R = never>(organ: Organ<Key, Tone, V>, state: V, keys: Stream.Stream<Key, E, R>): Stream.Stream<Tone, E, R>;
-<Key, Tone, V>(organ: Organ<Key, Tone, V>, state: V): <E = never, R = never>(keys: Stream.Stream<Key, E, R>) => Stream.Stream<Tone, E, R>;
-}
-
-/** The sounds of an organ from a state upon the keys one after another, every tone with the next state. */
-export interface Sounds {
-<Key, Tone, V, E = never, R = never>(organ: Organ<Key, Tone, V>, state: V, keys: Stream.Stream<Key, E, R>): Stream.Stream<{ readonly tone: Tone; readonly next: V }, E, R>;
-<Key, Tone, V>(organ: Organ<Key, Tone, V>, state: V): <E = never, R = never>(keys: Stream.Stream<Key, E, R>) => Stream.Stream<{ readonly tone: Tone; readonly next: V }, E, R>;
-}
-
 /** The organ that transposes every tone of an organ by an interval, upon the state space of the organ. */
-export interface Transpose {
-<Key, Tone, Transposed, V>(organ: Organ<Key, Tone, V>, interval: (tone: Tone) => Transposed): Organ<Key, Transposed, V>;
-<Tone, Transposed>(interval: (tone: Tone) => Transposed): <Key, V>(organ: Organ<Key, Tone, V>) => Organ<Key, Transposed, V>;
-}
-
-/** The organ that transposes every tone of an organ by an interval, upon the state space of the organ. */
-export const transpose: Transpose = Function.dual(2, <Key, Tone, Transposed, V>(
+export const transpose: { <Key, Tone, Transposed, V>(organ: Organ<Key, Tone, V>, interval: (tone: Tone) => Transposed): Organ<Key, Transposed, V>; <Tone, Transposed>(interval: (tone: Tone) => Transposed): <Key, V>(organ: Organ<Key, Tone, V>) => Organ<Key, Transposed, V> } = Function.dual(2, <Key, Tone, Transposed, V>(
 organ: Organ<Key, Tone, V>,
 interval: (tone: Tone) => Transposed,
 ): Organ<Key, Transposed, V> => ({ str: (state: V) => {
@@ -81,24 +56,29 @@ readonly str: (v: V) => { readonly tone: Tone; readonly next: (key: Key) => V };
 
 /** Creates a music box from the function that gives its tone and its next state upon a key. */
 export const musicBox = <Key, Tone, V>(fields: MusicBox<Key, Tone, V>) => fields;
-
-/** A contract of the functions of the theory that the module `Fixture/Organ` of the package implements. */
-interface Contract {
-/** The tones that an organ plays from a state upon the keys one after another. */
-readonly play: Play;
-/** The sounds of an organ from a state upon the keys one after another, every tone with the next state. */
-readonly sounds: Sounds;
-/** Gives the gear of the functor of the tones at a type of tones. */
-readonly tonesFunctor: <Tone>() => Clock.Gear<TonesFunctor<Tone>>;
-}
-
-/** A check of the module `Fixture/Organ` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */
-type _Implemented<Implementation extends Contract = typeof Module> = Implementation;
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
-  IO.print
-    (← Translator.fileOf `TranslatorTest `Geometry `TranslatorTest.Fixture.Organ ["transpose"])
+  -- The organ is no module that a file writes, as it plays its tones by the first element of a
+  -- stream, so the check lowers the function that transposes it alone.
+  let core ← Translator.coreModuleOf `Geometry `TranslatorTest.Fixture.Organ
+  let context : Translator.Lean.Elaborate.TermContext := {
+    rules := ← Translator.Lean.rulesOf, streams := []
+    unavailable := Translator.Target.unavailableOf Translator.Effect.rule }
+  let .ok body ← Translator.Lean.bodyOf context `Geometry ``Geometry.Organ.transpose
+    | Lean.throwError "The organ that transposes an organ has no body."
+  let declarations := core.declarations.filter fun
+    | .function reference .. => reference.declaration == ``Geometry.Organ.transpose
+    | .bundle .. => true
+    | _ => false
+  match Translator.Effect.lowerModule
+      { theory := `TranslatorTest, mainModule := core.module, channels := false }
+      { core with declarations := declarations.map fun
+          | .function reference documentation typeParameters bundled monad signature _ =>
+            .function reference documentation typeParameters bundled monad signature (some body)
+          | declaration => declaration } with
+  | .ok statements => IO.print (Translator.TypeScript.Statement.printBlock statements)
+  | .error refusal => Lean.throwError refusal.render
 
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Coordinate`, so every change by hand is lost when the translator runs.
@@ -120,18 +100,11 @@ export const make = Brand.nominal<Coordinate>();
 export const unit: Coordinate = make({ value: Rational.fromBigInt(1n) });
 
 /** The coordinate shifted by an offset. */
-export interface Shift {
-(coordinate: Coordinate, offset: Rational.Rational): Coordinate;
-(offset: Rational.Rational): (coordinate: Coordinate) => Coordinate;
-}
-
-/** The coordinate shifted by an offset. */
-export const shift: Shift = Function.dual(2, (
+export const shift: { (coordinate: Coordinate, offset: Rational.Rational): Coordinate; (offset: Rational.Rational): (coordinate: Coordinate) => Coordinate } = Function.dual(2, (
 coordinate: Coordinate,
 offset: Rational.Rational,
 ): Coordinate => make({ value: Rational.sum(coordinate.value, offset) }));
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
-  IO.print
-    (← Translator.fileOf `TranslatorTest `Geometry `TranslatorTest.Fixture.Coordinate ["shift"])
+  IO.print (← Translator.fileOf `TranslatorTest `Geometry `TranslatorTest.Fixture.Coordinate)

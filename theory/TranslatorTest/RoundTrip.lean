@@ -10,6 +10,9 @@ meta import Translator.Target.Effect.Rules
 meta import Translator.Target.Lean.Print
 import Falkara.Translation.Instances
 import Falkara.Translation.Rules
+import all Falkara.Cli.Filename
+import all Falkara.Presentation.Colorimetry.Chromaticity
+import all Falkara.Presentation.Colorimetry.Tristimulus
 import all Falkara.References
 import all Falkara.Simulation.Coalgebra
 import all Falkara.Simulation.Functor
@@ -35,8 +38,10 @@ function, while Mathlib wraps the function in a structure of one field, `TypeCat
 bundled structure, a class of functors, and a function have no term of Lean that the core gives,
 each for its reason.
 
-The body of every function that the reading reads is printed back into Lean as a function of its
-parameters and closed against the definition it was read from, by `rfl` or else by the congruence
+The body of every function of Falkara Simulation and Falkara Presentation that the reading reads,
+the checked quotients and the binary map of two options of the chromaticity among them, is printed
+back into Lean as a function of its parameters and closed against the definition it was read from,
+a structure of data by its fields alone, by `rfl` or else by the congruence
 of the unfold that both apply, at steps that differ by an option mapped by the pair of the
 components of every pair, the identity by the eta rule of pairs, which `Option.map_id'` closes.
 Every body that the reading reads closes by `rfl` but the behavior of a sequence coalgebra, which
@@ -47,7 +52,9 @@ body whose operations the identity erases, against the definition at the identit
 erasure that writes the function at the identity monad adds no trust. The action of every instance
 that the reading reads from the equation of its functor is printed back into Lean as a function of
 the morphism and the value and closes against the right side of the equation by `rfl`, and the
-equation itself closes against the functor of Mathlib by `rfl`.
+equation itself closes against the functor of Mathlib by `rfl`. The body of every function of
+Falkara Cli whose rule is a check, the call of its check, is printed back into Lean as the call of
+the function itself and closes against the definition of the function by `rfl`.
 
 ## Implementation Notes
 
@@ -186,20 +193,31 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation
   ("Falkara.Simulation.StreamCoalgebra.mapOutput", "rfl"),
   ("Falkara.Simulation.StreamCoalgebra.mapOutput at the identity monad", "rfl"),
   ("Falkara.Simulation.StreamCoalgebra.toMealyMachine", "rfl"), ("Falkara.Simulation.StreamCoalgebra.behaviorM", "rfl"),
-  ("Falkara.Simulation.StreamCoalgebra.stepsM", "rfl")]
+  ("Falkara.Simulation.StreamCoalgebra.stepsM", "rfl"), ("Falkara.Presentation.Tristimulus.add", "rfl"),
+  ("Falkara.Presentation.Tristimulus.scale", "rfl"), ("Falkara.Presentation.Chromaticity.z", "rfl"),
+  ("Falkara.Presentation.Chromaticity.ofTristimulus", "rfl")]
 -/
 #guard_msgs in
 #eval show Lean.Elab.TermElabM (List (String × String)) from do
   let rules ← rulesOf
   let environment ← Lean.getEnv
-  let modules := environment.header.moduleNames.toList.filter (`Falkara.Simulation).isPrefixOf
-  let names ← (modules.flatMap fun module ↦ (Source.moduleOf environment module).declarations)
-    |>.filterM fun name ↦ return (← kindOf name) matches .function
+  -- Every declaration of the packages, with the namespace of its package.
+  let declarations := [`Falkara.Simulation, `Falkara.Presentation].flatMap fun package ↦
+    (environment.header.moduleNames.toList.filter package.isPrefixOf).flatMap fun module ↦
+      (Source.moduleOf environment module).declarations.map (package, ·)
+  let names ← declarations.filterM fun (_, name) ↦ return (← kindOf name) matches .function
+  -- A bundled structure takes its carrier, and a structure of data its fields alone.
+  let bundles ← declarations.filterMapM fun (package, name) ↦ do
+    if (← kindOf name) matches .bundled then
+      return some (← declarationReferenceOf package name)
+    return none
   let context : Elaborate.TermContext :=
     { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
   -- The fields of the core take the names that the attribute `counterpart` gives them: the
-  -- structure of a coalgebra and the output and the next state of the product of a step.
-  let fields := [("structure", "str"), ("output", "1"), ("next", "2")]
+  -- structure of a coalgebra and the output and the next state of the product of a step, and the
+  -- fields of the structures of data of Presentation, as Lean names them.
+  let fields := [("structure", "str"), ("output", "1"), ("next", "2"), ("X", "X"), ("Y", "Y"),
+    ("Z", "Z"), ("x", "x"), ("y", "y")]
   -- The printed term of a body closes against the definition of a declaration, the definition at
   -- the identity monad for the body whose operations of the monad the identity erases.
   let close := fun (information : Lean.ConstantInfo) (term : Core.Term) ↦
@@ -218,7 +236,8 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation
             let carriers ← (← carriersOf parameters.toList).mapM fun (projection, name) ↦ do
               return (name, toString (← Lean.Meta.ppExpr projection))
             let printing : LeanTarget.TermContext :=
-              { rules, functors := [], target := "target", parameters := carriers, fields, monad }
+              { rules, functors := [], target := "target", parameters := carriers, fields, monad,
+                bundles }
             let .ok text := LeanTarget.Term.toLean printing (fuelOf value) term
               | return "the core has no term of Lean"
             let names ← parameters.toList.mapM fun parameter ↦
@@ -246,8 +265,8 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation
             let remaining ← try Lean.Elab.Tactic.run goalId (Lean.Elab.Tactic.evalTactic tactic)
               catch _ => pure [goalId]
             return if remaining.isEmpty then "a congruence" else "the term differs"
-  names.flatMapM fun name ↦ do
-    match ← bodyOf context `Falkara.Simulation name with
+  names.flatMapM fun (package, name) ↦ do
+    match ← bodyOf context package name with
     | .error _ => return [(name.toString, "the body has no term of the core")]
     | .ok body =>
       let generic ← close (← Lean.getConstInfo name) body.term
@@ -305,3 +324,31 @@ info: [("Falkara.Simulation.Functor.id", "rfl"), ("Falkara.Simulation.Functor.co
         let some printed := printed | return "the text does not elaborate"
         return if ← Lean.Meta.isDefEq printed original then "rfl" else "the term differs"
     return (name.toString, result)
+
+/--
+info: [("Falkara.Cli.isPortableFilename", "rfl"), ("Falkara.Cli.hasLeadingHyphenMinus", "rfl"),
+  ("Falkara.Cli.hasTrailingPeriod", "rfl"), ("Falkara.Cli.isReservedName", "rfl"), ("Falkara.Cli.isFilename", "rfl")]
+-/
+#guard_msgs in
+#eval show Lean.Elab.TermElabM (List (String × String)) from do
+  let rules ← rulesOf
+  -- The body of a function whose rule is a check is the call of its check, which the module that
+  -- the translator writes takes, and which closes against the definition of the function.
+  let core ← implementedModuleOf `Falkara.Cli `Falkara.Cli.Filename
+  core.declarations.filterMapM fun
+    | .function reference _ _ _ _ _ (some body) => do
+      let information ← Lean.getConstInfo reference.declaration
+      let some value := information.value? | return some (reference.declaration.toString,
+        "the function has no value")
+      let printing : LeanTarget.TermContext :=
+        { rules, functors := [], target := "target", fields := [] }
+      let .ok text := LeanTarget.Term.toLean printing (fuelOf value) body.term
+        | return some (reference.declaration.toString, "the core has no term of Lean")
+      let .ok parsed := Lean.Parser.runParserCategory (← Lean.getEnv) `term
+          s!"fun {" ".intercalate body.parameters} ↦ {text}"
+        | return some (reference.declaration.toString, "the text does not parse")
+      let printed ← Lean.instantiateMVars
+        (← Lean.Elab.Term.elabTermEnsuringType parsed (some information.type))
+      return some (reference.declaration.toString,
+        if ← Lean.Meta.isDefEq printed value then "rfl" else "the term differs")
+    | _ => return none

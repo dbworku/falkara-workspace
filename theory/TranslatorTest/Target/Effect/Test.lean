@@ -11,7 +11,10 @@ property test that draws a system as the table of its structure, a function from
 as a table that a reader reads, a stream as a prefix, skips the values that break a hypothesis,
 binds a `have`, and compares two streams by a prefix as long as the stream it draws, and a test of
 values without variables, in a file of tests that imports the modules of the package in the order
-of their rank.
+of their rank. A law of a class of functors takes a property test of the predicate of the law at
+the instance, a composite at the instances of its functors, compared at each of the three values
+where its values are functions, and the instance of a functor of computations at no requirements,
+compared by the results of the computations.
 
 ## Implementation Notes
 
@@ -89,3 +92,54 @@ expect(actual).toEqual(expected);
     IO.print (TypeScript.Module.print (testModuleOf "A file of tests." "Fixture/Organ"
       (fun path ↦ if path == "Bell" then 0 else 1) tests))
   | .error refusal => Lean.throwError refusal.render
+
+/--
+info: // A file of tests.
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, Equal, Result, Schema } from 'effect';
+
+import * as Gear from '#src/Gear';
+import * as Wheel from '#src/Wheel';
+import * as Chime from '#src/Chime';
+
+describe('Fixture/Gear', () => {
+/** A schema of the table of a function from three values, its value at each of them. */
+const tableOf = <Value extends Schema.Constraint>(value: Value) => Schema.Tuple([value, value, value]);
+
+/** A gear preserves composition. */
+it.prop('Gear.train.map_comp', { f: tableOf(Schema.Literals([0, 1, 2])), g: tableOf(Schema.Literals([0, 1, 2])), value: tableOf(Schema.Struct({ tone: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) })) }, ({ f, g, value }) => {
+expect(Gear.axioms(Gear.train(Wheel.gear<0 | 1 | 2>(), Wheel.gear<0 | 1 | 2>()), (self, that) => ([0, 1, 2] as const).every((setting) => Equal.equals(self(setting), that(setting)))).map_comp((x: 0 | 1 | 2) => f[x], (y: 0 | 1 | 2) => g[y], (setting: 0 | 1 | 2) => value[setting])).toBe(true);
+});
+
+/** A gear preserves identity morphisms. */
+it.prop('Chime.gear.map_id', { value: Schema.Result(Schema.Literals([0, 1, 2]), Schema.Literals([0, 1, 2])) }, ({ value }) => {
+expect(Gear.axioms(Chime.gear<0 | 1 | 2, never>(), (self, that) => Equal.equals(Effect.runSync(Effect.result(self)), Effect.runSync(Effect.result(that)))).map_id(Result.match(value, { onFailure: Effect.fail, onSuccess: Effect.succeed }))).toBe(true);
+});
+});
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  let gear : Core.Reference :=
+    { declaration := `Gear, module := `Fixture.Gear, words := ["Gear"], takesModuleName := true }
+  let train : Core.Reference :=
+    { declaration := `Gear.train, module := `Fixture.Gear, words := ["train"] }
+  let wheel : Core.Reference :=
+    { declaration := `wheel, module := `Fixture.Wheel, words := ["Wheel"],
+      takesModuleName := true }
+  let chime : Core.Reference :=
+    { declaration := `chime, module := `Fixture.Chime, words := ["Chime"], takesModuleName := true }
+  let composite : Core.InstanceLaw := {
+    documentation := { text := "A gear preserves composition.", addresses := [] }
+    «instance» := .mk train [] [.mk wheel [.values] [], .mk wheel [.values] []]
+    law := "map_comp"
+    morphisms := [("f", .table "x" .values), ("g", .table "y" .values)]
+    value := .table "setting" (.record [("tone", .values), ("next", .values)]) }
+  let effect : Core.InstanceLaw := {
+    documentation := { text := "A gear preserves identity morphisms.", addresses := [] }
+    «instance» := .mk chime [.values, .requirements] []
+    law := "map_id"
+    morphisms := []
+    value := .computation .values .values }
+  IO.print (TypeScript.Module.print (testModuleOf "A file of tests." "Fixture/Gear"
+    (fun path ↦ if path == "Gear" then 0 else 1)
+    ([composite, effect].map (lowerInstanceLaw `Fixture gear))))

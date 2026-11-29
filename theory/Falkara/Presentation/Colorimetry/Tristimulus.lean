@@ -54,6 +54,9 @@ The white follows the sums of ISO/CIE 11664-3 rather than Table 9.1 of CIE 015, 
 $X = 95.04$, $Y = 100.00$, and $Z = 108.88$ with the chromaticity coordinates $x = 0.312\,71$ and
 $y = 0.329\,03$, while the sums at 1 nm from 360 nm to 830 nm, rounded to the same places, give
 $X = 95.05$, $Z = 108.88$, $x = 0.312\,73$, and $y = 0.329\,02$.
+
+The tristimulus values of the white in lowest terms are a theorem that the kernel of Lean checks
+once, as the theory builds, as the sums take the kernel seconds for every field.
 -/
 
 @[expose] public section
@@ -137,6 +140,13 @@ def Tristimulus.white : Tristimulus :=
 
 namespace Tristimulus
 
+/-- The tristimulus values of the white in lowest terms. -/
+@[counterpart CIE.internationalLightingVocabulary "17-23-081"]
+theorem white_eq : Tristimulus.white =
+    ⟨71740714395483087745 / 75479154764200873016, 1,
+      10272984088266781770 / 9434894345525109127⟩ := by
+  decide +kernel
+
 /-- The additive mixture of two color stimuli is the same in either order,
 $X_1 + X_2 = X_2 + X_1$ and likewise for $Y$ and $Z$. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-040"
@@ -166,6 +176,17 @@ units of each, $c\,(X_1 + X_2) = c\,X_1 + c\,X_2$ and likewise for $Y$ and $Z$. 
     of units of each, $c\,(X_1 + X_2) = c\,X_1 + c\,X_2$ and likewise for $Y$ and $Z$."]
 theorem scale_add (first second : Tristimulus) (factor : ℚ) :
     (first.add second).scale factor = (first.scale factor).add (second.scale factor) := by
+  simp only [Tristimulus.add, Tristimulus.scale, Tristimulus.mk.injEq]
+  refine ⟨?_, ?_, ?_⟩ <;> grind
+
+/-- The additive mixture of a color stimulus and $-1$ units of it has the tristimulus values of
+black, $X + (-1)\,X = 0$ and likewise for $Y$ and $Z$. -/
+@[counterpart CIE.internationalLightingVocabulary "17-23-040"
+  typescript
+    r"The additive mixture of a color stimulus and $-1$ units of it has the tristimulus values of
+    black, $X + (-1)\,X = 0$ and likewise for $Y$ and $Z$."]
+theorem add_scale_neg_one (tristimulus : Tristimulus) :
+    tristimulus.add (tristimulus.scale (-1)) = ⟨0, 0, 0⟩ := by
   simp only [Tristimulus.add, Tristimulus.scale, Tristimulus.mk.injEq]
   refine ⟨?_, ?_, ?_⟩ <;> grind
 

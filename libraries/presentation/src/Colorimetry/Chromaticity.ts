@@ -1,16 +1,48 @@
-import { Option, Rational } from 'effect';
+// Written by the translator from `Falkara.Presentation.Colorimetry.Chromaticity`, so every change by hand is lost when the translator runs.
+import { Brand, Option, Rational, Schema } from 'effect';
 
-import * as Theory from '#src/Colorimetry/Chromaticity.theory';
-import * as Tristimulus from '#src/Colorimetry/Tristimulus';
+import type * as Tristimulus from '#src/Colorimetry/Tristimulus';
 
-export { Chromaticity, make } from '#src/Colorimetry/Chromaticity.theory';
+/**
+ * A schema that decodes a chromaticity from its coordinates $x$ and $y$.
+ *
+ * @see https://cie.co.at/eilvterm/17-23-052
+ */
+export const Chromaticity = Schema.Struct({
+  /**
+   * The quotient of the tristimulus value $X$ and the sum $X + Y + Z$.
+   *
+   * @see https://cie.co.at/eilvterm/17-23-053
+   */
+  x: Schema.Rational,
+  /**
+   * The quotient of the tristimulus value $Y$ and the sum $X + Y + Z$.
+   *
+   * @see https://cie.co.at/eilvterm/17-23-053
+   */
+  y: Schema.Rational,
+}).pipe(Schema.brand('Chromaticity'));
+
+/**
+ * A property of a color stimulus that its chromaticity coordinates $x$ and $y$ define.
+ *
+ * @see https://cie.co.at/eilvterm/17-23-052
+ */
+export type Chromaticity = typeof Chromaticity.Type;
+
+/**
+ * Creates a chromaticity from its coordinates $x$ and $y$ without checking them.
+ *
+ * @see https://cie.co.at/eilvterm/17-23-052
+ */
+export const make = Brand.nominal<Chromaticity>();
 
 /**
  * Gives the chromaticity coordinate $z$ of the chromaticity, $z = 1 - x - y$.
  *
  * @see https://cie.co.at/eilvterm/17-23-053
  */
-export const z: Theory.Z = (chromaticity) =>
+export const z = (chromaticity: Chromaticity): Rational.Rational =>
   Rational.subtract(Rational.subtract(Rational.fromBigInt(1n), chromaticity.x), chromaticity.y);
 
 /**
@@ -18,23 +50,25 @@ export const z: Theory.Z = (chromaticity) =>
  *
  * @see https://cie.co.at/eilvterm/17-23-053
  */
-export const ofTristimulus: Theory.OfTristimulus = (color) =>
+export const ofTristimulus = (tristimulus: Tristimulus.Tristimulus): Option.Option<Chromaticity> =>
   Option.zipWith(
-    Rational.divide(color.X, Rational.sumAll([color.X, color.Y, color.Z])),
-    Rational.divide(color.Y, Rational.sumAll([color.X, color.Y, color.Z])),
-    (x, y) => Theory.make({ x, y }),
+    Rational.divide(
+      tristimulus.X,
+      Rational.sum(Rational.sum(tristimulus.X, tristimulus.Y), tristimulus.Z),
+    ),
+    Rational.divide(
+      tristimulus.Y,
+      Rational.sum(Rational.sum(tristimulus.X, tristimulus.Y), tristimulus.Z),
+    ),
+    (x, y) => make({ x: x, y: y }),
   );
 
-/** The chromaticity coordinates of the library's white. */
-export const white: Theory.Chromaticity = Theory.make({
-  x: Rational.divideUnsafe(
-    Tristimulus.white.X,
-    // The tristimulus values of the white are positive, so their sum is and the division cannot fail.
-    Rational.sumAll([Tristimulus.white.X, Tristimulus.white.Y, Tristimulus.white.Z]),
-  ),
-  y: Rational.divideUnsafe(
-    Tristimulus.white.Y,
-    // The tristimulus values of the white are positive, so their sum is and the division cannot fail.
-    Rational.sumAll([Tristimulus.white.X, Tristimulus.white.Y, Tristimulus.white.Z]),
-  ),
+/**
+ * The chromaticity coordinates of the white, the quotients of its tristimulus values $X$ and $Y$ and their sum.
+ *
+ * @see https://cie.co.at/eilvterm/17-23-053
+ */
+export const white: Chromaticity = make({
+  x: Rational.makeUnsafe(71740714395483087745n, 229403741865818214921n),
+  y: Rational.makeUnsafe(75479154764200873016n, 229403741865818214921n),
 });

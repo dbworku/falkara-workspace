@@ -2,15 +2,16 @@
 # counts the file as JavaScript. The extension is the truth here.
 *.ts linguist-language=TypeScript
 
-# The translator of the theory writes every file of the theory in TypeScript and
-# its tests, and the tests of the vectors of its rules, so GitHub collapses them
-# in a diff and leaves them out of the languages.
-*.theory.ts linguist-generated=true
-*.theory.test.ts linguist-generated=true
+# The translator of the theory writes the tests of the vectors of its rules in
+# every package, and the palette of the editor, so GitHub collapses them in a
+# diff and leaves them out of the languages.
 Translation.test.ts linguist-generated=true
+applications/editor/src/Palette.theory.ts linguist-generated=true
 
-# The translator writes every file of the source of Falkara Simulation.
+# The translator writes every file of the source of Falkara Simulation, and every
+# module of Colorimetry of Falkara Presentation with its tests.
 libraries/simulation/src/** linguist-generated=true
+libraries/presentation/src/Colorimetry/** linguist-generated=true
 
 # The translator writes the program of every design that Lean accepts, its test,
 # and the diagnostics of every design it checks.

@@ -9,9 +9,7 @@ public import Translator.Core.Declaration
 public import Translator.Refusal
 public import Translator.Target.Effect.Type
 
-import Translator.Target
 import Translator.Target.Effect.Body
-import Translator.Target.Effect.Contract
 import Translator.Target.Effect.Shape
 import Translator.Target.Effect.Term
 import Translator.Target.TypeScript.Name
@@ -19,13 +17,10 @@ import Translator.Target.TypeScript.Name
 /-!
 # Module
 
-The module defines the declarations of TypeScript of a module of the core: every declaration in the
-order of the module, every function with a body with its implementation, and every instance with
-the action of its functor with its implementation. A module that the package keeps whole, the module
-of the package itself, gives every function its implementation alone, which carries its
-documentation and its type, while a module beside a module of the package by hand gives every
-function the declaration of its signature, its implementation after it where it has a body, and the
-contract of the module after the declarations.
+The module defines the declarations of TypeScript of a module of the core, the module of the
+package itself: every declaration in the order of the module, every function with its
+implementation alone, which carries its documentation and its type, and every instance with the
+action of its functor with its implementation.
 
 ## Implementation Notes
 
@@ -87,29 +82,29 @@ def instanceImplementationOf (context : Context) (functorClass : Option Core.Ref
     if reserved then [.exportAs binding name] else []
 
 /-- Gives the declarations of TypeScript of a module of the core, every declaration in the order of
-the module, given whether the package keeps the module whole, the functions that the generated
-modules of the package implement, by their modules and their names, and the bundled structures of
-the other modules of the theory: a function with a body with its implementation alone in a whole
-module, and with its implementation after its signature and the contract of the module after the
-declarations otherwise, or refuses with the reason of the first body without an implementation. -/
-def lowerModule (context : Context) (path : String)
-    (module : Core.Module Core.TypeTerm Core.Argument Core.Schema) (whole : Bool)
-    (generated : List (Lean.Name × String) := []) (bundles : List Core.Reference := []) :
+the module, given the functions that the modules of the package declare, by their modules and their
+names, and the bundled structures of the other modules of the theory: a function with its
+implementation alone, which carries its documentation and its type, and an instance with its
+implementation, or refuses with the reason of the first body without an implementation. -/
+def lowerModule (context : Context) (module : Core.Module Core.TypeTerm Core.Argument Core.Schema)
+    (functions : List (Lean.Name × String) := []) (bundles : List Core.Reference := []) :
     Except Refusal (List TypeScript.Statement) := do
   let bundles := bundles ++ module.declarations.filterMap fun
     | .bundle reference .. => some reference
     | _ => none
-  let declarations ← module.declarations.flatMapM fun declaration ↦ do
-    let statements := lowerDeclaration context module.functorClass declaration
+  module.declarations.flatMapM fun declaration ↦ do
     match declaration with
     | .function reference documentation typeParameters bundledParameters monad signature
         (some body) =>
-      return (if whole then [] else statements) ++ [← implementationOf context bundles generated
-        reference documentation (typeParameters ++ bundledParameters) monad signature body whole]
+      return [← implementationOf context bundles functions reference documentation
+        (typeParameters ++ bundledParameters) monad signature body]
+    -- A function without a body is no declaration of a module, as a function of the theory takes
+    -- its body from the theory, its check, or a refusal.
+    | .function .. => return []
     | .instance reference documentation typeParameters (some body) =>
-      return statements ++ (← instanceImplementationOf context module.functorClass reference
-        documentation typeParameters body)
-    | _ => return statements
-  return declarations ++ if whole then [] else contractOf context path module
+      return lowerDeclaration context module.functorClass declaration ++
+        (← instanceImplementationOf context module.functorClass reference documentation
+          typeParameters body)
+    | _ => return lowerDeclaration context module.functorClass declaration
 
 end Translator.Effect

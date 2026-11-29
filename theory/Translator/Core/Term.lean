@@ -16,7 +16,8 @@ dictates: a variable, the data that a test draws for a variable, a natural numbe
 tuple, a field of a record or a structure, a pair, the application of a function or of a morphism
 of the category of types, a function of one parameter by the pattern that takes its argument
 apart, a value bound to a name in a term, the construction of a structure of the theory from its
-fields, the call of a function of the theory, and the application of a primitive of a target.
+fields, the call of a function of the theory or of its check, the function of the same name that a
+package implements in its module of checks, and the application of a primitive of a target.
 
 ## Implementation Notes
 
@@ -81,6 +82,9 @@ inductive Term where
   | pair (fields : Option (String × String)) (first second : Term)
   /-- The application of a function to an argument. -/
   | apply (function argument : Term)
+  /-- The call of a field whose type is a function, with every argument at once, as a target takes
+  a function type of several parameters. -/
+  | call (function : Term) (arguments : List Term)
   /-- The morphism of the category of types that a function gives. -/
   | morphism (function : Term)
   /-- The application of a morphism of the category of types to an argument. -/
@@ -94,6 +98,9 @@ inductive Term where
   | construct (reference : Reference) (carrier : Option TypeTerm) (fields : List (String × Term))
   /-- The call of a function of the theory. -/
   | global (reference : Reference) (arguments : List Term)
+  /-- The call of the function of the same name as a function of the theory in the module of checks
+  that the package keeps beside the module of the function. -/
+  | check (reference : Reference) (arguments : List Term)
   /-- The application of a primitive of a target. -/
   | primitive (primitive : Falkara.Translation.Primitive) (arguments : List Term)
   /-- The action on a morphism of a functor that is a type parameter, by the name of the

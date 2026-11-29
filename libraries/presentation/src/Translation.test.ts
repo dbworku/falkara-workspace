@@ -1004,4 +1004,66 @@ describe('Translation', () => {
     ];
     expect(actual).toEqual(expected);
   });
+
+  /** Checks that `Rational.divide(x, y)` holds `x / y`, and none where `y` is 0. */
+  it('rationalDivide', () => {
+    const actual = Option.getOrElse(
+      Rational.divide(Rational.fromBigInt(4n), Rational.negate(Rational.fromBigInt(6n))),
+      Function.constant(Rational.fromBigInt(7n)),
+    );
+    const expected = Rational.makeUnsafe(-2n, 3n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Rational.divide(x, y)` holds `x / y`, and none where `y` is 0. */
+  it('rationalDivide', () => {
+    const actual = Option.getOrElse(
+      Rational.divide(Rational.fromBigInt(4n), Rational.fromBigInt(0n)),
+      Function.constant(Rational.fromBigInt(7n)),
+    );
+    const expected = Rational.fromBigInt(7n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none where either holds none. */
+  it('optionMap₂', () => {
+    const actual = Option.getOrElse(
+      Option.zipWith(
+        Option.some(Rational.fromBigInt(5n)),
+        Option.some(Rational.fromBigInt(2n)),
+        (first: Rational.Rational, second: Rational.Rational) => Rational.subtract(first, second),
+      ),
+      Function.constant(Rational.fromBigInt(7n)),
+    );
+    const expected = Rational.fromBigInt(3n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none where either holds none. */
+  it('optionMap₂', () => {
+    const actual = Option.getOrElse(
+      Option.zipWith(
+        Option.none(),
+        Option.some(Rational.fromBigInt(2n)),
+        (first: Rational.Rational, second: Rational.Rational) => Rational.subtract(first, second),
+      ),
+      Function.constant(Rational.fromBigInt(7n)),
+    );
+    const expected = Rational.fromBigInt(7n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none where either holds none. */
+  it('optionMap₂', () => {
+    const actual = Option.getOrElse(
+      Option.zipWith(
+        Option.some(Rational.fromBigInt(5n)),
+        Option.none(),
+        (first: Rational.Rational, second: Rational.Rational) => Rational.subtract(first, second),
+      ),
+      Function.constant(Rational.fromBigInt(7n)),
+    );
+    const expected = Rational.fromBigInt(7n);
+    expect(actual).toEqual(expected);
+  });
 });

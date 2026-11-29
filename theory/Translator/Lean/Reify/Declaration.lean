@@ -32,7 +32,9 @@ functors where every functor has a type lambda, so the reading of the extension 
 which a failure leaves out rather than refuses.
 
 A value is reduced by the kernel of Lean rather than computed by the compiler, so the reading holds
-the value that the kernel checks every theorem of the value against.
+the value that the kernel checks every theorem of the value against. A value that the rules give an
+equation is reduced from the right side of the equation, a closed term that the kernel has checked
+the declaration equal to, which takes it milliseconds where the declaration takes it seconds.
 -/
 
 public section
@@ -708,9 +710,16 @@ def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool :
     | .function => functionOf reference (← comment ()) typeParameters none rest value?
     | .value =>
       unless parameters.isEmpty do Lean.throwError (Refusal.render (.parametricValue name))
-      -- The value is evaluated apart from the reading, by the kernel of Lean alone.
+      -- The value is evaluated apart from the reading, by the kernel of Lean alone, from the right
+      -- side of the equation that the rules give the value, where they give one.
+      let expression ← match Translation.valueEquationOf? environment name with
+        | some equation =>
+          match (← Lean.getConstInfo equation).type.eq? with
+          | some (_, _, right) => pure right
+          | none => Lean.throwError (Refusal.render (.noValueEquality equation))
+        | none => pure (Lean.mkConst name)
       let value ← match Evaluate.valueOf environment packageNamespace name unfoldingDepth rest
-          (Lean.mkConst name) with
+          expression with
         | .ok value => pure value
         | .error refusal => Lean.throwError refusal.render
       return [.value reference (← comment ()) (← reify context (fuelOf rest) rest) value]

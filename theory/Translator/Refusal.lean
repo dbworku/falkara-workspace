@@ -13,9 +13,9 @@ public import Mathlib.Init -- shake: keep
 # Refusal
 
 The module defines the refusals of the translator, a failure for every declaration, type, value,
-and theorem of the theory that has no counterpart in TypeScript, for every module of a package
-that the check of its exports finds at fault, and for a call of the program with other arguments
-than it takes, each with the message that it renders, and the refusals of a design of the editor,
+and theorem of the theory that has no counterpart in TypeScript, for a path that holds a file by
+hand, and for a call of the program with other arguments than it takes, each with the message that
+it renders, and the refusals of a design of the editor,
 each with the box, the port, and the parameter that it names and its message.
 
 ## Implementation Notes
@@ -81,12 +81,20 @@ inductive Refusal where
   | foreignMonadicStream (monad : Lean.Expr)
   /-- A resumption in a monad takes a monad other than the monad of Effect. -/
   | foreignMonadicResumption (monad : Lean.Expr)
-  /-- A module of a package re-exports the instance of a functor that the rules of the translator
-  give no equation. -/
+  /-- The instance of a functor takes its body from the theory, and the rules of the translator
+  give the functor no equation. -/
   | noInstanceEquation (functor : Lean.Name)
   /-- The equation of an instance is no equality of the action of a functor on a morphism at a
   value. -/
   | noInstanceEquality (equation : Lean.Name)
+  /-- The equation of a value is no equality of the value and a closed term. -/
+  | noValueEquality (equation : Lean.Name)
+  /-- The instance of a functor that takes functors has no sample at which a test checks its
+  laws. -/
+  | noInstanceSample (functor : Lean.Name)
+  /-- Two values of a functor have no comparison in a target, such as two computations of
+  functions. -/
+  | noEquivalence (type : Lean.Expr)
   /-- The result of a function type depends on its parameter. -/
   | dependentResult (type : Lean.Expr) (parameter : Lean.Name)
   /-- A function type leaves a parameter unnamed. -/
@@ -218,27 +226,14 @@ inductive Refusal where
   | severalStreams (equation : Lean.Expr) (name : Lean.Name)
   /-- A module of the theory has no name that a test can import it under. -/
   | noImportName (module : Lean.Name)
-  /-- A module of a package leaves a name out of its re-exports from the generated module. -/
-  | missingReexport (path name specifier : String)
-  /-- A module of a package leaves out the implementation of a function. -/
-  | missingImplementation (path binding comment : String)
-  /-- An implementation in a module of a package takes another comment than the theory gives. -/
-  | implementationComment (path : String) (line : Nat) (text comment : String)
-  /-- A module of a package implements a function that it re-exports from the generated module. -/
-  | surplusImplementation (path binding : String)
-  /-- A function that a module of a package re-exports from the generated module has no value in
-  the environment. -/
+  /-- A function of the theory has no value in the environment. -/
   | noBody (name : Lean.Name)
-  /-- The definition of a function that a module of a package re-exports from the generated module
-  opens no function for every parameter of its signature. -/
+  /-- The definition of a function of the theory opens no function for every parameter of its
+  signature. -/
   | bodyParameters (name : Lean.Name)
-  /-- A function that a module of a package re-exports from the generated module takes a stream as
-  its last parameter and a type parameter or a parameter by a name that the body that passes the
-  stream on takes for its own. -/
+  /-- A function of the theory takes a stream as its last parameter and a type parameter or a
+  parameter by a name that the body that passes the stream on takes for its own. -/
   | reservedName (name : Lean.Name) (reserved : String)
-  /-- The body of a function that a module of a package re-exports from the generated module names
-  the module of the package, which the generated module imports as a type alone. -/
-  | bodyReference (name : Lean.Name)
   /-- A declaration has no primitive in the palette, as the palette has no type for a type of its
   ports or its parameters. -/
   | paletteType (name : Lean.Name) (type : String)
@@ -253,9 +248,6 @@ inductive Refusal where
   | arguments
   /-- A path that the program writes holds a file that the translator did not write. -/
   | handwrittenFile (path : String)
-  /-- A file that the translator wrote lies beside the file of the same module that it writes
-  instead. -/
-  | staleFile (path : String) (written : String)
   /-- Reading an expression takes more steps than its fuel allows. -/
   | fuel (expression : Lean.Expr)
   /-- Erasing the operations of the identity monad from the body of a function takes more steps
@@ -305,6 +297,12 @@ def Refusal.render : Refusal → Lean.MessageData
       the rules of the translator give its functor no equation of its action on a morphism."
   | .noInstanceEquality equation => m!"`{equation}` gives no body of an instance, as it is no \
       equality of the action of a functor on a morphism at a value."
+  | .noValueEquality equation => m!"`{equation}` gives no value, as it is no equality of a value \
+      and a closed term."
+  | .noInstanceSample functor => m!"The instance of `{functor}` has no test of its laws, as the \
+      rules of the translator give its functor, which takes functors, no sample."
+  | .noEquivalence type => m!"`{type}` has no test of the laws of its functor, as two of its \
+      values have no comparison in TypeScript."
   | .dependentResult type parameter => m!"`{type}` has no type in TypeScript, as its result \
       depends on its parameter `{parameter}`."
   | .unnamedParameter type => m!"`{type}` has no type in TypeScript, as TypeScript names every \
@@ -417,21 +415,11 @@ def Refusal.render : Refusal → Lean.MessageData
   | .severalStreams equation name => m!"`{equation}` is no equation that a test can check, as a \
       test compares a prefix as long as the one stream it draws and `{name}` takes several."
   | .noImportName module => m!"`{module}` has no name that a test can import it under."
-  | .missingReexport path name specifier => m!"{path}: `{name}` is missing, which the module \
-      re-exports from `{specifier}`."
-  | .missingImplementation path binding comment => m!"{path}: `export const {binding}` is \
-      missing, which the module takes with the comment of the theory right above it:\n{comment}"
-  | .implementationComment path line text comment => m!"{path}:{line}: `{text}` takes the \
-      comment of the theory right above it:\n{comment}"
-  | .surplusImplementation path binding => m!"{path}: `{binding}` is implemented, which the module \
-      re-exports from the generated module, where the translator writes its body."
   | .noBody name => m!"`{name}` has no body in TypeScript, as it has no value in the environment."
   | .bodyParameters name => m!"`{name}` has no body in TypeScript, as its definition opens no \
       function for every parameter of its signature."
   | .reservedName name reserved => m!"`{name}` has no body in TypeScript, as it takes a stream as \
       its last parameter and names a parameter `{reserved}`, which the body takes for its own."
-  | .bodyReference name => m!"`{name}` has no body in TypeScript, as its body names the module of \
-      the package, which the generated module imports as a type alone."
   | .paletteType name type => m!"`{name}` has no primitive in the palette, as the palette has no \
       type for {type}."
   | .undeterminedImplicit name parameter => m!"`{name}` has no primitive in the palette, as its \
@@ -447,8 +435,6 @@ def Refusal.render : Refusal → Lean.MessageData
       directory to write its diagnostics and its program into."
   | .handwrittenFile path => m!"`{path}` is written by hand, as its first line is no header of the \
       translator, so the translator leaves it as it is and writes nothing."
-  | .staleFile path written => m!"`{path}` is stale, as the translator writes `{written}` for its \
-      module instead, so it is to be removed before the translator runs."
   | .fuel expression => m!"`{expression}` has no translation, as reading it takes more steps than \
       its depth and the unfoldings of the translator allow."
   | .identityFuel name => m!"`{name}` has no body at the identity monad, as erasing the \

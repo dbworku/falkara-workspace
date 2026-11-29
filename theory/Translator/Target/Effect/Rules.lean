@@ -42,6 +42,10 @@ state before the list of the outputs, so the step of the theory composes with a 
 The first element and the rest of a sequence have no rule, as a stream of Effect gives them only by
 an effect.
 
+The checked quotient of two rational numbers is `Rational.divide`, which gives an option, and the
+binary map of two options is `Option.zipWith`, which takes the two options first and a function of
+both values at once, which the template merges from the function of the theory.
+
 The operations of a monad are those of `Effect`, `Effect.succeed`, `Effect.map`, and
 `Effect.flatMap`, and the failure of a computation is `Effect.fail`, each an assumption that its
 vectors check where the computation gives its value and where it fails.
@@ -271,6 +275,14 @@ def rule : Falkara.Translation.Primitive → Target.Rule
         give from `s` on, each from the second component of the pair before, running an effect \
         of `f` for every pull in order, ends with the failure of the result that an effect gives \
         where it gives one, without a further effect, and fails where an effect fails")
+  | .rationalDivide =>
+    .implemented (.call (.symbol (.effect "Rational" "divide")) [.argument 0, .argument 1])
+      (.assumption "`Rational.divide(x, y)` holds `x / y`, and none where `y` is 0")
+  | .optionMap₂ =>
+    .implemented
+      (.call (.symbol (.effect "Option" "zipWith")) [.argument 1, .argument 2, .uncurried 0])
+      (.assumption "`Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none \
+        where either holds none")
 where
   /-- The page of `Stream.paginate` that a step of a resumption takes: the `Take` of its output,
   or of the exit of its result, and its next state where it goes on. -/

@@ -55,13 +55,11 @@ inductive Symbol where
   `effect` exports by the name of the module. -/
   | effect (module member : String)
   /-- A member of a module of the theory, such as `Comp` of `Functor`, which the file imports as a
-  namespace from the generated module of its path. -/
+  namespace from the module of its path. -/
   | theory (qualifier path member : String)
-  /-- A condition of a refinement, which the file imports by its name from the module of checks
-  of its path. -/
+  /-- A check, a function of the module of checks of a path, which the file imports as the namespace
+  `Check`. -/
   | check (path member : String)
-  /-- The module of the package of a path, which the file imports as the namespace `Module`. -/
-  | module (path : String)
   /-- A member of a module of the package, such as `make` of `Point` or `Primitive` of `Palette`,
   which the file imports as a namespace from the module of its path. -/
   | package (qualifier path member : String)
@@ -285,7 +283,7 @@ inductive Import where
   `import { Brand, type Option } from 'effect';`. -/
   | named (typeOnly : Bool) (names : List ImportName) (specifier : String)
   /-- An import of a whole module under a namespace, as a type alone or not, such as
-  `import type * as Functor from '#src/Functor.theory';`. -/
+  `import type * as Functor from '#src/Functor';`. -/
   | namespaced (typeOnly : Bool) (name specifier : String)
   deriving Repr, DecidableEq
 

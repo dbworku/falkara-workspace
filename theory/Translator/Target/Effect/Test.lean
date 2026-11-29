@@ -39,6 +39,12 @@ calls every one.
 A file of tests whose tests draw a table opens its `describe` with `tableOf`, the tuple of the
 schema of a value at each of the three values, so a table of tables, such as the table of a system
 whose structure gives a function, names the schema of its value once rather than nine times.
+
+A law of the class of functors takes a property test of the predicate of the law that the axioms
+of the class give, at the instance and at a comparison of two values of the functor: `Equal.equals`
+for data, which it compares by their structure, two functions by their values at each of the three
+values, and two computations by their results, which `Effect.runSync` gives, as a test provides no
+requirements.
 -/
 
 public section
@@ -110,18 +116,18 @@ def fieldReadersOf : List (String × Core.Draw) → TypeScript.Expression → Li
 end
 
 /-- Gives the test of `@effect/vitest` that a specification takes, with its documentation comment,
-given the functions that the generated modules implement, by their modules and their names, which a
-test at the monad of Effect calls at that monad, or refuses where the rule of a primitive names an
-argument that an application does not give. -/
+given the functions that the modules of the package declare, by their modules and their names,
+among which a test at the monad of Effect finds a function at that monad, or refuses where the rule
+of a primitive names an argument that an application does not give. -/
 def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
-    (generated : List (Lean.Name × String) := []) : Except Refusal TypeScript.Statement := do
+    (functions : List (Lean.Name × String) := []) : Except Refusal TypeScript.Statement := do
   let readers := specification.variables.filterMap fun
     | .value name draw => (readerOf draw (.identifier name)).map (name, ·)
     | .stream name .. =>
       some (name, .call (.symbol (.effect "Stream" "fromIterable")) [.identifier name])
     | .system .. => none
   let context : TermContext := {
-    theory, readers, generated
+    theory, readers, functions
     monad := if specification.effect then some (.effect "E" "R") else none }
   let arbitraries := specification.variables.map fun
     | .value name draw => (name, schemaOf theory draw)
@@ -201,6 +207,89 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
             [.mk (.object (arbitraries.map fun (name, _) ↦ (name, .identifier name))) none]
             .inline none body]
   return .expression (some (documentationOf specification.documentation)) test
+
+/-- Gives the comparison of two values of the data that a draw gives, where the draw compares: two
+functions by their values at each of the three values, two computations by their results, as the
+vectors observe a computation, and data by `Equal.equals`, which compares data by their
+structure. -/
+def comparisonOf :
+    Core.Draw → TypeScript.Expression → TypeScript.Expression → TypeScript.Expression
+  | .table parameter result, self, that =>
+    .call (.member (.asConst
+        (.array [.literal (.number 0), .literal (.number 1), .literal (.number 2)])) "every")
+      [.arrow [] [.mk (.identifier parameter) none] .inline none
+        (.expression (comparisonOf result (.call self [.identifier parameter])
+          (.call that [.identifier parameter])))]
+  | .computation .., self, that =>
+    .call (.symbol (.effect "Equal" "equals"))
+      [.call (.symbol (.effect "Effect" "runSync"))
+          [.call (.symbol (.effect "Effect" "result")) [self]],
+        .call (.symbol (.effect "Effect" "runSync"))
+          [.call (.symbol (.effect "Effect" "result")) [that]]]
+  | _, self, that => .call (.symbol (.effect "Equal" "equals")) [self, that]
+
+mutual
+
+/-- Gives the expression of an instance that a test of a law calls: the function of the instance in
+the module of the package of its functor, at its type arguments, the three values or no
+requirements, called with its instances. -/
+def lawInstanceExpressionOf (theory : Lean.Name) (functorClass : Option Core.Reference) :
+    Core.LawInstance → TypeScript.Expression
+  | .mk functor typeArguments instances =>
+    let function := TypeScript.Expression.symbol
+      (packageOf theory functor (instanceNameOf functorClass functor))
+    .call
+      (if typeArguments.isEmpty then function
+        else .instantiation function (typeArguments.map fun
+          | .values => .union [.literal (.number 0), .literal (.number 1), .literal (.number 2)]
+          | .requirements => .keyword .never))
+      (lawInstancesExpressionOf theory functorClass instances)
+
+/-- Gives the expressions of the instances that an instance of a test of a law takes. -/
+def lawInstancesExpressionOf (theory : Lean.Name) (functorClass : Option Core.Reference) :
+    List Core.LawInstance → List TypeScript.Expression
+  | [] => []
+  | lawInstance :: rest =>
+    lawInstanceExpressionOf theory functorClass lawInstance ::
+      lawInstancesExpressionOf theory functorClass rest
+
+end
+
+/-- Gives the test of `@effect/vitest` that a law of the class of functors takes at an instance,
+given the class, with the documentation of the law: a property test, named after the instance and
+the law, which draws every morphism of the law and a value of the functor and expects the predicate
+of the law, which the predicates of the axioms of the class give at the instance and at the
+comparison of the values of the functor, to hold. -/
+def lowerInstanceLaw (theory : Lean.Name) (functorClass : Core.Reference)
+    (law : Core.InstanceLaw) : TypeScript.Statement :=
+  let .mk functor .. := law.instance
+  let arbitraries := law.morphisms ++ [("value", law.value)]
+  -- Data that compare by their structure take `Equal.equals` itself as their equivalence.
+  let equivalence := if law.value.reads then
+      TypeScript.Expression.arrow [] [.mk (.identifier "self") none, .mk (.identifier "that") none]
+        .inline none
+        (.expression (comparisonOf law.value (.identifier "self") (.identifier "that")))
+    else .symbol (.effect "Equal" "equals")
+  let predicate := TypeScript.Expression.call
+    (.member
+      (.call (.symbol (packageOf theory functorClass
+          (if functorClass.takesModuleName then "axioms"
+            else s!"{valueNameOf functorClass}Axioms")))
+        [lawInstanceExpressionOf theory (some functorClass) law.instance, equivalence])
+      law.law)
+    (arbitraries.map fun (name, draw) ↦ (readerOf draw (.identifier name)).getD (.identifier name))
+  .expression (some (documentationOf law.documentation))
+    (.call (.member (.identifier "it") "prop")
+      [.literal (.string s!"{match functor.module with
+          | .str _ last => last
+          | _ => ""}.{instanceNameOf (some functorClass) functor}.{law.law}"),
+        .object (arbitraries.map fun (name, draw) ↦ .mk none name (schemaOf theory draw)),
+        .arrow []
+          [.mk (.object (arbitraries.map fun (name, _) ↦ (name, .identifier name))) none]
+          .inline none
+          (.block [.expression none
+            (.call (.member (.call (.identifier "expect") [predicate]) "toBe")
+              [.identifier "true"])])])
 
 /-- The schema of the table of a function from three values, a tuple of the schema of its value at
 each of them, which the `describe` of a file of tests opens with where one of its tests draws a

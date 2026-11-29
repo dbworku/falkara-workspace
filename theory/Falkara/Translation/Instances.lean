@@ -22,7 +22,10 @@ translator reads as the body of the instance of the functor: the identity applie
 the composite applies the action of its second functor on the action of its first, the constant
 functor keeps the value, the functor of the binary products applies the morphism to the second
 component, the functor of the exponents to the result of the function, and the functors of the
-binary coproducts and of the effects map the value by the morphism.
+binary coproducts and of the effects map the value by the morphism. A test checks the laws of every
+instance at the value that its equation binds, and of the composite at a sample, the functor of a
+Mealy machine, the composite of the functor of the binary products and then the functor of the
+exponents.
 
 ## Implementation Notes
 
@@ -30,8 +33,13 @@ The action of a functor of Mathlib on a morphism is a field of the functor, writ
 Mathlib, such as the lift of a cone of the binary products, which no rule reads, so the module
 states the action at a value in the terms that the rules read, and the kernel of Lean checks that
 the equation holds by `rfl`. The equation binds the morphism `f`, the value `value`, and every
-functor that the instance takes by the name that the instance takes it in a target, such as
-`FirstEndofunctor`.
+functor and every type parameter that the instance takes by the name that the instance takes it in
+a target, such as `FirstEndofunctor` and `R`, so a test gives the requirements of a computation
+the type parameter of their name.
+
+The value of a composite is the value of a functor that is a variable of its equation, which has no
+data, so a test checks its laws at a sample, a composite of two functors with instances, which the
+theory itself composes for a Mealy machine.
 
 The value of a binary product takes the object of the functor, so its components are the fields
 that the declaration of the functor names, and the map of a binary coproduct and of an effect names
@@ -96,6 +104,13 @@ theorem effect {E R X Y : Type u} (f : X ⟶ Y)
       @Functor.map (ReaderT R (Except E)) _ _ _ f value :=
   rfl
 
+/-- The composite of the functor of the binary products and then the functor of the exponents, the
+functor of a Mealy machine at the identity monad, at which a test checks the laws of the instance of
+a composite. -/
+abbrev compositeSample (Factor Exponent : Type u) : Type u ⥤ Type u :=
+  Simulation.Functor.comp (Simulation.binaryProductFunctor.obj Factor)
+    (Simulation.exponentFunctor.obj (Opposite.op Exponent))
+
 end Falkara.Translation.Instances
 
 translation_instance Falkara.Simulation.Functor.id Falkara.Translation.Instances.identity
@@ -107,3 +122,4 @@ translation_instance Falkara.Simulation.exponentFunctor Falkara.Translation.Inst
 translation_instance Falkara.Simulation.binaryCoproductFunctor
   Falkara.Translation.Instances.binaryCoproduct
 translation_instance Falkara.Simulation.EffectFunctor Falkara.Translation.Instances.effect
+translation_sample Falkara.Simulation.Functor.comp Falkara.Translation.Instances.compositeSample

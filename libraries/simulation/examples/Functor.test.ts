@@ -91,29 +91,6 @@ describe('Functor.Comp', () => {
       (input: string) => BinaryProductFunctor.Product<string, number>
     >();
   });
-
-  it.prop('keeps the identity', [Schema.Finite, Schema.String], ([offset, input]) =>
-    Functor.axioms(
-      Functor.comp(BinaryProductFunctor.functor<string>(), ExponentFunctor.functor<string>()),
-      (self, that) =>
-        self(input).output === that(input).output && self(input).next === that(input).next,
-    ).map_id((value: string) => ({
-      output: value,
-      next: value.length + offset,
-    })),
-  );
-
-  it.prop('keeps the composition', [Schema.Finite, Schema.String], ([offset, input]) =>
-    Functor.axioms(
-      Functor.comp(BinaryProductFunctor.functor<string>(), ExponentFunctor.functor<string>()),
-      (self, that) =>
-        self(input).output === that(input).output && self(input).next === that(input).next,
-    ).map_comp(
-      (value: number) => value + 1,
-      (value: number) => `${value}`,
-      (value: string) => ({ output: value, next: value.length + offset }),
-    ),
-  );
 });
 
 describe('Functor.Const', () => {
@@ -124,18 +101,6 @@ describe('Functor.Const', () => {
 
     expectTypeOf(system.structure).returns.toEqualTypeOf<string>();
   });
-
-  it.prop('keeps the identity', [Schema.String], ([output]) =>
-    Functor.axioms(Functor.const<string>(), (self, that) => self === that).map_id(output),
-  );
-
-  it.prop('keeps the composition', [Schema.String], ([output]) =>
-    Functor.axioms(Functor.const<string>(), (self, that) => self === that).map_comp(
-      (value: number) => value + 1,
-      (value: number) => `${value}`,
-      output,
-    ),
-  );
 });
 
 describe('Functor.Id', () => {
@@ -144,16 +109,4 @@ describe('Functor.Id', () => {
 
     expectTypeOf(system.structure).returns.toEqualTypeOf<number>();
   });
-
-  it.prop('keeps the identity', [Schema.Finite], ([value]) =>
-    Functor.axioms(Functor.id(), (self, that) => Object.is(self, that)).map_id(value),
-  );
-
-  it.prop('keeps the composition', [Schema.Finite], ([value]) =>
-    Functor.axioms(Functor.id(), (self, that) => Object.is(self, that)).map_comp(
-      (number: number) => number + 1,
-      (number: number) => `${number}`,
-      value,
-    ),
-  );
 });

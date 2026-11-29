@@ -16,10 +16,9 @@ stands in an expression, and the file imports every module that its symbols name
 one of them names the module as a value. A file imports the modules of Effect by name in one
 group, and the modules of the package in another, sorted by their paths: every module of the
 theory as a namespace after the last word of the module, such as
-`import type * as Functor from '#src/Functor';`, with the suffix `.theory` where the package keeps
-a module of its own beside the file of the theory, every module of checks by the names of its
-conditions, the module of the package beside the file as the namespace `Module`, and every other
-module of the package whose member a symbol names as the namespace of the symbol, such as
+`import type * as Functor from '#src/Functor';`, the module of checks as the namespace `Check`, as
+the file declares the functions of the theory of the same names, and every other module of the
+package whose member a symbol names as the namespace of the symbol, such as
 `import type * as Palette from '#src/Palette';`.
 
 ## Implementation Notes
@@ -30,9 +29,6 @@ that leaves its module unimported.
 
 The imports of the package take the order of their paths, as oxfmt sorts them, so that the header
 of the file stays above the import it opens with.
-
-The module of the package is imported as a type alone, as the contract names it in a type alone,
-so the module of the package and the file import each other only as types.
 -/
 
 public section
@@ -161,15 +157,11 @@ def effectImportsOf (symbols : List (Symbol × Usage)) : List (String × Usage) 
 
 /-- Gives the imports of a file from the symbols it names, in two groups: the import of the modules
 of Effect, by name and as types alone where no symbol names them as values, and the imports of the
-modules of the package, sorted by their paths: every module of the theory as a namespace, as a type
-alone where no symbol names it as a value, every module of checks by the names of its conditions,
-the module of the package as the namespace `Module`, as a type alone, and every other module of the
-package whose member a symbol names as a namespace, as a type alone where no symbol names it as a
-value. A module of the theory that the package keeps whole is the module of the package itself, so
-a file imports it by its path, and every other module of the theory by its path with the suffix
-`.theory`, given the paths of the whole modules. -/
-def importsOf (symbols : List (Symbol × Usage)) (whole : List String := []) :
-    List (List Import) :=
+modules of the package, sorted by their paths: every module of the theory by its path as a
+namespace, as a type alone where no symbol names it as a value, every module of checks as the
+namespace `Check`, and every other module of the package whose member a symbol names as a
+namespace, as a type alone where no symbol names it as a value. -/
+def importsOf (symbols : List (Symbol × Usage)) : List (List Import) :=
   let effect := effectImportsOf symbols
   let effectImport : List Import := if effect.isEmpty then [] else
     if effect.any (·.2 == .value) then
@@ -179,28 +171,19 @@ def importsOf (symbols : List (Symbol × Usage)) (whole : List String := []) :
     | (.theory qualifier path _, usage) => some (qualifier, path, usage)
     | _ => none)
   let theoryImports := (theories.map fun (qualifier, path, _) ↦ (qualifier, path)).eraseDups.map
-    fun (qualifier, path) ↦
-      let specifier := if whole.contains path then s!"#src/{path}" else s!"#src/{path}.theory"
-      (specifier,
-        Import.namespaced (!theories.contains (qualifier, path, .value)) qualifier specifier)
-  let checks := symbols.filterMap fun
-    | (.check path member, _) => some (path, member)
-    | _ => none
-  let checkImports := (checks.map Prod.fst).eraseDups.map fun path ↦
-    (s!"#src/{path}.check", Import.named false
-      ((checks.filter (·.1 == path)).map (fun (_, member) ↦ ⟨false, member⟩)).eraseDups
-      s!"#src/{path}.check")
-  let moduleImports := (symbols.filterMap fun
-    | (.module path, _) => some path
+    fun (qualifier, path) ↦ (s!"#src/{path}",
+      Import.namespaced (!theories.contains (qualifier, path, .value)) qualifier s!"#src/{path}")
+  let checkImports := (symbols.filterMap fun
+    | (.check path _, _) => some path
     | _ => none).eraseDups.map fun path ↦
-      (s!"#src/{path}", Import.namespaced true "Module" s!"#src/{path}")
+    (s!"#src/{path}.check", Import.namespaced false "Check" s!"#src/{path}.check")
   let members := symbols.filterMap fun
     | (.package qualifier path _, usage) => some (qualifier, path, usage)
     | _ => none
   let memberImports := (members.map fun (qualifier, path, _) ↦ (qualifier, path)).eraseDups.map
     fun (qualifier, path) ↦ (s!"#src/{path}",
       Import.namespaced (!members.contains (qualifier, path, .value)) qualifier s!"#src/{path}")
-  let packageImports := (theoryImports ++ checkImports ++ moduleImports ++ memberImports).mergeSort
+  let packageImports := (theoryImports ++ checkImports ++ memberImports).mergeSort
     fun first second ↦ decide (first.1 ≤ second.1)
   [effectImport, packageImports.map Prod.snd]
 

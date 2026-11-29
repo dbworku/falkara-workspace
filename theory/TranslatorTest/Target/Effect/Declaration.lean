@@ -8,7 +8,7 @@ meta import Translator.Target.TypeScript.Print
 
 The module defines the checks of the declarations of Effect that the declarations of the core
 take: a structure of data as a branded schema, its type, and its constructor, a refinement as the
-schema of its base with the filter of a condition from the module of checks, a type alias with the
+schema of its base with the filter of its condition, a function of its module, a type alias with the
 variance of its type parameter, a value of a structure of its module, and a functor as a type lambda
 whose instance takes no declaration of its own.
 
@@ -67,7 +67,7 @@ readonly type: Option.Option<this['Target']>;
       .refinement
         { declaration := `Filename, module := `Fixture.Coordinate, words := ["Filename"] }
         (documentation "A filename.") (documentation "A schema of a filename.") .string
-        { declaration := `isFilename, module := `Fixture.Filename, words := ["IsFilename"] },
+        { declaration := `isFilename, module := `Fixture.Coordinate, words := ["IsFilename"] },
       .alias { declaration := `Shelf, module := `Fixture.Coordinate, words := ["Shelf"] }
         (documentation "A shelf of items.") [{ name := "Item", kind := .type, default := none }]
         (.option (.parameter "Item")),

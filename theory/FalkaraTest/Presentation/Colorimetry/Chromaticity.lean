@@ -8,11 +8,12 @@ import Falkara.References
 /-!
 # Chromaticity
 
-The module defines the checks of the chromaticity against the vocabulary of the CIE and CIE 015. The
-first check compares the coordinate $z = 1 - x - y$ of the chromaticity with the quotient of the
-tristimulus value $Z$ and the sum $X + Y + Z$. The second compares the chromaticity coordinates of
-the white, rounded as Table 9.1 of CIE 015 rounds them, with the values that the theory sets beside
-those of the table.
+The module defines the checks of the chromaticity against the vocabulary of the CIE, CIE 015, and
+CSS Color 4. The first check compares the coordinate $z = 1 - x - y$ of the chromaticity with the
+quotient of the tristimulus value $Z$ and the sum $X + Y + Z$. The second compares the chromaticity
+coordinates of the white, rounded as Table 9.1 of CIE 015 rounds them, with the values that the
+theory sets beside those of the table. The third compares the chromaticity coordinates of the
+white, rounded to four decimal places, with the white point of D65 that CSS Color 4 gives.
 
 ## Implementation Notes
 
@@ -32,7 +33,7 @@ theorem Chromaticity.z_eq_of_ofTristimulus_eq_some {tristimulus : Tristimulus}
     {chromaticity : Chromaticity}
     (ofTristimulus_eq_some : Chromaticity.ofTristimulus tristimulus = some chromaticity) :
     chromaticity.z = tristimulus.Z / (tristimulus.X + tristimulus.Y + tristimulus.Z) := by
-  unfold Chromaticity.ofTristimulus at ofTristimulus_eq_some
+  rw [Chromaticity.ofTristimulus_eq] at ofTristimulus_eq_some
   split at ofTristimulus_eq_some
   · contradiction
   · cases ofTristimulus_eq_some
@@ -46,6 +47,15 @@ theorem Chromaticity.ofTristimulus_white_rounded :
     (Chromaticity.ofTristimulus Tristimulus.white).map (fun chromaticity ↦
       ((chromaticity.x * 100000 + 1 / 2).floor, (chromaticity.y * 100000 + 1 / 2).floor)) =
       some (31273, 32902) := by
+  decide +kernel
+
+/-- The chromaticity coordinates of the white round to $x = 0.3127$ and $y = 0.3290$ at four decimal
+places, the white point of D65 that CSS Color 4 gives. -/
+@[counterpart W3C.cssColor "d65"]
+theorem Chromaticity.white_rounded :
+    ((Chromaticity.white.x * 10000 + 1 / 2).floor, (Chromaticity.white.y * 10000 + 1 / 2).floor) =
+      (3127, 3290) := by
+  rw [Chromaticity.white_eq]
   decide +kernel
 
 end Falkara.Presentation

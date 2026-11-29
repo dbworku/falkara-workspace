@@ -5,10 +5,9 @@ Authors: Filip Falcon
 -/
 module
 
+public import Translator.Path
 public import Translator.Target.Effect.Declaration
 public import Translator.Target.Effect.Rules
-
-import Translator.Path
 
 /-!
 # Term
@@ -21,14 +20,13 @@ of a function as a call, a function of one parameter as an arrow function, whose
 pair apart as an array or an object and annotates its type where the core gives one, a value bound
 to a name as a constant of a block that returns the body, a structure by the constructor of its
 module, or as the object of its fields where it is bundled and the term is the body of a function of
-its module, a function of the theory by its name in its module, and a primitive by the rule of
-Effect.
+its module, a function of the theory by its name in its module, its check by its name in the
+module of checks, and a primitive by the rule of Effect.
 
 ## Implementation Notes
 
 A test imports every module of the package that it names as a namespace after the last word of the
-module of the theory, such as `Point.make`, as a value, as a test calls the module rather than the
-generated module, so that the test bounds the implementation.
+module of the theory, such as `Point.make`, as a value, as a test calls the module.
 
 A parameter of a function shadows a variable of the same name, so it reads as itself in the body,
 and so does every name that a pattern or a constant binds.
@@ -45,15 +43,13 @@ A pair without names of fields is a read-only tuple, `[x, y] as const`, as every
 theory is one, and TypeScript reads an array that nothing types as an array of the union of its
 elements, as where a function that gives a pair is the step of `Stream.unfold`.
 
-The body of a function lies in a generated module, which takes no value of a module of the package,
-as the module of the package imports the generated module. A bundled structure is the object of its
-fields there, as its constructor gives that object at the identity monad alone, while the object
-takes the type that its place expects at every monad, and every other structure takes the
-constructor of the generated module of its declaration. A function of the theory is
-called in the generated module of its declaration, where that module implements it, and refuses
-otherwise, and a body at the monad of Effect calls a function in a monad at the monad of Effect,
-where the generated module implements it there, as the function at the same monad is the one that
-its definition applies.
+The body of a function lies in the module of its declaration. A bundled structure is the object of
+its fields there, as its constructor gives that object at the identity monad alone, while the
+object takes the type that its place expects at every monad, and every other structure takes the
+constructor of the module of its declaration. A function of the theory is called in the module of
+its declaration, and a term at the monad of Effect calls a function in a monad at the monad of
+Effect, where the module writes it there, as the function at the same monad is the one that its
+definition applies.
 
 The one value of the type of one value is no parameter of a function, and a pattern refuses it as
 a component of a pair, which no reading of the theory gives.
@@ -72,15 +68,15 @@ structure TermContext where
   /-- The expression that reads a variable from the data of the test, by the name of the
   variable. -/
   readers : List (String × TypeScript.Expression)
-  /-- The module of the theory whose generated module the term is the body of a function of, where
-  it is one, as such a term takes no value of a module of the package. -/
+  /-- The module of the theory whose module the term is the body of a function of, where it is
+  one. -/
   module : Option Lean.Name := none
   /-- The bundled structures of the theory, which the term builds as an object, as their
   constructor gives the object of its fields itself. -/
   bundles : List Core.Reference := []
-  /-- The functions whose generated module implements them, by their module and their name, which
-  the body of a function calls there. -/
-  generated : List (Lean.Name × String) := []
+  /-- The functions that the modules of the package declare, by their module and their name, among
+  which a term at the monad of Effect finds a function at the monad of Effect. -/
+  functions : List (Lean.Name × String) := []
   /-- The monad that the function whose body the term is is written at, where it is written at
   one, at which the body calls every function in a monad. -/
   monad : Option Core.FunctionMonad := none
@@ -93,18 +89,6 @@ def packageOf (theory : Lean.Name) (reference : Core.Reference) (member : String
       | .str _ last => last
       | _ => "")
     (pathOf theory reference.module) member
-
-/-- Gives the expression of a member of the generated module that holds a declaration, in the body
-of a function of a module: the name alone where the module is the same, and the symbol of the
-generated module of the declaration otherwise, which the file imports as a namespace after the last
-word of the module of the theory. -/
-def theoryMemberOf (theory module : Lean.Name) (reference : Core.Reference) (member : String) :
-    TypeScript.Expression :=
-  if reference.module == module then .identifier member
-  else .symbol (.theory (match reference.module with
-      | .str _ last => last
-      | _ => "")
-    (pathOf theory reference.module) member)
 
 /-- Gives the pattern of TypeScript that a pattern of the core binds a parameter to, or refuses
 where the one value of the type of one value is a component of a pair. -/
@@ -160,6 +144,9 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .apply function argument | .applyMorphism function argument =>
     return .expression (.call (expressionOf (← lowerBody context function))
       [expressionOf (← lowerBody context argument)])
+  | .call function arguments =>
+    return .expression (.call (expressionOf (← lowerBody context function))
+      (← lowerTerms context arguments))
   | .lambda binder body => do
     let parameters ← match binder.pattern with
       | .unit => pure []
@@ -192,18 +179,23 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     -- A term at the monad of Effect calls a function in a monad at the monad of Effect, where the
     -- function is written there, and the function itself otherwise.
     let name := if context.monad matches some (.effect ..) &&
-        context.generated.contains (reference.module, valueNameOf reference.atEffect) then
+        context.functions.contains (reference.module, valueNameOf reference.atEffect) then
         valueNameOf reference.atEffect
       else valueNameOf reference
+    -- A value of the theory is the constant itself, which takes no arguments.
     match context.module with
-    | none => return .expression (.call
-        (.symbol (packageOf context.theory reference name)) arguments)
+    | none =>
+      return .expression
+        (if arguments.isEmpty then .symbol (packageOf context.theory reference name)
+          else .call (.symbol (packageOf context.theory reference name)) arguments)
     | some module =>
-      -- A function whose generated module does not implement it lies in the module of the
-      -- package alone, which the generated module never takes a value of.
-      unless context.generated.contains (reference.module, name) do
-        throw (.bodyReference reference.declaration)
-      return .expression (.call (theoryMemberOf context.theory module reference name) arguments)
+      return .expression
+        (if arguments.isEmpty then theoryMemberOf context.theory module reference name
+          else .call (theoryMemberOf context.theory module reference name) arguments)
+  | .check reference arguments => do
+    return .expression (.call
+      (.symbol (.check (pathOf context.theory reference.module) (valueNameOf reference)))
+      (← lowerTerms context arguments))
   | .primitive primitive arguments => do
     let arguments ← lowerTerms context arguments
     match rule primitive with

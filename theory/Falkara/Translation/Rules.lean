@@ -6,6 +6,8 @@ Authors: Filip Falcon
 module
 
 import Aesop.BuiltinRules
+import Falkara.Cli.Filename
+import Falkara.Presentation.Rational
 import Falkara.Simulation.MonadicResumption
 import Falkara.TranslationRule
 import Mathlib.CategoryTheory.Types.Basic
@@ -21,7 +23,12 @@ primitives of a target, each at the number of arguments that an application of i
 ## Implementation Notes
 
 The rules lie in one module, so the list of every constant of Lean that a translator gives a meaning
-is audited in one place, and a translator names no constant of Lean but by its rule.
+is audited in one place, and a translator names no constant of Lean but by its rule, wherever the
+constant lies, so the module imports modules of the theory of several packages.
+
+A condition on a string, such as a portable filename, reads its argument as a list of characters,
+which no rule reads, so the package implements the condition by hand in its module of checks, and
+its rule `check` names it beside the functions of Effect that a translator trusts, without a vector.
 
 A list and an array take the same former, as a target writes both as an array.
 
@@ -38,7 +45,10 @@ and `Stream'.scan`, which Mathlib lacks, and so are the streams in a monad and t
 `MonadicStream`, the resumptions, `Resumption`, which face the final coalgebra of Mathlib, and the
 resumptions in a monad, `MonadicResumption`, so the module imports the modules of the theory that
 state them, and no other. The prefix of a resumption is structural, as the evaluation of a vector
-alone reads it, and no target writes it.
+alone reads it, and no target writes it. The checked quotient of two rational numbers, `Rat.div?`,
+is a combinator of the theory as well, as Mathlib divides by 0 and gives 0, while the binary map of
+two options is that of Mathlib, `Option.map₂`, which a target implements as the function of its
+own that takes both options and a function of two parameters.
 
 The operations of a monad, `pure`, `<$>`, and `>>=`, hold at a monad that is a parameter, as the
 theory states every function in a monad for every lawful monad, and at `ReaderT`, the monad by
@@ -129,6 +139,10 @@ translation_rule Bind.bind 6 at ReaderT primitive monadBind
 translation_rule MonadExcept.throw 5 primitive computationFail
 translation_rule Option.getD 3 primitive optionGetD
 
+-- The checked quotient of two rational numbers, and the binary map of two options.
+translation_rule Rat.div? 2 primitive rationalDivide
+translation_rule Option.map₂ 6 primitive optionMap₂
+
 -- The streams in a monad.
 translation_rule Falkara.Simulation.MonadicStream 2 type monadicStream
 translation_rule Falkara.Simulation.MonadicStream.unfold 6 primitive monadicStreamUnfold
@@ -144,3 +158,10 @@ translation_rule Falkara.Simulation.Resumption.corec 5 primitive resumptionUnfol
 translation_rule Falkara.Simulation.Resumption.take 4 structural resumptionPrefix
 translation_rule Falkara.Simulation.MonadicResumption 3 type monadicResumption
 translation_rule Falkara.Simulation.MonadicResumption.unfold 7 primitive monadicResumptionUnfold
+
+-- The conditions that a package implements in its module of checks.
+translation_rule Falkara.Cli.isPortableFilename 1 check
+translation_rule Falkara.Cli.hasLeadingHyphenMinus 1 check
+translation_rule Falkara.Cli.hasTrailingPeriod 1 check
+translation_rule Falkara.Cli.isReservedName 1 check
+translation_rule Falkara.Cli.isFilename 1 check

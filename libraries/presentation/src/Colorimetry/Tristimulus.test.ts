@@ -1,63 +1,81 @@
+// Written by the translator from `Falkara.Presentation.Colorimetry.Tristimulus`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { pipe, Rational } from 'effect';
+import { Rational, Schema } from 'effect';
 
 import * as Tristimulus from '#src/Colorimetry/Tristimulus';
 
-describe('add', () => {
-  it('gives the sums of the amounts, so the white and its opposite mix to black', () => {
-    expect(
-      Tristimulus.add(
-        Tristimulus.white,
-        Tristimulus.scale(Tristimulus.white, Rational.fromBigInt(-1n)),
-      ),
-    ).toEqual(
-      Tristimulus.make({
+describe('Colorimetry/Tristimulus', () => {
+  /**
+   * The additive mixture of two color stimuli is the same in either order, $X_1 + X_2 = X_2 + X_1$ and likewise for $Y$ and $Z$.
+   *
+   * @see https://cie.co.at/eilvterm/17-23-040
+   */
+  it.prop(
+    'Tristimulus.add_comm',
+    { first: Tristimulus.Tristimulus, second: Tristimulus.Tristimulus },
+    ({ first, second }) => {
+      const actual = Tristimulus.add(first, second);
+      const expected = Tristimulus.add(second, first);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /**
+   * The additive mixture of three color stimuli is the same in either grouping, $(X_1 + X_2) + X_3 = X_1 + (X_2 + X_3)$ and likewise for $Y$ and $Z$.
+   *
+   * @see https://cie.co.at/eilvterm/17-23-040
+   */
+  it.prop(
+    'Tristimulus.add_assoc',
+    {
+      first: Tristimulus.Tristimulus,
+      second: Tristimulus.Tristimulus,
+      third: Tristimulus.Tristimulus,
+    },
+    ({ first, second, third }) => {
+      const actual = Tristimulus.add(Tristimulus.add(first, second), third);
+      const expected = Tristimulus.add(first, Tristimulus.add(second, third));
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /**
+   * A factor of units of the additive mixture of two color stimuli is the mixture of that factor of units of each, $c\,(X_1 + X_2) = c\,X_1 + c\,X_2$ and likewise for $Y$ and $Z$.
+   *
+   * @see https://cie.co.at/eilvterm/17-23-040
+   */
+  it.prop(
+    'Tristimulus.scale_add',
+    { first: Tristimulus.Tristimulus, second: Tristimulus.Tristimulus, factor: Schema.Rational },
+    ({ first, second, factor }) => {
+      const actual = Tristimulus.scale(Tristimulus.add(first, second), factor);
+      const expected = Tristimulus.add(
+        Tristimulus.scale(first, factor),
+        Tristimulus.scale(second, factor),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /**
+   * The additive mixture of a color stimulus and $-1$ units of it has the tristimulus values of black, $X + (-1)\,X = 0$ and likewise for $Y$ and $Z$.
+   *
+   * @see https://cie.co.at/eilvterm/17-23-040
+   */
+  it.prop(
+    'Tristimulus.add_scale_neg_one',
+    { tristimulus: Tristimulus.Tristimulus },
+    ({ tristimulus }) => {
+      const actual = Tristimulus.add(
+        tristimulus,
+        Tristimulus.scale(tristimulus, Rational.negate(Rational.fromBigInt(1n))),
+      );
+      const expected = Tristimulus.make({
         X: Rational.fromBigInt(0n),
         Y: Rational.fromBigInt(0n),
         Z: Rational.fromBigInt(0n),
-      }),
-    );
-  });
-
-  it('gives the same mixture to a first color that pipes into it', () => {
-    const twice = Tristimulus.scale(Tristimulus.white, Rational.fromBigInt(2n));
-
-    expect(pipe(Tristimulus.white, Tristimulus.add(twice))).toEqual(
-      Tristimulus.add(Tristimulus.white, twice),
-    );
-  });
-});
-
-describe('scale', () => {
-  it('gives the products of the factor and the amounts, so twice the white has a Y of 2', () => {
-    expect(Tristimulus.scale(Tristimulus.white, Rational.fromBigInt(2n)).Y).toEqual(
-      Rational.fromBigInt(2n),
-    );
-  });
-
-  it('gives the same products to a color that pipes into it', () => {
-    expect(pipe(Tristimulus.white, Tristimulus.scale(Rational.fromBigInt(2n)))).toEqual(
-      Tristimulus.scale(Tristimulus.white, Rational.fromBigInt(2n)),
-    );
-  });
-});
-
-describe('white', () => {
-  it('has a Y of 1, just as the relative luminance of WCAG 2.2 takes white to be 1', () => {
-    expect(Tristimulus.white.Y).toEqual(Rational.fromBigInt(1n));
-  });
-
-  it('holds X and Z in the lowest terms in which they were worked out', () => {
-    expect([
-      Tristimulus.white.X.numerator,
-      Tristimulus.white.X.denominator,
-      Tristimulus.white.Z.numerator,
-      Tristimulus.white.Z.denominator,
-    ]).toEqual([
-      71740714395483087745n,
-      75479154764200873016n,
-      10272984088266781770n,
-      9434894345525109127n,
-    ]);
-  });
+      });
+      expect(actual).toEqual(expected);
+    },
+  );
 });

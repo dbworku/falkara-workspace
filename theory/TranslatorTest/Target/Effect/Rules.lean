@@ -12,7 +12,8 @@ constructors of an option and the empty sequence are structural, the arithmetic,
 the operations of a monad assume the statements that vectors check, and the first element of a
 sequence has none, with the
 expression that every implemented rule gives at the arguments `a` and `b`, and at a step of two
-parameters, `b`, and the stream `c` for the accumulating map and the scan. The audit of the rules
+parameters, `b`, and the stream `c` for the accumulating map and the scan, and at a function of two
+parameters and the options `b` and `c` for the binary map of two options. The audit of the rules
 of Effect over the vectors that the theory records refuses none, and finds no adapter open.
 
 ## Implementation Notes
@@ -61,13 +62,17 @@ sumMap: Result.map(b, a) (assumption)
 sumLeft: Result.fail(a) (structural)
 resumptionUnfold: Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(b, Function.flow(a, (step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] as const, Effect.succeed))))) (assumption)
 monadicResumptionUnfold: Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(b, Function.flow(a, Effect.map((step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] as const)))))) (assumption)
+rationalDivide: Rational.divide(a, b) (assumption)
+optionMap₂: Option.zipWith(b, c, (current, input) => step) (assumption)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Falkara.Translation.Primitive.all.map fun primitive ↦
-  -- A step of an accumulating map and of a scan is a function that gives a function, and the
-  -- stream is the third argument.
+  -- A step of an accumulating map and of a scan and the function of a binary map of two options
+  -- are functions that give a function, and the stream or the second option is the third
+  -- argument.
   let arguments := match primitive with
-    | .streamMapAccum | .streamScan | .monadicStreamMapAccum | .monadicStreamScan =>
+    | .streamMapAccum | .streamScan | .monadicStreamMapAccum | .monadicStreamScan
+    | .optionMap₂ =>
       [.arrow [] [.mk (.identifier "current") none] .inline none
           (.expression (.arrow [] [.mk (.identifier "input") none] .inline none
             (.expression (.identifier "step")))),

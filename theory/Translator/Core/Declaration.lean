@@ -23,10 +23,10 @@ A declaration takes its types, the arguments of its type constructors, and its s
 parameters, so the reading of the theory holds its trees in the same form and the translation of
 a declaration maps its trees one by one.
 
-A function holds its signature and, where a target takes the function from the theory, its body,
-the term of its definition by the names of its parameters, and no body where the function is
-implemented by hand. An instance holds the action of its functor on a morphism at a value in the
-same form, where a target takes the instance from the theory.
+A function holds its signature and, where a target writes the function, its body, the term of its
+definition by the names of its parameters, and no body where a reading takes its signature alone,
+as the palette of the editor does. An instance holds the action of its functor on a morphism at a
+value in the same form, where a target writes the instance.
 
 A bundled structure whose monad is a type parameter, such as a kind of system, takes as well its
 constructor at the monad of Effect, as a declaration of its own, as a target infers no type

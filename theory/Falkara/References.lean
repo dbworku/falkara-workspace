@@ -133,4 +133,13 @@ def Pirog.coinductiveResumptionMonad : Citation.Work where
   publisher := some "Elsevier, Amsterdam, NL"
   doi := some "10.1016/j.entcs.2014.10.015"
 
+/-- The module of CSS that defines the colors of the web and their color spaces, with the white
+point of D65 by its chromaticity coordinates. -/
+def W3C.cssColor : Citation.Work where
+  author := "W3C"
+  title := "CSS Color Module Level 4, W3C Candidate Recommendation Draft, 3 November 2026"
+  year := 2026
+  publisher := some "World Wide Web Consortium (W3C)"
+  itemAddress := some "https://www.w3.org/TR/2026/CRD-css-color-4-20261103/#"
+
 end Falkara.References

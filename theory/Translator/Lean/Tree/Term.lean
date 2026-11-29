@@ -40,8 +40,8 @@ namespace Translator.Lean
 
 /-- What the environment tells of the constant of an application, where no rule of the translator
 holds there: a field of a structure that the theory labels, the constructor of a structure that the
-theory gives a counterpart or of a bundled structure that it labels, a function that the theory
-gives a counterpart, or nothing. -/
+theory gives a counterpart or of a bundled structure that it labels, a function or a value that the
+theory gives a counterpart, or nothing. -/
 inductive Head where
   /-- A constant of which the environment tells nothing. -/
   | plain
@@ -55,7 +55,7 @@ inductive Head where
   theory that the type its place expects names, with the names that its fields take and whether
   the value of each is a type, after the parameters of the structure. -/
   | bundle (reference : Core.Reference) (fields : List (String × Bool)) (parameters : Nat)
-  /-- A function that the theory gives a counterpart. -/
+  /-- A function or a value that the theory gives a counterpart. -/
   | function (reference : Core.Reference)
   deriving Repr, BEq
 

@@ -5,6 +5,7 @@ public import TranslatorTest.Fixture.Coordinate
 meta import Translator.Main
 import Falkara.Counterpart
 import Falkara.Translation.Rules
+import Falkara.TranslationRule
 
 import all TranslatorTest.Fixture.Clock
 import all TranslatorTest.Fixture.Lamp
@@ -18,9 +19,10 @@ The module defines the checks of the declarations of TypeScript that the declara
 take: a structure takes a branded schema with its fields, the type the schema decodes, and a
 constructor that brands a value, a function takes a type of its signature, and a value takes a
 constant that holds the value, a rational number as an integer or a quotient and a structure as its
-constructor, all named without the namespace of their module and with their documentation
-comments. A bundled structure of Mathlib, the clock of the fixture `Clock`, takes an interface with
-a type parameter in place of its state space and a function in place of its transition, and the
+constructor, from the right side of its equation where the rules give it one, all named without
+the namespace of their module and with their documentation comments. A bundled structure of
+Mathlib, the clock of the fixture `Clock`, takes an interface with a type parameter in place of its
+state space and a function in place of its transition, and the
 chiming clock of the fixture takes its chimes as a type parameter before the state space, which
 TypeScript reads as covariant, and a pair as a tuple that TypeScript keeps read-only. The clockwork
 of the fixture, the coalgebra of Mathlib with its category and its functor as parameters, takes its
@@ -95,6 +97,19 @@ attribute [counterpart
   typescript
     r"The value of a structure that the checks write."] corner
 
+/-- The value that the checks write from its equation, as the kernel of Lean never reduces its
+definition. -/
+noncomputable def tenth : Rat :=
+  Classical.choose (⟨1 / 10, rfl⟩ : ∃ value : Rat, value = 1 / 10)
+
+attribute [counterpart
+  typescript
+    r"The value that the checks write from its equation."] tenth
+
+/-- The value that the checks write is a tenth. -/
+theorem tenth_eq : tenth = 1 / 10 :=
+  Classical.choose_spec (⟨1 / 10, rfl⟩ : ∃ value : Rat, value = 1 / 10)
+
 /-- The value that the checks refuse, as an option has no value in TypeScript. -/
 def missingCoordinate : Option Rat :=
   none
@@ -118,6 +133,8 @@ def unmarkedFunction (coordinate : Rat) : Rat :=
   coordinate
 
 end Geometry
+
+translation_value Geometry.tenth Geometry.tenth_eq
 
 /--
 info: /** A schema of the structure that the checks write, which decodes its two coordinates. */
@@ -169,6 +186,14 @@ export const corner: Point = point({ x: Rational.makeUnsafe(1n, 2n), y: Rational
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   IO.print (← Translator.declarationOf `Geometry ``Geometry.corner)
+
+/--
+info: /** The value that the checks write from its equation. */
+export const tenth: Rational.Rational = Rational.makeUnsafe(1n, 10n);
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  IO.print (← Translator.declarationOf `Geometry ``Geometry.tenth)
 
 /-- error: `Geometry.missingCoordinate` has no value in TypeScript, as `Option Rat` has none. -/
 #guard_msgs in

@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public import Falkara.Presentation.Rational
 public import Falkara.Simulation.MonadicResumption
 
 import Falkara.TranslationRule
@@ -51,6 +52,13 @@ the core has no condition, so that the stream gives its first elements and then 
 that its state gives, and a target that runs a step out of order or beyond the elements that a
 prefix takes fails its vector. The default of an option serves these vectors alone, and takes
 vectors of its own.
+
+The checked quotient and the binary map of two options give an option, so their vectors read it by
+its default, as the vectors of the streams in a monad do: a quotient whose sign lies in the divisor
+and whose terms have a common factor, so that a target that divides the wrong way round, leaves the
+sign in the denominator, or does not reduce fails its vector, and the quotient by 0, so that a
+target that gives it a value fails its vector, and the binary map by a function that tells its two
+values apart, with a value in both options and with none in either.
 
 A resumption takes its prefixes of every count of steps up to four, and so does a resumption in the
 model of Effect, whose result is the number of the step that gives it rather than a constant, so
@@ -180,6 +188,24 @@ def optionGetD : Rat := (some (1 : Rat)).getD 2
 
 /-- The default of an option that holds none. -/
 def optionGetDNone : Rat := (none : Option Rat).getD 2
+
+/-- The quotient of two rational numbers, in lowest terms with its sign in the numerator. -/
+def rationalDivide : Rat := (Rat.div? 4 (-6)).getD 7
+
+/-- The default of the quotient by 0, which is none. -/
+def rationalDivideZero : Rat := (Rat.div? 4 0).getD 7
+
+/-- The difference of the values of two options, which tells the first value from the second. -/
+def optionMap₂ : Rat :=
+  (Option.map₂ (fun (first second : Rat) ↦ first - second) (some 5) (some 2)).getD 7
+
+/-- The default of the binary map of two options whose first holds none. -/
+def optionMap₂First : Rat :=
+  (Option.map₂ (fun (first second : Rat) ↦ first - second) none (some 2)).getD 7
+
+/-- The default of the binary map of two options whose second holds none. -/
+def optionMap₂Second : Rat :=
+  (Option.map₂ (fun (first second : Rat) ↦ first - second) (some 5) none).getD 7
 
 /-- The stream of effects of the numbers that the first of two options holds, each step moving the
 second option first, which fails once the first option holds none. -/
@@ -311,3 +337,8 @@ translation_vector resumptionUnfold Falkara.Translation.Vectors.resumptionUnfold
 translation_vector monadicResumptionUnfold Falkara.Translation.Vectors.monadicResumptionUnfold
 translation_vector monadicResumptionUnfold
   Falkara.Translation.Vectors.monadicResumptionUnfoldFails
+translation_vector rationalDivide Falkara.Translation.Vectors.rationalDivide
+translation_vector rationalDivide Falkara.Translation.Vectors.rationalDivideZero
+translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂
+translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂First
+translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂Second

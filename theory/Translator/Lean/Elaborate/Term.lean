@@ -98,8 +98,10 @@ def Core.Term.mentions : Nat → String → Core.Term → Bool
     | .bind bound value body =>
       bound == name || Core.Term.mentions fuel name value || Core.Term.mentions fuel name body
     | .construct _ _ fields => fields.any fun (_, value) ↦ Core.Term.mentions fuel name value
-    | .global _ arguments | .primitive _ arguments =>
+    | .global _ arguments | .check _ arguments | .primitive _ arguments =>
       arguments.any (Core.Term.mentions fuel name)
+    | .call function arguments =>
+      Core.Term.mentions fuel name function || arguments.any (Core.Term.mentions fuel name)
 
 /-- Gives the term of the core that the body of a function in a monad takes at the identity monad,
 the term whose operations of the monad the identity erases: a value that a function of one name
@@ -115,6 +117,7 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
     | .field inner field => return .field (← erase inner) field
     | .pair fields first second => return .pair fields (← erase first) (← erase second)
     | .apply function argument => return .apply (← erase function) (← erase argument)
+    | .call function arguments => return .call (← erase function) (← arguments.mapM erase)
     | .morphism function => return .morphism (← erase function)
     | .functorMap functor morphism => return .functorMap functor (← erase morphism)
     | .applyMorphism morphism argument =>
@@ -125,6 +128,7 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
       return .construct reference carrier (← fields.mapM fun (field, value) ↦ do
         return (field, ← erase value))
     | .global reference arguments => return .global reference (← arguments.mapM erase)
+    | .check reference arguments => return .check reference (← arguments.mapM erase)
     | .primitive .monadPure [value] => erase value
     | .primitive .monadMap [function, value] | .primitive .monadBind [value, function] => do
       let value ← erase value
@@ -284,9 +288,13 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
       | none =>
         match head with
         | .projection field parameters =>
-          match arguments[parameters]? with
-          | some (.mk value _) => return .field (← translate value) field
-          | none => throw (.noTestExpression source)
+          match arguments[parameters]?, arguments.drop (parameters + 1) with
+          | some (.mk value _), [] => return .field (← translate value) field
+          -- A field whose type is a function takes its arguments after the structure.
+          | some (.mk value _), rest =>
+            return .call (.field (← translate value) field)
+              (← rest.mapM fun | .mk argument _ => translate argument)
+          | none, _ => throw (.noTestExpression source)
         | .constructor reference names parameters => do
           let values ← (arguments.drop parameters).mapM fun | .mk value _ => translate value
           return .construct reference none (names.zip values)

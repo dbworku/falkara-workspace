@@ -17,7 +17,9 @@ import Translator.Lean.Reify.Term
 The module defines the reading of a theorem of the theory into its tree: the data that a test draws
 for every variable of the theorem but its type variables and their instances, its hypotheses, the
 leading `have`s of its conclusion, the two sides of its conclusion, an equation, and the way a test
-compares them, under the variables of the theorem.
+compares them, under the variables of the theorem. It defines as well the reading of the laws of the
+class of functors at the instance of a functor into tests of the core: the instance at its type
+arguments, the data of the morphisms of every law, and the data of a value of the functor.
 
 ## Implementation Notes
 
@@ -37,6 +39,13 @@ variables.
 
 A conclusion that equates two streams compares a prefix of each, as long as the one stream that the
 test draws, and a stream of streams has no prefix that a test compares.
+
+A law of the class of functors draws its value as the value that the equation of the instance binds,
+as the equation states the object of the functor in the terms that the rules read, and a functor
+that takes functors, whose equation binds them as variables without data, at its sample. The
+requirements of a computation are the second argument of the declaration that states the monad of
+Effect and the first of the reader that it unfolds to, which both the data of a computation and the
+type arguments of an instance read.
 -/
 
 public section
@@ -44,6 +53,22 @@ public section
 namespace Translator.Lean
 
 open Falkara
+
+/-- Gives the failure, the requirements, and the value of a type of a computation of the monad of
+Effect, as the theory states it, by the declaration that states the monad of Effect, or as it
+unfolds, `ReaderT R (Except E) X`, where the type is one. -/
+def computationOf? (rules : List Translation.Rule) (type : Lean.Expr) :
+    Lean.MetaM (Option (Lean.Expr × Lean.Expr × Lean.Expr)) := do
+  match type with
+  | .app (.app (.app (.const head _) first) second) value =>
+    if (← effectLabelOf? rules) == some head then return some (first, second, value)
+    match second with
+    | .app (.const except _) failure =>
+      return if Translation.formerOf? rules head == some .reader &&
+        Translation.formerOf? rules except == some .except then some (failure, first, value)
+        else none
+    | _ => return none
+  | _ => return none
 
 /-- Gives the data that a test draws for a value of a type, as `normalizedOf` reads the type, or
 refuses with the reason where the type has none or the fuel runs out. -/
@@ -79,17 +104,7 @@ def drawOf (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
         (.forallE name domain (codomain.liftLooseBVars 0 1) .default)
     -- A computation of the monad of Effect, as the theory states it or as it unfolds, takes the
     -- result of the value that it fails with or gives.
-    let computation ← match type with
-      | .app (.app (.app (.const head _) first) second) value =>
-        if (← effectLabelOf? rules) == some head then pure (some (first, value))
-        else match second with
-          | .app (.const except _) failure =>
-            pure (if Translation.formerOf? rules head == some .reader &&
-              Translation.formerOf? rules except == some .except then some (failure, value)
-              else none)
-          | _ => pure none
-      | _ => pure none
-    if let some (failure, value) := computation then
+    if let some (failure, _, value) ← computationOf? rules type then
       return .computation (← dataOf failure) (← drawOf rules packageNamespace fuel value)
     match type with
     | .mdata _ inner => drawOf rules packageNamespace fuel inner
@@ -307,5 +322,104 @@ where
       match computation tree with
       | .ok value => return value
       | .error refusal => Lean.throwError refusal.render
+
+/-- Gives the instance of the class of functors that a test of a law calls for a functor of a
+sample: the instance of a curried functor for its object, at the type arguments of the curried
+functor and at the object, and the instance of a functor for its application to type arguments, at
+every type argument that is no functor and at the instance of every functor among them, every type
+argument at the three values, or refuses with the reason where the functor applies no declaration or
+the fuel runs out. -/
+def lawInstanceOf (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
+    Nat → Lean.Expr → Lean.MetaM Core.LawInstance
+  | 0, functor => Lean.throwError (Refusal.render (.fuel functor))
+  | fuel + 1, functor => do
+    let .const name _ := functor.getAppFn
+      | Lean.throwError (Refusal.render (.noTypeLambda functor))
+    if let #[_, _, _, _, curried, _] := functor.getAppArgs then
+      if Translation.isStructural rules .functorObject name then
+        let .const curriedName _ := curried.getAppFn
+          | Lean.throwError (Refusal.render (.noTypeLambda curried))
+        let arguments ← typeArgumentsOf rules curried.getAppFn curried.getAppArgs.toList
+        return .mk (← declarationReferenceOf packageNamespace curriedName)
+          (List.replicate (arguments.length + 1) .values) []
+    let arguments ← typeArgumentsOf rules functor.getAppFn functor.getAppArgs.toList
+    let functors ← arguments.filterM fun argument ↦
+      return isFunctorType rules (← Lean.Meta.inferType argument)
+    return .mk (← declarationReferenceOf packageNamespace name)
+      ((arguments.filter (!functors.contains ·)).map fun _ ↦ .values)
+      (← functors.mapM (lawInstanceOf rules packageNamespace fuel))
+
+/-- Gives the tests of the laws of the class of functors at the instance of a functor, given the
+type parameters of the instance by their names and their kinds: the instance at every type
+parameter at the three values, but at the requirements of a computation, the type parameter that
+the value of the equation of the instance takes as its requirements, the morphisms of every law as
+the axiom of the class draws them, and a value of the functor as the value of the equation draws
+it, and a functor that takes functors at its sample, a declaration that applies it to functors with
+instances, or refuses with the reason where the theory gives no class of functors, the rules give
+the functor no equation or no sample, or two values of the functor have no comparison. -/
+def instanceLawsOf (packageNamespace functor : Lean.Name)
+    (typeParameters : List (String × Core.ParameterKind)) :
+    Lean.MetaM (List Core.InstanceLaw) := do
+  let rules ← rulesOf
+  let environment ← Lean.getEnv
+  let some functorClass ← functorClassOf
+    | Lean.throwError (Refusal.render (.noInstanceClass functor))
+  let reference ← declarationReferenceOf packageNamespace functor
+  let (lawInstance, value) ← if typeParameters.any (·.2 == .functor) then
+      -- A functor that takes functors takes its instance and its value at its sample, the object
+      -- of the functor that the sample gives at a type parameter.
+      let some sample := Translation.instanceSampleOf? environment functor
+        | Lean.throwError (Refusal.render (.noInstanceSample functor))
+      let information ← Lean.getConstInfo sample
+      let some sampleValue := information.value?
+        | Lean.throwError (Refusal.render (.noInstanceSample functor))
+      Lean.Meta.forallTelescope information.type fun parameters functorType ↦ do
+        let lawInstance ← lawInstanceOf rules packageNamespace unfoldingDepth
+          (sampleValue.beta parameters)
+        let (.const _ levels, some source) := (functorType.getAppFn, functorType.getAppArgs[0]?)
+          | Lean.throwError (Refusal.render (.noFunctorType functorType))
+        let objectConstant ← structuralConstantOf rules .functorObject
+        Lean.Meta.withLocalDeclD `X source fun object ↦ do
+          let type ← normalizedOf rules (Lean.mkAppN (.const objectConstant levels)
+            (functorType.getAppArgs ++ #[Lean.mkAppN
+              (.const sample (information.levelParams.map .param)) parameters, object]))
+          let draw ← drawOf rules packageNamespace (fuelOf type) type
+          unless draw.compares do Lean.throwError (Refusal.render (.noEquivalence type))
+          return (lawInstance, draw)
+    else
+      let some equation := Translation.instanceEquationOf? environment functor
+        | Lean.throwError (Refusal.render (.noInstanceEquation functor))
+      Lean.Meta.forallTelescope (← Lean.getConstInfo equation).type fun binders _ ↦ do
+        let some binder := binders.back?
+          | Lean.throwError (Refusal.render (.noInstanceEquality equation))
+        let type ← normalizedOf rules (← Lean.Meta.inferType binder)
+        -- The requirements of a computation are the type parameter of their name, as the equation
+        -- binds every type parameter of the instance by its name in a target.
+        let requirements ← match ← computationOf? rules type with
+          | some (_, .fvar requirements, _) => pure (some (← requirements.getUserName).toString)
+          | _ => pure none
+        let draw ← drawOf rules packageNamespace (fuelOf type) type
+        unless draw.compares do Lean.throwError (Refusal.render (.noEquivalence type))
+        return (.mk reference (typeParameters.map fun (name, _) ↦
+            if some name == requirements then .requirements else .values) [],
+          draw)
+  parametersOf rules (← Lean.getConstInfo functorClass) fun _ _ classValue? ↦ do
+    let some classValue := classValue?
+      | Lean.throwError (Refusal.render (.valuelessType functorClass))
+    let .const structureName _ := classValue.getAppFn
+      | Lean.throwError (Refusal.render (.appliesNoStructure functorClass))
+    functorFieldsOf rules classValue fun _ _ axioms ↦ axioms.mapM fun (field, statement) ↦
+      -- Every morphism of a law is drawn as a test draws a morphism of a theorem.
+      Lean.Meta.forallTelescope statement fun binders _ ↦ do
+        let morphisms ← binders.toList.filterMapM fun binder ↦ do
+          let type ← Lean.Meta.inferType binder
+          if (← Lean.Meta.whnfR type).isSort then return none
+          return some (← binderNameOf binder, ← drawOf rules packageNamespace (fuelOf type) type)
+        return {
+          documentation := ← documentationOf (Source.fieldCommentOf environment structureName field)
+          «instance» := lawInstance
+          law := ← fieldNameOf structureName field
+          morphisms
+          value }
 
 end Translator.Lean

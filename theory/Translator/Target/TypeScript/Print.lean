@@ -34,14 +34,13 @@ def Documentation.print (documentation : Documentation) : String :=
   else s!"/**\n * {documentation.text}\n *\n\
     {String.join (documentation.addresses.map (s!" * @see {·}\n"))} */\n"
 
-/-- Gives the text of a symbol: the name of its member after the namespace of its module, the name
-of a condition and of a declaration of the file alone, and the namespace `Module` of the module of a
-package. -/
+/-- Gives the text of a symbol: the name of its member after the namespace of its module, a check
+after the namespace `Check` of the module of checks, and the name of a declaration of the file
+alone. -/
 def Symbol.print : Symbol → String
   | .effect qualifier member => s!"{qualifier}.{member}"
   | .theory qualifier _ member => s!"{qualifier}.{member}"
-  | .check _ member => member
-  | .module _ => "Module"
+  | .check _ member => s!"Check.{member}"
   | .package qualifier _ member => s!"{qualifier}.{member}"
   | .declared member => member
 

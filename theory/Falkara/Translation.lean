@@ -19,11 +19,16 @@ names, such as the sum of rational numbers, or at a type constructor that is a p
 the map of a monad that a function takes, and its action: a former of a type of the core, such as
 the rational numbers or the options, a structural part of a term or a type, such as a pair or the
 object of a functor, a primitive of a target, an operation of a library that a target implements by
-a rule of its own, such as the sum of two rational numbers, or the erasure of the application to one
-of its arguments. A vector gives a primitive a closed declaration of the theory whose value the
+a rule of its own, such as the sum of two rational numbers, the erasure of the application to one
+of its arguments, or a check, the function of the same name that a package implements in its module
+of checks, such as a condition on a string, whose definition no rule reads yet. A vector gives a primitive a closed declaration of the theory whose value the
 kernel of Lean computes, against which a target checks the rule that implements the primitive. The
 equation of an instance gives a functor that the theory gives an instance the theorem that states
-its action on a morphism at a value, which a translator reads as the body of the instance.
+its action on a morphism at a value, which a translator reads as the body of the instance, and the
+sample of a functor that takes functors gives it a declaration that applies it to functors with
+instances, at which a translator tests the laws of its instance. The equation of a value gives a closed declaration the theorem that states its value as a closed term,
+which the kernel of Lean checks once, as the theory builds, and a translator reads in place of the
+reduction of the declaration.
 
 ## Implementation Notes
 
@@ -285,6 +290,11 @@ inductive Primitive where
   /-- The resumption in a monad of the outputs that a step in the monad gives from a seed on, each
   from the state that the step before gives, which ends with the result that a step gives. -/
   | monadicResumptionUnfold
+  /-- The quotient of two rational numbers, and none where the divisor is 0. -/
+  | rationalDivide
+  /-- The option of the value that a function gives at the values of two options, and none where
+  either holds none. -/
+  | optionMap₂
   deriving Repr, DecidableEq
 
 /-- Every primitive, in the order of its declaration. -/
@@ -295,7 +305,7 @@ def Primitive.all : List Primitive :=
     .sequenceUnfold, .sumGetRight, .sumRight, .streamMapAccum, .streamScan, .monadPure, .monadMap,
     .monadBind, .computationFail, .monadicStreamUnfold, .monadicStreamUnfoldOption,
     .monadicStreamMapAccum, .monadicStreamScan, .monadicStreamMap, .optionGetD, .sumMap, .sumLeft,
-    .resumptionUnfold, .monadicResumptionUnfold]
+    .resumptionUnfold, .monadicResumptionUnfold, .rationalDivide, .optionMap₂]
 
 /-- Gives the word that names a primitive in the command `translation_rule`. -/
 def Primitive.word : Primitive → String
@@ -336,6 +346,8 @@ def Primitive.word : Primitive → String
   | .sumLeft => "sumLeft"
   | .resumptionUnfold => "resumptionUnfold"
   | .monadicResumptionUnfold => "monadicResumptionUnfold"
+  | .rationalDivide => "rationalDivide"
+  | .optionMap₂ => "optionMap₂"
 
 /-- The action of a rule: what a translator reads an application of its constant as. -/
 inductive Action where
@@ -347,6 +359,9 @@ inductive Action where
   | primitive (primitive : Primitive)
   /-- The argument of the application at an index, which the application stands for. -/
   | erase (kept : Nat)
+  /-- The function of the same name in the module of checks that a package keeps beside the module
+  of the declaration. -/
+  | check
   deriving Repr, DecidableEq
 
 /-- Where a rule holds, by the first argument of an application of its constant. -/
@@ -391,7 +406,27 @@ structure InstanceEquation where
   equation : Lean.Name
   deriving Repr, DecidableEq
 
-/-- An entry of the record: a rule, a vector, or the equation of an instance. -/
+/-- A functor that the theory gives an instance and that takes functors, at which a test checks the
+laws of the instance: the functor and a declaration of the theory that applies it to functors with
+instances, at type parameters of the declaration. -/
+structure InstanceSample where
+  /-- The declaration of the functor. -/
+  functor : Lean.Name
+  /-- The declaration that applies the functor to functors with instances. -/
+  sample : Lean.Name
+  deriving Repr, DecidableEq
+
+/-- The value of a closed declaration of the theory as a theorem that states it, an equation of the
+declaration and a closed term, which the kernel of Lean checks once: the value and the theorem. -/
+structure ValueEquation where
+  /-- The declaration of the value. -/
+  value : Lean.Name
+  /-- The theorem that states the value. -/
+  equation : Lean.Name
+  deriving Repr, DecidableEq
+
+/-- An entry of the record: a rule, a vector, the equation of an instance, the sample of a functor
+that takes functors, or the equation of a value. -/
 inductive Entry where
   /-- A rule of a translator. -/
   | rule (rule : Rule)
@@ -399,6 +434,10 @@ inductive Entry where
   | vector (vector : Vector)
   /-- The equation of the instance of a functor. -/
   | instanceEquation (equation : InstanceEquation)
+  /-- The sample of a functor that takes functors. -/
+  | instanceSample (sample : InstanceSample)
+  /-- The equation of a value. -/
+  | valueEquation (equation : ValueEquation)
   deriving Repr, DecidableEq
 
 /-- The record of the rules and the vectors of a translator. -/
@@ -435,6 +474,20 @@ def instanceEquationOf? (environment : Lean.Environment) (functor : Lean.Name) :
   (entriesOf environment).findSome? fun
     | .instanceEquation equation =>
       if equation.functor == functor then some equation.equation else none
+    | _ => none
+
+/-- Gives the declaration that applies a functor that takes functors to functors with instances,
+where the record holds one. -/
+def instanceSampleOf? (environment : Lean.Environment) (functor : Lean.Name) :
+    Option Lean.Name :=
+  (entriesOf environment).findSome? fun
+    | .instanceSample sample => if sample.functor == functor then some sample.sample else none
+    | _ => none
+
+/-- Gives the theorem that states the value of a closed declaration, where the record holds one. -/
+def valueEquationOf? (environment : Lean.Environment) (value : Lean.Name) : Option Lean.Name :=
+  (entriesOf environment).findSome? fun
+    | .valueEquation equation => if equation.value == value then some equation.equation else none
     | _ => none
 
 /-- Gives the rule of an application of a constant to a number of arguments, at the domain of its

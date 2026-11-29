@@ -34,8 +34,8 @@ declaration names the fields is the pair that the functor gives, which the check
 A term names its fields by the names that a target gives them, so the printing takes the projection
 of Lean of every field from its context. A morphism that a function gives takes the constant of its
 rule, `TypeCat.ofHom`, wherever the theory makes one, as the core keeps it apart from the function.
-A structure takes its carrier where the core gives it, as a product of carriers, which Lean infers
-from no pattern, and `_` otherwise.
+A bundled structure takes its carrier where the core gives it, as a product of carriers, which Lean
+infers from no pattern, and `_` otherwise, and a structure of data takes its fields alone.
 
 A morphism applies by `ConcreteCategory.hom`, whose argument Lean unifies with a morphism by
 unfolding its type, so a morphism that a `let` binds applies, whose type Lean reads as the object of
@@ -148,6 +148,8 @@ structure TermContext extends Context where
   /-- The name of the monad that the body of a function takes as a type parameter, where it takes
   one. -/
   monad : Option String := none
+  /-- The bundled structures of the theory, whose construction takes a carrier. -/
+  bundles : List Core.Reference := []
 
 /-- Gives the text of Lean that a pattern of the core takes. -/
 def Pattern.toLean : Core.Pattern → String
@@ -167,8 +169,8 @@ variable by its name, a natural number as a literal, an element of a pair and a 
 projections, a pair, an application, the application of a morphism by the function of the morphism
 and the morphism of a function by its constructor, each as the rules give them, a function by its
 binder, a binding as a `let`, a structure by its anonymous constructor with its carrier, `_` where
-the core leaves it to a target, a function of the theory by its declaration, and a primitive by the
-constant that the rules give it, each on its explicit arguments. -/
+the core leaves it to a target, a function of the theory and its check by its declaration, and a
+primitive by the constant that the rules give it, each on its explicit arguments. -/
 def Term.toLean (context : TermContext) : Nat → Core.Term → Except String String
   | 0, _ => throw "printing the term takes more steps than its depth"
   | fuel + 1, term =>
@@ -184,6 +186,9 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
       return s!"({← print value}).{projection}"
     | .pair _ first second => return s!"({← print first}, {← print second})"
     | .apply function argument => return s!"({← print function} {← print argument})"
+    | .call function arguments => do
+      return s!"({← print function}{String.join (← arguments.mapM fun argument ↦ do
+        return s!" {← print argument}")})"
     | .applyMorphism morphism argument => do
       return s!"({← constantOf context.toContext (.erase 8)} {← print morphism} \
         {← print argument})"
@@ -195,13 +200,16 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
     | .lambda binder body => do
       return s!"(fun {← Binder.toLean context.toContext binder} ↦ {← print body})"
     | .bind name value body => return s!"(let {name} := {← print value}; {← print body})"
-    | .construct _ carrier fields => do
+    | .construct reference carrier fields => do
       let carrier ← match carrier with
         | some type => TypeTerm.toLean context.toContext type
         | none => pure "_"
       let values ← fields.mapM fun (_, value) ↦ print value
-      return s!"⟨{", ".intercalate (carrier :: values)}⟩"
-    | .global reference arguments => do
+      -- A structure of data has no carrier.
+      return s!"⟨{", ".intercalate
+        (if context.bundles.contains reference then carrier :: values else values)}⟩"
+    -- A check is the function of the theory of the same name, which the package implements.
+    | .global reference arguments | .check reference arguments => do
       return s!"({reference.declaration}{String.join (← arguments.mapM fun argument ↦ do
         return s!" {← print argument}")})"
     | .primitive primitive arguments => do

@@ -12,12 +12,10 @@ the result of an expression as a type alone, every symbol of an interface names 
 type alone, a module names its symbols in the order of its statements, a file imports every module
 once, sorted by name, as a value where one symbol names it as a value, and a syntax without symbols
 imports nothing. The checks compare as well the imports of a file: the modules of Effect by name,
-and the modules of the package sorted by their paths, a module of the theory as a namespace, as a
-value where one symbol names it as a value, by its path where the package keeps it whole and by its
-path with the suffix `.theory` otherwise, a module of checks by the names of its conditions, each
-once, the module of the package as the namespace `Module`, as a type alone, and every other module
-of the package whose member a symbol names as the namespace of the symbol, as a type alone where
-every symbol of it stands in a type.
+and the modules of the package sorted by their paths, a module of the theory by its path as a
+namespace, as a value where one symbol names it as a value, a module of checks as the namespace
+`Check`, once, and every other module of the package whose member a symbol names as the namespace
+of the symbol, as a type alone where every symbol of it stands in a type.
 
 ## Implementation Notes
 
@@ -95,16 +93,14 @@ info: [("Brand", Translator.TypeScript.Usage.value),
 /--
 info: import { Brand, type Option } from 'effect';
 
-import * as Coordinate from '#src/Fixture/Coordinate.theory';
-import { isFilename, isPath } from '#src/Fixture/Filename.check';
-import type * as Module from '#src/Fixture/Point';
-import type * as Walker from '#src/Fixture/Walker.theory';
+import * as Coordinate from '#src/Fixture/Coordinate';
+import * as Check from '#src/Fixture/Filename.check';
+import type * as Walker from '#src/Fixture/Walker';
 -/
 #guard_msgs in
 #eval IO.print ("\n".intercalate ((importsOf
   [(.effect "Option" "Option", .type), (.theory "Walker" "Fixture/Walker" "Walker", .type),
-    (.module "Fixture/Point", .type), (.effect "Brand" "nominal", .value),
-    (.check "Fixture/Filename" "isFilename", .value),
+    (.effect "Brand" "nominal", .value), (.check "Fixture/Filename" "isFilename", .value),
     (.theory "Coordinate" "Fixture/Coordinate" "Coordinate", .type),
     (.check "Fixture/Filename" "isPath", .value),
     (.theory "Coordinate" "Fixture/Coordinate" "Coordinate", .value),
@@ -122,13 +118,14 @@ import * as Point from '#src/Point';
   fun group ↦ group.map Import.print))
 
 /--
-info: import * as Walker from '#src/Fixture/Walker.theory';
+info: import * as Walker from '#src/Fixture/Walker';
 import type * as Functor from '#src/Functor';
 -/
 #guard_msgs in
 #eval IO.print (String.join ((importsOf
-  [(.theory "Functor" "Functor" "Id", .type), (.theory "Walker" "Fixture/Walker" "make", .value)]
-  ["Functor"]).flatMap fun group ↦ group.map Import.print))
+  [(.theory "Functor" "Functor" "Id", .type),
+    (.theory "Walker" "Fixture/Walker" "make", .value)]).flatMap fun group ↦
+  group.map Import.print))
 
 /-- info: [[], []] -/
 #guard_msgs in
