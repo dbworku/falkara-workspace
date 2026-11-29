@@ -22,6 +22,7 @@
     "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@e0b7cec",
     "@effect/vitest": "4.1.6",
     "@stylexjs/unplugin": "0.19.2",
-    "happy-dom": "21.0.4"
+    "happy-dom": "21.0.4",
+    "vitest": "5.1.1"
   }
 }
