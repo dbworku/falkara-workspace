@@ -51,6 +51,12 @@ within the map of the option for a sequence, under names that the step leaves fr
 A primitive that the target does not implement refuses with the reason of the target, which the
 translation takes as an argument, so it names no target.
 
+The body of a function in a monad translates once, at the monad that the function takes as a
+parameter, and takes the identity monad by a pass of its own, which erases the operations of the
+monad, as `pure`, `<$>`, and `>>=` of the identity monad are the value, the application, and the
+binding, which the round trip of the translator checks against the definition at the identity
+monad, so the erasure adds no trust.
+
 Every translation takes fuel, a step for every node, and refuses where it runs out, so it ends on
 every tree.
 -/
@@ -84,7 +90,8 @@ def Core.Term.mentions : Nat → String → Core.Term → Bool
     match term with
     | .bound bound | .sample bound => bound == name
     | .natural _ => false
-    | .element inner _ | .field inner _ | .morphism inner => Core.Term.mentions fuel name inner
+    | .element inner _ | .field inner _ | .morphism inner | .functorMap _ inner =>
+      Core.Term.mentions fuel name inner
     | .pair _ first second | .apply first second | .applyMorphism first second =>
       Core.Term.mentions fuel name first || Core.Term.mentions fuel name second
     | .lambda _ body => Core.Term.mentions fuel name body
@@ -94,10 +101,44 @@ def Core.Term.mentions : Nat → String → Core.Term → Bool
     | .global _ arguments | .primitive _ arguments =>
       arguments.any (Core.Term.mentions fuel name)
 
-/-- Gives the type that the first argument of an application names, where it names one. -/
-def TermTree.domainOf : List TermArgument → Option Lean.Name
-  | .mk (.apply domain _ [] _ _) _ :: _ => some domain
-  | _ => none
+/-- Gives the term of the core that the body of a function in a monad takes at the identity monad,
+the term whose operations of the monad the identity erases: a value that a function of one name
+maps or binds as the binding of the name to the value, any other map or bind as the application of
+the function to the value, and a pure value as the value, or refuses where the fuel runs out. -/
+def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refusal Core.Term
+  | 0, _ => throw (.identityFuel name)
+  | fuel + 1, term =>
+    let erase := Core.Term.atIdentity name fuel
+    match term with
+    | .bound _ | .sample _ | .natural _ => pure term
+    | .element inner index => return .element (← erase inner) index
+    | .field inner field => return .field (← erase inner) field
+    | .pair fields first second => return .pair fields (← erase first) (← erase second)
+    | .apply function argument => return .apply (← erase function) (← erase argument)
+    | .morphism function => return .morphism (← erase function)
+    | .functorMap functor morphism => return .functorMap functor (← erase morphism)
+    | .applyMorphism morphism argument =>
+      return .applyMorphism (← erase morphism) (← erase argument)
+    | .lambda binder body => return .lambda binder (← erase body)
+    | .bind bound value body => return .bind bound (← erase value) (← erase body)
+    | .construct reference carrier fields =>
+      return .construct reference carrier (← fields.mapM fun (field, value) ↦ do
+        return (field, ← erase value))
+    | .global reference arguments => return .global reference (← arguments.mapM erase)
+    | .primitive .monadPure [value] => erase value
+    | .primitive .monadMap [function, value] | .primitive .monadBind [value, function] => do
+      let value ← erase value
+      match ← erase function with
+      | .lambda { pattern := .name bound, .. } body => return .bind bound value body
+      | function => return .apply function value
+    | .primitive primitive arguments => return .primitive primitive (← arguments.mapM erase)
+
+/-- Gives the domain of the first argument of an application: the constant that it applies, a
+parameter, or none of both. -/
+def TermTree.domainOf : List TermArgument → Translation.Domain
+  | .mk (.apply domain _ _ _ _) _ :: _ => .constant domain
+  | .mk (.bound _ _) _ :: _ => .parameter
+  | _ => .every
 
 /-- Gives the trees of the explicit arguments of an application. -/
 def TermTree.explicitOf (arguments : List TermArgument) : List TermTree :=
@@ -181,6 +222,10 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
           | some (.mk kept _) => translate kept
           | none => throw (.noTestExpression source)
         | .structural .morphism, [function] => return .morphism (← translate function)
+        -- The action of a functor that is a type parameter on a morphism is the action of the
+        -- instance that a target takes of the functor.
+        | .structural .functorMap, [.bound functor _, morphism] =>
+          return .functorMap functor (← translate morphism)
         | .primitive primitive, explicit => do
           if let some reason := context.unavailable primitive then
             throw (.unavailablePrimitive source reason)

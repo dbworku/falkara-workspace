@@ -36,7 +36,8 @@ meta def theoremOf (documentation : Except Refusal Core.Documentation) (right : 
 
 /-- The context that the checks translate in. -/
 meta def theoremContext : Elaborate.TermContext := {
-  rules := [{ constant := `Stream'.head, arity := 2, domain := none, action := .structural .head }]
+  rules :=
+    [{ constant := `Stream'.head, arity := 2, domain := .every, action := .structural .head }]
   streams := []
   unavailable := fun _ ↦ none }
 

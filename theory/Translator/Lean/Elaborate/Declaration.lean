@@ -102,13 +102,17 @@ def Declaration.toCore (context : Elaborate.Context) :
   | .alias reference documentation typeParameters type => do
     return .alias reference documentation (← typeParameters.mapM (TypeParameter.toCore context))
       (← type.toType context)
-  | .function reference documentation typeParameters bundledParameters signature body => do
-    return .function reference documentation typeParameters bundledParameters
+  | .function reference documentation typeParameters bundledParameters monad signature body => do
+    return .function reference documentation typeParameters bundledParameters monad
       (← signature.toType context) body
   | .value reference documentation type value => do
     return .value reference documentation (← type.toType context) value
-  | .instance reference documentation typeParameters => do
+  | .instance reference documentation typeParameters body => do
     return .instance reference documentation (← typeParameters.mapM (TypeParameter.toCore context))
+      body
+  | .effectConstructor reference documentation typeParameters effect => do
+    return .effectConstructor reference documentation
+      (← typeParameters.mapM (TypeParameter.toCore context)) effect
 
 /-- Gives the module of the core that the trees of a module take, or refuses with the reason of the
 first declaration without a translation. -/

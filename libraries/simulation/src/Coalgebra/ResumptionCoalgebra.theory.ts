@@ -1,11 +1,12 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.ResumptionCoalgebra`, so every change by hand is lost when the translator runs.
-import { type HKT, Result, type Stream } from 'effect';
+import { Effect, type HKT, Result, type Stream } from 'effect';
 
 import type * as Coalgebra from '#src/Coalgebra.theory';
 import * as SequenceCoalgebra from '#src/Coalgebra/SequenceCoalgebra.theory';
 import type * as Functor from '#src/Functor.theory';
 import type * as BinaryCoproductFunctor from '#src/Functor/BinaryCoproductFunctor.theory';
 import type * as BinaryProductFunctor from '#src/Functor/BinaryProductFunctor.theory';
+import type * as EffectFunctor from '#src/Functor/EffectFunctor.theory';
 
 /**
  * A resumption coalgebra, which gives from every state either a result or an output and the next state in a monad.
@@ -47,6 +48,15 @@ export interface ResumptionCoalgebra<
 export const make = <Output, Done, State>(fields: ResumptionCoalgebra<Output, Done, State>) =>
   fields;
 
+/**
+ * Creates a resumption coalgebra whose every step is an effect from the function that gives from every state the effect of either a result or an output and the next state, taking its types from the annotations of the parameters of the function and from the effects it gives.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Section 2.2.1
+ */
+export const makeEffect = <Output, Done, State, E, R>(
+  fields: ResumptionCoalgebra<Output, Done, State, EffectFunctor.EffectFunctor<E, R>>,
+) => fields;
+
 /** The sequence coalgebra that a resumption coalgebra runs as without its result, which gives nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra. */
 export type ToSequenceCoalgebra = <Output, Done, State>(
   coalgebra: ResumptionCoalgebra<Output, Done, State>,
@@ -55,10 +65,25 @@ export type ToSequenceCoalgebra = <Output, Done, State>(
 /** The sequence coalgebra that a resumption coalgebra runs as without its result, which gives nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra. */
 export const toSequenceCoalgebra: ToSequenceCoalgebra = <Output, Done, State>(
   coalgebra: ResumptionCoalgebra<Output, Done, State>,
-): SequenceCoalgebra.SequenceCoalgebra<Output, State> =>
-  SequenceCoalgebra.make({
-    structure: (state: State) => Result.getSuccess(coalgebra.structure(state)),
-  });
+): SequenceCoalgebra.SequenceCoalgebra<Output, State> => ({
+  structure: (state: State) => {
+    const step = coalgebra.structure(state);
+    return Result.getSuccess(step);
+  },
+});
+
+/** The sequence coalgebra that a resumption coalgebra whose every step is an effect runs as without its result, which gives nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra. */
+export type ToSequenceCoalgebraEffect = <Output, Done, State, E, R>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State, EffectFunctor.EffectFunctor<E, R>>,
+) => SequenceCoalgebra.SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>;
+
+/** The sequence coalgebra that a resumption coalgebra whose every step is an effect runs as without its result, which gives nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra. */
+export const toSequenceCoalgebraEffect: ToSequenceCoalgebraEffect = <Output, Done, State, E, R>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State, EffectFunctor.EffectFunctor<E, R>>,
+): SequenceCoalgebra.SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>> => ({
+  structure: (state: State) =>
+    Effect.map(coalgebra.structure(state), (step) => Result.getSuccess(step)),
+});
 
 /**
  * The behavior of a resumption coalgebra, which gives from every state the sequence of the outputs that the coalgebra gives from the state on until it gives a result.
@@ -100,3 +125,45 @@ export const steps: Steps = <Output, Done, State>(
   state: State,
 ): Stream.Stream<{ readonly output: Output; readonly next: State }> =>
   SequenceCoalgebra.steps(toSequenceCoalgebra(coalgebra), state);
+
+/**
+ * The behavior of a resumption coalgebra whose every step is an effect, which gives from every state the sequence of the outputs that the coalgebra gives from the state on until it gives a result, and fails where a step fails.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export type BehaviorEffect = <Output, Done, State, E, R>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State, EffectFunctor.EffectFunctor<E, R>>,
+  state: State,
+) => Stream.Stream<Output, E, R>;
+
+/**
+ * The behavior of a resumption coalgebra whose every step is an effect, which gives from every state the sequence of the outputs that the coalgebra gives from the state on until it gives a result, and fails where a step fails.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export const behaviorEffect: BehaviorEffect = <Output, Done, State, E, R>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State, EffectFunctor.EffectFunctor<E, R>>,
+  state: State,
+): Stream.Stream<Output, E, R> =>
+  SequenceCoalgebra.behaviorEffect(toSequenceCoalgebraEffect(coalgebra), state);
+
+/**
+ * The steps of a resumption coalgebra whose every step is an effect, which gives from every state the sequence of the steps that the coalgebra takes from the state on until it gives a result, each an output with the next state, and fails where a step fails.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export type StepsEffect = <Output, Done, State, E, R>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State, EffectFunctor.EffectFunctor<E, R>>,
+  state: State,
+) => Stream.Stream<{ readonly output: Output; readonly next: State }, E, R>;
+
+/**
+ * The steps of a resumption coalgebra whose every step is an effect, which gives from every state the sequence of the steps that the coalgebra takes from the state on until it gives a result, each an output with the next state, and fails where a step fails.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export const stepsEffect: StepsEffect = <Output, Done, State, E, R>(
+  coalgebra: ResumptionCoalgebra<Output, Done, State, EffectFunctor.EffectFunctor<E, R>>,
+  state: State,
+): Stream.Stream<{ readonly output: Output; readonly next: State }, E, R> =>
+  SequenceCoalgebra.stepsEffect(toSequenceCoalgebraEffect(coalgebra), state);

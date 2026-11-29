@@ -162,7 +162,10 @@ def primitivesOf (theory packageNamespace : Lean.Name) (definitions : List (Lean
             ((Effect.lowerDeclaration context module.functorClass declaration).filter fun
               | .constant _ _ constant .. => constant == Effect.constructorNameOf reference
               | _ => false) } }
-    | .function reference documentation typeParameters bundledParameters signature _ => do
+    -- A function at the monad of Effect takes no box, as a design builds its systems in the
+    -- identity monad.
+    | .function _ _ _ _ (some (.effect ..)) _ _ => pure none
+    | .function reference documentation typeParameters bundledParameters _ signature _ => do
       let name := reference.declaration
       let (explicit, result) := match signature with
         | .function [] parameters result => (parameters, result)

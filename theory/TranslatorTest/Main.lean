@@ -326,6 +326,9 @@ readonly str: (v: V) => HKT.Kind<m, never, never, never, readonly [B, V]>;
 /** Creates a carillon that rings at once from the function that gives its chime and its next state. */
 export const make = <B, V>(fields: Carillon<B, V>) => fields;
 
+/** Creates a carillon that rings in a peal from the function that gives the peal of its chime and its next state. */
+export const makeEffect = <B, V, E, R>(fields: Carillon<B, V, Belfry<E, R>>) => fields;
+
 /** The rounds of a carillon, every chime that it rings with the next state. */
 export type Rounds = <B, V>(carillon: Carillon<B, V>, state: V) => Stream.Stream<readonly [B, V]>;
 

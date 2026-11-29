@@ -14,13 +14,16 @@ The module defines the rules by which a translator reads the constants of Lean t
 builds on, such as `Rat`, `Prod.mk`, or `CategoryTheory.Functor.obj`, and the record of every
 rule, which the command `translation_rule` of `Falkara.TranslationRule` fills while a module
 compiles and a translator reads when it runs. A rule names a constant, the number of arguments that
-an application of it takes, the type that its first argument names where the rule holds at one type
-alone, such as the sum of rational numbers, and its action: a former of a type of the core, such as
+an application of it takes, where it holds: at every type, at the type that its first argument
+names, such as the sum of rational numbers, or at a type constructor that is a parameter, such as
+the map of a monad that a function takes, and its action: a former of a type of the core, such as
 the rational numbers or the options, a structural part of a term or a type, such as a pair or the
 object of a functor, a primitive of a target, an operation of a library that a target implements by
 a rule of its own, such as the sum of two rational numbers, or the erasure of the application to one
 of its arguments. A vector gives a primitive a closed declaration of the theory whose value the
-kernel of Lean computes, against which a target checks the rule that implements the primitive.
+kernel of Lean computes, against which a target checks the rule that implements the primitive. The
+equation of an instance gives a functor that the theory gives an instance the theorem that states
+its action on a morphism at a value, which a translator reads as the body of the instance.
 
 ## Implementation Notes
 
@@ -38,6 +41,10 @@ extensions, as `Falkara.ExportTypeScript` looks an export up.
 A former, a structural part, and a primitive are kinds of their own, as a translator reads a former
 into a type of the core, takes a structural part apart by its own reading, and passes a primitive
 to the rule of its target alone.
+
+A rule at a type constructor that is a parameter holds where the monad of a function is its type
+parameter, and a constant without a rule at every type has no rule at any other type, so the map of
+a monad that a function takes is never read as the map of the options.
 -/
 
 public section
@@ -72,12 +79,14 @@ inductive Former where
   | except
   /-- The identity monad. -/
   | identity
+  /-- The streams in a monad of a type, whose elements come one computation after another. -/
+  | monadicStream
   deriving Repr, DecidableEq
 
 /-- Every former, in the order of its declaration. -/
 def Former.all : List Former :=
   [.rational, .string, .boolean, .unit, .option, .array, .stream, .sequence, .product, .sum,
-    .reader, .except, .identity]
+    .reader, .except, .identity, .monadicStream]
 
 /-- Gives the word that names a former in the command `translation_rule`. -/
 def Former.word : Former → String
@@ -94,6 +103,7 @@ def Former.word : Former → String
   | .reader => "reader"
   | .except => "except"
   | .identity => "identity"
+  | .monadicStream => "monadicStream"
 
 /-- A structural part of a type or a term that a translator takes apart by a reading of its own. -/
 inductive Structural where
@@ -226,6 +236,37 @@ inductive Primitive where
   /-- The stream of a state and of every state that a step gives upon the elements of a stream one
   after another. -/
   | streamScan
+  /-- The computation of a monad that gives a value. -/
+  | monadPure
+  /-- The computation of a monad that gives the value that a function gives at the value of a
+  computation. -/
+  | monadMap
+  /-- The computation of a monad that runs a computation and then the computation that a function
+  gives at its value. -/
+  | monadBind
+  /-- The computation that fails with a value. -/
+  | computationFail
+  /-- The stream in a monad of the first components of the pairs that a step in the monad gives
+  from a seed on, each from the second component of the pair before. -/
+  | monadicStreamUnfold
+  /-- The stream in a monad of the first components of the pairs that a step in the monad gives
+  from a seed on, each from the second component of the pair before, until the step gives none. -/
+  | monadicStreamUnfoldOption
+  /-- The stream in a monad of the outputs that a step in the monad gives from a state upon the
+  elements of a stream one after another, each from the state that the step before gives. -/
+  | monadicStreamMapAccum
+  /-- The stream in a monad of a state and of every state that a step in the monad gives upon the
+  elements of a stream one after another. -/
+  | monadicStreamScan
+  /-- The stream in a monad of the values that a function gives at the elements of a stream in
+  the monad. -/
+  | monadicStreamMap
+  /-- The value that an option holds, and a default where it holds none. -/
+  | optionGetD
+  /-- The sum whose right summand a function maps, and whose left summand stays as it is. -/
+  | sumMap
+  /-- The sum that is its left summand. -/
+  | sumLeft
   deriving Repr, DecidableEq
 
 /-- Every primitive, in the order of its declaration. -/
@@ -233,7 +274,9 @@ def Primitive.all : List Primitive :=
   [.rationalLiteral, .rationalNegate, .rationalAdd, .rationalSubtract, .rationalMultiply,
     .optionSome, .optionNone, .streamMap, .sequenceMap, .streamZip, .streamCons, .streamTail,
     .sequenceDestruct, .streamConst, .sequenceNil, .sequenceCons, .optionMap, .streamUnfold,
-    .sequenceUnfold, .sumGetRight, .sumRight, .streamMapAccum, .streamScan]
+    .sequenceUnfold, .sumGetRight, .sumRight, .streamMapAccum, .streamScan, .monadPure, .monadMap,
+    .monadBind, .computationFail, .monadicStreamUnfold, .monadicStreamUnfoldOption,
+    .monadicStreamMapAccum, .monadicStreamScan, .monadicStreamMap, .optionGetD, .sumMap, .sumLeft]
 
 /-- Gives the word that names a primitive in the command `translation_rule`. -/
 def Primitive.word : Primitive → String
@@ -260,6 +303,18 @@ def Primitive.word : Primitive → String
   | .sumRight => "sumRight"
   | .streamMapAccum => "streamMapAccum"
   | .streamScan => "streamScan"
+  | .monadPure => "monadPure"
+  | .monadMap => "monadMap"
+  | .monadBind => "monadBind"
+  | .computationFail => "computationFail"
+  | .monadicStreamUnfold => "monadicStreamUnfold"
+  | .monadicStreamUnfoldOption => "monadicStreamUnfoldOption"
+  | .monadicStreamMapAccum => "monadicStreamMapAccum"
+  | .monadicStreamScan => "monadicStreamScan"
+  | .monadicStreamMap => "monadicStreamMap"
+  | .optionGetD => "optionGetD"
+  | .sumMap => "sumMap"
+  | .sumLeft => "sumLeft"
 
 /-- The action of a rule: what a translator reads an application of its constant as. -/
 inductive Action where
@@ -273,16 +328,25 @@ inductive Action where
   | erase (kept : Nat)
   deriving Repr, DecidableEq
 
+/-- Where a rule holds, by the first argument of an application of its constant. -/
+inductive Domain where
+  /-- At every first argument. -/
+  | every
+  /-- At a first argument that a constant names, applied or not. -/
+  | constant (name : Lean.Name)
+  /-- At a first argument that is a parameter, such as the monad of a function. -/
+  | parameter
+  deriving Repr, DecidableEq
+
 /-- A rule of a translator: a constant of Lean, the number of arguments that an application of it
-takes, the type that its first argument names where the rule holds at one type alone, and its
-action. -/
+takes, where it holds, and its action. -/
 structure Rule where
   /-- The constant of Lean. -/
   constant : Lean.Name
   /-- The number of arguments that an application of the constant takes. -/
   arity : Nat
-  /-- The type that the first argument names, where the rule holds at one type alone. -/
-  domain : Option Lean.Name
+  /-- Where the rule holds. -/
+  domain : Domain
   /-- The action of the rule. -/
   action : Action
   deriving Repr, DecidableEq
@@ -297,12 +361,23 @@ structure Vector where
   declaration : Lean.Name
   deriving Repr, DecidableEq
 
-/-- An entry of the record: a rule or a vector. -/
+/-- The action on morphisms of a functor that the theory gives an instance, as a theorem that
+states it at a value: the functor and the theorem. -/
+structure InstanceEquation where
+  /-- The declaration of the functor. -/
+  functor : Lean.Name
+  /-- The theorem that states the action of the functor on a morphism at a value. -/
+  equation : Lean.Name
+  deriving Repr, DecidableEq
+
+/-- An entry of the record: a rule, a vector, or the equation of an instance. -/
 inductive Entry where
   /-- A rule of a translator. -/
   | rule (rule : Rule)
   /-- A vector of a primitive. -/
   | vector (vector : Vector)
+  /-- The equation of the instance of a functor. -/
+  | instanceEquation (equation : InstanceEquation)
   deriving Repr, DecidableEq
 
 /-- The record of the rules and the vectors of a translator. -/
@@ -324,22 +399,31 @@ def entriesOf (environment : Lean.Environment) : List Entry :=
 def rulesOf (environment : Lean.Environment) : List Rule :=
   (entriesOf environment).filterMap fun
     | .rule rule => some rule
-    | .vector _ => none
+    | _ => none
 
 /-- Gives every vector of a primitive, in the order of their entries. -/
 def vectorsOf (environment : Lean.Environment) (primitive : Primitive) : List Vector :=
   (entriesOf environment).filterMap fun
     | .vector vector => if vector.primitive == primitive then some vector else none
-    | .rule _ => none
+    | _ => none
 
-/-- Gives the rule of an application of a constant to a number of arguments, the first of which
-names a type where it names one, where a rule holds there: a rule at the type of the first argument
-before a rule at every type. -/
-def ruleOf? (rules : List Rule) (constant : Lean.Name) (arity : Nat) (domain : Option Lean.Name) :
+/-- Gives the theorem that states the action on morphisms of a functor at a value, where the record
+holds one. -/
+def instanceEquationOf? (environment : Lean.Environment) (functor : Lean.Name) :
+    Option Lean.Name :=
+  (entriesOf environment).findSome? fun
+    | .instanceEquation equation =>
+      if equation.functor == functor then some equation.equation else none
+    | _ => none
+
+/-- Gives the rule of an application of a constant to a number of arguments, at the domain of its
+first argument, where a rule holds there: a rule at the domain of the first argument before a rule
+at every first argument. -/
+def ruleOf? (rules : List Rule) (constant : Lean.Name) (arity : Nat) (domain : Domain) :
     Option Rule :=
   let candidates := rules.filter fun rule ↦ rule.constant == constant && rule.arity == arity
-  (candidates.find? fun rule ↦ rule.domain.isSome && rule.domain == domain) <|>
-    candidates.find? (·.domain.isNone)
+  (candidates.find? fun rule ↦ rule.domain != .every && rule.domain == domain) <|>
+    candidates.find? (·.domain == .every)
 
 /-- Gives the constants whose rules take an action, in the order of their rules. -/
 def constantsOf (rules : List Rule) (action : Action) : List Lean.Name :=

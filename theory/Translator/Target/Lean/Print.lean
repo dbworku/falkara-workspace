@@ -5,9 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.Translation
 public import Translator.Core.Declaration
-public import Translator.Core.Type
 
 /-!
 # Print
@@ -42,6 +40,9 @@ from no pattern, and `_` otherwise.
 A morphism applies by `ConcreteCategory.hom`, whose argument Lean unifies with a morphism by
 unfolding its type, so a morphism that a `let` binds applies, whose type Lean reads as the object of
 a functor, where an application by coercion would find no function.
+
+An operation of the monad that the body of a function takes as a type parameter takes the type of
+a computation of the monad, `(pure x : m _)`, as Lean infers the monad of `pure` from no argument.
 -/
 
 public section
@@ -98,6 +99,11 @@ def TypeTerm.toLean (context : Context) : Core.TypeTerm → Except String String
     return s!"({← constantOf context (.type .reader)} {← TypeTerm.toLean context requirements} \
       ({← constantOf context (.type .except)} {← TypeTerm.toLean context failure}) \
       {← TypeTerm.toLean context success})"
+  | .effectStream element failure requirements => do
+    return s!"({← constantOf context (.type .monadicStream)} \
+      ({← constantOf context (.type .reader)} {← TypeTerm.toLean context requirements} \
+      ({← constantOf context (.type .except)} {← TypeTerm.toLean context failure})) \
+      {← TypeTerm.toLean context element})"
   | .apply constructor argument => do
     let argument ← TypeTerm.toLean context argument
     match constructor with
@@ -129,6 +135,9 @@ that every field of the core takes, such as `str` for `structure` and `1` for `o
 structure TermContext extends Context where
   /-- The projection of Lean of every field of the core, by the name of the field. -/
   fields : List (String × String)
+  /-- The name of the monad that the body of a function takes as a type parameter, where it takes
+  one. -/
+  monad : Option String := none
 
 /-- Gives the text of Lean that a pattern of the core takes. -/
 def Pattern.toLean : Core.Pattern → String
@@ -170,6 +179,9 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
         {← print argument})"
     | .morphism function => do
       return s!"({← constantOf context.toContext (.structural .morphism)} {← print function})"
+    | .functorMap functor morphism => do
+      return s!"({← constantOf context.toContext (.structural .functorMap)} {functor} \
+        {← print morphism})"
     | .lambda binder body => do
       return s!"(fun {← Binder.toLean context.toContext binder} ↦ {← print body})"
     | .bind name value body => return s!"(let {name} := {← print value}; {← print body})"
@@ -183,8 +195,18 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
       return s!"({reference.declaration}{String.join (← arguments.mapM fun argument ↦ do
         return s!" {← print argument}")})"
     | .primitive primitive arguments => do
-      return s!"({← constantOf context.toContext (.primitive primitive)}\
+      let applied := s!"({← constantOf context.toContext (.primitive primitive)}\
         {String.join (← arguments.mapM fun argument ↦ do return s!" {← print argument}")})"
+      -- An operation of the monad that the function takes as a type parameter names the monad,
+      -- which Lean infers from no argument of `pure`, and from no other where the argument is a
+      -- `let` of a step.
+      match context.monad with
+      | some monad =>
+        if context.rules.any fun rule ↦
+            rule.action == .primitive primitive && rule.domain == .parameter then
+          return s!"({applied} : {monad} _)"
+        else return applied
+      | none => return applied
 
 /-- Gives the text of Lean that a value of the core takes. -/
 def Value.toLean (context : Context) : Core.Value → Except String String
@@ -194,10 +216,16 @@ def Value.toLean (context : Context) : Core.Value → Except String String
     return s!"({← Value.toLean context first}, {← Value.toLean context second})"
   | .structure _ fields => do
     return s!"⟨{", ".intercalate (← fieldsToLean fields)}⟩"
+  | .array elements => do
+    return s!"[{", ".intercalate (← elementsToLean elements)}]"
 where
   /-- Gives the texts of the values of the fields of a structure, in order. -/
   fieldsToLean : List (String × Core.Value) → Except String (List String)
     | [] => pure []
     | (_, value) :: rest => return (← Value.toLean context value) :: (← fieldsToLean rest)
+  /-- Gives the texts of the elements of a list, in order. -/
+  elementsToLean : List Core.Value → Except String (List String)
+    | [] => pure []
+    | value :: rest => return (← Value.toLean context value) :: (← elementsToLean rest)
 
 end Translator.LeanTarget

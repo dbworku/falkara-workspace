@@ -9,7 +9,6 @@ public import Falkara.Simulation.Coalgebra.MealyMachine
 
 import Falkara.Counterpart
 import Falkara.References
-import Mathlib.Data.Stream.Init
 
 /-!
 # Stream Coalgebra
@@ -28,7 +27,11 @@ takes the state first. The two products are isomorphic.
 The coalgebra gives its step in a lawful monad, the identity monad `Id` unless a monad is given, as
 a coalgebra of the functor composed with the functor of the monad, so that a step may take an
 effect, such as one of `EffectFunctor`. The coalgebras in the identity monad are those of the
-corollary, and TypeScript writes their steps as values alone.
+corollary, and TypeScript writes their steps as values alone. The coalgebra that maps every output
+and the Mealy machine of a coalgebra are stated for every lawful monad, and the behavior and the
+steps in a monad, `behaviorM` and `stepsM`, are the unfold of the step in the monad, a stream in the
+monad by its prefixes, which in the identity monad are the prefixes of the behavior and of the
+steps.
 
 The behavior takes its name from the behavior map of Jacobs, which some works call an unfold, and
 its stream from `Stream'.corec'` of Mathlib, whose step gives the output and the next state
@@ -51,7 +54,11 @@ universe u
     (m → "Monad")
     constructor
       r"Creates a stream coalgebra from the function that gives from every state an output and the
-      next state."]
+      next state."
+    effectConstructor
+      r"Creates a stream coalgebra whose every step is an effect from the function that gives from
+      every state the effect of an output and the next state, taking its types from the
+      annotations of the parameters of the function and from the effects it gives."]
 abbrev StreamCoalgebra (Output : Type u) (m : Type u → Type u := Id) [Monad m] [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
     (Functor.comp (binaryProductFunctor.obj Output) (CategoryTheory.ofTypeFunctor m))
@@ -85,28 +92,81 @@ of the coalgebra. -/
 @[counterpart
   typescript
     r"The coalgebra that maps every output of a stream coalgebra by a function, upon the state space
-    of the coalgebra."]
-def StreamCoalgebra.mapOutput {Output MappedOutput : Type u} (coalgebra : StreamCoalgebra Output)
-    (f : (output : Output) → MappedOutput) : StreamCoalgebra MappedOutput where
+    of the coalgebra."
+    effect
+      r"The coalgebra that maps every output of a stream coalgebra whose every step is an effect by
+      a function, upon the state space of the coalgebra."]
+def StreamCoalgebra.mapOutput {Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (coalgebra : StreamCoalgebra Output m)
+    (f : (output : Output) → MappedOutput) : StreamCoalgebra MappedOutput m where
   V := coalgebra.V
   str := TypeCat.ofHom fun state ↦
-    let step : Output × coalgebra.V := coalgebra.str state
-    (f step.1, step.2)
+    ((fun (step : Output × coalgebra.V) ↦ (f step.1, step.2)) <$>
+      (coalgebra.str state : m (Output × coalgebra.V)) : m (MappedOutput × coalgebra.V))
 
 /-- The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and
 gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra. -/
 @[counterpart
   typescript
     r"The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and
-    gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra."]
-def StreamCoalgebra.toMealyMachine {Output : Type u} (coalgebra : StreamCoalgebra Output) :
-    MealyMachine PUnit Output where
+    gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra."
+    (m → "Monad")]
+def StreamCoalgebra.toMealyMachine {Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (coalgebra : StreamCoalgebra Output m) : MealyMachine PUnit Output m where
   V := coalgebra.V
   str := TypeCat.ofHom fun state ↦
-    (TypeCat.ofHom fun _ ↦ (coalgebra.str state : Output × coalgebra.V) :
-      PUnit ⟶ Output × coalgebra.V)
+    (TypeCat.ofHom fun _ ↦ (coalgebra.str state : m (Output × coalgebra.V)) :
+      PUnit ⟶ m (Output × coalgebra.V))
+
+/-- The behavior of a stream coalgebra in a monad, which gives from every state the stream in the
+monad of the outputs that the coalgebra gives from the state on. -/
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
+  typescript
+    r"The behavior of a stream coalgebra in a monad, which gives from every state the stream in the
+    monad of the outputs that the coalgebra gives from the state on."
+    effect
+      r"The behavior of a stream coalgebra whose every step is an effect, which gives from every
+      state the stream of the outputs that the coalgebra gives from the state on, and fails where a
+      step fails."]
+def StreamCoalgebra.behaviorM {Output : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
+    (coalgebra : StreamCoalgebra Output m) (state : coalgebra.V) : MonadicStream m Output :=
+  MonadicStream.unfold (fun current ↦
+    (fun (step : Output × coalgebra.V) ↦ (step.1, step.2)) <$>
+      (coalgebra.str current : m (Output × coalgebra.V))) state
+
+/-- The steps of a stream coalgebra in a monad, which gives from every state the stream in the monad
+of the steps that the coalgebra takes from the state on, each an output with the next state. -/
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
+  typescript
+    r"The steps of a stream coalgebra in a monad, which gives from every state the stream in the
+    monad of the steps that the coalgebra takes from the state on, each an output with the next
+    state."
+    effect
+      r"The steps of a stream coalgebra whose every step is an effect, which gives from every state
+      the stream of the steps that the coalgebra takes from the state on, each an output with the
+      next state, and fails where a step fails."]
+def StreamCoalgebra.stepsM {Output : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
+    (coalgebra : StreamCoalgebra Output m) (state : coalgebra.V) :
+    MonadicStream m ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
+  MonadicStream.unfold (fun current ↦
+    (fun (step : Output × coalgebra.V) ↦ (step, step.2)) <$>
+      (coalgebra.str current : m (Output × coalgebra.V))) state
 
 namespace StreamCoalgebra
+
+/-- In the identity monad, every prefix of the behavior of a stream coalgebra in a monad is the
+prefix of its behavior. -/
+theorem behaviorM_take {Output : Type u} (coalgebra : StreamCoalgebra Output)
+    (state : coalgebra.V) (count : ℕ) :
+    coalgebra.behaviorM state count = (coalgebra.behavior state).take count :=
+  MonadicStream.unfold_id _ _ _
+
+/-- In the identity monad, every prefix of the steps of a stream coalgebra in a monad is the prefix
+of its steps. -/
+theorem stepsM_take {Output : Type u} (coalgebra : StreamCoalgebra Output)
+    (state : coalgebra.V) (count : ℕ) :
+    coalgebra.stepsM state count = (coalgebra.steps state).take count :=
+  MonadicStream.unfold_id _ _ _
 
 /-- The behavior of a stream coalgebra at a state opens with the output that the coalgebra gives
 from the state and goes on with the behavior at the next state. -/

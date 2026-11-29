@@ -78,7 +78,10 @@ attribute [counterpart
     r"A carillon that rings a chime and moves to its next state in a monad."
     constructor
       r"Creates a carillon that rings at once from the function that gives its chime and its next
-      state."] Carillon
+      state."
+    effectConstructor
+      r"Creates a carillon that rings in a peal from the function that gives the peal of its chime
+      and its next state."] Carillon
 
 attribute [counterpart
   typescript

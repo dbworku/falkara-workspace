@@ -5,7 +5,6 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.Translation
 public import Lean.Meta.AppBuilder
 public import Lean.Structure
 public import Translator.Lean.Source
@@ -395,6 +394,22 @@ def identityLabelOf? (environment : Lean.Environment) (rules : List Translation.
       if ExportTypeScript.labels environment declared.declaration identity then
         some declared.declaration
       else none
+
+/-- Gives the declaration of the theory that states the monad of Effect, a type constructor of its
+failures and its requirements whose value applies the former of the computations that read
+requirements to the requirements and to the former of the results that may fail at the failures,
+such as `EffectFunctor E R := ReaderT R (Except E)`, where the theory gives one a counterpart. -/
+def effectLabelOf? (rules : List Translation.Rule) : Lean.MetaM (Option Lean.Name) := do
+  let environment ← Lean.getEnv
+  (ExportTypeScript.exportsOf environment).findSomeM? fun declared ↦ do
+    let some value := (environment.find? declared.declaration).bind (·.value?) | return none
+    Lean.Meta.lambdaTelescope value fun binders body ↦ do
+      let #[failure, requirements] := binders | return none
+      let .app (.app (.const reader _) read) (.app (.const except _) failed) := body
+        | return none
+      return if Translation.formerOf? rules reader == some .reader &&
+          Translation.formerOf? rules except == some .except && read == requirements &&
+          failed == failure then some declared.declaration else none
 
 /-- Gives the name of a binder that a telescope opens as a free variable, or refuses where the
 expression is no free variable. -/

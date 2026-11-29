@@ -6,9 +6,11 @@ Authors: Filip Falcon
 module
 
 public import Translator.Core.Declaration
-public import Translator.Target.Effect.Term
+public import Translator.Refusal
+public import Translator.Target.Effect.Type
 
 import Translator.Target.Effect.Shape
+import Translator.Target.Effect.Term
 import Translator.Target.TypeScript.Imports
 
 /-!
@@ -36,11 +38,13 @@ as the generated module imports the module of the package as a type alone, and t
 package imports the generated module.
 
 A function whose last parameter is a stream takes the channels `E` and `R` of the stream, which
-the theory does not state, and passes them on to the stream it gives, as its signature does. The
-channels add no trust: TypeScript checks that the body gives the stream of the channels, as every
-function of Effect that a rule names gives the channels of the stream it takes. `Function.dual`
-cannot write the function, as it passes the value that a pipe applies it to first, while the
-function takes the stream last.
+the theory does not state, and passes them on to the stream it gives, as its signature does. A
+function at the monad of Effect takes the channels of every parameter that names the monad apart,
+and its result their unions, as its signature does. The channels add no trust: TypeScript checks
+that the body gives the stream or the effect of the channels, as every function of Effect that a
+rule names gives the channels of what it takes. `Function.dual` cannot write a function whose last
+parameter is a stream, as it passes the value that a pipe applies it to first, while the function
+takes the stream last.
 -/
 
 public section
@@ -54,53 +58,57 @@ stream, the lowering of the body refuses, or the body names a value of a module 
 def implementationOf (context : Context) (bundles : List Core.Reference)
     (generated : List (Lean.Name × String)) (reference : Core.Reference)
     (documentation : Core.Documentation) (typeParameters : List String)
-    (signature : Core.TypeTerm) (body : Core.Body) : Except Refusal TypeScript.Statement := do
+    (monad : Option Core.FunctionMonad) (signature : Core.TypeTerm) (body : Core.Body) :
+    Except Refusal TypeScript.Statement := do
   let (parameters, result) := match signature with
     | .function [] parameters result => (parameters, result)
     | signature => ([], signature)
   unless parameters.length == body.parameters.length do
     throw (.bodyParameters reference.declaration)
   let form := formOf parameters result
-  -- A stream carries the channels `E` and `R`, which every stream that the function gives takes
-  -- from the streams that it takes.
-  let streaming := parameters.any fun
-    | .mk _ (.stream _) | .mk _ (.sequence _) => true
-    | _ => false
-  let lowering := { context with channels := streaming }
-  let written := (body.parameters.zip parameters).map fun (name, parameter) ↦ match parameter with
-    | .mk _ type => TypeScript.Parameter.mk (.identifier name) (some (lowerType lowering type))
+  -- The parameters take the names of the body, and every type parameter and channel of the
+  -- signature, without its default, as the overloads give the defaults.
+  let lowered := signatureOf context typeParameters monad signature
+  let written := (body.parameters.zip lowered.parameters).map fun (name, parameter) ↦
+    match parameter with
+    | .mk _ type => TypeScript.Parameter.mk (.identifier name) type
+  let generics := lowered.typeParameters.map fun
+    | .mk variance name constraint _ => TypeScript.TypeParameter.mk variance name constraint none
+  -- The channels take the names `E`, `R`, `E2`, `R2`, and so on, and the body that waits for a
+  -- stream the name `piped`, for their own.
+  let ordinary := typeParameters.filter fun parameter ↦ !lowered.channels.flatten.contains parameter
+  let reserved := lowered.channels.flatten ++
+    (if form == .pipeable then ["E", "R", "piped"] else [])
+  for name in reserved do
+    if ordinary.contains name || body.parameters.contains name then
+      throw (.reservedName reference.declaration name)
   let termContext : TermContext :=
     { theory := context.theory, readers := [], module := some context.mainModule, bundles,
-      generated }
-  let lowered ← match ← lowerBody termContext body.term with
+      generated, monad }
+  let loweredBody ← match ← lowerBody termContext body.term with
     | .expression (.object properties) => pure (.expression (.parenthesized (.object properties)))
-    | lowered => pure lowered
-  let generics := typeParameters.map fun parameter ↦ TypeScript.TypeParameter.mk .inferred
-    parameter none none
-  let resultType := lowerType lowering result
+    | loweredBody => pure loweredBody
+  let resultType := lowered.result
   let statement ← match form, body.parameters.getLast?, written.getLast? with
     | .pipeable, some last, some lastParameter => do
-      -- The body that waits for the stream takes the names `E`, `R`, and `piped` for its own.
-      for reserved in ["E", "R", "piped"] do
-        if typeParameters.contains reserved || body.parameters.contains reserved then
-          throw (.reservedName reference.declaration reserved)
       -- The overloads are the signatures of the interface of the function, the one with the
       -- stream and the one that waits for it.
       let overloads := match functionStatementOf context (documentationOf documentation)
-          (typeNameOf reference) typeParameters signature with
+          (typeNameOf reference) typeParameters monad signature with
         | .interface _ _ _ _ _ members => members
         | _ => []
       let name := valueNameOf reference
       pure (TypeScript.Statement.function (some (documentationOf documentation)) true name
-        overloads (generics ++ [.mk .inferred "E" none none, .mk .inferred "R" none none])
-        written true (.union [resultType, .function [] [lastParameter] resultType])
+        overloads generics written true
+        (.union [resultType, .function [] [lastParameter] resultType])
         (.returnWhen (.strictEquals (.identifier last) (.identifier "undefined"))
             (.arrow [] [.mk (.identifier "piped") none] .inline none
               (.expression (.call (.identifier name)
                 ((body.parameters.dropLast.map .identifier) ++ [.identifier "piped"])))) ::
-          statementsOf lowered))
+          statementsOf loweredBody))
     | _, _, _ =>
-      let arrow := TypeScript.Expression.arrow generics written .lines (some resultType) lowered
+      let arrow := TypeScript.Expression.arrow generics written .lines (some resultType)
+        loweredBody
       let value := if form == .dual then
           TypeScript.Expression.call (.symbol (.effect "Function" "dual"))
             [.literal (.number parameters.length), arrow]

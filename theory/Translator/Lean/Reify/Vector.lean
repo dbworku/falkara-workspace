@@ -17,7 +17,10 @@ import Translator.Lean.Reify.Term
 
 The module defines the reading of a vector of a primitive: the tree of the term that its closed
 declaration gives, and the value that the kernel of Lean computes for it, the values of its first
-three elements where it is a stream or a sequence.
+three elements where it is a stream or a sequence, its result where it is a computation of the
+model of Effect, and the results of its prefixes of every count up to four where it is a stream in
+that model, as a vector of such a stream gives its elements and then fails within four elements, so
+that the results tell the order of the effects and the element at which the stream fails.
 
 ## Implementation Notes
 
@@ -42,6 +45,21 @@ def reifyVector (vector : Falkara.Translation.Vector) :
   let tree ← reifyTerm rules .anonymous (fuelOf value) (some information.type) value
   let expression := Lean.mkConst vector.declaration
   let expected ← match information.type with
+    | .app (.app (.const former _) _) _ =>
+      -- A stream in the model of Effect gives the results of its prefixes up to four elements.
+      if Falkara.Translation.formerOf? rules former == some .monadicStream then
+        pure (Evaluate.prefixResultsOf environment .anonymous vector.declaration unfoldingDepth
+          information.type expression 4 |>.map Core.Expected.prefixes)
+      else pure (Evaluate.valueOf environment .anonymous vector.declaration unfoldingDepth
+        information.type expression |>.map Core.Expected.value)
+    | .app (.app (.app (.const former _) _) _) _ =>
+      -- A computation of the model of Effect gives its result.
+      if Falkara.Translation.formerOf? rules former == some .reader then
+        pure (Evaluate.resultOf environment .anonymous vector.declaration unfoldingDepth
+          information.type expression |>.map
+            fun (failed, value) ↦ Core.Expected.result failed value)
+      else pure (Evaluate.valueOf environment .anonymous vector.declaration unfoldingDepth
+        information.type expression |>.map Core.Expected.value)
     | .app (.const former _) _ =>
       if Falkara.Translation.formerOf? rules former == some .stream ||
           Falkara.Translation.formerOf? rules former == some .sequence then

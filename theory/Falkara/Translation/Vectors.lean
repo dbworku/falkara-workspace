@@ -5,8 +5,8 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.Simulation.Stream
-public import Mathlib.Data.Seq.Defs
+public import Falkara.Simulation.MonadicStream
+public import Mathlib.Control.Basic
 public import Mathlib.Tactic.ToAdditive
 
 import Falkara.TranslationRule
@@ -39,6 +39,20 @@ as an option, whose sequence goes on without end, so its prefix holds three elem
 The accumulating map and the scan take a step whose two parameters and, for the accumulating map,
 whose two components differ, and inputs that differ over the three elements of the prefix, so a
 target that swaps the parameters, the components, or the order of the inputs fails its vector.
+
+A computation computes in `ReaderT PUnit (Except Rat)`, the model by which the theory states the
+computations of Effect, at the requirements of one value, which no rule reads, and at the failures
+of the rational numbers, as a computation that gives a value alone would be every computation of a
+value, so its vectors would tell no order of two computations apart: the map of a computation that
+fails fails as well, and a computation after another fails with the first failure, and with the
+value that the one before gives where only it fails.
+
+A stream in the model of Effect takes the results of its prefixes of every count up to four, and
+its step reads from the data whether it gives a value or fails, by the default of an option, as
+the core has no condition, so that the stream gives its first elements and then fails with a value
+that its state gives, and a target that runs a step out of order or beyond the elements that a
+prefix takes fails its vector. The default of an option serves these vectors alone, and takes
+vectors of its own.
 -/
 
 @[expose] public section
@@ -117,6 +131,105 @@ def sumGetRight : Stream'.Seq Rat :=
   Stream'.Seq.corec
     (fun (number : Rat) ↦ (Sum.inr (number, number + 1) : Rat ⊕ (Rat × Rat)).getRight?) 0
 
+/-- The computation that gives a rational number. -/
+def monadPure : ReaderT PUnit (Except Rat) Rat := pure 7
+
+/-- The computation that gives the difference of the value that a computation gives and 3. -/
+def monadMap : ReaderT PUnit (Except Rat) Rat :=
+  (fun number ↦ number - 3) <$> (pure 2 : ReaderT PUnit (Except Rat) Rat)
+
+/-- The computation that maps a computation that fails, and fails as it does. -/
+def monadMapFails : ReaderT PUnit (Except Rat) Rat :=
+  (fun number ↦ number - 3) <$> (throw 4 : ReaderT PUnit (Except Rat) Rat)
+
+/-- The computation that gives the difference of two values that computations give one after
+another. -/
+def monadBind : ReaderT PUnit (Except Rat) Rat :=
+  (pure 2 : ReaderT PUnit (Except Rat) Rat) >>= fun number ↦
+    (fun other ↦ number - other) <$> (pure 5 : ReaderT PUnit (Except Rat) Rat)
+
+/-- The computation that runs a computation that fails, and fails with its failure rather than
+with the failure of the computation after it. -/
+def monadBindFirstFails : ReaderT PUnit (Except Rat) Rat :=
+  (throw 1 : ReaderT PUnit (Except Rat) Rat) >>= fun number ↦ throw (number + 1)
+
+/-- The computation that fails with a failure that the value of the computation before it gives. -/
+def monadBindSecondFails : ReaderT PUnit (Except Rat) Rat :=
+  (pure 1 : ReaderT PUnit (Except Rat) Rat) >>= fun number ↦ throw (number + 1)
+
+/-- The rational numbers from 0 on, which a step gives as the right summand of a sum that a
+function maps. -/
+def sumMap : Stream'.Seq Rat :=
+  Stream'.Seq.corec (fun (number : Rat) ↦
+    (@Functor.map (Sum Rat) _ _ _ (fun (other : Rat) ↦ (other * 2, other + 1))
+      (Sum.inr number)).getRight?) 0
+
+/-- The sequence of 0 alone, as a step gives the left summand of a sum that a function maps from the
+second state on, which stays as it is. -/
+def sumMapLeft : Stream'.Seq Rat :=
+  Stream'.Seq.corec (fun (state : Rat ⊕ Rat) ↦
+    (@Functor.map (Sum Rat) _ _ _
+      (fun (number : Rat) ↦ ((number, Sum.inl number) : Rat × (Rat ⊕ Rat))) state).getRight?)
+    (Sum.inr 0)
+
+/-- The rational number that an option holds. -/
+def optionGetD : Rat := (some (1 : Rat)).getD 2
+
+/-- The default of an option that holds none. -/
+def optionGetDNone : Rat := (none : Option Rat).getD 2
+
+/-- The stream of effects of the numbers that the first of two options holds, each step moving the
+second option first, which fails once the first option holds none. -/
+def monadicStreamUnfold : Falkara.Simulation.MonadicStream (ReaderT PUnit (Except Rat)) Rat :=
+  Falkara.Simulation.MonadicStream.unfold (fun ((current, following) : Option Rat × Option Rat) ↦
+    (fun (number : Rat) ↦ (number, following, (none : Option Rat))) <$>
+      (current.map fun number ↦ (pure number : ReaderT PUnit (Except Rat) Rat)).getD (throw 7))
+    (some 1, some 2)
+
+/-- The stream of effects of a rational number, which a step that maps an option gives once and then
+ends. -/
+def monadicStreamUnfoldOption : Falkara.Simulation.MonadicStream (ReaderT PUnit (Except Rat)) Rat :=
+  Falkara.Simulation.MonadicStream.unfoldOption (fun (option : Option Rat) ↦
+    (pure (option.map fun number ↦ (number, (none : Option Rat))) :
+      ReaderT PUnit (Except Rat) (Option (Rat × Option Rat))))
+    (some 1)
+
+/-- The stream of effects of the numbers that the first of two options holds, each step moving the
+second option first, which fails once the first option holds none, while no step gives none. -/
+def monadicStreamUnfoldOptionFails :
+    Falkara.Simulation.MonadicStream (ReaderT PUnit (Except Rat)) Rat :=
+  Falkara.Simulation.MonadicStream.unfoldOption
+    (fun ((current, following) : Option Rat × Option Rat) ↦
+      (fun (number : Rat) ↦ some (number, following, (none : Option Rat))) <$>
+        (current.map fun number ↦ (pure number : ReaderT PUnit (Except Rat) Rat)).getD (throw 7))
+    (some 1, some 2)
+
+/-- The stream of effects of the differences that a step gives from 0 upon the numbers that the
+inputs 1, 2, and then none hold, and the sums after them, which fails with the state where an input
+holds none. -/
+def monadicStreamMapAccum : Falkara.Simulation.MonadicStream (ReaderT PUnit (Except Rat)) Rat :=
+  Falkara.Simulation.MonadicStream.mapAccum (fun (total : Rat) (input : Option Rat) ↦
+    (fun (number : Rat) ↦ (total - number, total + 2 * number)) <$>
+      (input.map fun number ↦ (pure number : ReaderT PUnit (Except Rat) Rat)).getD (throw total))
+    0 (Stream'.cons (some 1) (Stream'.cons (some 2) (Stream'.const none)))
+
+/-- The stream of effects of the states that a step gives from 1 upon the numbers that the inputs
+1, 2, and then none hold, which fails with the state where an input holds none. -/
+def monadicStreamScan : Falkara.Simulation.MonadicStream (ReaderT PUnit (Except Rat)) Rat :=
+  Falkara.Simulation.MonadicStream.scan (fun (total : Rat) (input : Option Rat) ↦
+    (fun (number : Rat) ↦ total * 2 + number) <$>
+      (input.map fun number ↦ (pure number : ReaderT PUnit (Except Rat) Rat)).getD (throw total))
+    1 (Stream'.cons (some 1) (Stream'.cons (some 2) (Stream'.const none)))
+
+/-- The stream of effects of the states of the scan of the inputs 1, 2, and then none, each less
+1. -/
+def monadicStreamMap : Falkara.Simulation.MonadicStream (ReaderT PUnit (Except Rat)) Rat :=
+  Falkara.Simulation.MonadicStream.map (fun (number : Rat) ↦ number - 1)
+    (Falkara.Simulation.MonadicStream.scan (fun (total : Rat) (input : Option Rat) ↦
+      (fun (number : Rat) ↦ total * 2 + number) <$>
+        (input.map fun number ↦ (pure number : ReaderT PUnit (Except Rat) Rat)).getD (throw total))
+      1 (Stream'.cons (some 1) (Stream'.cons (some 2) (Stream'.const none))))
+
 end Falkara.Translation.Vectors
 
 translation_vector rationalLiteral Falkara.Translation.Vectors.rationalLiteral
@@ -138,3 +251,21 @@ translation_vector sequenceUnfold Falkara.Translation.Vectors.sequenceUnfold
 translation_vector sumGetRight Falkara.Translation.Vectors.sumGetRight
 translation_vector streamMapAccum Falkara.Translation.Vectors.streamMapAccum
 translation_vector streamScan Falkara.Translation.Vectors.streamScan
+translation_vector monadPure Falkara.Translation.Vectors.monadPure
+translation_vector monadMap Falkara.Translation.Vectors.monadMap
+translation_vector monadMap Falkara.Translation.Vectors.monadMapFails
+translation_vector monadBind Falkara.Translation.Vectors.monadBind
+translation_vector monadBind Falkara.Translation.Vectors.monadBindFirstFails
+translation_vector monadBind Falkara.Translation.Vectors.monadBindSecondFails
+translation_vector computationFail Falkara.Translation.Vectors.monadBindSecondFails
+translation_vector sumMap Falkara.Translation.Vectors.sumMap
+translation_vector sumMap Falkara.Translation.Vectors.sumMapLeft
+translation_vector optionGetD Falkara.Translation.Vectors.optionGetD
+translation_vector optionGetD Falkara.Translation.Vectors.optionGetDNone
+translation_vector monadicStreamUnfold Falkara.Translation.Vectors.monadicStreamUnfold
+translation_vector monadicStreamUnfoldOption Falkara.Translation.Vectors.monadicStreamUnfoldOption
+translation_vector monadicStreamUnfoldOption
+  Falkara.Translation.Vectors.monadicStreamUnfoldOptionFails
+translation_vector monadicStreamMapAccum Falkara.Translation.Vectors.monadicStreamMapAccum
+translation_vector monadicStreamScan Falkara.Translation.Vectors.monadicStreamScan
+translation_vector monadicStreamMap Falkara.Translation.Vectors.monadicStreamMap

@@ -45,6 +45,7 @@ info: [("Coordinate", "data"), ("unit", "value"), ("shift", "function")]
       | .function reference .. => (reference, "function")
       | .value reference .. => (reference, "value")
       | .instance reference .. => (reference, "instance")
+      | .effectConstructor reference .. => (reference, "effectConstructor")
     ("".intercalate reference.words, kind)
 
 /--
@@ -68,9 +69,9 @@ info: [("Clock", "bundle", ["V"]), ("ChimingClock", "bundle", ["B", "V"]), ("Clo
         (reference, "curried", names typeParameters ++ [parameter])
       | .functorClass reference _ _ _ functor _ laws =>
         (reference, "functorClass", functor :: laws.map (·.name))
-      | .instance reference _ typeParameters => (reference, "instance", names typeParameters)
+      | .instance reference _ typeParameters _ => (reference, "instance", names typeParameters)
       | .data reference .. | .refinement reference .. | .alias reference .. | .function reference ..
-      | .value reference .. => (reference, "other", [])
+      | .value reference .. | .effectConstructor reference .. => (reference, "other", [])
     ("".intercalate reference.words, kind, parameters)
 
 /--

@@ -49,9 +49,9 @@ type _Implemented<Implementation extends Contract = typeof Module> = Implementat
     declarations :=
       [.instance chime (documentation "The instance of the functor of the chimes.")
           [{ name := "B", kind := .type, default := none },
-            { name := "F", kind := .functor, default := none }],
+            { name := "F", kind := .functor, default := none }] none,
         .function { declaration := `Chime.next, module := `Fixture.Chime, words := ["Next"] }
-          (documentation "Gives the next state of a chime.") [] []
+          (documentation "Gives the next state of a chime.") [] [] none
           (.function [] [.mk "state" .rational] .rational) none]
     functorClass :=
       some { declaration := `Functor, module := `Fixture.Functor, words := ["Functor"] } }
@@ -76,7 +76,7 @@ state: Rational.Rational,
     module := `Fixture.Chime
     declarations :=
       [.function { declaration := `Chime.next, module := `Fixture.Chime, words := ["Next"] }
-          documentation [] [] (.function [] [.mk "state" .rational] .rational)
+          documentation [] [] none (.function [] [.mk "state" .rational] .rational)
           (some { parameters := ["state"], term := .bound "state" })]
     functorClass := none }
   match lowerModule context "Chime" module with
@@ -92,7 +92,7 @@ state: Rational.Rational,
     module := `Fixture.Chime
     declarations :=
       [.function { declaration := `Chime.next, module := `Fixture.Chime, words := ["Next"] }
-          documentation [] [] (.function [] [.mk "state" .rational] .rational)
+          documentation [] [] none (.function [] [.mk "state" .rational] .rational)
           (some { parameters := [], term := .bound "state" })]
     functorClass := none }
   match lowerModule context "Chime" module with

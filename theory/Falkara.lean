@@ -21,8 +21,10 @@ public import Falkara.Simulation.Functor.BinaryCoproductFunctor
 public import Falkara.Simulation.Functor.BinaryProductFunctor
 public import Falkara.Simulation.Functor.EffectFunctor
 public import Falkara.Simulation.Functor.ExponentFunctor
+public import Falkara.Simulation.MonadicStream
 public import Falkara.Simulation.Stream
 public import Falkara.Translation
+public import Falkara.Translation.Instances
 public import Falkara.Translation.Rules
 public import Falkara.Translation.Vectors
 public import Falkara.TranslationRule

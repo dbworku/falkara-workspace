@@ -25,7 +25,7 @@ open Translator Translator.Lean
 them. -/
 meta def formers : List Falkara.Translation.Rule :=
   [(`Rat, 0, .rational), (`Option, 1, .option)].map fun (constant, arity, former) ↦
-    { constant, arity, domain := none, action := .type former }
+    { constant, arity, domain := .every, action := .type former }
 
 /--
 info: Except.ok (Translator.Core.Declaration.alias

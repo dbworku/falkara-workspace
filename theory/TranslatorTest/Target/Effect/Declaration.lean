@@ -79,5 +79,5 @@ readonly type: Option.Option<this['Target']>;
         (documentation "The functor of the shelves.") [] (.option .target),
       .instance
         { declaration := `shelfFunctor, module := `Fixture.Coordinate, words := ["ShelfFunctor"] }
-        (documentation "The instance of the functor of the shelves.") []].flatMap
+        (documentation "The instance of the functor of the shelves.") [] none].flatMap
       (lowerDeclaration context none)))

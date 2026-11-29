@@ -46,8 +46,10 @@ label, then, where the translator writes the declaration, `typescript` with the 
 comment that the declaration takes in TypeScript as a raw string literal and a clause for every
 binder or field with the name that it takes there, as `(V → "State")`, where it is another than
 its own, and its documentation comment, then, for every function that the translator derives from
-the declaration, the word of its role, `schema`, `constructor`, `axioms`, or `instance`, in that
-order, and the documentation comment that the function takes in TypeScript. A declaration that the
+the declaration, the word of its role, `schema`, `constructor`, `effectConstructor`, `axioms`,
+`instance`, or `effect`, in that order, and the documentation comment that the function takes in
+TypeScript, where `effectConstructor` is the constructor of a kind of system in a monad at the monad
+of Effect and `effect` a function in a monad at the monad of Effect. A declaration that the
 theory alone needs takes the item alone, as
 `@[counterpart Jacobs.introductionToCoalgebra "(2.22)"]`. In short, the attribute takes the form
 
@@ -60,8 +62,8 @@ counterpart [<work> <label>]
 ```
 
 with brackets around what a declaration may leave out and `*` after what it may repeat, `<comment>`
-a raw string literal, `<name>` a string, and `<role>` one of `schema`, `constructor`, `axioms`, and
-`instance`, in that order.
+a raw string literal, `<name>` a string, and `<role>` one of `schema`, `constructor`,
+`effectConstructor`, `axioms`, `instance`, and `effect`, in that order.
 
 ## Implementation Notes
 
@@ -101,9 +103,9 @@ names of the declaration tells only what its type already names. A role takes on
 and the comments take the order that the translator writes their functions in, so every declaration
 lists them alike. The attribute records a comment under any role, and the translator, which alone
 knows the functions it derives from a declaration, refuses a declaration that lacks the comment of
-one of them or gives a comment that no function takes. The words `schema`, `constructor`, and
-`axioms` are no keywords, so a binder or a field of such a name still takes a clause, and a comment
-of a role stands after the last clause without parentheses.
+one of them or gives a comment that no function takes. The words of the roles but `instance` are no
+keywords, so a binder or a field of such a name still takes a clause, and a comment of a role
+stands after the last clause without parentheses.
 
 The clauses of a structure of Mathlib lie on the declaration of the theory that labels it, such as
 `Coalgebra` for `CategoryTheory.Endofunctor.Coalgebra`, as the label is what the theory writes as
@@ -250,7 +252,8 @@ syntax typeScriptClause := "(" ident (" → " str)? (ppSpace typeScriptComment)?
 
 /-- The syntax of the word that names the role of a function that the translator derives from a
 declaration, such as its constructor. -/
-syntax derivedRole := &"schema" <|> &"constructor" <|> &"axioms" <|> "instance"
+syntax derivedRole := &"schema" <|> &"constructor" <|> &"effectConstructor" <|> &"axioms" <|>
+  "instance" <|> &"effect"
 
 /-- The syntax of the documentation comment in TypeScript of a function that the translator derives
 from a declaration, after the word of its role. -/
@@ -353,8 +356,8 @@ initialize Lean.registerBuiltinAttribute {
           -- The syntax of a role holds its word in a node of the word alone.
           let some role :=
               ExportTypeScript.Derived.order.find? (·.word == word.raw[0][0].getAtomVal)
-            | Lean.throwErrorAt word "A role is one of `schema`, `constructor`, `axioms`, and \
-                `instance`."
+            | Lean.throwErrorAt word "A role is one of `schema`, `constructor`, \
+                `effectConstructor`, `axioms`, `instance`, and `effect`."
           return (word, role, textOf text)
       -- The comments take the order that the translator writes their functions in, so every
       -- declaration lists them alike.
@@ -365,7 +368,8 @@ initialize Lean.registerBuiltinAttribute {
         let position := ExportTypeScript.Derived.order.idxOf
         if let some later := earlier.find? (position · > position role) then
           Lean.throwErrorAt word m!"`{role.word}` stands before `{later.word}`, as the comments \
-            take the order `schema`, `constructor`, `axioms`, and `instance`."
+            take the order `schema`, `constructor`, `effectConstructor`, `axioms`, `instance`, \
+            and `effect`."
       return ({
         declaration
         comment := textOf comment

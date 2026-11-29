@@ -103,7 +103,7 @@ describe('DeterministicAutomaton', () => {
   });
 
   it.effect.prop(
-    'gives the output of every state up to the transition that fails',
+    'gives the output of every state up to the one whose transition fails',
     [Schema.Array(Schema.Boolean)],
     ([flips]) =>
       Effect.gen(function* () {
@@ -124,8 +124,10 @@ describe('DeterministicAutomaton', () => {
           ),
         );
 
+        // The automaton gives the output of a state before its transition runs, so it gives the
+        // output of the state whose transition fails as well.
         expect([outputs, failure]).toStrictEqual([
-          Array.scan(flips, true, (even, flip) => (flip ? !even : even)).slice(0, -1),
+          Array.scan(flips, true, (even, flip) => (flip ? !even : even)),
           Array.scan(flips, true, (even, flip) => (flip ? !even : even)).at(-1),
         ]);
       }),

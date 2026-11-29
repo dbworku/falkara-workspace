@@ -259,6 +259,9 @@ inductive Statement where
       (overloads : List Member) (typeParameters : List TypeParameter)
       (parameters : List Parameter) (optional : Bool) (result : TypeExpression)
       (statements : List Statement)
+  /-- The export of a binding under another name, `export { binding as name };`, as a binding
+  whose name JavaScript reserves takes the name with `_` after it. -/
+  | exportAs (binding name : String)
 
 end
 

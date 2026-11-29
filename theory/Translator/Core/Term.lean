@@ -96,6 +96,9 @@ inductive Term where
   | global (reference : Reference) (arguments : List Term)
   /-- The application of a primitive of a target. -/
   | primitive (primitive : Falkara.Translation.Primitive) (arguments : List Term)
+  /-- The action on a morphism of a functor that is a type parameter, by the name of the
+  functor. -/
+  | functorMap (functor : String) (morphism : Term)
   deriving Repr, BEq
 
 end Translator.Core

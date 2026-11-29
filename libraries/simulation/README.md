@@ -270,7 +270,7 @@ Every kind above is a coalgebra of an endofunctor that the module `Functor` and 
 
 ## Theory
 
-The library is written from a theory in Lean. Each type, each constructor, and each contract of a [behavior](https://doi.org/10.1017/CBO9781316823187) is generated from a definition of the theory, and the functions that the library writes by hand have to match their contracts or the library fails to compile.
+The library is written from a theory in Lean. Each type, each constructor, and each function, such as a [behavior](https://doi.org/10.1017/CBO9781316823187), is generated from a definition of the theory, which states it once for every lawful monad, so that the function whose steps are values and its twin whose steps are effects, such as `behavior` and `behaviorEffect`, come from the same definition. The instance of every endofunctor is generated from the action of the endofunctor that the theory proves, and only the channel of a resumption coalgebra is written by hand, as the theory does not yet state the result that it ends with.
 
 The definitions build on the Lean library [Mathlib](https://leanprover-community.github.io/mathlib4_docs/) and take the names that Jacobs gives them in [Introduction to Coalgebra](https://doi.org/10.1017/CBO9781316823187) (2017): coalgebra, stream coalgebra, sequence coalgebra, Mealy machine, deterministic automaton, and behavior, and the resumption coalgebra takes its name from [The Coinductive Resumption Monad](https://doi.org/10.1016/j.entcs.2014.10.015) of Piróg and Gibbons (2014). The theory proves what every composition does to a behavior, such as that two machines in series behave as the second machine upon the behavior of the first. Each comment in the code cites the definition that its terms come from.
 

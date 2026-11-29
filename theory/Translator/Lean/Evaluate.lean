@@ -8,7 +8,6 @@ module
 public import Translator.Core.Declaration
 public import Translator.Refusal
 
-import Falkara.Translation
 import Lean.Structure
 import Translator.Lean.Source
 
@@ -125,6 +124,19 @@ def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Nam
           (← literalOf environment packageNamespace name fuel secondType
             (.proj product 1 expression))
       else throw (.noValue name type)
+    | .app (.const former _) elementType => do
+      -- A list takes the values of its elements, which its constructors hold.
+      unless Falkara.Translation.formerOf? (Falkara.Translation.rulesOf environment) former ==
+          some .array do
+        throw (.noValue name type)
+      match ← headOf environment expression with
+      | .app (.app (.app (.const ``List.cons _) _) head) tail =>
+        let first ← literalOf environment packageNamespace name fuel elementType head
+        match ← literalOf environment packageNamespace name fuel type tail with
+        | .array rest => return .array (first :: rest)
+        | _ => throw (.noValue name type)
+      | .app (.const ``List.nil _) _ => return .array []
+      | _ => throw (.noValue name type)
     | _ => throw (.noValue name type)
 
 /-- Gives the values of the first elements of a closed expression of a stream or a sequence, at most
@@ -157,6 +169,50 @@ where
         return (← literalOf environment packageNamespace name fuel element value) ::
           (← elementsOf rules element remaining (index + 1))
       | _ => pure []
+
+/-- Gives the result of a closed expression of a computation that reads requirements of one value,
+whether it fails and the value that it gives or fails with, or refuses with the reason where the
+type is no such computation, the computation reduces to no result, or the value has none. -/
+def resultOf (environment : Lean.Environment) (packageNamespace name : Lean.Name) (fuel : Nat)
+    (type expression : Lean.Expr) : Except Refusal (Bool × Core.Value) := do
+  if expression.hasFVar || expression.hasMVar || expression.hasLevelMVar || type.hasFVar ||
+      type.hasMVar then
+    throw (.openValue name expression)
+  let rules := Falkara.Translation.rulesOf environment
+  let .app (.app (.app (.const reader _) requirements@(.const unit levels))
+      (.app (.const except _) failure)) success := type
+    | throw (.noValue name type)
+  unless Falkara.Translation.formerOf? rules reader == some .reader &&
+      Falkara.Translation.formerOf? rules except == some .except &&
+      Falkara.Translation.formerOf? rules unit == some .unit do
+    throw (.noValue name type)
+  -- A computation of requirements of one value runs on the value, which the type of one value
+  -- holds as its constructor.
+  let some (.inductInfo information) := environment.find? unit | throw (.noValue name requirements)
+  let [constructor] := information.ctors | throw (.noValue name requirements)
+  match ← headOf environment (Lean.mkApp expression (Lean.mkConst constructor levels)) with
+  | .app (.app (.app (.const ``Except.ok _) _) _) value =>
+    return (false, ← literalOf environment packageNamespace name fuel success value)
+  | .app (.app (.app (.const ``Except.error _) _) _) value =>
+    return (true, ← literalOf environment packageNamespace name fuel failure value)
+  | reduced => throw (.noResult expression reduced)
+
+/-- Gives the results of the computations of the prefixes of a closed expression of a stream in the
+monad of the computations that read requirements of one value, at every count from 0 to a last
+count, each as `resultOf` gives it at the list of the elements, or refuses with the reason where the
+type is no such stream or a prefix has no result. -/
+def prefixResultsOf (environment : Lean.Environment) (packageNamespace name : Lean.Name)
+    (fuel : Nat) (type expression : Lean.Expr) (last : Nat) :
+    Except Refusal (List (Bool × Core.Value)) := do
+  let .app (.app (.const stream _) monad) element := type | throw (.noValue name type)
+  unless Falkara.Translation.formerOf? (Falkara.Translation.rulesOf environment) stream ==
+      some .monadicStream do
+    throw (.noValue name type)
+  -- The prefix at a count is the computation of the list of its elements.
+  let listType := Lean.mkApp (Lean.mkConst ``List [.zero]) element
+  (List.range (last + 1)).mapM fun count ↦
+    resultOf environment packageNamespace name fuel (Lean.mkApp monad listType)
+      (Lean.mkApp expression (Lean.mkNatLit count))
 
 /-- Gives the value of a closed expression of a type of the theory for a declaration of a module, as
 `literalOf` gives it, or refuses with the reason where the expression or its type holds a variable

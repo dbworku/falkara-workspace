@@ -472,11 +472,90 @@ def curriedRecordOf (context : Reify.Context) (name : Lean.Name) (object : Lean.
     fields
     arguments }
 
+/-- Gives the readings of a function of the theory whose type takes a monad as a type parameter, a
+binder over type constructors that an instance of a class constrains, such as `[Monad m]`, each a
+declaration and the monad that it is written at: the function itself at the monad as a type
+parameter, by the name that the parameter takes, where its value applies no operation of the monad,
+and otherwise the function at the identity monad and at the monad of Effect, with the type
+parameters `E` and `R` of the failures and the requirements of Effect as its leading binders, each
+with every instance on the monad that Lean synthesizes at it, or the function at the identity monad
+alone, where the reading takes the identity monad alone, as the palette of the editor does. A run
+of a system in a monad, a function that gives a stream in the monad, is read at the monad of
+Effect alone, and not at all where the reading takes the identity monad alone. Gives
+none where the function takes no monad, and refuses where Lean synthesizes no instance or the theory
+gives the monad of Effect no counterpart. -/
+def functionMonadsOf (rules : List Translation.Rule) (information : Lean.ConstantInfo)
+    (identityAlone : Bool := false) :
+    Lean.MetaM (Option (List (Lean.ConstantInfo × Core.FunctionMonad))) := do
+  let .defnInfo definition := information | return none
+  Lean.Meta.forallTelescope definition.type fun binders body ↦ do
+    -- The monad is a binder over type constructors that a later instance constrains.
+    let constrainedOf := fun (binder : Lean.Expr) ↦ binders.filterM fun other ↦ do
+      return (← other.fvarId!.getBinderInfo) == .instImplicit &&
+        binder.occurs (← Lean.Meta.inferType other)
+    let some monad ← binders.findM? fun binder ↦ do
+        return isTypeConstructorType (← Lean.Meta.inferType binder) &&
+          !(← constrainedOf binder).isEmpty
+      | return none
+    let constraints ← constrainedOf monad
+    let .forallE _ (.sort (.succ level)) _ _ := (← Lean.Meta.inferType monad).cleanupAnnotations
+      | return none
+    let value := definition.value.beta binders
+    -- An operation of the monad applies a constant whose rule holds at a parameter to the monad.
+    let applies := (value.find? fun expression ↦
+      match expression.getAppFn, expression.getAppArgs[0]? with
+      | .const constant _, some first =>
+        first == monad && (Translation.ruleOf? rules constant expression.getAppNumArgs
+          .parameter).any (·.domain == .parameter)
+      | _, _ => false).isSome
+    -- A run of a system in a monad gives a stream in the monad, which a target writes at the monad
+    -- of Effect alone, as the identity monad runs a system by its behavior.
+    let run := (body.find? fun expression ↦ match expression.getAppFn with
+      | .const constant _ => Translation.formerOf? rules constant == some .monadicStream
+      | _ => false).isSome
+    if !applies && !run && !identityAlone then
+      let binderName ← binderNameOf monad
+      let name := (ExportTypeScript.nameOf? (← Lean.getEnv) information.name
+        (.mkSimple binderName)).getD binderName
+      return some [(information, .parameter name)]
+    let kept := binders.filter fun binder ↦ binder != monad && !constraints.contains binder
+    -- The declaration at a monad, every instance on the monad synthesized at it, before the
+    -- channels that it takes as its leading binders.
+    let atMonad := fun (monadValue : Lean.Expr) (channels : Array Lean.Expr) ↦ do
+      let instances ← constraints.foldlM (init := #[]) fun instances constraint ↦ do
+        let constraintType := (← Lean.Meta.inferType constraint).replaceFVars
+          (#[monad] ++ constraints.take instances.size) (#[monadValue] ++ instances)
+        let some found ← Lean.Meta.synthInstance? constraintType
+          | Lean.throwError (Refusal.render (.noMonadInstance information.name constraintType))
+        return instances.push found
+      let replace := fun (expression : Lean.Expr) ↦
+        expression.replaceFVars (#[monad] ++ constraints) (#[monadValue] ++ instances)
+      let type ← Lean.Meta.mkForallFVars channels
+        (replace (← Lean.Meta.mkForallFVars kept body))
+      let atValue ← Lean.Meta.mkLambdaFVars channels
+        (replace (← Lean.Meta.mkLambdaFVars kept value))
+      return Lean.ConstantInfo.defnInfo
+        { definition with
+          type := ← Lean.instantiateMVars type, value := ← Lean.instantiateMVars atValue }
+    let some identity := (Translation.constantsOf rules (.type .identity)).head?
+      | Lean.throwError (Refusal.render (.missingRule "identity"))
+    let identityReading ← atMonad (Lean.mkConst identity [level]) #[]
+    if identityAlone then return some (if run then [] else [(identityReading, .identity)])
+    let some effect ← effectLabelOf? rules
+      | Lean.throwError (Refusal.render (.noEffectMonad information.name))
+    let effectReading ← Lean.Meta.withLocalDecl `E .implicit (.sort (.succ level)) fun failure ↦
+      Lean.Meta.withLocalDecl `R .implicit (.sort (.succ level)) fun requirements ↦
+        atMonad (Lean.mkApp2 (Lean.mkConst effect [level]) failure requirements)
+          #[failure, requirements]
+    if run then return some [(effectReading, .effect "E" "R")]
+    return some [(identityReading, .identity), (effectReading, .effect "E" "R")]
+
 /-- Gives the trees of the declarations of the core that a declaration of the theory takes, where
 the theory gives it a counterpart: the declaration, and the instance of the class of functors that
-a functor, a curried functor, or a type constructor takes, or refuses with the reason where the
+a functor, a curried functor, or a type constructor takes, every function in a monad at the
+identity monad alone where the reading takes it alone, or refuses with the reason where the
 declaration has none. -/
-def reifyDeclaration (packageNamespace name : Lean.Name) :
+def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool := false) :
     Lean.MetaM (List (Core.Declaration Tree Tree Tree)) := do
   let environment ← Lean.getEnv
   unless ExportTypeScript.isExported environment name do
@@ -490,8 +569,32 @@ def reifyDeclaration (packageNamespace name : Lean.Name) :
   -- A functor takes an instance of the class of functors, which the theory must give.
   let instanceOf := fun (typeParameters : List (Core.TypeParameter Tree)) ↦ do
     if (← functorClassOf).isNone then Lean.throwError (Refusal.render (.noInstanceClass name))
-    return Core.Declaration.instance reference (← derived .instance) typeParameters
+    return Core.Declaration.instance reference (← derived .instance) typeParameters none
   let kind ← kindOf name
+  -- A function takes its signature after its type parameters, with a type parameter for every
+  -- field whose value is a type of a bundled structure among its parameters, such as `State` of a
+  -- coalgebra, and its body is read apart, where a target takes the function from the theory.
+  let functionOf := fun (functionReference : Core.Reference) (documentation : Core.Documentation)
+      (typeParameters : List (Core.TypeParameter Tree)) (monad : Option Core.FunctionMonad)
+      (rest : Lean.Expr) (value? : Option Lean.Expr) ↦
+    unbundledOf rest value? fun bundledParameters unbundled ↦ do
+      let unbundled ← normalizedOf rules unbundled
+      return [Core.Declaration.function functionReference documentation
+        (typeParameters.map (·.name)) (← bundledParameters.mapM binderNameOf) monad
+        (← reify context (fuelOf unbundled) unbundled) none]
+  -- A function in a monad is read at every monad that it is written at, the one at the monad of
+  -- Effect under its name followed by `Effect`, after a final `M` that names a function in a monad
+  -- in Lean, as Effect names the functions of its effects.
+  if kind matches .function then
+    if let some readings ← functionMonadsOf rules (← Lean.getConstInfo name) identityAlone then
+      return ← readings.flatMapM fun (information, monad) ↦
+        parametersOf rules information fun parameters rest value? ↦ do
+          let typeParameters ← parameters.toList.mapM (typeParameterOf context)
+          match monad with
+          | .effect .. =>
+            functionOf reference.atEffect (← derived .effect) typeParameters (some monad) rest
+              value?
+          | _ => functionOf reference (← comment ()) typeParameters (some monad) rest value?
   parametersOf rules (← Lean.getConstInfo name) fun parameters rest value? ↦ do
     let typeParameters ← parameters.toList.mapM (typeParameterOf context)
     let fieldsOf := fun (structureName : Lean.Name) (fields : List (Lean.Name × Lean.Expr)) ↦
@@ -545,8 +648,19 @@ def reifyDeclaration (packageNamespace name : Lean.Name) :
                 (arguments ++ bundled) value))
             catch _ => pure none
           | none => pure none
+        -- A kind of system whose monad is a type parameter takes its constructor at the monad of
+        -- Effect as well, with every type parameter but the monad.
+        let effectConstructor ←
+          match ordered.any (fun parameter ↦
+              parameter.kind == .constructor && parameter.default.isSome),
+            ← effectLabelOf? rules with
+          | true, some effect =>
+            pure [Core.Declaration.effectConstructor reference (← derived .effectConstructor)
+              (ordered.filter (·.default.isNone))
+              (← declarationReferenceOf packageNamespace effect)]
+          | _, _ => pure []
         return [.bundle reference (← comment ()) (← derived .constructor) ordered extended
-          (← fieldsOf structureName fields)]
+          (← fieldsOf structureName fields)] ++ effectConstructor
     | .functor =>
       let some value := value? | Lean.throwError (Refusal.render (.valuelessFunctor name))
       lambdaObjectOf rules value rest fun target object ↦ do
@@ -588,15 +702,7 @@ def reifyDeclaration (packageNamespace name : Lean.Name) :
     | .type =>
       let some value := value? | Lean.throwError (Refusal.render (.valuelessType name))
       return [.alias reference (← comment ()) typeParameters (← reify context (fuelOf value) value)]
-    | .function =>
-      -- A bundled structure among the parameters gives the function a type parameter for every
-      -- field whose value is a type, such as `State` of a coalgebra.
-      unbundledOf rest value? fun bundledParameters unbundled ↦ do
-        let unbundled ← normalizedOf rules unbundled
-        -- The body is read apart, where a target takes the function from the theory.
-        return [.function reference (← comment ()) (typeParameters.map (·.name))
-          (← bundledParameters.mapM binderNameOf) (← reify context (fuelOf unbundled) unbundled)
-          none]
+    | .function => functionOf reference (← comment ()) typeParameters none rest value?
     | .value =>
       unless parameters.isEmpty do Lean.throwError (Refusal.render (.parametricValue name))
       -- The value is evaluated apart from the reading, by the kernel of Lean alone.
@@ -607,14 +713,16 @@ def reifyDeclaration (packageNamespace name : Lean.Name) :
       return [.value reference (← comment ()) (← reify context (fuelOf rest) rest) value]
 
 /-- Gives the trees of a module of the core that a module of the theory takes: the declarations of
-the module that the theory gives a counterpart, in the order of their lines, and the class of
-functors, where the theory gives one a counterpart. -/
-def reifyModule (packageNamespace module : Lean.Name) :
+the module that the theory gives a counterpart, in the order of their lines, every function in a
+monad at the identity monad alone where the reading takes it alone, and the class of functors, where
+the theory gives one a counterpart. -/
+def reifyModule (packageNamespace module : Lean.Name) (identityAlone : Bool := false) :
     Lean.MetaM (Core.Module Tree Tree Tree) := do
   let source := Source.moduleOf (← Lean.getEnv) module
   return {
     module
-    declarations := ← source.declarations.flatMapM (reifyDeclaration packageNamespace)
+    declarations := ← source.declarations.flatMapM fun name ↦
+      reifyDeclaration packageNamespace name identityAlone
     functorClass := ← (← functorClassOf).mapM (declarationReferenceOf packageNamespace) }
 
 end Translator.Lean

@@ -68,7 +68,10 @@ end Geometry
 /-- Gives the names that a module re-exports of the declarations of the core that a declaration of
 the theory takes. -/
 meta def reexportsOf (name : Lean.Name) : Lean.MetaM (List String) := do
-  return (← Translator.declarationsOf `Geometry name).flatMap Translator.reexportsOf
+  let functorClass ← (← Translator.Lean.functorClassOf).mapM
+    (Translator.Lean.declarationReferenceOf `Geometry)
+  return (← Translator.declarationsOf `Geometry name).flatMap
+    (Translator.reexportsOf functorClass)
 
 /-- Gives the implementations of the declarations of the core that a declaration of the theory
 takes, with the class of functors of the theory. -/

@@ -67,7 +67,7 @@ info: [("Walker.make",
       .function
         { declaration := `Geometry.Walker.retrace, module := `Geometry.Walker,
           words := ["retrace"] }
-        ⟨"The walker that reverses every input.", []⟩ ["Input"] ["State"]
+        ⟨"The walker that reverses every input.", []⟩ ["Input"] ["State"] none
         (.function [] [.mk "walker" walkerOf,
           .mk "reverse" (.function [] [.mk "input" (.parameter "Input")] (.parameter "Input"))]
           walkerOf)
@@ -89,7 +89,7 @@ info: [("Walker.make",
       { module := `Geometry.Walker, functorClass := none, declarations := [
         .function
           { declaration := `Geometry.Walker.drift, module := `Geometry.Walker, words := ["drift"] }
-          ⟨"The trace of a state.", []⟩ ["State", "Trace"] []
+          ⟨"The trace of a state.", []⟩ ["State", "Trace"] [] none
           (.function [] [.mk "state" (.parameter "State")] (.parameter "Trace")) none] }
   then Lean.throwError refusal.render
 
@@ -100,6 +100,6 @@ info: [("Walker.make",
       { module := `Geometry.Walker, functorClass := none, declarations := [
         .function
           { declaration := `Geometry.Walker.drift, module := `Geometry.Walker, words := ["drift"] }
-          ⟨"The state after a state.", []⟩ ["State"] []
+          ⟨"The state after a state.", []⟩ ["State"] [] none
           (.function [] [.mk "state" (.parameter "State")] (.parameter "State")) none] }
   then Lean.throwError refusal.render

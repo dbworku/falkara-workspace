@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Declaration
+public import Lean.Meta.Basic
 public import Translator.Lean.Elaborate.Term
 
 import Translator.Lean.Reify
@@ -24,7 +24,9 @@ product of the carriers of its parameters, such as `first.V × second.V`.
 
 The body is the value of the definition as it stands, neither unfolded nor reduced, so the term of
 the core keeps the form that the theory writes, and what the reading unfolds is the rules of the
-translator alone.
+translator alone. The body of the instance of a functor is the right side of the equation that the
+rules give the functor, which states the action of the functor on a morphism at a value, as the
+action of a functor of Mathlib is written in the terms of Mathlib, which no rule reads.
 
 The definition opens a function for every parameter of its signature, each binding a name that the
 theory writes, so a definition that leaves a parameter to its body, as an eta-reduced definition
@@ -128,5 +130,27 @@ def bodyOf (context : Elaborate.TermContext) (packageNamespace name : Lean.Name)
         let term ← tree.toTerm { context with types }
           (tree.source.approxDepth.toNat + unfoldingDepth)
         return { parameters := names, term }
+
+/-- Gives the action on a morphism at a value of a functor that the theory gives an instance, the
+right side of the equation that the rules of the translator give the functor, by the names of the
+morphism and the value, the last two variables of the equation, or refuses with the reason where
+the functor has no equation, the equation is no equality of a morphism at a value, or its right
+side has no term of the core. -/
+def instanceBodyOf (context : Elaborate.TermContext) (packageNamespace functor : Lean.Name) :
+    Lean.MetaM (Except Refusal Core.Body) := do
+  let some equation := Falkara.Translation.instanceEquationOf? (← Lean.getEnv) functor
+    | return .error (.noInstanceEquation functor)
+  Lean.Meta.forallTelescope (← Lean.getConstInfo equation).type fun binders statement ↦ do
+    let some (_, left, right) := statement.eq? | return .error (.noInstanceEquality equation)
+    let some value := binders.back? | return .error (.noInstanceEquality equation)
+    let some morphism := binders.pop.back? | return .error (.noInstanceEquality equation)
+    -- The right side is read at the type of the left side as the reading gives it, the object of
+    -- the functor, which names the fields of a pair where its declaration names them.
+    let tree ← reifyTerm context.rules packageNamespace (fuelOf right)
+      (some (← shapeOf context.rules (fuelOf left) left)) right
+    let parameters := [← binderNameOf morphism, ← binderNameOf value]
+    return do
+      let term ← tree.toTerm context (tree.source.approxDepth.toNat + unfoldingDepth)
+      return { parameters, term }
 
 end Translator.Lean

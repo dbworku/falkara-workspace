@@ -5,6 +5,7 @@ import Falkara.Translation.Rules
 import all Falkara.References
 import all Falkara.Simulation.Coalgebra
 import all Falkara.Simulation.Coalgebra.MealyMachine
+import all Falkara.Simulation.Functor.EffectFunctor
 
 /-!
 # Design

@@ -18,8 +18,9 @@ as a function of `value`, and a function of the theory on its explicit arguments
 function other than the pair constructor, the first element of a stream that the test does not
 draw, a primitive that the target does not implement, and a constant of which nothing tells refuse
 with the reason. The body of the map of the outputs of a stream coalgebra translates into the
-construction of a stream coalgebra by the function of its state that binds the step of the
-coalgebra and gives the record of the mapped output and the next state.
+construction of a stream coalgebra by the function of its state that maps the step of the
+coalgebra in its monad by the function that gives the record of the mapped output and the next
+state.
 
 ## Implementation Notes
 
@@ -34,12 +35,12 @@ open Translator Translator.Lean
 /-- The rules that the checks translate by, as the list of the rules of the translator gives
 them. -/
 meta def termRules : List Falkara.Translation.Rule :=
-  [{ constant := `Prod.mk, arity := 4, domain := none, action := .structural .pair },
-    { constant := `Prod.fst, arity := 3, domain := none, action := .structural .first },
-    { constant := `Stream'.head, arity := 2, domain := none, action := .structural .head },
-    { constant := `Stream'.map, arity := 4, domain := none, action := .primitive .streamMap },
-    { constant := `Stream'.zip, arity := 6, domain := none, action := .primitive .streamZip },
-    { constant := `Stream'.Seq.destruct, arity := 2, domain := none,
+  [{ constant := `Prod.mk, arity := 4, domain := .every, action := .structural .pair },
+    { constant := `Prod.fst, arity := 3, domain := .every, action := .structural .first },
+    { constant := `Stream'.head, arity := 2, domain := .every, action := .structural .head },
+    { constant := `Stream'.map, arity := 4, domain := .every, action := .primitive .streamMap },
+    { constant := `Stream'.zip, arity := 6, domain := .every, action := .primitive .streamZip },
+    { constant := `Stream'.Seq.destruct, arity := 2, domain := .every,
       action := .primitive .sequenceDestruct }]
 
 /-- The context that the checks translate in, with one stream that the test draws. -/
@@ -141,9 +142,10 @@ error: `unknown` has no expression in a test of TypeScript.
     | .ok term =>
       return term == .construct streamCoalgebra none [("structure",
         .morphism (.lambda ⟨.name "state", none⟩
-          (.bind "step"
-            (.applyMorphism (.field (.bound "coalgebra") "structure") (.bound "state"))
-            (.pair (some ("output", "next"))
-              (.apply (.bound "f") (.field (.bound "step") "output"))
-              (.field (.bound "step") "next")))))]
+          (.primitive .monadMap
+            [.lambda ⟨.name "step", none⟩
+              (.pair (some ("output", "next"))
+                (.apply (.bound "f") (.field (.bound "step") "output"))
+                (.field (.bound "step") "next")),
+              .applyMorphism (.field (.bound "coalgebra") "structure") (.bound "state")])))]
     | .error refusal => Lean.throwError refusal.render

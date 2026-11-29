@@ -9,7 +9,6 @@ public import Falkara.Simulation.Coalgebra.MealyMachine
 
 import Falkara.Counterpart
 import Falkara.References
-import Mathlib.Data.Stream.Init
 
 /-!
 # Deterministic Automaton
@@ -28,9 +27,8 @@ The behavior takes its name from the behavior map of Jacobs, as that of a stream
 It gives the output of every state that the inputs lead through, the output of the state itself
 first, as the automaton gives an output from a state before any input, whereas the behavior map
 of the section gives the output after a finite sequence of inputs alone. TypeScript writes both
-streams as streams of Effect, and the module of the package takes a stream of inputs that may fail
-or need services and passes both on to the outputs, as the contract admits a function more general
-than the theory states.
+streams as streams of Effect, which takes a stream of inputs that may fail or need services and
+passes both on to the outputs.
 
 The behavior is the output of every state of the scan of the transitions, `Stream'.scan`, the state
 itself first, which TypeScript writes by the scan of Effect. The theory states the behavior on
@@ -42,7 +40,10 @@ automaton gives an output from every state it reaches.
 The automaton gives the next state upon an input in a lawful monad, the identity monad `Id` unless
 a monad is given, and its output without one, so that a transition may take an effect, such as one
 of `EffectFunctor`, whereas the output of a state stays a value that observing the state never runs
-twice. The automata in the identity monad are those of the section.
+twice. The automata in the identity monad are those of the section. The behavior in a monad,
+`behaviorM`, is the map of the scan of the transitions in the monad, so it gives the output of a
+state before the transition from the state runs, and the output of the state whose transition fails
+before the failure.
 
 The Mealy machine of an automaton gives upon every input the output of its state, so that it gives
 on infinite streams the behavior of the automaton, and its steps and its compositions are those of
@@ -65,7 +66,12 @@ input in a monad. -/
     (m → "Monad")
     constructor
       r"Creates a deterministic automaton from the function that gives from every state an output
-      and the next state upon every input."]
+      and the next state upon every input."
+    effectConstructor
+      r"Creates a deterministic automaton whose every transition is an effect from the function
+      that gives from every state an output and the effect of the next state upon every input,
+      taking its types from the annotations of the parameters of the function and from the effects
+      it gives."]
 abbrev DeterministicAutomaton (Input Output : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
@@ -96,13 +102,14 @@ space of the automaton. -/
 @[counterpart
   typescript
     r"The automaton that maps every output of a deterministic automaton by a function, upon the
-    state space of the automaton."]
-def DeterministicAutomaton.mapOutput {Input Output MappedOutput : Type u}
-    (automaton : DeterministicAutomaton Input Output) (f : (output : Output) → MappedOutput) :
-    DeterministicAutomaton Input MappedOutput where
+    state space of the automaton."
+    (m → "Monad")]
+def DeterministicAutomaton.mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u}
+    [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m)
+    (f : (output : Output) → MappedOutput) : DeterministicAutomaton Input MappedOutput m where
   V := automaton.V
   str := TypeCat.ofHom fun state ↦
-    let step : Output × (Input ⟶ automaton.V) := automaton.str state
+    let step : Output × (Input ⟶ m automaton.V) := automaton.str state
     (f step.1, step.2)
 
 /-- The automaton that maps every input by a function before a deterministic automaton takes it,
@@ -110,13 +117,14 @@ upon the state space of the automaton. -/
 @[counterpart
   typescript
     r"The automaton that maps every input by a function before a deterministic automaton takes it,
-    upon the state space of the automaton."]
-def DeterministicAutomaton.mapInput {Input MappedInput Output : Type u}
-    (automaton : DeterministicAutomaton Input Output) (f : (input : MappedInput) → Input) :
-    DeterministicAutomaton MappedInput Output where
+    upon the state space of the automaton."
+    (m → "Monad")]
+def DeterministicAutomaton.mapInput {Input MappedInput Output : Type u} {m : Type u → Type u}
+    [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m)
+    (f : (input : MappedInput) → Input) : DeterministicAutomaton MappedInput Output m where
   V := automaton.V
   str := TypeCat.ofHom fun state ↦
-    let step : Output × (Input ⟶ automaton.V) := automaton.str state
+    let step : Output × (Input ⟶ m automaton.V) := automaton.str state
     (step.1, TypeCat.ofHom fun input ↦ step.2 (f input))
 
 /-- The Mealy machine that a deterministic automaton runs as, which gives upon every input the
@@ -126,15 +134,57 @@ output of the state and the state that the input leads to, upon the state space 
   typescript
     r"The Mealy machine that a deterministic automaton runs as, which gives upon every input the
     output of the state and the state that the input leads to, upon the state space of the
-    automaton."]
-def DeterministicAutomaton.toMealyMachine {Input Output : Type u}
-    (automaton : DeterministicAutomaton Input Output) : MealyMachine Input Output where
+    automaton."
+    effect
+      r"The Mealy machine that a deterministic automaton whose every transition is an effect runs
+      as, which gives upon every input the output of the state and the state that the input leads
+      to, upon the state space of the automaton."]
+def DeterministicAutomaton.toMealyMachine {Input Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m) :
+    MealyMachine Input Output m where
   V := automaton.V
   str := TypeCat.ofHom fun state ↦
-    let step : Output × (Input ⟶ automaton.V) := automaton.str state
-    (TypeCat.ofHom fun input ↦ (step.1, step.2 input) : Input ⟶ Output × automaton.V)
+    let step : Output × (Input ⟶ m automaton.V) := automaton.str state
+    (TypeCat.ofHom fun input ↦ (fun (next : automaton.V) ↦ (step.1, next)) <$> step.2 input :
+      Input ⟶ m (Output × automaton.V))
+
+/-- The behavior of a deterministic automaton in a monad, which gives from every state upon a
+stream of inputs the stream in the monad of the outputs of the state and of every state that the
+inputs lead to one after another. -/
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
+  typescript
+    r"The behavior of a deterministic automaton in a monad, which gives from every state upon a
+    stream of inputs the stream in the monad of the outputs of the state and of every state that
+    the inputs lead to one after another."
+    effect
+      r"The behavior of a deterministic automaton whose every transition is an effect, which gives
+      from every state upon a stream of inputs the stream of the outputs of the state and of every
+      state that the inputs lead to one after another, and fails where a transition or the inputs
+      fail."]
+def DeterministicAutomaton.behaviorM {Input Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m) (state : automaton.V)
+    (inputs : Stream' Input) : MonadicStream m Output :=
+  MonadicStream.map (fun current ↦
+      let step : Output × (Input ⟶ m automaton.V) := automaton.str current
+      step.1)
+    (MonadicStream.scan
+      (fun current input ↦
+        let step : Output × (Input ⟶ m automaton.V) := automaton.str current
+        step.2 input)
+      state inputs)
 
 namespace DeterministicAutomaton
+
+/-- In the identity monad, every prefix of the behavior of a deterministic automaton in a monad is
+the prefix of its behavior. -/
+theorem behaviorM_take {Input Output : Type u} (automaton : DeterministicAutomaton Input Output)
+    (state : automaton.V) (inputs : Stream' Input) (count : ℕ) :
+    automaton.behaviorM state inputs count = (automaton.behavior state inputs).take count := by
+  unfold DeterministicAutomaton.behaviorM DeterministicAutomaton.behavior
+  rw [← Stream'.map_take]
+  simp only [MonadicStream.map]
+  rw [MonadicStream.scan_id]
+  rfl
 
 /-- The behavior of a deterministic automaton at a state upon a stream of inputs opens with the
 output of the state and goes on with the behavior at the state that the first input leads to upon

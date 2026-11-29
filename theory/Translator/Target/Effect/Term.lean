@@ -5,7 +5,6 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Term
 public import Translator.Target.Effect.Declaration
 public import Translator.Target.Effect.Rules
 
@@ -47,11 +46,14 @@ theory is one, and TypeScript reads an array that nothing types as an array of t
 elements, as where a function that gives a pair is the step of `Stream.unfold`.
 
 The body of a function lies in a generated module, which takes no value of a module of the package,
-as the module of the package imports the generated module. A bundled structure of its module is
-the object of its fields there, as its constructor gives that object, and every other structure
-takes the constructor of the generated module of its declaration. A function of the theory is
+as the module of the package imports the generated module. A bundled structure is the object of its
+fields there, as its constructor gives that object at the identity monad alone, while the object
+takes the type that its place expects at every monad, and every other structure takes the
+constructor of the generated module of its declaration. A function of the theory is
 called in the generated module of its declaration, where that module implements it, and refuses
-otherwise.
+otherwise, and a body at the monad of Effect calls a function in a monad at the monad of Effect,
+where the generated module implements it there, as the function at the same monad is the one that
+its definition applies.
 
 The one value of the type of one value is no parameter of a function, and a pattern refuses it as
 a component of a pair, which no reading of the theory gives.
@@ -73,12 +75,15 @@ structure TermContext where
   /-- The module of the theory whose generated module the term is the body of a function of, where
   it is one, as such a term takes no value of a module of the package. -/
   module : Option Lean.Name := none
-  /-- The bundled structures of that module, which the term builds as an object, as their
+  /-- The bundled structures of the theory, which the term builds as an object, as their
   constructor gives the object of its fields itself. -/
   bundles : List Core.Reference := []
   /-- The functions whose generated module implements them, by their module and their name, which
   the body of a function calls there. -/
   generated : List (Lean.Name × String) := []
+  /-- The monad that the function whose body the term is is written at, where it is written at
+  one, at which the body calls every function in a monad. -/
+  monad : Option Core.FunctionMonad := none
 
 /-- Gives the symbol of a member of the module of the package that holds a declaration, which a
 test imports as a namespace after the last word of the module of the theory. -/
@@ -149,6 +154,9 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     return .expression (.object [.mk none firstName (expressionOf (← lowerBody context first)),
       .mk none secondName (expressionOf (← lowerBody context second))])
   | .morphism function => lowerBody context function
+  | .functorMap functor morphism =>
+    return .expression (.call (.member (.identifier functor.decapitalize) "map")
+      [expressionOf (← lowerBody context morphism)])
   | .apply function argument | .applyMorphism function argument =>
     return .expression (.call (expressionOf (← lowerBody context function))
       [expressionOf (← lowerBody context argument)])
@@ -185,12 +193,17 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     | none => return .expression (.call
         (.symbol (packageOf context.theory reference (valueNameOf reference))) arguments)
     | some module =>
+      -- A body at the monad of Effect calls a function in a monad at the monad of Effect, where
+      -- the function is written there, and the function itself otherwise.
+      let name := if context.monad matches some (.effect ..) &&
+          context.generated.contains (reference.module, valueNameOf reference.atEffect) then
+          valueNameOf reference.atEffect
+        else valueNameOf reference
       -- A function whose generated module does not implement it lies in the module of the
       -- package alone, which the generated module never takes a value of.
-      unless context.generated.contains (reference.module, valueNameOf reference) do
+      unless context.generated.contains (reference.module, name) do
         throw (.bodyReference reference.declaration)
-      return .expression (.call
-        (theoryMemberOf context.theory module reference (valueNameOf reference)) arguments)
+      return .expression (.call (theoryMemberOf context.theory module reference name) arguments)
   | .primitive primitive arguments => do
     let arguments ← lowerTerms context arguments
     match rule primitive with

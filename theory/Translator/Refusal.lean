@@ -77,6 +77,14 @@ inductive Refusal where
   | unexportedTypeLambda (constructor : Lean.Expr) (name : Lean.Name)
   /-- A type constructor or a functor has no type lambda. -/
   | noTypeLambda (constructor : Lean.Expr)
+  /-- A stream in a monad takes a monad other than the monad of Effect. -/
+  | foreignMonadicStream (monad : Lean.Expr)
+  /-- A module of a package re-exports the instance of a functor that the rules of the translator
+  give no equation. -/
+  | noInstanceEquation (functor : Lean.Name)
+  /-- The equation of an instance is no equality of the action of a functor on a morphism at a
+  value. -/
+  | noInstanceEquality (equation : Lean.Name)
   /-- The result of a function type depends on its parameter. -/
   | dependentResult (type : Lean.Expr) (parameter : Lean.Name)
   /-- A function type leaves a parameter unnamed. -/
@@ -97,6 +105,8 @@ inductive Refusal where
   | noNatural (expression reduced : Lean.Expr)
   /-- An expression reduces to no integer. -/
   | noInteger (expression reduced : Lean.Expr)
+  /-- A computation reduces to no result. -/
+  | noResult (expression reduced : Lean.Expr)
   /-- A value takes a structure that the theory never gives a counterpart. -/
   | unexportedStructureValue (name structureName : Lean.Name)
   /-- A value takes a structure that takes parameters. -/
@@ -241,6 +251,14 @@ inductive Refusal where
   | arguments
   /-- Reading an expression takes more steps than its fuel allows. -/
   | fuel (expression : Lean.Expr)
+  /-- Erasing the operations of the identity monad from the body of a function takes more steps
+  than its fuel allows. -/
+  | identityFuel (name : Lean.Name)
+  /-- Lean synthesizes no instance that a function in a monad takes at a monad it is written at. -/
+  | noMonadInstance (name : Lean.Name) (instance_ : Lean.Expr)
+  /-- A function in a monad applies an operation of the monad, while the theory gives the monad of
+  Effect no counterpart. -/
+  | noEffectMonad (name : Lean.Name)
 
 /-- Gives the message of a refusal. -/
 def Refusal.render : Refusal → Lean.MessageData
@@ -272,6 +290,12 @@ def Refusal.render : Refusal → Lean.MessageData
   | .unexportedTypeLambda constructor name => m!"`{constructor}` has no type lambda in \
       TypeScript, as the theory never gives `{name}` a counterpart in TypeScript."
   | .noTypeLambda constructor => m!"`{constructor}` has no type lambda in TypeScript."
+  | .foreignMonadicStream monad => m!"A stream in the monad `{monad}` has no type in TypeScript, \
+      as a stream in a monad takes one at the monad of Effect alone."
+  | .noInstanceEquation functor => m!"The instance of `{functor}` has no body in TypeScript, as \
+      the rules of the translator give its functor no equation of its action on a morphism."
+  | .noInstanceEquality equation => m!"`{equation}` gives no body of an instance, as it is no \
+      equality of the action of a functor on a morphism at a value."
   | .dependentResult type parameter => m!"`{type}` has no type in TypeScript, as its result \
       depends on its parameter `{parameter}`."
   | .unnamedParameter type => m!"`{type}` has no type in TypeScript, as TypeScript names every \
@@ -290,6 +314,8 @@ def Refusal.render : Refusal → Lean.MessageData
       natural number."
   | .noInteger expression reduced => m!"`{expression}` reduces to `{reduced}`, which is no \
       integer."
+  | .noResult expression reduced => m!"`{expression}` reduces to `{reduced}`, which is no \
+      result of a computation."
   | .unexportedStructureValue name structureName => m!"`{name}` has no value in TypeScript, as \
       `{structureName}` is no structure that the theory gives a counterpart in TypeScript."
   | .parametricStructureValue structureName => m!"`{structureName}` has no value in TypeScript, \
@@ -412,6 +438,13 @@ def Refusal.render : Refusal → Lean.MessageData
       directory to write its diagnostics and its program into."
   | .fuel expression => m!"`{expression}` has no translation, as reading it takes more steps than \
       its depth and the unfoldings of the translator allow."
+  | .identityFuel name => m!"`{name}` has no body at the identity monad, as erasing the \
+      operations of the monad takes more steps than the depth of the body allows."
+  | .noMonadInstance name instance_ => m!"`{name}` has no declaration at a monad it is written \
+      at, as Lean synthesizes no instance of `{instance_}`."
+  | .noEffectMonad name => m!"`{name}` has no declaration at the monad of Effect, as the theory \
+      gives no type constructor of the computations that read requirements and may fail a \
+      counterpart."
 
 /-- A reason why Lean refuses a design of the editor, which names the box, the port, and the
 parameter that it concerns by the names of the design and every term and type as Lean prints them

@@ -6,7 +6,6 @@ Authors: Filip Falcon
 module
 
 public import Translator.Core.Declaration
-public import Translator.Core.Term
 
 /-!
 # Specification
@@ -121,13 +120,19 @@ structure Specification where
   comparison : Comparison
   deriving Repr, BEq
 
-/-- The value that the kernel of Lean computes for a vector: a value, or the values of the first
-elements of a stream or a sequence. -/
+/-- The value that the kernel of Lean computes for a vector: a value, the values of the first
+elements of a stream or a sequence, or the result of a computation, the value that it gives or the
+value that it fails with. -/
 inductive Expected where
   /-- A value. -/
   | value (value : Value)
   /-- The values of the first elements of a stream or a sequence. -/
   | prefix (values : List Value)
+  /-- The result of a computation, whether it fails and the value that it gives or fails with. -/
+  | result (failed : Bool) (value : Value)
+  /-- The results of the computations of the prefixes of a stream in a monad at every count from
+  0 on, each whether it fails and the prefix that it gives or the value that it fails with. -/
+  | prefixes (results : List (Bool × Value))
   deriving Repr, BEq
 
 /-- A vector of a primitive as a check of the rule of a target: the term that applies the

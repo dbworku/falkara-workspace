@@ -12,7 +12,9 @@ both takes and gives, that a declaration takes at the variances it declares, and
 nowhere; a type parameter that is a functor with its default value; and the signature of a function
 as a type alias, as an interface that pipes a stream into the function with the channels `E` and
 `R`, and as an interface without its first parameter, as `Function.dual` of Effect gives it, where
-the function is an operation on a type.
+the function is an operation on a type. A function at the monad of Effect gives every parameter
+that names the monad channels of its own, `E` and `R` and then `E2` and `R2`, and its result their
+unions, and a function at a monad that is a type parameter takes the monad as a type lambda.
 
 ## Implementation Notes
 
@@ -75,12 +77,46 @@ export type IsPositive = (value: Rational.Rational) => boolean;
       [.type (.parameter "X")] [[true]]
   IO.print (TypeScript.Statement.printBlock
     [functionStatementOf context { text := "Gives the outputs of a system.", addresses := [] }
-        "Outputs" ["Input", "Output"]
+        "Outputs" ["Input", "Output"] none
         (.function []
           [.mk "system" system, .mk "inputs" (.stream (.parameter "Input"))]
           (.stream (.parameter "Output"))),
       functionStatementOf context { text := "Shifts a coordinate by an offset.", addresses := [] }
-        "Shift" ["X"]
+        "Shift" ["X"] none
         (.function [] [.mk "coordinate" coordinate, .mk "offset" (.parameter "X")] coordinate),
       functionStatementOf context { text := "Tells whether a value is positive.", addresses := [] }
-        "IsPositive" [] (.function [] [.mk "value" .rational] .boolean)])
+        "IsPositive" [] none (.function [] [.mk "value" .rational] .boolean)])
+
+/--
+info: /** Joins two machines in a monad. */
+export interface Join {
+<Input, E, R, E2, R2>(first: Machine<Input, Effect<E, R>>, second: Machine<Input, Effect<E2, R2>>): Machine<Input, Effect<E | E2, R | R2>>;
+<Input, E2, R2>(second: Machine<Input, Effect<E2, R2>>): <E, R>(first: Machine<Input, Effect<E, R>>) => Machine<Input, Effect<E | E2, R | R2>>;
+}
+
+/** Relabels the inputs of a machine in any monad. */
+export interface Relabel {
+<Input, Monad extends HKT.TypeLambda>(machine: Machine<Input, Monad>, label: Input): Machine<Input, Monad>;
+<Input>(label: Input): <Monad extends HKT.TypeLambda>(machine: Machine<Input, Monad>) => Machine<Input, Monad>;
+}
+-/
+#guard_msgs in
+#eval
+  let context : Context := { theory := .anonymous, mainModule := `System, channels := false }
+  let machine := fun (monad : Core.Constructor) ↦ Core.TypeTerm.named
+    { declaration := `Machine, module := `System, words := ["Machine"] }
+    [.type (.parameter "Input"), .constructor monad] [[true], [true]]
+  let effect : Core.Constructor := .named
+    { declaration := `Effect, module := `System, words := ["Effect"] }
+    [.type (.parameter "E"), .type (.parameter "R")] [[true], [true]]
+  IO.print (TypeScript.Statement.printBlock
+    [functionStatementOf context { text := "Joins two machines in a monad.", addresses := [] }
+        "Join" ["E", "R", "Input"] (some (.effect "E" "R"))
+        (.function [] [.mk "first" (machine effect), .mk "second" (machine effect)]
+          (machine effect)),
+      functionStatementOf context
+        { text := "Relabels the inputs of a machine in any monad.", addresses := [] }
+        "Relabel" ["Input", "Monad"] (some (.parameter "Monad"))
+        (.function []
+          [.mk "machine" (machine (.parameter "Monad")), .mk "label" (.parameter "Input")]
+          (machine (.parameter "Monad")))])

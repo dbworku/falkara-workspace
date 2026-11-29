@@ -32,7 +32,7 @@ open Translator.Core
       [.data point documentation documentation documentation
           [{ name := "first", documentation, type := .named coordinate }],
         .function { point with declaration := `Geometry.pointAt, words := ["PointAt"] }
-          documentation ["X"] []
+          documentation ["X"] [] none
           (.function []
             [.mk "coordinate" (.named coordinate [] []), .mk "value" (.parameter "X")]
             (.option (.named point [] [])))

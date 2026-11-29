@@ -90,10 +90,11 @@ it cannot read or write.
 
 The mode `design` alone elaborates the texts of Lean that a design holds, by
 `Translator.Lean.Design`, the one module of the translator that imports the elaborator of Lean, and
-the program takes the interpreter of Lean for it. The modes `design` and the writing of the files
-import the modules of the theory with their environment extensions and run their initializers, the
-one for the notations of the texts and the other for the information of the matchers that the body
-of a function takes its patterns apart by.
+the program takes the interpreter of Lean for it. Every mode imports the modules of the theory with
+their environment extensions and runs their initializers, the mode `design` for the notations of
+the texts, the writing of the files for the information of the matchers that the body of a
+function takes its patterns apart by, and every mode for the instances of the monads that a
+function in a monad is written at.
 
 The program writes a file for every module of the theory rather than for every module of the
 package, so that the package keeps a module of its own beside every module of the theory, as Effect
@@ -117,20 +118,24 @@ namespace Translator
 
 open Translator.Lean
 
-/-- Runs a computation of the translator in an environment, as a program runs it. -/
+/-- Runs a computation of the translator in an environment, as a program runs it, without a limit of
+heartbeats, as every reading of the translator ends by its fuel and the kernel of Lean reduces a
+value as long as the value takes. -/
 def runIn {α : Type} (environment : Lean.Environment) (computation : Lean.MetaM α) : IO α := do
   let (value, _) ← (computation.run' {} {}).toIO
-    { fileName := "", fileMap := default } { env := environment }
+    { fileName := "", fileMap := default, maxHeartbeats := 0 } { env := environment }
   return value
 
-/-- Gives the context of a translation into the core: the rules of the translator and the
-declaration that labels the identity functor, where the theory gives one a counterpart. -/
+/-- Gives the context of a translation into the core: the rules of the translator, the declaration
+that labels the identity functor, and the declaration that states the monad of Effect, where the
+theory gives each a counterpart. -/
 def contextOf (packageNamespace : Lean.Name) : Lean.MetaM Elaborate.Context := do
   let rules ← rulesOf
   return {
     rules
     identity := ← (identityLabelOf? (← Lean.getEnv) rules).mapM
-      (declarationReferenceOf packageNamespace) }
+      (declarationReferenceOf packageNamespace)
+    effect := ← (← effectLabelOf? rules).mapM (declarationReferenceOf packageNamespace) }
 
 /-- Gives the declarations of the core that a declaration of the theory takes, where the theory
 gives it a counterpart in TypeScript, or fails with the reason where the declaration has none. -/
@@ -181,7 +186,8 @@ def schemaOf (packageNamespace : Lean.Name) (type : Lean.Expr) : Lean.MetaM Stri
 the order of `ExportTypeScript.Derived.order`: the schema and the constructor of a structure of
 data, the constructor of any other structure and of a bundled structure, the schema of a
 refinement, the constructor and the axioms of a class of functors, and the instance of a functor, a
-curried functor, and a type constructor. -/
+curried functor, and a type constructor, beside the function at the monad of Effect that a function
+in a monad takes, which its definition tells. -/
 def derivedOf : DeclarationKind → List Falkara.ExportTypeScript.Derived
   | .dataStructure => [.schema, .constructor]
   | .structure | .bundled => [.constructor]
@@ -197,22 +203,41 @@ def surplusOf (name : Lean.Name) : Lean.MetaM (List Refusal) := do
   let environment ← Lean.getEnv
   -- A theorem takes a test and no declaration, so the translator derives no function from it.
   let derived ← if environment.find? name matches some (.thmInfo _) then pure [] else
-    derivedOf <$> kindOf name
+    let kind ← kindOf name
+    -- A function in a monad that applies an operation of the monad takes a function at the
+    -- monad of Effect.
+    let effect ← if kind matches .function then
+        pure ((← functionMonadsOf (← rulesOf) (← Lean.getConstInfo name)).any
+          (·.any (·.2 matches .effect ..)))
+      else pure false
+    -- A kind of system whose monad is a type parameter with a default value takes a constructor
+    -- at the monad of Effect.
+    let effectConstructor ← if kind matches .bundled then
+        parametersOf (← rulesOf) (← Lean.getConstInfo name) fun parameters _ _ ↦ do
+          let inMonad ← parameters.toList.anyM fun parameter ↦ do
+            return isTypeConstructorType (← Lean.Meta.inferType parameter) &&
+              (← defaultOf? parameter).isSome
+          return inMonad && (← effectLabelOf? (← rulesOf)).isSome
+      else pure false
+    pure (derivedOf kind ++ (if effectConstructor then [.effectConstructor] else []) ++
+      if effect then [.effect] else [])
   return (Falkara.ExportTypeScript.Derived.order.filter fun role ↦ !derived.contains role &&
     (Falkara.ExportTypeScript.derivedCommentOf? environment name role).isSome).map
       (.surplusComment name)
 
 /-- Gives the module of the core that a module of the theory of a package takes, with every
 declaration that the theory gives a counterpart in TypeScript, and the body of every function whose
-name the module of the package re-exports from the generated module, or fails with the reason of
-the first declaration or body without one. -/
-def coreModuleOf (packageNamespace module : Lean.Name) (reexported : List String := []) :
+name the module of the package re-exports from the generated module, every function in a monad at
+the identity monad alone where the palette of the editor reads the module, or fails with the reason
+of the first declaration or body without one. -/
+def coreModuleOf (packageNamespace module : Lean.Name) (reexported : List String := [])
+    (identityAlone : Bool := false) :
     Lean.MetaM (Core.Module Core.TypeTerm Core.Argument Core.Schema) := do
   -- The module names the declarations of its own module alone and every other after the namespace
   -- of its module.
   Lean.withEnv ((← Lean.getEnv).setMainModule module) do
   let context ← contextOf packageNamespace
-  let trees ← reifyModule packageNamespace module
+  let trees ← reifyModule packageNamespace module identityAlone
   let core ← match Module.toCore context trees with
     | .ok core => pure core
     | .error refusal => Lean.throwError refusal.render
@@ -220,13 +245,30 @@ def coreModuleOf (packageNamespace module : Lean.Name) (reexported : List String
     { rules := context.rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
   let declarations ← core.declarations.mapM fun declaration ↦ do
     match declaration with
-    | .function reference documentation typeParameters bundledParameters signature none => do
+    | .function reference documentation typeParameters bundledParameters monad signature none =>
+      do
       unless reexported.contains (Effect.valueNameOf reference) do return declaration
       let body ← match ← bodyOf termContext packageNamespace reference.declaration with
         | .ok body => pure body
         | .error refusal => Lean.throwError refusal.render
-      return .function reference documentation typeParameters bundledParameters signature
+      -- A function at the identity monad takes the body whose operations of the monad the
+      -- identity erases.
+      let body ← match monad with
+        | some .identity =>
+          match Core.Term.atIdentity reference.declaration (unfoldingDepth * 16) body.term with
+          | .ok term => pure { body with term }
+          | .error refusal => Lean.throwError refusal.render
+        | _ => pure body
+      return .function reference documentation typeParameters bundledParameters monad signature
         (some body)
+    -- An instance that the module of the package re-exports takes the action of its functor from
+    -- the equation that the rules give the functor.
+    | .instance reference documentation typeParameters none => do
+      unless reexported.contains (Effect.instanceNameOf core.functorClass reference) do
+        return declaration
+      match ← instanceBodyOf termContext packageNamespace reference.declaration with
+      | .ok body => return .instance reference documentation typeParameters (some body)
+      | .error refusal => Lean.throwError refusal.render
     | declaration => return declaration
   return { core with declarations }
 
@@ -236,10 +278,11 @@ modules and their names, or refuses with the reason of the first body without an
 implementation. -/
 def printedFileOf (theory : Lean.Name)
     (core : Core.Module Core.TypeTerm Core.Argument Core.Schema)
-    (generated : List (Lean.Name × String) := []) : Except Refusal String := do
+    (generated : List (Lean.Name × String) := []) (bundles : List Core.Reference := []) :
+    Except Refusal String := do
   let statements ← Effect.lowerModule
     { theory, mainModule := core.module, channels := false } (pathOf theory core.module) core
-    generated
+    generated bundles
   return TypeScript.Module.print {
     header := s!"Written by the translator from `{core.module}`, so every change by hand is lost \
       when the translator runs."
@@ -269,7 +312,8 @@ where
   reason of the first declaration without a primitive. -/
   primitivesOf (theory packageNamespace module : Lean.Name) (text : String) :
       Lean.MetaM (List Palette.Primitive) := do
-    let core ← coreModuleOf packageNamespace module
+    -- A design builds its systems in the identity monad.
+    let core ← coreModuleOf packageNamespace module (identityAlone := true)
     let definitions ← (Lean.Source.moduleOf (← Lean.getEnv) module).declarations.filterMapM
       fun name ↦ return (← Lean.findDeclarationRanges? name).map fun ranges ↦
         (name, Lean.Source.definitionOf ranges text)
@@ -448,10 +492,13 @@ def main (arguments : List String) : IO Unit := do
     let theory := Lean.Name.mkStr `Falkara directoryOfTheory
     let module := moduleName.toName
     -- The module takes the labels of its structures from every module of the theory, and the rules
-    -- of the translator lie in a module of their own, which the theory never imports.
+    -- of the translator lie in a module of their own, which the theory never imports. A function
+    -- in a monad takes the instances of the monad, which an extension of the environment holds.
+    Translator.Lean.Design.enableInitializers
     let environment ← Lean.importModules
       (((← Translator.modulesOf directoryOfTheory) ++ [`Falkara.Translation.Rules]).map
         ({ module := · })).toArray {}
+      (loadExts := true)
     let text ← IO.FS.readFile (Lean.modToFilePath "." module "lean")
     IO.FS.writeFile file
       (← Translator.runIn environment (Translator.paletteOf theory theory module text))
@@ -461,13 +508,14 @@ def main (arguments : List String) : IO Unit := do
   Lean.initSearchPath (← Lean.findSysroot)
   let theory := Lean.Name.mkStr `Falkara directoryOfTheory
   let modules ← Translator.modulesOf directoryOfTheory
-  -- The rules of the translator and their vectors lie in modules of their own, which the theory
-  -- never imports. The body of a function reads the matchers of its patterns, whose information
-  -- an extension of the environment holds, so the program loads the extensions as it imports,
-  -- which takes the initializers of the imported modules.
+  -- The rules of the translator, their vectors, and the equations of the instances lie in modules
+  -- of their own, which the theory never imports. The body of a function reads the matchers of its
+  -- patterns, whose information an extension of the environment holds, so the program loads the
+  -- extensions as it imports, which takes the initializers of the imported modules.
   Translator.Lean.Design.enableInitializers
   let environment ← Lean.importModules
-    ((modules ++ [`Falkara.Translation.Rules, `Falkara.Translation.Vectors]).map
+    ((modules ++ [`Falkara.Translation.Rules, `Falkara.Translation.Vectors,
+        `Falkara.Translation.Instances]).map
       ({ module := · })).toArray {}
     (loadExts := true)
   let sources := modules.map (Translator.Lean.Source.moduleOf environment)
@@ -486,6 +534,12 @@ def main (arguments : List String) : IO Unit := do
     let specifier := s!"#src/{Translator.pathOf theory source.module}.theory"
     return ((← handwrittenOf source.module).map (Translator.reexportedOf specifier)).getD []
       |>.map (source.module, ·)
+  -- The body of a function builds a bundled structure of any module as the object of its fields.
+  let bundles ← Translator.runIn environment (sources.flatMapM fun source ↦
+    source.declarations.filterMapM fun name ↦ do
+      if (← Translator.Lean.kindOf name) matches .bundled then
+        return some (← Translator.Lean.declarationReferenceOf theory name)
+      return none)
   sources.forM fun source ↦ do
     let module := source.module
     let path := System.FilePath.mk directory / Translator.pathOf theory module
@@ -495,14 +549,14 @@ def main (arguments : List String) : IO Unit := do
       let handwritten ← handwrittenOf module
       let core ← Translator.runIn environment (Translator.coreModuleOf theory module
         ((handwritten.map (Translator.reexportedOf specifier)).getD []))
-      match Translator.printedFileOf theory core generated with
+      match Translator.printedFileOf theory core generated bundles with
       | .ok file => IO.FS.writeFile (path.addExtension "theory.ts") file
       | .error refusal => throw (IO.userError (← refusal.render.toString))
       if let some text := handwritten then
         let mismatches := Translator.mismatchesOf (path.addExtension "ts").toString specifier text
-          (core.declarations.flatMap Translator.reexportsOf)
+          (core.declarations.flatMap (Translator.reexportsOf core.functorClass))
           (core.declarations.flatMap (Translator.implementationsOf core.functorClass))
-          (core.declarations.flatMap Translator.generatedOf)
+          (core.declarations.flatMap (Translator.generatedOf core.functorClass))
         unless mismatches.isEmpty do
           throw (IO.userError ("\n\n".intercalate (← mismatches.mapM (·.render.toString))))
     if !source.theorems.isEmpty then

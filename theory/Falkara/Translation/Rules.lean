@@ -6,10 +6,9 @@ Authors: Filip Falcon
 module
 
 import Aesop.BuiltinRules
-import Falkara.Simulation.Stream
+import Falkara.Simulation.MonadicStream
 import Falkara.TranslationRule
 import Mathlib.CategoryTheory.Types.Basic
-import Mathlib.Data.Seq.Defs
 
 /-!
 # Rules
@@ -35,8 +34,14 @@ types that a function gives is a structural part rather than an erasure, so that
 Lean, the round trip of the translator, gives the morphism back wherever the theory makes one.
 
 The accumulating map and the scan of a stream are the combinators of the theory, `Stream'.mapAccum`
-and `Stream'.scan`, which Mathlib lacks, so the module imports the module of the theory that states
-them, and no other.
+and `Stream'.scan`, which Mathlib lacks, and so are the streams in a monad and their combinators,
+`MonadicStream`, so the module imports the modules of the theory that state them, and no other.
+
+The operations of a monad, `pure`, `<$>`, and `>>=`, hold at a monad that is a parameter, as the
+theory states every function in a monad for every lawful monad, and at `ReaderT`, the monad by
+which the theory states the computations of Effect, at which their vectors compute, and at no other
+monad, so the map of the options is never read as the map of a monad. A failure holds at every
+monad, as its first argument is the failure rather than the monad.
 -/
 
 -- The formers of the types of the core.
@@ -105,5 +110,27 @@ translation_rule Stream'.corec' 4 primitive streamUnfold
 translation_rule Stream'.Seq.corec 4 primitive sequenceUnfold
 translation_rule Sum.getRight? 3 primitive sumGetRight
 translation_rule Sum.inr 3 primitive sumRight
+translation_rule Sum.inl 3 primitive sumLeft
+translation_rule Functor.map 6 at Sum primitive sumMap
 translation_rule Stream'.mapAccum 6 primitive streamMapAccum
 translation_rule Stream'.scan 5 primitive streamScan
+
+-- The operations of the monad that a function takes as a parameter, and of the model of Effect,
+-- at which their vectors compute.
+translation_rule Pure.pure 4 at parameter primitive monadPure
+translation_rule Functor.map 6 at parameter primitive monadMap
+translation_rule Bind.bind 6 at parameter primitive monadBind
+translation_rule Pure.pure 4 at ReaderT primitive monadPure
+translation_rule Functor.map 6 at ReaderT primitive monadMap
+translation_rule Bind.bind 6 at ReaderT primitive monadBind
+translation_rule MonadExcept.throw 5 primitive computationFail
+translation_rule Option.getD 3 primitive optionGetD
+
+-- The streams in a monad.
+translation_rule Falkara.Simulation.MonadicStream 2 type monadicStream
+translation_rule Falkara.Simulation.MonadicStream.unfold 6 primitive monadicStreamUnfold
+translation_rule Falkara.Simulation.MonadicStream.unfoldOption 6 primitive
+  monadicStreamUnfoldOption
+translation_rule Falkara.Simulation.MonadicStream.mapAccum 8 primitive monadicStreamMapAccum
+translation_rule Falkara.Simulation.MonadicStream.scan 7 primitive monadicStreamScan
+translation_rule Falkara.Simulation.MonadicStream.map 6 primitive monadicStreamMap

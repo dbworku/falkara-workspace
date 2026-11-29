@@ -201,16 +201,15 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       },
     ],
     source: {
-      lean: `def MealyMachine.mapOutput {Input Output MappedOutput : Type u}
-    (machine : MealyMachine Input Output) (f : (output : Output) → MappedOutput) :
-    MealyMachine Input MappedOutput where
+      lean: `def MealyMachine.mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (machine : MealyMachine Input Output m) (f : (output : Output) → MappedOutput) :
+    MealyMachine Input MappedOutput m where
   V := machine.V
   str := TypeCat.ofHom fun state ↦
-    let step : Input ⟶ Output × machine.V := machine.str state
+    let step : Input ⟶ m (Output × machine.V) := machine.str state
     (TypeCat.ofHom fun input ↦
-      let result : Output × machine.V := step input
-      (f result.1, result.2) :
-      Input ⟶ MappedOutput × machine.V)`,
+      (fun (result : Output × machine.V) ↦ (f result.1, result.2)) <$> step input :
+      Input ⟶ m (MappedOutput × machine.V))`,
       effect: `export interface MapOutput {
 <Input, Output, MappedOutput, State>(machine: MealyMachine<Input, Output, State>, f: (output: Output) => MappedOutput): MealyMachine<Input, MappedOutput, State>;
 <Output, MappedOutput>(f: (output: Output) => MappedOutput): <Input, State>(machine: MealyMachine<Input, Output, State>) => MealyMachine<Input, MappedOutput, State>;
@@ -263,13 +262,13 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       },
     ],
     source: {
-      lean: `def MealyMachine.mapInput {Input MappedInput Output : Type u}
-    (machine : MealyMachine Input Output) (f : (input : MappedInput) → Input) :
-    MealyMachine MappedInput Output where
+      lean: `def MealyMachine.mapInput {Input MappedInput Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (machine : MealyMachine Input Output m) (f : (input : MappedInput) → Input) :
+    MealyMachine MappedInput Output m where
   V := machine.V
   str := TypeCat.ofHom fun state ↦
-    let step : Input ⟶ Output × machine.V := machine.str state
-    (TypeCat.ofHom fun input ↦ step (f input) : MappedInput ⟶ Output × machine.V)`,
+    let step : Input ⟶ m (Output × machine.V) := machine.str state
+    (TypeCat.ofHom fun input ↦ step (f input) : MappedInput ⟶ m (Output × machine.V))`,
       effect: `export interface MapInput {
 <Input, MappedInput, Output, State>(machine: MealyMachine<Input, Output, State>, f: (input: MappedInput) => Input): MealyMachine<MappedInput, Output, State>;
 <Input, MappedInput>(f: (input: MappedInput) => Input): <Output, State>(machine: MealyMachine<Input, Output, State>) => MealyMachine<MappedInput, Output, State>;
@@ -329,18 +328,18 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
     ],
     parameters: [],
     source: {
-      lean: `def MealyMachine.series {Input Middle Output : Type u}
-    (first : MealyMachine Input Middle) (second : MealyMachine Middle Output) :
-    MealyMachine Input Output where
+      lean: `def MealyMachine.series {Input Middle Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (first : MealyMachine Input Middle m) (second : MealyMachine Middle Output m) :
+    MealyMachine Input Output m where
   V := first.V × second.V
   str := TypeCat.ofHom fun (firstState, secondState) ↦
-    let firstStep : Input ⟶ Middle × first.V := first.str firstState
-    let secondStep : Middle ⟶ Output × second.V := second.str secondState
+    let firstStep : Input ⟶ m (Middle × first.V) := first.str firstState
+    let secondStep : Middle ⟶ m (Output × second.V) := second.str secondState
     (TypeCat.ofHom fun input ↦
-      let firstResult : Middle × first.V := firstStep input
-      let secondResult : Output × second.V := secondStep firstResult.1
-      (secondResult.1, firstResult.2, secondResult.2) :
-      Input ⟶ Output × first.V × second.V)`,
+      firstStep input >>= fun (firstResult : Middle × first.V) ↦
+        (fun (secondResult : Output × second.V) ↦
+          (secondResult.1, firstResult.2, secondResult.2)) <$> secondStep firstResult.1 :
+      Input ⟶ m (Output × first.V × second.V))`,
       effect: `export interface Series {
 <Input, Middle, Output, FirstState, SecondState>(first: MealyMachine<Input, Middle, FirstState>, second: MealyMachine<Middle, Output, SecondState>): MealyMachine<Input, Output, readonly [FirstState, SecondState]>;
 <Middle, Output, SecondState>(second: MealyMachine<Middle, Output, SecondState>): <Input, FirstState>(first: MealyMachine<Input, Middle, FirstState>) => MealyMachine<Input, Output, readonly [FirstState, SecondState]>;
@@ -416,17 +415,20 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
     parameters: [],
     source: {
       lean: `def MealyMachine.parallel {FirstInput FirstOutput SecondInput SecondOutput : Type u}
-    (first : MealyMachine FirstInput FirstOutput) (second : MealyMachine SecondInput SecondOutput) :
-    MealyMachine (FirstInput × SecondInput) (FirstOutput × SecondOutput) where
+    {m : Type u → Type u} [Monad m] [LawfulMonad m]
+    (first : MealyMachine FirstInput FirstOutput m)
+    (second : MealyMachine SecondInput SecondOutput m) :
+    MealyMachine (FirstInput × SecondInput) (FirstOutput × SecondOutput) m where
   V := first.V × second.V
   str := TypeCat.ofHom fun (firstState, secondState) ↦
-    let firstStep : FirstInput ⟶ FirstOutput × first.V := first.str firstState
-    let secondStep : SecondInput ⟶ SecondOutput × second.V := second.str secondState
+    let firstStep : FirstInput ⟶ m (FirstOutput × first.V) := first.str firstState
+    let secondStep : SecondInput ⟶ m (SecondOutput × second.V) := second.str secondState
     (TypeCat.ofHom fun (firstInput, secondInput) ↦
-      let firstResult : FirstOutput × first.V := firstStep firstInput
-      let secondResult : SecondOutput × second.V := secondStep secondInput
-      ((firstResult.1, secondResult.1), firstResult.2, secondResult.2) :
-      FirstInput × SecondInput ⟶ (FirstOutput × SecondOutput) × first.V × second.V)`,
+      firstStep firstInput >>= fun (firstResult : FirstOutput × first.V) ↦
+        (fun (secondResult : SecondOutput × second.V) ↦
+          ((firstResult.1, secondResult.1), firstResult.2, secondResult.2)) <$>
+            secondStep secondInput :
+      FirstInput × SecondInput ⟶ m ((FirstOutput × SecondOutput) × first.V × second.V))`,
       effect: `export interface Parallel {
 <FirstInput, FirstOutput, SecondInput, SecondOutput, FirstState, SecondState>(first: MealyMachine<FirstInput, FirstOutput, FirstState>, second: MealyMachine<SecondInput, SecondOutput, SecondState>): MealyMachine<readonly [FirstInput, SecondInput], readonly [FirstOutput, SecondOutput], readonly [FirstState, SecondState]>;
 <SecondInput, SecondOutput, SecondState>(second: MealyMachine<SecondInput, SecondOutput, SecondState>): <FirstInput, FirstOutput, FirstState>(first: MealyMachine<FirstInput, FirstOutput, FirstState>) => MealyMachine<readonly [FirstInput, SecondInput], readonly [FirstOutput, SecondOutput], readonly [FirstState, SecondState]>;

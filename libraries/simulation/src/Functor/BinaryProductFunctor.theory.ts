@@ -1,8 +1,7 @@
 // Written by the translator from `Falkara.Simulation.Functor.BinaryProductFunctor`, so every change by hand is lost when the translator runs.
 import type { HKT } from 'effect';
 
-import type * as Functor from '#src/Functor.theory';
-import type * as Module from '#src/Functor/BinaryProductFunctor';
+import * as Functor from '#src/Functor.theory';
 
 /** A binary product of an output and the next state, which a coalgebra of the functor gives from every state. */
 export interface Product<out Output, out Next> {
@@ -21,15 +20,12 @@ export interface BinaryProductFunctor<out Factor> extends HKT.TypeLambda {
   readonly type: Product<Factor, this['Target']>;
 }
 
-/** A contract of the functions of the theory that the module `Functor/BinaryProductFunctor` of the package implements. */
-interface Contract {
-  /**
-   * Gives the instance of a functor of binary products, which maps the next state of a product.
-   *
-   * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Limits.Types.binaryProductFunctor
-   */
-  readonly functor: <Factor>() => Functor.Functor<BinaryProductFunctor<Factor>>;
-}
-
-/** A check of the module `Functor/BinaryProductFunctor` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */
-type _Implemented<Implementation extends Contract = typeof Module> = Implementation;
+/**
+ * Gives the instance of a functor of binary products, which maps the next state of a product.
+ *
+ * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Limits.Types.binaryProductFunctor
+ */
+export const functor = <Factor>(): Functor.Functor<BinaryProductFunctor<Factor>> =>
+  Functor.make<BinaryProductFunctor<Factor>>({
+    map: (f) => (value) => ({ output: value.output, next: f(value.next) }),
+  });

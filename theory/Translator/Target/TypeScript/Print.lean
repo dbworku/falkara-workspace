@@ -243,6 +243,7 @@ def Statement.print : Statement → String
       {String.join (overloads.map fun overload ↦ s!"{export_}function {name}{overload.print};\n")}\
       {export_}function {name}{generics}(\n{String.join (written.map (s!"{·},\n"))}): \
       {result.print} \{\n{String.join (statements.map Statement.print)}}\n"
+  | .exportAs binding name => s!"export \{ {binding} as {name} };\n"
 
 /-- Gives the text of the statements of a block or a module, with a blank line before every
 documented statement after the first. -/

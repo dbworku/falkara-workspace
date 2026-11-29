@@ -94,6 +94,7 @@ def typeOf (name : Lean.Name) (identities : List String) : Core.TypeTerm → Exc
   | .array _ => throw (.paletteType name "an array")
   | .sum .. => throw (.paletteType name "a sum")
   | .effect .. => throw (.paletteType name "an effect")
+  | .effectStream .. => throw (.paletteType name "a stream of effects")
 
 /-- Gives the names and the types of the palette that fields or parameters of the core take, in
 order. -/

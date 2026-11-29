@@ -49,23 +49,29 @@ inductive Derived where
   | schema
   /-- The constructor of a structure or of a class of functors. -/
   | constructor
+  /-- The constructor of a kind of system in a monad at the monad of Effect. -/
+  | effectConstructor
   /-- The predicates of the axioms of a class of functors. -/
   | axioms
   /-- The instance of the class of functors that a functor or a type constructor takes. -/
   | «instance»
+  /-- A function in a monad at the monad of Effect. -/
+  | effect
   deriving BEq
 
 /-- The roles in the order that the translator writes their functions in, which their comments
 take. -/
 def Derived.order : List Derived :=
-  [.schema, .constructor, .axioms, .instance]
+  [.schema, .constructor, .effectConstructor, .axioms, .instance, .effect]
 
 /-- Gives the word that names a role in the attribute `counterpart`. -/
 def Derived.word : Derived → String
   | .schema => "schema"
   | .constructor => "constructor"
+  | .effectConstructor => "effectConstructor"
   | .axioms => "axioms"
   | .instance => "instance"
+  | .effect => "effect"
 
 /-- A declaration that the translator writes as TypeScript, with the documentation comment that it
 takes in TypeScript, the clauses of its binders and fields, and the documentation comments of the

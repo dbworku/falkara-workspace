@@ -338,4 +338,419 @@ describe('Translation', () => {
     const expected = [Rational.fromBigInt(1n), Rational.fromBigInt(3n), Rational.fromBigInt(8n)];
     expect(actual).toEqual(expected);
   });
+
+  /** Checks that `Effect.succeed(x)` gives `x` and never fails. */
+  it('monadPure', () => {
+    const actual = Effect.runSync(Effect.result(Effect.succeed(Rational.fromBigInt(7n))));
+    const expected = Result.succeed(Rational.fromBigInt(7n));
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Effect.map(e, f)` gives `f` of the value that `e` gives, and fails where `e` fails. */
+  it('monadMap', () => {
+    const actual = Effect.runSync(
+      Effect.result(
+        Effect.map(Effect.succeed(Rational.fromBigInt(2n)), (number: Rational.Rational) =>
+          Rational.subtract(number, Rational.fromBigInt(3n)),
+        ),
+      ),
+    );
+    const expected = Result.succeed(Rational.fromBigInt(-1n));
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Effect.map(e, f)` gives `f` of the value that `e` gives, and fails where `e` fails. */
+  it('monadMap', () => {
+    const actual = Effect.runSync(
+      Effect.result(
+        Effect.map(Effect.fail(Rational.fromBigInt(4n)), (number: Rational.Rational) =>
+          Rational.subtract(number, Rational.fromBigInt(3n)),
+        ),
+      ),
+    );
+    const expected = Result.fail(Rational.fromBigInt(4n));
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Effect.flatMap(e, f)` runs `e` and then `f` of the value that `e` gives, and fails with the first failure. */
+  it('monadBind', () => {
+    const actual = Effect.runSync(
+      Effect.result(
+        Effect.flatMap(Effect.succeed(Rational.fromBigInt(2n)), (number: Rational.Rational) =>
+          Effect.map(Effect.succeed(Rational.fromBigInt(5n)), (other: Rational.Rational) =>
+            Rational.subtract(number, other),
+          ),
+        ),
+      ),
+    );
+    const expected = Result.succeed(Rational.fromBigInt(-3n));
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Effect.flatMap(e, f)` runs `e` and then `f` of the value that `e` gives, and fails with the first failure. */
+  it('monadBind', () => {
+    const actual = Effect.runSync(
+      Effect.result(
+        Effect.flatMap(Effect.fail(Rational.fromBigInt(1n)), (number: Rational.Rational) =>
+          Effect.fail(Rational.sum(number, Rational.fromBigInt(1n))),
+        ),
+      ),
+    );
+    const expected = Result.fail(Rational.fromBigInt(1n));
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Effect.flatMap(e, f)` runs `e` and then `f` of the value that `e` gives, and fails with the first failure. */
+  it('monadBind', () => {
+    const actual = Effect.runSync(
+      Effect.result(
+        Effect.flatMap(Effect.succeed(Rational.fromBigInt(1n)), (number: Rational.Rational) =>
+          Effect.fail(Rational.sum(number, Rational.fromBigInt(1n))),
+        ),
+      ),
+    );
+    const expected = Result.fail(Rational.fromBigInt(2n));
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Effect.fail(x)` fails with `x`. */
+  it('computationFail', () => {
+    const actual = Effect.runSync(
+      Effect.result(
+        Effect.flatMap(Effect.succeed(Rational.fromBigInt(1n)), (number: Rational.Rational) =>
+          Effect.fail(Rational.sum(number, Rational.fromBigInt(1n))),
+        ),
+      ),
+    );
+    const expected = Result.fail(Rational.fromBigInt(2n));
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Stream.unfold(s, f)` gives the first components of the pairs that the effects of `f` give from `s` on, each from the second component of the pair before, running an effect of `f` for every element in order, and fails where an effect fails. */
+  it('monadicStreamUnfold', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.unfold(
+                [
+                  Option.some(Rational.fromBigInt(1n)),
+                  Option.some(Rational.fromBigInt(2n)),
+                ] as const,
+                ([current, following]: readonly [
+                  Option.Option<Rational.Rational>,
+                  Option.Option<Rational.Rational>,
+                ]) =>
+                  Effect.map(
+                    Option.getOrElse(
+                      Option.map(current, (number: Rational.Rational) => Effect.succeed(number)),
+                      Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                    ),
+                    (number: Rational.Rational) =>
+                      [number, [following, Option.none()] as const] as const,
+                  ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.succeed([Rational.fromBigInt(1n), Rational.fromBigInt(2n)]),
+      Result.fail(Rational.fromBigInt(7n)),
+      Result.fail(Rational.fromBigInt(7n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Stream.unfold(s, Function.flow(f, Effect.map(Option.getOrUndefined)))` gives the first components of the pairs that the effects of `f` give from `s` on, each from the second component of the pair before, running an effect of `f` for every element in order, ends where an effect gives none, and fails where an effect fails. */
+  it('monadicStreamUnfoldOption', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.unfold(
+                Option.some(Rational.fromBigInt(1n)),
+                Function.flow(
+                  (option: Option.Option<Rational.Rational>) =>
+                    Effect.succeed(
+                      Option.map(
+                        option,
+                        (number: Rational.Rational) => [number, Option.none()] as const,
+                      ),
+                    ),
+                  Effect.map(Option.getOrUndefined),
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Stream.unfold(s, Function.flow(f, Effect.map(Option.getOrUndefined)))` gives the first components of the pairs that the effects of `f` give from `s` on, each from the second component of the pair before, running an effect of `f` for every element in order, ends where an effect gives none, and fails where an effect fails. */
+  it('monadicStreamUnfoldOption', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.unfold(
+                [
+                  Option.some(Rational.fromBigInt(1n)),
+                  Option.some(Rational.fromBigInt(2n)),
+                ] as const,
+                Function.flow(
+                  ([current, following]: readonly [
+                    Option.Option<Rational.Rational>,
+                    Option.Option<Rational.Rational>,
+                  ]) =>
+                    Effect.map(
+                      Option.getOrElse(
+                        Option.map(current, (number: Rational.Rational) => Effect.succeed(number)),
+                        Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                      ),
+                      (number: Rational.Rational) =>
+                        Option.some([number, [following, Option.none()] as const] as const),
+                    ),
+                  Effect.map(Option.getOrUndefined),
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.succeed([Rational.fromBigInt(1n), Rational.fromBigInt(2n)]),
+      Result.fail(Rational.fromBigInt(7n)),
+      Result.fail(Rational.fromBigInt(7n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Stream.mapAccumEffect(s, Function.constant(state), Function.flow(f, Effect.map(([output, next]) => [next, [output]] as const)))` gives the first component of the pair that the effect of `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on, running an effect of `f` for every element, and fails where an effect or `s` fails. */
+  it('monadicStreamMapAccum', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.mapAccumEffect(
+                Stream.prepend(
+                  Stream.prepend(Stream.forever(Stream.succeed(Option.none())), [
+                    Option.some(Rational.fromBigInt(2n)),
+                  ]),
+                  [Option.some(Rational.fromBigInt(1n))],
+                ),
+                Function.constant(Rational.fromBigInt(0n)),
+                Function.flow(
+                  (total: Rational.Rational, input: Option.Option<Rational.Rational>) =>
+                    Effect.map(
+                      Option.getOrElse(
+                        Option.map(input, (number: Rational.Rational) => Effect.succeed(number)),
+                        Function.constant(Effect.fail(total)),
+                      ),
+                      (number: Rational.Rational) =>
+                        [
+                          Rational.subtract(total, number),
+                          Rational.sum(total, Rational.multiply(Rational.fromBigInt(2n), number)),
+                        ] as const,
+                    ),
+                  Effect.map(([output, next]) => [next, [output]] as const),
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(-1n)]),
+      Result.succeed([Rational.fromBigInt(-1n), Rational.fromBigInt(0n)]),
+      Result.fail(Rational.fromBigInt(6n)),
+      Result.fail(Rational.fromBigInt(6n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Stream.scanEffect(s, Function.constant(state), f)` gives `state` and then the state that the effect of `f` gives from the state before upon every element of `s`, in order, running an effect of `f` for every element after the first, and fails where an effect or `s` fails. */
+  it('monadicStreamScan', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.scanEffect(
+                Stream.prepend(
+                  Stream.prepend(Stream.forever(Stream.succeed(Option.none())), [
+                    Option.some(Rational.fromBigInt(2n)),
+                  ]),
+                  [Option.some(Rational.fromBigInt(1n))],
+                ),
+                Function.constant(Rational.fromBigInt(1n)),
+                (total: Rational.Rational, input: Option.Option<Rational.Rational>) =>
+                  Effect.map(
+                    Option.getOrElse(
+                      Option.map(input, (number: Rational.Rational) => Effect.succeed(number)),
+                      Function.constant(Effect.fail(total)),
+                    ),
+                    (number: Rational.Rational) =>
+                      Rational.sum(Rational.multiply(total, Rational.fromBigInt(2n)), number),
+                  ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.succeed([Rational.fromBigInt(1n), Rational.fromBigInt(3n)]),
+      Result.succeed([Rational.fromBigInt(1n), Rational.fromBigInt(3n), Rational.fromBigInt(8n)]),
+      Result.fail(Rational.fromBigInt(8n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Stream.map(s, f)` gives `f` of every element of the stream of effects `s`, in order, and fails where `s` fails. */
+  it('monadicStreamMap', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.map(
+                Stream.scanEffect(
+                  Stream.prepend(
+                    Stream.prepend(Stream.forever(Stream.succeed(Option.none())), [
+                      Option.some(Rational.fromBigInt(2n)),
+                    ]),
+                    [Option.some(Rational.fromBigInt(1n))],
+                  ),
+                  Function.constant(Rational.fromBigInt(1n)),
+                  (total: Rational.Rational, input: Option.Option<Rational.Rational>) =>
+                    Effect.map(
+                      Option.getOrElse(
+                        Option.map(input, (number: Rational.Rational) => Effect.succeed(number)),
+                        Function.constant(Effect.fail(total)),
+                      ),
+                      (number: Rational.Rational) =>
+                        Rational.sum(Rational.multiply(total, Rational.fromBigInt(2n)), number),
+                    ),
+                ),
+                (number: Rational.Rational) => Rational.subtract(number, Rational.fromBigInt(1n)),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(0n)]),
+      Result.succeed([Rational.fromBigInt(0n), Rational.fromBigInt(2n)]),
+      Result.succeed([Rational.fromBigInt(0n), Rational.fromBigInt(2n), Rational.fromBigInt(7n)]),
+      Result.fail(Rational.fromBigInt(8n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Option.getOrElse(o, Function.constant(x))` is the value of `o`, and `x` where `o` holds none. */
+  it('optionGetD', () => {
+    const actual = Option.getOrElse(
+      Option.some(Rational.fromBigInt(1n)),
+      Function.constant(Rational.fromBigInt(2n)),
+    );
+    const expected = Rational.fromBigInt(1n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Option.getOrElse(o, Function.constant(x))` is the value of `o`, and `x` where `o` holds none. */
+  it('optionGetD', () => {
+    const actual = Option.getOrElse(Option.none(), Function.constant(Rational.fromBigInt(2n)));
+    const expected = Rational.fromBigInt(2n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Result.map(r, f)` holds `f` of the success of `r`, and the failure of `r` where `r` fails. */
+  it('sumMap', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          Stream.unfold(
+            Rational.fromBigInt(0n),
+            Function.flow(
+              (number: Rational.Rational) =>
+                Result.getSuccess(
+                  Result.map(
+                    Result.succeed(number),
+                    (other: Rational.Rational) =>
+                      [
+                        Rational.multiply(other, Rational.fromBigInt(2n)),
+                        Rational.sum(other, Rational.fromBigInt(1n)),
+                      ] as const,
+                  ),
+                ),
+              Option.getOrUndefined,
+              Effect.succeed,
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(0n), Rational.fromBigInt(2n), Rational.fromBigInt(4n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Result.map(r, f)` holds `f` of the success of `r`, and the failure of `r` where `r` fails. */
+  it('sumMap', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          Stream.unfold(
+            Result.succeed(Rational.fromBigInt(0n)),
+            Function.flow(
+              (state: Result.Result<Rational.Rational, Rational.Rational>) =>
+                Result.getSuccess(
+                  Result.map(
+                    state,
+                    (number: Rational.Rational) => [number, Result.fail(number)] as const,
+                  ),
+                ),
+              Option.getOrUndefined,
+              Effect.succeed,
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(0n)];
+    expect(actual).toEqual(expected);
+  });
 });

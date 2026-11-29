@@ -23,7 +23,10 @@ is, where that declaration names the fields of the product, as a product that a 
 any other product are one type in Lean but take two forms in a target.
 
 An infinite stream and a sequence, which may end, are types of their own, so a target tells them
-apart even where it writes both alike.
+apart even where it writes both alike. A stream in the monad of the computations that read
+requirements and may fail is a type of its own as well, with the failure and the requirements of
+its computations, as a target that writes the monad as its effects writes such a stream as a stream
+of its effects.
 
 A declaration of the theory carries, for every argument, the polarities at which the declaration
 takes it, which the reading of the theory gives from the definition of the declaration, so a
@@ -68,6 +71,9 @@ inductive TypeTerm where
   | sum (left right : TypeTerm)
   /-- A computation that reads requirements and either fails or succeeds. -/
   | effect (success failure requirements : TypeTerm)
+  /-- A stream whose elements come one computation after another, each of which reads
+  requirements and may fail. -/
+  | effectStream (element failure requirements : TypeTerm)
   /-- The object of a type constructor at a type. -/
   | apply (constructor : Constructor) (argument : TypeTerm)
   /-- A declaration of the theory with its arguments, each with the polarities at which the

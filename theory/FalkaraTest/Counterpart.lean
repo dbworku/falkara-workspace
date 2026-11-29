@@ -322,7 +322,7 @@ attribute [counterpart
     constructor
       r"Creates the declaration once more."] unmarkedDeclaration
 
-/-- error: `schema` stands before `constructor`, as the comments take the order `schema`, `constructor`, `axioms`, and `instance`. -/
+/-- error: `schema` stands before `constructor`, as the comments take the order `schema`, `constructor`, `effectConstructor`, `axioms`, `instance`, and `effect`. -/
 #guard_msgs in
 attribute [counterpart
   typescript

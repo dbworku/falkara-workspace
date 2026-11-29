@@ -24,11 +24,11 @@ open Translator
 
 /-- The context that the checks print in, with the formers and the object of a functor. -/
 meta def printContext : LeanTarget.Context := {
-  rules := [{ constant := `Rat, arity := 0, domain := none, action := .type .rational },
-    { constant := `ReaderT, arity := 3, domain := none, action := .type .reader },
-    { constant := `Except, arity := 2, domain := none, action := .type .except },
-    { constant := `Prod, arity := 2, domain := none, action := .type .product },
-    { constant := `CategoryTheory.Functor.obj, arity := 6, domain := none,
+  rules := [{ constant := `Rat, arity := 0, domain := .every, action := .type .rational },
+    { constant := `ReaderT, arity := 3, domain := .every, action := .type .reader },
+    { constant := `Except, arity := 2, domain := .every, action := .type .except },
+    { constant := `Prod, arity := 2, domain := .every, action := .type .product },
+    { constant := `CategoryTheory.Functor.obj, arity := 6, domain := .every,
       action := .structural .functorObject }]
   functors := ["F"]
   target := "target" }

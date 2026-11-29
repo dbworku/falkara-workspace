@@ -39,7 +39,9 @@ of the package gives besides the channel of Effect at a state, which emits the o
 the result.
 
 The coalgebra gives its step in a lawful monad, the identity monad `Id` unless a monad is given, as
-`StreamCoalgebra` does, so that a step may take an effect, such as one of `EffectFunctor`.
+`StreamCoalgebra` does, so that a step may take an effect, such as one of `EffectFunctor`. The
+sequence coalgebra that a coalgebra runs as is stated for every lawful monad, and so are the
+behavior and the steps in a monad, `behaviorM` and `stepsM`, those of the sequence coalgebra.
 -/
 
 @[expose] public section
@@ -57,7 +59,12 @@ state in a monad. -/
     (m → "Monad")
     constructor
       r"Creates a resumption coalgebra from the function that gives from every state either a
-      result or an output and the next state."]
+      result or an output and the next state."
+    effectConstructor
+      r"Creates a resumption coalgebra whose every step is an effect from the function that gives
+      from every state the effect of either a result or an output and the next state, taking its
+      types from the annotations of the parameters of the function and from the effects it
+      gives."]
 abbrev ResumptionCoalgebra (Output Done : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
@@ -69,12 +76,19 @@ nothing where the resumption coalgebra gives a result, upon the state space of t
 @[counterpart
   typescript
     r"The sequence coalgebra that a resumption coalgebra runs as without its result, which gives
-    nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra."]
-def ResumptionCoalgebra.toSequenceCoalgebra {Output Done : Type u}
-    (coalgebra : ResumptionCoalgebra Output Done) : SequenceCoalgebra Output where
+    nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra."
+    effect
+      r"The sequence coalgebra that a resumption coalgebra whose every step is an effect runs as
+      without its result, which gives nothing where the resumption coalgebra gives a result, upon
+      the state space of the coalgebra."]
+def ResumptionCoalgebra.toSequenceCoalgebra {Output Done : Type u} {m : Type u → Type u}
+    [Monad m] [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) :
+    SequenceCoalgebra Output m where
   V := coalgebra.V
   str := TypeCat.ofHom fun state ↦
-    (coalgebra.str state : Done ⊕ (Output × coalgebra.V)).getRight?
+    ((fun (step : Done ⊕ (Output × coalgebra.V)) ↦ step.getRight?) <$>
+      (coalgebra.str state : m (Done ⊕ (Output × coalgebra.V))) :
+      m (Option (Output × coalgebra.V)))
 
 /-- The behavior of a resumption coalgebra, which gives from every state the sequence of the outputs
 that the coalgebra gives from the state on until it gives a result. -/
@@ -99,7 +113,53 @@ def ResumptionCoalgebra.steps {Output Done : Type u}
     Stream'.Seq ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
   coalgebra.toSequenceCoalgebra.steps state
 
+/-- The behavior of a resumption coalgebra in a monad, which gives from every state the stream in
+the monad of the outputs that the coalgebra gives from the state on until it gives a result. -/
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
+  typescript
+    r"The behavior of a resumption coalgebra in a monad, which gives from every state the stream in
+    the monad of the outputs that the coalgebra gives from the state on until it gives a result."
+    effect
+      r"The behavior of a resumption coalgebra whose every step is an effect, which gives from
+      every state the sequence of the outputs that the coalgebra gives from the state on until it
+      gives a result, and fails where a step fails."]
+def ResumptionCoalgebra.behaviorM {Output Done : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) :
+    MonadicStream m Output :=
+  coalgebra.toSequenceCoalgebra.behaviorM state
+
+/-- The steps of a resumption coalgebra in a monad, which gives from every state the stream in the
+monad of the steps that the coalgebra takes from the state on until it gives a result, each an
+output with the next state. -/
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
+  typescript
+    r"The steps of a resumption coalgebra in a monad, which gives from every state the stream in the
+    monad of the steps that the coalgebra takes from the state on until it gives a result, each an
+    output with the next state."
+    effect
+      r"The steps of a resumption coalgebra whose every step is an effect, which gives from every
+      state the sequence of the steps that the coalgebra takes from the state on until it gives a
+      result, each an output with the next state, and fails where a step fails."]
+def ResumptionCoalgebra.stepsM {Output Done : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) :
+    MonadicStream m ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
+  coalgebra.toSequenceCoalgebra.stepsM state
+
 namespace ResumptionCoalgebra
+
+/-- In the identity monad, every prefix of the behavior of a resumption coalgebra in a monad is the
+prefix of its behavior. -/
+theorem behaviorM_take {Output Done : Type u} (coalgebra : ResumptionCoalgebra Output Done)
+    (state : coalgebra.V) (count : ℕ) :
+    coalgebra.behaviorM state count = (coalgebra.behavior state).take count :=
+  coalgebra.toSequenceCoalgebra.behaviorM_take state count
+
+/-- In the identity monad, every prefix of the steps of a resumption coalgebra in a monad is the
+prefix of its steps. -/
+theorem stepsM_take {Output Done : Type u} (coalgebra : ResumptionCoalgebra Output Done)
+    (state : coalgebra.V) (count : ℕ) :
+    coalgebra.stepsM state count = (coalgebra.steps state).take count :=
+  coalgebra.toSequenceCoalgebra.stepsM_take state count
 
 /-- The behavior of a resumption coalgebra at a state is the sequence of the outputs of its steps.
 -/

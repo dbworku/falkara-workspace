@@ -8,8 +8,9 @@ import Falkara.Translation.Vectors
 # Rules
 
 The module defines the checks of the rules of Effect: every primitive takes a rule, the
-constructors of an option and the empty sequence are structural, the arithmetic and the streams
-assume the statements that vectors check, and the first element of a sequence has none, with the
+constructors of an option and the empty sequence are structural, the arithmetic, the streams, and
+the operations of a monad assume the statements that vectors check, and the first element of a
+sequence has none, with the
 expression that every implemented rule gives at the arguments `a` and `b`, and at a step of two
 parameters, `b`, and the stream `c` for the accumulating map and the scan. The audit of the rules
 of Effect over the vectors that the theory records refuses none, and finds no adapter open.
@@ -46,13 +47,25 @@ sumGetRight: Result.getSuccess(a) (assumption)
 sumRight: Result.succeed(a) (structural)
 streamMapAccum: Stream.mapAccum(c, Function.constant(b), Function.flow((current, input) => step, ([output, next]) => [next, [output]] as const)) (assumption)
 streamScan: Stream.scan(c, Function.constant(b), (current, input) => step) (assumption)
+monadPure: Effect.succeed(a) (assumption)
+monadMap: Effect.map(b, a) (assumption)
+monadBind: Effect.flatMap(a, b) (assumption)
+computationFail: Effect.fail(a) (assumption)
+monadicStreamUnfold: Stream.unfold(b, a) (assumption)
+monadicStreamUnfoldOption: Stream.unfold(b, Function.flow(a, Effect.map(Option.getOrUndefined))) (assumption)
+monadicStreamMapAccum: Stream.mapAccumEffect(c, Function.constant(b), Function.flow((current, input) => step, Effect.map(([output, next]) => [next, [output]] as const))) (assumption)
+monadicStreamScan: Stream.scanEffect(c, Function.constant(b), (current, input) => step) (assumption)
+monadicStreamMap: Stream.map(b, a) (assumption)
+optionGetD: Option.getOrElse(a, Function.constant(b)) (assumption)
+sumMap: Result.map(b, a) (assumption)
+sumLeft: Result.fail(a) (structural)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Falkara.Translation.Primitive.all.map fun primitive ↦
   -- A step of an accumulating map and of a scan is a function that gives a function, and the
   -- stream is the third argument.
   let arguments := match primitive with
-    | .streamMapAccum | .streamScan =>
+    | .streamMapAccum | .streamScan | .monadicStreamMapAccum | .monadicStreamScan =>
       [.arrow [] [.mk (.identifier "current") none] .inline none
           (.expression (.arrow [] [.mk (.identifier "input") none] .inline none
             (.expression (.identifier "step")))),

@@ -1,8 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Functor`, so every change by hand is lost when the translator runs.
 import { Function, type HKT } from 'effect';
 
-import type * as Module from '#src/Functor';
-
 /**
  * An endofunctor, with its action on objects as its type parameter and its action on morphisms.
  *
@@ -66,6 +64,13 @@ export interface Id extends HKT.TypeLambda {
 }
 
 /**
+ * Gives the instance of the identity functor.
+ *
+ * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Functor.id
+ */
+export const id = (): Functor<Id> => make<Id>({ map: (f) => (value) => f(value) });
+
+/**
  * A composite of two endofunctors, which applies the first endofunctor and then the second endofunctor.
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Functor.comp
@@ -85,6 +90,22 @@ export interface Comp<
 }
 
 /**
+ * Gives the instance of a composite from the instances of its two endofunctors.
+ *
+ * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Functor.comp
+ */
+export const comp = <
+  FirstEndofunctor extends HKT.TypeLambda,
+  SecondEndofunctor extends HKT.TypeLambda,
+>(
+  firstEndofunctor: Functor<FirstEndofunctor>,
+  secondEndofunctor: Functor<SecondEndofunctor>,
+): Functor<Comp<FirstEndofunctor, SecondEndofunctor>> =>
+  make<Comp<FirstEndofunctor, SecondEndofunctor>>({
+    map: (f) => (value) => secondEndofunctor.map(firstEndofunctor.map(f))(value),
+  });
+
+/**
  * A constant functor, which maps every type to the constant.
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Functor.const
@@ -93,33 +114,11 @@ export interface Const<out Constant> extends HKT.TypeLambda {
   readonly type: Constant;
 }
 
-/** A contract of the functions of the theory that the module `Functor` of the package implements. */
-interface Contract {
-  /**
-   * Gives the instance of the identity functor.
-   *
-   * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Functor.id
-   */
-  readonly id: () => Functor<Id>;
-  /**
-   * Gives the instance of a composite from the instances of its two endofunctors.
-   *
-   * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Functor.comp
-   */
-  readonly comp: <
-    FirstEndofunctor extends HKT.TypeLambda,
-    SecondEndofunctor extends HKT.TypeLambda,
-  >(
-    firstEndofunctor: Functor<FirstEndofunctor>,
-    secondEndofunctor: Functor<SecondEndofunctor>,
-  ) => Functor<Comp<FirstEndofunctor, SecondEndofunctor>>;
-  /**
-   * Gives the instance of a constant functor.
-   *
-   * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Functor.const
-   */
-  readonly const: <Constant>() => Functor<Const<Constant>>;
-}
-
-/** A check of the module `Functor` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */
-type _Implemented<Implementation extends Contract = typeof Module> = Implementation;
+/**
+ * Gives the instance of a constant functor.
+ *
+ * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Functor.const
+ */
+const const_ = <Constant>(): Functor<Const<Constant>> =>
+  make<Const<Constant>>({ map: (f) => (value) => value });
+export { const_ as const };

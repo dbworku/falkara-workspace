@@ -33,7 +33,7 @@ meta def formers : List Falkara.Translation.Rule :=
   [(`Rat, 0, .rational), (`String, 0, .string), (`Bool, 0, .boolean), (`Option, 1, .option),
       (`Array, 1, .array), (`List, 1, .array), (`Sum, 2, .sum), (`ReaderT, 3, .reader),
       (`Except, 2, .except), (`Id, 1, .identity)].map
-    fun (constant, arity, former) ↦ { constant, arity, domain := none, action := .type former }
+    fun (constant, arity, former) ↦ { constant, arity, domain := .every, action := .type former }
 
 /-- info: some (Translator.Core.TypeTerm.array (Translator.Core.TypeTerm.rational)) -/
 #guard_msgs in

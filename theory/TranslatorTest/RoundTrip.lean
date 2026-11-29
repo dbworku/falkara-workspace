@@ -8,6 +8,7 @@ meta import Translator.Main
 meta import Translator.Target
 meta import Translator.Target.Effect.Rules
 meta import Translator.Target.Lean.Print
+import Falkara.Translation.Instances
 import Falkara.Translation.Rules
 import all Falkara.References
 import all Falkara.Simulation.Coalgebra
@@ -40,7 +41,13 @@ of the unfold that both apply, at steps that differ by an option mapped by the p
 components of every pair, the identity by the eta rule of pairs, which `Option.map_id'` closes.
 Every body that the reading reads closes by `rfl` but the behavior of a sequence coalgebra, which
 closes by the congruence, as its step gives a record within an option, which the translation maps
-to a pair.
+to a pair. The body of a function in a monad that applies an operation of the monad closes as it
+stands, every operation at the monad of the function, and at the identity monad as well, as the
+body whose operations the identity erases, against the definition at the identity monad, so the
+erasure that writes the function at the identity monad adds no trust. The action of every instance
+that the reading reads from the equation of its functor is printed back into Lean as a function of
+the morphism and the value and closes against the right side of the equation by `rfl`, and the
+equation itself closes against the functor of Mathlib by `rfl`.
 
 ## Implementation Notes
 
@@ -59,11 +66,12 @@ emits no message on success, which the linter `linter.hashCommand` of Mathlib re
 open Translator Translator.Lean
 
 /--
-info: [("Falkara.Simulation.Coalgebra", "a bundled structure is a declaration of fields"),
-  ("Falkara.Simulation.Functor", "a class of functors is a declaration of fields"),
+info: [("Falkara.Simulation.Functor", "a class of functors is a declaration of fields"),
   ("Falkara.Simulation.Functor.id", "rfl"), ("Falkara.Simulation.Functor.comp", "rfl"),
-  ("Falkara.Simulation.Functor.const", "rfl"), ("Falkara.Simulation.binaryProductFunctor", "rfl"),
+  ("Falkara.Simulation.Functor.const", "rfl"), ("Falkara.Simulation.binaryCoproductFunctor", "rfl"),
+  ("Falkara.Simulation.binaryProductFunctor", "rfl"), ("Falkara.Simulation.EffectFunctor", "rfl"),
   ("Falkara.Simulation.exponentFunctor", "`((exponent : Exponent) → target)` differs"),
+  ("Falkara.Simulation.Coalgebra", "a bundled structure is a declaration of fields"),
   ("Falkara.Simulation.MealyMachine", "a bundled structure is a declaration of fields"),
   ("Falkara.Simulation.MealyMachine.behavior", "a function unbundles its systems"),
   ("Falkara.Simulation.MealyMachine.steps", "a function unbundles its systems"),
@@ -71,26 +79,33 @@ info: [("Falkara.Simulation.Coalgebra", "a bundled structure is a declaration of
   ("Falkara.Simulation.MealyMachine.mapInput", "a function unbundles its systems"),
   ("Falkara.Simulation.MealyMachine.series", "a function unbundles its systems"),
   ("Falkara.Simulation.MealyMachine.parallel", "a function unbundles its systems"),
+  ("Falkara.Simulation.MealyMachine.behaviorM", "a function unbundles its systems"),
+  ("Falkara.Simulation.MealyMachine.stepsM", "a function unbundles its systems"),
   ("Falkara.Simulation.DeterministicAutomaton", "a bundled structure is a declaration of fields"),
   ("Falkara.Simulation.DeterministicAutomaton.behavior", "a function unbundles its systems"),
   ("Falkara.Simulation.DeterministicAutomaton.mapOutput", "a function unbundles its systems"),
   ("Falkara.Simulation.DeterministicAutomaton.mapInput", "a function unbundles its systems"),
   ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine", "a function unbundles its systems"),
+  ("Falkara.Simulation.DeterministicAutomaton.behaviorM", "a function unbundles its systems"),
   ("Falkara.Simulation.SequenceCoalgebra", "a bundled structure is a declaration of fields"),
   ("Falkara.Simulation.SequenceCoalgebra.behavior", "a function unbundles its systems"),
   ("Falkara.Simulation.SequenceCoalgebra.steps", "a function unbundles its systems"),
   ("Falkara.Simulation.SequenceCoalgebra.mapOutput", "a function unbundles its systems"),
-  ("Falkara.Simulation.binaryCoproductFunctor", "rfl"),
+  ("Falkara.Simulation.SequenceCoalgebra.behaviorM", "a function unbundles its systems"),
+  ("Falkara.Simulation.SequenceCoalgebra.stepsM", "a function unbundles its systems"),
   ("Falkara.Simulation.ResumptionCoalgebra", "a bundled structure is a declaration of fields"),
   ("Falkara.Simulation.ResumptionCoalgebra.toSequenceCoalgebra", "a function unbundles its systems"),
   ("Falkara.Simulation.ResumptionCoalgebra.behavior", "a function unbundles its systems"),
   ("Falkara.Simulation.ResumptionCoalgebra.steps", "a function unbundles its systems"),
+  ("Falkara.Simulation.ResumptionCoalgebra.behaviorM", "a function unbundles its systems"),
+  ("Falkara.Simulation.ResumptionCoalgebra.stepsM", "a function unbundles its systems"),
   ("Falkara.Simulation.StreamCoalgebra", "a bundled structure is a declaration of fields"),
   ("Falkara.Simulation.StreamCoalgebra.behavior", "a function unbundles its systems"),
   ("Falkara.Simulation.StreamCoalgebra.steps", "a function unbundles its systems"),
   ("Falkara.Simulation.StreamCoalgebra.mapOutput", "a function unbundles its systems"),
   ("Falkara.Simulation.StreamCoalgebra.toMealyMachine", "a function unbundles its systems"),
-  ("Falkara.Simulation.EffectFunctor", "rfl")]
+  ("Falkara.Simulation.StreamCoalgebra.behaviorM", "a function unbundles its systems"),
+  ("Falkara.Simulation.StreamCoalgebra.stepsM", "a function unbundles its systems")]
 -/
 #guard_msgs in
 #eval show Lean.Elab.TermElabM (List (String × String)) from do
@@ -143,18 +158,32 @@ info: [("Falkara.Simulation.Coalgebra", "a bundled structure is a declaration of
 
 /--
 info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation.MealyMachine.steps", "rfl"),
-  ("Falkara.Simulation.MealyMachine.mapOutput", "rfl"), ("Falkara.Simulation.MealyMachine.mapInput", "rfl"),
-  ("Falkara.Simulation.MealyMachine.series", "rfl"), ("Falkara.Simulation.MealyMachine.parallel", "rfl"),
+  ("Falkara.Simulation.MealyMachine.mapOutput", "rfl"),
+  ("Falkara.Simulation.MealyMachine.mapOutput at the identity monad", "rfl"),
+  ("Falkara.Simulation.MealyMachine.mapInput", "rfl"), ("Falkara.Simulation.MealyMachine.series", "rfl"),
+  ("Falkara.Simulation.MealyMachine.series at the identity monad", "rfl"),
+  ("Falkara.Simulation.MealyMachine.parallel", "rfl"),
+  ("Falkara.Simulation.MealyMachine.parallel at the identity monad", "rfl"),
+  ("Falkara.Simulation.MealyMachine.behaviorM", "rfl"), ("Falkara.Simulation.MealyMachine.stepsM", "rfl"),
   ("Falkara.Simulation.DeterministicAutomaton.behavior", "rfl"),
   ("Falkara.Simulation.DeterministicAutomaton.mapOutput", "rfl"),
   ("Falkara.Simulation.DeterministicAutomaton.mapInput", "rfl"),
   ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine", "rfl"),
+  ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine at the identity monad", "rfl"),
+  ("Falkara.Simulation.DeterministicAutomaton.behaviorM", "rfl"),
   ("Falkara.Simulation.SequenceCoalgebra.behavior", "a congruence"),
   ("Falkara.Simulation.SequenceCoalgebra.steps", "rfl"), ("Falkara.Simulation.SequenceCoalgebra.mapOutput", "rfl"),
+  ("Falkara.Simulation.SequenceCoalgebra.mapOutput at the identity monad", "rfl"),
+  ("Falkara.Simulation.SequenceCoalgebra.behaviorM", "rfl"), ("Falkara.Simulation.SequenceCoalgebra.stepsM", "rfl"),
   ("Falkara.Simulation.ResumptionCoalgebra.toSequenceCoalgebra", "rfl"),
+  ("Falkara.Simulation.ResumptionCoalgebra.toSequenceCoalgebra at the identity monad", "rfl"),
   ("Falkara.Simulation.ResumptionCoalgebra.behavior", "rfl"), ("Falkara.Simulation.ResumptionCoalgebra.steps", "rfl"),
+  ("Falkara.Simulation.ResumptionCoalgebra.behaviorM", "rfl"), ("Falkara.Simulation.ResumptionCoalgebra.stepsM", "rfl"),
   ("Falkara.Simulation.StreamCoalgebra.behavior", "rfl"), ("Falkara.Simulation.StreamCoalgebra.steps", "rfl"),
-  ("Falkara.Simulation.StreamCoalgebra.mapOutput", "rfl"), ("Falkara.Simulation.StreamCoalgebra.toMealyMachine", "rfl")]
+  ("Falkara.Simulation.StreamCoalgebra.mapOutput", "rfl"),
+  ("Falkara.Simulation.StreamCoalgebra.mapOutput at the identity monad", "rfl"),
+  ("Falkara.Simulation.StreamCoalgebra.toMealyMachine", "rfl"), ("Falkara.Simulation.StreamCoalgebra.behaviorM", "rfl"),
+  ("Falkara.Simulation.StreamCoalgebra.stepsM", "rfl")]
 -/
 #guard_msgs in
 #eval show Lean.Elab.TermElabM (List (String × String)) from do
@@ -168,23 +197,30 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation
   -- The fields of the core take the names that the attribute `counterpart` gives them: the
   -- structure of a coalgebra and the output and the next state of the product of a step.
   let fields := [("structure", "str"), ("output", "1"), ("next", "2")]
-  -- The elaboration of a printed body adds the matchers of its patterns to the environment, which
-  -- the check leaves as it found it.
-  names.mapM fun name ↦ Lean.withoutModifyingEnv do
-    let result ← match ← bodyOf context `Falkara.Simulation name with
-      | .error _ => pure "the body has no term of the core"
-      | .ok body =>
-        parametersOf rules (← Lean.getConstInfo name) fun _ rest value? ↦ do
+  -- The printed term of a body closes against the definition of a declaration, the definition at
+  -- the identity monad for the body whose operations of the monad the identity erases.
+  let close := fun (information : Lean.ConstantInfo) (term : Core.Term) ↦
+    -- The elaboration of a printed body adds the matchers of its patterns to the environment, which
+    -- the check leaves as it found it.
+    Lean.withoutModifyingEnv do
+        parametersOf rules information fun typeParameters rest value? ↦ do
           let some value := value? | return "the function has no value"
+          -- The monad of the function names the monad of every operation of the monad.
+          let monad ← typeParameters.toList.findSomeM? fun parameter ↦ do
+            if isTypeConstructorType (← Lean.Meta.inferType parameter) then
+              return some (← binderNameOf parameter)
+            return none
           Lean.Meta.lambdaBoundedTelescope value rest.getForallArity fun parameters _ ↦ do
             -- A type parameter of a carrier is the carrier of its parameter, such as `first.V`.
             let carriers ← (← carriersOf parameters.toList).mapM fun (projection, name) ↦ do
               return (name, toString (← Lean.Meta.ppExpr projection))
             let printing : LeanTarget.TermContext :=
-              { rules, functors := [], target := "target", parameters := carriers, fields }
-            let .ok text := LeanTarget.Term.toLean printing (fuelOf value) body.term
+              { rules, functors := [], target := "target", parameters := carriers, fields, monad }
+            let .ok text := LeanTarget.Term.toLean printing (fuelOf value) term
               | return "the core has no term of Lean"
-            let binders := " ".intercalate body.parameters
+            let names ← parameters.toList.mapM fun parameter ↦
+              (binderNameOf parameter : Lean.MetaM _)
+            let binders := " ".intercalate names
             let .ok parsed := Lean.Parser.runParserCategory (← Lean.getEnv) `term
                 s!"fun {binders} ↦ {text}"
               | return "the text does not parse"
@@ -207,4 +243,62 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation
             let remaining ← try Lean.Elab.Tactic.run goalId (Lean.Elab.Tactic.evalTactic tactic)
               catch _ => pure [goalId]
             return if remaining.isEmpty then "a congruence" else "the term differs"
+  names.flatMapM fun name ↦ do
+    match ← bodyOf context `Falkara.Simulation name with
+    | .error _ => return [(name.toString, "the body has no term of the core")]
+    | .ok body =>
+      let generic ← close (← Lean.getConstInfo name) body.term
+      -- A function in a monad that applies an operation of the monad closes as well at the
+      -- identity monad, by the body whose operations the identity erases.
+      match ← functionMonadsOf rules (← Lean.getConstInfo name) with
+      | some readings =>
+        match readings.find? (·.2 == .identity), Core.Term.atIdentity name 4096 body.term with
+        | some (identity, _), .ok erased =>
+          return [(name.toString, generic),
+            (s!"{name} at the identity monad", ← close identity erased)]
+        | _, _ => return [(name.toString, generic)]
+      | none => return [(name.toString, generic)]
+
+/--
+info: [("Falkara.Simulation.Functor.id", "rfl"), ("Falkara.Simulation.Functor.comp", "rfl"),
+  ("Falkara.Simulation.Functor.const", "rfl"), ("Falkara.Simulation.binaryCoproductFunctor", "rfl"),
+  ("Falkara.Simulation.binaryProductFunctor", "rfl"), ("Falkara.Simulation.EffectFunctor", "rfl"),
+  ("Falkara.Simulation.exponentFunctor", "rfl")]
+-/
+#guard_msgs in
+#eval show Lean.Elab.TermElabM (List (String × String)) from do
+  let rules ← rulesOf
+  let environment ← Lean.getEnv
+  let modules := environment.header.moduleNames.toList.filter (`Falkara.Simulation).isPrefixOf
+  let names := (modules.flatMap fun module ↦ (Source.moduleOf environment module).declarations)
+    |>.filter (Falkara.Translation.instanceEquationOf? environment · |>.isSome)
+  let context : Elaborate.TermContext :=
+    { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
+  let fields := [("structure", "str"), ("output", "1"), ("next", "2")]
+  -- The printed action of an instance closes against the right side of its equation, at the
+  -- morphism and the value of the equation.
+  names.mapM fun name ↦ Lean.withoutModifyingEnv do
+    let some equation := Falkara.Translation.instanceEquationOf? environment name
+      | return (name.toString, "the functor has no equation")
+    let .ok body ← instanceBodyOf context `Falkara.Simulation name
+      | return (name.toString, "the instance has no body of the core")
+    let result ← Lean.Meta.forallTelescope (← Lean.getConstInfo equation).type
+      fun binders statement ↦ do
+        let some (_, _, right) := statement.eq? | return "the equation is no equality"
+        let original ← Lean.Meta.mkLambdaFVars (binders.extract (binders.size - 2)) right
+        let printing : LeanTarget.TermContext :=
+          { rules, functors := [], target := "target", fields }
+        let .ok text := LeanTarget.Term.toLean printing (fuelOf right) body.term
+          | return "the core has no term of Lean"
+        let .ok parsed := Lean.Parser.runParserCategory (← Lean.getEnv) `term
+            s!"fun {" ".intercalate body.parameters} ↦ {text}"
+          | return "the text does not parse"
+        let printed ← try
+            let printed ← Lean.Elab.Term.withoutErrToSorry
+              (Lean.Elab.Term.elabTermEnsuringType parsed (some (← Lean.Meta.inferType original)))
+            Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing
+            pure (some (← Lean.instantiateMVars printed))
+          catch _ => pure none
+        let some printed := printed | return "the text does not elaborate"
+        return if ← Lean.Meta.isDefEq printed original then "rfl" else "the term differs"
     return (name.toString, result)

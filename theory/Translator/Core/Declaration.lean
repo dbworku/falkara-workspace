@@ -5,7 +5,6 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Reference
 public import Translator.Core.Term
 
 /-!
@@ -26,7 +25,20 @@ a declaration maps its trees one by one.
 
 A function holds its signature and, where a target takes the function from the theory, its body,
 the term of its definition by the names of its parameters, and no body where the function is
-implemented by hand.
+implemented by hand. An instance holds the action of its functor on a morphism at a value in the
+same form, where a target takes the instance from the theory.
+
+A bundled structure whose monad is a type parameter, such as a kind of system, takes as well its
+constructor at the monad of Effect, as a declaration of its own, as a target infers no type
+through the type lambda of a monad that the constructor at the identity monad leaves at its
+default.
+
+A function whose definition takes a monad as a type parameter holds the monad that it is written
+at: the type parameter where it applies no operation of the monad, so that a target takes it for
+every monad, and otherwise the identity monad and the monad of Effect, a declaration each, as a
+target writes a function at a monad without a class of monads, which Effect does not declare. The
+monad of Effect names the type parameters of its failures and its requirements, which a target
+may give every parameter of the function apart.
 -/
 
 public section
@@ -81,7 +93,22 @@ inductive Value where
   | structure (declaration : Reference) (fields : List (String × Value))
   /-- A pair of two values. -/
   | pair (first second : Value)
+  /-- A finite list of values, in order. -/
+  | array (elements : List Value)
   deriving Repr, BEq
+
+/-- The monad that a function of the theory is written at, where its definition takes a monad as a
+type parameter: the type parameter, where the function applies no operation of the monad, the
+identity monad, or the monad of Effect, with the type parameters of its failures and its
+requirements. -/
+inductive FunctionMonad where
+  /-- The type parameter of the monad, by its name, as the function applies no operation of it. -/
+  | parameter (name : String)
+  /-- The identity monad. -/
+  | identity
+  /-- The monad of Effect, with the type parameters of its failures and its requirements. -/
+  | effect (failure requirements : String)
+  deriving Repr, DecidableEq
 
 /-- The body of a function, the term of its definition by the names of its parameters, in the order
 of its signature. -/
@@ -176,16 +203,25 @@ inductive Declaration (τ κ σ : Type) where
   /-- A type alias. -/
   | alias (reference : Reference) (documentation : Documentation)
       (typeParameters : List (TypeParameter κ)) (type : τ)
-  /-- A function by its type parameters, those of its bundled parameters after them, its
-  signature, and its body, where a target takes the function from the theory. -/
+  /-- A function by its type parameters, those of its bundled parameters after them, the monad
+  that it is written at, where its definition takes one, its signature, and its body, where a
+  target takes the function from the theory. -/
   | function (reference : Reference) (documentation : Documentation)
-      (typeParameters bundledParameters : List String) (signature : τ) (body : Option Body)
+      (typeParameters bundledParameters : List String) (monad : Option FunctionMonad)
+      (signature : τ) (body : Option Body)
   /-- A value by its type and its value. -/
   | value (reference : Reference) (documentation : Documentation) (type : τ) (value : Value)
   /-- The instance of the class of functors that a functor, a curried functor, or a type
-  constructor takes, by the type parameters of the instance. -/
+  constructor takes, by the type parameters of the instance, and the action of the functor on a
+  morphism at a value, by the names of the morphism and the value, where a target takes the
+  instance from the theory. -/
   | «instance» (reference : Reference) (documentation : Documentation)
-      (typeParameters : List (TypeParameter κ))
+      (typeParameters : List (TypeParameter κ)) (body : Option Body)
+  /-- The constructor of a bundled structure whose monad is a type parameter at the monad of
+  Effect, by the type parameters of the structure but its monad, and the declaration that states
+  the monad of Effect. -/
+  | effectConstructor (reference : Reference) (documentation : Documentation)
+      (typeParameters : List (TypeParameter κ)) (effect : Reference)
   deriving Repr, BEq
 
 /-- A module of the core, the declarations of a module of the theory in the order of their lines,

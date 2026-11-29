@@ -42,7 +42,7 @@ return inputs;
   let signature := Core.TypeTerm.function []
     [.mk "count" .rational, .mk "inputs" (.stream .rational)] (.stream .rational)
   match implementationOf context [] [] reference
-      { text := "Gives the inputs that a count lets through.", addresses := [] } [] signature
+      { text := "Gives the inputs that a count lets through.", addresses := [] } [] none signature
       { parameters := ["count", "inputs"], term := .bound "inputs" } with
   | .ok statement => IO.print (TypeScript.Statement.printBlock [statement])
   | .error refusal => Lean.logError refusal.render
@@ -56,7 +56,7 @@ return inputs;
   let signature := Core.TypeTerm.function []
     [.mk "piped" .rational, .mk "inputs" (.stream .rational)] (.stream .rational)
   match implementationOf context [] [] reference
-      { text := "Gives the inputs that a count lets through.", addresses := [] } [] signature
+      { text := "Gives the inputs that a count lets through.", addresses := [] } [] none signature
       { parameters := ["piped", "inputs"], term := .bound "inputs" } with
   | .ok statement => IO.print (TypeScript.Statement.printBlock [statement])
   | .error refusal => Lean.logError refusal.render

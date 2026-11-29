@@ -90,6 +90,9 @@ def lowerType (context : Context) : Core.TypeTerm → TypeScript.TypeExpression
   | .effect success failure requirements =>
     .reference (.symbol (.effect "Effect" "Effect"))
       [lowerType context success, lowerType context failure, lowerType context requirements]
+  | .effectStream element failure requirements =>
+    .reference (.symbol (.effect "Stream" "Stream"))
+      [lowerType context element, lowerType context failure, lowerType context requirements]
   | .apply constructor argument =>
     .reference (.symbol (.effect "HKT" "Kind"))
       [lowerConstructor context constructor, .keyword .never, .keyword .never, .keyword .never,

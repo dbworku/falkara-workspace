@@ -69,6 +69,13 @@ def typeNameOf (reference : Core.Reference) : String :=
 def valueNameOf (reference : Core.Reference) : String :=
   TypeScript.camelCaseOf reference.words
 
+/-- Gives the name that the instance of the class of functors that a functor takes takes, given the
+class: the name of the class in camel case where the functor takes the name of its module, such as
+`functor`, and the name of the functor otherwise. -/
+def instanceNameOf (functorClass : Option Core.Reference) (reference : Core.Reference) : String :=
+  if reference.takesModuleName then ((functorClass.map typeNameOf).getD "").decapitalize
+  else valueNameOf reference
+
 /-- Gives the name of the constructor of a structure: `make` where it takes the name of its module,
 and its words in camel case otherwise. -/
 def constructorNameOf (reference : Core.Reference) : String :=
@@ -82,7 +89,7 @@ def kindOf (functor : String) (object : TypeScript.TypeExpression) : TypeScript.
 
 /-- Gives the expression of TypeScript that writes a value of the core, a rational number by
 `Rational.fromBigInt` or `Rational.makeUnsafe`, a structure by its constructor with a value for
-every field, and a pair as a tuple. -/
+every field, a pair as a tuple, and a list as an array. -/
 def initializerOf : Core.Value → TypeScript.Expression
   | .rational numerator 1 =>
     .call (.symbol (.effect "Rational" "fromBigInt")) [.literal (.bigInt numerator)]
@@ -93,11 +100,16 @@ def initializerOf : Core.Value → TypeScript.Expression
     .call (.identifier (constructorNameOf declaration))
       [.object (initializersOf fields)]
   | .pair first second => .array [initializerOf first, initializerOf second]
+  | .array elements => .array (elementsOf elements)
 where
   /-- Gives a property of the object of a structure for every field. -/
   initializersOf : List (String × Core.Value) → List TypeScript.Property
     | [] => []
     | (name, value) :: rest => .mk none name (initializerOf value) :: initializersOf rest
+  /-- Gives the expression of every element of a list, in order. -/
+  elementsOf : List Core.Value → List TypeScript.Expression
+    | [] => []
+    | value :: rest => initializerOf value :: elementsOf rest
 
 /-- Gives the expression of TypeScript that a morphism of a law takes: a variable by its name, an
 identity as `Function.identity`, a composite as `Function.flow`, and the action of the functor on a
@@ -275,12 +287,24 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
   | .alias reference documentation typeParameters type =>
     [.typeAlias (some (documentationOf documentation)) true (typeNameOf reference)
       (typeParametersOf context [type] typeParameters) (lowerType context type)]
-  | .function reference documentation typeParameters bundledParameters signature _ =>
+  | .function reference documentation typeParameters bundledParameters monad signature _ =>
     [functionStatementOf context (documentationOf documentation) (typeNameOf reference)
-      (typeParameters ++ bundledParameters) signature]
+      (typeParameters ++ bundledParameters) monad signature]
   | .value reference documentation type value =>
     [.constant (some (documentationOf documentation)) true (valueNameOf reference)
       (some (lowerType context type)) (initializerOf value)]
   | .instance .. => []
+  | .effectConstructor reference documentation typeParameters effect =>
+    -- The constructor takes the failures and the requirements of Effect after the type parameters
+    -- of the structure, and the structure takes the monad of Effect at them in place of its monad.
+    let channels := ["E", "R"].map fun name ↦ TypeScript.TypeParameter.mk .inferred name none none
+    [.constant (some (documentationOf documentation)) true
+      (s!"{constructorNameOf reference}Effect") none
+      (.arrow ((typeParameters.map (typeParameterOf context .inferred)) ++ channels)
+        [.mk (.identifier "fields") (some (.reference (.identifier (typeNameOf reference))
+          (typeParameters.map (fun parameter ↦ .reference (.identifier parameter.name) []) ++
+            [.reference (nameOf context effect)
+              [.reference (.identifier "E") [], .reference (.identifier "R") []]])))]
+        .inline none (.expression (.identifier "fields")))]
 
 end Translator.Effect

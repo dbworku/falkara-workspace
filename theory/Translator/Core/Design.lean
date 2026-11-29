@@ -6,7 +6,6 @@ Authors: Filip Falcon
 module
 
 public import Translator.Core.Declaration
-public import Translator.Core.Term
 
 /-!
 # Design

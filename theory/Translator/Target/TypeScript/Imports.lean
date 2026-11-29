@@ -141,6 +141,7 @@ def Statement.symbols : Statement → List (Symbol × Usage)
     overloads.flatMap Member.symbols ++ typeParameters.flatMap TypeParameter.symbols ++
       parameters.flatMap Parameter.symbols ++ result.symbols ++
       statements.flatMap Statement.symbols
+  | .exportAs .. => []
 
 end
 

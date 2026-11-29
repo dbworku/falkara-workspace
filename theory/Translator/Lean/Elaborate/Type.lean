@@ -42,7 +42,9 @@ the binders, so the first argument without a translation gives the refusal.
 
 A binary sum translates its right summand before its left one, and a computation that reads
 requirements its success, its failure, and its requirements in that order, as the target writes
-them in that order.
+them in that order. A stream in a monad takes a type at the monad of Effect alone, the stream of
+the effects of its failures and its requirements, as the declaration that states the monad gives
+them.
 -/
 
 public section
@@ -57,6 +59,8 @@ structure Elaborate.Context where
   rules : List Falkara.Translation.Rule
   /-- The declaration that labels the identity functor. -/
   identity : Option Core.Reference
+  /-- The declaration that states the monad of Effect, where the theory gives one a counterpart. -/
+  effect : Option Core.Reference := none
 
 /-- Gives the arguments of a declaration in the order that a target takes them, each with the
 polarities at which the declaration takes it, from the arguments in the order of the binders with
@@ -104,6 +108,26 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
         let failure ← failure.toType context
         return .effect success failure (← requirements.toType context)
       else throw (.notExported name)
+    -- A stream in a monad is a stream of effects at the monad of Effect, as the theory states the
+    -- monad or as it unfolds, and has no type at any other monad.
+    | some .monadicStream,
+        [monad@(.declared reference _ [.mk failure _ _ _, .mk requirements _ _ _] _), element] =>
+      if context.effect == some reference then do
+        let element ← element.toType context
+        let failure ← failure.toType context
+        return .effectStream element failure (← requirements.toType context)
+      else throw (Refusal.foreignMonadicStream monad.source)
+    | some .monadicStream,
+        [monad@(.constant reader [requirements, .constant except [failure] _] _), element] =>
+      if Falkara.Translation.formerOf? context.rules reader ==
+            some Falkara.Translation.Former.reader &&
+          Falkara.Translation.formerOf? context.rules except ==
+            some Falkara.Translation.Former.except then do
+        let element ← element.toType context
+        let failure ← failure.toType context
+        return .effectStream element failure (← requirements.toType context)
+      else throw (Refusal.foreignMonadicStream monad.source)
+    | some .monadicStream, [monad, _] => throw (Refusal.foreignMonadicStream monad.source)
     | _, _ => throw (.notExported name)
   | .declared reference _ arguments _ => do
     let (ordered, variances) :=

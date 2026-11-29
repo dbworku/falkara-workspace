@@ -6,7 +6,6 @@ Authors: Filip Falcon
 module
 
 public import Translator.Core.Declaration
-public import Translator.Core.Type
 
 /-!
 # References
@@ -29,7 +28,7 @@ def TypeTerm.references : TypeTerm → List Reference
   | .product presentation fields =>
     presentation.toList ++ fields.flatMap NamedType.references
   | .sum left right => left.references ++ right.references
-  | .effect success failure requirements =>
+  | .effect success failure requirements | .effectStream success failure requirements =>
     success.references ++ failure.references ++ requirements.references
   | .apply constructor argument => constructor.references ++ argument.references
   | .named reference arguments _ => reference :: arguments.flatMap Argument.references
@@ -65,11 +64,17 @@ def Value.references : Value → List Reference
   | .rational .. => []
   | .structure declaration fields => declaration :: Value.fieldReferences fields
   | .pair first second => first.references ++ second.references
+  | .array elements => Value.elementReferences elements
 
 /-- Gives the declarations that the values of the fields of a structure name, in order. -/
 def Value.fieldReferences : List (String × Value) → List Reference
   | [] => []
   | (_, contents) :: rest => contents.references ++ Value.fieldReferences rest
+
+/-- Gives the declarations that the elements of a list name, in order. -/
+def Value.elementReferences : List Value → List Reference
+  | [] => []
+  | element :: rest => element.references ++ Value.elementReferences rest
 
 end
 
@@ -106,9 +111,11 @@ def Declaration.references : Declaration TypeTerm Argument Schema → List Refer
         law.right.references
   | .alias _ _ typeParameters type => typeParameters.flatMap TypeParameter.references ++
     type.references
-  | .function _ _ _ _ signature _ => signature.references
+  | .function _ _ _ _ _ signature _ => signature.references
   | .value _ _ type contents => type.references ++ contents.references
-  | .instance _ _ typeParameters => typeParameters.flatMap TypeParameter.references
+  | .instance _ _ typeParameters _ => typeParameters.flatMap TypeParameter.references
+  | .effectConstructor _ _ typeParameters effect =>
+    typeParameters.flatMap TypeParameter.references ++ [effect]
 
 /-- Gives the declarations that a module names, each once, in the order in which it first names
 them. -/

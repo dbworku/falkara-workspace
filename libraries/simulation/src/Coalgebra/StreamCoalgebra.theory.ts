@@ -3,9 +3,9 @@ import { Effect, Function, type HKT, Stream } from 'effect';
 
 import type * as Coalgebra from '#src/Coalgebra.theory';
 import type * as MealyMachine from '#src/Coalgebra/MealyMachine.theory';
-import type * as Module from '#src/Coalgebra/StreamCoalgebra';
 import type * as Functor from '#src/Functor.theory';
 import type * as BinaryProductFunctor from '#src/Functor/BinaryProductFunctor.theory';
+import type * as EffectFunctor from '#src/Functor/EffectFunctor.theory';
 
 /**
  * A stream coalgebra, which gives from every state an output and the next state in a monad.
@@ -32,6 +32,15 @@ export interface StreamCoalgebra<
  * @see https://doi.org/10.1017/CBO9781316823187 Corollary 2.3.6.1
  */
 export const make = <Output, State>(fields: StreamCoalgebra<Output, State>) => fields;
+
+/**
+ * Creates a stream coalgebra whose every step is an effect from the function that gives from every state the effect of an output and the next state, taking its types from the annotations of the parameters of the function and from the effects it gives.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Corollary 2.3.6.1
+ */
+export const makeEffect = <Output, State, E, R>(
+  fields: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+) => fields;
 
 /**
  * The behavior of a stream coalgebra, which gives from every state the stream of the outputs that the coalgebra gives from the state on.
@@ -112,16 +121,88 @@ export const mapOutput: MapOutput = Function.dual(
   }),
 );
 
-/** The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra. */
-export type ToMealyMachine = <Output, State>(
-  coalgebra: StreamCoalgebra<Output, State>,
-) => MealyMachine.MealyMachine<void, Output, State>;
-
-/** A contract of the functions of the theory that the module `Coalgebra/StreamCoalgebra` of the package implements. */
-interface Contract {
-  /** The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra. */
-  readonly toMealyMachine: ToMealyMachine;
+/** The coalgebra that maps every output of a stream coalgebra whose every step is an effect by a function, upon the state space of the coalgebra. */
+export interface MapOutputEffect {
+  <Output, MappedOutput, State, E, R>(
+    coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+    f: (output: Output) => MappedOutput,
+  ): StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
+  <Output, MappedOutput>(
+    f: (output: Output) => MappedOutput,
+  ): <State, E, R>(
+    coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+  ) => StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
 }
 
-/** A check of the module `Coalgebra/StreamCoalgebra` of the package, which fails to compile where the module leaves a function of the contract out or gives the function another type. */
-type _Implemented<Implementation extends Contract = typeof Module> = Implementation;
+/** The coalgebra that maps every output of a stream coalgebra whose every step is an effect by a function, upon the state space of the coalgebra. */
+export const mapOutputEffect: MapOutputEffect = Function.dual(
+  2,
+  <Output, MappedOutput, State, E, R>(
+    coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+    f: (output: Output) => MappedOutput,
+  ): StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>> => ({
+    structure: (state: State) =>
+      Effect.map(coalgebra.structure(state), (step) => ({
+        output: f(step.output),
+        next: step.next,
+      })),
+  }),
+);
+
+/** The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra. */
+export type ToMealyMachine = <Output, State, Monad extends HKT.TypeLambda>(
+  coalgebra: StreamCoalgebra<Output, State, Monad>,
+) => MealyMachine.MealyMachine<void, Output, State, Monad>;
+
+/** The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra. */
+export const toMealyMachine: ToMealyMachine = <Output, State, Monad extends HKT.TypeLambda>(
+  coalgebra: StreamCoalgebra<Output, State, Monad>,
+): MealyMachine.MealyMachine<void, Output, State, Monad> => ({
+  structure: (state: State) => () => coalgebra.structure(state),
+});
+
+/**
+ * The behavior of a stream coalgebra whose every step is an effect, which gives from every state the stream of the outputs that the coalgebra gives from the state on, and fails where a step fails.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export type BehaviorEffect = <Output, State, E, R>(
+  coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+  state: State,
+) => Stream.Stream<Output, E, R>;
+
+/**
+ * The behavior of a stream coalgebra whose every step is an effect, which gives from every state the stream of the outputs that the coalgebra gives from the state on, and fails where a step fails.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export const behaviorEffect: BehaviorEffect = <Output, State, E, R>(
+  coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+  state: State,
+): Stream.Stream<Output, E, R> =>
+  Stream.unfold(state, (current: State) =>
+    Effect.map(coalgebra.structure(current), (step) => [step.output, step.next] as const),
+  );
+
+/**
+ * The steps of a stream coalgebra whose every step is an effect, which gives from every state the stream of the steps that the coalgebra takes from the state on, each an output with the next state, and fails where a step fails.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export type StepsEffect = <Output, State, E, R>(
+  coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+  state: State,
+) => Stream.Stream<{ readonly output: Output; readonly next: State }, E, R>;
+
+/**
+ * The steps of a stream coalgebra whose every step is an effect, which gives from every state the stream of the steps that the coalgebra takes from the state on, each an output with the next state, and fails where a step fails.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ */
+export const stepsEffect: StepsEffect = <Output, State, E, R>(
+  coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+  state: State,
+): Stream.Stream<{ readonly output: Output; readonly next: State }, E, R> =>
+  Stream.unfold(state, (current: State) =>
+    Effect.map(coalgebra.structure(current), (step) => [step, step.next] as const),
+  );

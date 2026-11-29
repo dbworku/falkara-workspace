@@ -21,14 +21,18 @@ translator, and the command `translation_vector`, which gives a primitive a vect
 translation_rule Rat 0 type rational
 translation_rule HAdd.hAdd 6 at Rat primitive rationalAdd
 translation_rule Prod.mk 4 structural pair
+translation_rule Functor.map 6 at parameter primitive monadMap
 translation_vector rationalAdd Checks.sumOfHalves
 ```
 
-with the constant, the number of arguments that an application of it takes, the type that its
-first argument names after `at` where the rule holds at one type alone, and the action of the rule:
+with the constant, the number of arguments that an application of it takes, after `at` the
+constant that its first argument names, or `parameter` for a first argument that is a parameter,
+where the rule holds there alone, and the action of the rule:
 `type` with the word of a former, `structural` with the word of a structural part, `primitive` with
 the word of a primitive, or `erase` with the index of the argument that the application stands for.
-A vector takes the word of its primitive and a closed declaration of the theory.
+A vector takes the word of its primitive and a closed declaration of the theory, and the equation of
+an instance, `translation_instance`, a functor and the theorem that states its action on a morphism
+at a value.
 
 ## Implementation Notes
 
@@ -53,14 +57,21 @@ the erasure of an application to the argument at an index. -/
 syntax translationAction := (&"type" ident) <|> (&"structural" ident) <|> (&"primitive" ident) <|>
   (&"erase" num)
 
+/-- The syntax of where a rule holds: at a first argument that is a parameter, or at one that a
+constant names. -/
+syntax translationDomain := (&"parameter") <|> ident
+
 /-- The syntax of a rule of a translator: its constant, the number of arguments that an application
-of it takes, the type that its first argument names where the rule holds at one type alone, and its
-action. -/
-syntax (name := translationRule) "translation_rule " ident ppSpace num (" at " ident)? ppSpace
-  translationAction : command
+of it takes, where it holds where it holds at one domain alone, and its action. -/
+syntax (name := translationRule) "translation_rule " ident ppSpace num
+  (" at " translationDomain)? ppSpace translationAction : command
 
 /-- The syntax of a vector of a primitive: the word of the primitive and a closed declaration. -/
 syntax (name := translationVector) "translation_vector " ident ppSpace ident : command
+
+/-- The syntax of the equation of an instance: the functor and the theorem that states its action
+on a morphism at a value. -/
+syntax (name := translationInstance) "translation_instance " ident ppSpace ident : command
 
 /-- Gives the constant that an identifier names, recording the module of the constant as one that
 the module of the command uses, or fails where the identifier names no constant. -/
@@ -107,10 +118,15 @@ arguments and one type. -/
 def elaborateRule : Lean.Elab.Command.CommandElab := fun command ↦ do
   let `(translation_rule $constant:ident $arity:num $[at $domain?]? $action:translationAction) :=
       command
-    | Lean.throwErrorAt command "A rule takes a constant, its number of arguments, the type of \
-        its first argument where it holds at one type alone, and its action."
+    | Lean.throwErrorAt command "A rule takes a constant, its number of arguments, where it holds \
+        where it holds at one domain alone, and its action."
   let name ← constantOf constant
-  let domain ← domain?.mapM constantOf
+  -- The syntax of a domain holds the word `parameter` as an atom and a constant as an identifier.
+  let domain ← match domain? with
+    | none => pure Translation.Domain.every
+    | some domain =>
+      if domain.raw[0].isIdent then Translation.Domain.constant <$> constantOf ⟨domain.raw[0]⟩
+      else pure .parameter
   let action ← actionOf action
   let some information := (← Lean.getEnv).find? name
     | Lean.throwErrorAt constant m!"`{name}` is no constant."
@@ -139,5 +155,20 @@ def elaborateVector : Lean.Elab.Command.CommandElab := fun command ↦ do
     wordOf "primitive" Translation.Primitive.all Translation.Primitive.word primitive
   let declaration ← constantOf declaration
   Lean.modifyEnv (Translation.translationExtension.addEntry · (.vector { primitive, declaration }))
+
+/-- The command that gives a functor the equation of its instance, refusing a name that names no
+constant, an equation that is no theorem, and a second equation of one functor. -/
+@[command_elab translationInstance]
+def elaborateInstance : Lean.Elab.Command.CommandElab := fun command ↦ do
+  let `(translation_instance $functor:ident $equation:ident) := command
+    | Lean.throwErrorAt command "An equation of an instance takes a functor and a theorem."
+  let functor ← constantOf functor
+  let equationName ← constantOf equation
+  unless (← Lean.getEnv).find? equationName matches some (.thmInfo _) do
+    Lean.throwErrorAt equation m!"`{equationName}` is no theorem."
+  if (Translation.instanceEquationOf? (← Lean.getEnv) functor).isSome then
+    Lean.throwErrorAt command m!"`{functor}` has an equation of its instance already."
+  Lean.modifyEnv (Translation.translationExtension.addEntry ·
+    (.instanceEquation { functor, equation := equationName }))
 
 end Falkara.TranslationRule

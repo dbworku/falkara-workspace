@@ -6,7 +6,6 @@ Authors: Filip Falcon
 module
 
 public import Translator.Core.Declaration
-public import Translator.Core.Type
 public import Translator.Refusal
 
 import Translator.Target.Effect.Declaration
@@ -64,8 +63,10 @@ public section
 namespace Translator
 
 /-- Gives the names that a module of a package re-exports of a declaration of the core from the
-generated module. -/
-def reexportsOf : Core.Declaration Core.TypeTerm Core.Argument Core.Schema → List String
+generated module, given the class of functors, which names the instance of a functor that takes
+the name of its module. -/
+def reexportsOf (functorClass : Option Core.Reference) :
+    Core.Declaration Core.TypeTerm Core.Argument Core.Schema → List String
   | .data reference .. | .structure reference .. | .bundle reference .. =>
     [Effect.typeNameOf reference, Effect.constructorNameOf reference]
   | .refinement reference .. | .alias reference .. | .lambda reference .. =>
@@ -78,8 +79,10 @@ def reexportsOf : Core.Declaration Core.TypeTerm Core.Argument Core.Schema → L
     [Effect.typeNameOf reference, Effect.constructorNameOf reference,
       if reference.takesModuleName then "axioms" else s!"{Effect.valueNameOf reference}Axioms"]
   | .value reference .. => [Effect.valueNameOf reference]
-  -- A function with a body is implemented by the generated module.
-  | .function reference _ _ _ _ (some _) => [Effect.valueNameOf reference]
+  -- A function or an instance with a body is implemented by the generated module.
+  | .function reference _ _ _ _ _ (some _) => [Effect.valueNameOf reference]
+  | .instance reference _ _ (some _) => [Effect.instanceNameOf functorClass reference]
+  | .effectConstructor reference .. => [s!"{Effect.constructorNameOf reference}Effect"]
   | .function .. | .instance .. => []
 
 /-- Gives the name that binds every implementation of a declaration of the core, with the
@@ -87,12 +90,10 @@ documentation comment it takes, the name followed by `_` where JavaScript reserv
 class of functors, which names the instance of a functor that takes the name of its module. -/
 def implementationsOf (functorClass : Option Core.Reference) :
     Core.Declaration Core.TypeTerm Core.Argument Core.Schema → List (String × String)
-  | .instance reference documentation _ =>
-    let name := if reference.takesModuleName then
-        ((functorClass.map Effect.typeNameOf).getD "").decapitalize
-      else Effect.valueNameOf reference
-    [(bindingOf name, (Effect.documentationOf documentation).print)]
-  | .function reference documentation _ _ _ none =>
+  | .instance reference documentation _ none =>
+    [(bindingOf (Effect.instanceNameOf functorClass reference),
+      (Effect.documentationOf documentation).print)]
+  | .function reference documentation _ _ _ _ none =>
     [(bindingOf (Effect.valueNameOf reference), (Effect.documentationOf documentation).print)]
   | _ => []
 where
@@ -102,10 +103,13 @@ where
   bindingOf (exported : String) : String :=
     if TypeScript.reservedWords.contains exported then s!"{exported}_" else exported
 
-/-- Gives the name of a function of the core with a body, which the generated module implements, so
-a module of a package re-exports it and never implements it. -/
-def generatedOf : Core.Declaration Core.TypeTerm Core.Argument Core.Schema → List String
-  | .function reference _ _ _ _ (some _) => [Effect.valueNameOf reference]
+/-- Gives the name of a function or an instance of the core with a body, which the generated module
+implements, so a module of a package re-exports it and never implements it, given the class of
+functors, which names the instance of a functor that takes the name of its module. -/
+def generatedOf (functorClass : Option Core.Reference) :
+    Core.Declaration Core.TypeTerm Core.Argument Core.Schema → List String
+  | .function reference _ _ _ _ _ (some _) => [Effect.valueNameOf reference]
+  | .instance reference _ _ (some _) => [Effect.instanceNameOf functorClass reference]
   | _ => []
 
 /-- Gives the names that a module of TypeScript re-exports from the generated module of the

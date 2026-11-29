@@ -22,7 +22,8 @@ The rule is a function of the primitive by cases, so a primitive without a rule 
 
 The constructors of an option are structural, as `Option.some` and `Option.none` of Effect hold the
 values that those of Lean hold, and so is the right summand of a sum, which `Result.succeed` holds,
-as the right summand of a sum is the success of a result, while every other function of `Option`
+as the right summand of a sum is the success of a result, and so is the left summand, which
+`Result.fail` holds, as the left summand is the failure, while every other function of `Option`
 and every function of
 `Rational`, `Stream`, and `Result` is an assumption, which a vector checks against the value that
 the kernel of Lean computes.
@@ -40,6 +41,16 @@ state before the list of the outputs, so the step of the theory composes with a 
 
 The first element and the rest of a sequence have no rule, as a stream of Effect gives them only by
 an effect.
+
+The operations of a monad are those of `Effect`, `Effect.succeed`, `Effect.map`, and
+`Effect.flatMap`, and the failure of a computation is `Effect.fail`, each an assumption that its
+vectors check where the computation gives its value and where it fails.
+
+A stream in a monad is a stream of Effect whose elements come one effect after another, so its
+unfolds, its accumulating map, and its scan are those of Effect whose steps are effects,
+`Stream.unfold`, `Stream.mapAccumEffect`, and `Stream.scanEffect`, and its map is `Stream.map`.
+The step of the accumulating map composes with the effect of the closed adapter of the
+accumulating map of a stream, `Effect.map(([output, next]) => [next, [output]] as const)`.
 -/
 
 public section
@@ -124,6 +135,12 @@ def rule : Falkara.Translation.Primitive → Target.Rule
         failure")
   | .sumRight =>
     .implemented (.call (.symbol (.effect "Result" "succeed")) [.argument 0]) .structural
+  | .sumLeft =>
+    .implemented (.call (.symbol (.effect "Result" "fail")) [.argument 0]) .structural
+  | .sumMap =>
+    .implemented (.call (.symbol (.effect "Result" "map")) [.argument 1, .argument 0])
+      (.assumption "`Result.map(r, f)` holds `f` of the success of `r`, and the failure of `r` \
+        where `r` fails")
   | .streamMapAccum =>
     -- The step gives the output and the next state, where `Stream.mapAccum` takes the next state
     -- and the list of the outputs.
@@ -147,5 +164,73 @@ def rule : Falkara.Translation.Primitive → Target.Rule
           .uncurried 0])
       (.assumption "`Stream.scan(s, Function.constant(state), f)` gives `state` and then the \
         state that `f` gives from the state before upon every element of `s`, in order")
+  | .monadPure =>
+    .implemented (.call (.symbol (.effect "Effect" "succeed")) [.argument 0])
+      (.assumption "`Effect.succeed(x)` gives `x` and never fails")
+  | .monadMap =>
+    .implemented (.call (.symbol (.effect "Effect" "map")) [.argument 1, .argument 0])
+      (.assumption "`Effect.map(e, f)` gives `f` of the value that `e` gives, and fails where `e` \
+        fails")
+  | .monadBind =>
+    .implemented (.call (.symbol (.effect "Effect" "flatMap")) [.argument 0, .argument 1])
+      (.assumption "`Effect.flatMap(e, f)` runs `e` and then `f` of the value that `e` gives, and \
+        fails with the first failure")
+  | .computationFail =>
+    .implemented (.call (.symbol (.effect "Effect" "fail")) [.argument 0])
+      (.assumption "`Effect.fail(x)` fails with `x`")
+  | .monadicStreamUnfold =>
+    .implemented (.call (.symbol (.effect "Stream" "unfold")) [.argument 1, .argument 0])
+      (.assumption "`Stream.unfold(s, f)` gives the first components of the pairs that the \
+        effects of `f` give from `s` on, each from the second component of the pair before, \
+        running an effect of `f` for every element in order, and fails where an effect fails")
+  | .monadicStreamUnfoldOption =>
+    .implemented
+      (.call (.symbol (.effect "Stream" "unfold"))
+        [.argument 1,
+          .call (.symbol (.effect "Function" "flow"))
+            [.argument 0,
+              .call (.symbol (.effect "Effect" "map"))
+                [.symbol (.effect "Option" "getOrUndefined")]]])
+      (.assumption "`Stream.unfold(s, Function.flow(f, Effect.map(Option.getOrUndefined)))` gives \
+        the first components of the pairs that the effects of `f` give from `s` on, each from the \
+        second component of the pair before, running an effect of `f` for every element in \
+        order, ends where an effect gives none, and fails where an effect fails")
+  | .monadicStreamMapAccum =>
+    -- The step gives the effect of the output and the next state, where `Stream.mapAccumEffect`
+    -- takes the effect of the next state and the list of the outputs.
+    .implemented
+      (.call (.symbol (.effect "Stream" "mapAccumEffect"))
+        [.argument 2, .call (.symbol (.effect "Function" "constant")) [.argument 1],
+          .call (.symbol (.effect "Function" "flow"))
+            [.uncurried 0,
+              .call (.symbol (.effect "Effect" "map"))
+                [.closed (.arrow []
+                  [.mk (.array [.identifier "output", .identifier "next"]) none] .inline none
+                  (.expression (.asConst (.array [.identifier "next",
+                    .array [.identifier "output"]]))))]]])
+      (.assumption "`Stream.mapAccumEffect(s, Function.constant(state), Function.flow(f, \
+        Effect.map(([output, next]) => [next, [output]] as const)))` gives the first component \
+        of the pair that the effect of `f` gives from the state upon every element of `s`, in \
+        order, each from the second component of the pair before, from `state` on, running an \
+        effect of `f` for every element, and fails where an effect or `s` fails")
+  | .monadicStreamScan =>
+    .implemented
+      (.call (.symbol (.effect "Stream" "scanEffect"))
+        [.argument 2, .call (.symbol (.effect "Function" "constant")) [.argument 1],
+          .uncurried 0])
+      (.assumption "`Stream.scanEffect(s, Function.constant(state), f)` gives `state` and then \
+        the state that the effect of `f` gives from the state before upon every element of `s`, \
+        in order, running an effect of `f` for every element after the first, and fails where an \
+        effect or `s` fails")
+  | .optionGetD =>
+    .implemented
+      (.call (.symbol (.effect "Option" "getOrElse"))
+        [.argument 0, .call (.symbol (.effect "Function" "constant")) [.argument 1]])
+      (.assumption "`Option.getOrElse(o, Function.constant(x))` is the value of `o`, and `x` \
+        where `o` holds none")
+  | .monadicStreamMap =>
+    .implemented (.call (.symbol (.effect "Stream" "map")) [.argument 1, .argument 0])
+      (.assumption "`Stream.map(s, f)` gives `f` of every element of the stream of effects `s`, \
+        in order, and fails where `s` fails")
 
 end Translator.Effect
