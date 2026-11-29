@@ -1,185 +1,323 @@
-import { describe, expect, expectTypeOf, it } from '@effect/vitest';
-import { Context, Effect, Exit, pipe, Schema, Stream } from 'effect';
+// Written by the translator from `Falkara.Simulation.Coalgebra.StreamCoalgebra`, so every change by hand is lost when the translator runs.
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, Result, Schema, Stream } from 'effect';
 
 import * as MealyMachine from '#src/Coalgebra/MealyMachine';
 import * as StreamCoalgebra from '#src/Coalgebra/StreamCoalgebra';
-import type * as EffectFunctor from '#src/Functor/EffectFunctor';
 
-describe('StreamCoalgebra', () => {
-  it('infers the outputs and the state space from the coalgebra structure', () => {
-    const system = StreamCoalgebra.make({
-      structure: (state: number) => ({ output: `${state}`, next: state - 5 }),
-    });
+describe('Coalgebra/StreamCoalgebra', () => {
+  /** A schema of the table of a function from three values, its value at each of them. */
+  const tableOf = <Value extends Schema.Constraint>(value: Value) =>
+    Schema.Tuple([value, value, value]);
 
-    expectTypeOf(system).toEqualTypeOf<StreamCoalgebra.StreamCoalgebra<string, number>>();
-  });
-
-  it('infers the failure and the requirements from the effects of the coalgebra structure', () => {
-    class Step extends Context.Service<Step, { readonly size: number }>()('Step') {}
-    const system = StreamCoalgebra.makeEffect({
-      structure: (state: number) =>
-        Effect.gen(function* () {
-          const { size } = yield* Step;
-          if (state > 100) return yield* Effect.fail('Overflow' as const);
-          return { output: `${state}`, next: state + size };
-        }),
-    });
-
-    expectTypeOf(system).toEqualTypeOf<
-      StreamCoalgebra.StreamCoalgebra<string, number, EffectFunctor.EffectFunctor<'Overflow', Step>>
-    >();
-  });
-
-  it.effect.prop('gives in its steps every output with the next state', [Schema.Int], ([start]) =>
-    Effect.gen(function* () {
-      const system = StreamCoalgebra.make({
-        structure: (state: number) => ({ output: `${state}`, next: state + 1 }),
+  /** Running a stream coalgebra whose every step is an effect gives the outputs of its steps, and the same failure. */
+  it.prop(
+    'StreamCoalgebra.behaviorM_eq_map_stepsM',
+    {
+      coalgebraTable: tableOf(
+        Schema.Result(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+          Schema.Literals([0, 1, 2]),
+        ),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+      count: Schema.Literals([0, 1, 2, 3, 4]),
+    },
+    ({ coalgebraTable, state, count }) => {
+      const coalgebra = StreamCoalgebra.makeEffect({
+        structure: (state: 0 | 1 | 2) =>
+          Result.match(coalgebraTable[state], {
+            onFailure: Effect.fail,
+            onSuccess: Effect.succeed,
+          }),
       });
-
-      const steps = yield* Stream.runCollect(Stream.take(StreamCoalgebra.steps(system, start), 2));
-
-      expect(steps).toStrictEqual([
-        { output: `${start}`, next: start + 1 },
-        { output: `${start + 1}`, next: start + 2 },
-      ]);
-    }),
-  );
-
-  it.effect.prop(
-    'gives in its behavior the output of every step and goes on from the next state',
-    [Schema.Int],
-    ([start]) =>
-      Effect.gen(function* () {
-        const system = StreamCoalgebra.make({
-          structure: (state: number) => ({ output: `${state}`, next: state + 1 }),
-        });
-
-        const outputs = yield* Stream.runCollect(
-          Stream.take(StreamCoalgebra.behavior(system, start), 3),
-        );
-
-        expect(outputs).toStrictEqual([`${start}`, `${start + 1}`, `${start + 2}`]);
-      }),
-  );
-
-  it.effect.prop('gives the outputs of its effects until a step fails', [Schema.Int], ([start]) =>
-    Effect.gen(function* () {
-      const system = StreamCoalgebra.makeEffect({
-        structure: (state: number) =>
-          state > start + 1
-            ? Effect.fail(state)
-            : Effect.succeed({ output: `${state}`, next: state + 1 }),
-      });
-
-      const outputs: Array<string> = [];
-      const failure = yield* Effect.flip(
-        Stream.runForEach(StreamCoalgebra.behaviorEffect(system, start), (output) =>
-          Effect.sync(() => outputs.push(output)),
+      const actual = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(Stream.take(StreamCoalgebra.behaviorEffect(coalgebra, state), count)),
         ),
       );
-
-      expect([outputs, failure]).toStrictEqual([[`${start}`, `${start + 1}`], start + 2]);
-    }),
-  );
-
-  it.effect.prop('maps the outputs of its behavior', [Schema.Int], ([start]) =>
-    Effect.gen(function* () {
-      const system = StreamCoalgebra.make({
-        structure: (state: number) => ({ output: state, next: state + 1 }),
-      });
-      const effectful = StreamCoalgebra.makeEffect({
-        structure: (state: number) => Effect.succeed({ output: state, next: state + 1 }),
-      });
-
-      const outputs = yield* Stream.runCollect(
-        Stream.take(
-          StreamCoalgebra.behavior(
-            pipe(
-              system,
-              StreamCoalgebra.mapOutput((output) => `${output}`),
-            ),
-            start,
-          ),
-          2,
-        ),
-      );
-      const effectOutputs = yield* Stream.runCollect(
-        Stream.take(
-          StreamCoalgebra.behaviorEffect(
-            pipe(
-              effectful,
-              StreamCoalgebra.mapOutputEffect((output) => `${output}`),
-            ),
-            start,
-          ),
-          2,
-        ),
-      );
-
-      expect([outputs, effectOutputs]).toStrictEqual([
-        [`${start}`, `${start + 1}`],
-        [`${start}`, `${start + 1}`],
-      ]);
-    }),
-  );
-
-  it.effect.prop(
-    'runs as a Mealy machine that gives its behavior upon any inputs',
-    [Schema.Int, Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10 }))],
-    ([start, length]) =>
-      Effect.gen(function* () {
-        const system = StreamCoalgebra.make({
-          structure: (state: number) => ({ output: `${state}`, next: state + 1 }),
-        });
-
-        const outputs = yield* Stream.runCollect(
-          MealyMachine.behavior(
-            StreamCoalgebra.toMealyMachine(system),
-            start,
-            Stream.fromIterable(Array.from({ length }, () => undefined)),
-          ),
-        );
-
-        expect(outputs).toStrictEqual(Array.from({ length }, (_, index) => `${start + index}`));
-      }),
-  );
-
-  it.effect.prop(
-    'runs with its effects as a Mealy machine with the same effects',
-    [Schema.Int, Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10 }))],
-    ([start, length]) =>
-      Effect.gen(function* () {
-        const system = StreamCoalgebra.makeEffect({
-          structure: (state: number) =>
-            state > start + 5
-              ? Effect.fail('Overflow' as const)
-              : Effect.succeed({ output: `${state}`, next: state + 1 }),
-        });
-        const machine = StreamCoalgebra.toMealyMachine(system);
-
-        const exit = yield* Effect.exit(
+      const expected = Effect.runSync(
+        Effect.result(
           Stream.runCollect(
-            MealyMachine.behaviorEffect(
-              machine,
-              start,
-              Stream.fromIterable(Array.from({ length }, () => undefined)),
+            Stream.take(
+              Stream.map(StreamCoalgebra.stepsEffect(coalgebra, state), (step) => step.output),
+              count,
             ),
           ),
-        );
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
 
-        expectTypeOf(machine).toEqualTypeOf<
-          MealyMachine.MealyMachine<
-            void,
-            string,
-            number,
-            EffectFunctor.EffectFunctor<'Overflow', never>
-          >
-        >();
-        expect(exit).toStrictEqual(
-          length > 6
-            ? Exit.fail('Overflow')
-            : Exit.succeed(Array.from({ length }, (_, index) => `${start + index}`)),
-        );
-      }),
+  /** Running a stream coalgebra whose every step is an effect with mapped outputs gives the outputs of running it, mapped, and the same failure. */
+  it.prop(
+    'StreamCoalgebra.behaviorM_mapOutput',
+    {
+      coalgebraTable: tableOf(
+        Schema.Result(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+          Schema.Literals([0, 1, 2]),
+        ),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      state: Schema.Literals([0, 1, 2]),
+      count: Schema.Literals([0, 1, 2, 3, 4]),
+    },
+    ({ coalgebraTable, f, state, count }) => {
+      const coalgebra = StreamCoalgebra.makeEffect({
+        structure: (state: 0 | 1 | 2) =>
+          Result.match(coalgebraTable[state], {
+            onFailure: Effect.fail,
+            onSuccess: Effect.succeed,
+          }),
+      });
+      const actual = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              StreamCoalgebra.behaviorEffect(
+                StreamCoalgebra.mapOutputEffect(coalgebra, (output: 0 | 1 | 2) => f[output]),
+                state,
+              ),
+              count,
+            ),
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.map(
+                StreamCoalgebra.behaviorEffect(coalgebra, state),
+                (output: 0 | 1 | 2) => f[output],
+              ),
+              count,
+            ),
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running the Mealy machine of a stream coalgebra whose every step is an effect upon any inputs gives what running the coalgebra gives, and the same failure. */
+  it.prop(
+    'StreamCoalgebra.behaviorM_toMealyMachine',
+    {
+      coalgebraTable: tableOf(
+        Schema.Result(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+          Schema.Literals([0, 1, 2]),
+        ),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Void),
+      count: Schema.Literals([0, 1, 2, 3, 4]),
+    },
+    ({ coalgebraTable, state, inputs, count }) => {
+      const coalgebra = StreamCoalgebra.makeEffect({
+        structure: (state: 0 | 1 | 2) =>
+          Result.match(coalgebraTable[state], {
+            onFailure: Effect.fail,
+            onSuccess: Effect.succeed,
+          }),
+      });
+      const actual = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(
+                MealyMachine.behaviorEffect(
+                  StreamCoalgebra.toMealyMachine(coalgebra),
+                  state,
+                  Stream.fromIterable(inputs),
+                ),
+                count,
+              ),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(StreamCoalgebra.behaviorEffect(coalgebra, state), count),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running a stream coalgebra from a state gives first the output of the state and then what running it from the next state gives. */
+  it.prop(
+    'StreamCoalgebra.behavior_eq',
+    {
+      coalgebraTable: tableOf(
+        Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+    },
+    ({ coalgebraTable, state }) => {
+      const coalgebra = StreamCoalgebra.make({
+        structure: (state: 0 | 1 | 2) => coalgebraTable[state],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(Stream.take(StreamCoalgebra.behavior(coalgebra, state), 6)),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Stream.prepend(StreamCoalgebra.behavior(coalgebra, coalgebra.structure(state).next), [
+              coalgebra.structure(state).output,
+            ]),
+            6,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(6);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running the steps of a stream coalgebra from a state gives first the step from the state and then what running them from the next state gives. */
+  it.prop(
+    'StreamCoalgebra.steps_eq',
+    {
+      coalgebraTable: tableOf(
+        Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+    },
+    ({ coalgebraTable, state }) => {
+      const coalgebra = StreamCoalgebra.make({
+        structure: (state: 0 | 1 | 2) => coalgebraTable[state],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(Stream.take(StreamCoalgebra.steps(coalgebra, state), 6)),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Stream.prepend(StreamCoalgebra.steps(coalgebra, coalgebra.structure(state).next), [
+              coalgebra.structure(state),
+            ]),
+            6,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(6);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running a stream coalgebra gives the outputs of its steps. */
+  it.prop(
+    'StreamCoalgebra.behavior_eq_map_steps',
+    {
+      coalgebraTable: tableOf(
+        Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+    },
+    ({ coalgebraTable, state }) => {
+      const coalgebra = StreamCoalgebra.make({
+        structure: (state: 0 | 1 | 2) => coalgebraTable[state],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(Stream.take(StreamCoalgebra.behavior(coalgebra, state), 6)),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Stream.map(StreamCoalgebra.steps(coalgebra, state), (value) => value.output),
+            6,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(6);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running a stream coalgebra with mapped outputs gives the outputs of running it, mapped. */
+  it.prop(
+    'StreamCoalgebra.behavior_mapOutput',
+    {
+      coalgebraTable: tableOf(
+        Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      state: Schema.Literals([0, 1, 2]),
+    },
+    ({ coalgebraTable, f, state }) => {
+      const coalgebra = StreamCoalgebra.make({
+        structure: (state: 0 | 1 | 2) => coalgebraTable[state],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            StreamCoalgebra.behavior(
+              StreamCoalgebra.mapOutput(coalgebra, (output: 0 | 1 | 2) => f[output]),
+              state,
+            ),
+            6,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Stream.map(
+              StreamCoalgebra.behavior(coalgebra, state),
+              (output: 0 | 1 | 2) => f[output],
+            ),
+            6,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(6);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running the Mealy machine of a stream coalgebra upon any inputs gives what running the coalgebra gives. */
+  it.prop(
+    'StreamCoalgebra.behavior_toMealyMachine',
+    {
+      coalgebraTable: tableOf(
+        Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Void),
+    },
+    ({ coalgebraTable, state, inputs }) => {
+      const coalgebra = StreamCoalgebra.make({
+        structure: (state: 0 | 1 | 2) => coalgebraTable[state],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(
+              StreamCoalgebra.toMealyMachine(coalgebra),
+              state,
+              Stream.fromIterable(inputs),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(Stream.take(StreamCoalgebra.behavior(coalgebra, state), inputs.length)),
+      );
+      expect(actual).toHaveLength(inputs.length);
+      expect(actual).toEqual(expected);
+    },
   );
 });

@@ -264,6 +264,8 @@ inductive Statement where
   /-- The export of a binding under another name, `export { binding as name };`, as a binding
   whose name JavaScript reserves takes the name with `_` after it. -/
   | exportAs (binding name : String)
+  /-- The export of every export of a module as a namespace, `export * as name from 'path';`. -/
+  | exportNamespace (name path : String)
 
 end
 

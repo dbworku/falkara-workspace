@@ -245,6 +245,7 @@ def Statement.print : Statement → String
       {export_}function {name}{generics}(\n{String.join (written.map (s!"{·},\n"))}): \
       {result.print} \{\n{String.join (statements.map Statement.print)}}\n"
   | .exportAs binding name => s!"export \{ {binding} as {name} };\n"
+  | .exportNamespace name path => s!"export * as {name} from '{path}';\n"
 
 /-- Gives the text of the statements of a block or a module, with a blank line before every
 documented statement after the first. -/

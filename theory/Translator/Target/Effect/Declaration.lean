@@ -76,6 +76,22 @@ def instanceNameOf (functorClass : Option Core.Reference) (reference : Core.Refe
   if reference.takesModuleName then ((functorClass.map typeNameOf).getD "").decapitalize
   else valueNameOf reference
 
+/-- Gives the parameters and the type of the instance of the class of functors that a functor
+takes, given the class: an instance of every functor among the type parameters, named as the
+functor in camel case, and the instance of the class at the functor. -/
+def instanceSignatureOf (context : Context) (functorClass : Option Core.Reference)
+    (reference : Core.Reference) (typeParameters : List (Core.TypeParameter Core.Argument)) :
+    List TypeScript.Parameter × TypeScript.TypeExpression :=
+  let className := (functorClass.map (nameOf context)).getD (.identifier "")
+  (typeParameters.filterMap fun parameter ↦
+      if parameter.kind == .functor then
+        some (.mk (.identifier parameter.name.decapitalize)
+          (some (.reference className [.reference (.identifier parameter.name) []])))
+      else none,
+    .reference className
+      [.reference (.identifier (typeNameOf reference))
+        (typeParameters.map fun parameter ↦ .reference (.identifier parameter.name) [])])
+
 /-- Gives the name of the constructor of a structure: `make` where it takes the name of its module,
 and its words in camel case otherwise. -/
 def constructorNameOf (reference : Core.Reference) : String :=

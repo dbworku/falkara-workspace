@@ -1,335 +1,530 @@
-import { describe, expect, expectTypeOf, it } from '@effect/vitest';
-import { Array, Effect, pipe, Schema, Stream } from 'effect';
+// Written by the translator from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the translator runs.
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, Result, Schema, Stream } from 'effect';
 
 import * as MealyMachine from '#src/Coalgebra/MealyMachine';
-import type * as EffectFunctor from '#src/Functor/EffectFunctor';
 
-describe('MealyMachine', () => {
-  it('infers the inputs, the outputs, and the state space from the coalgebra structure', () => {
-    const system = MealyMachine.make({
-      structure: (state: number) => (input: string) => ({
-        output: `${state}`,
-        next: state + input.length,
-      }),
-    });
+describe('Coalgebra/MealyMachine', () => {
+  /** A schema of the table of a function from three values, its value at each of them. */
+  const tableOf = <Value extends Schema.Constraint>(value: Value) =>
+    Schema.Tuple([value, value, value]);
 
-    expectTypeOf(system).toEqualTypeOf<MealyMachine.MealyMachine<string, string, number>>();
-  });
-
-  it.effect.prop(
-    'gives in its behavior the output upon every input and goes on from the next state',
-    [Schema.Array(Schema.Int)],
-    ([inputs]) =>
-      Effect.gen(function* () {
-        const system = MealyMachine.make({
-          structure: (sum: number) => (input: number) => ({
-            output: sum + input,
-            next: sum + input,
-          }),
-        });
-
-        const outputs = yield* Stream.runCollect(
-          MealyMachine.behavior(system, 0, Stream.fromIterable(inputs)),
-        );
-
-        expect(outputs).toStrictEqual(Array.scan(inputs, 0, (sum, input) => sum + input).slice(1));
-      }),
-  );
-
-  it.effect.prop(
-    'gives the same behavior to a stream of inputs that pipes into it',
-    [Schema.Array(Schema.Int)],
-    ([inputs]) =>
-      Effect.gen(function* () {
-        const stream = Stream.fromIterable(inputs);
-        const system = MealyMachine.make({
-          structure: (sum: number) => (input: number) => ({
-            output: sum + input,
-            next: sum + input,
-          }),
-        });
-
-        const outputs = yield* Stream.runCollect(stream.pipe(MealyMachine.behavior(system, 0)));
-
-        expect(outputs).toStrictEqual(
-          yield* Stream.runCollect(MealyMachine.behavior(system, 0, stream)),
-        );
-      }),
-  );
-
-  it('passes on the failure and the requirements of the stream of inputs', () => {
-    const system = MealyMachine.make({
-      structure: (sum: number) => (input: number) => ({ output: sum + input, next: sum + input }),
-    });
-
-    const totals = (inputs: Stream.Stream<number, 'Disconnected', 'Sensor'>) =>
-      MealyMachine.behavior(system, 0, inputs);
-    const pipedTotals = (inputs: Stream.Stream<number, 'Disconnected', 'Sensor'>) =>
-      inputs.pipe(MealyMachine.behavior(system, 0));
-
-    expectTypeOf(totals).returns.toEqualTypeOf<Stream.Stream<number, 'Disconnected', 'Sensor'>>();
-    expectTypeOf(pipedTotals).returns.toEqualTypeOf<
-      Stream.Stream<number, 'Disconnected', 'Sensor'>
-    >();
-  });
-
-  it.effect.prop(
-    'gives in its steps the output upon every input with the next state',
-    [Schema.Array(Schema.Int)],
-    ([inputs]) =>
-      Effect.gen(function* () {
-        const system = MealyMachine.make({
-          structure: (sum: number) => (input: number) => ({
-            output: sum + input,
-            next: sum + input,
-          }),
-        });
-
-        const steps = yield* Stream.runCollect(
-          Stream.fromIterable(inputs).pipe(MealyMachine.steps(system, 0)),
-        );
-
-        expect(steps).toStrictEqual(
-          Array.scan(inputs, 0, (sum, input) => sum + input)
-            .slice(1)
-            .map((sum) => ({ output: sum, next: sum })),
-        );
-      }),
-  );
-
-  it('unites the failure and the requirements of its steps with those of the inputs', () => {
-    const system = MealyMachine.makeEffect({
-      structure: (sum: number) => (input: number) =>
-        input < 0
-          ? Effect.fail('Negative' as const)
-          : Effect.succeed({ output: sum + input, next: sum + input }),
-    });
-
-    const totals = (inputs: Stream.Stream<number, 'Disconnected', 'Sensor'>) =>
-      inputs.pipe(MealyMachine.behaviorEffect(system, 0));
-
-    expectTypeOf(totals).returns.toEqualTypeOf<
-      Stream.Stream<number, 'Disconnected' | 'Negative', 'Sensor'>
-    >();
-  });
-
-  it.effect.prop(
-    'gives the output upon every input up to the step that fails',
-    [Schema.Array(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))],
-    ([inputs]) =>
-      Effect.gen(function* () {
-        const system = MealyMachine.makeEffect({
-          structure: (sum: number) => (input: number) =>
-            input < 0
-              ? Effect.fail(sum)
-              : Effect.succeed({ output: sum + input, next: sum + input }),
-        });
-
-        const outputs: number[] = [];
-        const failure = yield* Effect.flip(
-          Stream.runForEach(
-            MealyMachine.behaviorEffect(system, 0, Stream.fromIterable([...inputs, -1])),
-            (output) => Effect.sync(() => outputs.push(output)),
+  /** Running a Mealy machine whose every step is an effect gives the outputs of its steps, and the same failure. */
+  it.prop(
+    'MealyMachine.behaviorM_eq_map_stepsM',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Result(
+            Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+            Schema.Literals([0, 1, 2]),
           ),
-        );
-
-        expect([outputs, failure]).toStrictEqual([
-          Array.scan(inputs, 0, (sum, input) => sum + input).slice(1),
-          Array.scan(inputs, 0, (sum, input) => sum + input).at(-1),
-        ]);
-      }),
-  );
-
-  it.effect.prop(
-    'maps the outputs and the inputs of its behavior',
-    [Schema.Array(Schema.Int)],
-    ([inputs]) =>
-      Effect.gen(function* () {
-        const system = MealyMachine.make({
-          structure: (sum: number) => (input: number) => ({
-            output: sum + input,
-            next: sum + input,
-          }),
-        });
-        const mapped = pipe(
-          system,
-          MealyMachine.mapInput((text: string) => text.length),
-          MealyMachine.mapOutput((sum) => `${sum}`),
-        );
-
-        const outputs = yield* Stream.runCollect(
-          MealyMachine.behavior(
-            mapped,
-            0,
-            Stream.fromIterable(inputs.map((input) => 'x'.repeat(Math.abs(input) % 5))),
-          ),
-        );
-
-        expect(outputs).toStrictEqual(
-          Array.scan(inputs, 0, (sum, input) => sum + (Math.abs(input) % 5))
-            .slice(1)
-            .map((sum) => `${sum}`),
-        );
-      }),
-  );
-
-  it.effect.prop(
-    'gives in series the behavior of the second machine upon the behavior of the first',
-    [Schema.Array(Schema.Int)],
-    ([inputs]) =>
-      Effect.gen(function* () {
-        const total = MealyMachine.make({
-          structure: (sum: number) => (input: number) => ({
-            output: sum + input,
-            next: sum + input,
-          }),
-        });
-        const peak = MealyMachine.make({
-          structure: (highest: number) => (input: number) => ({
-            output: Math.max(highest, input),
-            next: Math.max(highest, input),
-          }),
-        });
-        const system = pipe(total, MealyMachine.series(peak));
-
-        const outputs = yield* Stream.runCollect(
-          MealyMachine.behavior(system, [0, -Infinity], Stream.fromIterable(inputs)),
-        );
-
-        expect(outputs).toStrictEqual(
-          yield* Stream.runCollect(
-            Stream.fromIterable(inputs).pipe(
-              MealyMachine.behavior(total, 0),
-              MealyMachine.behavior(peak, -Infinity),
-            ),
-          ),
-        );
-      }),
-  );
-
-  it.effect.prop(
-    'pairs in parallel the behaviors of two machines upon the parts of the inputs',
-    [Schema.Array(Schema.Tuple([Schema.Int, Schema.Int]))],
-    ([inputs]) =>
-      Effect.gen(function* () {
-        const total = MealyMachine.make({
-          structure: (sum: number) => (input: number) => ({
-            output: sum + input,
-            next: sum + input,
-          }),
-        });
-        const peak = MealyMachine.make({
-          structure: (highest: number) => (input: number) => ({
-            output: Math.max(highest, input),
-            next: Math.max(highest, input),
-          }),
-        });
-
-        const outputs = yield* Stream.runCollect(
-          MealyMachine.behavior(
-            MealyMachine.parallel(total, peak),
-            [0, -Infinity],
-            Stream.fromIterable(inputs),
-          ),
-        );
-
-        expect(outputs).toStrictEqual(
-          Array.zip(
-            Array.scan(inputs, 0, (sum, [input]) => sum + input).slice(1),
-            Array.scan(inputs, -Infinity, (highest, [, input]) => Math.max(highest, input)).slice(
-              1,
-            ),
-          ),
-        );
-      }),
-  );
-
-  it('unites the failures and the requirements of composed machines', () => {
-    const total = MealyMachine.makeEffect({
-      structure: (sum: number) => (input: number) =>
-        input < 0
-          ? Effect.fail('Negative' as const)
-          : Effect.succeed({ output: sum + input, next: sum + input }),
-    });
-    const label = MealyMachine.makeEffect({
-      structure: (count: number) => (input: number) =>
-        input > 100
-          ? Effect.fail('Overflow' as const)
-          : Effect.succeed({ output: `${input}`, next: count + 1 }),
-    });
-
-    expectTypeOf(pipe(total, MealyMachine.seriesEffect(label))).toEqualTypeOf<
-      MealyMachine.MealyMachine<
-        number,
-        string,
-        readonly [number, number],
-        EffectFunctor.EffectFunctor<'Negative' | 'Overflow', never>
-      >
-    >();
-    expectTypeOf(pipe(total, MealyMachine.parallelEffect(label))).toEqualTypeOf<
-      MealyMachine.MealyMachine<
-        readonly [number, number],
-        readonly [number, string],
-        readonly [number, number],
-        EffectFunctor.EffectFunctor<'Negative' | 'Overflow', never>
-      >
-    >();
-  });
-
-  it.effect('runs the effects of composed machines in the order of the machines', () =>
-    Effect.gen(function* () {
-      const trace: string[] = [];
-      const first = MealyMachine.makeEffect({
-        structure: (state: number) => (input: number) =>
-          Effect.sync(() => {
-            trace.push('first');
-            return { output: input, next: state };
+        ),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Literals([0, 1, 2])),
+      count: Schema.Literals([0, 1, 2, 3, 4]),
+    },
+    ({ machineTable, state, inputs, count }) => {
+      const machine = MealyMachine.makeEffect({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) =>
+          Result.match(machineTable[state][input], {
+            onFailure: Effect.fail,
+            onSuccess: Effect.succeed,
           }),
       });
-      const second = MealyMachine.makeEffect({
-        structure: (state: number) => (input: number) =>
-          Effect.sync(() => {
-            trace.push('second');
-            return { output: input, next: state };
-          }),
-      });
-
-      yield* MealyMachine.seriesEffect(first, second).structure([0, 0])(1);
-      yield* MealyMachine.parallelEffect(first, second).structure([0, 0])([1, 1]);
-
-      expect(trace).toStrictEqual(['first', 'second', 'first', 'second']);
-    }),
+      const actual = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(
+                MealyMachine.behaviorEffect(machine, state, Stream.fromIterable(inputs)),
+                count,
+              ),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(
+                Stream.map(
+                  MealyMachine.stepsEffect(machine, state, Stream.fromIterable(inputs)),
+                  (step) => step.output,
+                ),
+                count,
+              ),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
   );
 
-  it.effect.prop(
-    'maps the inputs of a machine with effects and keeps its effects',
-    [Schema.Array(Schema.String)],
-    ([texts]) =>
-      Effect.gen(function* () {
-        const system = MealyMachine.makeEffect({
-          structure: (sum: number) => (input: number) =>
-            Effect.succeed({ output: sum + input, next: sum + input }),
-        });
-        const mapped = pipe(
-          system,
-          MealyMachine.mapInput((text: string) => text.length),
-        );
+  /** Running a Mealy machine whose every step is an effect with mapped outputs gives the outputs of running it, mapped, and the same failure. */
+  it.prop(
+    'MealyMachine.behaviorM_mapOutput',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Result(
+            Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+            Schema.Literals([0, 1, 2]),
+          ),
+        ),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Literals([0, 1, 2])),
+      count: Schema.Literals([0, 1, 2, 3, 4]),
+    },
+    ({ machineTable, f, state, inputs, count }) => {
+      const machine = MealyMachine.makeEffect({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) =>
+          Result.match(machineTable[state][input], {
+            onFailure: Effect.fail,
+            onSuccess: Effect.succeed,
+          }),
+      });
+      const actual = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(
+                MealyMachine.behaviorEffect(
+                  MealyMachine.mapOutputEffect(machine, (output: 0 | 1 | 2) => f[output]),
+                  state,
+                  Stream.fromIterable(inputs),
+                ),
+                count,
+              ),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(
+                Stream.map(
+                  MealyMachine.behaviorEffect(machine, state, Stream.fromIterable(inputs)),
+                  (output: 0 | 1 | 2) => f[output],
+                ),
+                count,
+              ),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
 
-        const outputs = yield* Stream.runCollect(
-          MealyMachine.behaviorEffect(mapped, 0, Stream.fromIterable(texts)),
-        );
+  /** Running a Mealy machine whose every step is an effect with mapped inputs gives what running it upon the mapped inputs gives, and the same failure. */
+  it.prop(
+    'MealyMachine.behaviorM_mapInput',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Result(
+            Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+            Schema.Literals([0, 1, 2]),
+          ),
+        ),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Literals([0, 1, 2])),
+      count: Schema.Literals([0, 1, 2, 3, 4]),
+    },
+    ({ machineTable, f, state, inputs, count }) => {
+      const machine = MealyMachine.makeEffect({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) =>
+          Result.match(machineTable[state][input], {
+            onFailure: Effect.fail,
+            onSuccess: Effect.succeed,
+          }),
+      });
+      const actual = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(
+                MealyMachine.behaviorEffect(
+                  MealyMachine.mapInput(machine, (input: 0 | 1 | 2) => f[input]),
+                  state,
+                  Stream.fromIterable(inputs),
+                ),
+                count,
+              ),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(
+                MealyMachine.behaviorEffect(
+                  machine,
+                  state,
+                  Stream.map(Stream.fromIterable(inputs), (input: 0 | 1 | 2) => f[input]),
+                ),
+                count,
+              ),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
 
-        expectTypeOf(mapped).toEqualTypeOf<
-          MealyMachine.MealyMachine<
-            string,
-            number,
-            number,
-            EffectFunctor.EffectFunctor<never, never>
-          >
-        >();
-        expect(outputs).toStrictEqual(
-          Array.scan(texts, 0, (sum, text) => sum + text.length).slice(1),
-        );
-      }),
+  /** Running a Mealy machine upon inputs gives first its output upon the first input and then what running it from the next state gives upon the rest of the inputs. */
+  it.prop(
+    'MealyMachine.behavior_eq',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.NonEmptyArray(Schema.Literals([0, 1, 2])),
+    },
+    ({ machineTable, state, inputs }) => {
+      const machine = MealyMachine.make({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) => machineTable[state][input],
+      });
+      const step = machine.structure(state);
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(machine, state, Stream.fromIterable(inputs)),
+            inputs.length,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Stream.prepend(
+              MealyMachine.behavior(
+                machine,
+                step(inputs[0]).next,
+                Stream.drop(Stream.fromIterable(inputs), 1),
+              ),
+              [step(inputs[0]).output],
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(inputs.length);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running the steps of a Mealy machine upon inputs gives first its step upon the first input and then what running them from the next state gives upon the rest of the inputs. */
+  it.prop(
+    'MealyMachine.steps_eq',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.NonEmptyArray(Schema.Literals([0, 1, 2])),
+    },
+    ({ machineTable, state, inputs }) => {
+      const machine = MealyMachine.make({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) => machineTable[state][input],
+      });
+      const step = machine.structure(state);
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.steps(machine, state, Stream.fromIterable(inputs)),
+            inputs.length,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Stream.prepend(
+              MealyMachine.steps(
+                machine,
+                step(inputs[0]).next,
+                Stream.drop(Stream.fromIterable(inputs), 1),
+              ),
+              [step(inputs[0])],
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(inputs.length);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running a Mealy machine gives the outputs of its steps. */
+  it.prop(
+    'MealyMachine.behavior_eq_map_steps',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Literals([0, 1, 2])),
+    },
+    ({ machineTable, state, inputs }) => {
+      const machine = MealyMachine.make({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) => machineTable[state][input],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(machine, state, Stream.fromIterable(inputs)),
+            inputs.length,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Stream.map(
+              MealyMachine.steps(machine, state, Stream.fromIterable(inputs)),
+              (value) => value.output,
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(inputs.length);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running a Mealy machine with mapped outputs gives the outputs of running it, mapped. */
+  it.prop(
+    'MealyMachine.behavior_mapOutput',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Literals([0, 1, 2])),
+    },
+    ({ machineTable, f, state, inputs }) => {
+      const machine = MealyMachine.make({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) => machineTable[state][input],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(
+              MealyMachine.mapOutput(machine, (output: 0 | 1 | 2) => f[output]),
+              state,
+              Stream.fromIterable(inputs),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Stream.map(
+              MealyMachine.behavior(machine, state, Stream.fromIterable(inputs)),
+              (output: 0 | 1 | 2) => f[output],
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(inputs.length);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running a Mealy machine with mapped inputs gives what running it upon the mapped inputs gives. */
+  it.prop(
+    'MealyMachine.behavior_mapInput',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Literals([0, 1, 2])),
+    },
+    ({ machineTable, f, state, inputs }) => {
+      const machine = MealyMachine.make({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) => machineTable[state][input],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(
+              MealyMachine.mapInput(machine, (input: 0 | 1 | 2) => f[input]),
+              state,
+              Stream.fromIterable(inputs),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(
+              machine,
+              state,
+              Stream.map(Stream.fromIterable(inputs), (input: 0 | 1 | 2) => f[input]),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(inputs.length);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running two Mealy machines in series gives what running the second upon the outputs of the first gives. */
+  it.prop(
+    'MealyMachine.behavior_series',
+    {
+      firstTable: tableOf(
+        tableOf(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      secondTable: tableOf(
+        tableOf(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      firstState: Schema.Literals([0, 1, 2]),
+      secondState: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Literals([0, 1, 2])),
+    },
+    ({ firstTable, secondTable, firstState, secondState, inputs }) => {
+      const first = MealyMachine.make({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) => firstTable[state][input],
+      });
+      const second = MealyMachine.make({
+        structure: (state: 0 | 1 | 2) => (middle: 0 | 1 | 2) => secondTable[state][middle],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(
+              MealyMachine.series(first, second),
+              [firstState, secondState] as const,
+              Stream.fromIterable(inputs),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(
+              second,
+              secondState,
+              MealyMachine.behavior(first, firstState, Stream.fromIterable(inputs)),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(inputs.length);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running two Mealy machines side by side gives the pairs of what each gives upon its part of the inputs. */
+  it.prop(
+    'MealyMachine.behavior_parallel',
+    {
+      firstTable: tableOf(
+        tableOf(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      secondTable: tableOf(
+        tableOf(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      firstState: Schema.Literals([0, 1, 2]),
+      secondState: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Tuple([Schema.Literals([0, 1, 2]), Schema.Literals([0, 1, 2])])),
+    },
+    ({ firstTable, secondTable, firstState, secondState, inputs }) => {
+      const first = MealyMachine.make({
+        structure: (state: 0 | 1 | 2) => (firstInput: 0 | 1 | 2) => firstTable[state][firstInput],
+      });
+      const second = MealyMachine.make({
+        structure: (state: 0 | 1 | 2) => (secondInput: 0 | 1 | 2) =>
+          secondTable[state][secondInput],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(
+              MealyMachine.parallel(first, second),
+              [firstState, secondState] as const,
+              Stream.fromIterable(inputs),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Stream.zip(
+              MealyMachine.behavior(
+                first,
+                firstState,
+                Stream.map(Stream.fromIterable(inputs), (value) => value[0]),
+              ),
+              MealyMachine.behavior(
+                second,
+                secondState,
+                Stream.map(Stream.fromIterable(inputs), (value) => value[1]),
+              ),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(inputs.length);
+      expect(actual).toEqual(expected);
+    },
   );
 });

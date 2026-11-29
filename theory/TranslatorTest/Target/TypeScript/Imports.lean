@@ -13,7 +13,8 @@ type alone, a module names its symbols in the order of its statements, a file im
 once, sorted by name, as a value where one symbol names it as a value, and a syntax without symbols
 imports nothing. The checks compare as well the imports of a file: the modules of Effect by name,
 and the modules of the package sorted by their paths, a module of the theory as a namespace, as a
-value where one symbol names it as a value, a module of checks by the names of its conditions, each
+value where one symbol names it as a value, by its path where the package keeps it whole and by its
+path with the suffix `.theory` otherwise, a module of checks by the names of its conditions, each
 once, the module of the package as the namespace `Module`, as a type alone, and every other module
 of the package whose member a symbol names as the namespace of the symbol, as a type alone where
 every symbol of it stands in a type.
@@ -119,6 +120,15 @@ import * as Point from '#src/Point';
   [(.package "Palette" "Palette" "Primitive", .type), (.package "Point" "Point" "make", .value),
     (.package "Point" "Point" "Point", .type)]).flatMap
   fun group ↦ group.map Import.print))
+
+/--
+info: import * as Walker from '#src/Fixture/Walker.theory';
+import type * as Functor from '#src/Functor';
+-/
+#guard_msgs in
+#eval IO.print (String.join ((importsOf
+  [(.theory "Functor" "Functor" "Id", .type), (.theory "Walker" "Fixture/Walker" "make", .value)]
+  ["Functor"]).flatMap fun group ↦ group.map Import.print))
 
 /-- info: [[], []] -/
 #guard_msgs in

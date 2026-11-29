@@ -190,6 +190,10 @@ theorem behaviorM_take {Input Output : Type u} (automaton : DeterministicAutomat
 
 /-- In every lawful monad, the behavior of the automaton that maps every output of a deterministic
 automaton maps every output of the behavior of the automaton. -/
+@[counterpart
+  typescript
+    r"Running a deterministic automaton whose every transition is an effect with mapped outputs
+    gives the outputs of running it, mapped, and the same failure."]
 theorem behaviorM_mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u}
     [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m)
     (f : (output : Output) → MappedOutput) (state : automaton.V) (inputs : Stream' Input)
@@ -208,6 +212,10 @@ theorem behaviorM_mapOutput {Input Output MappedOutput : Type u} {m : Type u →
 
 /-- In every lawful monad, the behavior of the automaton that maps every input of a deterministic
 automaton is the behavior of the automaton upon the mapped inputs. -/
+@[counterpart
+  typescript
+    r"Running a deterministic automaton whose every transition is an effect with mapped inputs
+    gives what running it upon the mapped inputs gives, and the same failure."]
 theorem behaviorM_mapInput {Input MappedInput Output : Type u} {m : Type u → Type u}
     [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m)
     (f : (input : MappedInput) → Input) (state : automaton.V) (inputs : Stream' MappedInput)

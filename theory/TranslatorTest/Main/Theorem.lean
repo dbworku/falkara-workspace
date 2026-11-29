@@ -188,10 +188,29 @@ error: `(Stream'.const (bell.peal state)).tail =
 #eval testOf `TranslatorTest `Geometry ``Geometry.Bell.tail_const_peal
 
 /--
-error: `m (B × V)` has no schema that a test can draw from, as a test draws a system in the identity monad alone.
+info: // Written by the translator from `TranslatorTest.Fixture.Organ`, so every change by hand is lost when the translator runs.
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, Result, Schema } from 'effect';
+
+import * as Carillon from '#src/Fixture/Carillon';
+
+describe('Fixture/Organ', () => {
+/** A schema of the table of a function from three values, its value at each of them. */
+const tableOf = <Value extends Schema.Constraint>(value: Value) => Schema.Tuple([value, value, value]);
+
+/** The first part of a state with itself is the state. */
+it.prop('Carillon.fst_state', { carillonTable: tableOf(Schema.Result(Schema.Tuple([Schema.Literals([0, 1, 2]), Schema.Literals([0, 1, 2])]), Schema.Literals([0, 1, 2]))), state: Schema.Literals([0, 1, 2]) }, ({ carillonTable, state }) => {
+const carillon = Carillon.makeEffect({ str: (v: 0 | 1 | 2) => Result.match(carillonTable[v], { onFailure: Effect.fail, onSuccess: Effect.succeed }) });
+const actual = ([state, state] as const)[0];
+const expected = state;
+expect(actual).toEqual(expected);
+});
+});
 -/
 #guard_msgs in
-#eval testOf `TranslatorTest `Geometry ``Geometry.Carillon.fst_state
+#eval show Lean.MetaM Unit from do
+  IO.print (← testFileOf `TranslatorTest `TranslatorTest.Fixture.Organ `Geometry
+    [``Geometry.Carillon.fst_state])
 
 /--
 error: `B × B → B` has no schema that a test can draw from, as a test draws a function from a type variable alone.

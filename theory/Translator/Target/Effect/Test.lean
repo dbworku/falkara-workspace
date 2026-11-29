@@ -65,6 +65,11 @@ def schemaOf (theory : Lean.Name) : Core.Draw → TypeScript.Expression
   | .record fields =>
     .call (.symbol (.effect "Schema" "Struct")) [.object (fieldSchemasOf theory fields)]
   | .table _ result => .call (.symbol (.declared "tableOf")) [schemaOf theory result]
+  | .computation failure value =>
+    .call (.symbol (.effect "Schema" "Result")) [schemaOf theory value, schemaOf theory failure]
+  | .count =>
+    .call (.symbol (.effect "Schema" "Literals"))
+      [.array ((List.range 5).map fun count ↦ .literal (.number count))]
 
 /-- Gives the properties of the schema of a record that the schemas of its fields take. -/
 def fieldSchemasOf (theory : Lean.Name) : List (String × Core.Draw) → List TypeScript.Property
@@ -89,6 +94,10 @@ def readerOf : Core.Draw → TypeScript.Expression → Option TypeScript.Express
     if (Core.Draw.record fields).reads then
       some (.parenthesized (.object (fieldReadersOf fields data)))
     else none
+  | .computation .., data =>
+    some (.call (.symbol (.effect "Result" "match"))
+      [data, .object [.mk none "onFailure" (.symbol (.effect "Effect" "fail")),
+        .mk none "onSuccess" (.symbol (.effect "Effect" "succeed"))]])
   | _, _ => none
 
 /-- Gives the properties of a record that read its fields from the data of each. -/
@@ -101,27 +110,34 @@ def fieldReadersOf : List (String × Core.Draw) → TypeScript.Expression → Li
 end
 
 /-- Gives the test of `@effect/vitest` that a specification takes, with its documentation comment,
-or refuses where the rule of a primitive names an argument that an application does not give. -/
-def lowerSpecification (theory : Lean.Name) (specification : Core.Specification) :
-    Except Refusal TypeScript.Statement := do
+given the functions that the generated modules implement, by their modules and their names, which a
+test at the monad of Effect calls at that monad, or refuses where the rule of a primitive names an
+argument that an application does not give. -/
+def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
+    (generated : List (Lean.Name × String) := []) : Except Refusal TypeScript.Statement := do
   let readers := specification.variables.filterMap fun
     | .value name draw => (readerOf draw (.identifier name)).map (name, ·)
     | .stream name .. =>
       some (name, .call (.symbol (.effect "Stream" "fromIterable")) [.identifier name])
     | .system .. => none
-  let context : TermContext := { theory, readers }
+  let context : TermContext := {
+    theory, readers, generated
+    monad := if specification.effect then some (.effect "E" "R") else none }
   let arbitraries := specification.variables.map fun
     | .value name draw => (name, schemaOf theory draw)
     | .stream name element headed =>
       (name, .call (.symbol (.effect "Schema" (if headed then "NonEmptyArray" else "Array")))
         [schemaOf theory element])
-    | .system name _ _ table => (s!"{name}Table", schemaOf theory table)
-  -- A system is given from the table of its structure by the constructor of its kind.
+    | .system name _ _ table _ => (s!"{name}Table", schemaOf theory table)
+  -- A system is given from the table of its structure by the constructor of its kind, at the monad
+  -- of Effect where its every step is an effect.
   let systems := specification.variables.filterMap fun
-    | .system name declaration field table =>
+    | .system name declaration field table effect =>
       let data := TypeScript.Expression.identifier s!"{name}Table"
       some (TypeScript.Statement.constant none false name none
-        (.call (.symbol (packageOf theory declaration (constructorNameOf declaration)))
+        (.call (.symbol (packageOf theory declaration
+            (if effect then s!"{constructorNameOf declaration}Effect"
+              else constructorNameOf declaration)))
           [.object [.mk none field ((readerOf table data).getD data)]]))
     | _ => none
   let conditions ← specification.hypotheses.mapM fun hypothesis ↦ do
@@ -152,6 +168,24 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
           [.expression none (.call (.member (.call (.identifier "expect") [.identifier "actual"])
             "toHaveLength") [length])]
         else []
+    | .computation count stream =>
+      -- A prefix as long as the count, and at most as long as the stream that the test draws, as
+      -- the theorem takes the stream without end, and the result that the effects of the prefix
+      -- give or fail with.
+      let take := fun (side : TypeScript.Expression) ↦
+        TypeScript.Expression.call (.symbol (.effect "Stream" "take"))
+          [side, .identifier count]
+      let collect := fun (side : TypeScript.Expression) ↦
+        TypeScript.Expression.call (.symbol (.effect "Effect" "runSync"))
+          [.call (.symbol (.effect "Effect" "result"))
+            [.call (.symbol (.effect "Stream" "runCollect"))
+              [match stream with
+                | some stream =>
+                  .call (.symbol (.effect "Stream" "take"))
+                    [take side, .member (.identifier stream) "length"]
+                | none => take side]]]
+      [.constant none false "actual" none (collect left),
+        .constant none false "expected" none (collect right)]
   let check := TypeScript.Statement.expression none
     (.call (.member (.call (.identifier "expect") [.identifier "actual"]) "toEqual")
       [.identifier "expected"])

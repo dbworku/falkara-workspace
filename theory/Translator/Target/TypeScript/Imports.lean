@@ -16,7 +16,8 @@ stands in an expression, and the file imports every module that its symbols name
 one of them names the module as a value. A file imports the modules of Effect by name in one
 group, and the modules of the package in another, sorted by their paths: every module of the
 theory as a namespace after the last word of the module, such as
-`import type * as Functor from '#src/Functor.theory';`, every module of checks by the names of its
+`import type * as Functor from '#src/Functor';`, with the suffix `.theory` where the package keeps
+a module of its own beside the file of the theory, every module of checks by the names of its
 conditions, the module of the package beside the file as the namespace `Module`, and every other
 module of the package whose member a symbol names as the namespace of the symbol, such as
 `import type * as Palette from '#src/Palette';`.
@@ -141,7 +142,7 @@ def Statement.symbols : Statement → List (Symbol × Usage)
     overloads.flatMap Member.symbols ++ typeParameters.flatMap TypeParameter.symbols ++
       parameters.flatMap Parameter.symbols ++ result.symbols ++
       statements.flatMap Statement.symbols
-  | .exportAs .. => []
+  | .exportAs .. | .exportNamespace .. => []
 
 end
 
@@ -164,8 +165,11 @@ modules of the package, sorted by their paths: every module of the theory as a n
 alone where no symbol names it as a value, every module of checks by the names of its conditions,
 the module of the package as the namespace `Module`, as a type alone, and every other module of the
 package whose member a symbol names as a namespace, as a type alone where no symbol names it as a
-value. -/
-def importsOf (symbols : List (Symbol × Usage)) : List (List Import) :=
+value. A module of the theory that the package keeps whole is the module of the package itself, so
+a file imports it by its path, and every other module of the theory by its path with the suffix
+`.theory`, given the paths of the whole modules. -/
+def importsOf (symbols : List (Symbol × Usage)) (whole : List String := []) :
+    List (List Import) :=
   let effect := effectImportsOf symbols
   let effectImport : List Import := if effect.isEmpty then [] else
     if effect.any (·.2 == .value) then
@@ -175,9 +179,10 @@ def importsOf (symbols : List (Symbol × Usage)) : List (List Import) :=
     | (.theory qualifier path _, usage) => some (qualifier, path, usage)
     | _ => none)
   let theoryImports := (theories.map fun (qualifier, path, _) ↦ (qualifier, path)).eraseDups.map
-    fun (qualifier, path) ↦ (s!"#src/{path}.theory",
-      Import.namespaced (!theories.contains (qualifier, path, .value)) qualifier
-        s!"#src/{path}.theory")
+    fun (qualifier, path) ↦
+      let specifier := if whole.contains path then s!"#src/{path}" else s!"#src/{path}.theory"
+      (specifier,
+        Import.namespaced (!theories.contains (qualifier, path, .value)) qualifier specifier)
   let checks := symbols.filterMap fun
     | (.check path member, _) => some (path, member)
     | _ => none

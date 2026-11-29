@@ -251,6 +251,11 @@ inductive Refusal where
   `palette`, the directory of a theory, a module, and a file, or the word `design`, the directory
   of a theory, a design file, and a directory. -/
   | arguments
+  /-- A path that the program writes holds a file that the translator did not write. -/
+  | handwrittenFile (path : String)
+  /-- A file that the translator wrote lies beside the file of the same module that it writes
+  instead. -/
+  | staleFile (path : String) (written : String)
   /-- Reading an expression takes more steps than its fuel allows. -/
   | fuel (expression : Lean.Expr)
   /-- Erasing the operations of the identity monad from the body of a function takes more steps
@@ -440,6 +445,10 @@ def Refusal.render : Refusal → Lean.MessageData
       theory, and the file of TypeScript to write the palette of the module into, or `design`, \
       the directory of the theory of a package, a design file, `<Name>.design.json`, and the \
       directory to write its diagnostics and its program into."
+  | .handwrittenFile path => m!"`{path}` is written by hand, as its first line is no header of the \
+      translator, so the translator leaves it as it is and writes nothing."
+  | .staleFile path written => m!"`{path}` is stale, as the translator writes `{written}` for its \
+      module instead, so it is to be removed before the translator runs."
   | .fuel expression => m!"`{expression}` has no translation, as reading it takes more steps than \
       its depth and the unfoldings of the translator allow."
   | .identityFuel name => m!"`{name}` has no body at the identity monad, as erasing the \

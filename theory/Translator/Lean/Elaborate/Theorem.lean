@@ -50,6 +50,7 @@ def TheoremTree.toSpecification (context : Elaborate.TermContext) (tree : Theore
     haves
     left
     right
-    comparison := tree.comparison }
+    comparison := tree.comparison
+    effect := tree.effect }
 
 end Translator.Lean

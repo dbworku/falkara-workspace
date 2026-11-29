@@ -27,9 +27,8 @@ checks a rule, and imports the program as the namespace `Design`.
 ## Implementation Notes
 
 The test checks that the program computes what the kernel of Lean computes for the terms of the
-design, the chain from the design to the program, and not that the program is correct: the
-functions of the package that the program calls are written by hand, and a prefix of a stream is
-no proof of the stream.
+design, the chain from the design to the program, and not that the program is correct, as a prefix
+of a stream is no proof of the stream.
 -/
 
 public section
@@ -69,8 +68,8 @@ def designTestModuleOf (header : String) (design : Core.Design) : TypeScript.Mod
   let tests := design.checks.map fun check ↦ TypeScript.Statement.expression
     (some { text := s!"Checks that the box `{check.box}` gives the first elements that the \
       kernel of Lean computes for its term, which checks the chain from the design to the \
-      program and not the correctness of the program, as the functions of the package that the \
-      program calls are written by hand.", addresses := [] })
+      program and not the correctness of the program, as a prefix of a stream is no proof of the \
+      stream.", addresses := [] })
     (.call (.identifier "it")
       [.literal (.string check.box),
         .arrow [] [] .inline none (.block

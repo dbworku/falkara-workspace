@@ -33,6 +33,7 @@ public import Translator.Target.Effect.Body
 public import Translator.Target.Effect.Contract
 public import Translator.Target.Effect.Declaration
 public import Translator.Target.Effect.Design
+public import Translator.Target.Effect.Module
 public import Translator.Target.Effect.Rules
 public import Translator.Target.Effect.Schema
 public import Translator.Target.Effect.Shape

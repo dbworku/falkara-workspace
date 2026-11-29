@@ -77,6 +77,20 @@ def drawOf (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
         | _ => pure `value
       return ← drawOf rules packageNamespace fuel
         (.forallE name domain (codomain.liftLooseBVars 0 1) .default)
+    -- A computation of the monad of Effect, as the theory states it or as it unfolds, takes the
+    -- result of the value that it fails with or gives.
+    let computation ← match type with
+      | .app (.app (.app (.const head _) first) second) value =>
+        if (← effectLabelOf? rules) == some head then pure (some (first, value))
+        else match second with
+          | .app (.const except _) failure =>
+            pure (if Translation.formerOf? rules head == some .reader &&
+              Translation.formerOf? rules except == some .except then some (failure, value)
+              else none)
+          | _ => pure none
+      | _ => pure none
+    if let some (failure, value) := computation then
+      return .computation (← dataOf failure) (← drawOf rules packageNamespace fuel value)
     match type with
     | .mdata _ inner => drawOf rules packageNamespace fuel inner
     | .forallE name (.fvar parameter) body _ =>
@@ -123,7 +137,7 @@ where
 states where it is one, or neither where it binds a type variable or an instance, or refuses with
 the reason where it has no data or states no hypothesis that a test can skip the values of. -/
 def variableOf (rules : List Translation.Rule) (packageNamespace name : Lean.Name)
-    (statements : List Lean.Expr) (binder : Lean.Expr) :
+    (statements : List Lean.Expr) (effect : Bool) (binder : Lean.Expr) :
     Lean.MetaM (Option Core.Variable × Option (Bool × TermTree × TermTree)) := do
   let environment ← Lean.getEnv
   let type ← Lean.Meta.inferType binder
@@ -143,6 +157,8 @@ def variableOf (rules : List Translation.Rule) (packageNamespace name : Lean.Nam
   let binderName ← binderNameOf binder
   if ["actual", "expected"].contains binderName then
     Lean.throwError (Refusal.render (.sideVariable name binderName))
+  -- A natural number of a theorem in a monad is the count of the prefixes that it compares.
+  if effect && type == .const ``Nat [] then return (some (.value binderName .count), none)
   let reduced ← Lean.Meta.whnfR type
   if let .app (.const stream _) element := type then
     if Translation.formerOf? rules stream == some .stream then
@@ -170,7 +186,7 @@ def variableOf (rules : List Translation.Rule) (packageNamespace name : Lean.Nam
       | _ => Lean.throwError (Refusal.render (.drawnSystemFields declaration))
     testModuleOf declaration
     return (some (.system binderName (← declarationReferenceOf packageNamespace declaration) field
-      table), none)
+      table effect), none)
   return (some (.value binderName (← drawOf rules packageNamespace (fuelOf type) type)), none)
 
 /-- Runs a computation on the tree of a theorem of the theory under its variables and the leading
@@ -182,32 +198,83 @@ def reifyTheorem {α : Type} (packageNamespace name : Lean.Name)
   let environment ← Lean.getEnv
   let documentation := Source.commentOf environment name
   Lean.Meta.forallTelescope (← Lean.getConstInfo name).type fun binders conclusion ↦ do
-    let statements := conclusion :: (← binders.toList.mapM Lean.Meta.inferType)
-    let read ← binders.toList.mapM (variableOf rules packageNamespace name statements)
+    let some monad ← binders.toList.findM? fun binder ↦ do
+        return isTypeConstructorType (← Lean.Meta.inferType binder)
+      | readUnder rules documentation binders.toList conclusion false
+    -- A theorem in every lawful monad is read at the monad of Effect, the monad and every instance
+    -- on it instantiated there at failures and requirements that are type variables.
+    let .forallE _ (.sort (.succ level)) _ _ := (← Lean.Meta.inferType monad).cleanupAnnotations
+      | Lean.throwError (Refusal.render (.noEffectMonad name))
+    let some effect ← effectLabelOf? rules
+      | Lean.throwError (Refusal.render (.noEffectMonad name))
+    let constraints ← binders.toList.filterM fun binder ↦ do
+      let type ← Lean.Meta.inferType binder
+      return (← Lean.Meta.isClass? type).isSome && type.containsFVar monad.fvarId!
+    Lean.Meta.withLocalDecl `E .implicit (.sort (.succ level)) fun failure ↦
+      Lean.Meta.withLocalDecl `R .implicit (.sort (.succ level)) fun requirements ↦ do
+        let monadValue := Lean.mkApp2 (Lean.mkConst effect [level]) failure requirements
+        let instances ← constraints.foldlM (init := #[]) fun instances constraint ↦ do
+          let constraintType := (← Lean.Meta.inferType constraint).replaceFVars
+            (#[monad] ++ (constraints.take instances.size).toArray) (#[monadValue] ++ instances)
+          let some found ← Lean.Meta.synthInstance? constraintType
+            | Lean.throwError (Refusal.render (.noMonadInstance name constraintType))
+          return instances.push found
+        let kept := binders.filter fun binder ↦ binder != monad && !constraints.contains binder
+        let instantiated := (← Lean.Meta.mkForallFVars kept conclusion).replaceFVars
+          (#[monad] ++ constraints.toArray) (#[monadValue] ++ instances)
+        Lean.Meta.forallTelescope instantiated fun binders conclusion ↦
+          readUnder rules documentation binders.toList conclusion true
+where
+  /-- Reads the theorem under its variables, at the monad of Effect where it holds in every lawful
+  monad. -/
+  readUnder (rules : List Translation.Rule) (documentation : Except Refusal Core.Documentation)
+      (binders : List Lean.Expr) (conclusion : Lean.Expr) (effect : Bool) : Lean.MetaM α := do
+    let statements := conclusion :: (← binders.mapM Lean.Meta.inferType)
+    let read ← binders.mapM (variableOf rules packageNamespace name statements effect)
     let variables := read.filterMap (·.1)
     let streams := variables.filterMap fun
       | .stream streamName .. => some streamName
       | _ => none
     let testName := (name.replacePrefix packageNamespace .anonymous).toString
-    underHaves rules streams testName documentation variables (read.filterMap (·.2)) []
+    underHaves rules streams testName documentation variables (read.filterMap (·.2)) [] effect
       (fuelOf conclusion) conclusion
-where
   /-- Takes the leading `have`s of the conclusion one at a time, with a step of the fuel for every
   one, and runs the computation on the equation under them. -/
   underHaves (rules : List Translation.Rule) (streams : List String) (testName : String)
       (documentation : Except Refusal Core.Documentation) (variables : List Core.Variable)
       (hypotheses : List (Bool × TermTree × TermTree)) (haves : List (String × TermTree))
-      (fuel : Nat) (conclusion : Lean.Expr) : Lean.MetaM α := do
+      (effect : Bool) (fuel : Nat) (conclusion : Lean.Expr) : Lean.MetaM α := do
     match fuel, conclusion with
     | 0, .letE .. => Lean.throwError (Refusal.render (.fuel conclusion))
     | fuel + 1, .letE haveName type value body _ =>
       let tree ← reifyTerm rules packageNamespace (fuelOf value) (some type) value
       Lean.Meta.withLetDecl haveName type value fun binder ↦
         underHaves rules streams testName documentation variables hypotheses
-          (haves ++ [(haveName.toString, tree)]) fuel (body.instantiate1 binder)
+          (haves ++ [(haveName.toString, tree)]) effect fuel (body.instantiate1 binder)
     | _, _ =>
       let .app (.app (.app (.const ``Eq _) type) left) right := conclusion
         | Lean.throwError (Refusal.render (.noEquation conclusion))
+      -- A theorem in a monad equates the prefixes of two streams in the monad at a count, which a
+      -- test compares by the results of the prefixes of the streams.
+      if effect then
+        if let (.app leftStream count@(.fvar _), .app rightStream count') := (left, right) then
+          if count == count' then
+            let streamType ← Lean.Meta.inferType leftStream
+            let tree : TheoremTree := {
+              name := testName
+              documentation
+              variables
+              hypotheses
+              haves
+              left := ← reifyTerm rules packageNamespace (fuelOf leftStream) (some streamType)
+                leftStream
+              right := ← reifyTerm rules packageNamespace (fuelOf rightStream) (some streamType)
+                rightStream
+              comparison := .computation (← binderNameOf count) streams.head?
+              effect }
+            match computation tree with
+            | .ok value => return value
+            | .error refusal => Lean.throwError refusal.render
       -- Two streams are compared by a prefix of each, as long as the stream that the test draws,
       -- or of a fixed length where it draws none.
       let comparison ← match type with

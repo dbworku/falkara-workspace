@@ -5,7 +5,7 @@ import { Effect, Rational, Stream } from 'effect';
 import * as Design from './Twice.design';
 
 describe('Twice', () => {
-  /** Checks that the box `box-5` gives the first elements that the kernel of Lean computes for its term, which checks the chain from the design to the program and not the correctness of the program, as the functions of the package that the program calls are written by hand. */
+  /** Checks that the box `box-5` gives the first elements that the kernel of Lean computes for its term, which checks the chain from the design to the program and not the correctness of the program, as a prefix of a stream is no proof of the stream. */
   it('box-5', () => {
     const actual = Effect.runSync(Stream.runCollect(Stream.take(Design.box5, 5)));
     const expected = [

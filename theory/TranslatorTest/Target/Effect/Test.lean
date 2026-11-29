@@ -68,7 +68,7 @@ expect(actual).toEqual(expected);
     documentation := { text := "The tones of an organ.", addresses := [] }
     variables :=
       [.system "organ" organ "str"
-          (.table "v" (.record [("tone", .values), ("next", .table "key" .values)])),
+          (.table "v" (.record [("tone", .values), ("next", .table "key" .values)])) false,
         .value "state" .values, .stream "keys" .values true]
     hypotheses := [{ equal := false, left := .bound "state", right := .element (.sample "keys") 0 }]
     haves := [("step", .apply (.field (.bound "organ") "str") (.bound "state"))]

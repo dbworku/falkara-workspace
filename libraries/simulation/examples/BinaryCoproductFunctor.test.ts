@@ -1,12 +1,6 @@
 import { describe, expectTypeOf, it } from '@effect/vitest';
+import { BinaryCoproductFunctor, Coalgebra, Functor } from '@falkara/simulation';
 import { Equal, Result, Schema } from 'effect';
-
-import * as Coalgebra from '#src/Coalgebra';
-import * as Functor from '#src/Functor';
-import * as BinaryCoproductFunctor from '#src/Functor/BinaryCoproductFunctor';
-
-/** The axioms of the functor of binary coproducts with summands in the strings, with two coproducts equal where Effect finds them equal. */
-const axioms = Functor.axioms(BinaryCoproductFunctor.functor<string>(), Equal.equals);
 
 describe('BinaryCoproductFunctor', () => {
   it('gives the coalgebra structure of a coalgebra either the next state or a value of the summand', () => {
@@ -21,14 +15,16 @@ describe('BinaryCoproductFunctor', () => {
     'keeps the identity',
     [Schema.Finite, Schema.String, Schema.Boolean],
     ([value, summand, succeeds]) =>
-      axioms.map_id(succeeds ? Result.succeed(value) : Result.fail(summand)),
+      Functor.axioms(BinaryCoproductFunctor.functor<string>(), Equal.equals).map_id(
+        succeeds ? Result.succeed(value) : Result.fail(summand),
+      ),
   );
 
   it.prop(
     'keeps the composition',
     [Schema.Finite, Schema.String, Schema.Boolean],
     ([value, summand, succeeds]) =>
-      axioms.map_comp(
+      Functor.axioms(BinaryCoproductFunctor.functor<string>(), Equal.equals).map_comp(
         (number: number) => number + 1,
         (number: number) => `${number}`,
         succeeds ? Result.succeed(value) : Result.fail(summand),

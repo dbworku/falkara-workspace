@@ -122,5 +122,8 @@ structure TheoremTree where
   right : TermTree
   /-- The way a test compares the two sides. -/
   comparison : Core.Comparison
+  /-- Whether the theorem holds in every lawful monad, which the tree reads at the monad of
+  Effect. -/
+  effect : Bool := false
 
 end Translator.Lean

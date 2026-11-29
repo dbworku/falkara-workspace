@@ -253,11 +253,15 @@ attribute [counterpart
   typescript
     r"The first rest before the rests after it gives the rests."] cons_head_tail_rests
 
-/-- The first part of the pair of a state of a carillon with itself is the state, which a test has
-no form for, as the carillon rings in a monad that is a variable. -/
+/-- The first part of the pair of a state of a carillon with itself is the state, which a test
+draws at the monad of Effect, as the carillon rings in every lawful monad. -/
 theorem Carillon.fst_state {B : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
     (carillon : Carillon B m) (state : carillon.V) : (state, state).1 = state :=
   rfl
+
+attribute [counterpart
+  typescript
+    r"The first part of a state with itself is the state."] Carillon.fst_state
 
 /-- The chime that a choice gives from two chimes is the chime that it gives from the pair of
 their parts, which a test has no form for, as the choice is a function from pairs. -/

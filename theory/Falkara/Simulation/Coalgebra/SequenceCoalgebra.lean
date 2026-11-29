@@ -188,6 +188,10 @@ theorem stepsM_take {Output : Type u} (coalgebra : SequenceCoalgebra Output)
 
 /-- In every lawful monad, the behavior of a sequence coalgebra is the stream of the outputs of its
 steps. -/
+@[counterpart
+  typescript
+    r"Running a sequence coalgebra whose every step is an effect gives the outputs of its steps, and
+    the same failure."]
 theorem behaviorM_eq_map_stepsM {Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : SequenceCoalgebra Output m) (state : coalgebra.V) (count : ℕ) :
     coalgebra.behaviorM state count =
@@ -208,6 +212,10 @@ theorem behaviorM_eq_map_stepsM {Output : Type u} {m : Type u → Type u} [Monad
 
 /-- In every lawful monad, the behavior of the coalgebra that maps every output of a sequence
 coalgebra maps every output of the behavior of the coalgebra. -/
+@[counterpart
+  typescript
+    r"Running a sequence coalgebra whose every step is an effect with mapped outputs gives the
+    outputs of running it, mapped, and the same failure."]
 theorem behaviorM_mapOutput {Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : SequenceCoalgebra Output m)
     (f : (output : Output) → MappedOutput) (state : coalgebra.V) (count : ℕ) :

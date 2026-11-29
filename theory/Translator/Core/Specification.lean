@@ -50,6 +50,11 @@ inductive Draw where
   /-- The table of a function from a type variable, the data of its value at each of the three
   values, which the function reads under the name of its parameter. -/
   | table (parameter : String) (result : Draw)
+  /-- A computation of the monad of Effect, as the result of the data of the value that it fails
+  with or of the value that it gives. -/
+  | computation (failure value : Draw)
+  /-- A count of the elements of a prefix, one of the counts that the vectors take. -/
+  | count
   deriving Repr, BEq
 
 mutual
@@ -57,9 +62,9 @@ mutual
 /-- Tells whether the data that a draw gives differ from the value they stand for, as the table of a
 function, or a record with such a field, does. -/
 def Draw.reads : Draw → Bool
-  | .table .. => true
+  | .table .. | .computation .. => true
   | .record fields => Draw.fieldsRead fields
-  | .values | .unit | .rational | .schema _ | .option _ | .tuple .. | .result .. => false
+  | .values | .unit | .rational | .schema _ | .option _ | .tuple .. | .result .. | .count => false
 
 /-- Tells whether the data that a draw gives one of the fields of a record differ from its value. -/
 def Draw.fieldsRead : List (String × Draw) → Bool
@@ -76,8 +81,9 @@ inductive Variable where
   where the theorem takes the first element of the stream. -/
   | stream (name : String) (element : Draw) (headed : Bool)
   /-- A system by its name, drawn as the table of its structure, the one field of the declaration
-  of its kind. -/
+  of its kind, with whether its every step is an effect. -/
   | system (name : String) (declaration : Reference) (field : String) (table : Draw)
+      (effect : Bool)
   deriving Repr, BEq
 
 /-- A hypothesis of a theorem, an equation or the negation of one, whose breaking values a test
@@ -98,6 +104,9 @@ inductive Comparison where
   /-- By a prefix of each, as long as the stream of the name where the test draws one and of a
   fixed length otherwise, requiring of an infinite stream that its prefix has every element. -/
   | prefix (stream : Option String) (infinite : Bool)
+  /-- Two streams of effects by the result of a prefix of each, as long as the count of the name
+  and at most as long as the stream of the name where the test draws one. -/
+  | computation (count : String) (stream : Option String)
   deriving Repr, BEq
 
 /-- A theorem as a declarative test. -/
@@ -118,6 +127,9 @@ structure Specification where
   right : Term
   /-- The way the test compares the two sides. -/
   comparison : Comparison
+  /-- Whether the theorem holds in every lawful monad, which the test takes at the monad of
+  Effect. -/
+  effect : Bool := false
   deriving Repr, BEq
 
 /-- The value that the kernel of Lean computes for a vector: a value, the values of the first

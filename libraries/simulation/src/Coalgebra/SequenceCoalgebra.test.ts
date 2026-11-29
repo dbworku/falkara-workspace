@@ -1,123 +1,179 @@
-import { describe, expect, expectTypeOf, it } from '@effect/vitest';
-import { Effect, Exit, Option, pipe, Schema, Stream } from 'effect';
+// Written by the translator from `Falkara.Simulation.Coalgebra.SequenceCoalgebra`, so every change by hand is lost when the translator runs.
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, Result, Schema, Stream } from 'effect';
 
 import * as SequenceCoalgebra from '#src/Coalgebra/SequenceCoalgebra';
 
-describe('SequenceCoalgebra', () => {
-  it('infers the outputs and the state space from the coalgebra structure', () => {
-    const system = SequenceCoalgebra.make({
-      structure: (state: number) =>
-        state > 0 ? Option.some({ output: String(state), next: state - 1 }) : Option.none(),
-    });
+describe('Coalgebra/SequenceCoalgebra', () => {
+  /** A schema of the table of a function from three values, its value at each of them. */
+  const tableOf = <Value extends Schema.Constraint>(value: Value) =>
+    Schema.Tuple([value, value, value]);
 
-    expectTypeOf(system).toEqualTypeOf<SequenceCoalgebra.SequenceCoalgebra<string, number>>();
-  });
-
-  it.effect.prop(
-    'gives in its behavior the output of every step until the coalgebra gives nothing',
-    [Schema.Int],
-    ([seed]) =>
-      Effect.gen(function* () {
-        const start = Math.abs(seed) % 10;
-        const system = SequenceCoalgebra.make({
-          structure: (state: number) =>
-            state > 0 ? Option.some({ output: String(state), next: state - 1 }) : Option.none(),
-        });
-
-        const outputs = yield* Stream.runCollect(SequenceCoalgebra.behavior(system, start));
-
-        expect(outputs).toStrictEqual(
-          Array.from({ length: start }, (_, index) => String(start - index)),
-        );
-      }),
-  );
-
-  it.effect.prop(
-    'gives in its steps every output with the next state until the coalgebra gives nothing',
-    [Schema.Int],
-    ([seed]) =>
-      Effect.gen(function* () {
-        const start = Math.abs(seed) % 10;
-        const system = SequenceCoalgebra.make({
-          structure: (state: number) =>
-            state > 0 ? Option.some({ output: String(state), next: state - 1 }) : Option.none(),
-        });
-
-        const steps = yield* Stream.runCollect(SequenceCoalgebra.steps(system, start));
-
-        expect(steps).toStrictEqual(
-          Array.from({ length: start }, (_, index) => ({
-            output: String(start - index),
-            next: start - index - 1,
-          })),
-        );
-      }),
-  );
-
-  it.effect.prop(
-    'gives the outputs of its effects until a step fails or the coalgebra gives nothing',
-    [Schema.Int, Schema.Boolean],
-    ([seed, fails]) =>
-      Effect.gen(function* () {
-        const start = Math.abs(seed) % 10;
-        const system = SequenceCoalgebra.makeEffect({
-          structure: (state: number) =>
-            state > 0
-              ? Effect.succeedSome({ output: String(state), next: state - 1 })
-              : fails
-                ? Effect.fail('Exhausted' as const)
-                : Effect.succeedNone,
-        });
-
-        const outputs: string[] = [];
-        const exit = yield* Effect.exit(
-          Stream.runForEach(SequenceCoalgebra.behaviorEffect(system, start), (output) =>
-            Effect.sync(() => outputs.push(output)),
+  /** Running a sequence coalgebra whose every step is an effect gives the outputs of its steps, and the same failure. */
+  it.prop(
+    'SequenceCoalgebra.behaviorM_eq_map_stepsM',
+    {
+      coalgebraTable: tableOf(
+        Schema.Result(
+          Schema.Option(
+            Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
           ),
-        );
-
-        expect([outputs, exit]).toStrictEqual([
-          Array.from({ length: start }, (_, index) => String(start - index)),
-          fails ? Exit.fail('Exhausted') : Exit.void,
-        ]);
-      }),
-  );
-
-  it.effect.prop('maps the outputs of its behavior', [Schema.Int], ([seed]) =>
-    Effect.gen(function* () {
-      const start = Math.abs(seed) % 10;
-      const system = SequenceCoalgebra.make({
-        structure: (state: number) =>
-          state > 0 ? Option.some({ output: state, next: state - 1 }) : Option.none(),
+          Schema.Literals([0, 1, 2]),
+        ),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+      count: Schema.Literals([0, 1, 2, 3, 4]),
+    },
+    ({ coalgebraTable, state, count }) => {
+      const coalgebra = SequenceCoalgebra.makeEffect({
+        structure: (state: 0 | 1 | 2) =>
+          Result.match(coalgebraTable[state], {
+            onFailure: Effect.fail,
+            onSuccess: Effect.succeed,
+          }),
       });
-      const effectful = SequenceCoalgebra.makeEffect({
-        structure: (state: number) =>
-          state > 0 ? Effect.succeedSome({ output: state, next: state - 1 }) : Effect.succeedNone,
-      });
-
-      const outputs = yield* Stream.runCollect(
-        SequenceCoalgebra.behavior(
-          pipe(
-            system,
-            SequenceCoalgebra.mapOutput((output) => `${output}`),
-          ),
-          start,
+      const actual = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(Stream.take(SequenceCoalgebra.behaviorEffect(coalgebra, state), count)),
         ),
       );
-      const effectOutputs = yield* Stream.runCollect(
-        SequenceCoalgebra.behaviorEffect(
-          pipe(
-            effectful,
-            SequenceCoalgebra.mapOutputEffect((output) => `${output}`),
+      const expected = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.map(SequenceCoalgebra.stepsEffect(coalgebra, state), (step) => step.output),
+              count,
+            ),
           ),
-          start,
         ),
       );
+      expect(actual).toEqual(expected);
+    },
+  );
 
-      expect([outputs, effectOutputs]).toStrictEqual([
-        Array.from({ length: start }, (_, index) => `${start - index}`),
-        Array.from({ length: start }, (_, index) => `${start - index}`),
-      ]);
-    }),
+  /** Running a sequence coalgebra whose every step is an effect with mapped outputs gives the outputs of running it, mapped, and the same failure. */
+  it.prop(
+    'SequenceCoalgebra.behaviorM_mapOutput',
+    {
+      coalgebraTable: tableOf(
+        Schema.Result(
+          Schema.Option(
+            Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+          ),
+          Schema.Literals([0, 1, 2]),
+        ),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      state: Schema.Literals([0, 1, 2]),
+      count: Schema.Literals([0, 1, 2, 3, 4]),
+    },
+    ({ coalgebraTable, f, state, count }) => {
+      const coalgebra = SequenceCoalgebra.makeEffect({
+        structure: (state: 0 | 1 | 2) =>
+          Result.match(coalgebraTable[state], {
+            onFailure: Effect.fail,
+            onSuccess: Effect.succeed,
+          }),
+      });
+      const actual = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              SequenceCoalgebra.behaviorEffect(
+                SequenceCoalgebra.mapOutputEffect(coalgebra, (output: 0 | 1 | 2) => f[output]),
+                state,
+              ),
+              count,
+            ),
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.map(
+                SequenceCoalgebra.behaviorEffect(coalgebra, state),
+                (output: 0 | 1 | 2) => f[output],
+              ),
+              count,
+            ),
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running a sequence coalgebra gives the outputs of its steps. */
+  it.prop(
+    'SequenceCoalgebra.behavior_eq_map_steps',
+    {
+      coalgebraTable: tableOf(
+        Schema.Option(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+    },
+    ({ coalgebraTable, state }) => {
+      const coalgebra = SequenceCoalgebra.make({
+        structure: (state: 0 | 1 | 2) => coalgebraTable[state],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(Stream.take(SequenceCoalgebra.behavior(coalgebra, state), 6)),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Stream.map(SequenceCoalgebra.steps(coalgebra, state), (value) => value.output),
+            6,
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running a sequence coalgebra with mapped outputs gives the outputs of running it, mapped. */
+  it.prop(
+    'SequenceCoalgebra.behavior_mapOutput',
+    {
+      coalgebraTable: tableOf(
+        Schema.Option(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      state: Schema.Literals([0, 1, 2]),
+    },
+    ({ coalgebraTable, f, state }) => {
+      const coalgebra = SequenceCoalgebra.make({
+        structure: (state: 0 | 1 | 2) => coalgebraTable[state],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            SequenceCoalgebra.behavior(
+              SequenceCoalgebra.mapOutput(coalgebra, (output: 0 | 1 | 2) => f[output]),
+              state,
+            ),
+            6,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Stream.map(
+              SequenceCoalgebra.behavior(coalgebra, state),
+              (output: 0 | 1 | 2) => f[output],
+            ),
+            6,
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
   );
 });

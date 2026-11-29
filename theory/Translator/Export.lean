@@ -15,8 +15,9 @@ import Translator.Target.TypeScript.Print
 /-!
 # Export
 
-The module defines the check of what a module of a package exports of the declarations of the core
-that the translator writes. A module re-exports from the generated module the schema and the type
+The module defines the check of what a module of a package that the package keeps by hand beside a
+file of the theory exports of the declarations of the core that the translator writes into that
+file. A module re-exports from the generated module the schema and the type
 of every structure, refinement, and type, such as `Tristimulus`, the constructor of every structure
 and bundled structure, such as `make`, the factory and the predicates of the axioms of every class
 of functors, such as `make` and `axioms`, the interface of the structure that the object of a

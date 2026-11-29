@@ -17,7 +17,9 @@ import Translator.Target.TypeScript.Imports
 # Body
 
 The module defines the implementation that a function of the core with a body takes in Effect: a
-constant of the type of its signature, an arrow function of its type parameters and of its
+constant of the type of its signature, or in a whole module of the type that its arrow function
+gives, or of its two signatures where a pipe applies it, an arrow function of its type parameters
+and of its
 parameters, each with its type, that gives the body of the function, as the term of the body takes
 it, at the type of the result of the function, and the arrow function as the implementation of
 `Function.dual` of Effect where the function is an operation on a type, so that a pipe applies it
@@ -52,14 +54,16 @@ public section
 namespace Translator.Effect
 
 /-- Gives the implementation of a function of the core with a body, given the bundled structures of
-its module and the functions that the generated modules implement, by their modules and their
-names, or refuses where the body names fewer parameters than the signature, the last parameter is a
-stream, the lowering of the body refuses, or the body names a value of a module of the package. -/
+its module, the functions that the generated modules implement, by their modules and their names,
+and whether the package keeps the module whole, where the implementation carries its signature
+itself rather than naming the type of its signature, or refuses where the body names fewer
+parameters than the signature, the last parameter is a stream, the lowering of the body refuses, or
+the body names a value of a module of the package. -/
 def implementationOf (context : Context) (bundles : List Core.Reference)
     (generated : List (Lean.Name × String)) (reference : Core.Reference)
     (documentation : Core.Documentation) (typeParameters : List String)
-    (monad : Option Core.FunctionMonad) (signature : Core.TypeTerm) (body : Core.Body) :
-    Except Refusal TypeScript.Statement := do
+    (monad : Option Core.FunctionMonad) (signature : Core.TypeTerm) (body : Core.Body)
+    (whole : Bool := false) : Except Refusal TypeScript.Statement := do
   let (parameters, result) := match signature with
     | .function [] parameters result => (parameters, result)
     | signature => ([], signature)
@@ -89,17 +93,17 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
     | .expression (.object properties) => pure (.expression (.parenthesized (.object properties)))
     | loweredBody => pure loweredBody
   let resultType := lowered.result
+  -- The signatures of the interface of the function, the one with the stream and the one that waits
+  -- for it, or the one with the value and the one that a pipe applies.
+  let members := match functionStatementOf context (documentationOf documentation)
+      (typeNameOf reference) typeParameters monad signature with
+    | .interface _ _ _ _ _ members => members
+    | _ => []
   let statement ← match form, body.parameters.getLast?, written.getLast? with
     | .pipeable, some last, some lastParameter => do
-      -- The overloads are the signatures of the interface of the function, the one with the
-      -- stream and the one that waits for it.
-      let overloads := match functionStatementOf context (documentationOf documentation)
-          (typeNameOf reference) typeParameters monad signature with
-        | .interface _ _ _ _ _ members => members
-        | _ => []
       let name := valueNameOf reference
       pure (TypeScript.Statement.function (some (documentationOf documentation)) true name
-        overloads generics written true
+        members generics written true
         (.union [resultType, .function [] [lastParameter] resultType])
         (.returnWhen (.strictEquals (.identifier last) (.identifier "undefined"))
             (.arrow [] [.mk (.identifier "piped") none] .inline none
@@ -113,8 +117,12 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
           TypeScript.Expression.call (.symbol (.effect "Function" "dual"))
             [.literal (.number parameters.length), arrow]
         else arrow
+      -- A whole module declares no type of a signature, so a function that a pipe applies takes
+      -- the type of its two signatures and every other function the type that its arrow gives.
+      let annotation := if !whole then some (.reference (.identifier (typeNameOf reference)) [])
+        else if form == .dual then some (.object members) else none
       pure (.constant (some (documentationOf documentation)) true (valueNameOf reference)
-        (some (.reference (.identifier (typeNameOf reference)) [])) value)
+        annotation value)
   if (statement.symbols.any fun | (.package .., _) | (.module _, _) => true | _ => false) then
     throw (.bodyReference reference.declaration)
   return statement

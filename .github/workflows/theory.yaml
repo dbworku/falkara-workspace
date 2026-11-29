@@ -1,11 +1,19 @@
 name: Theory
 on:
-  # Only a change to the theory or to the workflow runs it, as a run takes minutes and the theory changes rarely.
+  # Only a change to the theory, to the files that the translator writes from it, or to the workflow runs it, as a run takes minutes and the theory changes rarely.
   pull_request:
-    paths: [theory/**, .github/workflows/theory.yaml]
+    paths:
+      - theory/**
+      - libraries/presentation/src/**
+      - libraries/simulation/src/**
+      - .github/workflows/theory.yaml
   push:
     branches: [main]
-    paths: [theory/**, .github/workflows/theory.yaml]
+    paths:
+      - theory/**
+      - libraries/presentation/src/**
+      - libraries/simulation/src/**
+      - .github/workflows/theory.yaml
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   # A newer push makes the checks of an older one moot.
@@ -53,7 +61,7 @@ jobs:
         # The translator lies outside the default targets, so the step names it beside the theory.
         run: lake shake Falkara Translator
       - name: Translate the theory into TypeScript
-        # Fails where a module of the library leaves a declaration of the theory out of its re-exports or gives an implementation another comment.
+        # Fails where a module of a library by hand leaves a declaration of the theory out of its re-exports or gives an implementation another comment, and where a path that the translator writes holds a file by hand or a stale file of the theory.
         working-directory: theory
         run: |
           lake exe translator Presentation ../libraries/presentation/src
@@ -71,8 +79,10 @@ jobs:
       - name: Install the dependencies
         run: npm ci
       - name: Format the generated files
-        # The translator writes the files unformatted and leaves their layout to oxfmt, as the repository formats every other file.
-        run: find libraries/presentation/src libraries/simulation/src -name '*.theory.ts' -o -name '*.theory.test.ts' -o -name 'Translation.test.ts' | xargs npx vp fmt
+        # The translator writes the files unformatted and leaves their layout to oxfmt, as the repository formats every other file. It writes every file of the source of Simulation, and the files of the theory beside the modules of Presentation.
+        run: |
+          npx vp fmt libraries/simulation/src
+          find libraries/presentation/src -name '*.theory.ts' -o -name '*.theory.test.ts' -o -name 'Translation.test.ts' | xargs npx vp fmt
       - name: Check that the generated files match the theory
         # A file that the translator changes or writes anew means the theory changed without its files.
         run: |

@@ -266,6 +266,10 @@ theorem stepsM_take {Input Output : Type u} (machine : MealyMachine Input Output
 
 /-- In every lawful monad, the behavior of a Mealy machine upon a stream of inputs is the stream of
 the outputs of its steps. -/
+@[counterpart
+  typescript
+    r"Running a Mealy machine whose every step is an effect gives the outputs of its steps, and the
+    same failure."]
 theorem behaviorM_eq_map_stepsM {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (state : machine.V)
     (inputs : Stream' Input) (count : ℕ) :
@@ -283,6 +287,10 @@ theorem behaviorM_eq_map_stepsM {Input Output : Type u} {m : Type u → Type u} 
 
 /-- In every lawful monad, the behavior of the machine that maps every output of a Mealy machine
 maps every output of the behavior of the machine. -/
+@[counterpart
+  typescript
+    r"Running a Mealy machine whose every step is an effect with mapped outputs gives the outputs
+    of running it, mapped, and the same failure."]
 theorem behaviorM_mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m)
     (f : (output : Output) → MappedOutput) (state : machine.V) (inputs : Stream' Input)
@@ -301,6 +309,10 @@ theorem behaviorM_mapOutput {Input Output MappedOutput : Type u} {m : Type u →
 
 /-- In every lawful monad, the behavior of the machine that maps every input of a Mealy machine is
 the behavior of the machine upon the mapped inputs. -/
+@[counterpart
+  typescript
+    r"Running a Mealy machine whose every step is an effect with mapped inputs gives what running
+    it upon the mapped inputs gives, and the same failure."]
 theorem behaviorM_mapInput {Input MappedInput Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m)
     (f : (input : MappedInput) → Input) (state : machine.V) (inputs : Stream' MappedInput)
@@ -324,6 +336,20 @@ theorem behavior_eq {Input Output : Type u} (machine : MealyMachine Input Output
     let step : Input ⟶ Output × machine.V := machine.str state
     machine.behavior state inputs =
       Stream'.cons (step inputs.head).1 (machine.behavior (step inputs.head).2 inputs.tail) :=
+  Stream'.mapAccum_eq _ _ _
+
+/-- The steps of a Mealy machine at a state upon a stream of inputs open with the step that the
+machine takes upon the first input and go on with the steps from the next state upon the rest of
+the inputs. -/
+@[counterpart
+  typescript
+    r"Running the steps of a Mealy machine upon inputs gives first its step upon the first input
+    and then what running them from the next state gives upon the rest of the inputs."]
+theorem steps_eq {Input Output : Type u} (machine : MealyMachine Input Output)
+    (state : machine.V) (inputs : Stream' Input) :
+    let step : Input ⟶ Output × machine.V := machine.str state
+    machine.steps state inputs =
+      Stream'.cons (step inputs.head) (machine.steps (step inputs.head).2 inputs.tail) :=
   Stream'.mapAccum_eq _ _ _
 
 /-- The behavior of a Mealy machine at a state upon a stream of inputs is the stream of the outputs

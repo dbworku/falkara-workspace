@@ -1,3 +1,4 @@
+// Written by the translator from the modules of `Falkara.Simulation`, so every change by hand is lost when the translator runs.
 export * as Coalgebra from '#src/Coalgebra';
 export * as DeterministicAutomaton from '#src/Coalgebra/DeterministicAutomaton';
 export * as MealyMachine from '#src/Coalgebra/MealyMachine';

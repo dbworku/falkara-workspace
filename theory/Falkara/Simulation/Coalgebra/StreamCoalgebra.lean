@@ -170,6 +170,10 @@ theorem stepsM_take {Output : Type u} (coalgebra : StreamCoalgebra Output)
 
 /-- In every lawful monad, the behavior of a stream coalgebra is the stream of the outputs of its
 steps. -/
+@[counterpart
+  typescript
+    r"Running a stream coalgebra whose every step is an effect gives the outputs of its steps, and
+    the same failure."]
 theorem behaviorM_eq_map_stepsM {Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : StreamCoalgebra Output m) (state : coalgebra.V) (count : ℕ) :
     coalgebra.behaviorM state count =
@@ -186,6 +190,10 @@ theorem behaviorM_eq_map_stepsM {Output : Type u} {m : Type u → Type u} [Monad
 
 /-- In every lawful monad, the behavior of the coalgebra that maps every output of a stream
 coalgebra maps every output of the behavior of the coalgebra. -/
+@[counterpart
+  typescript
+    r"Running a stream coalgebra whose every step is an effect with mapped outputs gives the
+    outputs of running it, mapped, and the same failure."]
 theorem behaviorM_mapOutput {Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : StreamCoalgebra Output m)
     (f : (output : Output) → MappedOutput) (state : coalgebra.V) (count : ℕ) :
@@ -203,6 +211,10 @@ theorem behaviorM_mapOutput {Output MappedOutput : Type u} {m : Type u → Type 
 
 /-- In every lawful monad, the Mealy machine of a stream coalgebra behaves upon any inputs as the
 coalgebra. -/
+@[counterpart
+  typescript
+    r"Running the Mealy machine of a stream coalgebra whose every step is an effect upon any inputs
+    gives what running the coalgebra gives, and the same failure."]
 theorem behaviorM_toMealyMachine {Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : StreamCoalgebra Output m) (state : coalgebra.V)
     (inputs : Stream' PUnit) (count : ℕ) :
@@ -221,6 +233,17 @@ theorem behavior_eq {Output : Type u} (coalgebra : StreamCoalgebra Output)
     (state : coalgebra.V) :
     coalgebra.behavior state =
       Stream'.cons (coalgebra.str state).1 (coalgebra.behavior (coalgebra.str state).2) :=
+  Stream'.corec'_eq _ _
+
+/-- The steps of a stream coalgebra at a state open with the step that the coalgebra takes from the
+state and go on with the steps from the next state. -/
+@[counterpart
+  typescript
+    r"Running the steps of a stream coalgebra from a state gives first the step from the state and
+    then what running them from the next state gives."]
+theorem steps_eq {Output : Type u} (coalgebra : StreamCoalgebra Output) (state : coalgebra.V) :
+    coalgebra.steps state =
+      Stream'.cons (coalgebra.str state) (coalgebra.steps (coalgebra.str state).2) :=
   Stream'.corec'_eq _ _
 
 /-- The behavior of a stream coalgebra at a state is the stream of the outputs of its steps. -/

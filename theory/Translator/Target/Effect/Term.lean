@@ -189,16 +189,16 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
         (theoryMemberOf context.theory module reference (constructorNameOf reference)) [object])
   | .global reference arguments => do
     let arguments ← lowerTerms context arguments
+    -- A term at the monad of Effect calls a function in a monad at the monad of Effect, where the
+    -- function is written there, and the function itself otherwise.
+    let name := if context.monad matches some (.effect ..) &&
+        context.generated.contains (reference.module, valueNameOf reference.atEffect) then
+        valueNameOf reference.atEffect
+      else valueNameOf reference
     match context.module with
     | none => return .expression (.call
-        (.symbol (packageOf context.theory reference (valueNameOf reference))) arguments)
+        (.symbol (packageOf context.theory reference name)) arguments)
     | some module =>
-      -- A body at the monad of Effect calls a function in a monad at the monad of Effect, where
-      -- the function is written there, and the function itself otherwise.
-      let name := if context.monad matches some (.effect ..) &&
-          context.generated.contains (reference.module, valueNameOf reference.atEffect) then
-          valueNameOf reference.atEffect
-        else valueNameOf reference
       -- A function whose generated module does not implement it lies in the module of the
       -- package alone, which the generated module never takes a value of.
       unless context.generated.contains (reference.module, name) do

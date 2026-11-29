@@ -1,7 +1,7 @@
-import { describe, it } from '@effect/vitest';
+import { describe, expectTypeOf, it } from '@effect/vitest';
 import { assertEquals } from '@effect/vitest/utils';
-import { StreamCoalgebra } from '@falkara/simulation';
-import { Effect, HashSet, Random, Stream } from 'effect';
+import { type EffectFunctor, MealyMachine, StreamCoalgebra } from '@falkara/simulation';
+import { Context, Effect, HashSet, Random, Stream } from 'effect';
 
 import { type Board, generation } from './GameOfLife';
 
@@ -101,4 +101,47 @@ describe('StreamCoalgebra', () => {
       assertEquals(resumed, [blinker]);
     }),
   );
+
+  it('infers the outputs and the state space from the coalgebra structure', () => {
+    const system = StreamCoalgebra.make({
+      structure: (state: number) => ({ output: `${state}`, next: state - 5 }),
+    });
+
+    expectTypeOf(system).toEqualTypeOf<StreamCoalgebra.StreamCoalgebra<string, number>>();
+  });
+
+  it('infers the failure and the requirements from the effects of the coalgebra structure', () => {
+    class Step extends Context.Service<Step, { readonly size: number }>()('Step') {}
+    const system = StreamCoalgebra.makeEffect({
+      structure: (state: number) =>
+        Effect.gen(function* () {
+          const { size } = yield* Step;
+          if (state > 100) return yield* Effect.fail('Overflow' as const);
+          return { output: `${state}`, next: state + size };
+        }),
+    });
+
+    expectTypeOf(system).toEqualTypeOf<
+      StreamCoalgebra.StreamCoalgebra<string, number, EffectFunctor.EffectFunctor<'Overflow', Step>>
+    >();
+  });
+
+  it('runs with its effects as a Mealy machine with the same effects', () => {
+    const system = StreamCoalgebra.makeEffect({
+      structure: (state: number) =>
+        state > 5
+          ? Effect.fail('Overflow' as const)
+          : Effect.succeed({ output: `${state}`, next: state + 1 }),
+    });
+    const machine = StreamCoalgebra.toMealyMachine(system);
+
+    expectTypeOf(machine).toEqualTypeOf<
+      MealyMachine.MealyMachine<
+        void,
+        string,
+        number,
+        EffectFunctor.EffectFunctor<'Overflow', never>
+      >
+    >();
+  });
 });
