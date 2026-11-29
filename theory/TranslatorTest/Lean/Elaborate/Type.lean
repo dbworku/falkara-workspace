@@ -8,7 +8,7 @@ meta import Translator.Lean.Elaborate.Type
 
 The module defines the checks of the translation of trees into the core: a list as an array, a sum
 with its summands in their order, a computation that reads requirements as an effect, a morphism
-whose domain is a type parameter as a function whose parameter takes the name of the parameter, an
+whose domain is a type parameter as a morphism whose parameter takes the name of the parameter, an
 unnamed parameter whose type is a morphism as `f`, an implicit type as a type parameter of the
 function that follows it, an object of a functor whose declaration names its fields as a presented
 product, the arguments of a declaration in the order a target takes them, every one translated
@@ -63,9 +63,8 @@ info: some (Translator.Core.TypeTerm.effect
     (.const `ReaderT []))).toOption
 
 /--
-info: some (Translator.Core.TypeTerm.function
-  []
-  [Translator.Core.NamedType.mk "state" (Translator.Core.TypeTerm.parameter "State")]
+info: some (Translator.Core.TypeTerm.morphism
+  (Translator.Core.NamedType.mk "state" (Translator.Core.TypeTerm.parameter "State"))
   (Translator.Core.TypeTerm.parameter "Output"))
 -/
 #guard_msgs in
@@ -78,9 +77,8 @@ info: some (Translator.Core.TypeTerm.function
   ["X"]
   [Translator.Core.NamedType.mk
      "f"
-     (Translator.Core.TypeTerm.function
-       []
-       [Translator.Core.NamedType.mk "value" (Translator.Core.TypeTerm.rational)]
+     (Translator.Core.TypeTerm.morphism
+       (Translator.Core.NamedType.mk "value" (Translator.Core.TypeTerm.rational))
        (Translator.Core.TypeTerm.parameter "X")),
    Translator.Core.NamedType.mk "a" (Translator.Core.TypeTerm.parameter "X")]
   (Translator.Core.TypeTerm.boolean))

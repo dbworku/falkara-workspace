@@ -12,12 +12,12 @@ public import Translator.Refusal
 # Term
 
 The module defines the trees that the reading of a theorem or a definition gives its terms and the
-theorem itself: a term as a variable, a literal, an application of a constant with what the
-environment tells of the constant, an application of a local function, a function of one
-parameter, a value bound to a name, a pair taken apart, or an expression of any other form, each
-with the expression of Lean that it reads, and a theorem as the data that a test draws for its
-variables, its hypotheses, the leading `have`s of its conclusion, and the two sides of its
-conclusion, as trees.
+theorem itself: a term as a variable, a natural number or a string literal, an application of a
+constant with what the environment tells of the constant, an application of a local function, a
+function of one parameter, a value bound to a name, a pair taken apart, or an expression of any
+other form, each with the expression of Lean that it reads, and a theorem as the data that a test
+draws for its variables, its hypotheses, the leading `have`s of its conclusion, and the two sides
+of its conclusion, as trees.
 
 ## Implementation Notes
 
@@ -67,6 +67,8 @@ inductive TermTree where
   | bound (name : String) (source : Lean.Expr)
   /-- A natural number literal. -/
   | literal (value : Nat) (source : Lean.Expr)
+  /-- A string literal. -/
+  | text (value : String) (source : Lean.Expr)
   /-- An application of a constant to its arguments, with what the environment tells of the
   constant and the names of the fields of the pair that the application gives, takes apart, or
   maps where it does one. -/
@@ -98,7 +100,7 @@ deriving instance Repr, BEq for TermTree, TermArgument
 
 /-- Gives the expression of Lean that a term tree reads. -/
 def TermTree.source : TermTree → Lean.Expr
-  | .bound _ source | .literal _ source | .apply _ _ _ _ source | .call _ _ source
+  | .bound _ source | .literal _ source | .text _ source | .apply _ _ _ _ source | .call _ _ source
   | .lambda _ _ _ _ source | .bind _ _ _ source | .destructure _ _ _ _ _ source
   | .other source => source
 

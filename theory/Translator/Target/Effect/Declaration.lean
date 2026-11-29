@@ -117,7 +117,8 @@ def kindOf (functor : String) (object : TypeScript.TypeExpression) : TypeScript.
 
 /-- Gives the expression of TypeScript that writes a value of the core, a rational number by
 `Rational.fromBigInt` or `Rational.makeUnsafe`, a structure by its constructor with a value for
-every field, a pair as a tuple, and a list as an array. -/
+every field, a pair as a tuple, a list as an array, a boolean and a natural number as their
+literals, and a character and a string as a string. -/
 def initializerOf : Core.Value → TypeScript.Expression
   | .rational numerator 1 =>
     .call (.symbol (.effect "Rational" "fromBigInt")) [.literal (.bigInt numerator)]
@@ -129,6 +130,10 @@ def initializerOf : Core.Value → TypeScript.Expression
       [.object (initializersOf fields)]
   | .pair first second => .array [initializerOf first, initializerOf second]
   | .array elements => .array (elementsOf elements)
+  | .boolean value => .literal (.boolean value)
+  | .natural value => .literal (.number value)
+  | .character value => .literal (.string (String.singleton value))
+  | .string value => .literal (.string value)
 where
   /-- Gives a property of the object of a structure for every field. -/
   initializersOf : List (String × Core.Value) → List TypeScript.Property

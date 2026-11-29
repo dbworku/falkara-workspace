@@ -34,13 +34,11 @@ def Documentation.print (documentation : Documentation) : String :=
   else s!"/**\n * {documentation.text}\n *\n\
     {String.join (documentation.addresses.map (s!" * @see {·}\n"))} */\n"
 
-/-- Gives the text of a symbol: the name of its member after the namespace of its module, a check
-after the namespace `Check` of the module of checks, and the name of a declaration of the file
-alone. -/
+/-- Gives the text of a symbol: the name of its member after the namespace of its module, and the
+name of a declaration of the file alone. -/
 def Symbol.print : Symbol → String
   | .effect qualifier member => s!"{qualifier}.{member}"
   | .theory qualifier _ member => s!"{qualifier}.{member}"
-  | .check _ member => s!"Check.{member}"
   | .package qualifier _ member => s!"{qualifier}.{member}"
   | .declared member => member
 
@@ -53,11 +51,30 @@ def Literal.print : Literal → String
     s!"`{((value.replace "\\" "\\\\").replace "`" "\\`").replace "${" "\\${"}`"
   | .number value => toString value
   | .bigInt value => s!"{value}n"
+  | .boolean value => toString value
+
+/-- Gives the text of an operator of two operands. -/
+def BinaryOperator.print : BinaryOperator → String
+  | .and => "&&"
+  | .lessEqual => "<="
+  | .strictEquals => "==="
+  | .strictNotEquals => "!=="
+
+/-- Gives the precedence of an operator of two operands, as the table of the operators of
+JavaScript ranks it, where an operator of a greater precedence binds tighter.
+
+See https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Operator_precedence
+-/
+def BinaryOperator.precedence : BinaryOperator → Nat
+  | .and => 4
+  | .strictEquals | .strictNotEquals => 8
+  | .lessEqual => 9
 
 /-- Gives the text of a type that a keyword names. -/
 def Keyword.print : Keyword → String
   | .string => "string"
   | .boolean => "boolean"
+  | .number => "number"
   | .void => "void"
   | .never => "never"
   | .unknown => "unknown"
@@ -156,20 +173,24 @@ def Expression.print : Expression → String
   | .identifier name => name
   | .symbol imported => imported.print
   | .literal value => value.print
-  -- An assertion binds looser than a member, an element, and a call, so it takes parentheses
-  -- where it is their object.
+  -- An assertion, an operator, and a condition bind looser than a member, an element, and a call,
+  -- so they take parentheses where they are their object.
   | .member whole name =>
     let text := whole.print
     match whole with
-    | .asConst _ => s!"({text}).{name}"
+    | .asConst _ | .binary .. | .conditional .. => s!"({text}).{name}"
     | _ => s!"{text}.{name}"
   | .element whole index =>
     let text := whole.print
     match whole with
-    | .asConst _ => s!"({text})[{index.print}]"
+    | .asConst _ | .binary .. | .conditional .. => s!"({text})[{index.print}]"
     | _ => s!"{text}[{index.print}]"
   | .call callee arguments =>
-    s!"{callee.print}({", ".intercalate (arguments.map Expression.print)})"
+    let text := callee.print
+    let written := match callee with
+      | .binary .. | .conditional .. => s!"({text})"
+      | _ => text
+    s!"{written}({", ".intercalate (arguments.map Expression.print)})"
   | .instantiation generic typeArguments =>
     s!"{generic.print}<{", ".intercalate (typeArguments.map TypeExpression.print)}>"
   | .arrow typeParameters parameters layout result body =>
@@ -187,10 +208,41 @@ def Expression.print : Expression → String
       s!"\{\n{String.join (properties.map fun property ↦ s!"{property.print},\n")}}"
     else s!"\{ {", ".intercalate (properties.map Property.print)} }"
   | .array elements => s!"[{", ".intercalate (elements.map Expression.print)}]"
-  | .not operand => s!"!{operand.print}"
+  -- An operator and a condition bind looser than a negation, so they take parentheses as its
+  -- operand.
+  | .not operand =>
+    let text := operand.print
+    match operand with
+    | .binary .. | .conditional .. => s!"!({text})"
+    | _ => s!"!{text}"
   | .parenthesized inner => s!"({inner.print})"
   | .asConst inner => s!"{inner.print} as const"
-  | .strictEquals left right => s!"{left.print} === {right.print}"
+  -- An operand of an operator that binds looser takes parentheses, and so does a right operand of
+  -- one that binds as tightly, as every operator groups from the left, and a condition.
+  | .binary operator left right =>
+    let leftText := left.print
+    let rightText := right.print
+    let leftWritten := match left with
+      | .binary inner .. =>
+        if inner.precedence < operator.precedence then s!"({leftText})" else leftText
+      | .conditional .. => s!"({leftText})"
+      | _ => leftText
+    let rightWritten := match right with
+      | .binary inner .. =>
+        if inner.precedence ≤ operator.precedence then s!"({rightText})" else rightText
+      | .conditional .. => s!"({rightText})"
+      | _ => rightText
+    s!"{leftWritten} {operator.print} {rightWritten}"
+  -- A condition takes parentheses as a part of another condition.
+  | .conditional condition whenTrue whenFalse =>
+    let conditionText := condition.print
+    let trueText := whenTrue.print
+    let falseText := whenFalse.print
+    let written := fun (part : Expression) (text : String) ↦ match part with
+      | .conditional .. => s!"({text})"
+      | _ => text
+    s!"{written condition conditionText} ? {written whenTrue trueText} : \
+      {written whenFalse falseText}"
 
 /-- Gives the text of a property of an object, its documentation comment included. -/
 def Property.print : Property → String

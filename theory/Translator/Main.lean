@@ -19,6 +19,7 @@ import Translator.Lean.Elaborate.Declaration
 import Translator.Lean.Elaborate.Theorem
 import Translator.Lean.Reify.Theorem
 import Translator.Lean.Reify.Vector
+import Translator.Path
 import Translator.Target.Effect.Design
 import Translator.Target.Effect.Module
 import Translator.Target.Effect.Schema
@@ -50,11 +51,9 @@ after the last word of the module, such as `import type * as Functor from '#src/
 value where a schema or a body names one of its declarations and as a type otherwise. Every
 function and every instance takes its body from the theory: the program reads its definition, or
 the equation of its value or of its instance that the rules give, and writes its implementation
-into the file, and fails with the reason where the definition has no implementation. A function
-whose rule is a check calls the function of the same name in the module of checks that the package
-keeps beside the module, such as `Filename.check.ts`, which the file imports as the namespace
-`Check`. The program writes the entry point of the package, `Entrypoint.ts`, which exports every
-module of the theory as a namespace, where the package keeps no module of its own. The program
+into the file, and fails with the reason where the definition has no implementation. The program
+writes the entry point of the package, `Entrypoint.ts`, which exports every module of the theory as
+a namespace, where the package keeps no module of its own. The program
 writes the theorems of a module that the theory gives a counterpart in TypeScript into the file of
 tests of the same path, such as `Coalgebra/MealyMachine.test.ts`, as the translator reads a theorem
 into a tree under its variables, translates it into a specification of the core, and lowers the
@@ -251,14 +250,6 @@ def implementedModuleOf (packageNamespace module : Lean.Name) :
     match declaration with
     | .function reference documentation typeParameters bundledParameters monad signature none =>
       do
-      -- A function whose rule is a check calls its check, which the package implements.
-      if context.rules.any fun rule ↦
-          rule.constant == reference.declaration && rule.action == .check then
-        let .function _ parameters _ := signature
-          | Lean.throwError (Refusal.render (.bodyParameters reference.declaration))
-        let names := parameters.map fun | .mk name _ => name
-        return .function reference documentation typeParameters bundledParameters monad signature
-          (some { parameters := names, term := .check reference (names.map .bound) })
       let body ← match ← bodyOf termContext packageNamespace reference.declaration with
         | .ok body => pure body
         | .error refusal => Lean.throwError refusal.render

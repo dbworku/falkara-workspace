@@ -59,9 +59,7 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
     (documentation : Core.Documentation) (typeParameters : List String)
     (monad : Option Core.FunctionMonad) (signature : Core.TypeTerm) (body : Core.Body) :
     Except Refusal TypeScript.Statement := do
-  let (parameters, result) := match signature with
-    | .function [] parameters result => (parameters, result)
-    | signature => ([], signature)
+  let (parameters, result) := signature.parametersOf
   unless parameters.length == body.parameters.length do
     throw (.bodyParameters reference.declaration)
   let form := formOf parameters result
@@ -100,7 +98,7 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
       pure (TypeScript.Statement.function (some (documentationOf documentation)) true name
         members generics written true
         (.union [resultType, .function [] [lastParameter] resultType])
-        (.returnWhen (.strictEquals (.identifier last) (.identifier "undefined"))
+        (.returnWhen (.binary .strictEquals (.identifier last) (.identifier "undefined"))
             (.arrow [] [.mk (.identifier "piped") none] .inline none
               (.expression (.call (.identifier name)
                 ((body.parameters.dropLast.map .identifier) ++ [.identifier "piped"])))) ::

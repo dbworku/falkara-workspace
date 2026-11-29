@@ -5,10 +5,10 @@ Authors: Filip Falcon
 -/
 module
 
+public import Falkara.Simulation.Applicative
 public import Falkara.Simulation.Stream
 public import Mathlib.Data.Seq.Defs
 
-import Mathlib.Control.Basic
 import Mathlib.Data.Seq.Basic
 
 /-!
@@ -22,7 +22,11 @@ and that a function maps. In the identity monad, every prefix of each is the pre
 or the sequence of Mathlib that the same step gives, and in every lawful monad, the map of the
 outputs of an unfold or an accumulating map is the combinator of the step that maps its outputs,
 the accumulating map and the scan of mapped inputs are those of the step that maps its inputs, an
-accumulating map that reads no input is an unfold, and two maps are the map of their composite.
+accumulating map that reads no input is an unfold, two maps are the map of their composite, and the
+accumulating map of the step that gives the state it leaves is the scan one longer, without its
+last state. In a commutative lawful monad, the accumulating map of two steps in series is the
+accumulating map of the second upon the outputs of the first, and that of two steps side by side
+pairs their accumulating maps.
 
 ## Implementation Notes
 
@@ -231,6 +235,74 @@ theorem scan_inputs_map {σ α γ : Type u} (step : σ → α → m σ) (f : γ 
 theorem map_map {α β γ : Type u} (f : β → γ) (g : α → β) (stream : MonadicStream m α)
     (count : ℕ) : map f (map g stream) count = map (f ∘ g) stream count := by
   simp [map, Functor.map_map]
+
+/-- In every lawful monad, the accumulating map of the step that gives the state it leaves is the
+scan that is one longer, without its last state. -/
+theorem mapAccum_eq_dropLast_scan {σ α : Type u} (step : σ → α → m σ) (state : σ)
+    (inputs : Stream' α) (count : ℕ) :
+    mapAccum (fun current input ↦ (fun next ↦ (current, next)) <$> step current input) state
+      inputs count = List.dropLast <$> scan step state inputs (count + 1) := by
+  induction count generalizing state inputs with
+  | zero => simp [mapAccum, unfold, scan]
+  | succ count ih =>
+    simp only [mapAccum, unfold, scan, bind_map_left, map_bind, Functor.map_map] at ih ⊢
+    congr 1
+    funext next
+    rw [ih]
+    cases count <;> simp [scan, Functor.map_map, List.dropLast]
+
+/-- In every lawful monad, the accumulating map opens with the step upon the first input and goes on
+with the accumulating map from the next state upon the rest. -/
+theorem mapAccum_succ {σ α β : Type u} (step : σ → α → m (β × σ)) (state : σ)
+    (inputs : Stream' α) (count : ℕ) :
+    mapAccum step state inputs (count + 1) =
+      step state inputs.head >>= fun result ↦
+        (fun rest ↦ result.1 :: rest) <$> mapAccum step result.2 inputs.tail count := by
+  simp only [mapAccum, unfold, bind_map_left]
+
+/-- In a commutative lawful monad, the accumulating map of two steps in series is the accumulating
+map of the second upon the outputs of the first, whatever follows them. -/
+theorem mapAccum_series [CommApplicative m] {σ τ α β γ : Type u} (first : σ → α → m (β × σ))
+    (second : τ → β → m (γ × τ)) (firstState : σ) (secondState : τ) (inputs : Stream' α)
+    (rest : Stream' β) (count : ℕ) :
+    mapAccum (fun (current : σ × τ) input ↦
+        first current.1 input >>= fun firstResult ↦
+          (fun (secondResult : γ × τ) ↦ (secondResult.1, firstResult.2, secondResult.2)) <$>
+            second current.2 firstResult.1)
+      (firstState, secondState) inputs count =
+      mapAccum first firstState inputs count >>= fun middles ↦
+        mapAccum second secondState (middles ++ₛ rest) count := by
+  induction count generalizing firstState secondState inputs with
+  | zero => simp [mapAccum, unfold]
+  | succ count ih =>
+    simp only [mapAccum_succ, bind_assoc, bind_map_left, ih, map_bind]
+    congr 1
+    funext firstResult
+    rw [bind_comm_of_commApplicative]
+    rfl
+
+/-- In a commutative lawful monad, the accumulating map of two steps side by side pairs the
+accumulating maps of the two upon the parts of the inputs. -/
+theorem mapAccum_parallel [CommApplicative m] {σ τ α β γ δ : Type u} (first : σ → α → m (γ × σ))
+    (second : τ → β → m (δ × τ)) (firstState : σ) (secondState : τ) (inputs : Stream' (α × β))
+    (count : ℕ) :
+    mapAccum (fun (current : σ × τ) (input : α × β) ↦
+        Applicative.map₂ (fun (firstResult : γ × σ) (secondResult : δ × τ) ↦
+          ((firstResult.1, secondResult.1), firstResult.2, secondResult.2))
+          (first current.1 input.1) (second current.2 input.2))
+      (firstState, secondState) inputs count =
+      Applicative.map₂ List.zip (mapAccum first firstState (inputs.map Prod.fst) count)
+        (mapAccum second secondState (inputs.map Prod.snd) count) := by
+  induction count generalizing firstState secondState inputs with
+  | zero => simp [mapAccum, unfold, Applicative.map₂]
+  | succ count ih =>
+    simp only [Applicative.map₂_eq_bind] at ih ⊢
+    simp only [mapAccum_succ, bind_assoc, bind_map_left, ih, map_bind, Functor.map_map,
+      Stream'.head_map, Stream'.tail_map]
+    congr 1
+    funext firstResult
+    conv_rhs => rw [bind_comm_of_commApplicative]
+    rfl
 
 end MonadicStream
 

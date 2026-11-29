@@ -49,6 +49,7 @@ meta def linesOf : Nat → Nat → TermTree → List String
         | hygienic :: _ => s!"{hygienic}✝"
         | [] => name]
     | .literal value _ => [s!"{indentation}{value}"]
+    | .text value _ => [s!"{indentation}{value.quote}"]
     | .apply constant head arguments fields _ =>
       let written := match head with
         | .plain => ""

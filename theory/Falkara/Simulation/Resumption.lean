@@ -6,16 +6,18 @@ Authors: Filip Falcon
 module
 
 public import Mathlib.Data.PFunctor.Univariate.M
+public import Mathlib.Data.Seq.Defs
 
 /-!
 # Resumption
 
 The module defines the resumptions, the finite or infinite sequences of outputs that end in a
 result where they end, as the final coalgebra of the functor that gives either a result or an output
-and a next state, the resumption that a step unfolds from a seed, its step, and its prefix at a
-count of steps. The step of the resumption that a step unfolds is the step that the step gives, and
-every map from the seeds whose step is so is that unfold, which makes the resumptions the final
-coalgebra.
+and a next state, the resumption that a step unfolds from a seed, its step, its prefix at a count
+of steps, and its outputs, the sequence that forgets its result. The step of the resumption that a
+step unfolds is the step that the step gives, and every map from the seeds whose step is so is that
+unfold, which makes the resumptions the final coalgebra. The outputs of the resumption that a step
+unfolds are the sequence that the step unfolds once it forgets its result.
 
 ## Implementation Notes
 
@@ -28,6 +30,10 @@ functor, on which the other modules rely, so that only the module names `PFuncto
 
 The result comes first in the sum, as the functor of the binary coproducts takes it, and the output
 before the state, as the functor of the binary products takes it.
+
+The outputs are the sequence of Mathlib, `Stream'.Seq`, that the right summand of every step gives
+as an option, `Sum.getRight?`, so that the translator writes them by the stream of Effect of the
+outputs of a channel, which ends where the channel ends and forgets its result.
 -/
 
 @[expose] public section
@@ -103,6 +109,30 @@ theorem corec_unique (step : σ → β ⊕ (α × σ)) (f : σ → Resumption α
     congr 1
     funext position
     exact hrest
+
+/-- The outputs of a resumption, the sequence that forgets its result. -/
+def outputs (resumption : Resumption α β) : Stream'.Seq α :=
+  Stream'.Seq.corec (fun current ↦ current.destruct.getRight?) resumption
+
+/-- The outputs of the resumption that a step unfolds are the sequence that the step unfolds once
+it forgets its result. -/
+theorem outputs_corec (step : σ → β ⊕ (α × σ)) (state : σ) :
+    (corec step state).outputs =
+      Stream'.Seq.corec (fun current ↦ (step current).getRight?) state := by
+  refine Stream'.Seq.eq_of_bisim (fun first second ↦ ∃ current,
+    first = (corec step current).outputs ∧
+      second = Stream'.Seq.corec (fun current ↦ (step current).getRight?) current) ?_
+    ⟨state, rfl, rfl⟩
+  rintro _ _ ⟨current, rfl, rfl⟩
+  have hl := Stream'.Seq.corec_eq (fun (current : Resumption α β) ↦ current.destruct.getRight?)
+    (corec step current)
+  have hr := Stream'.Seq.corec_eq (fun current ↦ (step current).getRight?) current
+  rw [destruct_corec] at hl
+  unfold outputs
+  rw [hl, hr]
+  rcases step current with result | ⟨output, next⟩
+  · exact trivial
+  · exact ⟨rfl, next, rfl, rfl⟩
 
 end Resumption
 

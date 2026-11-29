@@ -44,7 +44,8 @@ computations of Effect, at the requirements of one value, which no rule reads, a
 of the rational numbers, as a computation that gives a value alone would be every computation of a
 value, so its vectors would tell no order of two computations apart: the map of a computation that
 fails fails as well, and a computation after another fails with the first failure, and with the
-value that the one before gives where only it fails.
+value that the one before gives where only it fails. The binary map of two computations fails with
+the failure of the first where both fail, so a target that runs the second first fails its vector.
 
 A stream in the model of Effect takes the results of its prefixes of every count up to four, and
 its step reads from the data whether it gives a value or fails, by the default of an option, as
@@ -63,7 +64,19 @@ values apart, with a value in both options and with none in either.
 A resumption takes its prefixes of every count of steps up to four, and so does a resumption in the
 model of Effect, whose result is the number of the step that gives it rather than a constant, so
 that a target that ends a step early or late fails its vector, and whose second vector fails after
-an output, so that a target that reads the failure as a result fails its vector.
+an output, so that a target that reads the failure as a result fails its vector. The outputs of a
+resumption and of a resumption in that model take the same resumptions, written out, as a vector
+names no other vector: the outputs of the first end with the resumption and leave its result out,
+and those of the second fail where the resumption fails.
+
+The functions of the strings, the characters, the lists, the natural numbers, and the booleans
+take vectors that the usual wrong rule fails: a string of a character beyond the units of UTF-16,
+which a target that splits a string into its units fails, the capitals of letters beyond `a` to
+`z`, which a target that capitalizes every letter fails, a predicate that fails at the last
+element and a list that is empty, and a prefix that ends at the first element of which the
+predicate fails, which a target that filters fails. A boolean, a character, and a natural number
+that a vector compares come from the elements of a list that a function maps, so that a target
+compares no two literals, which TypeScript refuses where they are different strings.
 -/
 
 @[expose] public section
@@ -154,10 +167,27 @@ def monadMapFails : ReaderT PUnit (Except Rat) Rat :=
   (fun number ↦ number - 3) <$> (throw 4 : ReaderT PUnit (Except Rat) Rat)
 
 /-- The computation that gives the difference of two values that computations give one after
-another. -/
+another, the second of which reads the value of the first. -/
 def monadBind : ReaderT PUnit (Except Rat) Rat :=
   (pure 2 : ReaderT PUnit (Except Rat) Rat) >>= fun number ↦
-    (fun other ↦ number - other) <$> (pure 5 : ReaderT PUnit (Except Rat) Rat)
+    (fun other ↦ number - other) <$> (pure (number + 3) : ReaderT PUnit (Except Rat) Rat)
+
+/-- The computation that gives the difference of the values that two computations give one after
+another. -/
+def monadMap₂ : ReaderT PUnit (Except Rat) Rat :=
+  Applicative.map₂ (fun (first second : Rat) ↦ first - second)
+    (pure 2 : ReaderT PUnit (Except Rat) Rat) (pure 5)
+
+/-- The binary map of two computations that fail, which fails with the failure of the first. -/
+def monadMap₂FirstFails : ReaderT PUnit (Except Rat) Rat :=
+  Applicative.map₂ (fun (first second : Rat) ↦ first - second)
+    (throw 1 : ReaderT PUnit (Except Rat) Rat) (throw 2)
+
+/-- The binary map of a computation that gives a value and a computation that fails, which fails
+with the failure of the second. -/
+def monadMap₂SecondFails : ReaderT PUnit (Except Rat) Rat :=
+  Applicative.map₂ (fun (first second : Rat) ↦ first - second)
+    (pure 2 : ReaderT PUnit (Except Rat) Rat) (throw 3)
 
 /-- The computation that runs a computation that fails, and fails with its failure rather than
 with the failure of the computation after it. -/
@@ -294,6 +324,108 @@ def monadicResumptionUnfoldFails :
         (current.map fun number ↦ (pure number : ReaderT PUnit (Except Rat) Rat)).getD (throw 7))
     (some 1, some none)
 
+/-- The outputs of the resumption of the numbers that the first of two options holds, each step
+moving the second option first, which end once the first option holds none. -/
+def resumptionOutputs : Stream'.Seq Rat :=
+  Falkara.Simulation.Resumption.outputs
+    (Falkara.Simulation.Resumption.corec (fun ((current, following) : Option Rat × Option Rat) ↦
+      (current.map fun number ↦
+        (Sum.inr (number, following, (none : Option Rat)) :
+          Rat ⊕ (Rat × Option Rat × Option Rat))).getD (Sum.inl 7))
+      (some 1, some 2))
+
+/-- The outputs of the resumption of effects of the number that the first of two options holds,
+which end with the second step, as the second option holds no option of its own. -/
+def monadicResumptionOutputs : Falkara.Simulation.MonadicStream (ReaderT PUnit (Except Rat)) Rat :=
+  Falkara.Simulation.MonadicResumption.outputs
+    (Falkara.Simulation.MonadicResumption.unfold
+      (fun ((current, following) : Option Rat × Option (Option Rat)) ↦
+        (fun (number : Rat) ↦
+          (following.map fun (next : Option Rat) ↦
+            (Sum.inr (number, next, (none : Option (Option Rat))) :
+              Rat ⊕ (Rat × Option Rat × Option (Option Rat)))).getD (Sum.inl number)) <$>
+          (current.map fun number ↦ (pure number : ReaderT PUnit (Except Rat) Rat)).getD
+            (throw 7))
+      (some 1, some (some 2)))
+
+/-- The outputs of the resumption of effects of the number that the first of two options holds,
+which fail in its second step, after an output, as the second option leaves the first option of the
+next state none. -/
+def monadicResumptionOutputsFails :
+    Falkara.Simulation.MonadicStream (ReaderT PUnit (Except Rat)) Rat :=
+  Falkara.Simulation.MonadicResumption.outputs
+    (Falkara.Simulation.MonadicResumption.unfold
+      (fun ((current, following) : Option Rat × Option (Option Rat)) ↦
+        (fun (number : Rat) ↦
+          (following.map fun (next : Option Rat) ↦
+            (Sum.inr (number, next, (none : Option (Option Rat))) :
+              Rat ⊕ (Rat × Option Rat × Option (Option Rat)))).getD (Sum.inl number)) <$>
+          (current.map fun number ↦ (pure number : ReaderT PUnit (Except Rat) Rat)).getD
+            (throw 7))
+      (some 1, some none))
+
+/-- The characters of a string of a letter, a character beyond the units of UTF-16, and a
+period. -/
+def stringCharacters : List Char := "a😀.".toList
+
+/-- The string of a letter and a character beyond the units of UTF-16. -/
+def stringOfCharacters : String := String.ofList ['C', '😀']
+
+/-- The number of the characters of a string of a letter and a character beyond the units of
+UTF-16. -/
+def arrayLength : ℕ := "a😀".toList.length
+
+/-- Whether 2 and 3 are at most 2. -/
+def naturalLessEqual : List Bool := [2, 3].map fun (number : ℕ) ↦ decide (number ≤ 2)
+
+/-- Whether both of two booleans hold, for three pairs of them. -/
+def booleanAnd : List Bool :=
+  [(true, false), (true, true), (false, true)].map fun ((first, second) : Bool × Bool) ↦
+    first && second
+
+/-- Whether two booleans do not hold. -/
+def booleanNot : List Bool := [true, false].map fun (value : Bool) ↦ !value
+
+/-- Whether every character of three lists is no period: of a list without one, of a list that
+ends with one, and of the empty list. -/
+def arrayEvery : List Bool :=
+  [['a', 'b'], ['a', '.'], []].map fun (characters : List Char) ↦
+    characters.all fun character ↦ character != '.'
+
+/-- Whether two names, one in capitals, are names of devices. -/
+def arrayContainsString : List Bool :=
+  ["NUL", "nul"].map fun (name : String) ↦ ["CON", "NUL"].contains name
+
+/-- Whether two characters are elements of a list of characters. -/
+def arrayContainsCharacter : List Bool :=
+  "bc".toList.map fun character ↦ ['a', 'b'].contains character
+
+/-- Whether three lists start with a hyphen-minus: one that does, one that ends with it, and the
+empty list. -/
+def arrayHead : List Bool :=
+  [['-', 'a'], ['a', '-'], []].map fun (characters : List Char) ↦
+    characters.head?.any fun character ↦ character == '-'
+
+/-- Whether three lists end with a hyphen-minus: one that starts with it, one that does, and the
+empty list. -/
+def arrayLast : List Bool :=
+  [['-', 'a'], ['a', '-'], []].map fun (characters : List Char) ↦
+    characters.getLast?.any fun character ↦ character == '-'
+
+/-- The characters of a string before its first period. -/
+def arrayTakeWhile : List Char := "a.b.c".toList.takeWhile fun character ↦ character != '.'
+
+/-- The capitals of the letters `a` and `z`, of a capital, of letters beyond `a` to `z`, and of
+the characters after `z` and before `a`. -/
+def arrayMap : List Char :=
+  ['a', 'z', 'A', 'ı', 'ß', '{', '`'].map fun character ↦ character.toUpper
+
+/-- Whether the characters of a string are the letter `a`. -/
+def characterEquals : List Bool := "aA".toList.map fun character ↦ character == 'a'
+
+/-- Whether the characters of a string differ from the letter `a`. -/
+def characterNotEquals : List Bool := "aA".toList.map fun character ↦ character != 'a'
+
 end Falkara.Translation.Vectors
 
 translation_vector rationalLiteral Falkara.Translation.Vectors.rationalLiteral
@@ -322,6 +454,9 @@ translation_vector monadBind Falkara.Translation.Vectors.monadBind
 translation_vector monadBind Falkara.Translation.Vectors.monadBindFirstFails
 translation_vector monadBind Falkara.Translation.Vectors.monadBindSecondFails
 translation_vector computationFail Falkara.Translation.Vectors.monadBindSecondFails
+translation_vector monadMap₂ Falkara.Translation.Vectors.monadMap₂
+translation_vector monadMap₂ Falkara.Translation.Vectors.monadMap₂FirstFails
+translation_vector monadMap₂ Falkara.Translation.Vectors.monadMap₂SecondFails
 translation_vector sumMap Falkara.Translation.Vectors.sumMap
 translation_vector sumMap Falkara.Translation.Vectors.sumMapLeft
 translation_vector optionGetD Falkara.Translation.Vectors.optionGetD
@@ -342,3 +477,25 @@ translation_vector rationalDivide Falkara.Translation.Vectors.rationalDivideZero
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂First
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂Second
+translation_vector resumptionOutputs Falkara.Translation.Vectors.resumptionOutputs
+translation_vector monadicResumptionOutputs Falkara.Translation.Vectors.monadicResumptionOutputs
+translation_vector monadicResumptionOutputs
+  Falkara.Translation.Vectors.monadicResumptionOutputsFails
+translation_vector stringCharacters Falkara.Translation.Vectors.stringCharacters
+translation_vector stringOfCharacters Falkara.Translation.Vectors.stringOfCharacters
+translation_vector arrayLength Falkara.Translation.Vectors.arrayLength
+translation_vector naturalLessEqual Falkara.Translation.Vectors.naturalLessEqual
+translation_vector booleanAnd Falkara.Translation.Vectors.booleanAnd
+translation_vector booleanNot Falkara.Translation.Vectors.booleanNot
+translation_vector arrayEvery Falkara.Translation.Vectors.arrayEvery
+translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsString
+translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsCharacter
+translation_vector arrayHead Falkara.Translation.Vectors.arrayHead
+translation_vector arrayLast Falkara.Translation.Vectors.arrayLast
+translation_vector optionAny Falkara.Translation.Vectors.arrayHead
+translation_vector optionAny Falkara.Translation.Vectors.arrayLast
+translation_vector arrayTakeWhile Falkara.Translation.Vectors.arrayTakeWhile
+translation_vector arrayMap Falkara.Translation.Vectors.arrayMap
+translation_vector characterToUpper Falkara.Translation.Vectors.arrayMap
+translation_vector characterEquals Falkara.Translation.Vectors.characterEquals
+translation_vector characterNotEquals Falkara.Translation.Vectors.characterNotEquals

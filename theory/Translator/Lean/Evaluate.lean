@@ -16,8 +16,10 @@ import Translator.Lean.Source
 
 The module defines the value of the core that a closed expression of a type of the theory takes, as
 the kernel of Lean reduces it: a rational number by its numerator and its denominator, each a
-literal, and a structure of the theory by the value of every field, or a reason where the type has
-no value, the expression holds a variable or a metavariable, or the reduction runs out of fuel.
+literal, a natural number as a literal, a boolean by its constructor, a character by its code
+point, a string by its characters, a pair and a list by their values, and a structure of the theory
+by the value of every field, or a reason where the type has no value, the expression holds a
+variable or a metavariable, or the reduction runs out of fuel.
 
 ## Implementation Notes
 
@@ -35,6 +37,10 @@ operations of `Nat`, and the kernel computes the operations of `Nat` on literals
 `Nat.gcd` and `Nat.div`, by its extension for literals, without unfolding their definitions. The
 evaluation reads a field by its head alone and reduces its arguments further, as the kernel reduces
 an expression to its weak head normal form, such as `Int.ofNat` of a quotient of literals.
+
+A string reduces to the structure of its bytes rather than to a literal, so the evaluation reads it
+by the list of its characters, `String.toList`, and a character by its code point, `Char.toNat`,
+which the kernel reduces to a literal.
 
 An expression that holds a free variable or a metavariable has no value, as the kernel never
 reduces either, such as a literal whose instance an elaboration leaves unsynthesized, so the
@@ -86,16 +92,34 @@ def rationalOf (environment : Lean.Environment) (fuel : Nat) (expression : Lean.
     (← naturalOf environment fuel (Lean.mkApp (Lean.mkConst ``Rat.den) expression))
 
 /-- Gives the value of an expression of a type of the theory for a declaration of a module: a
-rational number by its numerator and its denominator and a structure of the module by the value of
-every field, or refuses with the reason where the type has no value, the structure lies in another
-module, or the fuel runs out. -/
+rational number by its numerator and its denominator, a natural number, a boolean, a character, a
+string, and a structure of the module by the value of every field, or refuses with the reason where
+the type has no value, the structure lies in another module, or the fuel runs out. -/
 def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Name) :
     Nat → Lean.Expr → Lean.Expr → Except Refusal Core.Value
   | 0, _, expression => throw (.fuel expression)
   | fuel + 1, type, expression =>
-    match type with
-    | .const ``Rat _ => rationalOf environment fuel expression
-    | .const structureName _ => do
+    match type, (type.constName?.bind
+        (Falkara.Translation.formerOf? (Falkara.Translation.rulesOf environment) ·)) with
+    | .const ``Rat _, _ => rationalOf environment fuel expression
+    | _, some .natural => return .natural (← naturalOf environment fuel expression)
+    | _, some .character =>
+      return .character (Char.ofNat (← naturalOf environment fuel
+        (Lean.mkApp (Lean.mkConst ``Char.toNat) expression)))
+    | _, some .boolean => do
+      match ← headOf environment expression with
+      | .const ``Bool.true _ => return .boolean true
+      | .const ``Bool.false _ => return .boolean false
+      | reduced => throw (.noBoolean expression reduced)
+    | _, some .string => do
+      let characters ← literalOf environment packageNamespace name fuel
+        (Lean.mkApp (Lean.mkConst ``List [.zero]) (Lean.mkConst ``Char))
+        (Lean.mkApp (Lean.mkConst ``String.toList) expression)
+      let .array characters := characters | throw (.noValue name type)
+      return .string (String.ofList (← characters.mapM fun
+        | .character character => pure character
+        | _ => throw (.noValue name type)))
+    | .const structureName _, _ => do
       unless ExportTypeScript.isExported environment structureName &&
           Lean.isStructure environment structureName do
         throw (.unexportedStructureValue name structureName)
@@ -113,7 +137,7 @@ def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Nam
           (environment.getModuleIdxFor? name).map (·.toNat) do
         throw (.foreignStructureValue name structureName)
       return .structure (Source.referenceOf environment packageNamespace structureName) fields
-    | .app (.app (.const product _) firstType) secondType =>
+    | .app (.app (.const product _) firstType) secondType, _ =>
       -- A pair takes the values of its two components, which the projections of its structure
       -- give.
       if Falkara.Translation.formerOf? (Falkara.Translation.rulesOf environment) product ==
@@ -124,7 +148,7 @@ def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Nam
           (← literalOf environment packageNamespace name fuel secondType
             (.proj product 1 expression))
       else throw (.noValue name type)
-    | .app (.const former _) elementType => do
+    | .app (.const former _) elementType, _ => do
       -- A list takes the values of its elements, which its constructors hold.
       unless Falkara.Translation.formerOf? (Falkara.Translation.rulesOf environment) former ==
           some .array do
@@ -137,7 +161,7 @@ def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Nam
         | _ => throw (.noValue name type)
       | .app (.const ``List.nil _) _ => return .array []
       | _ => throw (.noValue name type)
-    | _ => throw (.noValue name type)
+    | _, _ => throw (.noValue name type)
 
 /-- Gives the values of the first elements of a closed expression of a stream or a sequence, at most
 as many as a length, the elements of a sequence up to its end, or refuses with the reason where an

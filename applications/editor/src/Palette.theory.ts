@@ -424,10 +424,10 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
     let firstStep : FirstInput ⟶ m (FirstOutput × first.V) := first.str firstState
     let secondStep : SecondInput ⟶ m (SecondOutput × second.V) := second.str secondState
     (TypeCat.ofHom fun (firstInput, secondInput) ↦
-      firstStep firstInput >>= fun (firstResult : FirstOutput × first.V) ↦
-        (fun (secondResult : SecondOutput × second.V) ↦
-          ((firstResult.1, secondResult.1), firstResult.2, secondResult.2)) <$>
-            secondStep secondInput :
+      Applicative.map₂
+        (fun (firstResult : FirstOutput × first.V) (secondResult : SecondOutput × second.V) ↦
+          ((firstResult.1, secondResult.1), firstResult.2, secondResult.2))
+        (firstStep firstInput) (secondStep secondInput) :
       FirstInput × SecondInput ⟶ m ((FirstOutput × SecondOutput) × first.V × second.V))`,
       effect: `export interface Parallel {
 <FirstInput, FirstOutput, SecondInput, SecondOutput, FirstState, SecondState>(first: MealyMachine<FirstInput, FirstOutput, FirstState>, second: MealyMachine<SecondInput, SecondOutput, SecondState>): MealyMachine<readonly [FirstInput, SecondInput], readonly [FirstOutput, SecondOutput], readonly [FirstState, SecondState]>;

@@ -32,10 +32,13 @@ passes both on to the outputs.
 
 The behavior is the output of every state of the scan of the transitions, `Stream'.scan`, the state
 itself first, which TypeScript writes by the scan of Effect. The theory states the behavior on
-infinite streams alone, whereas a stream of Effect may end. On a stream of inputs that ends, the
-scan of Effect gives the state and every state that the inputs lead to, so the behavior gives the
-output of the state that the last input leads to as well, one output more than the inputs, as the
-automaton gives an output from every state it reaches.
+infinite streams, whereas a stream of Effect may end, and states what the behavior gives upon
+inputs that end by its prefix upon every stream that opens with them, `take_behavior_append`: the
+output of the state and of every state that the inputs lead to, one output more than the inputs,
+as the automaton gives an output from every state it reaches. At every prefix of the inputs it is
+the behavior map of Jacobs, (2.23) of Section 2.2.3, the output of the state that the iterated
+transition gives. The translator assumes that the scan of Effect gives that prefix upon a stream of
+inputs that ends and ends after it, which no test of a rule checks.
 
 The automaton gives the next state upon an input in a lawful monad, the identity monad `Id` unless
 a monad is given, and its output without one, so that a transition may take an effect, such as one
@@ -44,8 +47,9 @@ twice. The automata in the identity monad are those of the section. The behavior
 `behaviorM`, is the map of the scan of the transitions in the monad, so it gives the output of a
 state before the transition from the state runs, and the output of the state whose transition fails
 before the failure. The laws of the maps of the outputs and of the inputs hold in every lawful monad
-as well, while the Mealy machine of an automaton behaves as the automaton in the identity monad
-alone, as the machine gives the output of a state after its transition runs.
+as well, and so does the law of the Mealy machine of an automaton: every prefix of its behavior is
+the prefix of the behavior of the automaton that is one longer, without its last output, as the
+machine gives the output of a state after its transition runs.
 
 The Mealy machine of an automaton gives upon every input the output of its state, so that it gives
 on infinite streams the behavior of the automaton, and its steps and its compositions are those of
@@ -304,6 +308,52 @@ theorem behavior_toMealyMachine {Input Output : Type u}
   -- The state of the machine is one of the automaton, which a rewrite finds by unfolding.
   erw [DeterministicAutomaton.behavior_eq automaton current rest]
   rfl
+
+/-- In every lawful monad, every prefix of the behavior of the Mealy machine of a deterministic
+automaton is the prefix of the behavior of the automaton that is one longer, without its last
+output. -/
+theorem behaviorM_toMealyMachine {Input Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m) (state : automaton.V)
+    (inputs : Stream' Input) (count : ℕ) :
+    automaton.toMealyMachine.behaviorM state inputs count =
+      List.dropLast <$> automaton.behaviorM state inputs (count + 1) := by
+  -- The step of the machine is the step that gives the state it leaves, with its output mapped.
+  have h (current : automaton.V) (next : m automaton.V) :
+      (fun (result : Output × automaton.V) ↦ (result.1, result.2)) <$>
+        (fun (next : automaton.V) ↦ ((automaton.str current : Output × (Input ⟶ m automaton.V)).1,
+          next)) <$> next =
+      (fun (result : automaton.V × automaton.V) ↦
+        ((automaton.str result.1 : Output × (Input ⟶ m automaton.V)).1, result.2)) <$>
+        (fun next ↦ (current, next)) <$> next := by
+    rw [Functor.map_map, Functor.map_map]
+  refine (congrArg (MonadicStream.mapAccum · state inputs count)
+    (funext fun current ↦ funext fun input ↦ h current _)).trans
+    ((MonadicStream.mapAccum_map
+      (fun current input ↦
+        let step : Output × (Input ⟶ m automaton.V) := automaton.str current
+        (fun next ↦ (current, next)) <$> step.2 input)
+      (fun current ↦ (automaton.str current : Output × (Input ⟶ m automaton.V)).1)
+      state inputs count).trans ?_)
+  rw [MonadicStream.map, MonadicStream.mapAccum_eq_dropLast_scan, Functor.map_map]
+  simp only [DeterministicAutomaton.behaviorM, MonadicStream.map, Functor.map_map]
+  congr 1
+  funext states
+  exact List.map_dropLast ..
+
+/-- Upon inputs that open with a list, the behavior of a deterministic automaton opens with one
+output more than the list, the outputs of the state and of every state that the list leads to. -/
+theorem take_behavior_append {Input Output : Type u}
+    (automaton : DeterministicAutomaton Input Output) (state : automaton.V) (inputs : List Input)
+    (rest : Stream' Input) :
+    (automaton.behavior state (inputs ++ₛ rest)).take (inputs.length + 1) =
+      (inputs.scanl
+        (fun current input ↦
+          let step : Output × (Input ⟶ automaton.V) := automaton.str current
+          step.2 input)
+        state).map fun current ↦
+          let step : Output × (Input ⟶ automaton.V) := automaton.str current
+          step.1 := by
+  rw [DeterministicAutomaton.behavior, ← Stream'.map_take, Stream'.take_scan_append]
 
 end DeterministicAutomaton
 

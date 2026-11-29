@@ -33,9 +33,10 @@ A pair, a component of a pair, the map of a stream, and the unfold of a stream o
 the names of the fields of the pair from the type that the reading gives it, the pair itself, the
 pair taken apart, an element of the stream mapped, and what the step of the unfold gives, as the
 form of a pair follows from its type, which a later phase no longer knows. The function that maps an
-option or a computation, or that a computation binds, takes its parameter at the element of the
-value as the reading gives it, and its body expects the element of the type that its place expects,
-or for a bind that type itself, so a pair that a step in a monad gives keeps its fields. A
+option, a computation or two computations, or that a computation binds, takes every parameter at the
+element of its value as the reading gives it, and its body expects the element of the type that its
+place expects, or for a bind that type itself, so a pair that a step in a monad gives keeps its
+fields. A
 pair takes first the type that its place expects of it: the type of an equation for its sides, and
 the binder of the function for an argument. Lean infers a pair as the product of its components,
 which names no fields, while the type that its place expects keeps the functor that names them.
@@ -180,6 +181,25 @@ def domainsOf : List Lean.Expr → Lean.Expr → Lean.MetaM (List (Option Lean.E
       return some domain :: (← domainsOf rest (body.instantiate1 argument))
     | _ => return none :: rest.map fun _ ↦ none
 
+/-- Gives the function that maps values, or that a computation binds, with every parameter at the
+type of the element of its value as the reading gives it where Lean takes the parameter at that
+type, which keeps the functor that names the fields of a pair where the binder of the function
+names the product of its components alone, and the type that the function is expected at, the
+function type of its parameters into a codomain, where the codomain is given and the function
+takes a parameter for every value. -/
+def mappedFunctionOf (rules : List Translation.Rule) (fuel : Nat) (codomain : Option Lean.Expr) :
+    List Lean.Expr → Lean.Expr → Lean.MetaM (Lean.Expr × Option Lean.Expr)
+  | [], function => return (function, codomain)
+  | value :: values, .lam binder domain body binderInfo => do
+    let (body, type) ← mappedFunctionOf rules fuel codomain values body
+    let domain ← match ← normalizedOf rules (← shapeOf rules fuel value).headBeta with
+      | .app _ shape =>
+        if !domain.hasLooseBVars && (← Lean.Meta.isDefEq shape domain) then pure shape
+        else pure domain
+      | _ => pure domain
+    return (.lam binder domain body binderInfo, type.map (.forallE binder domain · binderInfo))
+  | _, function => return (function, none)
+
 /-- Gives the tree of a term of a theorem or a definition at the type that its place expects of it,
 where the place expects one, or refuses with the reason where the type of a pair that it takes
 apart or of a stream that it maps has no reading, or the fuel runs out. -/
@@ -190,6 +210,7 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
     match expression with
     | .fvar binder => return .bound (← binder.getUserName).toString expression
     | .lit (.natVal value) => return .literal value expression
+    | .lit (.strVal value) => return .text value expression
     | .lam name domain body binderInfo =>
       Lean.Meta.withLocalDecl name binderInfo domain fun parameter ↦ do
         let codomain ← match expected with
@@ -247,29 +268,34 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
         | _ => .every
       let rule := Translation.ruleOf? rules name arguments.length domain
       let domains ← domainsOf arguments (← Lean.Meta.inferType expression.getAppFn)
-      -- The function that maps an option, a sum, a computation, or a stream in a monad, or that a
-      -- computation binds, by the indices of the function and of the value, and whether it binds.
-      let mapped? : Option (Nat × Nat × Bool) := match rule with
-        | some { action := .primitive .optionMap, .. } => some (2, 3, false)
+      -- The function that maps an option, a sum, a computation, two computations, or a stream in a
+      -- monad, or that a computation binds, by the indices of the function and of the values, and
+      -- whether it binds.
+      let mapped? : Option (Nat × List Nat × Bool) := match rule with
+        | some { action := .primitive .optionMap, .. } => some (2, [3], false)
         | some { action := .primitive .monadMap, .. } | some { action := .primitive .sumMap, .. }
-        | some { action := .primitive .monadicStreamMap, .. } => some (4, 5, false)
-        | some { action := .primitive .monadBind, .. } => some (5, 4, true)
+        | some { action := .primitive .monadicStreamMap, .. } => some (4, [5], false)
+        | some { action := .primitive .monadBind, .. } => some (5, [4], true)
+        | some { action := .primitive .monadMap₂, .. } => some (5, [6, 7], false)
         | _ => none
-      -- Such a function takes its parameter at the type of the element of the value as the reading
-      -- gives it, which keeps the functor that names the fields of a pair, where the binder of the
-      -- function names the product of its components alone.
-      let arguments ← match mapped? with
-        | some (functionIndex, valueIndex, _) =>
-          match arguments[functionIndex]?, arguments[valueIndex]? with
-          | some (.lam binder domain body binderInfo), some value => do
-            match (← normalizedOf rules (← shapeOf rules fuel value).headBeta) with
-            | .app _ shape =>
-              if ← Lean.Meta.isDefEq shape domain then
-                pure (arguments.set functionIndex (.lam binder shape body binderInfo))
-              else pure arguments
-            | _ => pure arguments
-          | _, _ => pure arguments
-        | none => pure arguments
+      -- Such a function takes its parameters at the types of the elements of the values as the
+      -- reading gives them, and is expected at the type whose codomain is the element of the type
+      -- that its place expects, or for a bind that type itself.
+      let (arguments, mappedType?) ← match mapped? with
+        | some (functionIndex, valueIndices, binds) => do
+          let codomain ← match expected with
+            | some type => do
+              match ← normalizedOf rules type with
+              | shape@(.app _ element) => pure (some (if binds then shape else element))
+              | _ => pure none
+            | none => pure none
+          match arguments[functionIndex]? with
+          | some function => do
+            let (function, type) ← mappedFunctionOf rules fuel codomain
+              (valueIndices.filterMap (arguments[·]?)) function
+            pure (arguments.set functionIndex function, type)
+          | none => pure (arguments, none)
+        | none => pure (arguments, none)
       -- The morphism that a function gives, or an erasure, expected at a morphism of the category
       -- of types keeps a function into the codomain of the morphism, so the body of the function
       -- expects the codomain that its place names rather than the one Lean infers.
@@ -294,18 +320,14 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
       -- the body of the function that a computation binds that type itself, and a pure value the
       -- element, as Lean infers a pair as the product of its components where the place keeps the
       -- functor that names its fields.
-      let domains ← match mapped?, rule, expected with
-        | some (functionIndex, _, binds), _, some type => do
-          match ← normalizedOf rules type, arguments[functionIndex]? with
-          | shape@(.app _ element), some (.lam binder domain _ binderInfo) =>
-            pure (domains.set functionIndex
-              (some (.forallE binder domain (if binds then shape else element) binderInfo)))
-          | _, _ => pure domains
-        | none, some { action := .primitive .monadPure, .. }, some type => do
+      let domains ← match mapped?, mappedType?, rule, expected with
+        | some (functionIndex, _), some type, _, _ =>
+          pure (domains.set functionIndex (some type))
+        | none, _, some { action := .primitive .monadPure, .. }, some type => do
           match ← normalizedOf rules type with
           | .app _ element => pure (domains.set 3 (some element))
           | _ => pure domains
-        | _, _, _ => pure domains
+        | _, _, _, _ => pure domains
       let trees ← (arguments.zip domains).mapM fun (argument, domain) ↦
         reifyTerm rules packageNamespace fuel domain argument
       let typed := trees.zipIdx.map fun (tree, index) ↦

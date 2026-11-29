@@ -37,18 +37,23 @@ The accumulating map and the scan of a stream take the stream first, their state
 `Function.constant`, and a step of both parameters at once, which the template merges from the step
 of the theory, a function that gives a function. The accumulating map of Effect gives the next
 state before the list of the outputs, so the step of the theory composes with a closed adapter,
-`([output, next]) => [next, [output]] as const`.
+`([output, next]) => [next, [output]] as const`. Upon a stream that ends, both are assumed to give
+the prefix that the theory states upon every stream that opens with the elements of the stream,
+`Stream'.take_mapAccum_append` and `Stream'.take_scan_append`, and to end after it, which no vector
+checks.
 
 The first element and the rest of a sequence have no rule, as a stream of Effect gives them only by
-an effect.
+an effect, and the equation of a sequence takes the default of the option of its step instead.
 
 The checked quotient of two rational numbers is `Rational.divide`, which gives an option, and the
 binary map of two options is `Option.zipWith`, which takes the two options first and a function of
 both values at once, which the template merges from the function of the theory.
 
 The operations of a monad are those of `Effect`, `Effect.succeed`, `Effect.map`, and
-`Effect.flatMap`, and the failure of a computation is `Effect.fail`, each an assumption that its
-vectors check where the computation gives its value and where it fails.
+`Effect.flatMap`, the binary map of two computations is `Effect.zipWith`, which takes the two
+computations first and a function of both values at once, as `Option.zipWith` does, and the failure
+of a computation is `Effect.fail`, each an assumption that its vectors check where the computation
+gives its value and where it fails.
 
 A stream in a monad is a stream of Effect whose elements come one effect after another, so its
 unfolds, its accumulating map, and its scan are those of Effect whose steps are effects,
@@ -62,7 +67,18 @@ whose pages are effects, `Stream.paginate`, whose every page is one `Take` of Ef
 or the exit of the result, with the next state where the step goes on, and `Channel.flattenTake`
 ends the channel with the value of the exit. The step composes with a closed adapter of a sum to
 a page, before `Effect.succeed` for a resumption and under `Effect.map` for a resumption in a
-monad.
+monad. The outputs of a resumption, in a monad or not, are the stream of the outputs of the channel,
+`Stream.fromChannel`, which forgets the value that the channel ends with.
+
+A boolean is `true` or `false`, structurally, a natural number a number, a character a string of one
+code point, a string a string, and a list an array, as Effect takes an array for a list. The
+functions of the lists are those of the module `Array`, which take the array first, and of the
+strings the characters of the string by `Array.fromIterable`, which iterates the code points, and
+the string of the characters by `Array.join`. The order of the natural numbers, the conjunction and
+the negation of the booleans, and the equality of the characters are the operators of TypeScript,
+as an Effect user writes them, and so is the capital of a character, which `toUpperCase` gives a
+letter from `a` to `z` alone, as Lean gives every other character as it is, where `toUpperCase`
+would give the capital of `ß`, `SS`, and of many other letters.
 -/
 
 public section
@@ -283,6 +299,72 @@ def rule : Falkara.Translation.Primitive → Target.Rule
       (.call (.symbol (.effect "Option" "zipWith")) [.argument 1, .argument 2, .uncurried 0])
       (.assumption "`Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none \
         where either holds none")
+  | .monadMap₂ =>
+    .implemented
+      (.call (.symbol (.effect "Effect" "zipWith")) [.argument 1, .argument 2, .uncurried 0])
+      (.assumption "`Effect.zipWith(a, b, f)` runs `a` and then `b`, gives `f` of their values, \
+        and fails with the first failure")
+  | .resumptionOutputs | .monadicResumptionOutputs =>
+    .implemented (.call (.symbol (.effect "Stream" "fromChannel")) [.argument 0])
+      (.assumption "`Stream.fromChannel(c)` gives the outputs of the channel `c`, in order, and \
+        ends where `c` ends, without its result")
+  | .booleanTrue => .implemented (.literal (.boolean true)) .structural
+  | .booleanFalse => .implemented (.literal (.boolean false)) .structural
+  | .stringCharacters =>
+    .implemented (.call (.symbol (.effect "Array" "fromIterable")) [.argument 0])
+      (.assumption "`Array.fromIterable(s)` gives the characters of a well-formed string `s`, one \
+        for every code point")
+  | .stringOfCharacters =>
+    .implemented (.call (.symbol (.effect "Array" "join")) [.argument 0, .literal (.string "")])
+      (.assumption "`Array.join(cs, '')` is the string of the characters `cs`")
+  | .arrayLength =>
+    .implemented (.call (.symbol (.effect "Array" "length")) [.argument 0])
+      (.assumption "`Array.length(xs)` is the number of the elements of `xs`")
+  | .naturalLessEqual =>
+    .implemented (.binary .lessEqual (.argument 0) (.argument 1))
+      (.assumption "`a <= b` holds where `a` is at most `b`")
+  | .booleanAnd =>
+    .implemented (.binary .and (.argument 0) (.argument 1))
+      (.assumption "`a && b` holds where both hold")
+  | .booleanNot =>
+    .implemented (.not (.argument 0)) (.assumption "`!a` holds where `a` does not")
+  | .arrayEvery =>
+    .implemented (.call (.symbol (.effect "Array" "every")) [.argument 0, .argument 1])
+      (.assumption "`Array.every(xs, p)` holds where `p` holds of every element of `xs`")
+  | .arrayContains =>
+    .implemented (.call (.symbol (.effect "Array" "contains")) [.argument 0, .argument 1])
+      (.assumption "`Array.contains(xs, x)` holds where `x` is an element of `xs`")
+  | .arrayHead =>
+    .implemented (.call (.symbol (.effect "Array" "head")) [.argument 0])
+      (.assumption "`Array.head(xs)` holds the first element of `xs`, and none where `xs` is \
+        empty")
+  | .arrayLast =>
+    .implemented (.call (.symbol (.effect "Array" "last")) [.argument 0])
+      (.assumption "`Array.last(xs)` holds the last element of `xs`, and none where `xs` is empty")
+  | .optionAny =>
+    .implemented (.call (.symbol (.effect "Option" "exists")) [.argument 1, .argument 0])
+      (.assumption "`Option.exists(o, p)` holds where `o` holds a value of which `p` holds")
+  | .arrayTakeWhile =>
+    .implemented (.call (.symbol (.effect "Array" "takeWhile")) [.argument 1, .argument 0])
+      (.assumption "`Array.takeWhile(xs, p)` gives the elements of `xs` before the first of which \
+        `p` does not hold")
+  | .arrayMap =>
+    .implemented (.call (.symbol (.effect "Array" "map")) [.argument 1, .argument 0])
+      (.assumption "`Array.map(xs, f)` gives `f` of every element of `xs`, in order")
+  | .characterToUpper =>
+    .implemented
+      (.conditional
+        (.binary .and (.binary .lessEqual (.literal (.string "a")) (.argument 0))
+          (.binary .lessEqual (.argument 0) (.literal (.string "z"))))
+        (.method (.argument 0) "toUpperCase" []) (.argument 0))
+      (.assumption "`'a' <= c && c <= 'z' ? c.toUpperCase() : c` is the capital of a letter `c` \
+        from `a` to `z`, and `c` otherwise")
+  | .characterEquals =>
+    .implemented (.binary .strictEquals (.argument 0) (.argument 1))
+      (.assumption "`a === b` holds where the characters `a` and `b` are one")
+  | .characterNotEquals =>
+    .implemented (.binary .strictNotEquals (.argument 0) (.argument 1))
+      (.assumption "`a !== b` holds where the characters `a` and `b` differ")
 where
   /-- The page of `Stream.paginate` that a step of a resumption takes: the `Take` of its output,
   or of the exit of its result, and its next state where it goes on. -/

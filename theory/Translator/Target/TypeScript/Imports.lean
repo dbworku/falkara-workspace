@@ -16,9 +16,8 @@ stands in an expression, and the file imports every module that its symbols name
 one of them names the module as a value. A file imports the modules of Effect by name in one
 group, and the modules of the package in another, sorted by their paths: every module of the
 theory as a namespace after the last word of the module, such as
-`import type * as Functor from '#src/Functor';`, the module of checks as the namespace `Check`, as
-the file declares the functions of the theory of the same names, and every other module of the
-package whose member a symbol names as the namespace of the symbol, such as
+`import type * as Functor from '#src/Functor';`, and every other module of the package whose member
+a symbol names as the namespace of the symbol, such as
 `import type * as Palette from '#src/Palette';`.
 
 ## Implementation Notes
@@ -94,7 +93,9 @@ def Expression.symbols : Expression → List (Symbol × Usage)
   | .identifier _ | .literal _ => []
   | .symbol imported => [(imported, .value)]
   | .member whole _ | .not whole | .parenthesized whole | .asConst whole => whole.symbols
-  | .strictEquals left right => left.symbols ++ right.symbols
+  | .binary _ left right => left.symbols ++ right.symbols
+  | .conditional condition whenTrue whenFalse =>
+    condition.symbols ++ whenTrue.symbols ++ whenFalse.symbols
   | .element whole index => whole.symbols ++ index.symbols
   | .call callee arguments => callee.symbols ++ arguments.flatMap Expression.symbols
   | .instantiation generic typeArguments =>
@@ -158,9 +159,9 @@ def effectImportsOf (symbols : List (Symbol × Usage)) : List (String × Usage) 
 /-- Gives the imports of a file from the symbols it names, in two groups: the import of the modules
 of Effect, by name and as types alone where no symbol names them as values, and the imports of the
 modules of the package, sorted by their paths: every module of the theory by its path as a
-namespace, as a type alone where no symbol names it as a value, every module of checks as the
-namespace `Check`, and every other module of the package whose member a symbol names as a
-namespace, as a type alone where no symbol names it as a value. -/
+namespace, as a type alone where no symbol names it as a value, and every other module of the
+package whose member a symbol names as a namespace, as a type alone where no symbol names it as a
+value. -/
 def importsOf (symbols : List (Symbol × Usage)) : List (List Import) :=
   let effect := effectImportsOf symbols
   let effectImport : List Import := if effect.isEmpty then [] else
@@ -173,17 +174,13 @@ def importsOf (symbols : List (Symbol × Usage)) : List (List Import) :=
   let theoryImports := (theories.map fun (qualifier, path, _) ↦ (qualifier, path)).eraseDups.map
     fun (qualifier, path) ↦ (s!"#src/{path}",
       Import.namespaced (!theories.contains (qualifier, path, .value)) qualifier s!"#src/{path}")
-  let checkImports := (symbols.filterMap fun
-    | (.check path _, _) => some path
-    | _ => none).eraseDups.map fun path ↦
-    (s!"#src/{path}.check", Import.namespaced false "Check" s!"#src/{path}.check")
   let members := symbols.filterMap fun
     | (.package qualifier path _, usage) => some (qualifier, path, usage)
     | _ => none
   let memberImports := (members.map fun (qualifier, path, _) ↦ (qualifier, path)).eraseDups.map
     fun (qualifier, path) ↦ (s!"#src/{path}",
       Import.namespaced (!members.contains (qualifier, path, .value)) qualifier s!"#src/{path}")
-  let packageImports := (theoryImports ++ checkImports ++ memberImports).mergeSort
+  let packageImports := (theoryImports ++ memberImports).mergeSort
     fun first second ↦ decide (first.1 ≤ second.1)
   [effectImport, packageImports.map Prod.snd]
 

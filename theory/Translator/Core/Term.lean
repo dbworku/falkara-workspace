@@ -12,12 +12,12 @@ public import Translator.Core.Type
 # Term
 
 The module defines the terms of the core of the translator, which neither the theory nor a target
-dictates: a variable, the data that a test draws for a variable, a natural number, an element of a
+dictates: a variable, the data that a test draws for a variable, a natural number as the integer
+of a rational literal and as a value of its own, a character, a string, a list, an element of a
 tuple, a field of a record or a structure, a pair, the application of a function or of a morphism
 of the category of types, a function of one parameter by the pattern that takes its argument
 apart, a value bound to a name in a term, the construction of a structure of the theory from its
-fields, the call of a function of the theory or of its check, the function of the same name that a
-package implements in its module of checks, and the application of a primitive of a target.
+fields, the call of a function of the theory, and the application of a primitive of a target.
 
 ## Implementation Notes
 
@@ -34,6 +34,10 @@ that a target that is Lean, the round trip of the translator, applies a morphism
 binds, whose type Lean reads as the object of a functor rather than as a morphism. The morphism
 that a function gives stays apart from the function for the same reason, as Lean makes it by
 `TypeCat.ofHom` and every other target takes the function.
+
+A character stays apart from a string of one character, as Lean tells `'a'` from `"a"`, so that a
+target that is Lean writes each back as it was read, while every other target writes a character
+as a string.
 
 A variable that a test draws reads its value from the data of the test, while the data itself is a
 term of its own, as the first element of a stream that a test draws is the first element of the
@@ -72,8 +76,16 @@ inductive Term where
   | bound (name : String)
   /-- The data that a test draws for a variable, by the name of the variable. -/
   | sample (name : String)
-  /-- A natural number. -/
+  /-- An integer of arbitrary size, the natural number of a rational literal. -/
   | natural (value : Nat)
+  /-- A natural number of the type of the natural numbers. -/
+  | number (value : Nat)
+  /-- A character. -/
+  | character (value : Char)
+  /-- A string. -/
+  | text (value : String)
+  /-- A list by its elements. -/
+  | array (elements : List Term)
   /-- An element of a tuple by its index. -/
   | element (term : Term) (index : Nat)
   /-- A field of a record or a structure by its name. -/
@@ -98,9 +110,6 @@ inductive Term where
   | construct (reference : Reference) (carrier : Option TypeTerm) (fields : List (String × Term))
   /-- The call of a function of the theory. -/
   | global (reference : Reference) (arguments : List Term)
-  /-- The call of the function of the same name as a function of the theory in the module of checks
-  that the package keeps beside the module of the function. -/
-  | check (reference : Reference) (arguments : List Term)
   /-- The application of a primitive of a target. -/
   | primitive (primitive : Falkara.Translation.Primitive) (arguments : List Term)
   /-- The action on a morphism of a functor that is a type parameter, by the name of the

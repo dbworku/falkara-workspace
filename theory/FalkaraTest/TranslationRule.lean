@@ -11,9 +11,8 @@ The module defines the checks of the commands `translation_rule`, `translation_v
 `translation_sample`, and `translation_value`. The
 command records a rule with its constant, as Lean resolves it, its number of arguments, where it
 holds, at every first argument, at one that a constant names, or at one that is a parameter, and
-its action, a former, a structural part, a primitive, an erasure, or a check, and a rule at one
-domain comes
-before a rule at every first argument. It refuses a name that names no constant, a number of
+its action, a former, a structural part, a primitive, or an erasure, and a rule at one domain
+comes before a rule at every first argument. It refuses a name that names no constant, a number of
 arguments beyond the binders of the type of the constant, an erasure beyond the arguments, a word
 that names no former, and a second rule of one constant at one number of arguments and one domain.
 The command `translation_vector` records a vector of a primitive. The command `translation_sample`
@@ -68,13 +67,6 @@ translation_rule Checks.scale 1 structural pair
 translation_vector rationalMultiply Checks.doubledThree
 translation_value Checks.doubledThree Checks.doubledThree_eq
 translation_sample Checks.scale Checks.doubled
-translation_rule Checks.successor 1 check
-
-/-- info: some (Falkara.Translation.Action.check) -/
-#guard_msgs in
-#eval show Lean.CoreM (Option Falkara.Translation.Action) from do
-  return (Falkara.Translation.ruleOf? (Falkara.Translation.rulesOf (← Lean.getEnv))
-    ``Checks.successor 1 .every).map (·.action)
 
 /-- info: [some `Checks.doubled, none] -/
 #guard_msgs in
@@ -191,7 +183,7 @@ error: An erasure keeps one of the 2 arguments of the application, so its index 
 translation_rule Checks.scale 2 at Int erase 2
 
 /--
-error: `rationals` is no former, as the formers are `rational`, `string`, `boolean`, `unit`, `option`, `array`, `stream`, `sequence`, `product`, `sum`, `reader`, `except`, `identity`, `monadicStream`, `resumption`, `monadicResumption`.
+error: `rationals` is no former, as the formers are `rational`, `string`, `boolean`, `unit`, `option`, `array`, `stream`, `sequence`, `product`, `sum`, `reader`, `except`, `identity`, `monadicStream`, `resumption`, `monadicResumption`, `character`, `natural`.
 -/
 #guard_msgs in
 translation_rule Checks.scale 0 type rationals

@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.DeterministicAutomaton`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Result, Schema, Stream } from 'effect';
+import { Effect, Schema, Stream } from 'effect';
 
 import * as DeterministicAutomaton from '#src/Coalgebra/DeterministicAutomaton';
 import * as MealyMachine from '#src/Coalgebra/MealyMachine';
@@ -29,11 +29,7 @@ describe('Coalgebra/DeterministicAutomaton', () => {
       const automaton = DeterministicAutomaton.makeEffect({
         structure: (state: 0 | 1 | 2) => ({
           output: automatonTable[state].output,
-          next: (input: 0 | 1 | 2) =>
-            Result.match(automatonTable[state].next[input], {
-              onFailure: Effect.fail,
-              onSuccess: Effect.succeed,
-            }),
+          next: (input: 0 | 1 | 2) => Effect.fromResult(automatonTable[state].next[input]),
         }),
       });
       const actual = Effect.runSync(
@@ -96,11 +92,7 @@ describe('Coalgebra/DeterministicAutomaton', () => {
       const automaton = DeterministicAutomaton.makeEffect({
         structure: (state: 0 | 1 | 2) => ({
           output: automatonTable[state].output,
-          next: (input: 0 | 1 | 2) =>
-            Result.match(automatonTable[state].next[input], {
-              onFailure: Effect.fail,
-              onSuccess: Effect.succeed,
-            }),
+          next: (input: 0 | 1 | 2) => Effect.fromResult(automatonTable[state].next[input]),
         }),
       });
       const actual = Effect.runSync(

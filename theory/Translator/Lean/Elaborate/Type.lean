@@ -19,8 +19,9 @@ the constants of Lean, such as the rational numbers for `Rat` and the options fo
 the form of the tree otherwise: a type parameter as itself, a declaration that the theory gives a
 counterpart by its reference and its arguments, an object of a functor or a type constructor that
 is a parameter as its application, an object of a functor whose declaration names its fields as a
-product presented by the declaration, a morphism and a function type as a function, and an implicit
-type as a type parameter of the function that follows it. Every other tree refuses with the reason.
+product presented by the declaration, a morphism as a morphism, a function type as a function, and
+an implicit type as a type parameter of the function that follows it. Every other tree refuses with
+the reason.
 
 ## Implementation Notes
 
@@ -91,6 +92,8 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
     | some .string, [] => pure .string
     | some .boolean, [] => pure .boolean
     | some .unit, [] => pure .unit
+    | some .character, [] => pure .character
+    | some .natural, [] => pure .natural
     | some .option, [element] => return .option (← element.toType context)
     | some .array, [element] => return .array (← element.toType context)
     | some .stream, [element] => return .stream (← element.toType context)
@@ -170,12 +173,7 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
     let name := match domain with
       | .parameter name _ => if name.all Char.isAlphanum then name.decapitalize else "value"
       | _ => "value"
-    let parameter := Core.NamedType.mk name (← domain.toType context)
-    -- A morphism to a function type takes the parameters of the function type after its own.
-    match codomain, ← codomain.toType context with
-    | .function .., .function _ parameters result =>
-      return .function [] (parameter :: parameters) result
-    | _, result => return .function [] [parameter] result
+    return .morphism (.mk name (← domain.toType context)) (← codomain.toType context)
   | .function parameters result _ => do
     let parameters ← FunctionParameter.toParameters context parameters
     match result with
@@ -185,10 +183,15 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
   | .dependent name source => throw (.dependentResult source name)
   | .implicit name source => throw (.implicitParameter source name)
   | .generic name body source => do
-    -- An implicit type takes a type parameter of the function that follows it.
-    let .function typeParameters parameters result ← body.toType context
-      | throw (.noType source)
-    return .function (name.toString :: typeParameters) parameters result
+    -- An implicit type takes a type parameter of the function that follows it, and of a morphism,
+    -- which takes it as a function.
+    match ← body.toType context with
+    | .function typeParameters parameters result =>
+      return .function (name.toString :: typeParameters) parameters result
+    | morphism@(.morphism ..) =>
+      let (parameters, result) := morphism.parametersOf
+      return .function [name.toString] parameters result
+    | _ => throw (.noType source)
   | .other source => throw (.noType source)
 
 /-- Gives the type constructor of the core that a tree takes, or refuses with the reason. -/

@@ -190,7 +190,7 @@ error: `(Stream'.const (bell.peal state)).tail =
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Organ`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Result, Schema } from 'effect';
+import { Effect, Schema } from 'effect';
 
 import * as Carillon from '#src/Fixture/Carillon';
 
@@ -200,7 +200,7 @@ const tableOf = <Value extends Schema.Constraint>(value: Value) => Schema.Tuple(
 
 /** The first part of a state with itself is the state. */
 it.prop('Carillon.fst_state', { carillonTable: tableOf(Schema.Result(Schema.Tuple([Schema.Literals([0, 1, 2]), Schema.Literals([0, 1, 2])]), Schema.Literals([0, 1, 2]))), state: Schema.Literals([0, 1, 2]) }, ({ carillonTable, state }) => {
-const carillon = Carillon.makeEffect({ str: (v: 0 | 1 | 2) => Result.match(carillonTable[v], { onFailure: Effect.fail, onSuccess: Effect.succeed }) });
+const carillon = Carillon.makeEffect({ str: (v: 0 | 1 | 2) => Effect.fromResult(carillonTable[v]) });
 const actual = ([state, state] as const)[0];
 const expected = state;
 expect(actual).toEqual(expected);

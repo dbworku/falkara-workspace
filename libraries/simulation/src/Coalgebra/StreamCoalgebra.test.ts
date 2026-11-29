@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.StreamCoalgebra`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Result, Schema, Stream } from 'effect';
+import { Effect, Schema, Stream } from 'effect';
 
 import * as MealyMachine from '#src/Coalgebra/MealyMachine';
 import * as StreamCoalgebra from '#src/Coalgebra/StreamCoalgebra';
@@ -25,11 +25,7 @@ describe('Coalgebra/StreamCoalgebra', () => {
     },
     ({ coalgebraTable, state, count }) => {
       const coalgebra = StreamCoalgebra.makeEffect({
-        structure: (state: 0 | 1 | 2) =>
-          Result.match(coalgebraTable[state], {
-            onFailure: Effect.fail,
-            onSuccess: Effect.succeed,
-          }),
+        structure: (state: 0 | 1 | 2) => Effect.fromResult(coalgebraTable[state]),
       });
       const actual = Effect.runSync(
         Effect.result(
@@ -66,11 +62,7 @@ describe('Coalgebra/StreamCoalgebra', () => {
     },
     ({ coalgebraTable, f, state, count }) => {
       const coalgebra = StreamCoalgebra.makeEffect({
-        structure: (state: 0 | 1 | 2) =>
-          Result.match(coalgebraTable[state], {
-            onFailure: Effect.fail,
-            onSuccess: Effect.succeed,
-          }),
+        structure: (state: 0 | 1 | 2) => Effect.fromResult(coalgebraTable[state]),
       });
       const actual = Effect.runSync(
         Effect.result(
@@ -118,11 +110,7 @@ describe('Coalgebra/StreamCoalgebra', () => {
     },
     ({ coalgebraTable, state, inputs, count }) => {
       const coalgebra = StreamCoalgebra.makeEffect({
-        structure: (state: 0 | 1 | 2) =>
-          Result.match(coalgebraTable[state], {
-            onFailure: Effect.fail,
-            onSuccess: Effect.succeed,
-          }),
+        structure: (state: 0 | 1 | 2) => Effect.fromResult(coalgebraTable[state]),
       });
       const actual = Effect.runSync(
         Effect.result(

@@ -167,9 +167,7 @@ def primitivesOf (theory packageNamespace : Lean.Name) (definitions : List (Lean
     | .function _ _ _ _ (some (.effect ..)) _ _ => pure none
     | .function reference documentation typeParameters bundledParameters _ signature _ => do
       let name := reference.declaration
-      let (explicit, result) := match signature with
-        | .function [] parameters result => (parameters, result)
-        | signature => ([], signature)
+      let (explicit, result) := signature.parametersOf
       let all := typeParameters ++ bundledParameters
       determine name all (explicit.map fun | .mk _ type => type)
       let isPort := fun (parameter : Core.NamedType) ↦ match parameter with

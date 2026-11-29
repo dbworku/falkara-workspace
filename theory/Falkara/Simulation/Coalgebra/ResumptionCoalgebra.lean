@@ -19,8 +19,8 @@ The module defines the resumption coalgebras, the coalgebras of the binary copro
 results with the binary products of a type of outputs, which give from every state either a result
 or an output and the next state, the sequence coalgebra that a resumption coalgebra runs as once it
 leaves its result out, their behavior and their steps, which the sequence coalgebra gives, and
-their channel, the resumption of the outputs and of the result. In every lawful monad, the outputs
-of the channel are the behavior.
+their channel, the resumption of the outputs and of the result. The outputs of the channel are the
+behavior, and so they are in every lawful monad.
 
 ## Implementation Notes
 
@@ -190,13 +190,15 @@ theorem channelM_take {Output Done : Type u} (coalgebra : ResumptionCoalgebra Ou
     coalgebra.channelM state count = (coalgebra.channel state).take count :=
   MonadicResumption.unfold_id _ _ _
 
-/-- In every lawful monad, the outputs of every prefix of the channel of a resumption coalgebra are
-the prefix of its behavior. -/
-theorem channelM_fst {Output Done : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
+/-- In every lawful monad, the outputs of the channel of a resumption coalgebra are its behavior. -/
+@[counterpart
+  typescript
+    r"The outputs of the channel of a resumption coalgebra whose every step is an effect are what
+    running it gives, and the same failure."]
+theorem channelM_outputs {Output Done : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) (count : ℕ) :
-    (fun (result : List Output × Option Done) ↦ result.1) <$> coalgebra.channelM state count =
-      coalgebra.behaviorM state count := by
-  rw [channelM, MonadicResumption.unfold_fst]
+    (coalgebra.channelM state).outputs count = coalgebra.behaviorM state count := by
+  rw [channelM, MonadicResumption.outputs_unfold]
   simp only [behaviorM, SequenceCoalgebra.behaviorM, toSequenceCoalgebra]
   congr 1
   funext current
@@ -227,13 +229,23 @@ theorem stepsM_take {Output Done : Type u} (coalgebra : ResumptionCoalgebra Outp
     coalgebra.stepsM state count = (coalgebra.steps state).take count :=
   coalgebra.toSequenceCoalgebra.stepsM_take state count
 
-/-- In the identity monad, the outputs of every prefix of the channel of a resumption coalgebra are
-the prefix of its behavior. -/
-theorem channel_take_fst {Output Done : Type u} (coalgebra : ResumptionCoalgebra Output Done)
-    (state : coalgebra.V) (count : ℕ) :
-    ((coalgebra.channel state).take count).1 = (coalgebra.behavior state).take count :=
-  (congrArg Prod.fst (coalgebra.channelM_take state count)).symm.trans
-    ((coalgebra.channelM_fst state count).trans (coalgebra.behaviorM_take state count))
+/-- The outputs of the channel of a resumption coalgebra are its behavior. -/
+@[counterpart
+  typescript
+    r"The outputs of the channel of a resumption coalgebra are what running it gives."]
+theorem channel_outputs {Output Done : Type u} (coalgebra : ResumptionCoalgebra Output Done)
+    (state : coalgebra.V) :
+    (coalgebra.channel state).outputs = coalgebra.behavior state := by
+  rw [channel, Resumption.outputs_corec]
+  simp only [behavior, SequenceCoalgebra.behavior, toSequenceCoalgebra]
+  congr 1
+  funext current
+  -- The map of the pair of a step is the identity, which the right summand keeps.
+  have h (step : Done ⊕ (Output × coalgebra.V)) :
+      ((fun (step : Output × coalgebra.V) ↦ (step.1, step.2)) <$> step).getRight? =
+        step.getRight? := by
+    rcases step with result | result <;> rfl
+  exact h _
 
 /-- The behavior of a resumption coalgebra at a state is the sequence of the outputs of its steps.
 -/

@@ -27,7 +27,10 @@ follow from its syntax, and a symbol in a type names the module as a type alone,
 an expression names it as a value.
 
 Parentheses are a node of their own, as the syntax tree of TypeScript keeps them, so the text holds
-parentheses exactly where the syntax does and no precedence decides them.
+parentheses where the syntax does. An operator, a negation, and a condition are the exception, as
+the rules of a target nest them as templates without parentheses, so the text takes parentheses
+around an operand that binds looser than its place, by the precedence of the operators of
+JavaScript.
 
 A list of parameters takes the layout that its node gives, on one line or on a line for every
 parameter, as nothing else in the syntax tells the two apart.
@@ -57,9 +60,6 @@ inductive Symbol where
   /-- A member of a module of the theory, such as `Comp` of `Functor`, which the file imports as a
   namespace from the module of its path. -/
   | theory (qualifier path member : String)
-  /-- A check, a function of the module of checks of a path, which the file imports as the namespace
-  `Check`. -/
-  | check (path member : String)
   /-- A member of a module of the package, such as `make` of `Point` or `Primitive` of `Palette`,
   which the file imports as a namespace from the module of its path. -/
   | package (qualifier path member : String)
@@ -78,6 +78,20 @@ inductive Literal where
   | number (value : Nat)
   /-- An integer of arbitrary size, written with the suffix `n`. -/
   | bigInt (value : Int)
+  /-- A boolean, `true` or `false`. -/
+  | boolean (value : Bool)
+  deriving Repr, DecidableEq
+
+/-- An operator of two operands. -/
+inductive BinaryOperator where
+  /-- The conjunction of two booleans, `&&`. -/
+  | and
+  /-- The order of two values, `<=`. -/
+  | lessEqual
+  /-- The strict equality of two values, `===`. -/
+  | strictEquals
+  /-- The strict inequality of two values, `!==`. -/
+  | strictNotEquals
   deriving Repr, DecidableEq
 
 /-- A type that a keyword names. -/
@@ -86,6 +100,8 @@ inductive Keyword where
   | string
   /-- The type of booleans. -/
   | boolean
+  /-- The type of numbers. -/
+  | number
   /-- The type of no value of interest. -/
   | void
   /-- The type of no value at all. -/
@@ -215,8 +231,10 @@ inductive Expression where
   | parenthesized (expression : Expression)
   /-- An expression whose arrays TypeScript reads as read-only tuples, such as `[x, y] as const`. -/
   | asConst (expression : Expression)
-  /-- The strict equality of two values, such as `inputs === undefined`. -/
-  | strictEquals (left right : Expression)
+  /-- An operator applied to two operands, such as `inputs === undefined`. -/
+  | binary (operator : BinaryOperator) (left right : Expression)
+  /-- The value of one of two expressions by a condition, `condition ? whenTrue : whenFalse`. -/
+  | conditional (condition whenTrue whenFalse : Expression)
 
 /-- A property of an object. -/
 inductive Property where

@@ -13,8 +13,8 @@ the operations of a monad assume the statements that vectors check, and the firs
 sequence has none, with the
 expression that every implemented rule gives at the arguments `a` and `b`, and at a step of two
 parameters, `b`, and the stream `c` for the accumulating map and the scan, and at a function of two
-parameters and the options `b` and `c` for the binary map of two options. The audit of the rules
-of Effect over the vectors that the theory records refuses none, and finds no adapter open.
+parameters and the options or the computations `b` and `c` for the binary maps. The audit of the
+rules of Effect over the vectors that the theory records refuses none, and finds no adapter open.
 
 ## Implementation Notes
 
@@ -64,15 +64,36 @@ resumptionUnfold: Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stre
 monadicResumptionUnfold: Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(b, Function.flow(a, Effect.map((step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] as const)))))) (assumption)
 rationalDivide: Rational.divide(a, b) (assumption)
 optionMap₂: Option.zipWith(b, c, (current, input) => step) (assumption)
+monadMap₂: Effect.zipWith(b, c, (current, input) => step) (assumption)
+resumptionOutputs: Stream.fromChannel(a) (assumption)
+monadicResumptionOutputs: Stream.fromChannel(a) (assumption)
+booleanTrue: true (structural)
+booleanFalse: false (structural)
+stringCharacters: Array.fromIterable(a) (assumption)
+stringOfCharacters: Array.join(a, '') (assumption)
+arrayLength: Array.length(a) (assumption)
+naturalLessEqual: a <= b (assumption)
+booleanAnd: a && b (assumption)
+booleanNot: !a (assumption)
+arrayEvery: Array.every(a, b) (assumption)
+arrayContains: Array.contains(a, b) (assumption)
+arrayHead: Array.head(a) (assumption)
+arrayLast: Array.last(a) (assumption)
+optionAny: Option.exists(b, a) (assumption)
+arrayTakeWhile: Array.takeWhile(b, a) (assumption)
+arrayMap: Array.map(b, a) (assumption)
+characterToUpper: 'a' <= a && a <= 'z' ? a.toUpperCase() : a (assumption)
+characterEquals: a === b (assumption)
+characterNotEquals: a !== b (assumption)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Falkara.Translation.Primitive.all.map fun primitive ↦
-  -- A step of an accumulating map and of a scan and the function of a binary map of two options
-  -- are functions that give a function, and the stream or the second option is the third
-  -- argument.
+  -- A step of an accumulating map and of a scan and the function of a binary map are functions
+  -- that give a function, and the stream, the second option or the second computation is the
+  -- third argument.
   let arguments := match primitive with
     | .streamMapAccum | .streamScan | .monadicStreamMapAccum | .monadicStreamScan
-    | .optionMap₂ =>
+    | .optionMap₂ | .monadMap₂ =>
       [.arrow [] [.mk (.identifier "current") none] .inline none
           (.expression (.arrow [] [.mk (.identifier "input") none] .inline none
             (.expression (.identifier "step")))),

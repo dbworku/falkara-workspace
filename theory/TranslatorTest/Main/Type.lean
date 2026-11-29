@@ -88,9 +88,9 @@ def genericFunction {X Y : Type} (morphism : X → Y) (value : X) : Y :=
 #guard_msgs in
 #eval Translator.typeOf .anonymous (Lean.mkConst ``UnmarkedStructure)
 
-/-- error: `Nat` has no declaration in TypeScript, as the theory never gives it a counterpart in TypeScript. -/
+/-- error: `Int` has no declaration in TypeScript, as the theory never gives it a counterpart in TypeScript. -/
 #guard_msgs in
-#eval Translator.typeOf .anonymous (Lean.mkConst ``Nat)
+#eval Translator.typeOf .anonymous (Lean.mkConst ``Int)
 
 /-- info: "readonly [Rational.Rational, ReadonlyArray<Rational.Rational>]" -/
 #guard_msgs in

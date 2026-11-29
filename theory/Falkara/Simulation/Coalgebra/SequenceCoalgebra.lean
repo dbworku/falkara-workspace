@@ -245,6 +245,54 @@ theorem behavior_destruct {Output : Type u}
       Stream'.Seq.omap coalgebra.behavior (coalgebra.str state) :=
   Stream'.Seq.corec_eq _ _
 
+/-- The behavior of a sequence coalgebra at a state ends where the coalgebra gives nothing, and
+otherwise opens with the output that the coalgebra gives and goes on with the behavior at the next
+state. -/
+@[counterpart
+  typescript
+    r"Running a sequence coalgebra gives nothing where its structure gives nothing, and otherwise
+    the output of its structure and then what running it from the next state gives."]
+theorem behavior_eq {Output : Type u} (coalgebra : SequenceCoalgebra Output)
+    (state : coalgebra.V) :
+    let step : Option (Output × coalgebra.V) := coalgebra.str state
+    coalgebra.behavior state =
+      (step.map fun step ↦ Stream'.Seq.cons step.1 (coalgebra.behavior step.2)).getD
+        Stream'.Seq.nil := by
+  intro step
+  have h := coalgebra.behavior_destruct state
+  rcases hs : (coalgebra.str state : Option (Output × coalgebra.V)) with _ | ⟨output, next⟩
+  · rw [hs] at h
+    simp only [step, hs]
+    exact Stream'.Seq.destruct_eq_none h
+  · rw [hs] at h
+    simp only [step, hs]
+    exact Stream'.Seq.destruct_eq_cons h
+
+/-- The steps of a sequence coalgebra at a state end where the coalgebra gives nothing, and
+otherwise open with the step that the coalgebra takes and go on with the steps from the next
+state. -/
+@[counterpart
+  typescript
+    r"Running the steps of a sequence coalgebra gives nothing where its structure gives nothing,
+    and otherwise the step of its structure and then what running them from the next state gives."]
+theorem steps_eq {Output : Type u} (coalgebra : SequenceCoalgebra Output)
+    (state : coalgebra.V) :
+    let step : Option (Output × coalgebra.V) := coalgebra.str state
+    coalgebra.steps state =
+      (step.map fun step ↦ Stream'.Seq.cons step (coalgebra.steps step.2)).getD
+        Stream'.Seq.nil := by
+  intro step
+  have h := Stream'.Seq.corec_eq (fun current ↦
+    let step : Option (Output × coalgebra.V) := coalgebra.str current
+    step.map fun step ↦ (step, step.2)) state
+  rcases hs : (coalgebra.str state : Option (Output × coalgebra.V)) with _ | ⟨output, next⟩
+  · simp only [hs, Stream'.Seq.omap] at h
+    simp only [step, hs]
+    exact Stream'.Seq.destruct_eq_none h
+  · simp only [hs, Stream'.Seq.omap] at h
+    simp only [step, hs]
+    exact Stream'.Seq.destruct_eq_cons h
+
 /-- The behavior of a sequence coalgebra at a state is the sequence of the outputs of its steps. -/
 @[counterpart
   typescript

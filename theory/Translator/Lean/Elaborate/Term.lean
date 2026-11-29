@@ -15,8 +15,9 @@ of the core, by the rules of the translator where one holds at the constant of a
 by what the environment tells of the constant otherwise: a pair as a pair, a record where the type
 of the pair names its fields, a component of a pair as the field of the record or the element of
 the tuple, a morphism applied to an argument as the application of the morphism, the first element
-of a stream that the test draws as the first element of the data, an erasure as the argument it
-keeps, and a primitive as its application to the explicit arguments of the constant; a field of a
+of a stream that the test draws as the first element of the data, a character, a natural number,
+and a list literal as the literal, an erasure as the argument it keeps, and a primitive as its
+application to the explicit arguments of the constant; a string literal as the string; a field of a
 structure that the theory labels as the field, the constructor of a structure of the theory as the
 construction from its fields, the constructor of a bundled structure as the construction of the
 kind of system it builds from the fields whose values are no types, and a function of the theory as
@@ -53,9 +54,9 @@ translation takes as an argument, so it names no target.
 
 The body of a function in a monad translates once, at the monad that the function takes as a
 parameter, and takes the identity monad by a pass of its own, which erases the operations of the
-monad, as `pure`, `<$>`, and `>>=` of the identity monad are the value, the application, and the
-binding, which the round trip of the translator checks against the definition at the identity
-monad, so the erasure adds no trust.
+monad, as `pure`, `<$>`, `>>=`, and `Applicative.map₂` of the identity monad are the value, the
+application, the binding, and the application to two values, which the round trip of the translator
+checks against the definition at the identity monad, so the erasure adds no trust.
 
 Every translation takes fuel, a step for every node, and refuses where it runs out, so it ends on
 every tree.
@@ -89,7 +90,8 @@ def Core.Term.mentions : Nat → String → Core.Term → Bool
   | fuel + 1, name, term =>
     match term with
     | .bound bound | .sample bound => bound == name
-    | .natural _ => false
+    | .natural _ | .number _ | .character _ | .text _ => false
+    | .array elements => elements.any (Core.Term.mentions fuel name)
     | .element inner _ | .field inner _ | .morphism inner | .functorMap _ inner =>
       Core.Term.mentions fuel name inner
     | .pair _ first second | .apply first second | .applyMorphism first second =>
@@ -98,21 +100,23 @@ def Core.Term.mentions : Nat → String → Core.Term → Bool
     | .bind bound value body =>
       bound == name || Core.Term.mentions fuel name value || Core.Term.mentions fuel name body
     | .construct _ _ fields => fields.any fun (_, value) ↦ Core.Term.mentions fuel name value
-    | .global _ arguments | .check _ arguments | .primitive _ arguments =>
+    | .global _ arguments | .primitive _ arguments =>
       arguments.any (Core.Term.mentions fuel name)
     | .call function arguments =>
       Core.Term.mentions fuel name function || arguments.any (Core.Term.mentions fuel name)
 
 /-- Gives the term of the core that the body of a function in a monad takes at the identity monad,
 the term whose operations of the monad the identity erases: a value that a function of one name
-maps or binds as the binding of the name to the value, any other map or bind as the application of
-the function to the value, and a pure value as the value, or refuses where the fuel runs out. -/
+maps or binds as the binding of the name to the value, two values that a function of two names maps
+as the bindings of the names to the values, any other map or bind as the application of the
+function to the values, and a pure value as the value, or refuses where the fuel runs out. -/
 def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refusal Core.Term
   | 0, _ => throw (.identityFuel name)
   | fuel + 1, term =>
     let erase := Core.Term.atIdentity name fuel
     match term with
-    | .bound _ | .sample _ | .natural _ => pure term
+    | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ => pure term
+    | .array elements => return .array (← elements.mapM erase)
     | .element inner index => return .element (← erase inner) index
     | .field inner field => return .field (← erase inner) field
     | .pair fields first second => return .pair fields (← erase first) (← erase second)
@@ -128,13 +132,24 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
       return .construct reference carrier (← fields.mapM fun (field, value) ↦ do
         return (field, ← erase value))
     | .global reference arguments => return .global reference (← arguments.mapM erase)
-    | .check reference arguments => return .check reference (← arguments.mapM erase)
     | .primitive .monadPure [value] => erase value
     | .primitive .monadMap [function, value] | .primitive .monadBind [value, function] => do
       let value ← erase value
       match ← erase function with
       | .lambda { pattern := .name bound, .. } body => return .bind bound value body
       | function => return .apply function value
+    | .primitive .monadMap₂ [function, first, second] => do
+      let first ← erase first
+      let second ← erase second
+      -- The second value is bound after the first, so the two bind their names only where the
+      -- second value names no variable of the name of the first.
+      match ← erase function with
+      | function@(.lambda { pattern := .name firstBound, .. }
+          (.lambda { pattern := .name secondBound, .. } body)) =>
+        if Core.Term.mentions fuel firstBound second then
+          return .apply (.apply function first) second
+        else return .bind firstBound first (.bind secondBound second body)
+      | function => return .apply (.apply function first) second
     | .primitive primitive arguments => return .primitive primitive (← arguments.mapM erase)
 
 /-- Gives the domain of the first argument of an application: the constant that it applies, a
@@ -157,6 +172,7 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
     let translate := TermTree.toTerm context fuel
     match tree with
     | .bound name _ => pure (.bound name)
+    | .text value _ => pure (.text value)
     | .literal _ source | .other source => throw (.noTestExpression source)
     | .call function arguments _ => do
       arguments.foldlM (fun applied argument ↦ return .apply applied (← translate argument))
@@ -226,6 +242,14 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
           | some (.mk kept _) => translate kept
           | none => throw (.noTestExpression source)
         | .structural .morphism, [function] => return .morphism (← translate function)
+        | .structural .characterLiteral, [.literal value _] => pure (.character (Char.ofNat value))
+        | .structural .naturalLiteral, [.literal value _] => pure (.number value)
+        | .structural .arrayNil, [] => pure (.array [])
+        | .structural .arrayCons, [head, tail] => do
+          let head ← translate head
+          match ← translate tail with
+          | .array elements => return .array (head :: elements)
+          | _ => throw (.noTestExpression source)
         -- The action of a functor that is a type parameter on a morphism is the action of the
         -- instance that a target takes of the functor.
         | .structural .functorMap, [.bound functor _, morphism] =>

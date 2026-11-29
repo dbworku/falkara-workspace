@@ -52,7 +52,7 @@ mutual
 /-- Gives the polarities at which a type parameter occurs in a type, `true` for a positive
 occurrence and `false` for a negative one, given the polarity of the type. -/
 def polaritiesOf (parameter : String) (positive : Bool) : Core.TypeTerm → List Bool
-  | .rational | .string | .boolean | .unit | .target => []
+  | .rational | .string | .boolean | .unit | .character | .natural | .target => []
   | .parameter name => if name == parameter then [positive] else []
   | .option element | .array element | .stream element | .sequence element =>
     polaritiesOf parameter positive element
@@ -72,6 +72,8 @@ def polaritiesOf (parameter : String) (positive : Bool) : Core.TypeTerm → List
   | .named _ arguments variances => argumentPolaritiesOf parameter positive arguments variances
   | .function _ parameters result =>
     namedPolaritiesOf parameter (!positive) parameters ++ polaritiesOf parameter positive result
+  | .morphism (.mk _ domain) codomain =>
+    polaritiesOf parameter (!positive) domain ++ polaritiesOf parameter positive codomain
 
 /-- Gives the polarities at which a type parameter occurs in a type constructor. -/
 def constructorPolaritiesOf (parameter : String) (positive : Bool) :
@@ -127,7 +129,7 @@ mutual
 
 /-- Tells whether a type names a type parameter. -/
 def TypeTerm.mentions (name : String) : Core.TypeTerm → Bool
-  | .rational | .string | .boolean | .unit | .target => false
+  | .rational | .string | .boolean | .unit | .character | .natural | .target => false
   | .parameter parameter => parameter == name
   | .option element | .array element | .stream element | .sequence element =>
     TypeTerm.mentions name element
@@ -145,6 +147,7 @@ def TypeTerm.mentions (name : String) : Core.TypeTerm → Bool
   | .named _ arguments _ => arguments.any (Argument.mentions name)
   | .function _ parameters result =>
     parameters.any (NamedType.mentions name) || TypeTerm.mentions name result
+  | .morphism domain codomain => NamedType.mentions name domain || TypeTerm.mentions name codomain
 
 /-- Tells whether a type constructor names a type parameter. -/
 def Constructor.mentions (name : String) : Core.Constructor → Bool
@@ -170,6 +173,8 @@ def headOf : Core.TypeTerm → Option String
   | .string => some "String"
   | .boolean => some "Bool"
   | .unit => some "PUnit"
+  | .character => some "Char"
+  | .natural => some "Nat"
   | .option _ => some "Option"
   | .array _ => some "Array"
   | .stream _ => some "Stream'"
@@ -181,7 +186,7 @@ def headOf : Core.TypeTerm → Option String
   | .resumption .. => some "Resumption"
   | .effectResumption .. => some "MonadicResumption"
   | .named reference _ _ => some reference.declaration.toString
-  | .parameter _ | .target | .product (some _) _ | .apply .. | .function .. => none
+  | .parameter _ | .target | .product (some _) _ | .apply .. | .function .. | .morphism .. => none
 
 /-- The form that a function takes in TypeScript: one signature, a second signature without its
 last parameter where its last parameter is a stream, or a second signature without its first
@@ -274,9 +279,7 @@ what it takes on to what it gives. A monad that is a type parameter is a type la
 other type parameter. -/
 def signatureOf (context : Context) (typeParameters : List String)
     (monad : Option Core.FunctionMonad) (signature : Core.TypeTerm) : Signature :=
-  let (parameters, result) := match signature with
-    | .function [] parameters result => (parameters, result)
-    | signature => ([], signature)
+  let (parameters, result) := signature.parametersOf
   let isStream := fun (type : Core.TypeTerm) ↦ match type with
     | .stream _ | .sequence _ => true
     | _ => false
@@ -344,9 +347,7 @@ last parameter is a stream, or without its first parameter where it is an operat
 def functionStatementOf (context : Context) (documentation : TypeScript.Documentation)
     (name : String) (typeParameters : List String) (monad : Option Core.FunctionMonad)
     (signature : Core.TypeTerm) : TypeScript.Statement :=
-  let (parameters, result) := match signature with
-    | .function [] parameters result => (parameters, result)
-    | signature => ([], signature)
+  let (parameters, result) := signature.parametersOf
   let written := signatureOf context typeParameters monad signature
   let functionType := TypeScript.Statement.typeAlias (some documentation) true name []
     (.function written.typeParameters written.parameters written.result)

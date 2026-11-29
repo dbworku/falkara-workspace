@@ -95,6 +95,14 @@ inductive Value where
   | pair (first second : Value)
   /-- A finite list of values, in order. -/
   | array (elements : List Value)
+  /-- A boolean. -/
+  | boolean (value : Bool)
+  /-- A natural number. -/
+  | natural (value : Nat)
+  /-- A character. -/
+  | character (value : Char)
+  /-- A string. -/
+  | string (value : String)
   deriving Repr, BEq
 
 /-- The monad that a function of the theory is written at, where its definition takes a monad as a

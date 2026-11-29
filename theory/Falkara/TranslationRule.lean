@@ -29,9 +29,8 @@ with the constant, the number of arguments that an application of it takes, afte
 constant that its first argument names, or `parameter` for a first argument that is a parameter,
 where the rule holds there alone, and the action of the rule:
 `type` with the word of a former, `structural` with the word of a structural part, `primitive` with
-the word of a primitive, `erase` with the index of the argument that the application stands for, or
-`check` for the function of the same name in the module of checks of the package.
-A vector takes the word of its primitive and a closed declaration of the theory, the equation of
+the word of a primitive, or `erase` with the index of the argument that the application stands
+for. A vector takes the word of its primitive and a closed declaration of the theory, the equation of
 an instance, `translation_instance`, a functor and the theorem that states its action on a morphism
 at a value, the sample of a functor that takes functors, `translation_sample`, the functor and a
 declaration that applies it to functors with instances, and the equation of a value,
@@ -55,10 +54,10 @@ public meta section
 
 namespace Falkara.TranslationRule
 
-/-- The syntax of the action of a rule: a former, a structural part, or a primitive by its word, the
-erasure of an application to the argument at an index, or a check. -/
+/-- The syntax of the action of a rule: a former, a structural part, or a primitive by its word, or
+the erasure of an application to the argument at an index. -/
 syntax translationAction := (&"type" ident) <|> (&"structural" ident) <|> (&"primitive" ident) <|>
-  (&"erase" num) <|> &"check"
+  (&"erase" num)
 
 /-- The syntax of where a rule holds: at a first argument that is a parameter, or at one that a
 constant names. -/
@@ -118,9 +117,8 @@ def actionOf (action : Lean.TSyntax ``translationAction) :
     .primitive <$>
       wordOf "primitive" Translation.Primitive.all Translation.Primitive.word ⟨argument⟩
   | "erase", _, some kept => pure (.erase kept)
-  | "check", _, _ => pure .check
   | _, _, _ => Lean.throwErrorAt action "An action is a former, a structural part, a primitive, \
-      an erasure, or a check."
+      or an erasure."
 
 /-- The command that gives a constant a rule of a translator, refusing a name that names no
 constant, a number of arguments beyond the binders of the type of the constant, an erasure of an

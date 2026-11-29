@@ -373,11 +373,13 @@ export const parallelEffect: {
       const firstStep = first.structure(firstState);
       const secondStep = second.structure(secondState);
       return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) =>
-        Effect.flatMap(firstStep(firstInput), (firstResult) =>
-          Effect.map(secondStep(secondInput), (secondResult) => ({
+        Effect.zipWith(
+          firstStep(firstInput),
+          secondStep(secondInput),
+          (firstResult, secondResult) => ({
             output: [firstResult.output, secondResult.output] as const,
             next: [firstResult.next, secondResult.next] as const,
-          })),
+          }),
         );
     },
   }),

@@ -19,16 +19,16 @@ names, such as the sum of rational numbers, or at a type constructor that is a p
 the map of a monad that a function takes, and its action: a former of a type of the core, such as
 the rational numbers or the options, a structural part of a term or a type, such as a pair or the
 object of a functor, a primitive of a target, an operation of a library that a target implements by
-a rule of its own, such as the sum of two rational numbers, the erasure of the application to one
-of its arguments, or a check, the function of the same name that a package implements in its module
-of checks, such as a condition on a string, whose definition no rule reads yet. A vector gives a primitive a closed declaration of the theory whose value the
+a rule of its own, such as the sum of two rational numbers, or the erasure of the application to
+one of its arguments. A vector gives a primitive a closed declaration of the theory whose value the
 kernel of Lean computes, against which a target checks the rule that implements the primitive. The
 equation of an instance gives a functor that the theory gives an instance the theorem that states
 its action on a morphism at a value, which a translator reads as the body of the instance, and the
 sample of a functor that takes functors gives it a declaration that applies it to functors with
-instances, at which a translator tests the laws of its instance. The equation of a value gives a closed declaration the theorem that states its value as a closed term,
-which the kernel of Lean checks once, as the theory builds, and a translator reads in place of the
-reduction of the declaration.
+instances, at which a translator tests the laws of its instance. The equation of a value gives a
+closed declaration the theorem that states its value as a closed term, which the kernel of Lean
+checks once, as the theory builds, and a translator reads in place of the reduction of the
+declaration.
 
 ## Implementation Notes
 
@@ -92,12 +92,17 @@ inductive Former where
   /-- The resumptions in a monad of a type of outputs and a type of results, whose steps come one
   computation after another. -/
   | monadicResumption
+  /-- The characters, the code points of Unicode. -/
+  | character
+  /-- The natural numbers. -/
+  | natural
   deriving Repr, DecidableEq
 
 /-- Every former, in the order of its declaration. -/
 def Former.all : List Former :=
   [.rational, .string, .boolean, .unit, .option, .array, .stream, .sequence, .product, .sum,
-    .reader, .except, .identity, .monadicStream, .resumption, .monadicResumption]
+    .reader, .except, .identity, .monadicStream, .resumption, .monadicResumption, .character,
+    .natural]
 
 /-- Gives the word that names a former in the command `translation_rule`. -/
 def Former.word : Former → String
@@ -117,6 +122,8 @@ def Former.word : Former → String
   | .monadicStream => "monadicStream"
   | .resumption => "resumption"
   | .monadicResumption => "monadicResumption"
+  | .character => "character"
+  | .natural => "natural"
 
 /-- A structural part of a type or a term that a translator takes apart by a reading of its own. -/
 inductive Structural where
@@ -167,13 +174,22 @@ inductive Structural where
   /-- The prefix of a resumption at a count of steps, the outputs and the result where it is
   reached, which an evaluation of a vector reads. -/
   | resumptionPrefix
+  /-- The character of a code point literal. -/
+  | characterLiteral
+  /-- The natural number of a literal. -/
+  | naturalLiteral
+  /-- The list of an element followed by a list. -/
+  | arrayCons
+  /-- The list without elements. -/
+  | arrayNil
   deriving Repr, DecidableEq
 
 /-- Every structural part, in the order of its declaration. -/
 def Structural.all : List Structural :=
   [.functor, .functorObject, .functorMap, .toPrefunctor, .prefunctorObject, .category, .types,
     .typeFunctor, .identityFunctor, .identityMorphism, .composition, .hom, .typeHom, .opposite, .toOpposite,
-    .fromOpposite, .pair, .first, .second, .coercion, .head, .morphism, .resumptionPrefix]
+    .fromOpposite, .pair, .first, .second, .coercion, .head, .morphism, .resumptionPrefix,
+    .characterLiteral, .naturalLiteral, .arrayCons, .arrayNil]
 
 /-- Gives the word that names a structural part in the command `translation_rule`. -/
 def Structural.word : Structural → String
@@ -200,6 +216,10 @@ def Structural.word : Structural → String
   | .head => "head"
   | .morphism => "morphism"
   | .resumptionPrefix => "resumptionPrefix"
+  | .characterLiteral => "characterLiteral"
+  | .naturalLiteral => "naturalLiteral"
+  | .arrayCons => "arrayCons"
+  | .arrayNil => "arrayNil"
 
 /-- An operation of a library that a target implements by a rule of its own. -/
 inductive Primitive where
@@ -295,6 +315,50 @@ inductive Primitive where
   /-- The option of the value that a function gives at the values of two options, and none where
   either holds none. -/
   | optionMap₂
+  /-- The computation of a monad that runs two computations one after another and gives the value
+  that a function gives at their values. -/
+  | monadMap₂
+  /-- The sequence of the outputs of a resumption, which forgets its result. -/
+  | resumptionOutputs
+  /-- The stream in a monad of the outputs of a resumption in the monad, which forgets its
+  result. -/
+  | monadicResumptionOutputs
+  /-- The boolean that holds. -/
+  | booleanTrue
+  /-- The boolean that does not hold. -/
+  | booleanFalse
+  /-- The list of the characters of a string, one for every code point. -/
+  | stringCharacters
+  /-- The string of a list of characters. -/
+  | stringOfCharacters
+  /-- The number of the elements of a list. -/
+  | arrayLength
+  /-- Whether a natural number is at most another. -/
+  | naturalLessEqual
+  /-- Whether two booleans both hold. -/
+  | booleanAnd
+  /-- Whether a boolean does not hold. -/
+  | booleanNot
+  /-- Whether a predicate holds of every element of a list. -/
+  | arrayEvery
+  /-- Whether a value is an element of a list. -/
+  | arrayContains
+  /-- The option of the first element of a list, which holds none where the list is empty. -/
+  | arrayHead
+  /-- The option of the last element of a list, which holds none where the list is empty. -/
+  | arrayLast
+  /-- Whether an option holds a value of which a predicate holds. -/
+  | optionAny
+  /-- The elements of a list before the first of which a predicate does not hold. -/
+  | arrayTakeWhile
+  /-- The list of the values that a function gives at the elements of a list. -/
+  | arrayMap
+  /-- The capital of a letter from `a` to `z`, and every other character as it is. -/
+  | characterToUpper
+  /-- Whether two characters are one. -/
+  | characterEquals
+  /-- Whether two characters differ. -/
+  | characterNotEquals
   deriving Repr, DecidableEq
 
 /-- Every primitive, in the order of its declaration. -/
@@ -305,7 +369,11 @@ def Primitive.all : List Primitive :=
     .sequenceUnfold, .sumGetRight, .sumRight, .streamMapAccum, .streamScan, .monadPure, .monadMap,
     .monadBind, .computationFail, .monadicStreamUnfold, .monadicStreamUnfoldOption,
     .monadicStreamMapAccum, .monadicStreamScan, .monadicStreamMap, .optionGetD, .sumMap, .sumLeft,
-    .resumptionUnfold, .monadicResumptionUnfold, .rationalDivide, .optionMap₂]
+    .resumptionUnfold, .monadicResumptionUnfold, .rationalDivide, .optionMap₂, .monadMap₂,
+    .resumptionOutputs, .monadicResumptionOutputs, .booleanTrue, .booleanFalse,
+    .stringCharacters, .stringOfCharacters, .arrayLength, .naturalLessEqual, .booleanAnd,
+    .booleanNot, .arrayEvery, .arrayContains, .arrayHead, .arrayLast, .optionAny, .arrayTakeWhile,
+    .arrayMap, .characterToUpper, .characterEquals, .characterNotEquals]
 
 /-- Gives the word that names a primitive in the command `translation_rule`. -/
 def Primitive.word : Primitive → String
@@ -348,6 +416,27 @@ def Primitive.word : Primitive → String
   | .monadicResumptionUnfold => "monadicResumptionUnfold"
   | .rationalDivide => "rationalDivide"
   | .optionMap₂ => "optionMap₂"
+  | .monadMap₂ => "monadMap₂"
+  | .resumptionOutputs => "resumptionOutputs"
+  | .monadicResumptionOutputs => "monadicResumptionOutputs"
+  | .booleanTrue => "booleanTrue"
+  | .booleanFalse => "booleanFalse"
+  | .stringCharacters => "stringCharacters"
+  | .stringOfCharacters => "stringOfCharacters"
+  | .arrayLength => "arrayLength"
+  | .naturalLessEqual => "naturalLessEqual"
+  | .booleanAnd => "booleanAnd"
+  | .booleanNot => "booleanNot"
+  | .arrayEvery => "arrayEvery"
+  | .arrayContains => "arrayContains"
+  | .arrayHead => "arrayHead"
+  | .arrayLast => "arrayLast"
+  | .optionAny => "optionAny"
+  | .arrayTakeWhile => "arrayTakeWhile"
+  | .arrayMap => "arrayMap"
+  | .characterToUpper => "characterToUpper"
+  | .characterEquals => "characterEquals"
+  | .characterNotEquals => "characterNotEquals"
 
 /-- The action of a rule: what a translator reads an application of its constant as. -/
 inductive Action where
@@ -359,9 +448,6 @@ inductive Action where
   | primitive (primitive : Primitive)
   /-- The argument of the application at an index, which the application stands for. -/
   | erase (kept : Nat)
-  /-- The function of the same name in the module of checks that a package keeps beside the module
-  of the declaration. -/
-  | check
   deriving Repr, DecidableEq
 
 /-- Where a rule holds, by the first argument of an application of its constant. -/

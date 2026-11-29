@@ -15,7 +15,8 @@ round trip of the translator, which prints the core back into Lean so that a che
 against the declaration of the theory it was read from by `rfl`: a type by the constants that the
 rules of the translator give its formers, a type parameter and the object of a type lambda by their
 names, the object of a functor that is a parameter by the object of a functor, the object of a type
-constructor that is a parameter by its application, and a function type by its parameters; a value
+constructor that is a parameter by its application, a function type by its parameters, and a
+morphism of the category of types by the constant of its rule, `TypeCat.Hom`; a value
 by its rational numbers, its pairs, and the anonymous constructors of its structures; and a term,
 the body of a function, by the forms of Lean that the reading reads.
 
@@ -80,6 +81,8 @@ def TypeTerm.toLean (context : Context) : Core.TypeTerm → Except String String
   | .string => constantOf context (.type .string)
   | .boolean => constantOf context (.type .boolean)
   | .unit => constantOf context (.type .unit)
+  | .character => constantOf context (.type .character)
+  | .natural => constantOf context (.type .natural)
   | .parameter name => pure ((context.parameters.lookup name).getD name)
   | .target => pure context.target
   | .option element => do
@@ -129,6 +132,9 @@ def TypeTerm.toLean (context : Context) : Core.TypeTerm → Except String String
     let generics := String.join (typeParameters.map fun name ↦ s!"\{{name} : Type} → ")
     return s!"({generics}{← NamedType.parametersToLean context parameters}\
       {← TypeTerm.toLean context result})"
+  | .morphism (.mk _ domain) codomain => do
+    return s!"({← constantOf context (.structural .typeHom)} {← TypeTerm.toLean context domain} \
+      {← TypeTerm.toLean context codomain})"
 
 /-- Gives the text of the parameters of a function type, each a binder followed by an arrow. -/
 def NamedType.parametersToLean (context : Context) :
@@ -165,12 +171,13 @@ def Binder.toLean (context : Context) (binder : Core.Binder) : Except String Str
   | none => pure (Pattern.toLean binder.pattern)
 
 /-- Gives the text of Lean that a term of the core takes, or the reason where it has none: a
-variable by its name, a natural number as a literal, an element of a pair and a field by their
+variable by its name, a natural number as a literal, typed where it is of the natural numbers, a
+character, a string, and a list as their literals, an element of a pair and a field by their
 projections, a pair, an application, the application of a morphism by the function of the morphism
 and the morphism of a function by its constructor, each as the rules give them, a function by its
 binder, a binding as a `let`, a structure by its anonymous constructor with its carrier, `_` where
-the core leaves it to a target, a function of the theory and its check by its declaration, and a
-primitive by the constant that the rules give it, each on its explicit arguments. -/
+the core leaves it to a target, a function of the theory by its declaration, and a primitive by the
+constant that the rules give it, each on its explicit arguments. -/
 def Term.toLean (context : TermContext) : Nat → Core.Term → Except String String
   | 0, _ => throw "printing the term takes more steps than its depth"
   | fuel + 1, term =>
@@ -179,6 +186,11 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
     | .bound name => pure name
     | .sample name => throw s!"the data `{name}` of a test have no term of Lean"
     | .natural value => pure (toString value)
+    | .number value => return s!"({value} : {← constantOf context.toContext (.type .natural)})"
+    | .character value => pure value.quote
+    | .text value => pure value.quote
+    | .array elements => do
+      return s!"[{", ".intercalate (← elements.mapM print)}]"
     | .element pair index => return s!"({← print pair}).{index + 1}"
     | .field value name => do
       let some projection := context.fields.lookup name
@@ -208,8 +220,7 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
       -- A structure of data has no carrier.
       return s!"⟨{", ".intercalate
         (if context.bundles.contains reference then carrier :: values else values)}⟩"
-    -- A check is the function of the theory of the same name, which the package implements.
-    | .global reference arguments | .check reference arguments => do
+    | .global reference arguments => do
       return s!"({reference.declaration}{String.join (← arguments.mapM fun argument ↦ do
         return s!" {← print argument}")})"
     | .primitive primitive arguments => do
@@ -239,6 +250,10 @@ def Value.toLean (context : Context) : Core.Value → Except String String
     return s!"⟨{", ".intercalate (← fieldsToLean fields)}⟩"
   | .array elements => do
     return s!"[{", ".intercalate (← elementsToLean elements)}]"
+  | .boolean value => pure (toString value)
+  | .natural value => return s!"({value} : {← constantOf context (.type .natural)})"
+  | .character value => pure value.quote
+  | .string value => pure value.quote
 where
   /-- Gives the texts of the values of the fields of a structure, in order. -/
   fieldsToLean : List (String × Core.Value) → Except String (List String)

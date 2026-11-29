@@ -99,7 +99,7 @@ def lowerModule (context : Context) (module : Core.Module Core.TypeTerm Core.Arg
       return [← implementationOf context bundles functions reference documentation
         (typeParameters ++ bundledParameters) monad signature body]
     -- A function without a body is no declaration of a module, as a function of the theory takes
-    -- its body from the theory, its check, or a refusal.
+    -- its body from the theory or a refusal.
     | .function .. => return []
     | .instance reference documentation typeParameters (some body) =>
       return lowerDeclaration context module.functorClass declaration ++

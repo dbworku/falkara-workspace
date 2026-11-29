@@ -11,9 +11,10 @@ public import Translator.Core.Reference
 # Type
 
 The module defines the types of the core of the translator, which neither the theory nor a target
-dictates: the primitive types, the type parameters, the object of a type lambda, options, arrays,
-streams, sequences, products, sums, effects, objects of type constructors, declarations of the
-theory with their arguments, and functions, with the type constructors and the arguments they take,
+dictates: the primitive types, the characters and the natural numbers among them, the type
+parameters, the object of a type lambda, options, arrays, streams, sequences, products, sums,
+effects, objects of type constructors, declarations of the theory with their arguments, functions,
+and morphisms of the category of types, with the type constructors and the arguments they take,
 and the schemas of the types of data.
 
 ## Implementation Notes
@@ -27,6 +28,11 @@ apart even where it writes both alike. A stream in the monad of the computations
 requirements and may fail is a type of its own as well, with the failure and the requirements of
 its computations, as a target that writes the monad as its effects writes such a stream as a stream
 of its effects.
+
+A morphism of the category of types is a type of its own beside a function type, as Lean tells
+`X ⟶ Y` from `X → Y`, so a target that is Lean writes each back as it was read, while every other
+target writes a morphism as a function, which takes the parameters of the function type that the
+morphism gives after its own.
 
 A declaration of the theory carries, for every argument, the polarities at which the declaration
 takes it, which the reading of the theory gives from the definition of the declaration, so a
@@ -52,6 +58,10 @@ inductive TypeTerm where
   | boolean
   /-- The type of one value. -/
   | unit
+  /-- The characters, the code points of Unicode. -/
+  | character
+  /-- The natural numbers. -/
+  | natural
   /-- A type parameter by its name. -/
   | parameter (name : String)
   /-- The object of a type lambda, the type it maps. -/
@@ -86,6 +96,9 @@ inductive TypeTerm where
   | named (reference : Reference) (arguments : List Argument) (variances : List (List Bool))
   /-- A function by its type parameters, its parameters, and its result. -/
   | function (typeParameters : List String) (parameters : List NamedType) (result : TypeTerm)
+  /-- A morphism of the category of types by its domain, with the name that a target gives its
+  parameter, and its codomain. -/
+  | morphism (domain : NamedType) (codomain : TypeTerm)
 
 /-- A type constructor of the core. -/
 inductive Constructor where
@@ -114,6 +127,16 @@ inductive NamedType where
 end
 
 deriving instance Repr, BEq for TypeTerm, Constructor, Argument, NamedType
+
+/-- Gives the parameters and the result of a type as a target writes it, where a morphism of the
+category of types is a function: those of a function type without type parameters, the parameter of
+the domain of a morphism followed by the parameters of the function type without type parameters
+that it gives, and no parameters and the type itself otherwise. -/
+def TypeTerm.parametersOf : TypeTerm → List NamedType × TypeTerm
+  | .function [] parameters result => (parameters, result)
+  | .morphism domain (.function [] parameters result) => (domain :: parameters, result)
+  | .morphism domain codomain => ([domain], codomain)
+  | type => ([], type)
 
 /-- The schema of a type of data, which decodes a value of the type. -/
 inductive Schema where

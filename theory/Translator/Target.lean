@@ -28,6 +28,9 @@ values, such as `Option.some` to `Option.some`, so it holds by the form of the t
 assumption, such as that `Rational.sum` adds two rational numbers, holds only where a vector checks
 it against the value that the kernel of Lean computes.
 
+A template may name an argument more than once, as a condition does, which a target evaluates
+anew each time, as every argument is a value without effects.
+
 A template binds no name of its own around an argument, so no argument meets a name that the
 template binds. A function of two parameters that a target takes where Lean takes a function that
 gives a function is the argument with its two arrows merged, which binds the names that the theory
@@ -56,6 +59,14 @@ inductive Template where
   | uncurried (index : Nat)
   /-- An expression of the target that names no argument and no variable but its own. -/
   | closed (expression : TypeScript.Expression)
+  /-- An operator applied to two operands. -/
+  | binary (operator : TypeScript.BinaryOperator) (left right : Template)
+  /-- The value of one of two templates by a condition. -/
+  | conditional (condition whenTrue whenFalse : Template)
+  /-- The negation of a boolean. -/
+  | not (operand : Template)
+  /-- A call of a method of an object by its name. -/
+  | method (object : Template) (name : String) (arguments : List Template)
   deriving Repr, BEq
 
 /-- The trust that a rule of a target earns. -/
@@ -95,6 +106,17 @@ def Template.instantiate (primitive : String) (arguments : List TypeScript.Expre
     | some _ => throw (.uncurriedArgument primitive index)
     | none => throw (.templateArity primitive)
   | .closed expression => pure expression
+  | .binary operator left right => do
+    return .binary operator (← Template.instantiate primitive arguments left)
+      (← Template.instantiate primitive arguments right)
+  | .conditional condition whenTrue whenFalse => do
+    return .conditional (← Template.instantiate primitive arguments condition)
+      (← Template.instantiate primitive arguments whenTrue)
+      (← Template.instantiate primitive arguments whenFalse)
+  | .not operand => .not <$> Template.instantiate primitive arguments operand
+  | .method object name templates => do
+    return .call (.member (← Template.instantiate primitive arguments object) name)
+      (← instantiateAll templates)
 where
   /-- Gives the expressions that the templates take, in order. -/
   instantiateAll : List Template → Except Refusal (List TypeScript.Expression)
@@ -122,8 +144,11 @@ def isClosed (bound : List String) : Nat → TypeScript.Expression → Bool
     | .symbol _ | .literal _ => true
     | .member whole _ | .not whole | .parenthesized whole | .asConst whole =>
       isClosed bound fuel whole
-    | .element whole index | .strictEquals whole index =>
+    | .element whole index | .binary _ whole index =>
       isClosed bound fuel whole && isClosed bound fuel index
+    | .conditional condition whenTrue whenFalse =>
+      isClosed bound fuel condition && isClosed bound fuel whenTrue &&
+        isClosed bound fuel whenFalse
     | .call callee arguments =>
       isClosed bound fuel callee && arguments.all (isClosed bound fuel)
     | .instantiation generic _ => isClosed bound fuel generic
@@ -141,6 +166,12 @@ def Template.closedOf : Template → List TypeScript.Expression
   | .call callee templates => Template.closedOf callee ++ templates.attach.flatMap
       fun ⟨template, _⟩ ↦ Template.closedOf template
   | .array templates => templates.attach.flatMap fun ⟨template, _⟩ ↦ Template.closedOf template
+  | .binary _ left right => Template.closedOf left ++ Template.closedOf right
+  | .conditional condition whenTrue whenFalse =>
+    Template.closedOf condition ++ Template.closedOf whenTrue ++ Template.closedOf whenFalse
+  | .not operand => Template.closedOf operand
+  | .method object _ templates => Template.closedOf object ++ templates.attach.flatMap
+      fun ⟨template, _⟩ ↦ Template.closedOf template
   | .argument _ | .symbol _ | .literal _ | .uncurried _ => []
 
 /-- Gives the reason why the target does not implement a primitive, where it does not. -/

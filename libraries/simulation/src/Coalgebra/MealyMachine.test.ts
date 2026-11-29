@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Result, Schema, Stream } from 'effect';
+import { Effect, Schema, Stream } from 'effect';
 
 import * as MealyMachine from '#src/Coalgebra/MealyMachine';
 
@@ -28,10 +28,7 @@ describe('Coalgebra/MealyMachine', () => {
     ({ machineTable, state, inputs, count }) => {
       const machine = MealyMachine.makeEffect({
         structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) =>
-          Result.match(machineTable[state][input], {
-            onFailure: Effect.fail,
-            onSuccess: Effect.succeed,
-          }),
+          Effect.fromResult(machineTable[state][input]),
       });
       const actual = Effect.runSync(
         Effect.result(
@@ -86,10 +83,7 @@ describe('Coalgebra/MealyMachine', () => {
     ({ machineTable, f, state, inputs, count }) => {
       const machine = MealyMachine.makeEffect({
         structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) =>
-          Result.match(machineTable[state][input], {
-            onFailure: Effect.fail,
-            onSuccess: Effect.succeed,
-          }),
+          Effect.fromResult(machineTable[state][input]),
       });
       const actual = Effect.runSync(
         Effect.result(
@@ -148,10 +142,7 @@ describe('Coalgebra/MealyMachine', () => {
     ({ machineTable, f, state, inputs, count }) => {
       const machine = MealyMachine.makeEffect({
         structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) =>
-          Result.match(machineTable[state][input], {
-            onFailure: Effect.fail,
-            onSuccess: Effect.succeed,
-          }),
+          Effect.fromResult(machineTable[state][input]),
       });
       const actual = Effect.runSync(
         Effect.result(

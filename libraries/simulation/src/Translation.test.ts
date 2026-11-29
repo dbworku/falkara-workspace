@@ -377,8 +377,9 @@ describe('Translation', () => {
     const actual = Effect.runSync(
       Effect.result(
         Effect.flatMap(Effect.succeed(Rational.fromBigInt(2n)), (number: Rational.Rational) =>
-          Effect.map(Effect.succeed(Rational.fromBigInt(5n)), (other: Rational.Rational) =>
-            Rational.subtract(number, other),
+          Effect.map(
+            Effect.succeed(Rational.sum(number, Rational.fromBigInt(3n))),
+            (other: Rational.Rational) => Rational.subtract(number, other),
           ),
         ),
       ),
@@ -1064,6 +1065,394 @@ describe('Translation', () => {
       Function.constant(Rational.fromBigInt(7n)),
     );
     const expected = Rational.fromBigInt(7n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Effect.zipWith(a, b, f)` runs `a` and then `b`, gives `f` of their values, and fails with the first failure. */
+  it('monadMap₂', () => {
+    const actual = Effect.runSync(
+      Effect.result(
+        Effect.zipWith(
+          Effect.succeed(Rational.fromBigInt(2n)),
+          Effect.succeed(Rational.fromBigInt(5n)),
+          (first: Rational.Rational, second: Rational.Rational) => Rational.subtract(first, second),
+        ),
+      ),
+    );
+    const expected = Result.succeed(Rational.fromBigInt(-3n));
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Effect.zipWith(a, b, f)` runs `a` and then `b`, gives `f` of their values, and fails with the first failure. */
+  it('monadMap₂', () => {
+    const actual = Effect.runSync(
+      Effect.result(
+        Effect.zipWith(
+          Effect.fail(Rational.fromBigInt(1n)),
+          Effect.fail(Rational.fromBigInt(2n)),
+          (first: Rational.Rational, second: Rational.Rational) => Rational.subtract(first, second),
+        ),
+      ),
+    );
+    const expected = Result.fail(Rational.fromBigInt(1n));
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Effect.zipWith(a, b, f)` runs `a` and then `b`, gives `f` of their values, and fails with the first failure. */
+  it('monadMap₂', () => {
+    const actual = Effect.runSync(
+      Effect.result(
+        Effect.zipWith(
+          Effect.succeed(Rational.fromBigInt(2n)),
+          Effect.fail(Rational.fromBigInt(3n)),
+          (first: Rational.Rational, second: Rational.Rational) => Rational.subtract(first, second),
+        ),
+      ),
+    );
+    const expected = Result.fail(Rational.fromBigInt(3n));
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Stream.fromChannel(c)` gives the outputs of the channel `c`, in order, and ends where `c` ends, without its result. */
+  it('resumptionOutputs', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          Stream.fromChannel(
+            Channel.flattenTake(
+              Channel.flattenArray(
+                Stream.toChannel(
+                  Stream.paginate(
+                    [
+                      Option.some(Rational.fromBigInt(1n)),
+                      Option.some(Rational.fromBigInt(2n)),
+                    ] as const,
+                    Function.flow(
+                      ([current, following]: readonly [
+                        Option.Option<Rational.Rational>,
+                        Option.Option<Rational.Rational>,
+                      ]) =>
+                        Option.getOrElse(
+                          Option.map(current, (number: Rational.Rational) =>
+                            Result.succeed([number, [following, Option.none()] as const] as const),
+                          ),
+                          Function.constant(Result.fail(Rational.fromBigInt(7n))),
+                        ),
+                      (step) =>
+                        [
+                          [
+                            Result.match(step, {
+                              onFailure: Exit.succeed,
+                              onSuccess: (pair) => Array.of(pair[0]),
+                            }),
+                          ],
+                          Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                        ] as const,
+                      Effect.succeed,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(1n), Rational.fromBigInt(2n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Stream.fromChannel(c)` gives the outputs of the channel `c`, in order, and ends where `c` ends, without its result. */
+  it('monadicResumptionOutputs', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.fromChannel(
+                Channel.flattenTake(
+                  Channel.flattenArray(
+                    Stream.toChannel(
+                      Stream.paginate(
+                        [
+                          Option.some(Rational.fromBigInt(1n)),
+                          Option.some(Option.some(Rational.fromBigInt(2n))),
+                        ] as const,
+                        Function.flow(
+                          ([current, following]: readonly [
+                            Option.Option<Rational.Rational>,
+                            Option.Option<Option.Option<Rational.Rational>>,
+                          ]) =>
+                            Effect.map(
+                              Option.getOrElse(
+                                Option.map(current, (number: Rational.Rational) =>
+                                  Effect.succeed(number),
+                                ),
+                                Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                              ),
+                              (number: Rational.Rational) =>
+                                Option.getOrElse(
+                                  Option.map(following, (next: Option.Option<Rational.Rational>) =>
+                                    Result.succeed([
+                                      number,
+                                      [next, Option.none()] as const,
+                                    ] as const),
+                                  ),
+                                  Function.constant(Result.fail(number)),
+                                ),
+                            ),
+                          Effect.map(
+                            (step) =>
+                              [
+                                [
+                                  Result.match(step, {
+                                    onFailure: Exit.succeed,
+                                    onSuccess: (pair) => Array.of(pair[0]),
+                                  }),
+                                ],
+                                Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                              ] as const,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Stream.fromChannel(c)` gives the outputs of the channel `c`, in order, and ends where `c` ends, without its result. */
+  it('monadicResumptionOutputs', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.fromChannel(
+                Channel.flattenTake(
+                  Channel.flattenArray(
+                    Stream.toChannel(
+                      Stream.paginate(
+                        [Option.some(Rational.fromBigInt(1n)), Option.some(Option.none())] as const,
+                        Function.flow(
+                          ([current, following]: readonly [
+                            Option.Option<Rational.Rational>,
+                            Option.Option<Option.Option<Rational.Rational>>,
+                          ]) =>
+                            Effect.map(
+                              Option.getOrElse(
+                                Option.map(current, (number: Rational.Rational) =>
+                                  Effect.succeed(number),
+                                ),
+                                Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                              ),
+                              (number: Rational.Rational) =>
+                                Option.getOrElse(
+                                  Option.map(following, (next: Option.Option<Rational.Rational>) =>
+                                    Result.succeed([
+                                      number,
+                                      [next, Option.none()] as const,
+                                    ] as const),
+                                  ),
+                                  Function.constant(Result.fail(number)),
+                                ),
+                            ),
+                          Effect.map(
+                            (step) =>
+                              [
+                                [
+                                  Result.match(step, {
+                                    onFailure: Exit.succeed,
+                                    onSuccess: (pair) => Array.of(pair[0]),
+                                  }),
+                                ],
+                                Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                              ] as const,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.fail(Rational.fromBigInt(7n)),
+      Result.fail(Rational.fromBigInt(7n)),
+      Result.fail(Rational.fromBigInt(7n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Array.fromIterable(s)` gives the characters of a well-formed string `s`, one for every code point. */
+  it('stringCharacters', () => {
+    const actual = Array.fromIterable('a😀.');
+    const expected = ['a', '😀', '.'];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Array.join(cs, '')` is the string of the characters `cs`. */
+  it('stringOfCharacters', () => {
+    const actual = Array.join(['C', '😀'], '');
+    const expected = 'C😀';
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Array.length(xs)` is the number of the elements of `xs`. */
+  it('arrayLength', () => {
+    const actual = Array.length(Array.fromIterable('a😀'));
+    const expected = 2;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a <= b` holds where `a` is at most `b`. */
+  it('naturalLessEqual', () => {
+    const actual = Array.map([2, 3], (number: number) => number <= 2);
+    const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a && b` holds where both hold. */
+  it('booleanAnd', () => {
+    const actual = Array.map(
+      [[true, false] as const, [true, true] as const, [false, true] as const],
+      ([first, second]: readonly [boolean, boolean]) => first && second,
+    );
+    const expected = [false, true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `!a` holds where `a` does not. */
+  it('booleanNot', () => {
+    const actual = Array.map([true, false], (value: boolean) => !value);
+    const expected = [false, true];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Array.every(xs, p)` holds where `p` holds of every element of `xs`. */
+  it('arrayEvery', () => {
+    const actual = Array.map([['a', 'b'], ['a', '.'], []], (characters: ReadonlyArray<string>) =>
+      Array.every(characters, (character: string) => character !== '.'),
+    );
+    const expected = [true, false, true];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Array.contains(xs, x)` holds where `x` is an element of `xs`. */
+  it('arrayContains', () => {
+    const actual = Array.map(['NUL', 'nul'], (name: string) =>
+      Array.contains(['CON', 'NUL'], name),
+    );
+    const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Array.contains(xs, x)` holds where `x` is an element of `xs`. */
+  it('arrayContains', () => {
+    const actual = Array.map(Array.fromIterable('bc'), (character: string) =>
+      Array.contains(['a', 'b'], character),
+    );
+    const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Array.head(xs)` holds the first element of `xs`, and none where `xs` is empty. */
+  it('arrayHead', () => {
+    const actual = Array.map([['-', 'a'], ['a', '-'], []], (characters: ReadonlyArray<string>) =>
+      Option.exists(Array.head(characters), (character: string) => character === '-'),
+    );
+    const expected = [true, false, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Array.last(xs)` holds the last element of `xs`, and none where `xs` is empty. */
+  it('arrayLast', () => {
+    const actual = Array.map([['-', 'a'], ['a', '-'], []], (characters: ReadonlyArray<string>) =>
+      Option.exists(Array.last(characters), (character: string) => character === '-'),
+    );
+    const expected = [false, true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Option.exists(o, p)` holds where `o` holds a value of which `p` holds. */
+  it('optionAny', () => {
+    const actual = Array.map([['-', 'a'], ['a', '-'], []], (characters: ReadonlyArray<string>) =>
+      Option.exists(Array.head(characters), (character: string) => character === '-'),
+    );
+    const expected = [true, false, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Option.exists(o, p)` holds where `o` holds a value of which `p` holds. */
+  it('optionAny', () => {
+    const actual = Array.map([['-', 'a'], ['a', '-'], []], (characters: ReadonlyArray<string>) =>
+      Option.exists(Array.last(characters), (character: string) => character === '-'),
+    );
+    const expected = [false, true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Array.takeWhile(xs, p)` gives the elements of `xs` before the first of which `p` does not hold. */
+  it('arrayTakeWhile', () => {
+    const actual = Array.takeWhile(
+      Array.fromIterable('a.b.c'),
+      (character: string) => character !== '.',
+    );
+    const expected = ['a'];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Array.map(xs, f)` gives `f` of every element of `xs`, in order. */
+  it('arrayMap', () => {
+    const actual = Array.map(['a', 'z', 'A', 'ı', 'ß', '{', '`'], (character: string) =>
+      'a' <= character && character <= 'z' ? character.toUpperCase() : character,
+    );
+    const expected = ['A', 'Z', 'A', 'ı', 'ß', '{', '`'];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `'a' <= c && c <= 'z' ? c.toUpperCase() : c` is the capital of a letter `c` from `a` to `z`, and `c` otherwise. */
+  it('characterToUpper', () => {
+    const actual = Array.map(['a', 'z', 'A', 'ı', 'ß', '{', '`'], (character: string) =>
+      'a' <= character && character <= 'z' ? character.toUpperCase() : character,
+    );
+    const expected = ['A', 'Z', 'A', 'ı', 'ß', '{', '`'];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a === b` holds where the characters `a` and `b` are one. */
+  it('characterEquals', () => {
+    const actual = Array.map(Array.fromIterable('aA'), (character: string) => character === 'a');
+    const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a !== b` holds where the characters `a` and `b` differ. */
+  it('characterNotEquals', () => {
+    const actual = Array.map(Array.fromIterable('aA'), (character: string) => character !== 'a');
+    const expected = [false, true];
     expect(actual).toEqual(expected);
   });
 });

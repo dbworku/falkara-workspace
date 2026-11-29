@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.SequenceCoalgebra`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Result, Schema, Stream } from 'effect';
+import { Effect, Function, Option, Schema, Stream } from 'effect';
 
 import * as SequenceCoalgebra from '#src/Coalgebra/SequenceCoalgebra';
 
@@ -26,11 +26,7 @@ describe('Coalgebra/SequenceCoalgebra', () => {
     },
     ({ coalgebraTable, state, count }) => {
       const coalgebra = SequenceCoalgebra.makeEffect({
-        structure: (state: 0 | 1 | 2) =>
-          Result.match(coalgebraTable[state], {
-            onFailure: Effect.fail,
-            onSuccess: Effect.succeed,
-          }),
+        structure: (state: 0 | 1 | 2) => Effect.fromResult(coalgebraTable[state]),
       });
       const actual = Effect.runSync(
         Effect.result(
@@ -69,11 +65,7 @@ describe('Coalgebra/SequenceCoalgebra', () => {
     },
     ({ coalgebraTable, f, state, count }) => {
       const coalgebra = SequenceCoalgebra.makeEffect({
-        structure: (state: 0 | 1 | 2) =>
-          Result.match(coalgebraTable[state], {
-            onFailure: Effect.fail,
-            onSuccess: Effect.succeed,
-          }),
+        structure: (state: 0 | 1 | 2) => Effect.fromResult(coalgebraTable[state]),
       });
       const actual = Effect.runSync(
         Effect.result(
@@ -98,6 +90,78 @@ describe('Coalgebra/SequenceCoalgebra', () => {
               ),
               count,
             ),
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running a sequence coalgebra gives nothing where its structure gives nothing, and otherwise the output of its structure and then what running it from the next state gives. */
+  it.prop(
+    'SequenceCoalgebra.behavior_eq',
+    {
+      coalgebraTable: tableOf(
+        Schema.Option(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+    },
+    ({ coalgebraTable, state }) => {
+      const coalgebra = SequenceCoalgebra.make({
+        structure: (state: 0 | 1 | 2) => coalgebraTable[state],
+      });
+      const step = coalgebra.structure(state);
+      const actual = Effect.runSync(
+        Stream.runCollect(Stream.take(SequenceCoalgebra.behavior(coalgebra, state), 6)),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Option.getOrElse(
+              Option.map(step, (step) =>
+                Stream.prepend(SequenceCoalgebra.behavior(coalgebra, step.next), [step.output]),
+              ),
+              Function.constant(Stream.empty),
+            ),
+            6,
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running the steps of a sequence coalgebra gives nothing where its structure gives nothing, and otherwise the step of its structure and then what running them from the next state gives. */
+  it.prop(
+    'SequenceCoalgebra.steps_eq',
+    {
+      coalgebraTable: tableOf(
+        Schema.Option(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      state: Schema.Literals([0, 1, 2]),
+    },
+    ({ coalgebraTable, state }) => {
+      const coalgebra = SequenceCoalgebra.make({
+        structure: (state: 0 | 1 | 2) => coalgebraTable[state],
+      });
+      const step = coalgebra.structure(state);
+      const actual = Effect.runSync(
+        Stream.runCollect(Stream.take(SequenceCoalgebra.steps(coalgebra, state), 6)),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            Option.getOrElse(
+              Option.map(step, (step) =>
+                Stream.prepend(SequenceCoalgebra.steps(coalgebra, step.next), [step]),
+              ),
+              Function.constant(Stream.empty),
+            ),
+            6,
           ),
         ),
       );

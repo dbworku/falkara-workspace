@@ -32,14 +32,15 @@ import all Falkara.Simulation.Functor.ExponentFunctor
 The module defines the round trip of the translator over every declaration of Falkara Simulation
 that the theory gives a counterpart in TypeScript: the core of a declaration printed back into Lean
 and closed against the declaration it was read from by `rfl`, where the core has a term of Lean.
-The object of every functor, type constructor, and curried functor at a type closes by `rfl` but
-that of the functor of the exponents, whose morphism of the category of types the core takes for a
-function, while Mathlib wraps the function in a structure of one field, `TypeCat.Hom`, and a
-bundled structure, a class of functors, and a function have no term of Lean that the core gives,
-each for its reason.
+The object of every functor, type constructor, and curried functor at a type closes by `rfl`, that
+of the functor of the exponents, a morphism of the category of types, among them, and a bundled
+structure, a class of functors, and a function have no term of Lean that the core gives, each for
+its reason.
 
-The body of every function of Falkara Simulation and Falkara Presentation that the reading reads,
-the checked quotients and the binary map of two options of the chromaticity among them, is printed
+The body of every function of Falkara Simulation, Falkara Presentation, and Falkara Cli that the
+reading reads, the checked quotients and the binary map of two options of the chromaticity and the
+conditions of a filename among them, where Lean decides again every proposition that stands for a
+boolean, is printed
 back into Lean as a function of its parameters and closed against the definition it was read from,
 a structure of data by its fields alone, by `rfl` or else by the congruence
 of the unfold that both apply, at steps that differ by an option mapped by the pair of the
@@ -52,9 +53,7 @@ body whose operations the identity erases, against the definition at the identit
 erasure that writes the function at the identity monad adds no trust. The action of every instance
 that the reading reads from the equation of its functor is printed back into Lean as a function of
 the morphism and the value and closes against the right side of the equation by `rfl`, and the
-equation itself closes against the functor of Mathlib by `rfl`. The body of every function of
-Falkara Cli whose rule is a check, the call of its check, is printed back into Lean as the call of
-the function itself and closes against the definition of the function by `rfl`.
+equation itself closes against the functor of Mathlib by `rfl`.
 
 ## Implementation Notes
 
@@ -77,7 +76,7 @@ info: [("Falkara.Simulation.Functor", "a class of functors is a declaration of f
   ("Falkara.Simulation.Functor.id", "rfl"), ("Falkara.Simulation.Functor.comp", "rfl"),
   ("Falkara.Simulation.Functor.const", "rfl"), ("Falkara.Simulation.binaryCoproductFunctor", "rfl"),
   ("Falkara.Simulation.binaryProductFunctor", "rfl"), ("Falkara.Simulation.EffectFunctor", "rfl"),
-  ("Falkara.Simulation.exponentFunctor", "`((exponent : Exponent) → target)` differs"),
+  ("Falkara.Simulation.exponentFunctor", "rfl"),
   ("Falkara.Simulation.Coalgebra", "a bundled structure is a declaration of fields"),
   ("Falkara.Simulation.MealyMachine", "a bundled structure is a declaration of fields"),
   ("Falkara.Simulation.MealyMachine.behavior", "a function unbundles its systems"),
@@ -195,14 +194,17 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation
   ("Falkara.Simulation.StreamCoalgebra.toMealyMachine", "rfl"), ("Falkara.Simulation.StreamCoalgebra.behaviorM", "rfl"),
   ("Falkara.Simulation.StreamCoalgebra.stepsM", "rfl"), ("Falkara.Presentation.Tristimulus.add", "rfl"),
   ("Falkara.Presentation.Tristimulus.scale", "rfl"), ("Falkara.Presentation.Chromaticity.z", "rfl"),
-  ("Falkara.Presentation.Chromaticity.ofTristimulus", "rfl")]
+  ("Falkara.Presentation.Chromaticity.ofTristimulus", "rfl"), ("Falkara.Cli.isPortableFilenameCharacter", "rfl"),
+  ("Falkara.Cli.isPortableFilename", "rfl"), ("Falkara.Cli.hasLeadingHyphenMinus", "rfl"),
+  ("Falkara.Cli.hasTrailingPeriod", "rfl"), ("Falkara.Cli.isReservedName", "rfl"), ("Falkara.Cli.isFilename", "rfl")]
 -/
 #guard_msgs in
 #eval show Lean.Elab.TermElabM (List (String × String)) from do
   let rules ← rulesOf
   let environment ← Lean.getEnv
   -- Every declaration of the packages, with the namespace of its package.
-  let declarations := [`Falkara.Simulation, `Falkara.Presentation].flatMap fun package ↦
+  let declarations := [`Falkara.Simulation, `Falkara.Presentation, `Falkara.Cli].flatMap
+    fun package ↦
     (environment.header.moduleNames.toList.filter package.isPrefixOf).flatMap fun module ↦
       (Source.moduleOf environment module).declarations.map (package, ·)
   let names ← declarations.filterM fun (_, name) ↦ return (← kindOf name) matches .function
@@ -324,31 +326,3 @@ info: [("Falkara.Simulation.Functor.id", "rfl"), ("Falkara.Simulation.Functor.co
         let some printed := printed | return "the text does not elaborate"
         return if ← Lean.Meta.isDefEq printed original then "rfl" else "the term differs"
     return (name.toString, result)
-
-/--
-info: [("Falkara.Cli.isPortableFilename", "rfl"), ("Falkara.Cli.hasLeadingHyphenMinus", "rfl"),
-  ("Falkara.Cli.hasTrailingPeriod", "rfl"), ("Falkara.Cli.isReservedName", "rfl"), ("Falkara.Cli.isFilename", "rfl")]
--/
-#guard_msgs in
-#eval show Lean.Elab.TermElabM (List (String × String)) from do
-  let rules ← rulesOf
-  -- The body of a function whose rule is a check is the call of its check, which the module that
-  -- the translator writes takes, and which closes against the definition of the function.
-  let core ← implementedModuleOf `Falkara.Cli `Falkara.Cli.Filename
-  core.declarations.filterMapM fun
-    | .function reference _ _ _ _ _ (some body) => do
-      let information ← Lean.getConstInfo reference.declaration
-      let some value := information.value? | return some (reference.declaration.toString,
-        "the function has no value")
-      let printing : LeanTarget.TermContext :=
-        { rules, functors := [], target := "target", fields := [] }
-      let .ok text := LeanTarget.Term.toLean printing (fuelOf value) body.term
-        | return some (reference.declaration.toString, "the core has no term of Lean")
-      let .ok parsed := Lean.Parser.runParserCategory (← Lean.getEnv) `term
-          s!"fun {" ".intercalate body.parameters} ↦ {text}"
-        | return some (reference.declaration.toString, "the text does not parse")
-      let printed ← Lean.instantiateMVars
-        (← Lean.Elab.Term.elabTermEnsuringType parsed (some information.type))
-      return some (reference.declaration.toString,
-        if ← Lean.Meta.isDefEq printed value then "rfl" else "the term differs")
-    | _ => return none

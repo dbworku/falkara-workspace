@@ -15,8 +15,8 @@ The module defines the resumptions in a monad, whose outputs come one computatio
 after another until a computation gives the result, by the computation of every prefix of a
 resumption at a count of steps, and the resumption that a step unfolds from a seed. In the identity
 monad, every prefix of an unfold is the prefix of the resumption that the same step gives, and in
-every lawful monad, the outputs of an unfold are the stream in the monad that the step gives once it
-forgets its result.
+every lawful monad, the outputs of an unfold, the stream in the monad that forgets its result, are
+the stream in the monad that the step gives once it forgets its result.
 
 ## Implementation Notes
 
@@ -25,7 +25,9 @@ monad, by the computations of its prefixes, the finite traces that Jacobs gives 
 functor in a monad. The count is a count of steps rather than of outputs, as the step that gives
 the result gives no output. Only the unfold of the module makes a resumption in a monad, and it
 gives at a larger count a prefix that extends the prefix at a smaller one and keeps a result once
-given, which a function of the counts need not.
+given, which a function of the counts need not. The outputs map every prefix to its outputs, so
+they keep that coherence, as `Falkara.Simulation.MonadicStream.map` does, and the translator writes
+them by the stream of Effect of the outputs of a channel.
 
 The unfold takes the form of `Falkara.Simulation.Resumption.corec`, the result before the output and
 the next state, so that the translator writes it by the stream of Effect whose pages are effects,
@@ -71,13 +73,18 @@ theorem unfold_id (step : σ → β ⊕ (α × σ)) (state : σ) (count : ℕ) :
       simp only [unfold, Resumption.take, hs, h]
       exact congrArg (fun rest ↦ (output :: rest.1, rest.2)) (ih next)
 
+/-- The outputs of a resumption in a monad, the stream in the monad that forgets its result. -/
+def outputs (resumption : MonadicResumption m α β) : MonadicStream m α :=
+  fun count ↦ (fun (result : List α × Option β) ↦ result.1) <$> resumption count
+
 /-- In every lawful monad, the outputs of an unfold are the unfold, until the step gives none, of
 the step that forgets its result. -/
-theorem unfold_fst (step : σ → m (β ⊕ (α × σ))) (state : σ) (count : ℕ) :
-    (fun (result : List α × Option β) ↦ result.1) <$> unfold step state count =
+theorem outputs_unfold (step : σ → m (β ⊕ (α × σ))) (state : σ) (count : ℕ) :
+    (unfold step state).outputs count =
       MonadicStream.unfoldOption
         (fun current ↦ (fun (result : β ⊕ (α × σ)) ↦ result.getRight?) <$> step current) state
         count := by
+  unfold outputs
   induction count generalizing state with
   | zero => simp [unfold, MonadicStream.unfoldOption]
   | succ count ih =>

@@ -13,7 +13,9 @@ import Mathlib.Data.Stream.Init
 # Stream
 
 The module defines the accumulating map and the scan of a stream, which a step takes through the
-elements of the stream one after another from a state.
+elements of the stream one after another from a state, and states their prefixes upon a stream that
+opens with a list: the scan opens with the scan of the list, `List.scanl`, and the accumulating map
+opens with as many outputs as the list, whatever follows the list.
 
 ## Implementation Notes
 
@@ -25,6 +27,13 @@ the state first.
 
 The behaviors of the systems that take inputs are an accumulating map and the map of a scan, so
 that the translator writes them by the accumulating map and the scan of Effect.
+
+A stream of Effect may end, whereas `Stream'` never does, so the theory states what a run gives upon
+inputs that end by its prefix upon every stream that opens with them, `Stream'.appendStream'`
+(`++ₛ`), whatever follows: the scan of a list is the iterated transition of Jacobs, (2.22) of
+Section 2.2.3, at every prefix of the list, and the accumulating map reads no more of its inputs
+than its prefix is long. The translator assumes that the accumulating map and the scan of Effect
+give those prefixes upon a stream that ends and end after them, which no test of a rule checks.
 -/
 
 @[expose] public section
@@ -51,5 +60,35 @@ theorem mapAccum_eq {σ α β : Type u} (step : σ → α → β × σ) (state :
 after another. -/
 def scan {σ α : Type u} (step : σ → α → σ) (state : σ) (inputs : Stream' α) : Stream' σ :=
   corec' (fun (current, rest) ↦ (current, step current rest.head, rest.tail)) (state, inputs)
+
+/-- The scan of a stream opens with the state and goes on with the scan from the state that the
+step gives upon the first element upon the rest. -/
+theorem scan_eq {σ α : Type u} (step : σ → α → σ) (state : σ) (inputs : Stream' α) :
+    scan step state inputs = cons state (scan step (step state inputs.head) inputs.tail) :=
+  corec'_eq _ _
+
+/-- The prefix of a scan upon inputs that open with a list, one longer than the list, is the scan
+of the list. -/
+theorem take_scan_append {σ α : Type u} (step : σ → α → σ) (state : σ) (inputs : List α)
+    (rest : Stream' α) :
+    (scan step state (inputs ++ₛ rest)).take (inputs.length + 1) = inputs.scanl step state := by
+  induction inputs generalizing state with
+  | nil => rw [scan_eq, List.length_nil, take_succ_cons, take_zero, List.scanl_nil]
+  | cons input inputs ih =>
+    rw [scan_eq, List.length_cons, take_succ_cons, List.scanl_cons]
+    exact congrArg (List.cons state) (ih (step state input))
+
+/-- The prefix of an accumulating map upon inputs that open with a list, as long as the list, is
+the same whatever follows the list. -/
+theorem take_mapAccum_append {σ α β : Type u} (step : σ → α → β × σ) (state : σ)
+    (inputs : List α) (rest other : Stream' α) :
+    (mapAccum step state (inputs ++ₛ rest)).take inputs.length =
+      (mapAccum step state (inputs ++ₛ other)).take inputs.length := by
+  induction inputs generalizing state with
+  | nil => rfl
+  | cons input inputs ih =>
+    rw [mapAccum_eq, mapAccum_eq step state (_ ++ₛ other), List.length_cons, take_succ_cons,
+      take_succ_cons]
+    exact congrArg (List.cons (step state input).1) (ih (step state input).2)
 
 end Stream'

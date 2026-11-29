@@ -5,23 +5,25 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Path
 public import Translator.Target.Effect.Declaration
 public import Translator.Target.Effect.Rules
+
+import Translator.Path
 
 /-!
 # Term
 
 The module defines the expressions of TypeScript that the terms of the core take in a test of
 Effect: a variable by its name, or by the expression that reads it from the data of the test where
-the test draws it, the data by their name, a natural number as an integer of arbitrary size, an
-element of a tuple by its index, a field by its name, a pair as a tuple or a record, the application
-of a function as a call, a function of one parameter as an arrow function, whose parameter takes a
-pair apart as an array or an object and annotates its type where the core gives one, a value bound
-to a name as a constant of a block that returns the body, a structure by the constructor of its
-module, or as the object of its fields where it is bundled and the term is the body of a function of
-its module, a function of the theory by its name in its module, its check by its name in the
-module of checks, and a primitive by the rule of Effect.
+the test draws it, the data by their name, the natural number of a rational literal as an integer of
+arbitrary size, a natural number as a number, a character and a string as a string, a list as an
+array, an element of a tuple by its index, a field by its name, a pair as a tuple or a record, the
+application of a function as a call, a function of one parameter as an arrow function, whose
+parameter takes a pair apart as an array or an object and annotates its type where the core gives
+one, a value bound to a name as a constant of a block that returns the body, a structure by the
+constructor of its module, or as the object of its fields where it is bundled and the term is the
+body of a function of its module, a function of the theory by its name in its module, and a
+primitive by the rule of Effect.
 
 ## Implementation Notes
 
@@ -127,6 +129,10 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .bound name => pure (.expression ((context.readers.lookup name).getD (.identifier name)))
   | .sample name => pure (.expression (.identifier name))
   | .natural value => pure (.expression (.literal (.bigInt value)))
+  | .number value => pure (.expression (.literal (.number value)))
+  | .character value => pure (.expression (.literal (.string (String.singleton value))))
+  | .text value => pure (.expression (.literal (.string value)))
+  | .array elements => return .expression (.array (← lowerTerms context elements))
   | .element term index =>
     return .expression (.element (expressionOf (← lowerBody context term))
       (.literal (.number index)))
@@ -192,10 +198,6 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
       return .expression
         (if arguments.isEmpty then theoryMemberOf context.theory module reference name
           else .call (theoryMemberOf context.theory module reference name) arguments)
-  | .check reference arguments => do
-    return .expression (.call
-      (.symbol (.check (pathOf context.theory reference.module) (valueNameOf reference)))
-      (← lowerTerms context arguments))
   | .primitive primitive arguments => do
     let arguments ← lowerTerms context arguments
     match rule primitive with

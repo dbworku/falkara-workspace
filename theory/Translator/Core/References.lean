@@ -23,7 +23,7 @@ mutual
 
 /-- Gives the declarations that a type names, in order. -/
 def TypeTerm.references : TypeTerm → List Reference
-  | .rational | .string | .boolean | .unit | .parameter _ | .target => []
+  | .rational | .string | .boolean | .unit | .character | .natural | .parameter _ | .target => []
   | .option element | .array element | .stream element | .sequence element => element.references
   | .product presentation fields =>
     presentation.toList ++ fields.flatMap NamedType.references
@@ -36,6 +36,7 @@ def TypeTerm.references : TypeTerm → List Reference
   | .apply constructor argument => constructor.references ++ argument.references
   | .named reference arguments _ => reference :: arguments.flatMap Argument.references
   | .function _ parameters result => parameters.flatMap NamedType.references ++ result.references
+  | .morphism domain codomain => domain.references ++ codomain.references
 
 /-- Gives the declarations that a type constructor names, in order. -/
 def Constructor.references : Constructor → List Reference
@@ -64,7 +65,7 @@ mutual
 
 /-- Gives the declarations that a value names, the structures it builds, in order. -/
 def Value.references : Value → List Reference
-  | .rational .. => []
+  | .rational .. | .boolean _ | .natural _ | .character _ | .string _ => []
   | .structure declaration fields => declaration :: Value.fieldReferences fields
   | .pair first second => first.references ++ second.references
   | .array elements => Value.elementReferences elements

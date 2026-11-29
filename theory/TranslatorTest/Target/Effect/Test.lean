@@ -96,7 +96,7 @@ expect(actual).toEqual(expected);
 /--
 info: // A file of tests.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Equal, Result, Schema } from 'effect';
+import { Effect, Equal, Schema } from 'effect';
 
 import * as Gear from '#src/Gear';
 import * as Wheel from '#src/Wheel';
@@ -113,7 +113,7 @@ expect(Gear.axioms(Gear.train(Wheel.gear<0 | 1 | 2>(), Wheel.gear<0 | 1 | 2>()),
 
 /** A gear preserves identity morphisms. */
 it.prop('Chime.gear.map_id', { value: Schema.Result(Schema.Literals([0, 1, 2]), Schema.Literals([0, 1, 2])) }, ({ value }) => {
-expect(Gear.axioms(Chime.gear<0 | 1 | 2, never>(), (self, that) => Equal.equals(Effect.runSync(Effect.result(self)), Effect.runSync(Effect.result(that)))).map_id(Result.match(value, { onFailure: Effect.fail, onSuccess: Effect.succeed }))).toBe(true);
+expect(Gear.axioms(Chime.gear<0 | 1 | 2, never>(), (self, that) => Equal.equals(Effect.runSync(Effect.result(self)), Effect.runSync(Effect.result(that)))).map_id(Effect.fromResult(value))).toBe(true);
 });
 });
 -/

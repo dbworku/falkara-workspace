@@ -28,9 +28,14 @@ that break a hypothesis, binds every `have`, and compares the two sides of the c
 
 ## Implementation Notes
 
-A variable that the test draws as data other than its value, the table of a function or a stream,
-reads its value from the data: a function as `(output: 0 | 1 | 2) => table[output]` and a stream as
-`Stream.fromIterable(inputs)`.
+A variable that the test draws as data other than its value, the table of a function, a stream or a
+computation, reads its value from the data: a function as `(output: 0 | 1 | 2) => table[output]`, a
+stream as `Stream.fromIterable(inputs)`, and a computation as `Effect.fromResult(result)`.
+
+A test trusts, beyond the rules, the functions of Effect that draw, read, run and compare its
+values, the harness of a test, which no rule states, as they read no constant of Lean: `Schema`,
+`Stream.fromIterable`, `Effect.fromResult`, `Effect.runSync`, `Effect.result`, `Stream.runCollect`,
+`Stream.take` and `Equal.equals`.
 
 A file of tests imports every module of the package that its tests name in the order of the modules
 of the theory, as they import each other, and every module of Effect by name, as a value, as a test
@@ -100,10 +105,7 @@ def readerOf : Core.Draw → TypeScript.Expression → Option TypeScript.Express
     if (Core.Draw.record fields).reads then
       some (.parenthesized (.object (fieldReadersOf fields data)))
     else none
-  | .computation .., data =>
-    some (.call (.symbol (.effect "Result" "match"))
-      [data, .object [.mk none "onFailure" (.symbol (.effect "Effect" "fail")),
-        .mk none "onSuccess" (.symbol (.effect "Effect" "succeed"))]])
+  | .computation .., data => some (.call (.symbol (.effect "Effect" "fromResult")) [data])
   | _, _ => none
 
 /-- Gives the properties of a record that read its fields from the data of each. -/

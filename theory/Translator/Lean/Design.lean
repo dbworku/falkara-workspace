@@ -412,7 +412,7 @@ def boundOf : Nat → TermTree → List (Lean.FVarId × String)
   | 0, _ => []
   | fuel + 1, tree => match tree with
     | .bound name (.fvar bound) => [(bound, name)]
-    | .bound .. | .literal .. | .other _ => []
+    | .bound .. | .literal .. | .text .. | .other _ => []
     | .apply _ _ arguments _ _ => arguments.flatMap fun | .mk argument _ => boundOf fuel argument
     | .call function arguments _ => boundOf fuel function ++ arguments.flatMap (boundOf fuel)
     | .lambda _ _ _ body _ => boundOf fuel body

@@ -15,13 +15,15 @@ import Translator.Target.TypeScript.Name
 # Type
 
 The module defines the type of TypeScript that a type of the core takes in Effect:
-`Rational.Rational` for a rational number, `string` for a string, `boolean` for a boolean, `void`
-for the type of one value, `this['Target']` for the object of a type lambda, `Option.Option` for an
-option, `ReadonlyArray` for an array, `Stream.Stream` for a stream and a sequence, a read-only tuple
-for a product without a presentation and a record for one with it, `Result.Result` for a sum,
-`Effect.Effect` for a computation, `HKT.Kind` for the object of a type constructor, the name of a
-declaration with its arguments, and a function type, and the type lambda of Effect that a type
-constructor takes: its name, the type lambda of the label of the identity functor,
+`Rational.Rational` for a rational number, `string` for a string and a character, `boolean` for a
+boolean, `number` for a natural number, `void` for the type of one value, `this['Target']` for the
+object of a type lambda, `Option.Option` for an option, `ReadonlyArray` for an array,
+`Stream.Stream` for a stream and a sequence, a read-only tuple for a product without a presentation
+and a record for one with it, `Result.Result` for a sum, `Effect.Effect` for a computation,
+`HKT.Kind` for the object of a type constructor, the name of a declaration with its arguments, and a
+function type for a function and for a morphism of the category of types, which takes the
+parameters of the function type that it gives after its own, and the type lambda of Effect that a
+type constructor takes: its name, the type lambda of the label of the identity functor,
 `Option.OptionTypeLambda` for the options, and the name of a declaration with its arguments.
 
 ## Implementation Notes
@@ -72,6 +74,8 @@ def lowerType (context : Context) : Core.TypeTerm → TypeScript.TypeExpression
   | .string => .keyword .string
   | .boolean => .keyword .boolean
   | .unit => .keyword .void
+  | .character => .keyword .string
+  | .natural => .keyword .number
   | .parameter name => .reference (.identifier name) []
   | .target => .indexed .this (.literal (.string "Target"))
   | .option element => .reference (.symbol (.effect "Option" "Option")) [lowerType context element]
@@ -113,6 +117,14 @@ def lowerType (context : Context) : Core.TypeTerm → TypeScript.TypeExpression
       ((parameters.map (lowerNamedType context)).map fun (name, type) ↦
         .mk (.identifier name) (some type))
       (lowerType context result)
+  | .morphism domain codomain =>
+    let (name, type) := lowerNamedType context domain
+    let parameter := TypeScript.Parameter.mk (.identifier name) (some type)
+    -- A morphism to a function type takes the parameters of the function type after its own.
+    match codomain, lowerType context codomain with
+    | .function [] .., .function [] parameters result =>
+      .function [] (parameter :: parameters) result
+    | _, result => .function [] [parameter] result
 
 /-- Gives the type lambda of Effect that a type constructor of the core takes. -/
 def lowerConstructor (context : Context) : Core.Constructor → TypeScript.TypeExpression

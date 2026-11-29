@@ -25,6 +25,8 @@ Lean proves the mathematics in its own model, such as every lawful monad and inf
 
 The translator writes the form of the mathematics of a package, its names, types, and comments, and the meaning of a function only by its rules, so a change to the meaning of the mathematics starts in the theory.
 
+The bridge has limits that the theory names. A run takes inputs that never end in the theory, and the laws of its prefixes upon inputs that open with a list are the specification of what it gives upon a stream of Effect that ends, which the rules of the accumulating map and the scan assume. Inputs that fail or need services, a string of TypeScript with a lone surrogate, and a character of more than one code point lie outside the theory.
+
 A design of the editor goes one step further. The kernel of Lean checks the term of every box, and the translator writes the program of the design from the checked terms, with a test that compares the first elements of every stream of the program with those that the kernel computes. The program calls functions of the package that the translator writes from their definitions, such as the behavior of a Mealy machine, so the test checks the chain from the design to the program by the rules of the translator alone, and the property tests of the third way bind those functions to the theory as well.
 
 ## License

@@ -6,7 +6,6 @@ Authors: Filip Falcon
 module
 
 import Aesop.BuiltinRules
-import Falkara.Cli.Filename
 import Falkara.Presentation.Rational
 import Falkara.Simulation.MonadicResumption
 import Falkara.TranslationRule
@@ -26,11 +25,19 @@ The rules lie in one module, so the list of every constant of Lean that a transl
 is audited in one place, and a translator names no constant of Lean but by its rule, wherever the
 constant lies, so the module imports modules of the theory of several packages.
 
-A condition on a string, such as a portable filename, reads its argument as a list of characters,
-which no rule reads, so the package implements the condition by hand in its module of checks, and
-its rule `check` names it beside the functions of Effect that a translator trusts, without a vector.
+A list and an array take the same former, as a target writes both as an array, and a list literal
+is structural, as an array literal holds the elements that the list holds.
 
-A list and an array take the same former, as a target writes both as an array.
+A character is a code point of Unicode and a string a list of them in Lean, while a string of
+TypeScript is a sequence of units of UTF-16, which may hold a lone surrogate that no string of Lean
+holds, and a target writes a character as a string of one code point, which a string of TypeScript
+of any other length passes for. The rules of the strings and the characters state the strings and
+the characters of Lean alone, and the theory states nothing of the others, which the conditions of
+a filename that the rules write refuse, the safe side, as a lone surrogate and a string of other
+than one code point are no portable filename character.
+
+A decided proposition is the proposition, which has a value only where a rule gives it one, such as
+the order of the natural numbers.
 
 The arithmetic of the rational numbers holds at `Rat` alone, as the operators of Lean are generic
 over their types and a target implements the arithmetic of the rational numbers alone.
@@ -44,17 +51,22 @@ The accumulating map and the scan of a stream are the combinators of the theory,
 and `Stream'.scan`, which Mathlib lacks, and so are the streams in a monad and their combinators,
 `MonadicStream`, the resumptions, `Resumption`, which face the final coalgebra of Mathlib, and the
 resumptions in a monad, `MonadicResumption`, so the module imports the modules of the theory that
-state them, and no other. The prefix of a resumption is structural, as the evaluation of a vector
-alone reads it, and no target writes it. The checked quotient of two rational numbers, `Rat.div?`,
-is a combinator of the theory as well, as Mathlib divides by 0 and gives 0, while the binary map of
-two options is that of Mathlib, `Option.map₂`, which a target implements as the function of its
-own that takes both options and a function of two parameters.
+state them, and no other. The theory states the accumulating map and the scan upon streams that
+never end, and what they give upon a stream that opens with a list, `Stream'.take_mapAccum_append`
+and `Stream'.take_scan_append`, which the rules of a target assume of its streams that end, and
+which no vector checks, as no vector holds a stream that ends, while inputs that fail or need
+services lie outside the theory. The prefix of a resumption is structural, as the evaluation of a
+vector alone reads it, and no target writes it. The checked quotient of two rational numbers,
+`Rat.div?`, is a combinator of the theory as well, as Mathlib divides by 0 and gives 0, while the
+binary map of two options is that of Mathlib, `Option.map₂`, which a target implements as the
+function of its own that takes both options and a function of two parameters.
 
-The operations of a monad, `pure`, `<$>`, and `>>=`, hold at a monad that is a parameter, as the
-theory states every function in a monad for every lawful monad, and at `ReaderT`, the monad by
-which the theory states the computations of Effect, at which their vectors compute, and at no other
-monad, so the map of the options is never read as the map of a monad. A failure holds at every
-monad, as its first argument is the failure rather than the monad.
+The operations of a monad, `pure`, `<$>`, `>>=`, and the binary map of the theory,
+`Applicative.map₂`, which Mathlib lacks, hold at a monad that is a parameter, as the theory states
+every function in a monad for every lawful monad, and at `ReaderT`, the monad by which the theory
+states the computations of Effect, at which their vectors compute, and at no other monad, so the map
+of the options is never read as the map of a monad. A failure holds at every monad, as its first
+argument is the failure rather than the monad.
 -/
 
 -- The formers of the types of the core.
@@ -72,6 +84,8 @@ translation_rule Sum 2 type sum
 translation_rule ReaderT 3 type reader
 translation_rule Except 2 type except
 translation_rule Id 1 type identity
+translation_rule Char 0 type character
+translation_rule Nat 0 type natural
 
 -- The structural parts of the categories and the functors.
 translation_rule CategoryTheory.Functor 4 structural functor
@@ -100,6 +114,11 @@ translation_rule DFunLike.coe 5 erase 4
 translation_rule CategoryTheory.ConcreteCategory.hom 9 erase 8
 translation_rule TypeCat.ofHom 3 structural morphism
 translation_rule Stream'.head 2 structural head
+translation_rule Decidable.decide 2 erase 0
+translation_rule Char.ofNat 1 structural characterLiteral
+translation_rule OfNat.ofNat 3 at Nat structural naturalLiteral
+translation_rule List.cons 3 structural arrayCons
+translation_rule List.nil 1 structural arrayNil
 
 -- The primitives of a target.
 translation_rule OfNat.ofNat 3 at Rat primitive rationalLiteral
@@ -136,6 +155,8 @@ translation_rule Bind.bind 6 at parameter primitive monadBind
 translation_rule Pure.pure 4 at ReaderT primitive monadPure
 translation_rule Functor.map 6 at ReaderT primitive monadMap
 translation_rule Bind.bind 6 at ReaderT primitive monadBind
+translation_rule Applicative.map₂ 8 at parameter primitive monadMap₂
+translation_rule Applicative.map₂ 8 at ReaderT primitive monadMap₂
 translation_rule MonadExcept.throw 5 primitive computationFail
 translation_rule Option.getD 3 primitive optionGetD
 
@@ -158,10 +179,26 @@ translation_rule Falkara.Simulation.Resumption.corec 5 primitive resumptionUnfol
 translation_rule Falkara.Simulation.Resumption.take 4 structural resumptionPrefix
 translation_rule Falkara.Simulation.MonadicResumption 3 type monadicResumption
 translation_rule Falkara.Simulation.MonadicResumption.unfold 7 primitive monadicResumptionUnfold
+translation_rule Falkara.Simulation.Resumption.outputs 3 primitive resumptionOutputs
+translation_rule Falkara.Simulation.MonadicResumption.outputs 5 primitive monadicResumptionOutputs
 
--- The conditions that a package implements in its module of checks.
-translation_rule Falkara.Cli.isPortableFilename 1 check
-translation_rule Falkara.Cli.hasLeadingHyphenMinus 1 check
-translation_rule Falkara.Cli.hasTrailingPeriod 1 check
-translation_rule Falkara.Cli.isReservedName 1 check
-translation_rule Falkara.Cli.isFilename 1 check
+-- The booleans, the natural numbers, the characters, the strings, and the lists.
+translation_rule Bool.true 0 primitive booleanTrue
+translation_rule Bool.false 0 primitive booleanFalse
+translation_rule String.toList 1 primitive stringCharacters
+translation_rule String.ofList 1 primitive stringOfCharacters
+translation_rule List.length 2 primitive arrayLength
+translation_rule LE.le 4 at Nat primitive naturalLessEqual
+translation_rule Bool.and 2 primitive booleanAnd
+translation_rule Bool.not 1 primitive booleanNot
+translation_rule List.all 3 primitive arrayEvery
+translation_rule List.contains 4 at String primitive arrayContains
+translation_rule List.contains 4 at Char primitive arrayContains
+translation_rule List.head? 2 primitive arrayHead
+translation_rule List.getLast? 2 primitive arrayLast
+translation_rule Option.any 3 primitive optionAny
+translation_rule List.takeWhile 3 primitive arrayTakeWhile
+translation_rule List.map 4 primitive arrayMap
+translation_rule Char.toUpper 1 primitive characterToUpper
+translation_rule BEq.beq 4 at Char primitive characterEquals
+translation_rule bne 4 at Char primitive characterNotEquals

@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Functor.EffectFunctor`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Equal, Result, Schema } from 'effect';
+import { Effect, Equal, Schema } from 'effect';
 
 import * as Functor from '#src/Functor';
 import * as EffectFunctor from '#src/Functor/EffectFunctor';
@@ -18,7 +18,7 @@ describe('Functor/EffectFunctor', () => {
       expect(
         Functor.axioms(EffectFunctor.functor<0 | 1 | 2, never>(), (self, that) =>
           Equal.equals(Effect.runSync(Effect.result(self)), Effect.runSync(Effect.result(that))),
-        ).map_id(Result.match(value, { onFailure: Effect.fail, onSuccess: Effect.succeed })),
+        ).map_id(Effect.fromResult(value)),
       ).toBe(true);
     },
   );
@@ -38,7 +38,7 @@ describe('Functor/EffectFunctor', () => {
         ).map_comp(
           (x: 0 | 1 | 2) => f[x],
           (y: 0 | 1 | 2) => g[y],
-          Result.match(value, { onFailure: Effect.fail, onSuccess: Effect.succeed }),
+          Effect.fromResult(value),
         ),
       ).toBe(true);
     },

@@ -17,8 +17,8 @@ parameter of a primitive, and the type of the palette that a type of the core ta
 type parameter as a variable, the rational numbers, the booleans, the strings, the type of one
 value, a product without a presentation as a pair, a product with a presentation as a record named
 after the declaration that presents it, an infinite stream, a sequence, a declaration of the theory
-with its arguments, and a function, while every other type of the core refuses with the kind of the
-type.
+with its arguments, and a function, for a function and for a morphism of the category of types,
+while every other type of the core refuses with the kind of the type.
 
 ## Implementation Notes
 
@@ -84,12 +84,21 @@ def typeOf (name : Lean.Name) (identities : List String) : Core.TypeTerm → Exc
     return .function ((← fieldsOf name identities parameters).map Prod.snd)
       (← typeOf name identities result)
   | .function .. => throw (.paletteType name "a function with type parameters of its own")
+  | .morphism (.mk _ domain) codomain => do
+    let parameter ← typeOf name identities domain
+    -- A morphism to a function type takes the parameters of the function type after its own.
+    match codomain, ← typeOf name identities codomain with
+    | .function [] .., .function parameters result =>
+      return .function (parameter :: parameters) result
+    | _, result => return .function [parameter] result
   | .apply (.identity _) argument => typeOf name identities argument
   | .apply (.parameter constructor) argument =>
     if identities.contains constructor then typeOf name identities argument
     else throw (.paletteType name "the object of a type constructor")
   | .apply .. => throw (.paletteType name "the object of a type constructor")
   | .target => throw (.paletteType name "the object of a type lambda")
+  | .character => throw (.paletteType name "a character")
+  | .natural => throw (.paletteType name "a natural number")
   | .option _ => throw (.paletteType name "an option")
   | .array _ => throw (.paletteType name "an array")
   | .sum .. => throw (.paletteType name "a sum")

@@ -13,9 +13,9 @@ type alone, a module names its symbols in the order of its statements, a file im
 once, sorted by name, as a value where one symbol names it as a value, and a syntax without symbols
 imports nothing. The checks compare as well the imports of a file: the modules of Effect by name,
 and the modules of the package sorted by their paths, a module of the theory by its path as a
-namespace, as a value where one symbol names it as a value, a module of checks as the namespace
-`Check`, once, and every other module of the package whose member a symbol names as the namespace
-of the symbol, as a type alone where every symbol of it stands in a type.
+namespace, as a value where one symbol names it as a value, once, and every other module of the
+package whose member a symbol names as the namespace of the symbol, as a type alone where every
+symbol of it stands in a type.
 
 ## Implementation Notes
 
@@ -94,17 +94,14 @@ info: [("Brand", Translator.TypeScript.Usage.value),
 info: import { Brand, type Option } from 'effect';
 
 import * as Coordinate from '#src/Fixture/Coordinate';
-import * as Check from '#src/Fixture/Filename.check';
 import type * as Walker from '#src/Fixture/Walker';
 -/
 #guard_msgs in
 #eval IO.print ("\n".intercalate ((importsOf
   [(.effect "Option" "Option", .type), (.theory "Walker" "Fixture/Walker" "Walker", .type),
-    (.effect "Brand" "nominal", .value), (.check "Fixture/Filename" "isFilename", .value),
+    (.effect "Brand" "nominal", .value),
     (.theory "Coordinate" "Fixture/Coordinate" "Coordinate", .type),
-    (.check "Fixture/Filename" "isPath", .value),
-    (.theory "Coordinate" "Fixture/Coordinate" "Coordinate", .value),
-    (.check "Fixture/Filename" "isFilename", .value)]).map
+    (.theory "Coordinate" "Fixture/Coordinate" "Coordinate", .value)]).map
   fun group ↦ String.join (group.map Import.print)))
 
 /--
