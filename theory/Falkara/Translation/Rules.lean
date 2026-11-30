@@ -48,16 +48,18 @@ types that a function gives is a structural part rather than an erasure, so that
 Lean, the round trip of the translator, gives the morphism back wherever the theory makes one.
 
 The accumulating map and the scan of a stream are the combinators of the theory, `Stream'.mapAccum`
-and `Stream'.scan`, which Mathlib lacks, and so are the streams in a monad and their combinators,
+and `Stream'.scanl`, which Mathlib lacks, and so are the streams in a monad and their combinators,
 `MonadicStream`, the resumptions, `Resumption`, which face the final coalgebra of Mathlib, and the
 resumptions in a monad, `MonadicResumption`, so the module imports the modules of the theory that
 state them, and no other. The theory states the accumulating map and the scan upon streams that
 never end, and what they give upon a stream that opens with a list, `Stream'.take_mapAccum_append`
-and `Stream'.take_scan_append`, which the rules of a target assume of its streams that end, and
+and `Stream'.take_scanl_append`, which the rules of a target assume of its streams that end, and
 which no vector checks, as no vector holds a stream that ends, while inputs that fail or need
 services lie outside the theory. The prefix of a resumption is structural, as the evaluation of a
 vector alone reads it, and no target writes it. The checked quotient of two rational numbers,
-`Rat.div?`, is a combinator of the theory as well, as Mathlib divides by 0 and gives 0, while the
+`Rat.div?`, is a combinator of the theory as well, as Mathlib divides by 0 and gives 0, and its
+module builds on the rational numbers of the core of Lean alone, so the rules bring no notation of
+Mathlib into the reading of the theory of another package, while the
 binary map of two options is that of Mathlib, `Option.map₂`, which a target implements as the
 function of its own that takes both options and a function of two parameters.
 
@@ -145,7 +147,7 @@ translation_rule Sum.inr 3 primitive sumRight
 translation_rule Sum.inl 3 primitive sumLeft
 translation_rule Functor.map 6 at Sum primitive sumMap
 translation_rule Stream'.mapAccum 6 primitive streamMapAccum
-translation_rule Stream'.scan 5 primitive streamScan
+translation_rule Stream'.scanl 5 primitive streamScan
 
 -- The operations of the monad that a function takes as a parameter, and of the model of Effect,
 -- at which their vectors compute.

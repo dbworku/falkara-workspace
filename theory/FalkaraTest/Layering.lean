@@ -2,19 +2,22 @@ module
 
 public import Lean.Environment
 
+import Binding
+import Citation
 import Falkara
 import Translator
 
 /-!
 # Layering
 
-The module defines the checks of the layers of the theory and the translator that the linter
-`linter.directoryDependency` of Mathlib leaves out. The linter forbids, as Lean compiles every
-module, the imports between layers that `scripts/forbiddenDirs.json` lists, such as the
-mathematics of the systems, of the colorimetry, and of the command line importing each other, or
-the translator importing a mathematical module. The checks here hold what the linter cannot state:
-every module of `Falkara` and of `Translator` lies in a layer, which its longest prefix in the
-table of the layers names, so that the linter has an entry for it; a module imports the whole of a
+The module defines the checks of the layers of the citations, the theory, the binding, and the
+translator that the linter `linter.directoryDependency` of Mathlib leaves out. The linter forbids,
+as Lean compiles every module, the imports between layers that `scripts/forbiddenDirs.json` lists,
+such as the mathematics of the systems, of the colorimetry, and of the command line importing each
+other, the theory importing the binding, or the translator importing a mathematical module. The
+checks here hold what the linter cannot state: every module of `Citation`, `Falkara`, `Binding`,
+and `Translator` lies in a layer, which its longest prefix in the table of the layers names, so
+that the linter has an entry for it; a module imports the whole of a
 module, its private declarations and proofs included, by `import all`, within its own layer alone
 or along an edge that the table allows for it; and every import that the restructuring of the
 layers has yet to remove, which the list of the linter leaves out on purpose, is an exception with
@@ -25,8 +28,9 @@ linter is tightened with every move and the checks measure the restructuring its
 
 The checks read the imports that Lean records of every module in the header of the environment,
 rather than the text of the files, so they see every import of every kind, `public`, `meta`, and
-`all`, as the compiler resolves it. The root modules `Falkara` and `Translator` import every module
-of their library and lie in no layer, so no module may import them.
+`all`, as the compiler resolves it. The root modules `Citation`, `Falkara`, `Binding`, and
+`Translator` import every module of their library and lie in no layer, so no module may import
+them.
 
 The linter of Mathlib relates prefixes of module names, and a module whose name extends the prefix
 of another layer, such as `Translator.Lean.Design` under `Translator.Lean` or the modules of
@@ -41,16 +45,18 @@ public section
 
 open Lean
 
-/-- The layers of the theory and the translator, from the bottom up, each by its name and the
-prefixes of the names of its modules. A module lies in the layer of its longest prefix. -/
+/-- The layers of the citations, the theory, the binding, and the translator, from the bottom up,
+each by its name and the prefixes of the names of its modules. A module lies in the layer of its
+longest prefix. -/
 def layers : List (String × List Name) := [
-  ("Citation", [`Falkara.Citation, `Falkara.Counterpart]),
+  ("Citation", [`Citation]),
   ("References", [`Falkara.References]),
+  ("Mathlib", [`Falkara.Mathlib]),
   ("Simulation", [`Falkara.Simulation]),
   ("Presentation", [`Falkara.Presentation]),
   ("Cli", [`Falkara.Cli]),
-  ("Export", [`Falkara.ExportTypeScript]),
   ("Translation", [`Falkara.Translation, `Falkara.TranslationRule]),
+  ("Binding", [`Binding]),
   ("Core", [`Translator.Core]),
   ("TypeScript", [`Translator.Target.TypeScript]),
   ("Support", [`Translator.Refusal, `Translator.Path, `Translator.Target]),
@@ -70,26 +76,25 @@ def wholeImports : List ((String × String) × String) := [
 /-- The imports that the layers forbid and the restructuring of the layers has yet to remove, which
 the list of the linter leaves out, each as an edge between two layers with its reason. -/
 def exceptions : List ((String × String) × String) := [
-  (("Citation", "Export"), "The attribute `counterpart` carries the names and the comments of \
-    TypeScript beside the citation, until the attribute is split and the theory names no target."),
   (("Core", "Translation"), "The core names the primitives and the formers that the vocabulary \
     of the translation declares, until the vocabulary moves into the core.")]
 
-/-- Gives every module of the theory or the translator in no layer, every import of the whole of a
-module across layers along no edge of the table, and every exception that no import needs, each as
-a sentence. -/
+/-- Gives every module of the citations, the theory, the binding, or the translator in no layer,
+every import of the whole of a module across layers along no edge of the table, and every exception
+that no import needs, each as a sentence. -/
 def violationsOf (header : EnvironmentHeader) : List String :=
-  let ours := fun (module : Name) ↦ (`Falkara).isPrefixOf module || (`Translator).isPrefixOf module
-  let layerOf? := fun (module : Name) ↦
+  let roots := [`Citation, `Falkara, `Binding, `Translator]
+  let ours := fun (module : Name) ↦ roots.any (·.isPrefixOf module)
+  -- The root modules import every module of their library and lie in no layer.
+  let layerOf? := fun (module : Name) ↦ if roots.contains module then none else
     ((layers.flatMap fun (layer, prefixes) ↦ prefixes.map (layer, ·)).filter
         (·.2.isPrefixOf module)).foldl (fun (best : Option (String × Name)) candidate ↦
       match best with
       | some (_, longest) =>
         if candidate.2.getNumParts > longest.getNumParts then some candidate else best
       | none => some candidate) none |>.map (·.1)
-  -- The root modules import every module of their library and lie in no layer.
   let edges := ((header.moduleNames.zip header.moduleData).toList.filter fun (module, _) ↦
-      ours module && ![`Falkara, `Translator].contains module).flatMap fun (module, data) ↦
+      ours module && !roots.contains module).flatMap fun (module, data) ↦
     (data.imports.toList.filter (ours ·.module)).map (module, ·)
   let layered := edges.map fun (module, imported) ↦
     (module, imported, layerOf? module, layerOf? imported.module)

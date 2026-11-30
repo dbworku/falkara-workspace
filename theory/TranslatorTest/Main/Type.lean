@@ -4,7 +4,7 @@ meta import Translator.Main
 meta import Lean.Elab.Term
 import Batteries.Tactic.Lint.Basic
 import Batteries.Tactic.Lint.Misc
-import Falkara.Counterpart
+import Binding.Effect.ExportTypeScript
 import Falkara.Translation.Rules
 
 /-!
@@ -35,11 +35,10 @@ structure MarkedStructure where
   /-- The value of the structure. -/
   value : Rat
 
-attribute [counterpart
-  typescript
-    r"The structure that the checks give a counterpart in TypeScript."
-    (value
-      r"The value of the structure.")] MarkedStructure
+export_typescript MarkedStructure
+  r"The structure that the checks give a counterpart in TypeScript."
+  (value
+    r"The value of the structure.")
 
 /-- The structure that the checks leave unmarked. -/
 structure UnmarkedStructure where
@@ -152,18 +151,17 @@ structure Pair (First Second : Type) where
   /-- The function that gives the second value from the first. -/
   second : (first : First) → Second
 
-attribute [counterpart
-  typescript
-    r"The structure with type parameters that the checks write, a first value and the function that
-    gives a second value from it."
-    (first
-      r"The first value of the pair.")
-    (second
-      r"The function that gives the second value from the first.")
-    schema
-      r"A schema of a pair, which the checks refuse."
-    constructor
-      r"Creates a pair from its first value and the function that gives its second value."] Pair
+export_typescript Pair
+  r"The structure with type parameters that the checks write, a first value and the function that
+  gives a second value from it."
+  (first
+    r"The first value of the pair.")
+  (second
+    r"The function that gives the second value from the first.")
+  schema
+    r"A schema of a pair, which the checks refuse."
+  constructor
+    r"Creates a pair from its first value and the function that gives its second value."
 
 /-- info: "Pair<Rational.Rational, ReadonlyArray<Rational.Rational>>" -/
 #guard_msgs in
@@ -191,7 +189,7 @@ attribute [counterpart
 #eval show Lean.MetaM (List String) from do
   (← Translator.surplusOf ``MarkedStructure).mapM (·.render.toString)
 
-/-- info: ["`Pair` takes no comment under `schema` in its attribute `counterpart`, as the translator derives no schema from the declaration."] -/
+/-- info: ["`Pair` takes no comment under `schema` in its command `export_typescript`, as the translator derives no schema from the declaration."] -/
 #guard_msgs in
 #eval show Lean.MetaM (List String) from do
   (← Translator.surplusOf ``Pair).mapM (·.render.toString)

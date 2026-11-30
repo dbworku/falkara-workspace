@@ -3,7 +3,7 @@ module
 public import TranslatorTest.Fixture.Coordinate
 
 meta import Translator.Main
-import Falkara.Counterpart
+import Binding.Effect.ExportTypeScript
 import Falkara.Translation.Rules
 import Falkara.TranslationRule
 
@@ -35,7 +35,7 @@ the opposite of the types, takes a type parameter for a type of settings, which 
 contravariant, and the gear train, a composite of two functors, takes a type parameter for each of
 them, which `HKT.Kind` applies one inside the other. The lantern of the fixture `Lamp` takes its
 type of lights as the type parameter and its light as the field, with its comment, that the clauses
-of the attribute `counterpart` on the lantern give in another module. A function value takes the
+of the command `export_typescript` of the lantern give in another module. A function value takes the
 name of its type where its type is a type parameter, such as `state` for `State`, and `value`
 otherwise. A value of a type with no value in TypeScript, a value of a structure of another module,
 and a declaration that the theory never gives a counterpart in TypeScript take none.
@@ -52,59 +52,52 @@ structure Point where
   /-- The second coordinate of the point. -/
   y : Rat
 
-attribute [counterpart
-  typescript
-    r"The structure that the checks write."
-    (x
-      r"The first coordinate of the point.")
-    (y
-      r"The second coordinate of the point.")
-    schema
-      r"A schema of the structure that the checks write, which decodes its two coordinates."
-    constructor
-      r"Brands the structure that the checks write from its two coordinates without a check."]
-  Point
+export_typescript Point
+  r"The structure that the checks write."
+  (x
+    r"The first coordinate of the point.")
+  (y
+    r"The second coordinate of the point.")
+  schema
+    r"A schema of the structure that the checks write, which decodes its two coordinates."
+  constructor
+    r"Brands the structure that the checks write from its two coordinates without a check."
 
 /-- The function that the checks write, a function of a structure. -/
 def Point.sum (point : Point) : Rat :=
   point.x + point.y
 
-attribute [counterpart
-  typescript
-    r"The function that the checks write, a function of a structure."] Point.sum
+export_typescript Point.sum
+  r"The function that the checks write, a function of a structure."
 
 /-- The function that the checks write. -/
 def pointOf (coordinate : Rat) : Option Point :=
   some ⟨coordinate, coordinate⟩
 
-attribute [counterpart
-  typescript
-    r"The function that the checks write."] pointOf
+export_typescript pointOf
+  r"The function that the checks write."
 
 /-- The rational value that the checks write. -/
 def origin : Rat :=
   0
 
-attribute [counterpart
-  typescript
-    r"The rational value that the checks write."] origin
+export_typescript origin
+  r"The rational value that the checks write."
 
 /-- The value of a structure that the checks write. -/
 def corner : Point :=
   ⟨1 / 2, -3⟩
 
-attribute [counterpart
-  typescript
-    r"The value of a structure that the checks write."] corner
+export_typescript corner
+  r"The value of a structure that the checks write."
 
 /-- The value that the checks write from its equation, as the kernel of Lean never reduces its
 definition. -/
 noncomputable def tenth : Rat :=
   Classical.choose (⟨1 / 10, rfl⟩ : ∃ value : Rat, value = 1 / 10)
 
-attribute [counterpart
-  typescript
-    r"The value that the checks write from its equation."] tenth
+export_typescript tenth
+  r"The value that the checks write from its equation."
 
 /-- The value that the checks write is a tenth. -/
 theorem tenth_eq : tenth = 1 / 10 :=
@@ -114,19 +107,15 @@ theorem tenth_eq : tenth = 1 / 10 :=
 def missingCoordinate : Option Rat :=
   none
 
-attribute [counterpart
-  typescript
-    r"The value that the checks refuse, as an option has no value in TypeScript."]
-  missingCoordinate
+export_typescript missingCoordinate
+  r"The value that the checks refuse, as an option has no value in TypeScript."
 
 /-- The value that the checks refuse, as its structure lies in another module. -/
 def unitCoordinate : Coordinate :=
   ⟨1⟩
 
-attribute [counterpart
-  typescript
-    r"The value that the checks refuse, as its structure lies in another module."]
-  unitCoordinate
+export_typescript unitCoordinate
+  r"The value that the checks refuse, as its structure lies in another module."
 
 /-- The function that the checks leave unmarked. -/
 def unmarkedFunction (coordinate : Rat) : Rat :=

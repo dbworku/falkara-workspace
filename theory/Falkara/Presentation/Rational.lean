@@ -15,12 +15,10 @@ is 0, and otherwise the quotient, the number whose product with the divisor is t
 
 The rational numbers divide every number by 0 and give 0, so the module states the checked
 quotient in the namespace `Rat`, as Mathlib would take it, by the division of the rational numbers
-where the divisor is not 0, and states the quotient as well without that convention, which a target
-that has no such convention implements.
+where the divisor is not 0, and states the quotient as well without that convention.
 
 The module builds on the rational numbers of the core of Lean alone, whose division Mathlib takes
-as its own, as the rules of a translator import the module and so bring no notation of Mathlib into
-the reading of the theory of another package.
+as its own, so a module that imports it brings no notation of Mathlib with it.
 -/
 
 @[expose] public section

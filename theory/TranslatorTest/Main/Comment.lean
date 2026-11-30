@@ -1,11 +1,12 @@
 module
 
-public import Falkara.Citation
+public import Citation.Citation
 
 public meta import Translator.Lean.Source
 public meta import Translator.Target.Effect.Declaration
 public meta import Translator.Target.TypeScript.Print
-import Falkara.Counterpart
+import Binding.Effect.ExportTypeScript
+import Citation.Counterpart
 
 /-!
 # Comment
@@ -13,11 +14,11 @@ import Falkara.Counterpart
 The module defines the checks of the documentation comments of TypeScript that the declarations of
 the theory take: a declaration that cites an item of a work with a page for every item takes the
 page of the item, a declaration that cites any other work takes the DOI of the work, a declaration
-that cites no work takes the comment of its attribute alone, a declaration that the theory never
-gives a counterpart in TypeScript takes none, and a function that the translator derives from a
-declaration takes the comment that the attribute gives under its role, with the DOI of the work
-that the declaration cites, and none under a role that the attribute leaves out. A field that cites
-an item of a work takes the DOI of the work in its comment.
+that cites no work takes the comment of its command `export_typescript` alone, a declaration that
+the binding never gives a counterpart in TypeScript takes none, and a function that the translator
+derives from a declaration takes the comment that the command gives under its role, with the DOI of
+the work that the declaration cites, and none under a role that the command leaves out. A field
+that cites an item of a work takes the DOI of the work in its comment.
 The checks cite works of their own, so they hold for the works of every
 theory, and take the DOI prefix 10.5555, which Crossref reserves for examples.
 -/
@@ -45,27 +46,28 @@ end Falkara.References
 /-- The declaration that cites an entry of the vocabulary. -/
 def entryDeclaration : Nat := 0
 
-attribute [counterpart Checks.vocabulary "17-23-053"
-  typescript
-    r"The declaration that cites an entry of the vocabulary."] entryDeclaration
+attribute [counterpart Checks.vocabulary "17-23-053"] entryDeclaration
+
+export_typescript entryDeclaration
+  r"The declaration that cites an entry of the vocabulary."
 
 /-- The declaration that cites a data table. -/
 def tableDeclaration : Nat := 0
 
-attribute [counterpart Checks.table "sumOfColumns"
-  typescript
-    r"The declaration that cites a data table."
-    constructor
-      r"Creates the declaration from the sum of its columns."] tableDeclaration
+attribute [counterpart Checks.table "sumOfColumns"] tableDeclaration
+
+export_typescript tableDeclaration
+  r"The declaration that cites a data table."
+  constructor
+    r"Creates the declaration from the sum of its columns."
 
 /-- The declaration that cites no work. -/
 def uncitedDeclaration : Nat := 0
 
-attribute [counterpart
-  typescript
-    r"The declaration that cites no work."] uncitedDeclaration
+export_typescript uncitedDeclaration
+  r"The declaration that cites no work."
 
-/-- The declaration that the theory never gives a counterpart in TypeScript. -/
+/-- The declaration that the binding never gives a counterpart in TypeScript. -/
 def unmarkedDeclaration : Nat := 0
 
 /-- Prints the documentation comment of TypeScript that a reading of the records gives, or fails
@@ -115,7 +117,7 @@ info: /**
   printComment
     (Translator.Lean.Source.derivedCommentOf (← Lean.getEnv) ``tableDeclaration .constructor)
 
-/-- error: `tableDeclaration` has no comment of its schema in TypeScript, as its attribute `counterpart` gives none under `schema`. -/
+/-- error: `tableDeclaration` has no comment of its schema in TypeScript, as its command `export_typescript` gives none under `schema`. -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   printComment (Translator.Lean.Source.derivedCommentOf (← Lean.getEnv) ``tableDeclaration .schema)
@@ -131,11 +133,12 @@ structure Shelf where
   book : Nat
 
 attribute [counterpart
-  (book := Checks.table "sumOfColumns")
-  typescript
-    r"The structure whose field cites the table."
-    (book
-      r"The book that the shelf holds.")] Shelf
+  (book := Checks.table "sumOfColumns")] Shelf
+
+export_typescript Shelf
+  r"The structure whose field cites the table."
+  (book
+    r"The book that the shelf holds.")
 
 /--
 info: /**

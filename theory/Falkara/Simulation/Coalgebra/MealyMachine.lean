@@ -11,7 +11,7 @@ public import Falkara.Simulation.Functor.ExponentFunctor
 public import Falkara.Simulation.MonadicStream
 public import Mathlib.CategoryTheory.Endofunctor.Algebra
 
-import Falkara.Counterpart
+import Citation.Counterpart
 import Falkara.References
 
 /-!
@@ -31,29 +31,22 @@ The behavior takes its name from the behavior map of Jacobs, as that of a stream
 and gives a function from the streams of inputs to the streams of outputs, which is causal, as the
 exercise describes the final Mealy machine: the output at every position depends on the inputs up
 to that position alone, which `take_behavior_append` states upon every stream that opens with a
-list. TypeScript writes both streams as streams of Effect, which takes a stream of inputs that may
-fail or need services and passes both on to the outputs. The behavior and the steps are the
-accumulating map of the step of the machine, `Stream'.mapAccum`, which TypeScript writes by the
-accumulating map of Effect. A stream of Effect may end, and the translator assumes that the
-accumulating map of Effect gives upon inputs that end the outputs that the behavior opens with upon
-every stream that opens with them, as many as the inputs, and ends after them, which no test of a
-rule checks, as no test draws inputs that fail or need services.
+list. The behavior and the steps are the accumulating map of the step of the machine,
+`Stream'.mapAccum`.
 
 The behavior and the steps in a monad, `behaviorM` and `stepsM`, are the accumulating map of the
 step of the machine in the monad, a stream in the monad by its prefixes, which in the identity
-monad are the prefixes of the behavior and of the steps, and which TypeScript writes at the monad
-of `EffectFunctor` alone, by the accumulating map of Effect whose step is an effect. The laws of
-the maps of the outputs and of the inputs hold in every lawful monad as well.
+monad are the prefixes of the behavior and of the steps. The laws of the maps of the outputs and of
+the inputs hold in every lawful monad as well.
 
 The machine gives its step upon an input in a lawful monad, the identity monad `Id` unless a monad
-is given, as `StreamCoalgebra` does, so that a step may take an effect, such as one of
-`EffectFunctor`, and the machines in the identity monad are those of the exercise.
+is given, as `StreamCoalgebra` does, so that a step may take an effect, and the machines in the
+identity monad are those of the exercise.
 
 The machines that a machine maps into and that two machines compose into keep the state spaces of
 their machines, a pair of them where two machines compose, so that a step of a composed machine is
 taken on demand as one of any other. The names of the two compositions are those of circuits, which
-a machine in series feeds and a machine in parallel runs beside another. TypeScript takes every one
-of them as well with its machine last, so that a machine pipes into it.
+a machine in series feeds and a machine in parallel runs beside another.
 
 The machines that a machine maps into and that two machines compose into are stated for every
 lawful monad, by `pure`, `<$>`, `>>=`, and the binary map `Applicative.map₂` alone, and those in the
@@ -62,14 +55,11 @@ value, the application, the binding, and the application to two values. The comp
 the step of the first machine before the step of the second, so the effects of the steps run in the
 order of the machines. Two machines in series bind the step of the second to the output of the
 first, which it reads, and two machines side by side take the binary map of their steps, as neither
-reads the other. The translator writes every
-one of them at the identity monad and at the monad of `EffectFunctor`, and the map of the inputs,
-which applies no operation of the monad, for every monad. The behavior of two machines in series or
-side by side is the composite of their behaviors in every commutative lawful monad, of which the
-identity monad is one, while in another monad the composed machine runs the effects of the two
-machines input by input and the composite of their behaviors runs every effect of the first machine
-before those of the second, so the two fail with different failures in the monad of the results
-that may fail, which is not commutative.
+reads the other. The behavior of two machines in series or side by side is the composite of their
+behaviors in every commutative lawful monad, of which the identity monad is one, while in another
+monad the composed machine runs the effects of the two machines input by input and the composite of
+their behaviors runs every effect of the first machine before those of the second, so the two fail
+with different failures in the monad of the results that may fail, which is not commutative.
 -/
 
 @[expose] public section
@@ -80,18 +70,7 @@ universe u
 
 /-- A Mealy machine, which gives from every state upon every input an output and the next state in a
 monad. -/
-@[counterpart Jacobs.introductionToCoalgebra "Exercise 2.3.2"
-  typescript
-    r"A Mealy machine, which gives from every state upon every input an output and the next state in
-    a monad."
-    (m → "Monad")
-    constructor
-      r"Creates a Mealy machine from the function that gives from every state upon every input an
-      output and the next state."
-    effectConstructor
-      r"Creates a Mealy machine whose every step is an effect from the function that gives from
-      every state upon every input the effect of an output and the next state, taking its types
-      from the annotations of the parameters of the function and from the effects it gives."]
+@[counterpart Jacobs.introductionToCoalgebra "Exercise 2.3.2"]
 abbrev MealyMachine (Input Output : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
@@ -100,10 +79,7 @@ abbrev MealyMachine (Input Output : Type u) (m : Type u → Type u := Id) [Monad
 
 /-- The behavior of a Mealy machine, which gives from every state upon a stream of inputs the stream
 of the outputs that the machine gives upon the inputs one after another. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
-  typescript
-    r"The behavior of a Mealy machine, which gives from every state upon a stream of inputs the
-    stream of the outputs that the machine gives upon the inputs one after another."]
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
 def MealyMachine.behavior {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) : Stream' Output :=
   Stream'.mapAccum
@@ -116,11 +92,7 @@ def MealyMachine.behavior {Input Output : Type u} (machine : MealyMachine Input 
 /-- The steps of a Mealy machine, which gives from every state upon a stream of inputs the stream of
 the steps that the machine takes upon the inputs one after another, each an output with the next
 state, the behavior of the machine whose output is the whole step. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
-  typescript
-    r"The steps of a Mealy machine, which gives from every state upon a stream of inputs the stream
-    of the steps that the machine takes upon the inputs one after another, each an output with the
-    next state, the behavior of the machine whose output is the whole step."]
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
 def MealyMachine.steps {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) :
     Stream' ((binaryProductFunctor.obj Output).obj machine.V) :=
@@ -133,13 +105,6 @@ def MealyMachine.steps {Input Output : Type u} (machine : MealyMachine Input Out
 
 /-- The machine that maps every output of a Mealy machine by a function, upon the state space of
 the machine. -/
-@[counterpart
-  typescript
-    r"The machine that maps every output of a Mealy machine by a function, upon the state space of
-    the machine."
-    effect
-      r"The machine that maps every output of a Mealy machine whose every step is an effect by a
-      function, upon the state space of the machine."]
 def MealyMachine.mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (f : (output : Output) → MappedOutput) :
     MealyMachine Input MappedOutput m where
@@ -152,11 +117,6 @@ def MealyMachine.mapOutput {Input Output MappedOutput : Type u} {m : Type u → 
 
 /-- The machine that maps every input by a function before a Mealy machine takes it, upon the state
 space of the machine. -/
-@[counterpart
-  typescript
-    r"The machine that maps every input by a function before a Mealy machine takes it, upon the
-    state space of the machine."
-    (m → "Monad")]
 def MealyMachine.mapInput {Input MappedInput Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (f : (input : MappedInput) → Input) :
     MealyMachine MappedInput Output m where
@@ -167,14 +127,6 @@ def MealyMachine.mapInput {Input MappedInput Output : Type u} {m : Type u → Ty
 
 /-- The machine that feeds every output of a Mealy machine into another as its input, upon the pairs
 of the states of the two machines. -/
-@[counterpart
-  typescript
-    r"The machine that feeds every output of a Mealy machine into another as its input, upon the
-    pairs of the states of the two machines."
-    effect
-      r"The machine that feeds every output of a Mealy machine whose every step is an effect into
-      another as its input, upon the pairs of the states of the two machines, running the effect of
-      the first machine before the effect of the second."]
 def MealyMachine.series {Input Middle Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (first : MealyMachine Input Middle m) (second : MealyMachine Middle Output m) :
     MealyMachine Input Output m where
@@ -190,14 +142,6 @@ def MealyMachine.series {Input Middle Output : Type u} {m : Type u → Type u} [
 
 /-- The machine that runs two Mealy machines side by side, each upon its part of every input, upon
 the pairs of the states of the two machines. -/
-@[counterpart
-  typescript
-    r"The machine that runs two Mealy machines side by side, each upon its part of every input, upon
-    the pairs of the states of the two machines."
-    effect
-      r"The machine that runs two Mealy machines whose every step is an effect side by side, each
-      upon its part of every input, upon the pairs of the states of the two machines, running the
-      effect of the first machine before the effect of the second."]
 def MealyMachine.parallel {FirstInput FirstOutput SecondInput SecondOutput : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (first : MealyMachine FirstInput FirstOutput m)
@@ -216,15 +160,7 @@ def MealyMachine.parallel {FirstInput FirstOutput SecondInput SecondOutput : Typ
 
 /-- The behavior of a Mealy machine in a monad, which gives from every state upon a stream of inputs
 the stream in the monad of the outputs that the machine gives upon the inputs one after another. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
-  typescript
-    r"The behavior of a Mealy machine in a monad, which gives from every state upon a stream of
-    inputs the stream in the monad of the outputs that the machine gives upon the inputs one after
-    another."
-    effect
-      r"The behavior of a Mealy machine whose every step is an effect, which gives from every state
-      upon a stream of inputs the stream of the outputs that the machine gives upon the inputs one
-      after another, and fails where a step or the inputs fail."]
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
 def MealyMachine.behaviorM {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (state : machine.V)
     (inputs : Stream' Input) : MonadicStream m Output :=
@@ -237,16 +173,7 @@ def MealyMachine.behaviorM {Input Output : Type u} {m : Type u → Type u} [Mona
 /-- The steps of a Mealy machine in a monad, which gives from every state upon a stream of inputs
 the stream in the monad of the steps that the machine takes upon the inputs one after another, each
 an output with the next state. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
-  typescript
-    r"The steps of a Mealy machine in a monad, which gives from every state upon a stream of inputs
-    the stream in the monad of the steps that the machine takes upon the inputs one after another,
-    each an output with the next state."
-    effect
-      r"The steps of a Mealy machine whose every step is an effect, which gives from every state
-      upon a stream of inputs the stream of the steps that the machine takes upon the inputs one
-      after another, each an output with the next state, and fails where a step or the inputs
-      fail."]
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
 def MealyMachine.stepsM {Input Output : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (machine : MealyMachine Input Output m) (state : machine.V) (inputs : Stream' Input) :
     MonadicStream m ((binaryProductFunctor.obj Output).obj machine.V) :=
@@ -274,10 +201,6 @@ theorem stepsM_take {Input Output : Type u} (machine : MealyMachine Input Output
 
 /-- In every lawful monad, the behavior of a Mealy machine upon a stream of inputs is the stream of
 the outputs of its steps. -/
-@[counterpart
-  typescript
-    r"Running a Mealy machine whose every step is an effect gives the outputs of its steps, and the
-    same failure."]
 theorem behaviorM_eq_map_stepsM {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (state : machine.V)
     (inputs : Stream' Input) (count : ℕ) :
@@ -295,10 +218,6 @@ theorem behaviorM_eq_map_stepsM {Input Output : Type u} {m : Type u → Type u} 
 
 /-- In every lawful monad, the behavior of the machine that maps every output of a Mealy machine
 maps every output of the behavior of the machine. -/
-@[counterpart
-  typescript
-    r"Running a Mealy machine whose every step is an effect with mapped outputs gives the outputs
-    of running it, mapped, and the same failure."]
 theorem behaviorM_mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m)
     (f : (output : Output) → MappedOutput) (state : machine.V) (inputs : Stream' Input)
@@ -317,10 +236,6 @@ theorem behaviorM_mapOutput {Input Output MappedOutput : Type u} {m : Type u →
 
 /-- In every lawful monad, the behavior of the machine that maps every input of a Mealy machine is
 the behavior of the machine upon the mapped inputs. -/
-@[counterpart
-  typescript
-    r"Running a Mealy machine whose every step is an effect with mapped inputs gives what running
-    it upon the mapped inputs gives, and the same failure."]
 theorem behaviorM_mapInput {Input MappedInput Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m)
     (f : (input : MappedInput) → Input) (state : machine.V) (inputs : Stream' MappedInput)
@@ -335,10 +250,6 @@ theorem behaviorM_mapInput {Input MappedInput Output : Type u} {m : Type u → T
 /-- The behavior of a Mealy machine at a state upon a stream of inputs opens with the output that
 the machine gives upon the first input and goes on with the behavior at the next state upon the rest
 of the inputs. -/
-@[counterpart
-  typescript
-    r"Running a Mealy machine upon inputs gives first its output upon the first input and then what
-    running it from the next state gives upon the rest of the inputs."]
 theorem behavior_eq {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) :
     let step : Input ⟶ Output × machine.V := machine.str state
@@ -349,10 +260,6 @@ theorem behavior_eq {Input Output : Type u} (machine : MealyMachine Input Output
 /-- The steps of a Mealy machine at a state upon a stream of inputs open with the step that the
 machine takes upon the first input and go on with the steps from the next state upon the rest of
 the inputs. -/
-@[counterpart
-  typescript
-    r"Running the steps of a Mealy machine upon inputs gives first its step upon the first input
-    and then what running them from the next state gives upon the rest of the inputs."]
 theorem steps_eq {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) :
     let step : Input ⟶ Output × machine.V := machine.str state
@@ -362,9 +269,6 @@ theorem steps_eq {Input Output : Type u} (machine : MealyMachine Input Output)
 
 /-- The behavior of a Mealy machine at a state upon a stream of inputs is the stream of the outputs
 of its steps. -/
-@[counterpart
-  typescript
-    r"Running a Mealy machine gives the outputs of its steps."]
 theorem behavior_eq_map_steps {Input Output : Type u}
     (machine : MealyMachine Input Output) (state : machine.V) (inputs : Stream' Input) :
     machine.behavior state inputs = (machine.steps state inputs).map Prod.fst :=
@@ -372,9 +276,6 @@ theorem behavior_eq_map_steps {Input Output : Type u}
 
 /-- The behavior of the machine that maps every output of a Mealy machine maps every output of the
 behavior of the machine. -/
-@[counterpart
-  typescript
-    r"Running a Mealy machine with mapped outputs gives the outputs of running it, mapped."]
 theorem behavior_mapOutput {Input Output MappedOutput : Type u}
     (machine : MealyMachine Input Output) (f : (output : Output) → MappedOutput)
     (state : machine.V) (inputs : Stream' Input) :
@@ -390,10 +291,6 @@ theorem behavior_mapOutput {Input Output MappedOutput : Type u}
 
 /-- The behavior of the machine that maps every input before a Mealy machine takes it is the
 behavior of the machine upon the mapped inputs. -/
-@[counterpart
-  typescript
-    r"Running a Mealy machine with mapped inputs gives what running it upon the mapped inputs
-    gives."]
 theorem behavior_mapInput {Input MappedInput Output : Type u}
     (machine : MealyMachine Input Output) (f : (input : MappedInput) → Input)
     (state : machine.V) (inputs : Stream' MappedInput) :
@@ -409,10 +306,6 @@ theorem behavior_mapInput {Input MappedInput Output : Type u}
 
 /-- The behavior of two Mealy machines in series is the behavior of the second upon the behavior of
 the first. -/
-@[counterpart
-  typescript
-    r"Running two Mealy machines in series gives what running the second upon the outputs of the
-    first gives."]
 theorem behavior_series {Input Middle Output : Type u}
     (first : MealyMachine Input Middle) (second : MealyMachine Middle Output)
     (firstState : first.V) (secondState : second.V) (inputs : Stream' Input) :
@@ -432,10 +325,6 @@ theorem behavior_series {Input Middle Output : Type u}
 
 /-- The behavior of two Mealy machines side by side pairs the behavior of the first upon the first
 parts of the inputs with the behavior of the second upon the second parts. -/
-@[counterpart
-  typescript
-    r"Running two Mealy machines side by side gives the pairs of what each gives upon its part of
-    the inputs."]
 theorem behavior_parallel {FirstInput FirstOutput SecondInput SecondOutput : Type u}
     (first : MealyMachine FirstInput FirstOutput) (second : MealyMachine SecondInput SecondOutput)
     (firstState : first.V) (secondState : second.V)

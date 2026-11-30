@@ -318,13 +318,13 @@ where
       return (argument, isTypeConstructorType domain, role, index) :: (← loop next rest)
 
 /-- Runs a computation on the type parameters of a declaration, the leading binders of its type over
-a type, over a functor on types, or over a type constructor, named as the attribute `counterpart`
-names them or else as their binders, leaving out every instance of a class on a parameter, such as
-`Monad m`, which constrains the parameter and is no parameter of its own, with the rest of its type
-and its value applied to the parameters, where it has a value, and with every category that is a
-parameter, a binder over a type followed by an instance of the class of the categories on it, taken
-as the category of types, the one category of a target, or refuses where the category of types
-does not fit. -/
+a type, over a functor on types, or over a type constructor, named as the command
+`export_typescript` names them or else as their binders, leaving out every instance of a class on a
+parameter, such as `Monad m`, which constrains the parameter and is no parameter of its own, with
+the rest of its type and its value applied to the parameters, where it has a value, and with every
+category that is a parameter, a binder over a type followed by an instance of the class of the
+categories on it, taken as the category of types, the one category of a target, or refuses where
+the category of types does not fit. -/
 def parametersOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
     [MonadLiftT Lean.MetaM m] {α : Type} (rules : List Translation.Rule)
     (information : Lean.ConstantInfo)

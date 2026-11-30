@@ -59,7 +59,7 @@ def curriedTargetOf? (rules : List Translation.Rule) (type : Lean.Expr) : Option
   | _ => none
 
 /-- Runs a computation on the object of a curried functor at a type parameter, the functor on types
-that the curried functor gives, with the parameter named as the attribute `counterpart` of the
+that the curried functor gives, with the parameter named as the command `export_typescript` of the
 declaration names it or else as the definition of the curried functor names its object, and with
 the parameter taken by `Opposite.op` where the curried functor maps the opposite of the types,
 given the declaration and the type of the curried functor, or refuses where the definition names no
@@ -95,9 +95,10 @@ def curriedObjectOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
       computation parameter (Lean.mkApp object parameter)
 
 /-- Runs a computation on the fields of the type of the functors on types, with a local functor in
-place of the action of the functor on types, named as the attribute `counterpart` names the field
-`obj` or else as the field, and the type of every other field that is no proof, as `normalizedOf`
-reads it, and the statement of every field that is an axiom, given the type of the functors. -/
+place of the action of the functor on types, named as the command `export_typescript` names the
+field `obj` or else as the field, and the type of every other field that is no proof, as
+`normalizedOf` reads it, and the statement of every field that is an axiom, given the type of the
+functors. -/
 def functorFieldsOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
     [MonadLiftT Lean.MetaM m] {α : Type} (rules : List Translation.Rule) (functorType : Lean.Expr)
     (computation : Lean.Expr → List (Lean.Name × Lean.Expr) → List (Lean.Name × Lean.Expr) →
@@ -209,7 +210,7 @@ where
 
 /-- Runs a computation on a function type of the theory whose parameters include bundled
 structures, with a type parameter in place of every field whose value is a type of every such
-parameter, named as the attribute `counterpart` names the field, and after its binder as well
+parameter, named as the command `export_typescript` names the field, and after its binder as well
 where several parameters bundle types, such as `FirstState`, and the function type with the
 type of every such parameter applied to its type parameters, as a target writes it, and every
 projection of such a field replaced by its type parameter, such as
@@ -435,8 +436,8 @@ def documentationOf (reading : Except Refusal Core.Documentation) :
   | .error refusal => Lean.throwError refusal.render
 
 /-- Gives the record of the structure that the object of a curried functor gives, where the
-declaration of the functor names its fields and the attribute `counterpart` gives the structure a
-clause, with the name of the clause, its documentation, a type parameter for every argument of the
+declaration of the functor names its fields and the command `export_typescript` gives the structure
+a clause, with the name of the clause, its documentation, a type parameter for every argument of the
 structure, named after the field whose type it is, its fields, and the trees of its arguments, or
 refuses with the reason where a field takes no argument of the structure as its type or a comment
 is missing. -/

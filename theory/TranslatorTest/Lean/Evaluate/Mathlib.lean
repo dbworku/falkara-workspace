@@ -2,7 +2,7 @@ module
 
 meta import Lean.Elab.Term
 meta import Translator.Lean.Evaluate
-import Falkara.Counterpart
+import Binding.Effect.ExportTypeScript
 import Mathlib.Algebra.Field.Rat
 
 /-!
@@ -41,13 +41,12 @@ structure Point where
   /-- The second coordinate of the point. -/
   y : Rat
 
-attribute [counterpart
-  typescript
-    r"The point that the checks evaluate."
-    (x
-      r"The first coordinate of the point.")
-    (y
-      r"The second coordinate of the point.")] Point
+export_typescript Point
+  r"The point that the checks evaluate."
+  (x
+    r"The first coordinate of the point.")
+  (y
+    r"The second coordinate of the point.")
 
 /-- The point that the checks evaluate, whose coordinates are a quotient and a negated literal. -/
 def corner : Point :=

@@ -2,7 +2,7 @@ module
 
 public import Falkara.Presentation.Colorimetry.Illuminant
 
-import Falkara.Counterpart
+import Citation.Counterpart
 import Falkara.References
 
 /-!

@@ -10,7 +10,7 @@ public import Falkara.Simulation.Functor.BinaryProductFunctor
 public import Falkara.Simulation.MonadicStream
 public import Mathlib.CategoryTheory.Endofunctor.Algebra
 
-import Falkara.Counterpart
+import Citation.Counterpart
 import Falkara.References
 import Mathlib.Data.Seq.Basic
 
@@ -26,12 +26,11 @@ maps every output.
 
 The behavior takes its name from the behavior map of Jacobs, as that of a stream coalgebra does,
 and its sequence from `Stream'.Seq.corec` of Mathlib, whose step gives either nothing or the output
-and the next state, as the coalgebra structure does. TypeScript writes the sequence as a stream of
-Effect, which ends where the sequence does.
+and the next state, as the coalgebra structure does.
 
 The coalgebra gives its step in a lawful monad, the identity monad `Id` unless a monad is given, as
-`StreamCoalgebra` does, so that a step may take an effect, such as one of `EffectFunctor`, and the
-coalgebras in the identity monad are those of the section. The coalgebra that maps every output is
+`StreamCoalgebra` does, so that a step may take an effect, and the coalgebras in the identity monad
+are those of the section. The coalgebra that maps every output is
 stated for every lawful monad, and the behavior and the steps in a monad, `behaviorM` and `stepsM`,
 are the unfold of the step in the monad until it gives nothing, a stream in the monad by its
 prefixes, which in the identity monad are the prefixes of the behavior and of the steps. Their
@@ -46,18 +45,7 @@ universe u
 
 /-- A sequence coalgebra, which gives from every state either nothing or an output and the next
 state in a monad. -/
-@[counterpart Jacobs.introductionToCoalgebra "Section 2.2.1"
-  typescript
-    r"A sequence coalgebra, which gives from every state either nothing or an output and the next
-    state in a monad."
-    (m → "Monad")
-    constructor
-      r"Creates a sequence coalgebra from the function that gives from every state either nothing
-      or an output and the next state."
-    effectConstructor
-      r"Creates a sequence coalgebra whose every step is an effect from the function that gives from
-      every state the effect of either nothing or an output and the next state, taking its types
-      from the annotations of the parameters of the function and from the effects it gives."]
+@[counterpart Jacobs.introductionToCoalgebra "Section 2.2.1"]
 abbrev SequenceCoalgebra (Output : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
@@ -66,10 +54,7 @@ abbrev SequenceCoalgebra (Output : Type u) (m : Type u → Type u := Id) [Monad 
 
 /-- The behavior of a sequence coalgebra, which gives from every state the sequence of the outputs
 that the coalgebra gives from the state on until it gives nothing. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
-  typescript
-    r"The behavior of a sequence coalgebra, which gives from every state the sequence of the outputs
-    that the coalgebra gives from the state on until it gives nothing."]
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
 def SequenceCoalgebra.behavior {Output : Type u} (coalgebra : SequenceCoalgebra Output)
     (state : coalgebra.V) : Stream'.Seq Output :=
   Stream'.Seq.corec coalgebra.str state
@@ -77,11 +62,7 @@ def SequenceCoalgebra.behavior {Output : Type u} (coalgebra : SequenceCoalgebra 
 /-- The steps of a sequence coalgebra, which gives from every state the sequence of the steps that
 the coalgebra takes from the state on until it gives nothing, each an output with the next state,
 the behavior of the coalgebra whose output is the whole step. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
-  typescript
-    r"The steps of a sequence coalgebra, which gives from every state the sequence of the steps that
-    the coalgebra takes from the state on until it gives nothing, each an output with the next
-    state, the behavior of the coalgebra whose output is the whole step."]
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
 def SequenceCoalgebra.steps {Output : Type u} (coalgebra : SequenceCoalgebra Output)
     (state : coalgebra.V) : Stream'.Seq ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
   Stream'.Seq.corec (fun current ↦
@@ -90,13 +71,6 @@ def SequenceCoalgebra.steps {Output : Type u} (coalgebra : SequenceCoalgebra Out
 
 /-- The coalgebra that maps every output of a sequence coalgebra by a function, upon the state space
 of the coalgebra. -/
-@[counterpart
-  typescript
-    r"The coalgebra that maps every output of a sequence coalgebra by a function, upon the state
-    space of the coalgebra."
-    effect
-      r"The coalgebra that maps every output of a sequence coalgebra whose every step is an effect
-      by a function, upon the state space of the coalgebra."]
 def SequenceCoalgebra.mapOutput {Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : SequenceCoalgebra Output m)
     (f : (output : Output) → MappedOutput) : SequenceCoalgebra MappedOutput m where
@@ -108,14 +82,7 @@ def SequenceCoalgebra.mapOutput {Output MappedOutput : Type u} {m : Type u → T
 
 /-- The behavior of a sequence coalgebra in a monad, which gives from every state the stream in the
 monad of the outputs that the coalgebra gives from the state on until it gives nothing. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
-  typescript
-    r"The behavior of a sequence coalgebra in a monad, which gives from every state the stream in
-    the monad of the outputs that the coalgebra gives from the state on until it gives nothing."
-    effect
-      r"The behavior of a sequence coalgebra whose every step is an effect, which gives from every
-      state the sequence of the outputs that the coalgebra gives from the state on until it gives
-      nothing, and fails where a step fails."]
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
 def SequenceCoalgebra.behaviorM {Output : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (coalgebra : SequenceCoalgebra Output m) (state : coalgebra.V) : MonadicStream m Output :=
   MonadicStream.unfoldOption (fun current ↦
@@ -125,15 +92,7 @@ def SequenceCoalgebra.behaviorM {Output : Type u} {m : Type u → Type u} [Monad
 /-- The steps of a sequence coalgebra in a monad, which gives from every state the stream in the
 monad of the steps that the coalgebra takes from the state on until it gives nothing, each an
 output with the next state. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"
-  typescript
-    r"The steps of a sequence coalgebra in a monad, which gives from every state the stream in the
-    monad of the steps that the coalgebra takes from the state on until it gives nothing, each an
-    output with the next state."
-    effect
-      r"The steps of a sequence coalgebra whose every step is an effect, which gives from every
-      state the sequence of the steps that the coalgebra takes from the state on until it gives
-      nothing, each an output with the next state, and fails where a step fails."]
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
 def SequenceCoalgebra.stepsM {Output : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (coalgebra : SequenceCoalgebra Output m) (state : coalgebra.V) :
     MonadicStream m ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
@@ -188,10 +147,6 @@ theorem stepsM_take {Output : Type u} (coalgebra : SequenceCoalgebra Output)
 
 /-- In every lawful monad, the behavior of a sequence coalgebra is the stream of the outputs of its
 steps. -/
-@[counterpart
-  typescript
-    r"Running a sequence coalgebra whose every step is an effect gives the outputs of its steps, and
-    the same failure."]
 theorem behaviorM_eq_map_stepsM {Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : SequenceCoalgebra Output m) (state : coalgebra.V) (count : ℕ) :
     coalgebra.behaviorM state count =
@@ -212,10 +167,6 @@ theorem behaviorM_eq_map_stepsM {Output : Type u} {m : Type u → Type u} [Monad
 
 /-- In every lawful monad, the behavior of the coalgebra that maps every output of a sequence
 coalgebra maps every output of the behavior of the coalgebra. -/
-@[counterpart
-  typescript
-    r"Running a sequence coalgebra whose every step is an effect with mapped outputs gives the
-    outputs of running it, mapped, and the same failure."]
 theorem behaviorM_mapOutput {Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : SequenceCoalgebra Output m)
     (f : (output : Output) → MappedOutput) (state : coalgebra.V) (count : ℕ) :
@@ -248,10 +199,6 @@ theorem behavior_destruct {Output : Type u}
 /-- The behavior of a sequence coalgebra at a state ends where the coalgebra gives nothing, and
 otherwise opens with the output that the coalgebra gives and goes on with the behavior at the next
 state. -/
-@[counterpart
-  typescript
-    r"Running a sequence coalgebra gives nothing where its structure gives nothing, and otherwise
-    the output of its structure and then what running it from the next state gives."]
 theorem behavior_eq {Output : Type u} (coalgebra : SequenceCoalgebra Output)
     (state : coalgebra.V) :
     let step : Option (Output × coalgebra.V) := coalgebra.str state
@@ -271,10 +218,6 @@ theorem behavior_eq {Output : Type u} (coalgebra : SequenceCoalgebra Output)
 /-- The steps of a sequence coalgebra at a state end where the coalgebra gives nothing, and
 otherwise open with the step that the coalgebra takes and go on with the steps from the next
 state. -/
-@[counterpart
-  typescript
-    r"Running the steps of a sequence coalgebra gives nothing where its structure gives nothing,
-    and otherwise the step of its structure and then what running them from the next state gives."]
 theorem steps_eq {Output : Type u} (coalgebra : SequenceCoalgebra Output)
     (state : coalgebra.V) :
     let step : Option (Output × coalgebra.V) := coalgebra.str state
@@ -294,9 +237,6 @@ theorem steps_eq {Output : Type u} (coalgebra : SequenceCoalgebra Output)
     exact Stream'.Seq.destruct_eq_cons h
 
 /-- The behavior of a sequence coalgebra at a state is the sequence of the outputs of its steps. -/
-@[counterpart
-  typescript
-    r"Running a sequence coalgebra gives the outputs of its steps."]
 theorem behavior_eq_map_steps {Output : Type u}
     (coalgebra : SequenceCoalgebra Output) (state : coalgebra.V) :
     coalgebra.behavior state = (coalgebra.steps state).map Prod.fst := by
@@ -324,9 +264,6 @@ theorem behavior_eq_map_steps {Output : Type u}
 
 /-- The behavior of the coalgebra that maps every output of a sequence coalgebra maps every output
 of the behavior of the coalgebra. -/
-@[counterpart
-  typescript
-    r"Running a sequence coalgebra with mapped outputs gives the outputs of running it, mapped."]
 theorem behavior_mapOutput {Output MappedOutput : Type u}
     (coalgebra : SequenceCoalgebra Output) (f : (output : Output) → MappedOutput)
     (state : coalgebra.V) :

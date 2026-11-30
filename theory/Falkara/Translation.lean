@@ -41,7 +41,7 @@ once, so the words and the values stay one to one.
 
 The rules lie in an extension of the environment, looked up in the entries of every module rather
 than in a state of the extension, as a translator imports the theory without the states of the
-extensions, as `Falkara.ExportTypeScript` looks an export up.
+extensions, as `Binding.Effect.Export` looks an export up.
 
 A former, a structural part, and a primitive are kinds of their own, as a translator reads a former
 into a type of the core, takes a structural part apart by its own reading, and passes a primitive

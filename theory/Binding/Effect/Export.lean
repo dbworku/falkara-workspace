@@ -13,13 +13,13 @@ public import Lean.EnvExtension
 The module defines a declaration that the translator writes as TypeScript, the documentation
 comment and the clauses that it takes there, the documentation comments of the functions that the
 translator derives from it, each by its role, and the record of every such declaration, which the
-attribute `counterpart` of `Falkara.Counterpart` fills while a module compiles and the translator
-reads when it runs.
+command `export_typescript` of `Binding.Effect.ExportTypeScript` fills while a module compiles and
+the translator reads when it runs.
 
 ## Implementation Notes
 
-The record lies apart from the attribute, as the translator reads it when it runs and the attribute
-fills it while a module compiles, so the record is ordinary code and the attribute a metaprogram,
+The record lies apart from the command, as the translator reads it when it runs and the command
+fills it while a module compiles, so the record is ordinary code and the command a metaprogram,
 which imports this module at both phases.
 
 The exports lie in an extension of the environment rather than in a parametric attribute, as a
@@ -64,7 +64,7 @@ take. -/
 def Derived.order : List Derived :=
   [.schema, .constructor, .effectConstructor, .axioms, .instance, .effect]
 
-/-- Gives the word that names a role in the attribute `counterpart`. -/
+/-- Gives the word that names a role in the command `export_typescript`. -/
 def Derived.word : Derived → String
   | .schema => "schema"
   | .constructor => "constructor"
@@ -113,6 +113,14 @@ def exportsOf (environment : Lean.Environment) : List Export :=
 /-- Tells whether the translator writes a declaration as TypeScript. -/
 def isExported (environment : Lean.Environment) (declaration : Lean.Name) : Bool :=
   (exportsOf environment).any (·.declaration == declaration)
+
+/-- Gives the imported module that exports a declaration as TypeScript, where one exports it. -/
+def exportingModuleOf? (environment : Lean.Environment) (declaration : Lean.Name) :
+    Option Lean.Name :=
+  (List.range environment.header.moduleNames.size).findSome? fun index ↦
+    if (exportExtension.getModuleEntries environment index).any (·.declaration == declaration) then
+      environment.header.moduleNames[index]?
+    else none
 
 /-- Gives the documentation comment that a declaration takes in TypeScript, where the translator
 writes the declaration. -/

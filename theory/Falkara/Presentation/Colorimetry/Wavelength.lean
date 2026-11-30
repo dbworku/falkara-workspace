@@ -7,7 +7,7 @@ module
 
 public import Mathlib.Data.Nat.Notation
 
-import Falkara.Counterpart
+import Citation.Counterpart
 import Falkara.References
 
 /-!

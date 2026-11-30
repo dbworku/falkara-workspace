@@ -26,12 +26,10 @@ functor in a monad. The count is a count of steps rather than of outputs, as the
 the result gives no output. Only the unfold of the module makes a resumption in a monad, and it
 gives at a larger count a prefix that extends the prefix at a smaller one and keeps a result once
 given, which a function of the counts need not. The outputs map every prefix to its outputs, so
-they keep that coherence, as `Falkara.Simulation.MonadicStream.map` does, and the translator writes
-them by the stream of Effect of the outputs of a channel.
+they keep that coherence, as `Falkara.Simulation.MonadicStream.map` does.
 
 The unfold takes the form of `Falkara.Simulation.Resumption.corec`, the result before the output and
-the next state, so that the translator writes it by the stream of Effect whose pages are effects,
-`Stream.paginate`, under the channel that ends with the result.
+the next state.
 -/
 
 @[expose] public section

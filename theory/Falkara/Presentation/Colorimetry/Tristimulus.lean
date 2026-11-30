@@ -8,7 +8,7 @@ module
 public import Falkara.Presentation.Colorimetry.Illuminant
 public import Falkara.Presentation.Colorimetry.Observer
 
-import Falkara.Counterpart
+import Citation.Counterpart
 import Falkara.References
 import Mathlib.Algebra.BigOperators.Ring.List
 import Mathlib.Algebra.Ring.Rat
@@ -68,20 +68,7 @@ reference color stimuli $[X]$, $[Y]$, and $[Z]$ of the CIE 1931 standard colorim
 @[counterpart CIE.internationalLightingVocabulary "17-23-045"
   (X := "17-23-038")
   (Y := "17-23-038")
-  (Z := "17-23-038")
-  typescript
-    r"A triple of the amounts $X$, $Y$, and $Z$ that match the color of a color stimulus by the
-    reference color stimuli $[X]$, $[Y]$, and $[Z]$ of the CIE 1931 standard colorimetric system."
-    (X
-      r"The amount of the reference color stimulus $[X]$.")
-    (Y
-      r"The amount of the reference color stimulus $[Y]$.")
-    (Z
-      r"The amount of the reference color stimulus $[Z]$.")
-    schema
-      r"A schema that decodes tristimulus values from their amounts $X$, $Y$, and $Z$."
-    constructor
-      r"Creates tristimulus values from their amounts $X$, $Y$, and $Z$ without checking them."]
+  (Z := "17-23-038")]
 structure Tristimulus where
   /-- The amount of the reference color stimulus $[X]$. -/
   X : ℚ
@@ -93,19 +80,13 @@ structure Tristimulus where
 
 /-- Gives the tristimulus values of the additive mixture of two color stimuli as the sums of their
 amounts, $X_1 + X_2$, $Y_1 + Y_2$, and $Z_1 + Z_2$. -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-040"
-  typescript
-    r"Gives the tristimulus values of the additive mixture of two color stimuli as the sums of their
-    amounts, $X_1 + X_2$, $Y_1 + Y_2$, and $Z_1 + Z_2$."]
+@[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 def Tristimulus.add (first second : Tristimulus) : Tristimulus :=
   ⟨first.X + second.X, first.Y + second.Y, first.Z + second.Z⟩
 
 /-- Gives the tristimulus values of a factor $c$ of units of a color stimulus as the products of the
 factor and its amounts, $cX$, $cY$, and $cZ$. -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-040"
-  typescript
-    r"Gives the tristimulus values of a factor $c$ of units of a color stimulus as the products of
-    the factor and its amounts, $cX$, $cY$, and $cZ$."]
+@[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 def Tristimulus.scale (tristimulus : Tristimulus) (factor : ℚ) : Tristimulus :=
   ⟨factor * tristimulus.X, factor * tristimulus.Y, factor * tristimulus.Z⟩
 
@@ -128,12 +109,7 @@ luminance factor $Y$ is 1,
 $X = \sum_{\lambda} S(\lambda)\,\bar{x}(\lambda) / \sum_{\lambda} S(\lambda)\,\bar{y}(\lambda)$,
 $Y = 1$, and
 $Z = \sum_{\lambda} S(\lambda)\,\bar{z}(\lambda) / \sum_{\lambda} S(\lambda)\,\bar{y}(\lambda)$. -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-081"
-  typescript
-    r"The tristimulus values of the white, those of CIE standard illuminant D65 scaled so that their
-    luminance factor $Y$ is 1, $X = \sum_{\lambda} S(\lambda)\,\bar{x}(\lambda) / \sum_{\lambda}
-    S(\lambda)\,\bar{y}(\lambda)$, $Y = 1$, and $Z = \sum_{\lambda} S(\lambda)\,\bar{z}(\lambda) /
-    \sum_{\lambda} S(\lambda)\,\bar{y}(\lambda)$."]
+@[counterpart CIE.internationalLightingVocabulary "17-23-081"]
 def Tristimulus.white : Tristimulus :=
   (Tristimulus.ofColorStimulusFunction relativeSpectralPowerAt).scale
     (Tristimulus.ofColorStimulusFunction relativeSpectralPowerAt).Y⁻¹
@@ -149,20 +125,14 @@ theorem white_eq : Tristimulus.white =
 
 /-- The additive mixture of two color stimuli is the same in either order,
 $X_1 + X_2 = X_2 + X_1$ and likewise for $Y$ and $Z$. -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-040"
-  typescript
-    r"The additive mixture of two color stimuli is the same in either order, $X_1 + X_2 = X_2 + X_1$
-    and likewise for $Y$ and $Z$."]
+@[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 theorem add_comm (first second : Tristimulus) : first.add second = second.add first := by
   simp only [Tristimulus.add, Tristimulus.mk.injEq]
   refine ⟨?_, ?_, ?_⟩ <;> grind
 
 /-- The additive mixture of three color stimuli is the same in either grouping,
 $(X_1 + X_2) + X_3 = X_1 + (X_2 + X_3)$ and likewise for $Y$ and $Z$. -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-040"
-  typescript
-    r"The additive mixture of three color stimuli is the same in either grouping, $(X_1 + X_2) + X_3
-    = X_1 + (X_2 + X_3)$ and likewise for $Y$ and $Z$."]
+@[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 theorem add_assoc (first second third : Tristimulus) :
     (first.add second).add third = first.add (second.add third) := by
   simp only [Tristimulus.add, Tristimulus.mk.injEq]
@@ -170,10 +140,7 @@ theorem add_assoc (first second third : Tristimulus) :
 
 /-- A factor of units of the additive mixture of two color stimuli is the mixture of that factor of
 units of each, $c\,(X_1 + X_2) = c\,X_1 + c\,X_2$ and likewise for $Y$ and $Z$. -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-040"
-  typescript
-    r"A factor of units of the additive mixture of two color stimuli is the mixture of that factor
-    of units of each, $c\,(X_1 + X_2) = c\,X_1 + c\,X_2$ and likewise for $Y$ and $Z$."]
+@[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 theorem scale_add (first second : Tristimulus) (factor : ℚ) :
     (first.add second).scale factor = (first.scale factor).add (second.scale factor) := by
   simp only [Tristimulus.add, Tristimulus.scale, Tristimulus.mk.injEq]
@@ -181,10 +148,7 @@ theorem scale_add (first second : Tristimulus) (factor : ℚ) :
 
 /-- The additive mixture of a color stimulus and $-1$ units of it has the tristimulus values of
 black, $X + (-1)\,X = 0$ and likewise for $Y$ and $Z$. -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-040"
-  typescript
-    r"The additive mixture of a color stimulus and $-1$ units of it has the tristimulus values of
-    black, $X + (-1)\,X = 0$ and likewise for $Y$ and $Z$."]
+@[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 theorem add_scale_neg_one (tristimulus : Tristimulus) :
     tristimulus.add (tristimulus.scale (-1)) = ⟨0, 0, 0⟩ := by
   simp only [Tristimulus.add, Tristimulus.scale, Tristimulus.mk.injEq]

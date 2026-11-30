@@ -1,4 +1,4 @@
-// Written by the translator from `Falkara.Simulation.Functor.EffectFunctor`, so every change by hand is lost when the translator runs.
+// Written by the translator from `Binding.Effect.Simulation.Functor.EffectFunctor`, so every change by hand is lost when the translator runs.
 import { Effect, type HKT } from 'effect';
 
 import * as Functor from '#src/Functor';

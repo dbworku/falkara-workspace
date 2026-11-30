@@ -39,7 +39,7 @@ of the theory, a function that gives a function. The accumulating map of Effect 
 state before the list of the outputs, so the step of the theory composes with a closed adapter,
 `([output, next]) => [next, [output]] as const`. Upon a stream that ends, both are assumed to give
 the prefix that the theory states upon every stream that opens with the elements of the stream,
-`Stream'.take_mapAccum_append` and `Stream'.take_scan_append`, and to end after it, which no vector
+`Stream'.take_mapAccum_append` and `Stream'.take_scanl_append`, and to end after it, which no vector
 checks.
 
 The first element and the rest of a sequence have no rule, as a stream of Effect gives them only by

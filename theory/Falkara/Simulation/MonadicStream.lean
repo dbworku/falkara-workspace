@@ -5,8 +5,9 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.Simulation.Applicative
-public import Falkara.Simulation.Stream
+public import Falkara.Mathlib.Applicative
+public import Falkara.Mathlib.Stream
+public import Mathlib.Control.Basic
 public import Mathlib.Data.Seq.Defs
 
 import Mathlib.Data.Seq.Basic
@@ -39,9 +40,14 @@ stream in a monad, and each gives at a larger count a prefix that extends the pr
 one, which a function of the counts need not.
 
 The combinators take the forms of `Stream'.corec'`, `Stream'.Seq.corec`, `Stream'.mapAccum`, and
-`Stream'.scan`, the state before the next element, so that the translator writes them by the
-streams of Effect whose steps are effects, `Stream.unfold`, `Stream.mapAccumEffect`, and
-`Stream.scanEffect`, and the runs of the systems in a monad by them.
+`Stream'.scanl`, the state before the next element, and the runs of the systems in a monad are
+stated by them.
+
+A commutative monad is the class `CommApplicative` of Mathlib, whose law runs two computations in
+either order to the same pairs, as Definition 5.2.9 of Jacobs states it by the double strength. The
+identity monad is one, while the monad of the results that may fail is none, as two failures fail
+with the first. The laws of two steps in series and side by side bind the law to the rest of each
+law, so that the step of the second and the rest of the first run in either order.
 -/
 
 @[expose] public section
@@ -133,15 +139,15 @@ theorem mapAccum_id {σ α β : Type u} (step : σ → α → β × σ) (state :
 
 /-- In the identity monad, every prefix of a scan is the prefix of the scan of the stream. -/
 theorem scan_id {σ α : Type u} (step : σ → α → σ) (state : σ) (inputs : Stream' α) (count : ℕ) :
-    scan (m := Id) step state inputs count = (Stream'.scan step state inputs).take count := by
+    scan (m := Id) step state inputs count = (Stream'.scanl step state inputs).take count := by
   induction count generalizing state inputs with
   | zero => rfl
   | succ count ih =>
     cases count with
     | zero =>
-      rw [Stream'.scan, Stream'.corec'_eq]; rfl
+      rw [Stream'.scanl, Stream'.corec'_eq]; rfl
     | succ count =>
-      rw [Stream'.scan, Stream'.corec'_eq, Stream'.take_succ_cons]
+      rw [Stream'.scanl, Stream'.corec'_eq, Stream'.take_succ_cons]
       exact congrArg (state :: ·) (ih (step state inputs.head) inputs.tail)
 
 /-- In the identity monad, every prefix of a map is the map of the prefix. -/
@@ -278,8 +284,14 @@ theorem mapAccum_series [CommApplicative m] {σ τ α β γ : Type u} (first : �
     simp only [mapAccum_succ, bind_assoc, bind_map_left, ih, map_bind]
     congr 1
     funext firstResult
-    rw [bind_comm_of_commApplicative]
-    rfl
+    -- The step of the second and the rest of the first run in either order, as the monad is
+    -- commutative, which its law states of their pairs.
+    have h := congrArg (· >>= fun (pair : (γ × τ) × List β) ↦
+        (fun rest ↦ pair.1.1 :: rest) <$> mapAccum second pair.1.2 (pair.2 ++ₛ rest) count)
+      (CommApplicative.commutative_prod (second secondState firstResult.1)
+        (mapAccum first firstResult.2 inputs.tail count))
+    simp only [seq_eq_bind_map, bind_assoc, bind_map_left] at h
+    exact h
 
 /-- In a commutative lawful monad, the accumulating map of two steps side by side pairs the
 accumulating maps of the two upon the parts of the inputs. -/
@@ -301,8 +313,15 @@ theorem mapAccum_parallel [CommApplicative m] {σ τ α β γ δ : Type u} (firs
       Stream'.head_map, Stream'.tail_map]
     congr 1
     funext firstResult
-    conv_rhs => rw [bind_comm_of_commApplicative]
-    rfl
+    -- The step of the second and the rest of the first run in either order, as the monad is
+    -- commutative, which its law states of their pairs.
+    have h := congrArg (· >>= fun (pair : (δ × τ) × List γ) ↦
+        (fun rest ↦ (firstResult.1, pair.1.1) :: pair.2.zip rest) <$>
+          mapAccum second pair.1.2 (inputs.tail.map Prod.snd) count)
+      (CommApplicative.commutative_prod (second secondState inputs.head.2)
+        (mapAccum first firstResult.2 (inputs.tail.map Prod.fst) count))
+    simp only [seq_eq_bind_map, bind_assoc, bind_map_left] at h
+    exact h
 
 end MonadicStream
 

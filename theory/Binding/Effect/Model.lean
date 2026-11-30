@@ -1,0 +1,65 @@
+/-
+Copyright (c) 2026 Filip Falcon. All rights reserved.
+Released under MIT license as described in the file LICENSE.
+Authors: Filip Falcon
+-/
+module
+
+public import Mathlib.CategoryTheory.Types.Basic
+
+import Citation.Counterpart
+import Falkara.References
+import Falkara.TranslationRule
+
+/-!
+# Model
+
+The module defines the model of Effect, the effect functor, the monad of the computations that read
+requirements of a type `R` and either fail with a failure of a type `E` or give a value, as the
+monad transformer `ReaderT` of Lean over the monad of exceptions `Except` states it, and the action
+of the functor of the effects on a morphism, which a translator reads as the body of its instance.
+
+## Implementation Notes
+
+The model states what the binding assumes that an effect of Effect does on what the translator
+writes: it reads its requirements, and it fails or succeeds. The model leaves out what an effect of
+Effect does beyond that, by decision rather than by oversight: fibers, interruption, concurrency,
+asynchrony, defects, scopes, schedules, laziness, chunking, and the safety of the stack. A
+computation of the model runs at once as a function of its requirements, whereas an effect of
+Effect may also wait, as the laws of the monad hold alike.
+
+The model lies in the binding rather than in the theory, as no definition and no theorem of the
+theory names it: every function on the systems is stated for every lawful monad, and the translator
+finds the model by its shape, a declaration whose value is `ReaderT R (Except E)`, rather than by
+its name.
+
+The action of the functor of the effects names its functor, the computations that read
+requirements and may fail, as Lean infers no functor from the object of the functor of Mathlib, and
+it lies beside the model rather than among the equations of `Falkara.Translation.Instances`, as the
+translation names no binding.
+-/
+
+public section
+
+namespace Falkara.Simulation
+
+open CategoryTheory
+
+universe u
+
+/-- The effect functor, the monad of the computations that read requirements of type `R` and either
+fail with a failure of type `E` or give a value. -/
+@[counterpart Mathlib.library ReaderT]
+abbrev EffectFunctor (E R : Type u) : Type u → Type u :=
+  ReaderT R (Except E)
+
+/-- The functor of the effects maps the value of a computation by a morphism. -/
+theorem EffectFunctor.map_eq {E R X Y : Type u} (f : X ⟶ Y)
+    (value : (ofTypeFunctor (EffectFunctor E R)).obj X) :
+    ((ofTypeFunctor (EffectFunctor E R)).map f) value =
+      @Functor.map (ReaderT R (Except E)) _ _ _ f value :=
+  rfl
+
+end Falkara.Simulation
+
+translation_instance Falkara.Simulation.EffectFunctor Falkara.Simulation.EffectFunctor.map_eq

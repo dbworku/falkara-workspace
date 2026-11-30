@@ -3,7 +3,7 @@ module
 public import Falkara.Presentation.Colorimetry.Observer
 public import Falkara.Presentation.Colorimetry.Wavelength
 
-import Falkara.Counterpart
+import Citation.Counterpart
 import Falkara.References
 
 /-!

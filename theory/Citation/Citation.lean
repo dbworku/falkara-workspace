@@ -13,7 +13,7 @@ public import Mathlib.Data.Nat.Notation
 
 The module defines a work that the theory cites, a file of a data set, an item of a work, and the
 record of the item that every declaration of the theory states, which the attribute `counterpart`
-of `Falkara.Counterpart` fills while a module compiles and the translator reads when it runs.
+of `Citation.Counterpart` fills while a module compiles and the translator reads when it runs.
 
 ## Implementation Notes
 

@@ -3,7 +3,7 @@ module
 public import TranslatorTest.Fixture.Clock
 public import Mathlib.Data.Stream.Defs
 
-import Falkara.Counterpart
+import Binding.Effect.ExportTypeScript
 
 /-!
 # Bell
@@ -31,19 +31,16 @@ def Bell.peal {B : Type} (bell : Bell B) (state : bell.V) : Stream' B :=
 def Bell.answer {B : Type} (bell : Bell B) (state : bell.V) (heard : Stream' B) : Stream' (B × B) :=
   Stream'.zip Prod.mk heard (bell.peal state)
 
-attribute [counterpart
-  typescript
-    r"A bell that rings a chime and moves to its next state."
-    constructor
-      r"Creates a bell from the function that gives its chime and its next state."] Bell
+export_typescript Bell
+  r"A bell that rings a chime and moves to its next state."
+  constructor
+    r"Creates a bell from the function that gives its chime and its next state."
 
-attribute [counterpart
-  typescript
-    r"The peal of a bell, the stream of the chimes that it rings from a state on."] Bell.peal
+export_typescript Bell.peal
+  r"The peal of a bell, the stream of the chimes that it rings from a state on."
 
-attribute [counterpart
-  typescript
-    r"The answer of a bell to the chimes it hears, every chime it hears with the chime it
-    rings."] Bell.answer
+export_typescript Bell.answer
+  r"The answer of a bell to the chimes it hears, every chime it hears with the chime it
+  rings."
 
 end Geometry

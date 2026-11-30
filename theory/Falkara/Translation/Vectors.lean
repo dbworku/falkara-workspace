@@ -147,7 +147,7 @@ def streamMapAccum : Stream' Rat :=
 
 /-- The states that a step gives from 1 upon 1, 2, and then 3 without end. -/
 def streamScan : Stream' Rat :=
-  Stream'.scan (fun (total number : Rat) ↦ total * 2 + number) 1
+  Stream'.scanl (fun (total number : Rat) ↦ total * 2 + number) 1
     (Stream'.cons 1 (Stream'.cons 2 (Stream'.const 3)))
 
 /-- The rational numbers from 0 on, which a step gives as the right summand of a sum. -/

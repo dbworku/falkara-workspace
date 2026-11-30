@@ -32,8 +32,7 @@ The result comes first in the sum, as the functor of the binary coproducts takes
 before the state, as the functor of the binary products takes it.
 
 The outputs are the sequence of Mathlib, `Stream'.Seq`, that the right summand of every step gives
-as an option, `Sum.getRight?`, so that the translator writes them by the stream of Effect of the
-outputs of a channel, which ends where the channel ends and forgets its result.
+as an option, `Sum.getRight?`, which ends where the resumption ends and forgets its result.
 -/
 
 @[expose] public section

@@ -1,6 +1,7 @@
 module
 
 meta import Translator.Main
+import Binding.Effect.Cli.Filename
 import Falkara.Translation.Rules
 
 import all Falkara.Cli.Filename

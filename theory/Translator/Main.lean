@@ -32,14 +32,14 @@ import Translator.Target.TypeScript.Print
 /-!
 # Main
 
-The module defines the program `translator`, which writes the declarations that the theory of a
-package gives a counterpart in TypeScript into files of TypeScript, a file for every module of the
-theory, as a composition of the phases of the translator: it reads a module of the theory into
-trees, translates the trees into the core, lowers the core into the declarations of Effect, and
-prints them with the imports that they name.
+The module defines the program `translator`, which writes the declarations of the theory of a
+package that the binding exports by the command `export_typescript` into files of TypeScript, a
+file for every module of the theory, as a composition of the phases of the translator: it reads a
+module of the theory into trees, translates the trees into the core, lowers the core into the
+declarations of Effect, and prints them with the imports that they name.
 The program takes the directory of the theory of the package, such as `Presentation` for
-`Falkara/Presentation`, and the directory of the source of the package, and writes the
-declarations of every module of the theory, such as
+`Falkara/Presentation` and `Binding/Effect/Presentation`, and the directory of the source of the
+package, and writes the declarations of every module of the theory, such as
 `Falkara/Simulation/Coalgebra/MealyMachine.lean`, into the file of the path that the module `Path`
 gives in the directory of the source, such as `Coalgebra/MealyMachine.ts`, the module of the
 package itself, named without the namespace of the package, such as `Falkara.Simulation`, as the
@@ -53,17 +53,17 @@ function and every instance takes its body from the theory: the program reads it
 the equation of its value or of its instance that the rules give, and writes its implementation
 into the file, and fails with the reason where the definition has no implementation. The program
 writes the entry point of the package, `Entrypoint.ts`, which exports every module of the theory as
-a namespace, where the package keeps no module of its own. The program
-writes the theorems of a module that the theory gives a counterpart in TypeScript into the file of
-tests of the same path, such as `Coalgebra/MealyMachine.test.ts`, as the translator reads a theorem
-into a tree under its variables, translates it into a specification of the core, and lowers the
-specification into a test of Effect, and the laws of the class of functors at every instance of the
-module into tests of the same file, such as `Functor.test.ts`. The program writes no path that
-holds a file by hand, which a file whose first line is no header of the translator is, and fails
-there. Before it writes a file, the program fails with a reason for every comment that the
-attribute `counterpart` gives a declaration under a role whose function the translator never
-derives from it, such as `constructor` on a function, and it fails at a declaration that lacks the
-comment of a function the translator derives from it.
+a namespace, where the package keeps no module of its own. The program writes the theorems of a
+module that the binding exports into the file of tests of the same path, such as
+`Coalgebra/MealyMachine.test.ts`, as the translator reads a theorem into a tree under its variables,
+translates it into a specification of the core, and lowers the specification into a test of
+Effect, and the laws of the class of functors at every instance of the module into tests of the
+same file, such as `Functor.test.ts`. The program writes no path that holds a file by hand, which a
+file whose first line is no header of the translator is, and fails there. Before it writes a file,
+the program fails with a reason for every comment that the command `export_typescript` gives a
+declaration under a role whose function the translator never derives from it, such as
+`constructor` on a function, and it fails at a declaration that lacks the comment of a function the
+translator derives from it.
 
 Given the word `palette`, the directory of the theory of a package, a module of the theory, such as
 `Falkara.Simulation.Coalgebra.MealyMachine`, and a file, the program writes instead the palette of
@@ -87,11 +87,11 @@ it cannot read or write.
 
 The mode `design` alone elaborates the texts of Lean that a design holds, by
 `Translator.Lean.Design`, the one module of the translator that imports the elaborator of Lean, and
-the program takes the interpreter of Lean for it. Every mode imports the modules of the theory with
-their environment extensions and runs their initializers, the mode `design` for the notations of
-the texts, the writing of the files for the information of the matchers that the body of a
-function takes its patterns apart by, and every mode for the instances of the monads that a
-function in a monad is written at.
+the program takes the interpreter of Lean for it. Every mode imports the modules of the theory and
+of its binding with their environment extensions and runs their initializers, the mode `design` for
+the notations of the texts, the writing of the files for the information of the matchers that the
+body of a function takes its patterns apart by, and every mode for the instances of the monads that
+a function in a monad is written at.
 
 The program writes a file for every module of the theory rather than for every module of the
 package, as Effect keeps a module for every data type.
@@ -100,7 +100,8 @@ A module of the theory is the module of the package, and a module of the package
 path fails the program rather than takes the declarations of the theory beside it, and the program
 deletes nothing itself. The header and the file `.gitattributes` mark every file that the program
 writes as generated, and the header names the translator and the module of the theory that the
-file comes from.
+file comes from, or the module of the binding where the binding declares the declarations of the
+file, such as the effect functor.
 
 The imports of a file follow from the names that its declarations name alone, so a file imports
 exactly what it names.
@@ -193,8 +194,8 @@ def derivedOf : DeclarationKind → List Falkara.ExportTypeScript.Derived
   | .functor | .curriedFunctor | .typeConstructor => [.instance]
   | .type | .function | .value => []
 
-/-- Gives a refusal for every comment that the attribute `counterpart` gives a declaration of the
-theory under a role whose function the translator never derives from the declaration, such as a
+/-- Gives a refusal for every comment that the command `export_typescript` gives a declaration of
+the theory under a role whose function the translator never derives from the declaration, such as a
 constructor of a function. -/
 def surplusOf (name : Lean.Name) : Lean.MetaM (List Refusal) := do
   let environment ← Lean.getEnv
@@ -456,10 +457,14 @@ def vectorFileOf : Lean.MetaM String := do
         when the translator runs." tests)
   | .error refusal => Lean.throwError refusal.render
 
-/-- Gives every module of the theory of a package, the files of Lean under the directory of the
-theory, such as `Falkara/Presentation`. -/
+/-- Gives every module of the theory of a package and of its binding, the files of Lean under the
+directory of the theory, such as `Falkara/Presentation`, and then under the directory of the theory
+in the binding, such as `Binding/Effect/Presentation`. -/
 def modulesOf (directoryOfTheory : String) : IO (List Lean.Name) := do
-  return (← (System.FilePath.mk "Falkara" / directoryOfTheory).walkDir).toList.filterMap fun path ↦
+  let paths ← [System.FilePath.mk "Falkara" / directoryOfTheory,
+    System.FilePath.mk "Binding" / "Effect" / directoryOfTheory].flatMapM fun root ↦ do
+      return (← root.walkDir).toList
+  return paths.filterMap fun path ↦
     if path.extension == some "lean" then
       some ((path.withExtension "").components.foldl Lean.Name.mkStr .anonymous)
     else none

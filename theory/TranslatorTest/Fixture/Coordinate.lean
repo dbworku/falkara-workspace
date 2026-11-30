@@ -1,6 +1,6 @@
 module
 
-import Falkara.Counterpart
+import Binding.Effect.ExportTypeScript
 
 /-!
 # Coordinate
@@ -19,30 +19,27 @@ structure Coordinate where
   /-- The value of the coordinate. -/
   value : Rat
 
-attribute [counterpart
-  typescript
-    r"A coordinate of a point."
-    (value
-      r"The value of the coordinate.")
-    schema
-      r"A schema of a coordinate of a point, which decodes its value."
-    constructor
-      r"Brands a coordinate from its value without a check."] Coordinate
+export_typescript Coordinate
+  r"A coordinate of a point."
+  (value
+    r"The value of the coordinate.")
+  schema
+    r"A schema of a coordinate of a point, which decodes its value."
+  constructor
+    r"Brands a coordinate from its value without a check."
 
 /-- The coordinate whose value is 1. -/
 def unit : Coordinate :=
   ⟨1⟩
 
-attribute [counterpart
-  typescript
-    r"The coordinate whose value is 1."] unit
+export_typescript unit
+  r"The coordinate whose value is 1."
 
 /-- The coordinate shifted by an offset. -/
 def Coordinate.shift (coordinate : Coordinate) (offset : Rat) : Coordinate :=
   ⟨coordinate.value + offset⟩
 
-attribute [counterpart
-  typescript
-    r"The coordinate shifted by an offset."] Coordinate.shift
+export_typescript Coordinate.shift
+  r"The coordinate shifted by an offset."
 
 end Geometry

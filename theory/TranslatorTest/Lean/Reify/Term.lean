@@ -2,6 +2,13 @@ module
 
 public meta import Translator.Lean.Reify
 public meta import Translator.Lean.Reify.Term
+import Binding.Effect.Simulation.Coalgebra
+import Binding.Effect.Simulation.Coalgebra.MealyMachine
+import Binding.Effect.Simulation.Coalgebra.StreamCoalgebra
+import Binding.Effect.Simulation.Functor
+import Binding.Effect.Simulation.Functor.BinaryProductFunctor
+import Binding.Effect.Simulation.Functor.EffectFunctor
+import Binding.Effect.Simulation.Functor.ExponentFunctor
 import Falkara.Translation.Rules
 import all Falkara.Simulation.Coalgebra
 import all Falkara.Simulation.Coalgebra.MealyMachine

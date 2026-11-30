@@ -7,7 +7,7 @@ module
 
 public import Mathlib.Data.Rat.Init
 
-import Falkara.Counterpart
+import Citation.Counterpart
 import Falkara.References
 
 set_option linter.style.header false

@@ -7,7 +7,7 @@ module
 
 public import Mathlib.Data.Nat.Notation
 
-import Falkara.Counterpart
+import Citation.Counterpart
 import Falkara.References
 
 /-!
@@ -21,15 +21,12 @@ directory it starts at, as such a filename is neither dot nor dot-dot.
 ## Implementation Notes
 
 A filename is a subtype of a string by a condition that gives a boolean, as the kernel of Lean
-computes the condition and the translator writes the condition as the filter of the schema of the
-filename. The condition joins four conditions, each of which states the item of a single work, so a
-theorem of a filename rests on the condition it needs alone.
+computes the condition. The condition joins four conditions, each of which states the item of a
+single work, so a theorem of a filename rests on the condition it needs alone.
 
 The conditions read a name as a list of characters, as the kernel of Lean reduces a list and gets
 stuck on the functions of a string that walk its bytes, such as `String.all`. The portable filename
-character set is the list of its characters, as the standard lists it, and every condition applies
-its functions to their arguments, so that the translator writes every condition from its
-definition by the rules of the strings, the characters, and the lists.
+character set is the list of its characters, as the standard lists it.
 
 A portable filename counts its length in characters, which equals its length in bytes, as every
 portable filename character takes one byte in UTF-8.
@@ -39,9 +36,7 @@ note alone, as a filename that the library writes is passed as an argument to pr
 command line, which take it as an option, such as `-rf`.
 
 A filename excludes dot and dot-dot by the period they end with, so the theorems that a filename is
-neither follow from the condition as the kernel of Lean computes it at the two names. The closed
-theorems of the conditions, each decided by the kernel at a name that its source names, are the
-tests of the conditions in TypeScript.
+neither follow from the condition as the kernel of Lean computes it at the two names.
 
 A reserved name takes a name of a device followed by an extension, such as `NUL.txt`, as the name
 of the device, and compares the name in uppercase, as Windows takes the name of a device in either
@@ -57,15 +52,11 @@ namespace Falkara.Cli
 
 /-- The greatest number of bytes in a filename that every system conforming to the X/Open System
 Interfaces accepts. -/
-@[counterpart IEEE.portableOperatingSystemInterface "{_XOPEN_NAME_MAX}"
-  typescript
-    r"The greatest number of bytes in a filename that every system conforming to the X/Open System
-    Interfaces accepts."]
+@[counterpart IEEE.portableOperatingSystemInterface "{_XOPEN_NAME_MAX}"]
 def maximumFilenameLength : ℕ := 255
 
 /-- The names that Windows reserves for devices, alone or followed by an extension. -/
-@[counterpart Microsoft.namingFiles "naming-conventions"
-  typescript r"The names that Windows reserves for devices, alone or followed by an extension."]
+@[counterpart Microsoft.namingFiles "naming-conventions"]
 def reservedNames : List String :=
   ["CON", "PRN", "AUX", "NUL",
     "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
@@ -73,23 +64,18 @@ def reservedNames : List String :=
 
 /-- The portable filename character set, as the standard lists it: the letters from `A` to `Z` and
 from `a` to `z`, the digits from `0` to `9`, `.`, `_`, and `-`. -/
-@[counterpart IEEE.portableOperatingSystemInterface "3.265"
-  typescript r"The characters of the portable filename character set."]
+@[counterpart IEEE.portableOperatingSystemInterface "3.265"]
 def portableFilenameCharacters : List Char :=
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-".toList
 
 /-- Tells whether a character is in the portable filename character set. -/
-@[counterpart IEEE.portableOperatingSystemInterface "3.265"
-  typescript r"Tells whether a character is in the portable filename character set."]
+@[counterpart IEEE.portableOperatingSystemInterface "3.265"]
 def isPortableFilenameCharacter (character : Char) : Bool :=
   portableFilenameCharacters.contains character
 
 /-- Tells whether a name is a portable filename, 1 to 255 characters of the portable filename
 character set. -/
-@[counterpart IEEE.portableOperatingSystemInterface "3.264"
-  typescript
-    r"Tells whether a name is a portable filename, 1 to 255 characters of the portable filename
-    character set."]
+@[counterpart IEEE.portableOperatingSystemInterface "3.264"]
 def isPortableFilename (name : String) : Bool :=
   let characters := name.toList
   1 ≤ characters.length && characters.length ≤ maximumFilenameLength &&
@@ -97,28 +83,19 @@ def isPortableFilename (name : String) : Bool :=
 
 /-- Tells whether a name starts with a hyphen-minus, which a program takes as an option when the
 name is passed as an argument on the command line. -/
-@[counterpart IEEE.portableOperatingSystemInterface "3.264"
-  typescript
-    r"Tells whether a name starts with a hyphen-minus, which a program takes as an option when the
-    name is passed as an argument on the command line."]
+@[counterpart IEEE.portableOperatingSystemInterface "3.264"]
 def hasLeadingHyphenMinus (name : String) : Bool :=
   name.toList.head?.any fun character ↦ character == '-'
 
 /-- Tells whether a name ends with a period, which Windows drops from the name of a file or a
 directory. -/
-@[counterpart Microsoft.namingFiles "naming-conventions"
-  typescript
-    r"Tells whether a name ends with a period, which Windows drops from the name of a file or a
-    directory."]
+@[counterpart Microsoft.namingFiles "naming-conventions"]
 def hasTrailingPeriod (name : String) : Bool :=
   name.toList.getLast?.any fun character ↦ character == '.'
 
 /-- Tells whether a name is one that Windows reserves for a device, alone or followed by an
 extension, in either case. -/
-@[counterpart Microsoft.namingFiles "naming-conventions"
-  typescript
-    r"Tells whether a name is one that Windows reserves for a device, alone or followed by an
-    extension, in either case."]
+@[counterpart Microsoft.namingFiles "naming-conventions"]
 def isReservedName (name : String) : Bool :=
   reservedNames.contains
     (String.ofList ((name.toList.takeWhile fun character ↦ character != '.').map
@@ -127,22 +104,13 @@ def isReservedName (name : String) : Bool :=
 /-- Tells whether a name is a filename that names a file or a directory in the same way on every
 system, a portable filename that starts with no hyphen-minus, ends with no period, and is no name
 that Windows reserves. -/
-@[counterpart IEEE.portableOperatingSystemInterface "3.146"
-  typescript
-    r"Tells whether a name is a filename that names a file or a directory in the same way on every
-    system, a portable filename that starts with no hyphen-minus, ends with no period, and is no
-    name that Windows reserves."]
+@[counterpart IEEE.portableOperatingSystemInterface "3.146"]
 def isFilename (name : String) : Bool :=
   isPortableFilename name && !hasLeadingHyphenMinus name && !hasTrailingPeriod name &&
     !isReservedName name
 
 /-- A filename that names a file or a directory in the same way on every system. -/
-@[counterpart IEEE.portableOperatingSystemInterface "3.146"
-  typescript
-    r"A filename that names a file or a directory in the same way on every system."
-    schema
-      r"A schema that decodes a filename from a string, failing where the string would name a file
-      or a directory differently on some system."]
+@[counterpart IEEE.portableOperatingSystemInterface "3.146"]
 abbrev Filename := { name : String // isFilename name = true }
 
 /-- A name $n$ is a filename exactly when it is a portable filename that starts with no
@@ -158,39 +126,31 @@ theorem isFilename_iff (name : String) :
   simp only [isFilename, Bool.and_eq_true, Bool.not_eq_true', and_assoc]
 
 /-- Dot is no filename, as it ends with a period. -/
-@[counterpart IEEE.portableOperatingSystemInterface "3.110"
-  typescript r"Dot is no filename."]
+@[counterpart IEEE.portableOperatingSystemInterface "3.110"]
 theorem isFilename_dot : isFilename "." = false := by decide +kernel
 
 /-- Dot-dot is no filename, as it ends with a period. -/
-@[counterpart IEEE.portableOperatingSystemInterface "3.111"
-  typescript r"Dot-dot is no filename."]
+@[counterpart IEEE.portableOperatingSystemInterface "3.111"]
 theorem isFilename_dotDot : isFilename ".." = false := by decide +kernel
 
 /-- A name of a device followed by an extension is a name that Windows reserves. -/
-@[counterpart Microsoft.namingFiles "naming-conventions"
-  typescript r"A name of a device followed by an extension is a name that Windows reserves."]
+@[counterpart Microsoft.namingFiles "naming-conventions"]
 theorem isReservedName_extension : isReservedName "NUL.txt" = true := by decide +kernel
 
 /-- A name of a device followed by several extensions is a name that Windows reserves. -/
-@[counterpart Microsoft.namingFiles "naming-conventions"
-  typescript
-    r"A name of a device followed by several extensions is a name that Windows reserves."]
+@[counterpart Microsoft.namingFiles "naming-conventions"]
 theorem isReservedName_extensions : isReservedName "NUL.tar.gz" = true := by decide +kernel
 
 /-- A name of a device in lowercase is a name that Windows reserves. -/
-@[counterpart Microsoft.namingFiles "naming-conventions"
-  typescript r"A name of a device in lowercase is a name that Windows reserves."]
+@[counterpart Microsoft.namingFiles "naming-conventions"]
 theorem isReservedName_lowercase : isReservedName "nul" = true := by decide +kernel
 
 /-- A name that a program would take as an option starts with a hyphen-minus. -/
-@[counterpart IEEE.portableOperatingSystemInterface "3.264"
-  typescript r"A name that a program would take as an option starts with a hyphen-minus."]
+@[counterpart IEEE.portableOperatingSystemInterface "3.264"]
 theorem hasLeadingHyphenMinus_option : hasLeadingHyphenMinus "-rf" = true := by decide +kernel
 
 /-- A name of portable filename characters that meets every condition is a filename. -/
-@[counterpart IEEE.portableOperatingSystemInterface "3.146"
-  typescript r"A name of portable filename characters that meets every condition is a filename."]
+@[counterpart IEEE.portableOperatingSystemInterface "3.146"]
 theorem isFilename_portable : isFilename "README.md" = true := by decide +kernel
 
 namespace Filename

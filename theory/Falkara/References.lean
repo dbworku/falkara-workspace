@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.Citation
+public import Citation.Citation
 
 /-!
 # References

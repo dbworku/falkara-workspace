@@ -53,13 +53,15 @@ jobs:
         # The checks declare the same names in several modules, so their library has no root module, as the tests of Mathlib have none.
         working-directory: theory
         run: |
+          lake exe mk_all --check --lib Citation
           lake exe mk_all --check --lib Falkara
+          lake exe mk_all --check --lib Binding
           lake exe mk_all --check --lib Translator
       - name: Check that every module imports what it needs alone
         # Fails where a module imports a module it never uses or one that another import implies, as `lake shake` finds them.
         working-directory: theory
-        # The translator lies outside the default targets, so the step names it beside the theory.
-        run: lake shake Falkara Translator
+        # The translator lies outside the default targets, so the step names it beside the citations, the theory, and the binding.
+        run: lake shake Citation Falkara Binding Translator
       - name: Translate the theory into TypeScript
         # Fails where a path that the translator writes holds a file by hand, and where a function or an instance of the theory has no body in TypeScript.
         working-directory: theory

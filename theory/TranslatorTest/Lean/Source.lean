@@ -1,17 +1,18 @@
 module
 
-public import Falkara.Citation
+public import Citation.Citation
 
 meta import Translator.Lean.Source
-import Falkara.Counterpart
+import Binding.Effect.ExportTypeScript
+import Citation.Counterpart
 import all TranslatorTest.Fixture.Point
 
 /-!
 # Source
 
-The module defines the checks of what the records of the theory give a module: the declarations
-and the theorems of a module that the attribute `counterpart` gives a counterpart, each in the
-order of their lines, the documentation of a declaration, of a field, and of a function that a
+The module defines the checks of what the records of the theory and of the binding give a module:
+the declarations and the theorems of a module that the command `export_typescript` exports, each in
+the order of their lines, the documentation of a declaration, of a field, and of a function that a
 target derives from a declaration, a comment whose lines join into one paragraph with the DOI of
 the work that the declaration cites, and a reason where the theory gives no counterpart. The
 checks compare as well the definition of a declaration, from the line that names it to the end of
@@ -46,12 +47,13 @@ end Falkara.References
 /-- The declaration that cites the table of the records over two lines. -/
 def citedDeclaration : Nat := 0
 
-attribute [counterpart Records.table "firstColumn"
-  typescript
-    r"The declaration that cites the table
-    of the records over two lines."] citedDeclaration
+attribute [counterpart Records.table "firstColumn"] citedDeclaration
 
-/-- The declaration that the theory never gives a counterpart in TypeScript. -/
+export_typescript citedDeclaration
+  r"The declaration that cites the table
+  of the records over two lines."
+
+/-- The declaration that the binding never gives a counterpart in TypeScript. -/
 def unmarkedDeclaration : Nat := 0
 
 /--

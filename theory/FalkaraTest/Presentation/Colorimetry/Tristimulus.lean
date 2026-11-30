@@ -2,7 +2,7 @@ module
 
 public import Falkara.Presentation.Colorimetry.Tristimulus
 
-import Falkara.Counterpart
+import Citation.Counterpart
 import Falkara.References
 
 /-!

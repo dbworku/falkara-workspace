@@ -3,7 +3,7 @@ module
 public import Mathlib.CategoryTheory.Endofunctor.Algebra
 public import Mathlib.CategoryTheory.Limits.Types.Products
 
-import Falkara.Counterpart
+import Binding.Effect.ExportTypeScript
 
 /-!
 # Clock
@@ -19,11 +19,11 @@ the curried functor of the chimes, the product functor of Mathlib as it stands, 
 write as a type lambda with a type parameter for the type of chimes, the curried functor of the
 dials, the coyoneda embedding of Mathlib as it stands, which maps the opposite of the types and
 which the checks write as a type lambda with a type parameter for the type of settings, named
-`Setting` by a clause of the attribute `counterpart`, a gear, the
-functor of Mathlib as it stands, which the checks write as a type class of Effect with its action on
-types named `Motion` by a clause of the attribute, and a gear train, the composite of
-Mathlib as it stands, which the checks write as a type lambda with a type parameter for each of its
-functors, named `Driver` and `Follower` by the attribute.
+`Setting` by a clause of the command `export_typescript`, a gear, the functor of Mathlib as it
+stands, which the checks write as a type class of Effect with its action on types named `Motion` by
+a clause of the command, and a gear train, the composite of Mathlib as it stands, which the checks
+write as a type lambda with a type parameter for each of its functors, named `Driver` and
+`Follower` by the command.
 -/
 
 @[expose] public section
@@ -63,70 +63,61 @@ abbrev Gear := @CategoryTheory.Functor
 /-- A gear train, which moves every state by one gear and then by another. -/
 abbrev GearTrain := @Functor.comp
 
-attribute [counterpart
-  typescript
-    r"A clock that ticks from every state to its next state."
-    constructor
-      r"Creates a clock from the function that gives its next state."] Clock
+export_typescript Clock
+  r"A clock that ticks from every state to its next state."
+  constructor
+    r"Creates a clock from the function that gives its next state."
 
-attribute [counterpart
-  typescript
-    r"A clock that chimes and ticks from every state to its next state."
-    constructor
-      r"Creates a chiming clock from the function that gives its chime and its next state."]
-  ChimingClock
+export_typescript ChimingClock
+  r"A clock that chimes and ticks from every state to its next state."
+  constructor
+    r"Creates a chiming clock from the function that gives its chime and its next state."
 
-attribute [counterpart
-  typescript
-    r"A clockwork that moves every state by a functor."
-    (str
-      r"structure morphism of the coalgebra")
-    constructor
-      r"Creates a clockwork from the function that moves a state by its functor."] Clockwork
+export_typescript Clockwork
+  r"A clockwork that moves every state by a functor."
+  (str
+    r"structure morphism of the coalgebra")
+  constructor
+    r"Creates a clockwork from the function that moves a state by its functor."
 
-attribute [counterpart
-  typescript
-    r"The functor of the chimes, which gives a chime and the next state."
-    instance
-      r"Gives the gear of the functor of the chimes, which maps the next state and keeps the
-      chime."] ChimeFunctor
+export_typescript ChimeFunctor
+  r"The functor of the chimes, which gives a chime and the next state."
+  instance
+    r"Gives the gear of the functor of the chimes, which maps the next state and keeps the
+    chime."
 
-attribute [counterpart
-  typescript
-    r"The curried functor of the chimes, which maps every type of chimes to the functor of the
-    chimes."
-    instance
-      r"Gives the gear of the functor of the chimes at a type of chimes."] chimesFunctor
+export_typescript chimesFunctor
+  r"The curried functor of the chimes, which maps every type of chimes to the functor of the
+  chimes."
+  instance
+    r"Gives the gear of the functor of the chimes at a type of chimes."
 
-attribute [counterpart
-  typescript
-    r"The curried functor of the dials, which maps every type of settings to the functor that turns
-    a setting into the next state."
-    (k → "Setting")
-    instance
-      r"Gives the gear of the functor of the dials at a type of settings."] dialsFunctor
+export_typescript dialsFunctor
+  r"The curried functor of the dials, which maps every type of settings to the functor that turns
+  a setting into the next state."
+  (k → "Setting")
+  instance
+    r"Gives the gear of the functor of the dials at a type of settings."
 
-attribute [counterpart
-  typescript
-    r"A gear, a functor that a clockwork moves its states by."
-    (obj → "Motion")
-    (map
-      r"The action of a functor on morphisms.")
-    (map_id
-      r"A functor preserves identity morphisms.")
-    (map_comp
-      r"A functor preserves composition.")
-    constructor
-      r"Creates a gear from its action on morphisms."
-    axioms
-      r"Gives the axioms of a gear as predicates that tell whether a gear keeps them."] Gear
+export_typescript Gear
+  r"A gear, a functor that a clockwork moves its states by."
+  (obj → "Motion")
+  (map
+    r"The action of a functor on morphisms.")
+  (map_id
+    r"A functor preserves identity morphisms.")
+  (map_comp
+    r"A functor preserves composition.")
+  constructor
+    r"Creates a gear from its action on morphisms."
+  axioms
+    r"Gives the axioms of a gear as predicates that tell whether a gear keeps them."
 
-attribute [counterpart
-  typescript
-    r"A gear train, which moves every state by one gear and then by another."
-    (F → "Driver")
-    (G → "Follower")
-    instance
-      r"Gives the gear of a gear train from the gears of its driver and its follower."] GearTrain
+export_typescript GearTrain
+  r"A gear train, which moves every state by one gear and then by another."
+  (F → "Driver")
+  (G → "Follower")
+  instance
+    r"Gives the gear of a gear train from the gears of its driver and its follower."
 
 end Geometry

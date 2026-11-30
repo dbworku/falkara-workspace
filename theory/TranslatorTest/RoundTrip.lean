@@ -8,8 +8,23 @@ meta import Translator.Main
 meta import Translator.Target
 meta import Translator.Target.Effect.Rules
 meta import Translator.Target.Lean.Print
+import Binding.Effect.Cli.Filename
+import Binding.Effect.Presentation.Colorimetry.Chromaticity
+import Binding.Effect.Presentation.Colorimetry.Tristimulus
+import Binding.Effect.Simulation.Coalgebra
+import Binding.Effect.Simulation.Coalgebra.DeterministicAutomaton
+import Binding.Effect.Simulation.Coalgebra.MealyMachine
+import Binding.Effect.Simulation.Coalgebra.ResumptionCoalgebra
+import Binding.Effect.Simulation.Coalgebra.SequenceCoalgebra
+import Binding.Effect.Simulation.Coalgebra.StreamCoalgebra
+import Binding.Effect.Simulation.Functor
+import Binding.Effect.Simulation.Functor.BinaryCoproductFunctor
+import Binding.Effect.Simulation.Functor.BinaryProductFunctor
+import Binding.Effect.Simulation.Functor.EffectFunctor
+import Binding.Effect.Simulation.Functor.ExponentFunctor
 import Falkara.Translation.Instances
 import Falkara.Translation.Rules
+import all Binding.Effect.Model
 import all Falkara.Cli.Filename
 import all Falkara.Presentation.Colorimetry.Chromaticity
 import all Falkara.Presentation.Colorimetry.Tristimulus
@@ -23,14 +38,13 @@ import all Falkara.Simulation.Coalgebra.SequenceCoalgebra
 import all Falkara.Simulation.Coalgebra.StreamCoalgebra
 import all Falkara.Simulation.Functor.BinaryCoproductFunctor
 import all Falkara.Simulation.Functor.BinaryProductFunctor
-import all Falkara.Simulation.Functor.EffectFunctor
 import all Falkara.Simulation.Functor.ExponentFunctor
 
 /-!
 # Round Trip
 
 The module defines the round trip of the translator over every declaration of Falkara Simulation
-that the theory gives a counterpart in TypeScript: the core of a declaration printed back into Lean
+that the binding exports to TypeScript: the core of a declaration printed back into Lean
 and closed against the declaration it was read from by `rfl`, where the core has a term of Lean.
 The object of every functor, type constructor, and curried functor at a type closes by `rfl`, that
 of the functor of the exponents, a morphism of the category of types, among them, and a bundled
@@ -72,11 +86,11 @@ emits no message on success, which the linter `linter.hashCommand` of Mathlib re
 open Translator Translator.Lean
 
 /--
-info: [("Falkara.Simulation.Functor", "a class of functors is a declaration of fields"),
+info: [("Falkara.Simulation.EffectFunctor", "rfl"),
+  ("Falkara.Simulation.Functor", "a class of functors is a declaration of fields"),
   ("Falkara.Simulation.Functor.id", "rfl"), ("Falkara.Simulation.Functor.comp", "rfl"),
   ("Falkara.Simulation.Functor.const", "rfl"), ("Falkara.Simulation.binaryCoproductFunctor", "rfl"),
-  ("Falkara.Simulation.binaryProductFunctor", "rfl"), ("Falkara.Simulation.EffectFunctor", "rfl"),
-  ("Falkara.Simulation.exponentFunctor", "rfl"),
+  ("Falkara.Simulation.binaryProductFunctor", "rfl"), ("Falkara.Simulation.exponentFunctor", "rfl"),
   ("Falkara.Simulation.Coalgebra", "a bundled structure is a declaration of fields"),
   ("Falkara.Simulation.MealyMachine", "a bundled structure is a declaration of fields"),
   ("Falkara.Simulation.MealyMachine.behavior", "a function unbundles its systems"),
@@ -119,7 +133,8 @@ info: [("Falkara.Simulation.Functor", "a class of functors is a declaration of f
 #eval show Lean.Elab.TermElabM (List (String × String)) from do
   let rules ← rulesOf
   let environment ← Lean.getEnv
-  let modules := environment.header.moduleNames.toList.filter (`Falkara.Simulation).isPrefixOf
+  let modules := environment.header.moduleNames.toList.filter fun module ↦
+    (`Falkara.Simulation).isPrefixOf module || (`Binding.Effect.Simulation).isPrefixOf module
   let names := modules.flatMap fun module ↦ (Source.moduleOf environment module).declarations
   names.mapM fun name ↦ do
     -- The printed object closes against the object of the reading by `rfl`.
@@ -215,7 +230,7 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation
     return none
   let context : Elaborate.TermContext :=
     { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
-  -- The fields of the core take the names that the attribute `counterpart` gives them: the
+  -- The fields of the core take the names that the command `export_typescript` gives them: the
   -- structure of a coalgebra and the output and the next state of the product of a step, and the
   -- fields of the structures of data of Presentation, as Lean names them.
   let fields := [("structure", "str"), ("output", "1"), ("next", "2"), ("X", "X"), ("Y", "Y"),
@@ -284,16 +299,17 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation
       | none => return [(name.toString, generic)]
 
 /--
-info: [("Falkara.Simulation.Functor.id", "rfl"), ("Falkara.Simulation.Functor.comp", "rfl"),
-  ("Falkara.Simulation.Functor.const", "rfl"), ("Falkara.Simulation.binaryCoproductFunctor", "rfl"),
-  ("Falkara.Simulation.binaryProductFunctor", "rfl"), ("Falkara.Simulation.EffectFunctor", "rfl"),
+info: [("Falkara.Simulation.EffectFunctor", "rfl"), ("Falkara.Simulation.Functor.id", "rfl"),
+  ("Falkara.Simulation.Functor.comp", "rfl"), ("Falkara.Simulation.Functor.const", "rfl"),
+  ("Falkara.Simulation.binaryCoproductFunctor", "rfl"), ("Falkara.Simulation.binaryProductFunctor", "rfl"),
   ("Falkara.Simulation.exponentFunctor", "rfl")]
 -/
 #guard_msgs in
 #eval show Lean.Elab.TermElabM (List (String × String)) from do
   let rules ← rulesOf
   let environment ← Lean.getEnv
-  let modules := environment.header.moduleNames.toList.filter (`Falkara.Simulation).isPrefixOf
+  let modules := environment.header.moduleNames.toList.filter fun module ↦
+    (`Falkara.Simulation).isPrefixOf module || (`Binding.Effect.Simulation).isPrefixOf module
   let names := (modules.flatMap fun module ↦ (Source.moduleOf environment module).declarations)
     |>.filter (Falkara.Translation.instanceEquationOf? environment · |>.isSome)
   let context : Elaborate.TermContext :=

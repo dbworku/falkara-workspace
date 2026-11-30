@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.ExportTypeScript
+public import Binding.Effect.Export
 public import Lean.Message
 public import Mathlib.Init -- shake: keep
 
@@ -42,8 +42,8 @@ inductive Refusal where
   | noAddress (work : Lean.Name)
   /-- A declaration has no documentation comment, as the theory never gives it a counterpart. -/
   | noComment (name : Lean.Name)
-  /-- A field of a structure has no documentation comment, as no clause of the attribute gives it
-  one. -/
+  /-- A field of a structure has no documentation comment, as no clause of the command
+  `export_typescript` gives it one. -/
   | noFieldComment (structureName field : Lean.Name)
   /-- A declaration has no comment under the role of a function that the translator derives from
   it. -/
@@ -267,12 +267,13 @@ def Refusal.render : Refusal → Lean.MessageData
   | .noComment name => m!"`{name}` has no documentation comment in TypeScript, as the theory \
       never gives it a counterpart in TypeScript."
   | .noFieldComment structureName field => m!"The field `{field}` of `{structureName}` has no \
-      documentation comment in TypeScript, as no clause of the attribute `counterpart` gives it \
-      one."
+      documentation comment in TypeScript, as no clause of the command `export_typescript` gives \
+      it one."
   | .noDerivedComment name role => m!"`{name}` has no comment of its {role.word} in TypeScript, \
-      as its attribute `counterpart` gives none under `{role.word}`."
+      as its command `export_typescript` gives none under `{role.word}`."
   | .surplusComment name role => m!"`{name}` takes no comment under `{role.word}` in its \
-      attribute `counterpart`, as the translator derives no {role.word} from the declaration."
+      command `export_typescript`, as the translator derives no {role.word} from the \
+      declaration."
   | .foreignCategory type => m!"`{type}` takes a category that is not the category of types, the \
       one category of TypeScript."
   | .noBinder binder => m!"`{binder}` is no binder."
@@ -373,11 +374,11 @@ def Refusal.render : Refusal → Lean.MessageData
   | .unnamedFieldType name structureName => m!"`{name}` has no type in TypeScript, as a field of \
       `{structureName}` takes no argument of the structure as its type."
   | .noClauseFieldComment field structureName declaration => m!"The field `{field}` of \
-      `{structureName}` has no documentation comment in TypeScript, as no clause of the attribute \
-      `counterpart` on `{declaration}` gives it one."
+      `{structureName}` has no documentation comment in TypeScript, as no clause of the command \
+      `export_typescript` of `{declaration}` gives it one."
   | .noClauseComment structureName declaration => m!"`{structureName}` has no documentation \
-      comment in TypeScript, as its clause of the attribute `counterpart` on `{declaration}` gives \
-      none."
+      comment in TypeScript, as its clause of the command `export_typescript` of `{declaration}` \
+      gives none."
   | .parametricValue name => m!"`{name}` has no value in TypeScript, as it takes type \
       parameters."
   | .noTestModule name => m!"`{name}` lies in no module of the theory that a test can import."

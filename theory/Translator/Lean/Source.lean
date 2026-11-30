@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.Citation
+public import Citation.Citation
 public import Translator.Core.Declaration
 public import Translator.Refusal
 
@@ -14,11 +14,12 @@ import Lean.DeclarationRange
 /-!
 # Source
 
-The module defines what the records of the theory give a module: the declarations and the theorems
-that the attribute `counterpart` gives a counterpart, in the order of their lines, the reference to
-a declaration with the words of its name, the name that a field takes in a target, and the
-documentation that the attribute gives a declaration, a field, or a function that a target derives
-from a declaration, with the address of every item of a work that the declaration cites: the page
+The module defines what the records of the theory and of the binding give a module: the
+declarations and the theorems that the command `export_typescript` exports, in the order of their
+lines, the reference to a declaration with the words of its name, the name that a field takes in a
+target, and the documentation that the command gives a declaration, a field, or a function that a
+target derives from a declaration, with the address of every item of a work that the declaration
+cites, which the attribute `counterpart` records: the page
 of the item where the work has a page for every item, and the DOI of the work followed by the label
 of the item otherwise, such as `https://doi.org/10.1017/CBO9781316823187 Definition 1.4.5`, as the
 DOI leads to the work alone. The module defines as well the text of the definition of a declaration
@@ -38,6 +39,11 @@ after the namespace of its package and the name of its module, so every target j
 words by its own conventions, and a declaration that takes the name of its module, such as the
 structure `StreamCoalgebra` in the module `StreamCoalgebra`, keeps its name, as `Option.Option` of
 Effect does.
+
+A declaration lies in the module of the theory that declares it, and a declaration that a module of
+the binding declares, such as the model of Effect, in the module of the binding that exports it, as
+the binding states the model itself and places it in a package by the module that exports it, such
+as `Binding.Effect.Simulation.Functor.EffectFunctor` for the effect functor.
 -/
 
 public section
@@ -46,10 +52,10 @@ namespace Translator.Lean.Source
 
 open Falkara
 
-/-- The declarations and the theorems of a module of the theory that the attribute `counterpart`
-gives a counterpart, each in the order of their lines. -/
+/-- The declarations and the theorems of a module of the theory or of the binding that the command
+`export_typescript` exports, each in the order of their lines. -/
 structure Module where
-  /-- The module of the theory. -/
+  /-- The module of the theory or of the binding. -/
   module : Lean.Name
   /-- The declarations of the module, which are no theorems. -/
   declarations : List Lean.Name
@@ -57,14 +63,27 @@ structure Module where
   theorems : List Lean.Name
   deriving Repr, DecidableEq
 
-/-- Gives what the records of the theory give a module of the theory, its declarations and its
-theorems that the attribute `counterpart` gives a counterpart, each in the order of their lines. -/
+/-- Gives the module whose file writes a declaration in a target: the imported module of the theory
+that declares it, the imported module that exports it where a module of the binding declares it, or
+the module being written where the declaration lies in no imported module. -/
+def declaringModuleOf (environment : Lean.Environment) (name : Lean.Name) : Lean.Name :=
+  match (environment.getModuleIdxFor? name).bind fun index ↦
+      environment.header.moduleNames[index.toNat]? with
+  | some module =>
+    if (`Binding).isPrefixOf module then
+      (ExportTypeScript.exportingModuleOf? environment name).getD module
+    else module
+  | none => environment.mainModule
+
+/-- Gives what the records of the theory and of the binding give an imported module, its
+declarations and its theorems that the command `export_typescript` exports, each in the order of
+their lines. -/
 def moduleOf (environment : Lean.Environment) (module : Lean.Name) : Module :=
-  let marked := match environment.getModuleIdx? module with
-    | some index => match environment.header.moduleData[index.toNat]? with
-      | some data => data.constNames.toList.filter (ExportTypeScript.isExported environment ·)
-      | none => []
-    | none => []
+  let marked := (ExportTypeScript.exportsOf environment).filterMap fun declared ↦
+    if (environment.getModuleIdxFor? declared.declaration).isSome &&
+        declaringModuleOf environment declared.declaration == module then
+      some declared.declaration
+    else none
   let ordered := (marked.map fun name ↦
       (name, ((Lean.declRangeExt.find? environment name).map (·.range.pos.line)).getD 0)).mergeSort
     fun first second ↦ first.snd ≤ second.snd
@@ -86,12 +105,6 @@ def localWordsOf (packageNamespace module name : Lean.Name) : List String :=
   | first :: rest, .str _ last => if first.toLower == last.toLower then rest else first :: rest
   | words, _ => words
 
-/-- Gives the module of the theory that declares a declaration, or the module being written where
-the declaration lies in no imported module. -/
-def declaringModuleOf (environment : Lean.Environment) (name : Lean.Name) : Lean.Name :=
-  ((environment.getModuleIdxFor? name).bind fun index ↦
-    environment.header.moduleNames[index.toNat]?).getD environment.mainModule
-
 /-- Gives the reference to a declaration of the theory, with the words of its name after the name
 of its module, or the words of the name of the module where the declaration takes it. -/
 def referenceOf (environment : Lean.Environment) (packageNamespace name : Lean.Name) :
@@ -104,9 +117,9 @@ def referenceOf (environment : Lean.Environment) (packageNamespace name : Lean.N
     words := if localWords.isEmpty then wordsOf packageNamespace name else localWords
     takesModuleName := localWords.isEmpty }
 
-/-- Gives the name that a field of a structure takes in a target, as the clause of the attribute
-`counterpart` on the declaration that labels the structure names it or else as the structure names
-it. -/
+/-- Gives the name that a field of a structure takes in a target, as the clause of the command
+`export_typescript` of the declaration that labels the structure names it or else as the structure
+names it. -/
 def fieldNameOf (environment : Lean.Environment) (structureName field : Lean.Name) : String :=
   ((ExportTypeScript.fieldClauseOf? environment structureName field).map (·.name)).getD
     field.toString
@@ -136,17 +149,17 @@ def documentationOf (environment : Lean.Environment) (text : String)
     text := " ".intercalate ((text.trimAscii.copy.splitOn "\n").map (·.trimAscii.copy))
     addresses := (← items.mapM (addressOf environment)).eraseDups }
 
-/-- Gives the documentation of a declaration, the comment that the attribute `counterpart` gives,
-with the address of the item that the declaration cites, or refuses where the attribute gives
+/-- Gives the documentation of a declaration, the comment that the command `export_typescript`
+gives, with the address of the item that the declaration cites, or refuses where the command gives
 none. -/
 def commentOf (environment : Lean.Environment) (name : Lean.Name) :
     Except Refusal Core.Documentation := do
   let some comment := ExportTypeScript.commentOf? environment name | throw (.noComment name)
   documentationOf environment comment (Citation.citationOf? environment name).toList
 
-/-- Gives the documentation of a field of a structure, the comment that the clause of the attribute
-`counterpart` on the declaration that labels the structure gives, with the address of the item that
-the field cites, or refuses where no clause gives one. -/
+/-- Gives the documentation of a field of a structure, the comment that the clause of the command
+`export_typescript` of the declaration that labels the structure gives, with the address of the item
+that the field cites, or refuses where no clause gives one. -/
 def fieldCommentOf (environment : Lean.Environment) (structureName field : Lean.Name) :
     Except Refusal Core.Documentation := do
   let some comment :=
@@ -156,8 +169,8 @@ def fieldCommentOf (environment : Lean.Environment) (structureName field : Lean.
     (Citation.citationOf? environment (structureName ++ field)).toList
 
 /-- Gives the documentation of the function of a role that a target derives from a declaration,
-such as its constructor, the comment that the attribute `counterpart` gives under the role, with the
-address of the item that the declaration cites, or refuses where the attribute gives none. -/
+such as its constructor, the comment that the command `export_typescript` gives under the role, with
+the address of the item that the declaration cites, or refuses where the command gives none. -/
 def derivedCommentOf (environment : Lean.Environment) (name : Lean.Name)
     (role : ExportTypeScript.Derived) : Except Refusal Core.Documentation := do
   let some comment := ExportTypeScript.derivedCommentOf? environment name role

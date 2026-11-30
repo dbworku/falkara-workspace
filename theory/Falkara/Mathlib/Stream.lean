@@ -19,21 +19,20 @@ opens with as many outputs as the list, whatever follows the list.
 
 ## Implementation Notes
 
-Mathlib states neither on `Stream'`, so the module states both in its namespace, as Mathlib would
-take them, each by `Stream'.corec'` over the pair of the state and the rest of the stream. The step
-is curried, as `List.mapAccumr` takes its own, and gives the output before the state, as
-`Stream'.corec'` and the functor of the binary products take them, whereas `List.mapAccumr` gives
-the state first.
+Mathlib, Batteries, and the core of Lean state neither on `Stream'`, so the module states both in
+its namespace, as Mathlib would take them, each by `Stream'.corec'` over the pair of the state and
+the rest of the stream, and both are candidates for a contribution to Mathlib. The scan takes the
+name of the scans from the left of Lean, Batteries, and Mathlib, `List.scanl`, `Array.scanl`, and
+`Stream'.WSeq.scanl`. The step is curried, as `List.mapAccumr` takes its own, and gives the output
+before the state, as `Stream'.corec'` and the functor of the binary products take them, whereas
+`List.mapAccumr` gives the state first.
 
-The behaviors of the systems that take inputs are an accumulating map and the map of a scan, so
-that the translator writes them by the accumulating map and the scan of Effect.
+The behaviors of the systems that take inputs are an accumulating map and the map of a scan.
 
-A stream of Effect may end, whereas `Stream'` never does, so the theory states what a run gives upon
-inputs that end by its prefix upon every stream that opens with them, `Stream'.appendStream'`
-(`++ₛ`), whatever follows: the scan of a list is the iterated transition of Jacobs, (2.22) of
-Section 2.2.3, at every prefix of the list, and the accumulating map reads no more of its inputs
-than its prefix is long. The translator assumes that the accumulating map and the scan of Effect
-give those prefixes upon a stream that ends and end after them, which no test of a rule checks.
+A stream never ends, so a run upon inputs that end is stated by its prefix upon every stream that
+opens with them, `Stream'.appendStream'` (`++ₛ`), whatever follows: the scan of a list is the
+iterated transition of Jacobs, (2.22) of Section 2.2.3, at every prefix of the list, and the
+accumulating map reads no more of its inputs than its prefix is long.
 -/
 
 @[expose] public section
@@ -58,24 +57,24 @@ theorem mapAccum_eq {σ α β : Type u} (step : σ → α → β × σ) (state :
 
 /-- The stream of a state and of every state that a step gives upon the elements of a stream one
 after another. -/
-def scan {σ α : Type u} (step : σ → α → σ) (state : σ) (inputs : Stream' α) : Stream' σ :=
+def scanl {σ α : Type u} (step : σ → α → σ) (state : σ) (inputs : Stream' α) : Stream' σ :=
   corec' (fun (current, rest) ↦ (current, step current rest.head, rest.tail)) (state, inputs)
 
 /-- The scan of a stream opens with the state and goes on with the scan from the state that the
 step gives upon the first element upon the rest. -/
-theorem scan_eq {σ α : Type u} (step : σ → α → σ) (state : σ) (inputs : Stream' α) :
-    scan step state inputs = cons state (scan step (step state inputs.head) inputs.tail) :=
+theorem scanl_eq {σ α : Type u} (step : σ → α → σ) (state : σ) (inputs : Stream' α) :
+    scanl step state inputs = cons state (scanl step (step state inputs.head) inputs.tail) :=
   corec'_eq _ _
 
 /-- The prefix of a scan upon inputs that open with a list, one longer than the list, is the scan
 of the list. -/
-theorem take_scan_append {σ α : Type u} (step : σ → α → σ) (state : σ) (inputs : List α)
+theorem take_scanl_append {σ α : Type u} (step : σ → α → σ) (state : σ) (inputs : List α)
     (rest : Stream' α) :
-    (scan step state (inputs ++ₛ rest)).take (inputs.length + 1) = inputs.scanl step state := by
+    (scanl step state (inputs ++ₛ rest)).take (inputs.length + 1) = inputs.scanl step state := by
   induction inputs generalizing state with
-  | nil => rw [scan_eq, List.length_nil, take_succ_cons, take_zero, List.scanl_nil]
+  | nil => rw [scanl_eq, List.length_nil, take_succ_cons, take_zero, List.scanl_nil]
   | cons input inputs ih =>
-    rw [scan_eq, List.length_cons, take_succ_cons, List.scanl_cons]
+    rw [scanl_eq, List.length_cons, take_succ_cons, List.scanl_cons]
     exact congrArg (List.cons state) (ih (step state input))
 
 /-- The prefix of an accumulating map upon inputs that open with a list, as long as the list, is

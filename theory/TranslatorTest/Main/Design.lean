@@ -1,11 +1,17 @@
 module
 
 meta import Translator.Main
+import Binding.Effect.Simulation.Coalgebra
+import Binding.Effect.Simulation.Coalgebra.MealyMachine
+import Binding.Effect.Simulation.Functor
+import Binding.Effect.Simulation.Functor.BinaryProductFunctor
+import Binding.Effect.Simulation.Functor.EffectFunctor
+import Binding.Effect.Simulation.Functor.ExponentFunctor
 import Falkara.Translation.Rules
+import all Binding.Effect.Model
 import all Falkara.References
 import all Falkara.Simulation.Coalgebra
 import all Falkara.Simulation.Coalgebra.MealyMachine
-import all Falkara.Simulation.Functor.EffectFunctor
 
 /-!
 # Design
