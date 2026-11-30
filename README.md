@@ -1,4 +1,10 @@
-# Falkara Workspace
+<p align="center">
+  <img alt="Falkara Workspace" src=".github/assets/falkara-workspace.jpg" width="560">
+</p>
+
+<p align="center">
+  <strong>Build software from proven pieces, whether you write no code or all of it.</strong>
+</p>
 
 A platform that lets virtually anyone build digital experiences without the slop, with an extra focus on correctness and developer experience.
 
