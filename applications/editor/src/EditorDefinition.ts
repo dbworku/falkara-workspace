@@ -1,7 +1,8 @@
 import { UiSchema } from '@effect/ui';
 import { Html } from '@effect/ui/html';
-import { Array, Option, Result, Schema } from 'effect';
+import { Array, HashMap, Option, Result, Schema } from 'effect';
 
+import * as Capabilities from '#src/Capabilities';
 import { Box, Design, Port, Position, Wire, add, connect, isSameElaboration } from '#src/Design';
 import * as Diagnostics from '#src/Diagnostics';
 import * as Geometry from '#src/Geometry';
@@ -323,10 +324,12 @@ export const EditorModel = Schema.Struct({
   inspectorFolded: Schema.Boolean,
   /** The drag of the edge of the inspector: where the pointer pressed it, in the viewport, and the width of the inspector then. */
   resizingInspector: Schema.NullOr(Schema.Struct({ pointer: Schema.Finite, from: Schema.Finite })),
-  /** The last wire refused as its types do not unify with those of the design, which the canvas announces and the inspector shows until a wire is drawn or started anew. */
-  refused: Schema.NullOr(Typing.Mismatch),
+  /** The last wire refused as its types do not unify with those of the design, or as it closes a loop through no delay, which the canvas announces and the inspector shows until a wire is drawn or started anew. */
+  refused: Schema.NullOr(Typing.Refusal),
   /** The last check of the design by Lean, if the design was ever checked. */
   check: Schema.NullOr(Check),
+  /** What the checker beside the editor offers, as it answered `/design/capabilities` once the editor started, where it holds the image the palette was written from; none while it has not answered, where no checker answers, as on a site deployed without one, and where it holds another image, which a notification says. */
+  capabilities: Schema.NullOr(Capabilities.Offer),
 });
 
 /** What the editor holds. */
@@ -374,11 +377,42 @@ export const outlineActiveOf = (model: EditorModel): string | null => {
     : (rows[0]?.key ?? null);
 };
 
-/** Why the text of a field of the inspector is no value the design can take, if it is none: a coordinate of a box is a number of CSS pixels. */
+/** Why the text of a field of the inspector is no value the design can take, if it is none: a coordinate of a box is a number of CSS pixels, the numerator of a rational number an integer, and its denominator a positive integer. */
 export const invalidOf = (key: string, value: string): Option.Option<string> =>
   (key.startsWith('x:') || key.startsWith('y:')) && !/^\s*-?\d+(\.\d+)?\s*$/.test(value)
     ? Option.some('Write a number of pixels, such as 32.')
-    : Option.none();
+    : key.startsWith('value:') && key.endsWith('numerator') && !/^\s*-?\d+\s*$/.test(value)
+      ? Option.some('Write an integer, such as -3.')
+      : key.startsWith('value:') && key.endsWith('denominator') && !/^\s*0*[1-9]\d*\s*$/.test(value)
+        ? Option.some('Write a positive integer, such as 2.')
+        : Option.none();
+
+/** Whether the checker beside the editor elaborates the texts of Lean, as the translator does in development, so that the palette offers every primitive and a parameter may be written in Lean. */
+export const isExpert = (model: EditorModel): boolean => model.capabilities?.expert === true;
+
+/** Whether the editor offers Run: where the checker says it runs designs, the development server by the program the translator writes, and the checker of production by the run it gives of a diagram of signals, whose term the editor runs by Falkara Simulation and checks against the first values that the kernel of Lean computed. */
+export const isRunOffered = (model: EditorModel): boolean => model.capabilities?.run === true;
+
+/** The type a parameter of a box of a design takes, as the wires of the design solve it, in the type parameters of the box, if the design has the box and the palette its primitive and the parameter; as its primitive states it where the types of the design do not unify. */
+export const parameterTypeOf = (
+  design: Design,
+  id: string,
+  parameter: string,
+): Option.Option<Palette.Type> =>
+  Option.flatMap(
+    Array.findFirst(design.boxes, (box) => box.id === id),
+    (box) =>
+      Option.flatMap(Palette.ofBox(design.boxes, box.primitive), (primitive) =>
+        Option.map(
+          Array.findFirst(primitive.parameters, (candidate) => candidate.name === parameter),
+          (found) =>
+            Typing.apply(
+              Result.getOrElse(Typing.solve(design), () => HashMap.empty<string, Palette.Type>()),
+              Typing.rename(box.id, primitive, found.type),
+            ),
+        ),
+      ),
+  );
 
 /** Whether the design changed since its last check in a way Lean reads: a box or a wire added or removed, or a parameter written anew; moving a box changes nothing Lean reads. */
 export const isStale = (model: EditorModel): boolean =>
@@ -390,7 +424,7 @@ export const diagnosticsOf = (model: EditorModel): Option.Option<Diagnostics.Dia
     ? Option.some(model.check.diagnostics)
     : Option.none();
 
-/** The groups of the palette, in the order it shows them, each with its title and the primitives of it that the search shows: first the primitives the person pinned, in the order they were pinned, then every category with its primitives in the order of the theory. */
+/** The groups of the palette, in the order it shows them, each with its title and the primitives of it that the search shows, of those the palette offers by what the checker does, `Palette.offered`: first the primitives the person pinned, in the order they were pinned, then every category with its primitives in the order of the theory. */
 export const groupsOf = (
   model: EditorModel,
 ): ReadonlyArray<{
@@ -402,12 +436,14 @@ export const groupsOf = (
     {
       group: 'pinned' as const,
       title: 'Pinned',
-      primitives: model.pinned.flatMap((name) => Option.toArray(Palette.find(name))),
+      primitives: model.pinned
+        .flatMap((name) => Option.toArray(Palette.find(name)))
+        .filter((primitive) => Palette.offered(isExpert(model)).includes(primitive)),
     },
     ...Palette.categories.map(({ category, title }) => ({
       group: category,
       title,
-      primitives: Palette.primitives.filter(
+      primitives: Palette.offered(isExpert(model)).filter(
         (primitive) => Palette.categoryOf(primitive) === category,
       ),
     })),
@@ -487,13 +523,12 @@ export const pointerOf = (model: EditorModel): Option.Option<Position> =>
 
 /** Whether a wire from an output port can enter an input port of the design: the input lies on another box than the output, as no composition of the theory wires a box to itself, and the types of the design with the wire unify. */
 export const takes = (design: Design, from: Port, to: Port): boolean =>
-  from.box !== to.box &&
-  Result.isSuccess(Typing.solve(connect({ from, to })(design), Palette.primitives));
+  from.box !== to.box && Result.isSuccess(Typing.solve(connect({ from, to })(design)));
 
-/** Every input port of the design with where a wire enters it on the canvas, of the boxes whose primitive the palette offers. */
+/** Every input port of the design with where a wire enters it on the canvas, of the boxes whose primitive the palette offers, as the design places them. */
 const inputsOf = (design: Design) =>
   design.boxes.flatMap((box) =>
-    Option.match(Palette.find(box.primitive), {
+    Option.match(Palette.ofBox(design.boxes, box.primitive), {
       onNone: () => [],
       onSome: (primitive) =>
         primitive.inputs.map((port, index) => ({
@@ -641,7 +676,7 @@ export const quickOptionsOf = (
 ): ReadonlyArray<{ readonly primitive: Palette.Primitive; readonly port: string | null }> =>
   model.quickAdd === null
     ? []
-    : Palette.primitives
+    : Palette.offered(isExpert(model))
         .filter((primitive) => Palette.matches(primitive, model.quickAdd?.query ?? ''))
         .flatMap(
           (primitive): ReadonlyArray<{ primitive: Palette.Primitive; port: string | null }> => {
@@ -654,10 +689,14 @@ export const quickOptionsOf = (
               position: model.quickAdd?.at ?? { x: 0, y: 0 },
               parameters: Object.fromEntries(primitive.parameters.map(({ name }) => [name, ''])),
             })(model.design);
-            return primitive.inputs
-              .filter((port) => takes(design, from, { box: id, port: port.name }))
-              .slice(0, 1)
-              .map((port) => ({ primitive, port: port.name }));
+            return Option.match(Palette.ofBox(design.boxes, primitive.name), {
+              onNone: () => [],
+              onSome: (placed) =>
+                placed.inputs
+                  .filter((port) => takes(design, from, { box: id, port: port.name }))
+                  .slice(0, 1)
+                  .map((port) => ({ primitive, port: port.name })),
+            });
           },
         );
 
@@ -685,7 +724,7 @@ export const boundsOf = (
             ([from, to]) => {
               const start = Geometry.outputAnchor(
                 from.position,
-                Option.match(Palette.find(from.primitive), {
+                Option.match(Palette.ofBox(design.boxes, from.primitive), {
                   onNone: () => 0,
                   onSome: (primitive) =>
                     Math.max(
@@ -696,7 +735,7 @@ export const boundsOf = (
               );
               const end = Geometry.inputAnchor(
                 to.position,
-                Option.match(Palette.find(to.primitive), {
+                Option.match(Palette.ofBox(design.boxes, to.primitive), {
                   onNone: () => 0,
                   onSome: (primitive) =>
                     Math.max(
@@ -1012,6 +1051,14 @@ export const EditorMessage = UiSchema.TaggedEnum({
   },
   /** The check of the design being checked brought back no diagnostics, as the request failed or its answer was no diagnostics, for a reason. */
   FailedCheckDesign: { reason: Schema.String },
+  /** The checker accepted the design being run, and its run by Falkara Simulation gave no outputs or other outputs than the kernel of Lean, a fault of the program, for a reason. */
+  FaultedRunDesign: { diagnostics: Diagnostics.Diagnostics, fault: Schema.String },
+  /** The checker beside the editor answered `/design/capabilities` with what it offers, or nothing where no checker answered. */
+  AnsweredCapabilities: { offer: Schema.NullOr(Capabilities.Offer) },
+  /** The button that adds a value to the opening of the stream of a parameter of a box was clicked. */
+  ClickedAddValue: { box: Schema.String, parameter: Schema.String },
+  /** The button that removes the value at an index of the opening of the stream of a parameter of a box was clicked. */
+  ClickedRemoveValue: { box: Schema.String, parameter: Schema.String, index: Schema.Int },
 });
 
 /** What happens in the editor. */

@@ -5,12 +5,12 @@ import * as Glyph from '#src/Glyph';
 import * as Palette from '#src/Palette';
 
 describe('ofPrimitive', () => {
-  it('gives every primitive of the palette a glyph no other primitive has', () => {
-    const glyphs = Palette.primitives.map((primitive) =>
-      JSON.stringify(Glyph.ofPrimitive(primitive)),
-    );
+  it('gives every primitive of the palette and every box of the plumbing a glyph no other has', () => {
+    const offered = [...Palette.primitives, ...Palette.plumbing];
 
-    expect(new Set(glyphs).size).toBe(Palette.primitives.length);
+    expect(
+      new Set(offered.map((primitive) => JSON.stringify(Glyph.ofPrimitive(primitive)))).size,
+    ).toBe(offered.length);
   });
 
   it('gives primitives with no glyph of their own the glyph of their category', () => {

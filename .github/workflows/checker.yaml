@@ -1,0 +1,72 @@
+name: Checker
+on:
+  # Only a change to the theory, which the checker is compiled from, to the checker, or to the workflow runs it, as a run compiles the library of Lean for WebAssembly.
+  pull_request:
+    paths:
+      - theory/**
+      - applications/checker/**
+      - .github/workflows/checker.yaml
+  push:
+    branches: [main]
+    paths:
+      - theory/**
+      - applications/checker/**
+      - .github/workflows/checker.yaml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer push makes the checks of an older one moot.
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  Checker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the checker in Lean
+        # Installs Lean at the version that lean-toolchain pins, downloads the built files of Mathlib, and builds the library and the executable of the checker, whose C the recipe compiles for WebAssembly.
+        uses: leanprover/lean-action@fe408643ea7367d8c0404a8be3975bb145f5fb64 # v1.7.0
+        with:
+          lake-package-directory: theory
+          # Fails the build on every warning that remains, as the builds of Mathlib do.
+          build-args: --wfail Checker checker
+          test: false
+          lint: false
+      - name: Restore the C of the library of Lean
+        # The toolchain compiles every module of the library of Lean to C, which takes the longest of the build and depends on the version of Lean alone.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: applications/checker/build/wasm/library
+          key: checker-library-c-${{ hashFiles('theory/lean-toolchain') }}
+      - name: Set up Emscripten
+        # Installs Emscripten at the version the recipe asks for, and keeps the SDK in the cache of the workflow.
+        uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
+        with:
+          version: 7.0.1
+          actions-cache-folder: emsdk-cache
+      - name: Build the checker for WebAssembly
+        # Fetches the sources of Lean and of libuv at their tags, compiles what the C of the library lacks, and links the checker into applications/checker/build.
+        run: make -C applications/checker/wasm -j"$(nproc)"
+      - name: Hold the checker to its budget of bytes
+        # Fails where checker.wasm grows past 16 MiB, against the 10 MB after compression that Workers Paid allows a script with its image, and records its size.
+        run: |
+          size="$(stat --format=%s applications/checker/build/checker.wasm)"
+          echo "checker.wasm: $size bytes" >> "$GITHUB_STEP_SUMMARY"
+          test "$size" -le $((16 * 1024 * 1024))
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '^26.13.0'
+          # The cache lookup runs the preinstalled npm in the repository, which its devEngines refuse.
+          package-manager-cache: false
+      - name: Set up npm
+        # Run outside the repository, as its devEngines refuse the preinstalled npm.
+        working-directory: ${{ runner.temp }}
+        run: npm install --global npm@12
+      - name: Install the dependencies
+        run: npm ci
+      - name: Test the Worker in workerd
+        # Bundles the Worker as Alchemy bundles it for a deploy and runs it once in workerd with its Durable Object: the checker answers the image of the palette, checks and runs both sample diagrams with the outputs the translator gives, refuses an ill-typed diagram and a text of Lean, keeps to its protocol, and answers that it is unavailable where its image has one byte changed in a value or in a proof, or holds a value or a proof of another declaration, well-formed and of another type, which the kernel refuses as a mismatch of types.
+        run: npx vpx applications/checker/test/Run.ts

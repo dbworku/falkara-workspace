@@ -8,16 +8,20 @@ module
 public import Translator.Target.Palette.Primitive
 public import TypeScript.Syntax
 
+import Checker.Refusal
 import TypeScript.Imports
 
 /-!
 # Module
 
-The module defines the module of TypeScript that the primitives of a module of the theory take, a
-palette of the editor: the constant `primitives`, an array of the primitives as values of the type
-`Primitive` of the module `Palette` of the editor, every type of a port or a parameter as an object
-that names its case by `_tag`, as a tagged union of Effect does, and every text of a source as a
-string of lines.
+The module defines the module of TypeScript that the primitives of the modules of the theory take,
+a palette of the editor: the constant `primitives`, an array of the primitives as values of the
+type `Primitive` of the module `Palette` of the editor, each telling whether it is a leaf of the
+checker, every type of a port or a parameter as an object that names its case by `_tag`, as a
+tagged union of Effect does, and every text of a source as a string of lines, the constant
+`plumbing`, the plumbing of a diagram of signals as primitives of the same type, the constant
+`image`, the identity of the image of the checker that the palette goes with, and the constant
+`refusalKinds`, the names of every way that a design is refused.
 
 ## Implementation Notes
 
@@ -90,7 +94,9 @@ the editor. -/
 def primitiveExpressionOf (primitive : Primitive) : TypeScript.Expression :=
   .object [
     .mk none "name" (.literal (.string primitive.name)),
-    .mk none "declaration" (.literal (.string primitive.declaration.toString)),
+    -- The plumbing of a diagram of signals is no declaration of the theory, so its name is empty.
+    .mk none "declaration" (.literal (.string
+      (if primitive.declaration.isAnonymous then "" else primitive.declaration.toString))),
     .mk none "title" (.literal (.string primitive.title)),
     .mk none "description" (.literal (.string primitive.description)),
     .mk none "typeParameters"
@@ -98,24 +104,40 @@ def primitiveExpressionOf (primitive : Primitive) : TypeScript.Expression :=
     .mk none "inputs" (.array (primitive.inputs.map portExpressionOf)),
     .mk none "outputs" (.array (primitive.outputs.map portExpressionOf)),
     .mk none "parameters" (.array (primitive.parameters.map portExpressionOf)),
+    .mk none "leaf" (.literal (.boolean primitive.isLeaf)),
     .mk none "source" (.object [
       .mk none "lean" (.literal (.template primitive.source.lean)),
       .mk none "effect" (.literal (.template primitive.source.effect))])]
 
-/-- Gives the module of TypeScript that holds the primitives of a module of the theory, the constant
+/-- Gives the module of TypeScript that holds the primitives of modules of the theory, the constant
 `primitives` of the type that the module `Palette` of the editor gives, which the module imports as
-a type alone. -/
-def moduleOf (module : Lean.Name) (primitives : List Primitive) : TypeScript.Module :=
+a type alone, the plumbing of a diagram of signals of the same type, the identity of the image of
+the checker, and the names of the kinds of the refusals of a design. -/
+def moduleOf (modules : List Lean.Name) (image : String) (primitives : List Primitive) :
+    TypeScript.Module :=
+  let named := ", ".intercalate (modules.map (s!"`{·}`"))
+  let primitiveArray := some (.reference (.identifier "ReadonlyArray")
+    [.reference (.symbol (.package "Palette" "Palette" "Primitive")) []])
   let statements : List TypeScript.Statement := [
     .constant
-      (some { text := s!"The primitives of the theory that `{module}` declares, in the order of \
-        their declarations.", addresses := [] })
-      true "primitives"
-      (some (.reference (.identifier "ReadonlyArray")
-        [.reference (.symbol (.package "Palette" "Palette" "Primitive")) []]))
-      (.array (primitives.map primitiveExpressionOf))]
+      (some { text := s!"The primitives of the theory that {named} \
+        {if modules.length == 1 then "declares" else "declare"}, in the order of their \
+        declarations.", addresses := [] })
+      true "primitives" primitiveArray (.array (primitives.map primitiveExpressionOf)),
+    .constant
+      (some { text := "The plumbing of a diagram of signals, each with the ports that the \
+        compiler of the checker gives its kind.", addresses := [] })
+      true "plumbing" primitiveArray (.array (plumbing.map primitiveExpressionOf)),
+    .constant
+      (some { text := "The identity of the image of the checker that the primitives go with, \
+        which the checker gives on `/design/capabilities`.", addresses := [] })
+      true "image" none (.literal (.string image)),
+    .constant
+      (some { text := "The names of every way that Lean refuses a design.", addresses := [] })
+      true "refusalKinds" none
+      (.asConst (.array (DesignRefusal.kinds.map fun kind ↦ .literal (.string kind))))]
   {
-    header := s!"Written by the translator from `{module}`, so every change by hand is lost when \
+    header := s!"Written by the translator from {named}, so every change by hand is lost when \
       the translator runs."
     imports := TypeScript.importsOf (statements.flatMap TypeScript.Statement.symbols)
     statements }

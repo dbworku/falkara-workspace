@@ -132,6 +132,8 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .number value => pure (.expression (.literal (.number value)))
   | .character value => pure (.expression (.literal (.string (String.singleton value))))
   | .text value => pure (.expression (.literal (.string value)))
+  -- The one value of `void`.
+  | .unit => pure (.expression (.identifier "undefined"))
   | .array elements => return .expression (.array (← lowerTerms context elements))
   | .element term index =>
     return .expression (.element (expressionOf (← lowerBody context term))

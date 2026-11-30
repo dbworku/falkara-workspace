@@ -10,11 +10,12 @@ The module defines the checks of the expressions of Effect that the terms of the
 variable that the test draws reads its value from its data, and a parameter of a function of the
 same name shadows it, the data by its name, a record and a tuple of a pair, the component of each,
 the call of a function and the construction of a structure of the package after the namespace of its
-module, a morphism applied to an argument, and the rules of the primitives, the prefix of a stream
-after its first element among them, and the functions and bindings of a body: the structure of a
-stream coalgebra whose function binds its step, a parameter that takes a pair apart as an array
-with its type and as an object with a field renamed, a function of the one value of the type of
-one value, a block of constants, a parameter and a constant that shadow a variable that the test
+module, the call of a function without parameters with none, the one value of the type of one value
+as `undefined`, a morphism applied to an argument, and the rules of the primitives, the prefix of a
+stream after its first element among them, and the functions and bindings of a body: the structure
+of a stream coalgebra whose function binds its step, a parameter that takes a pair apart as an
+array with its type and as an object with a field renamed, a function of the one value of the type
+of one value, a block of constants, a parameter and a constant that shadow a variable that the test
 draws, and a binding outside a function, while a pattern that takes the one value of the type of
 one value as a component refuses with the reason.
 
@@ -33,6 +34,7 @@ Organ.play(organ, keys[0], { tone: x, next: y })
 Point.make({ first: ([x, y] as const)[1] })
 Stream.prepend(Stream.drop(Stream.fromIterable(value), 1), [step(key)])
 Rational.fromBigInt(3n)
+[undefined, Organ.silent()] as const
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -52,7 +54,9 @@ Rational.fromBigInt(3n)
       .construct point none [("first", .element (.pair none (.bound "x") (.bound "y")) 1)],
       .primitive .streamCons
         [.apply (.bound "step") (.bound "key"), .primitive .streamTail [.bound "value"]],
-      .primitive .rationalLiteral [.natural 3]]
+      .primitive .rationalLiteral [.natural 3],
+      .pair none .unit (.call (.global
+        { declaration := `Organ.silent, module := `Fixture.Organ, words := ["silent"] } []) [])]
   match terms.mapM (lowerTerm context) with
   | .ok lowered => IO.print ("\n".intercalate (lowered.map (·.print)))
   | .error refusal => Lean.throwError refusal.render

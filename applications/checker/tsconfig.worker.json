@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2025", "webworker"], // Built-in API checked against the ECMAScript of workerd and the Web API it shares with a Web Worker.
+    "module": "preserve", // Imports resolved by Rolldown instead.
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        // The modules Effect still marks unstable that the Worker and its test build on by choice: the HTTP server, client and API the checker is answered and called with, and the size in KiB the body of a request is held to.
+        "allowedUnstableApis": ["effect/http", "effect/http-api", "effect/ByteSize#kibibytes"]
+      }
+    ] // Effect rules checked by the Effect language service on top of TypeScript.
+  },
+  "include": ["src/**/*.ts", "test/Test.ts", "test/Corrupted.ts"]
+}

@@ -18,7 +18,8 @@ The module defines the reading of the body of a function of the theory: the term
 as the kernel of Lean holds it, after its type parameters and under a local for every parameter of
 its signature, read at the type of its result and translated into a term of the core, with the
 name of every parameter, and with the type of the core of every carrier that the body builds as a
-product of the carriers of its parameters, such as `first.V × second.V`.
+product of the carriers of its parameters, such as `first.V × second.V`, or as the type of one
+value, such as the carrier of the machine of a function.
 
 ## Implementation Notes
 
@@ -47,7 +48,8 @@ namespace Translator.Lean
 
 /-- Gives the type of the core of a carrier that a body builds of the carriers of its parameters,
 given every projection of the carrier of a parameter with the name of its type parameter: the type
-parameter for a carrier of a parameter and the product of the types of its components for a
+parameter for a carrier of a parameter, the type of one value for the type of one value, such as
+the carrier of the machine of a function, and the product of the types of its components for a
 product, or none for any other type. -/
 def carrierTypeOf (rules : List Falkara.Translation.Rule)
     (carriers : List (Lean.Expr × String)) : Nat → Lean.Expr → Option Core.TypeTerm
@@ -55,6 +57,8 @@ def carrierTypeOf (rules : List Falkara.Translation.Rule)
   | fuel + 1, expression =>
     match carriers.lookup expression, expression.getAppFn, expression.getAppArgs with
     | some name, _, _ => some (.parameter name)
+    | none, .const unit _, #[] =>
+      if Falkara.Translation.formerOf? rules unit == some .unit then some .unit else none
     | none, .const product _, #[first, second] =>
       if Falkara.Translation.formerOf? rules product == some .product then do
         return .product none [.mk "fst" (← carrierTypeOf rules carriers fuel first),
@@ -62,21 +66,24 @@ def carrierTypeOf (rules : List Falkara.Translation.Rule)
       else none
     | none, _, _ => none
 
-/-- Gives every subterm of an expression that is an application of a constant to two arguments, as
-a product of two types is, each once. -/
-def productsOf : Nat → Lean.Expr → List Lean.Expr
+/-- Gives every subterm of an expression that may be a carrier that a body builds, each once: a
+constant, as the type of one value is, and an application of a constant to two arguments, as a
+product of two types is. -/
+def carrierCandidatesOf : Nat → Lean.Expr → List Lean.Expr
   | 0, _ => []
   | fuel + 1, expression =>
     let inner := match expression with
-      | .app function argument => productsOf fuel function ++ productsOf fuel argument
+      | .app function argument =>
+        carrierCandidatesOf fuel function ++ carrierCandidatesOf fuel argument
       | .lam _ domain body _ | .forallE _ domain body _ =>
-        productsOf fuel domain ++ productsOf fuel body
+        carrierCandidatesOf fuel domain ++ carrierCandidatesOf fuel body
       | .letE _ type value body _ =>
-        productsOf fuel type ++ productsOf fuel value ++ productsOf fuel body
-      | .mdata _ expression | .proj _ _ expression => productsOf fuel expression
+        carrierCandidatesOf fuel type ++ carrierCandidatesOf fuel value ++
+          carrierCandidatesOf fuel body
+      | .mdata _ expression | .proj _ _ expression => carrierCandidatesOf fuel expression
       | _ => []
     let own := match expression.getAppFn, expression.getAppArgs with
-      | .const _ _, #[_, _] => [expression]
+      | .const _ _, #[] | .const _ _, #[_, _] => [expression]
       | _, _ => []
     (own ++ inner).eraseDups
 
@@ -123,8 +130,8 @@ def bodyOf (context : Elaborate.TermContext) (packageNamespace name : Lean.Name)
       let expected ← Lean.Meta.instantiateForall rest parameters
       let carriers := named ++ (← carriersOf parameters.toList)
       let types := carriers.map (fun (carrier, name) ↦ (carrier, Core.TypeTerm.parameter name)) ++
-        (productsOf (fuelOf body) body).filterMap fun product ↦
-          (carrierTypeOf context.rules carriers (fuelOf product) product).map (product, ·)
+        (carrierCandidatesOf (fuelOf body) body).filterMap fun candidate ↦
+          (carrierTypeOf context.rules carriers (fuelOf candidate) candidate).map (candidate, ·)
       let tree ← reifyTerm context.rules packageNamespace (fuelOf body) (some expected) body
       return do
         let term ← tree.toTerm { context with types }

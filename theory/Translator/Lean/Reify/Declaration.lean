@@ -147,9 +147,12 @@ inductive DeclarationKind where
   /-- A type constructor, a declaration whose value is a function from types to types, such as the
   monad `ReaderT R (Except E)`. -/
   | typeConstructor
-  /-- A function, a declaration that takes parameters beyond its type parameters. -/
+  /-- A function, a declaration that takes parameters beyond its type parameters, or type
+  parameters alone where its type is no function, such as the identity machine of every type of
+  values, which a target writes as a function without parameters, as a constant of a target takes
+  no type parameters. -/
   | function
-  /-- A value, a declaration that takes no parameters beyond its type parameters. -/
+  /-- A value, a declaration that takes no parameters. -/
   | value
 
 /-- Gives the kind of a declaration of the theory. -/
@@ -158,7 +161,7 @@ def kindOf (name : Lean.Name) : Lean.MetaM DeclarationKind := do
   if Lean.isStructure (← Lean.getEnv) name then
     return if ← isData rules unfoldingDepth name then .dataStructure else .structure
   if let some (base, condition) ← refinementOf name then return .refinement base condition
-  parametersOf rules (← Lean.getConstInfo name) fun _ rest value ↦ do
+  parametersOf rules (← Lean.getConstInfo name) fun parameters rest value ↦ do
       match rest with
       | .sort _ =>
         if let some value := value then
@@ -169,7 +172,8 @@ def kindOf (name : Lean.Name) : Lean.MetaM DeclarationKind := do
         return if isTypeConstructorType rest && value.isSome then .typeConstructor else .function
       | _ =>
         if isFunctorType rules rest then return .functor
-        return if (curriedTargetOf? rules rest).isSome then .curriedFunctor else .value
+        if (curriedTargetOf? rules rest).isSome then return .curriedFunctor
+        return if parameters.isEmpty then .value else .function
 
 /-- Gives the declaration that labels a structure, other than a given declaration, where the theory
 gives one a counterpart, such as `Coalgebra` for `CategoryTheory.Endofunctor.Coalgebra`. -/
@@ -479,16 +483,17 @@ def curriedRecordOf (context : Reify.Context) (name : Lean.Name) (object : Lean.
 binder over type constructors that an instance of a class constrains, such as `[Monad m]`, each a
 declaration and the monad that it is written at: the function itself at the monad as a type
 parameter, by the name that the parameter takes, where its value applies no operation of the monad,
-and otherwise the function at the identity monad and at the monad of Effect, with the type
-parameters `E` and `R` of the failures and the requirements of Effect as its leading binders, each
-with every instance on the monad that Lean synthesizes at it, or the function at the identity monad
-alone, where the reading takes the identity monad alone, as the palette of the editor does. A run
-of a system in a monad, a function that gives a stream or a resumption in the monad, is read at the
-monad of Effect alone, and not at all where the reading takes the identity monad alone. Gives
+neither itself nor through a function of the theory that it applies at the monad, as far as the
+fuel reaches, and otherwise the function at the identity monad and at the monad of Effect, with the
+type parameters `E` and `R` of the failures and the requirements of Effect as its leading binders,
+each with every instance on the monad that Lean synthesizes at it, or the function at the identity
+monad alone, where the reading takes the identity monad alone, as the palette of the editor does. A
+run of a system in a monad, a function that gives a stream or a resumption in the monad, is read at
+the monad of Effect alone, and not at all where the reading takes the identity monad alone. Gives
 none where the function takes no monad, and refuses where Lean synthesizes no instance or the theory
 gives the monad of Effect no counterpart. -/
 def functionMonadsOf (rules : List Translation.Rule) (information : Lean.ConstantInfo)
-    (identityAlone : Bool := false) :
+    (identityAlone : Bool := false) (fuel : Nat := unfoldingDepth) :
     Lean.MetaM (Option (List (Lean.ConstantInfo × Core.FunctionMonad))) := do
   let .defnInfo definition := information | return none
   Lean.Meta.forallTelescope definition.type fun binders body ↦ do
@@ -511,6 +516,19 @@ def functionMonadsOf (rules : List Translation.Rule) (information : Lean.Constan
         first == monad && (Translation.ruleOf? rules constant expression.getAppNumArgs
           .parameter).any (·.domain == .parameter)
       | _, _ => false).isSome
+    -- A function of the theory that the value applies at the monad applies an operation of the
+    -- monad where a target writes it at the identity monad, such as the machine of a function for
+    -- the identity machine.
+    let applies ← match applies, fuel with
+      | false, fuel + 1 =>
+        (value.getUsedConstants.toList.filter (· != information.name)).anyM fun constant ↦ do
+          unless (value.find? fun expression ↦
+              expression.isAppOf constant && expression.getAppArgs.contains monad).isSome do
+            return false
+          let some callee := (← Lean.getEnv).find? constant | return false
+          return (← functionMonadsOf rules callee false fuel).any
+            (·.any (·.2 matches .identity))
+      | applies, _ => pure applies
     -- A run of a system in a monad gives a stream or a resumption in the monad, which a target
     -- writes at the monad of Effect alone, as the identity monad runs a system by its behavior or
     -- its channel.
@@ -709,7 +727,6 @@ def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool :
       return [.alias reference (← comment ()) typeParameters (← reify context (fuelOf value) value)]
     | .function => functionOf (← comment ()) typeParameters none rest value?
     | .value =>
-      unless parameters.isEmpty do Lean.throwError (Refusal.render (.parametricValue name))
       -- The value is evaluated apart from the reading, by the kernel of Lean alone, from the right
       -- side of the equation that the rules give the value, where they give one.
       let expression ← match Translation.valueEquationOf? environment name with

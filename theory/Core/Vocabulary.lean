@@ -10,11 +10,12 @@ public import Mathlib.Init -- shake: keep
 /-!
 # Vocabulary
 
-The module defines the three closed vocabularies of the core, each with every value and the word
+The module defines the four closed vocabularies of the core, each with every value and the word
 that names it: the formers of the types of the core, such as the rational numbers or the options,
-the structural parts of a term or a type, such as a pair or the object of a functor, and the
+the structural parts of a term or a type, such as a pair or the object of a functor, the
 primitives, the operations of a library that every target implements by a rule of its own, such as
-the sum of two rational numbers.
+the sum of two rational numbers, and the combinators of the wiring of machines, such as two
+machines in series, which the compiler of a diagram of signals builds its term of.
 
 ## Implementation Notes
 
@@ -23,7 +24,9 @@ lists its values once, so the words and the values stay one to one.
 
 A former, a structural part, and a primitive are kinds of their own, as a reading takes a former
 into a type of the core, takes a structural part apart by a reading of its own, and passes a
-primitive to the rule of a target alone.
+primitive to the rule of a target alone. A combinator is a kind of its own as well, as it names a
+function of the theory that the compiler of a diagram applies, which every reading still reads as
+the function that it is.
 -/
 
 public section
@@ -156,6 +159,8 @@ inductive Structural where
   | arrayCons
   /-- The list without elements. -/
   | arrayNil
+  /-- The one value of the type of one value. -/
+  | unitValue
   deriving Repr, DecidableEq
 
 /-- Every structural part, in the order of its declaration. -/
@@ -163,7 +168,7 @@ def Structural.all : List Structural :=
   [.functor, .functorObject, .functorMap, .toPrefunctor, .prefunctorObject, .category, .types,
     .typeFunctor, .identityFunctor, .identityMorphism, .composition, .hom, .typeHom, .opposite,
     .toOpposite, .fromOpposite, .pair, .first, .second, .coercion, .head, .morphism,
-    .resumptionPrefix, .characterLiteral, .naturalLiteral, .arrayCons, .arrayNil]
+    .resumptionPrefix, .characterLiteral, .naturalLiteral, .arrayCons, .arrayNil, .unitValue]
 
 /-- Gives the word that names a structural part in a rule. -/
 def Structural.word : Structural → String
@@ -194,6 +199,7 @@ def Structural.word : Structural → String
   | .naturalLiteral => "naturalLiteral"
   | .arrayCons => "arrayCons"
   | .arrayNil => "arrayNil"
+  | .unitValue => "unitValue"
 
 /-- An operation of a library that a target implements by a rule of its own. -/
 inductive Primitive where
@@ -411,5 +417,32 @@ def Primitive.word : Primitive → String
   | .characterToUpper => "characterToUpper"
   | .characterEquals => "characterEquals"
   | .characterNotEquals => "characterNotEquals"
+
+/-- A combinator of the wiring of machines, a function of the theory that the compiler of a diagram
+of signals applies to build the machine of the diagram. -/
+inductive Combinator where
+  /-- The machine that gives every input as its output. -/
+  | identity
+  /-- The machine that gives upon every input the value of a function at the input. -/
+  | ofFunction
+  /-- The machine that feeds every output of a machine into another as its input. -/
+  | series
+  /-- The machine that runs two machines side by side, each upon its part of every input. -/
+  | parallel
+  /-- The machine that feeds a part of every output of a machine back into its next input. -/
+  | feedback
+  deriving Repr, DecidableEq
+
+/-- Every combinator, in the order of its declaration. -/
+def Combinator.all : List Combinator :=
+  [.identity, .ofFunction, .series, .parallel, .feedback]
+
+/-- Gives the word that names a combinator in a rule. -/
+def Combinator.word : Combinator → String
+  | .identity => "identity"
+  | .ofFunction => "ofFunction"
+  | .series => "series"
+  | .parallel => "parallel"
+  | .feedback => "feedback"
 
 end Translator.Core

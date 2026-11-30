@@ -46,6 +46,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
         },
       },
     ],
+    leaf: false,
     source: {
       lean: `abbrev MealyMachine (Input Output : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
@@ -83,6 +84,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       { name: 'state', type: { _tag: 'Variable', name: 'State' } },
       { name: 'inputs', type: { _tag: 'Stream', element: { _tag: 'Variable', name: 'Input' } } },
     ],
+    leaf: false,
     source: {
       lean: `def MealyMachine.behavior {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) : Stream' Output :=
@@ -139,6 +141,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       { name: 'state', type: { _tag: 'Variable', name: 'State' } },
       { name: 'inputs', type: { _tag: 'Stream', element: { _tag: 'Variable', name: 'Input' } } },
     ],
+    leaf: false,
     source: {
       lean: `def MealyMachine.steps {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) :
@@ -200,6 +203,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
         },
       },
     ],
+    leaf: false,
     source: {
       lean: `def MealyMachine.mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (f : (output : Output) → MappedOutput) :
@@ -261,6 +265,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
         },
       },
     ],
+    leaf: false,
     source: {
       lean: `def MealyMachine.mapInput {Input MappedInput Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (f : (input : MappedInput) → Input) :
@@ -327,6 +332,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       },
     ],
     parameters: [],
+    leaf: false,
     source: {
       lean: `def MealyMachine.series {Input Middle Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (first : MealyMachine Input Middle m) (second : MealyMachine Middle Output m) :
@@ -413,6 +419,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       },
     ],
     parameters: [],
+    leaf: false,
     source: {
       lean: `def MealyMachine.parallel {FirstInput FirstOutput SecondInput SecondOutput : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m]
@@ -435,4 +442,301 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
 }`,
     },
   },
+  {
+    name: 'MealyMachine.ofFunction',
+    declaration: 'Falkara.Simulation.MealyMachine.ofFunction',
+    title: 'Of function',
+    description:
+      'The machine that gives upon every input the value of a function at the input, upon a state that holds nothing.',
+    typeParameters: ['Input', 'Output'],
+    inputs: [],
+    outputs: [
+      {
+        name: 'machine',
+        type: {
+          _tag: 'Named',
+          name: 'MealyMachine',
+          arguments: [
+            { _tag: 'Variable', name: 'Input' },
+            { _tag: 'Variable', name: 'Output' },
+            { _tag: 'Unit' },
+          ],
+        },
+      },
+    ],
+    parameters: [
+      {
+        name: 'f',
+        type: {
+          _tag: 'Function',
+          parameters: [{ _tag: 'Variable', name: 'Input' }],
+          result: { _tag: 'Variable', name: 'Output' },
+        },
+      },
+    ],
+    leaf: false,
+    source: {
+      lean: `def MealyMachine.ofFunction {Input Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (f : (input : Input) → Output) : MealyMachine Input Output m where
+  V := PUnit
+  str := TypeCat.ofHom fun state ↦
+    (TypeCat.ofHom fun input ↦ pure (f input, state) : Input ⟶ m (Output × PUnit))`,
+      effect: `export type OfFunction = <Input, Output>(f: (input: Input) => Output) => MealyMachine<Input, Output, void>;`,
+    },
+  },
+  {
+    name: 'MealyMachine.add',
+    declaration: 'Falkara.Simulation.MealyMachine.add',
+    title: 'Add',
+    description:
+      'The machine that adds the two components of every input, upon a state that holds nothing.',
+    typeParameters: [],
+    inputs: [],
+    outputs: [
+      {
+        name: 'machine',
+        type: {
+          _tag: 'Named',
+          name: 'MealyMachine',
+          arguments: [
+            { _tag: 'Product', first: { _tag: 'Rational' }, second: { _tag: 'Rational' } },
+            { _tag: 'Rational' },
+            { _tag: 'Unit' },
+          ],
+        },
+      },
+    ],
+    parameters: [],
+    leaf: true,
+    source: {
+      lean: `def MealyMachine.add {m : Type → Type} [Monad m] [LawfulMonad m] :
+    MealyMachine (Rat × Rat) Rat m :=
+  MealyMachine.ofFunction fun pair ↦ pair.1 + pair.2`,
+      effect: `export type Add = () => MealyMachine<readonly [Rational.Rational, Rational.Rational], Rational.Rational, void>;`,
+    },
+  },
+  {
+    name: 'MealyMachine.scale',
+    declaration: 'Falkara.Simulation.MealyMachine.scale',
+    title: 'Scale',
+    description:
+      'The machine that multiplies every input by a factor, upon a state that holds nothing.',
+    typeParameters: [],
+    inputs: [],
+    outputs: [
+      {
+        name: 'machine',
+        type: {
+          _tag: 'Named',
+          name: 'MealyMachine',
+          arguments: [{ _tag: 'Rational' }, { _tag: 'Rational' }, { _tag: 'Unit' }],
+        },
+      },
+    ],
+    parameters: [{ name: 'factor', type: { _tag: 'Rational' } }],
+    leaf: true,
+    source: {
+      lean: `def MealyMachine.scale {m : Type → Type} [Monad m] [LawfulMonad m] (factor : Rat) :
+    MealyMachine Rat Rat m :=
+  MealyMachine.ofFunction fun value ↦ value * factor`,
+      effect: `export type Scale = (factor: Rational.Rational) => MealyMachine<Rational.Rational, Rational.Rational, void>;`,
+    },
+  },
+  {
+    name: 'MealyMachine.feedback',
+    declaration: 'Falkara.Simulation.MealyMachine.feedback',
+    title: 'Feedback',
+    description:
+      'The machine that feeds the second part of every output of a Mealy machine back as the second part of its next input, upon the pairs of a state of the machine and the value fed back, so the first value fed back is a part of the state that it starts from.',
+    typeParameters: ['Input', 'Output', 'Loop', 'State'],
+    inputs: [
+      {
+        name: 'machine',
+        type: {
+          _tag: 'Named',
+          name: 'MealyMachine',
+          arguments: [
+            {
+              _tag: 'Product',
+              first: { _tag: 'Variable', name: 'Input' },
+              second: { _tag: 'Variable', name: 'Loop' },
+            },
+            {
+              _tag: 'Product',
+              first: { _tag: 'Variable', name: 'Output' },
+              second: { _tag: 'Variable', name: 'Loop' },
+            },
+            { _tag: 'Variable', name: 'State' },
+          ],
+        },
+      },
+    ],
+    outputs: [
+      {
+        name: 'machine',
+        type: {
+          _tag: 'Named',
+          name: 'MealyMachine',
+          arguments: [
+            { _tag: 'Variable', name: 'Input' },
+            { _tag: 'Variable', name: 'Output' },
+            {
+              _tag: 'Product',
+              first: { _tag: 'Variable', name: 'State' },
+              second: { _tag: 'Variable', name: 'Loop' },
+            },
+          ],
+        },
+      },
+    ],
+    parameters: [],
+    leaf: false,
+    source: {
+      lean: `def MealyMachine.feedback {Input Output Loop : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (machine : MealyMachine (Input × Loop) (Output × Loop) m) :
+    MealyMachine Input Output m where
+  V := machine.V × Loop
+  str := TypeCat.ofHom fun (state, loop) ↦
+    let step : Input × Loop ⟶ m ((Output × Loop) × machine.V) := machine.str state
+    (TypeCat.ofHom fun input ↦
+      (fun (result : (Output × Loop) × machine.V) ↦ (result.1.1, result.2, result.1.2)) <$>
+        step (input, loop) :
+      Input ⟶ m (Output × machine.V × Loop))`,
+      effect: `export type Feedback = <Input, Output, Loop, State>(machine: MealyMachine<readonly [Input, Loop], readonly [Output, Loop], State>) => MealyMachine<Input, Output, readonly [State, Loop]>;`,
+    },
+  },
 ];
+
+/** The plumbing of a diagram of signals, each with the ports that the compiler of the checker gives its kind. */
+export const plumbing: ReadonlyArray<Palette.Primitive> = [
+  {
+    name: 'Wiring.input',
+    declaration: '',
+    title: 'Input',
+    description: 'An input of the diagram, the signal of a stream of values.',
+    typeParameters: ['Value'],
+    inputs: [],
+    outputs: [{ name: 'signal', type: { _tag: 'Variable', name: 'Value' } }],
+    parameters: [
+      { name: 'inputs', type: { _tag: 'Stream', element: { _tag: 'Variable', name: 'Value' } } },
+    ],
+    leaf: false,
+    source: { lean: ``, effect: `` },
+  },
+  {
+    name: 'Wiring.output',
+    declaration: '',
+    title: 'Output',
+    description: 'An output of the diagram, the signal that it gives.',
+    typeParameters: ['Value'],
+    inputs: [{ name: 'signal', type: { _tag: 'Variable', name: 'Value' } }],
+    outputs: [],
+    parameters: [],
+    leaf: false,
+    source: { lean: ``, effect: `` },
+  },
+  {
+    name: 'Wiring.delay',
+    declaration: '',
+    title: 'Delay',
+    description:
+      'A delay, which gives at every step the value that its input took at the step before.',
+    typeParameters: ['Value'],
+    inputs: [{ name: 'input', type: { _tag: 'Variable', name: 'Value' } }],
+    outputs: [{ name: 'output', type: { _tag: 'Variable', name: 'Value' } }],
+    parameters: [{ name: 'initial', type: { _tag: 'Variable', name: 'Value' } }],
+    leaf: false,
+    source: { lean: ``, effect: `` },
+  },
+  {
+    name: 'Wiring.pair',
+    declaration: '',
+    title: 'Pair',
+    description: 'The pair of two signals.',
+    typeParameters: ['First', 'Second'],
+    inputs: [
+      { name: 'first', type: { _tag: 'Variable', name: 'First' } },
+      { name: 'second', type: { _tag: 'Variable', name: 'Second' } },
+    ],
+    outputs: [
+      {
+        name: 'pair',
+        type: {
+          _tag: 'Product',
+          first: { _tag: 'Variable', name: 'First' },
+          second: { _tag: 'Variable', name: 'Second' },
+        },
+      },
+    ],
+    parameters: [],
+    leaf: false,
+    source: { lean: ``, effect: `` },
+  },
+  {
+    name: 'Wiring.first',
+    declaration: '',
+    title: 'First',
+    description: 'The first component of a signal that is a pair.',
+    typeParameters: ['First', 'Second'],
+    inputs: [
+      {
+        name: 'pair',
+        type: {
+          _tag: 'Product',
+          first: { _tag: 'Variable', name: 'First' },
+          second: { _tag: 'Variable', name: 'Second' },
+        },
+      },
+    ],
+    outputs: [{ name: 'value', type: { _tag: 'Variable', name: 'First' } }],
+    parameters: [],
+    leaf: false,
+    source: { lean: ``, effect: `` },
+  },
+  {
+    name: 'Wiring.second',
+    declaration: '',
+    title: 'Second',
+    description: 'The second component of a signal that is a pair.',
+    typeParameters: ['First', 'Second'],
+    inputs: [
+      {
+        name: 'pair',
+        type: {
+          _tag: 'Product',
+          first: { _tag: 'Variable', name: 'First' },
+          second: { _tag: 'Variable', name: 'Second' },
+        },
+      },
+    ],
+    outputs: [{ name: 'value', type: { _tag: 'Variable', name: 'Second' } }],
+    parameters: [],
+    leaf: false,
+    source: { lean: ``, effect: `` },
+  },
+];
+
+/** The identity of the image of the checker that the primitives go with, which the checker gives on `/design/capabilities`. */
+export const image = '307771979b096fed';
+
+/** The names of every way that Lean refuses a design. */
+export const refusalKinds = [
+  'designJson',
+  'unknownPrimitive',
+  'unknownPort',
+  'missingInput',
+  'missingParameter',
+  'cyclicDesign',
+  'parameterSyntax',
+  'parameterType',
+  'wireMismatch',
+  'undeterminedType',
+  'kernelRefusal',
+  'untranslatable',
+  'designConstructor',
+  'loopWithoutDelay',
+  'notAPair',
+  'noInput',
+  'noOutput',
+  'elaborationUnavailable',
+] as const;

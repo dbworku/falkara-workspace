@@ -1,11 +1,17 @@
 // @vitest-environment happy-dom
+import { Clipboard } from '@effect/platform-browser';
+import { Component } from '@effect/ui';
 import { ssr } from '@effect/ui/html/testing';
 import { TestHost } from '@effect/ui/testing';
 import { afterEach, describe, expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Layer, Option } from 'effect';
+import { FetchHttpClient } from 'effect/http';
 
-import { Editor } from '#src/Editor';
+import { Capabilities } from '#src/Capabilities';
+import { CheckDesign, CopyDesign, Editor, EditorNoDeps } from '#src/Editor';
+import * as Palette from '#src/Palette';
 import { schemeKey } from '#src/Scheme';
+import { localStorage } from '#src/Storage';
 
 describe('prerendering', () => {
   it.effect('renders the three panels of the empty editor ahead of the browser', () =>
@@ -13,7 +19,9 @@ describe('prerendering', () => {
       const rendered = yield* ssr(Editor, {}, { static: true });
 
       expect(rendered.html).toContain('aria-label="Palette"');
-      expect(rendered.html).toContain('Mealy machine');
+      // The palette that every deployment offers before a checker answers: the plumbing and the boxes the checker of production takes.
+      expect(rendered.html).toContain('Delay');
+      expect(rendered.html).not.toContain('Mealy machine');
       expect(rendered.html).toContain('aria-label="Canvas"');
       expect(rendered.html).toContain('aria-label="Inspector"');
     }).pipe(Effect.provide(TestHost.layer())),
@@ -85,7 +93,23 @@ describe('color scheme', () => {
     ({ stored, scheme }) =>
       Effect.gen(function* () {
         globalThis.localStorage.setItem(schemeKey, stored);
-        const rendered = yield* ssr(Editor, {}, { static: true });
+        // The editor beside the development server, whose palette offers every primitive.
+        const rendered = yield* ssr(
+          EditorNoDeps.pipe(
+            Component.provide(
+              Layer.mergeAll(
+                CheckDesign.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+                Capabilities.layerTest(
+                  Option.some({ check: true, run: true, expert: true, image: Palette.image }),
+                ),
+                CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
+                localStorage,
+              ),
+            ),
+          ),
+          {},
+          { static: true },
+        );
         yield* TestHost.settle;
         // Clicks the first button of the document that a selector or, for a button of the palette, its text names, and lets the editor settle.
         const click = (selector: string, text?: string) =>

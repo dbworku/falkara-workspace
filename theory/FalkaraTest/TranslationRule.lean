@@ -11,8 +11,9 @@ The module defines the checks of the commands `translation_rule`, `translation_v
 `translation_sample`, and `translation_value`. The
 command records a rule with its constant, as Lean resolves it, its number of arguments, where it
 holds, at every first argument, at one that a constant names, or at one that is a parameter, and
-its action, a former, a structural part, a primitive, or an erasure, and a rule at one domain
-comes before a rule at every first argument. It refuses a name that names no constant, a number of
+its action, a former, a structural part, a primitive, a combinator, or an erasure, and a rule at
+one domain comes before a rule at every first argument, while a combinator is never the rule of an
+application. It refuses a name that names no constant, a number of
 arguments beyond the binders of the type of the constant, an erasure beyond the arguments, a word
 that names no former, and a second rule of one constant at one number of arguments and one domain.
 The command `translation_vector` records a vector of a primitive. The command `translation_sample`
@@ -21,8 +22,10 @@ another constant, and a second sample of one constant. The command `translation_
 records the equation of a closed declaration, and refuses a declaration that is no theorem, a
 theorem that is no equality of the declaration and a closed term, and a second equation of one
 declaration. The list of the rules gives the
-sum of two rational numbers its primitive at `Rat` alone, and the map of a monad at a parameter and
-at the model of Effect alone, never at the options.
+sum of two rational numbers its primitive at `Rat` alone, the map of a monad at a parameter and
+at the model of Effect alone, never at the options, every combinator of the wiring of machines the
+machine of the theory of its name, which an application still reads as the function that it is,
+and the one value of the type of one value its structural part.
 
 ## Implementation Notes
 
@@ -167,6 +170,40 @@ info: [some (Falkara.Translation.Action.primitive (Translator.Core.Primitive.mon
   return [(Falkara.Translation.ruleOf? rules ``Functor.map 6 .parameter).map (·.action),
     (Falkara.Translation.ruleOf? rules ``Functor.map 6 (.constant ``ReaderT)).map (·.action),
     (Falkara.Translation.ruleOf? rules ``Functor.map 6 (.constant ``Option)).map (·.action)]
+
+/--
+info: [[`Falkara.Simulation.MealyMachine.identity], [`Falkara.Simulation.MealyMachine.ofFunction],
+  [`Falkara.Simulation.MealyMachine.series], [`Falkara.Simulation.MealyMachine.parallel],
+  [`Falkara.Simulation.MealyMachine.feedback]]
+-/
+#guard_msgs in
+#eval show Lean.CoreM (List (List Lean.Name)) from do
+  let rules := Falkara.Translation.rulesOf (← Lean.getEnv)
+  return Translator.Core.Combinator.all.map fun combinator ↦
+    Falkara.Translation.constantsOf rules (.combinator combinator)
+
+/--
+info: [none, some (Falkara.Translation.Action.structural (Translator.Core.Structural.unitValue))]
+-/
+#guard_msgs in
+#eval show Lean.CoreM (List (Option Falkara.Translation.Action)) from do
+  let rules := Falkara.Translation.rulesOf (← Lean.getEnv)
+  return [(Falkara.Translation.ruleOf? rules `Falkara.Simulation.MealyMachine.series 8 .every).map
+      (·.action),
+    (Falkara.Translation.ruleOf? rules ``PUnit.unit 0 .every).map (·.action)]
+
+translation_rule Checks.doubled 1 combinator series
+
+/-- info: [some (Falkara.Translation.Action.combinator (Translator.Core.Combinator.series)), none] -/
+#guard_msgs in
+#eval show Lean.CoreM (List (Option Falkara.Translation.Action)) from do
+  let rules := Falkara.Translation.rulesOf (← Lean.getEnv)
+  return [((rules.find? (·.constant == ``Checks.doubled)).map (·.action)),
+    (Falkara.Translation.ruleOf? rules ``Checks.doubled 1 .every).map (·.action)]
+
+/-- error: `serial` is no combinator, as the combinators are `identity`, `ofFunction`, `series`, `parallel`, `feedback`. -/
+#guard_msgs in
+translation_rule Checks.successor 1 combinator serial
 
 /-- error: Unknown constant `Checks.scal` -/
 #guard_msgs in

@@ -5,24 +5,32 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Refusal
+public import Checker.Design.Wiring
+
+import Lean.Data.Json.Printer
+
+meta import Mathlib.Init -- shake: keep
 
 /-!
 # Diagnostics
 
 The module defines the diagnostics of a design, which the editor reads from the file
-`<Name>.design.diagnostics.json`: the name of the design, whether Lean accepts it, every refusal
-with its kind, the box, the port, and the parameter that it names, and its message, the type of
-every box that the kernel of Lean checks, and its term in Lean, its expression in Effect, and the
-name that its program binds the expression to, each by the id of the box, and the JSON text of
-the diagnostics, an object of these fields in this order, indented by two spaces, a value to a
-line, as the editor writes the JSON text of a design.
+`<Name>.design.diagnostics.json` and from the answer of the checker: the name of the design,
+whether Lean accepts it, every refusal with its kind, the box, the port, and the parameter that it
+names, and its message, the type of every box that the kernel of Lean checks, and its term in Lean,
+its expression in Effect, and the name that its program binds the expression to, each by the id of
+the box, the run of a diagram of signals that Lean accepts, and the JSON text of the diagnostics,
+an object of these fields in this order, indented by two spaces, a value to a line, as the editor
+writes the JSON text of a design. The run of a diagram is its term and its state without their
+types, the ids of its input boxes in the order of the product of its inputs, and the first values
+of its outputs that the kernel of Lean computes, by which the editor runs the diagram and checks
+every run.
 
 ## Implementation Notes
 
 The diagnostics print their own JSON text rather than an object of `Lean.Json`, which orders its
 fields by their names, so that the fields keep the order of the schema `Diagnostics` of the
-editor.
+editor. The run is an object of `Lean.Json` within the text, as no schema orders its fields.
 -/
 
 public section
@@ -40,6 +48,25 @@ structure Design.Term where
   binding : String
   deriving Repr, BEq
 
+/-- The run of a diagram of signals that Lean accepts, by which the editor runs the diagram and
+checks every run. -/
+structure Design.Run where
+  /-- The term of the machine of the diagram without its types. -/
+  term : Wiring.Term
+  /-- The state that the machine starts from. -/
+  state : Wiring.State
+  /-- The ids of the input boxes, in the order of the product of the inputs. -/
+  inputs : List String
+  /-- The first values of the outputs that the kernel of Lean computes. -/
+  outputs : List Value
+  deriving Repr, BEq
+
+/-- Gives the JSON of the run of a diagram of signals. -/
+def Design.Run.toJson (run : Design.Run) : Lean.Json :=
+  .mkObj [("term", run.term.toJson), ("state", run.state.toJson),
+    ("inputs", .arr (run.inputs.map Lean.Json.str).toArray),
+    ("outputs", .arr (run.outputs.map Value.toJson).toArray)]
+
 /-- The diagnostics of a design. -/
 structure Design.Diagnostics where
   /-- The name of the design. -/
@@ -52,6 +79,9 @@ structure Design.Diagnostics where
   /-- What the diagnostics say of every box that the kernel of Lean checks and the translator
   translates, by the id of the box. -/
   terms : List (String × Design.Term)
+  /-- The run of a diagram of signals that Lean accepts, none for a design and for a refused
+  diagram. -/
+  run : Option Design.Run := none
   deriving Repr, BEq
 
 /-- Gives the JSON text of a string, between double quotes with every character that JSON escapes
@@ -74,7 +104,7 @@ def Design.Diagnostics.render (diagnostics : Design.Diagnostics) : String :=
       (refusal.port?.map fun port ↦ ("port", Design.quotedOf port)).toList ++
       (refusal.parameter?.map fun parameter ↦ ("parameter", Design.quotedOf parameter)).toList ++
       [("message", Design.quotedOf refusal.render)])
-  Design.objectOf "" [
+  Design.objectOf "" ([
     ("design", Design.quotedOf diagnostics.design),
     ("accepted", toString diagnostics.refusals.isEmpty),
     ("refusals", if refusals.isEmpty then "[]" else
@@ -84,6 +114,7 @@ def Design.Diagnostics.render (diagnostics : Design.Diagnostics) : String :=
     ("terms", Design.objectOf "  " (diagnostics.terms.map fun (box, term) ↦
       (box, Design.objectOf "    "
         [("lean", Design.quotedOf term.lean), ("effect", Design.quotedOf term.effect),
-          ("binding", Design.quotedOf term.binding)])))] ++ "\n"
+          ("binding", Design.quotedOf term.binding)])))] ++
+      (diagnostics.run.map fun run ↦ ("run", run.toJson.compress)).toList) ++ "\n"
 
 end Translator

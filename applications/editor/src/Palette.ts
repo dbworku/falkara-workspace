@@ -1,4 +1,4 @@
-import { Array, type Option, Schema } from 'effect';
+import { Array, Option, Schema } from 'effect';
 
 import * as Theory from '#src/Palette.theory';
 
@@ -113,8 +113,10 @@ export const Primitive = Schema.Struct({
   inputs: Schema.Array(Port),
   /** The output ports, from the top. */
   outputs: Schema.Array(Port),
-  /** What the primitive takes besides its inputs, written by hand in the inspector. */
+  /** What the primitive takes besides its inputs, set in the inspector. */
   parameters: Schema.Array(Port),
+  /** Whether a box of the primitive is one the checker of production takes: one with no type parameter and no input, which gives a machine at its one output, `machine`, and whose every parameter takes a value, so that the kernel of Lean checks it without elaborating a text. */
+  leaf: Schema.Boolean,
   /** The texts that declare the primitive. */
   source: Schema.Struct({
     /** The text of the definition in Lean. */
@@ -134,12 +136,84 @@ export type Primitive = typeof Primitive.Type;
  */
 export { primitives } from '#src/Palette.theory';
 
-/** Finds the primitive of a name, if the palette offers it. */
-export const find = (name: string): Option.Option<Primitive> =>
-  Array.findFirst(Theory.primitives, (primitive) => primitive.name === name);
+/**
+ * The plumbing of a diagram of signals: its inputs and its outputs, the delay, and the pair of two signals and its components, each with the ports that the compiler of the checker gives its kind. A diagram of signals wires them with the boxes of machines that a machine of a box takes its inputs from and gives its outputs to, and the checker compiles it into one machine, `theory/Checker/Design/Wiring.lean`; no declaration of the theory states them, so they have no text in Lean or Effect.
+ */
+export { plumbing } from '#src/Palette.theory';
 
-/** A schema of the categories the palette groups the primitives in, in the order a design flows: the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, and the runs of a machine, whose output is a stream. */
-export const Category = Schema.Literals(['machines', 'transformations', 'compositions', 'runs']);
+/** The identity of the image of the theory that the checker of production holds, the hash of its bytes, as the translator wrote the palette from it, which the checker gives at `/design/capabilities`: a checker of another image checks the designs against another theory. */
+export { image } from '#src/Palette.theory';
+
+/** The names of every way that Lean refuses a design, as the translator wrote the palette, which the schema of a refusal reads. */
+export { refusalKinds } from '#src/Palette.theory';
+
+/** Finds the primitive of a name, if the palette or the plumbing offers it. */
+export const find = (name: string): Option.Option<Primitive> =>
+  Array.findFirst(
+    [...Theory.primitives, ...Theory.plumbing],
+    (primitive) => primitive.name === name,
+  );
+
+/** The primitives the palette offers, by whether the checker elaborates the texts of Lean: every primitive and the plumbing where it does, as the translator does in development, and otherwise the plumbing and only the primitives the checker of production takes, whose every parameter is a value. */
+export const offered = (expert: boolean): ReadonlyArray<Primitive> => [
+  ...Theory.primitives.filter((primitive) => expert || primitive.leaf),
+  ...Theory.plumbing,
+];
+
+/** Tells whether boxes, by the names of their primitives, make a diagram of signals: whether one of them is of the plumbing, as only a diagram of signals has any. Its wires then carry signals, and a box of a machine takes and gives the signals of its machine, as `ofBox` gives it. */
+export const isSignals = (boxes: ReadonlyArray<{ readonly primitive: string }>): boolean =>
+  boxes.some((box) => Theory.plumbing.some((primitive) => primitive.name === box.primitive));
+
+/**
+ * The primitive of a box among boxes, by its name, as the boxes place it, if the palette or the plumbing offers it.
+ *
+ * In a diagram of signals a box of a primitive that takes no input and gives a machine alone, at its one output `machine`, is a box of signals, as the compiler of the checker takes it: it takes the inputs of its machine at the input `input` and gives its outputs at the output `output`, and takes besides its parameters the state its machine starts from, `state`, where that state holds more than nothing. Every other box, and every box of a design of machines, takes and gives what its primitive does.
+ */
+export const ofBox = (
+  boxes: ReadonlyArray<{ readonly primitive: string }>,
+  name: string,
+): Option.Option<Primitive> =>
+  Option.map(find(name), (primitive) => {
+    const [output] = primitive.outputs;
+    const [input, given, state] = output?.type._tag === 'Named' ? output.type.arguments : [];
+    return !isSignals(boxes) ||
+      primitive.inputs.length !== 0 ||
+      primitive.outputs.length !== 1 ||
+      output?.name !== 'machine' ||
+      input === undefined ||
+      given === undefined ||
+      state === undefined
+      ? primitive
+      : {
+          ...primitive,
+          inputs: [{ name: 'input', type: input }],
+          outputs: [{ name: 'output', type: given }],
+          parameters: [
+            ...primitive.parameters,
+            ...(state._tag === 'Unit' ? [] : [{ name: 'state', type: state }]),
+          ],
+        };
+  });
+
+/** Tells whether a primitive is a delay: one of the plumbing that takes an input and gives at its output what a parameter of the same type gives it first, and its input at the step before thereafter, so that a loop of wires through it closes over a step rather than within one. */
+export const isDelay = (primitive: Primitive): boolean =>
+  Theory.plumbing.some((plumbing) => plumbing.name === primitive.name) &&
+  primitive.inputs.length === 1 &&
+  primitive.outputs.length === 1 &&
+  primitive.outputs.some((output) =>
+    primitive.parameters.some((parameter) =>
+      Schema.toEquivalence(Type)(parameter.type, output.type),
+    ),
+  );
+
+/** A schema of the categories the palette groups the primitives in, in the order a design flows: the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, and the plumbing of the signals of a diagram. */
+export const Category = Schema.Literals([
+  'machines',
+  'transformations',
+  'compositions',
+  'runs',
+  'signals',
+]);
 
 /** A category the palette groups primitives in. */
 export type Category = typeof Category.Type;
@@ -150,6 +224,7 @@ export const categories: ReadonlyArray<{ readonly category: Category; readonly t
   { category: 'transformations', title: 'Transformations' },
   { category: 'compositions', title: 'Compositions' },
   { category: 'runs', title: 'Runs' },
+  { category: 'signals', title: 'Signals' },
 ];
 
 /** Whether a primitive matches a search: whether its title or the title of its category holds the search, without the spaces around it, in any case; every primitive matches an empty search. */
@@ -159,12 +234,17 @@ export const matches = (primitive: Primitive, search: string): boolean =>
     categories.find(({ category }) => category === categoryOf(primitive))?.title ?? '',
   ].some((text) => text.toLowerCase().includes(search.trim().toLowerCase()));
 
-/** The category of a primitive, read from the types of its ports as the theory states them, so that no file of the editor names a primitive: a run where an output is a stream, else by how many inputs it takes, a machine where none, a transformation where one, and a composition where more. */
-export const categoryOf = (primitive: Primitive): Category =>
-  primitive.outputs.some((port) => port.type._tag === 'Stream')
-    ? 'runs'
-    : primitive.inputs.length === 0
-      ? 'machines'
-      : primitive.inputs.length === 1
-        ? 'transformations'
-        : 'compositions';
+/** The category of a primitive, read from the types of its ports as the theory states them, whatever ports a diagram of signals gives a box of it, so that no file of the editor names a primitive: the signals where it is of the plumbing, else a run where an output is a stream, else by how many inputs it takes, a machine where none, a transformation where one, and a composition where more. */
+export const categoryOf = (primitive: Primitive): Category => {
+  // The primitive as the theory states it, a primitive the palette lacks as it is.
+  const stated = Option.getOrElse(find(primitive.name), () => primitive);
+  return Theory.plumbing.some((plumbing) => plumbing.name === stated.name)
+    ? 'signals'
+    : stated.outputs.some((port) => port.type._tag === 'Stream')
+      ? 'runs'
+      : stated.inputs.length === 0
+        ? 'machines'
+        : stated.inputs.length === 1
+          ? 'transformations'
+          : 'compositions';
+};

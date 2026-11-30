@@ -1,7 +1,7 @@
 import { Button, Field, Input, Toggle } from '@effect/ui-kit';
 import { Html } from '@effect/ui/html';
 import * as stylex from '@stylexjs/stylex';
-import { Array, Cause, Exit, HashMap, Option, Record, Result, Schema } from 'effect';
+import { Array, Cause, Exit, HashMap, Option, Rational, Record, Result, Schema } from 'effect';
 
 import * as Design from '#src/Design';
 import type * as Diagnostics from '#src/Diagnostics';
@@ -19,7 +19,9 @@ import {
   groupsOf,
   invalidOf,
   isDirty,
+  isExpert,
   isOpen,
+  isRunOffered,
   isStale,
   marqueedOf,
   outlineActiveOf,
@@ -41,6 +43,7 @@ import { Scheme } from '#src/Scheme';
 import { Session } from '#src/Session';
 import { type Style, styled } from '#src/Styled';
 import * as Typing from '#src/Typing';
+import * as Value from '#src/Value';
 
 // Relative, as StyleX finds variables by the path of the module that defines them.
 import { category } from './Category.stylex';
@@ -1282,11 +1285,30 @@ const styles = stylex.create({
     color: stylex.env.color.danger,
     fontSize: stylex.env.fontSize.small,
   },
-  // Two fields side by side, as the coordinates of a box.
+  // Two fields side by side, as the coordinates of a box and the numerator and the denominator of a rational number.
   pair: {
     display: 'grid',
     gridTemplateColumns: '1fr 1fr',
     gap: stylex.env.space.one,
+  },
+  // The fields of the value of a parameter, a group named by the parameter, which draws no frame of its own, so that it reads as the other fields do.
+  values: {
+    display: 'grid',
+    minWidth: 0,
+    marginInline: 0,
+    marginBlockStart: stylex.env.space.oneAndHalf,
+    marginBlockEnd: 0,
+    padding: 0,
+    borderWidth: 0,
+  },
+  // The name of the parameter over the fields of its value, laid out as the label of a field is.
+  legend: {
+    padding: 0,
+  },
+  // A button that adds a value to the opening of a stream or removes one, set off from the fields around it.
+  valueAction: {
+    justifySelf: 'start',
+    marginBlockStart: stylex.env.space.one,
   },
   portEntry: {
     marginBlockStart: stylex.env.space.one,
@@ -1897,6 +1919,11 @@ const groupColors = stylex.create({
     [category.tint]: stylex.env.color.runsTint,
     [category.ink]: stylex.env.color.runsInk,
   },
+  signals: {
+    [category.surface]: stylex.env.color.signalsSurface,
+    [category.tint]: stylex.env.color.signalsTint,
+    [category.ink]: stylex.env.color.signalsInk,
+  },
 });
 
 /** A glyph of `src/Glyph.ts`, drawn on a square of sixteen, for the eye alone, as the words beside it or the label of its control say the same. */
@@ -2206,21 +2233,30 @@ const palette = EditorDef.fragment((h, model: EditorModel) => {
   );
 });
 
-/** A box of the design with the primitive it is of; a box whose primitive the palette does not offer, as in a design file written for a later theory, is shown by the name of the primitive, with no ports. */
-const placedOf = (box: Design.Box) => ({
-  box,
-  primitive: Option.getOrElse(Palette.find(box.primitive), (): Palette.Primitive => ({
-    name: box.primitive,
-    declaration: box.primitive,
-    title: box.primitive,
-    description: '',
-    typeParameters: [],
-    inputs: [],
-    outputs: [],
-    parameters: [],
-    source: { lean: '', effect: '' },
-  })),
-});
+/** A box of a design with the primitive it is of. */
+type Placed = { readonly box: Design.Box; readonly primitive: Palette.Primitive };
+
+/** A box of a design with the primitive it is of, with the ports and the parameters the design places it with, `Palette.ofBox`; a box whose primitive the palette does not offer, as in a design file written for a later theory, is shown by the name of the primitive, with no ports. */
+const placedOf =
+  (design: Design.Design) =>
+  (box: Design.Box): Placed => ({
+    box,
+    primitive: Option.getOrElse(
+      Palette.ofBox(design.boxes, box.primitive),
+      (): Palette.Primitive => ({
+        name: box.primitive,
+        declaration: box.primitive,
+        title: box.primitive,
+        description: '',
+        typeParameters: [],
+        inputs: [],
+        outputs: [],
+        parameters: [],
+        leaf: false,
+        source: { lean: '', effect: '' },
+      }),
+    ),
+  });
 
 /** Writes the type of a port of a box as the types of the design solve it: in the type parameters of the box, each as the wires of the design bind it. */
 const typeTextOf = (
@@ -2231,19 +2267,19 @@ const typeTextOf = (
 ) => Typing.format(Typing.apply(substitution, Typing.rename(box.id, primitive, port.type)));
 
 /** The name a box of an id goes by among the boxes of the design, as `boxName` gives it; an id no box has goes by itself. */
-const nameOf = (placed: ReadonlyArray<ReturnType<typeof placedOf>>, id: string): string =>
+const nameOf = (placed: ReadonlyArray<Placed>, id: string): string =>
   Option.match(
     Array.findFirst(placed, ({ box }) => box.id === id),
     { onNone: () => id, onSome: ({ box }) => boxName(box) },
   );
 
 /** The name a wire goes by where a person reads it: the box it leaves, the box it enters and the input port it enters, as `Series 1 → Map input 2: machine`; and the output port it leaves too, when the box it leaves has more than one. */
-const wireNameOf = (placed: ReadonlyArray<ReturnType<typeof placedOf>>, wire: Design.Wire) =>
+const wireNameOf = (placed: ReadonlyArray<Placed>, wire: Design.Wire) =>
   `${nameOf(placed, wire.from.box)}${placed.some(({ box, primitive }) => box.id === wire.from.box && primitive.outputs.length > 1) ? `: ${wire.from.port}` : ''} → ${nameOf(placed, wire.to.box)}: ${wire.to.port}`;
 
-/** Says why a wire was refused, by the ports it would join of the boxes of a design and the two types that do not unify, as the canvas announces it, a notification shows it and the inspector says it. */
-export const refusalOf = (design: Design.Design, mismatch: Typing.Mismatch) =>
-  `Refused the wire from ${mismatch.wire.from.port} of ${nameOf(design.boxes.map(placedOf), mismatch.wire.from.box)} into ${mismatch.wire.to.port} of ${nameOf(design.boxes.map(placedOf), mismatch.wire.to.box)}: the output gives ${Typing.format(mismatch.from)}, and the input takes ${Typing.format(mismatch.to)}.`;
+/** Says why a wire was refused, by the ports it would join of the boxes of a design, and the two types that do not unify or the loop through no delay it would close, as the canvas announces it, a notification shows it and the inspector says it. */
+export const refusalOf = (design: Design.Design, refusal: Typing.Refusal) =>
+  `Refused the wire from ${refusal.wire.from.port} of ${nameOf(design.boxes.map(placedOf(design)), refusal.wire.from.box)} into ${refusal.wire.to.port} of ${nameOf(design.boxes.map(placedOf(design)), refusal.wire.to.box)}: ${refusal._tag === 'Mismatch' ? `the output gives ${Typing.format(refusal.from)}, and the input takes ${Typing.format(refusal.to)}.` : 'it closes a loop through no delay, where a value would wait on itself.'}`;
 
 /** Says how the last check of the design stands, as the status of the canvas announces it: checking or running, accepted, and run where it was, refused with the count of the refusals, failed with the reason, or changed since; nothing while the design was never checked. */
 const checkStatusOf = (model: EditorModel): Option.Option<string> =>
@@ -2822,14 +2858,14 @@ const portRow = EditorDef.fragment((h, name: string, labelled: boolean) => [
  * The panel takes focus, so that the arrow keys pan the view and Tab steps through the boxes, and holds the pointer that presses it where no box lies, so that a marquee or a pan follows the pointer wherever it goes; a double click there opens the quick search, and a right click the context menu. Every cluster and every card over the canvas hears its own presses, clicks and keys, so that none of them reaches the canvas.
  */
 const stage = EditorDef.fragment((h, model: EditorModel) => {
-  const placed = model.design.boxes.map(placedOf);
+  const placed = model.design.boxes.map(placedOf(model.design));
   // The place of every box, which every wire goes around.
   const obstacles = model.design.boxes.map(boundsOfBox);
   const source = sourceOf(model);
   const aimed = aimedOf(model);
   const rejected = rejectedOf(model);
   // The types of the design as its wires solve them; a design whose types do not unify, as one read from a file may be, solves none, and its ports show their own types.
-  const substitution = Result.getOrElse(Typing.solve(model.design, Palette.primitives), () =>
+  const substitution = Result.getOrElse(Typing.solve(model.design), () =>
     HashMap.empty<string, Palette.Type>(),
   );
   // What Lean refuses of the design as it stands; none while it was never checked or changed since.
@@ -3540,55 +3576,62 @@ const stage = EditorDef.fragment((h, model: EditorModel) => {
               ),
           ),
         ),
-        // The two clusters along the bottom of the canvas, the only controls that stay on it.
+        // The two clusters along the bottom of the canvas, the only controls that stay on it; the actions only where a checker of the image of the palette answers, as nothing else checks a design.
         styled(h.div, styles.dock(Geometry.floatMargin)).children(
           styled(h.div, styles.dockSide).children(navigation(h, model)),
-          styled(
-            h.div.attrs({ role: 'group', 'aria-label': 'Design' }),
-            styles.cluster,
-            styles.designCluster,
-          )
-            .on('pointerdown', () => undefined)
-            .on('click', () => undefined)
-            .on('dblclick', () => undefined)
-            .on('contextmenu', () => undefined)
-            .on('keydown', () => undefined)
-            .children(
-              checkChip(h, model),
-              // The run checks the design and runs its program where Lean accepts it, the one button in the accent, as it is what the canvas is for. While it runs, it shows the work going on and stops it. It waits for a check, and runs nothing while there is no box, saying why in its title.
-              running
-                ? styled(
-                    Button(h, { onPress: EditorMessage.ClickedStop() }).attrs({
-                      title: 'Stop the run',
-                    }),
-                    styles.button,
-                    styles.square,
-                    styles.primary,
-                    styles.snug,
-                  ).children(styled(h.span.attr('aria-hidden', 'true'), styles.spinner), 'Stop')
-                : styled(
-                    Button(h, {
-                      props: {
-                        disabled: checking || model.design.boxes.length === 0,
-                        focusableWhenDisabled: true,
-                      },
-                      onPress: EditorMessage.ClickedRun(),
-                    }).attrs({
-                      title:
-                        model.design.boxes.length === 0
-                          ? 'Place a box to run the design'
-                          : checking
-                            ? 'Waiting for the check to finish'
-                            : `Run the design (${keysOf.run})`,
-                      'aria-keyshortcuts': 'Meta+Enter Control+Enter',
-                    }),
-                    styles.button,
-                    styles.square,
-                    styles.primary,
-                    styles.snug,
-                    (checking || model.design.boxes.length === 0) && styles.unavailable,
-                  ).children(icon(h, Glyph.controls.run), 'Run'),
-            ),
+          model.capabilities?.check !== true
+            ? []
+            : styled(
+                h.div.attrs({ role: 'group', 'aria-label': 'Design' }),
+                styles.cluster,
+                styles.designCluster,
+              )
+                .on('pointerdown', () => undefined)
+                .on('click', () => undefined)
+                .on('dblclick', () => undefined)
+                .on('contextmenu', () => undefined)
+                .on('keydown', () => undefined)
+                .children(
+                  checkChip(h, model),
+                  // The run checks the design and runs its program where Lean accepts it, the one button in the accent, as it is what the canvas is for. While it runs, it shows the work going on and stops it. It waits for a check, and runs nothing while there is no box, saying why in its title. It is offered only where the checker runs the program, `isRunOffered`.
+                  !running && !isRunOffered(model)
+                    ? []
+                    : running
+                      ? styled(
+                          Button(h, { onPress: EditorMessage.ClickedStop() }).attrs({
+                            title: 'Stop the run',
+                          }),
+                          styles.button,
+                          styles.square,
+                          styles.primary,
+                          styles.snug,
+                        ).children(
+                          styled(h.span.attr('aria-hidden', 'true'), styles.spinner),
+                          'Stop',
+                        )
+                      : styled(
+                          Button(h, {
+                            props: {
+                              disabled: checking || model.design.boxes.length === 0,
+                              focusableWhenDisabled: true,
+                            },
+                            onPress: EditorMessage.ClickedRun(),
+                          }).attrs({
+                            title:
+                              model.design.boxes.length === 0
+                                ? 'Place a box to run the design'
+                                : checking
+                                  ? 'Waiting for the check to finish'
+                                  : `Run the design (${keysOf.run})`,
+                            'aria-keyshortcuts': 'Meta+Enter Control+Enter',
+                          }),
+                          styles.button,
+                          styles.square,
+                          styles.primary,
+                          styles.snug,
+                          (checking || model.design.boxes.length === 0) && styles.unavailable,
+                        ).children(icon(h, Glyph.controls.run), 'Run'),
+                ),
           styled(h.div, styles.dockSide, styles.dockEnd),
         ),
       )
@@ -3779,7 +3822,7 @@ const connection = EditorDef.fragment(
 
 /** The outline, while nothing is selected: one line that sums the design up, what Lean refuses of the design as a whole, a filter where the design holds more boxes than a glance takes, and one tree of the boxes, each a row with its chip, its name and a warning where Lean refuses it, unfolding to the wires it sends and takes. The tree is one stop of the order of focus, its rows moved between by the keys `PressedOutlineKey` hears. The pointer resting on a row highlights what it shows on the canvas, a click selects it, and a double click on a box, or F2, writes its name in place. */
 const outline = EditorDef.fragment((h, model: EditorModel) => {
-  const placed = model.design.boxes.map(placedOf);
+  const placed = model.design.boxes.map(placedOf(model.design));
   const refusals = problemsOf(model);
   const rows = outlineRowsOf(model);
   const active = outlineActiveOf(model);
@@ -3957,108 +4000,247 @@ const outline = EditorDef.fragment((h, model: EditorModel) => {
   ];
 });
 
-/** The properties of the selected box: the back control, its chip and its name to write, the primitive it is in quieter text with what it makes, what Lean refuses of it in full, its settings, the parameters of its primitive and where it lies, each a field of its own, its ports, each with its type and what it is wired to, which a click selects, its texts in Lean and Effect, and its actions. */
-const boxProperties = EditorDef.fragment(
-  (h, model: EditorModel, found: ReturnType<typeof placedOf>) => {
-    const { box, primitive } = found;
-    const placed = model.design.boxes.map(placedOf);
-    const name = nameOf(placed, box.id);
-    const substitution = Result.getOrElse(Typing.solve(model.design, Palette.primitives), () =>
-      HashMap.empty<string, Palette.Type>(),
-    );
-    const refusals = problemsOf(model).filter((refusal) => refusal.box === box.id);
-    const diagnostics = diagnosticsOf(model);
-    // A connection of a port, which selects its wire and brings both its ends into view.
-    const wireButton = (wire: Design.Wire, sends: boolean) =>
-      styled(
-        Button(h, {
-          element: h.button.key(`${wire.to.box}:${wire.to.port}`),
-          onPress: EditorMessage.ClickedEntity({ entity: { _tag: 'Wire', to: wire.to } }),
-        }).attrs({ title: wireNameOf(placed, wire) }),
-        styles.row,
-        styles.linkRow,
-      ).children(
-        sends
-          ? connection(h, wire.from.port, '→', nameOf(placed, wire.to.box), wire.to.port)
-          : connection(h, wire.to.port, '←', nameOf(placed, wire.from.box), wire.from.port),
-      );
-    return [
-      back(h),
-      styled(h.div.key('head'), styles.head).children(
-        chip(h, box),
-        draftField(h, model, `name:${box.id}`, 'Name', name, {
-          unseenLabel: true,
-          style: styles.nameField,
-        }),
-      ),
-      styled(h.p.key('kind'), styles.kind).children(`${primitive.title} · ${primitive.name}`),
-      primitive.description === ''
-        ? []
-        : [styled(h.p.key('description'), styles.clamped).children(primitive.description)],
-      refusals.map((refusal, index) =>
-        styled(h.p.key(`problem:${index}`), styles.problem).children(refusal.message),
-      ),
-      styled(h.h3.key('settings'), styles.subheading).children('Settings'),
-      primitive.parameters.map(({ name: parameter }) =>
-        draftField(
-          h,
-          model,
-          `parameter:${box.id}:${parameter}`,
-          parameter,
-          box.parameters[parameter] ?? '',
-          {
-            refused: refusals
-              .filter((refusal) => refusal.parameter === parameter)
-              .map(() => 'Lean refuses it, as said above.'),
-          },
-        ),
-      ),
-      styled(h.div.key('position'), styles.pair).children(
-        draftField(h, model, `x:${box.id}`, 'X', String(box.position.x), { number: true }),
-        draftField(h, model, `y:${box.id}`, 'Y', String(box.position.y), { number: true }),
-      ),
-      styled(h.h3.key('ports'), styles.subheading).children('Ports'),
-      [
-        ...primitive.inputs.map((port) => ({ port, side: 'Input' as const })),
-        ...primitive.outputs.map((port) => ({ port, side: 'Output' as const })),
-      ].map(({ port, side }) => {
-        const wires = model.design.wires.filter((wire) =>
-          side === 'Input'
-            ? wire.to.box === box.id && wire.to.port === port.name
-            : wire.from.box === box.id && wire.from.port === port.name,
-        );
-        return styled(h.div.key(`${side}:${port.name}`), styles.portEntry).children(
-          styled(h.p, styles.portLine).children(
-            styled(h.span, styles.portLabel).children(`${side} ${port.name}`),
-            styled(h.span, styles.unseen).children(': '),
-            styled(
-              h.code.attr('title', typeTextOf(substitution, box, primitive, port)),
-              styles.typeText,
-              styles.typeClamp,
-            ).children(typeTextOf(substitution, box, primitive, port)),
+/** A part of the fields of a value: a rational number, by the path of its parts in the value, the label of its fields and the number where the value has one; the removal of a value of the opening of a stream, by its index; or the addition of one. */
+type Part =
+  | {
+      readonly _tag: 'Rational';
+      readonly path: ReadonlyArray<string>;
+      readonly label: string;
+      readonly value: Option.Option<Rational.Rational>;
+    }
+  | { readonly _tag: 'Remove'; readonly index: number }
+  | { readonly _tag: 'Add' };
+
+/** The parts of the fields of a value of a type, in the order they are shown, from the value where the box has one, at a path of the parts and under a label: a rational number is one part; a pair the parts of its first component and then of its second; and a stream every value of its opening, each with its removal, then the value it goes on with, labelled After, then the addition of a value to its opening. A type of no value has none. */
+const partsOf = (
+  type: Palette.Type,
+  value: Option.Option<Value.Value>,
+  path: ReadonlyArray<string>,
+  label: string,
+): ReadonlyArray<Part> =>
+  type._tag === 'Rational'
+    ? [{ _tag: 'Rational', path, label, value: Option.filter(value, Rational.isRational) }]
+    : type._tag === 'Product'
+      ? [
+          ...partsOf(
+            type.first,
+            Option.flatMap(value, (pair) =>
+              'first' in pair ? Option.some(pair.first) : Option.none(),
+            ),
+            [...path, 'first'],
+            `${label} first`,
           ),
-          wires.length === 0
-            ? styled(h.p, styles.quietLine).children('Not connected')
-            : wires.map((wire) => wireButton(wire, side === 'Output')),
-        );
+          ...partsOf(
+            type.second,
+            Option.flatMap(value, (pair) =>
+              'second' in pair ? Option.some(pair.second) : Option.none(),
+            ),
+            [...path, 'second'],
+            `${label} second`,
+          ),
+        ]
+      : type._tag === 'Stream'
+        ? [
+            ...Option.match(
+              Option.flatMap(value, (stream) =>
+                'opening' in stream ? Option.some(stream.opening) : Option.none(),
+              ),
+              { onNone: () => [], onSome: (opening) => opening },
+            ).flatMap((element, index): ReadonlyArray<Part> => [
+              { _tag: 'Remove', index },
+              ...partsOf(
+                type.element,
+                Option.some(element),
+                [...path, 'opening', `${index}`],
+                `value ${index + 1}`,
+              ),
+            ]),
+            ...partsOf(
+              type.element,
+              Option.flatMap(value, (stream) =>
+                'rest' in stream ? Option.some(stream.rest) : Option.none(),
+              ),
+              [...path, 'rest'],
+              'after',
+            ),
+            { _tag: 'Add' },
+          ]
+        : [];
+
+/** The properties of the selected box: the back control, its chip and its name to write, the primitive it is in quieter text with what it makes, what Lean refuses of it in full, its settings, the parameters of its primitive, each in the fields of its type, and where it lies, each a field of its own, its ports, each with its type and what it is wired to, which a click selects, its texts in Lean and Effect, and its actions. */
+const boxProperties = EditorDef.fragment((h, model: EditorModel, found: Placed) => {
+  const { box, primitive } = found;
+  const placed = model.design.boxes.map(placedOf(model.design));
+  const name = nameOf(placed, box.id);
+  const substitution = Result.getOrElse(Typing.solve(model.design), () =>
+    HashMap.empty<string, Palette.Type>(),
+  );
+  const refusals = problemsOf(model).filter((refusal) => refusal.box === box.id);
+  const diagnostics = diagnosticsOf(model);
+  // A connection of a port, which selects its wire and brings both its ends into view.
+  const wireButton = (wire: Design.Wire, sends: boolean) =>
+    styled(
+      Button(h, {
+        element: h.button.key(`${wire.to.box}:${wire.to.port}`),
+        onPress: EditorMessage.ClickedEntity({ entity: { _tag: 'Wire', to: wire.to } }),
+      }).attrs({ title: wireNameOf(placed, wire) }),
+      styles.row,
+      styles.linkRow,
+    ).children(
+      sends
+        ? connection(h, wire.from.port, '→', nameOf(placed, wire.to.box), wire.to.port)
+        : connection(h, wire.to.port, '←', nameOf(placed, wire.from.box), wire.from.port),
+    );
+  return [
+    back(h),
+    styled(h.div.key('head'), styles.head).children(
+      chip(h, box),
+      draftField(h, model, `name:${box.id}`, 'Name', name, {
+        unseenLabel: true,
+        style: styles.nameField,
       }),
-      sourcePanel(
-        h,
-        name,
-        primitive,
-        checkedTermOf(model, box.id),
-        Option.flatMap(diagnostics, (diagnostics) => Record.get(diagnostics.types, box.id)),
-        outputsOf(model, box.id),
-      ),
-      boxActions(h, 1),
-    ];
-  },
-);
+    ),
+    styled(h.p.key('kind'), styles.kind).children(`${primitive.title} · ${primitive.name}`),
+    primitive.description === ''
+      ? []
+      : [styled(h.p.key('description'), styles.clamped).children(primitive.description)],
+    refusals.map((refusal, index) =>
+      styled(h.p.key(`problem:${index}`), styles.problem).children(refusal.message),
+    ),
+    styled(h.h3.key('settings'), styles.subheading).children('Settings'),
+    primitive.parameters.flatMap(({ name: parameter, type: stated }) => {
+      // The type of the parameter as the wires solve it.
+      const type = Typing.apply(substitution, Typing.rename(box.id, primitive, stated));
+      const refused = refusals
+        .filter((refusal) => refusal.parameter === parameter)
+        .map(() => 'Lean refuses it, as said above.');
+      const parts = partsOf(type, Option.fromNullishOr(box.values?.[parameter]), [], '');
+      // A value is written in the fields of its type; a text of Lean only where the checker elaborates one, or where the parameter takes no value, as a function, which only a text gives; a value whose type no wire fixes yet waits for one.
+      const typed = Value.isValueType(type);
+      const text = isExpert(model) || !(typed || type._tag === 'Variable');
+      return [
+        ...(typed
+          ? [
+              styled(h.fieldset.key(`values:${parameter}`), styles.values).children(
+                styled(h.legend, styles.fieldLabel, styles.legend).children(parameter),
+                parts.map((part, index) =>
+                  part._tag === 'Rational'
+                    ? styled(h.div.key(part.path.join('.')), styles.pair).children(
+                        (['numerator', 'denominator'] as const).map((side) =>
+                          draftField(
+                            h,
+                            model,
+                            `value:${box.id}:${parameter}:${[...part.path, side].join('.')}`,
+                            `${part.label} ${side}`
+                              .trim()
+                              .replace(/^./, (first) => first.toUpperCase()),
+                            Option.match(part.value, {
+                              onNone: () => '',
+                              onSome: (rational) => `${rational[side]}`,
+                            }),
+                            {
+                              refused:
+                                index === parts.findIndex(({ _tag }) => _tag === 'Rational') &&
+                                side === 'numerator'
+                                  ? refused
+                                  : [],
+                            },
+                          ),
+                        ),
+                      )
+                    : part._tag === 'Remove'
+                      ? styled(
+                          Button(h, {
+                            element: h.button.key(`remove:${part.index}`),
+                            onPress: EditorMessage.ClickedRemoveValue({
+                              box: box.id,
+                              parameter,
+                              index: part.index,
+                            }),
+                          }),
+                          styles.button,
+                          styles.flat,
+                          styles.valueAction,
+                        ).children(`Remove value ${part.index + 1}`)
+                      : styled(
+                          Button(h, {
+                            element: h.button.key('add'),
+                            onPress: EditorMessage.ClickedAddValue({ box: box.id, parameter }),
+                          }),
+                          styles.button,
+                          styles.valueAction,
+                        ).children('Add value'),
+                ),
+              ),
+            ]
+          : []),
+        ...(text
+          ? [
+              draftField(
+                h,
+                model,
+                `parameter:${box.id}:${parameter}`,
+                typed ? `${parameter} in Lean` : parameter,
+                box.parameters[parameter] ?? '',
+                { refused: typed ? [] : refused },
+              ),
+            ]
+          : []),
+        ...(!typed && !text
+          ? [
+              styled(h.div.key(`waiting:${parameter}`), styles.field).children(
+                styled(h.p, styles.fieldLabel).children(parameter),
+                styled(h.p, styles.quietLine).children('Takes a value once a wire gives its type.'),
+              ),
+            ]
+          : []),
+      ];
+    }),
+    styled(h.div.key('position'), styles.pair).children(
+      draftField(h, model, `x:${box.id}`, 'X', String(box.position.x), { number: true }),
+      draftField(h, model, `y:${box.id}`, 'Y', String(box.position.y), { number: true }),
+    ),
+    styled(h.h3.key('ports'), styles.subheading).children('Ports'),
+    [
+      ...primitive.inputs.map((port) => ({ port, side: 'Input' as const })),
+      ...primitive.outputs.map((port) => ({ port, side: 'Output' as const })),
+    ].map(({ port, side }) => {
+      const wires = model.design.wires.filter((wire) =>
+        side === 'Input'
+          ? wire.to.box === box.id && wire.to.port === port.name
+          : wire.from.box === box.id && wire.from.port === port.name,
+      );
+      return styled(h.div.key(`${side}:${port.name}`), styles.portEntry).children(
+        styled(h.p, styles.portLine).children(
+          styled(h.span, styles.portLabel).children(`${side} ${port.name}`),
+          styled(h.span, styles.unseen).children(': '),
+          styled(
+            h.code.attr('title', typeTextOf(substitution, box, primitive, port)),
+            styles.typeText,
+            styles.typeClamp,
+          ).children(typeTextOf(substitution, box, primitive, port)),
+        ),
+        wires.length === 0
+          ? styled(h.p, styles.quietLine).children('Not connected')
+          : wires.map((wire) => wireButton(wire, side === 'Output')),
+      );
+    }),
+    sourcePanel(
+      h,
+      name,
+      primitive,
+      checkedTermOf(model, box.id),
+      Option.flatMap(diagnostics, (diagnostics) => Record.get(diagnostics.types, box.id)),
+      outputsOf(model, box.id),
+    ),
+    boxActions(h, 1),
+  ];
+});
 
 /** The properties of the selected wire: the back control, what it carries, its two ends, each a row that selects its box, what Lean refuses of the input it enters, and its deletion. */
 const wireProperties = EditorDef.fragment((h, model: EditorModel, wire: Design.Wire) => {
-  const placed = model.design.boxes.map(placedOf);
-  const substitution = Result.getOrElse(Typing.solve(model.design, Palette.primitives), () =>
+  const placed = model.design.boxes.map(placedOf(model.design));
+  const substitution = Result.getOrElse(Typing.solve(model.design), () =>
     HashMap.empty<string, Palette.Type>(),
   );
   const carried = Option.getOrElse(
@@ -4160,7 +4342,7 @@ const fileHeader = EditorDef.fragment((h, model: EditorModel) =>
 
 /** The inspector: the header of the design file, and under it the outline while nothing is selected, or the purpose of the selection, the properties of a box, of a wire, or the actions of several boxes, which slides in over the outline as it is chosen and back out as Escape or the back control goes back; the outline stays laid out under it, hidden, so that it keeps where it was scrolled to. Its edge on its left side widens and narrows it, and it folds to a rail by its button or Shift-Command-B, as the palette does by Command-B. */
 const inspector = EditorDef.fragment((h, model: EditorModel) => {
-  const placed = model.design.boxes.map(placedOf);
+  const placed = model.design.boxes.map(placedOf(model.design));
   const selected = model.selected;
   const boxes = selectedBoxesOf(model);
   if (model.inspectorFolded)
@@ -4370,12 +4552,19 @@ const dialogs = EditorDef.fragment((h, model: EditorModel) => {
             styled(h.section.key(title), styles.sheetGroup).children(
               styled(h.h3, styles.subheading, styles.hintText).children(title),
               styled(h.dl, styles.sheetList).children(
-                rows.flatMap(([keys, what]) => [
-                  styled(h.dt.key(`${keys}:keys`), styles.sheetKeys).children(
-                    styled(h.kbd, styles.keys).children(keys),
-                  ),
-                  styled(h.dd.key(`${keys}:what`), styles.sheetWhat).children(what),
-                ]),
+                // The keys of the check and of the run only where the canvas offers them.
+                rows
+                  .filter(
+                    ([keys]) =>
+                      (keys !== keysOf.check || model.capabilities?.check === true) &&
+                      (keys !== keysOf.run || isRunOffered(model)),
+                  )
+                  .flatMap(([keys, what]) => [
+                    styled(h.dt.key(`${keys}:keys`), styles.sheetKeys).children(
+                      styled(h.kbd, styles.keys).children(keys),
+                    ),
+                    styled(h.dd.key(`${keys}:what`), styles.sheetWhat).children(what),
+                  ]),
               ),
             ),
           ),

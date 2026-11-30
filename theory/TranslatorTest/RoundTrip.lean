@@ -99,6 +99,11 @@ info: [("Falkara.Simulation.EffectFunctor", "rfl"),
   ("Falkara.Simulation.MealyMachine.mapInput", "a function unbundles its systems"),
   ("Falkara.Simulation.MealyMachine.series", "a function unbundles its systems"),
   ("Falkara.Simulation.MealyMachine.parallel", "a function unbundles its systems"),
+  ("Falkara.Simulation.MealyMachine.ofFunction", "a function unbundles its systems"),
+  ("Falkara.Simulation.MealyMachine.identity", "a function unbundles its systems"),
+  ("Falkara.Simulation.MealyMachine.add", "a function unbundles its systems"),
+  ("Falkara.Simulation.MealyMachine.scale", "a function unbundles its systems"),
+  ("Falkara.Simulation.MealyMachine.feedback", "a function unbundles its systems"),
   ("Falkara.Simulation.MealyMachine.behaviorM", "a function unbundles its systems"),
   ("Falkara.Simulation.MealyMachine.stepsM", "a function unbundles its systems"),
   ("Falkara.Simulation.DeterministicAutomaton", "a bundled structure is a declaration of fields"),
@@ -179,6 +184,8 @@ info: [("Falkara.Simulation.EffectFunctor", "rfl"),
       | _, _ => pure "the declaration has no term of the core"
     return (name.toString, result)
 
+-- The list is printed in full, past the depth at which the printer elides a term by default.
+set_option pp.deepTerms true in
 /--
 info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation.MealyMachine.steps", "rfl"),
   ("Falkara.Simulation.MealyMachine.mapOutput", "rfl"),
@@ -187,6 +194,15 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation
   ("Falkara.Simulation.MealyMachine.series at the identity monad", "rfl"),
   ("Falkara.Simulation.MealyMachine.parallel", "rfl"),
   ("Falkara.Simulation.MealyMachine.parallel at the identity monad", "rfl"),
+  ("Falkara.Simulation.MealyMachine.ofFunction", "rfl"),
+  ("Falkara.Simulation.MealyMachine.ofFunction at the identity monad", "rfl"),
+  ("Falkara.Simulation.MealyMachine.identity", "rfl"),
+  ("Falkara.Simulation.MealyMachine.identity at the identity monad", "rfl"),
+  ("Falkara.Simulation.MealyMachine.add", "rfl"), ("Falkara.Simulation.MealyMachine.add at the identity monad", "rfl"),
+  ("Falkara.Simulation.MealyMachine.scale", "rfl"),
+  ("Falkara.Simulation.MealyMachine.scale at the identity monad", "rfl"),
+  ("Falkara.Simulation.MealyMachine.feedback", "rfl"),
+  ("Falkara.Simulation.MealyMachine.feedback at the identity monad", "rfl"),
   ("Falkara.Simulation.MealyMachine.behaviorM", "rfl"), ("Falkara.Simulation.MealyMachine.stepsM", "rfl"),
   ("Falkara.Simulation.DeterministicAutomaton.behavior", "rfl"),
   ("Falkara.Simulation.DeterministicAutomaton.mapOutput", "rfl"),
@@ -259,9 +275,9 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation
               | return "the core has no term of Lean"
             let names ← parameters.toList.mapM fun parameter ↦
               (binderNameOf parameter : Lean.MetaM _)
-            let binders := " ".intercalate names
-            let .ok parsed := Lean.Parser.runParserCategory (← Lean.getEnv) `term
-                s!"fun {binders} ↦ {text}"
+            -- A function without parameters is its body itself.
+            let source := if names.isEmpty then text else s!"fun {" ".intercalate names} ↦ {text}"
+            let .ok parsed := Lean.Parser.runParserCategory (← Lean.getEnv) `term source
               | return "the text does not parse"
             let printed ← try
                 let printed ← Lean.Elab.Term.withoutErrToSorry

@@ -19,8 +19,9 @@ import Falkara.References
 
 The module defines the Mealy machines, the coalgebras of the functions from a type of inputs into
 the binary products with a type of outputs, their behavior, which maps a stream of inputs to the
-stream of the outputs, their steps, which keep the next state beside every output, and the machines
-that a machine maps into or that two machines compose into.
+stream of the outputs, their steps, which keep the next state beside every output, the machines
+that a machine maps into or that two machines compose into, the machine of a function, the identity
+machine, and the machine that feeds a part of every output of a machine back into its next input.
 
 ## Implementation Notes
 
@@ -60,6 +61,35 @@ behaviors in every commutative lawful monad, of which the identity monad is one,
 monad the composed machine runs the effects of the two machines input by input and the composite of
 their behaviors runs every effect of the first machine before those of the second, so the two fail
 with different failures in the monad of the results that may fail, which is not commutative.
+
+The machine of a function, the identity machine, the two compositions, and the feedback are the
+operations of the category of the circuits of Katis, Sabadini, and Walters, whose arrows over the
+category of sets are the Mealy machines up to an isomorphism of their state spaces, as Example 3.14
+of the third version of the paper of Di Lavore, Gianola, Román, Sabadini, and Sobociński states,
+and the theory states them over the category of types. The theory takes no quotient: its machines
+keep their state spaces, and its laws are equations of the behaviors from given states, which is
+what a user of a machine observes. The machine of a function keeps the one state it is given rather
+than the unit, and the identity machine is the machine of the identity function.
+
+The machines of the sum of a pair of rational numbers and of the product with a factor are machines
+of functions as well, the leaves that a diagram of signals takes without a text of Lean, as every
+parameter of theirs is a value.
+
+The feedback takes a machine whose inputs and outputs are pairs, with the value fed back second,
+and keeps the value fed back in its state, beside the state of the machine, whereas Katis, Sabadini,
+and Walters write the state of the value fed back first. The two products are isomorphic. The value
+that a step reads is the one that the step before fed back, and the first one is a part of the
+state that the behavior starts from, so a feedback always passes through a delay of one step with
+an initial value, and no feedback without a delay can be written. The behavior of the feedback is
+stated by the stream of the values fed back, which opens with the first value and goes on with the
+second parts of the outputs of the machine upon the inputs paired with it, an equation of streams
+with exactly one solution, and the steps of the feedback are those of the machine upon the inputs
+paired with the solution.
+
+The laws of the machine of a function, of the identity machine, and of the grouping of machines in
+series hold in every lawful monad, as their machines step alike, state for state, without an effect
+of their own, while the laws of the feedback are stated in the identity monad alone, where a stream
+of the values fed back is a value.
 -/
 
 @[expose] public section
@@ -127,6 +157,7 @@ def MealyMachine.mapInput {Input MappedInput Output : Type u} {m : Type u → Ty
 
 /-- The machine that feeds every output of a Mealy machine into another as its input, upon the pairs
 of the states of the two machines. -/
+@[counterpart Katis.feedbackTraceFixedPointSemantics "Definition 2.4"]
 def MealyMachine.series {Input Middle Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (first : MealyMachine Input Middle m) (second : MealyMachine Middle Output m) :
     MealyMachine Input Output m where
@@ -142,6 +173,7 @@ def MealyMachine.series {Input Middle Output : Type u} {m : Type u → Type u} [
 
 /-- The machine that runs two Mealy machines side by side, each upon its part of every input, upon
 the pairs of the states of the two machines. -/
+@[counterpart Katis.feedbackTraceFixedPointSemantics "Definition 2.4"]
 def MealyMachine.parallel {FirstInput FirstOutput SecondInput SecondOutput : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (first : MealyMachine FirstInput FirstOutput m)
@@ -157,6 +189,47 @@ def MealyMachine.parallel {FirstInput FirstOutput SecondInput SecondOutput : Typ
           ((firstResult.1, secondResult.1), firstResult.2, secondResult.2))
         (firstStep firstInput) (secondStep secondInput) :
       FirstInput × SecondInput ⟶ m ((FirstOutput × SecondOutput) × first.V × second.V))
+
+/-- The machine of a function, which gives upon every input the value of the function at the input,
+upon the type of one state. -/
+@[counterpart Katis.feedbackTraceFixedPointSemantics "Section 2.2"]
+def MealyMachine.ofFunction {Input Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (f : (input : Input) → Output) : MealyMachine Input Output m where
+  V := PUnit
+  str := TypeCat.ofHom fun state ↦
+    (TypeCat.ofHom fun input ↦ pure (f input, state) : Input ⟶ m (Output × PUnit))
+
+/-- The identity machine, which gives every input as its output, the machine of the identity
+function. -/
+@[counterpart Katis.feedbackTraceFixedPointSemantics "Definition 2.4"]
+def MealyMachine.identity {Value : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m] :
+    MealyMachine Value Value m :=
+  MealyMachine.ofFunction fun value ↦ value
+
+/-- The machine that adds the two components of every input, the machine of the sum. -/
+def MealyMachine.add {m : Type → Type} [Monad m] [LawfulMonad m] :
+    MealyMachine (Rat × Rat) Rat m :=
+  MealyMachine.ofFunction fun pair ↦ pair.1 + pair.2
+
+/-- The machine that multiplies every input by a factor, the machine of the product with the
+factor. -/
+def MealyMachine.scale {m : Type → Type} [Monad m] [LawfulMonad m] (factor : Rat) :
+    MealyMachine Rat Rat m :=
+  MealyMachine.ofFunction fun value ↦ value * factor
+
+/-- The machine that feeds the second part of every output of a Mealy machine back as the second
+part of its next input, upon the pairs of a state of the machine and the value fed back. -/
+@[counterpart Katis.feedbackTraceFixedPointSemantics "Proposition 2.5"]
+def MealyMachine.feedback {Input Output Loop : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (machine : MealyMachine (Input × Loop) (Output × Loop) m) :
+    MealyMachine Input Output m where
+  V := machine.V × Loop
+  str := TypeCat.ofHom fun (state, loop) ↦
+    let step : Input × Loop ⟶ m ((Output × Loop) × machine.V) := machine.str state
+    (TypeCat.ofHom fun input ↦
+      (fun (result : (Output × Loop) × machine.V) ↦ (result.1.1, result.2, result.1.2)) <$>
+        step (input, loop) :
+      Input ⟶ m (Output × machine.V × Loop))
 
 /-- The behavior of a Mealy machine in a monad, which gives from every state upon a stream of inputs
 the stream in the monad of the outputs that the machine gives upon the inputs one after another. -/
@@ -246,6 +319,106 @@ theorem behaviorM_mapInput {Input MappedInput Output : Type u} {m : Type u → T
     let step : Input ⟶ m (Output × machine.V) := machine.str current
     (fun (result : Output × machine.V) ↦ (result.1, result.2)) <$> step input) f state inputs
     count
+
+/-- In every lawful monad, the behavior of the machine of a function maps every input by the
+function and takes no effect. -/
+theorem behaviorM_ofFunction {Input Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (f : (input : Input) → Output) (state : PUnit) (inputs : Stream' Input)
+    (count : ℕ) :
+    (ofFunction (m := m) f).behaviorM state inputs count = pure ((inputs.map f).take count) := by
+  induction count generalizing state inputs with
+  | zero => rfl
+  | succ count ih =>
+    refine (MonadicStream.mapAccum_succ _ _ _ _).trans ?_
+    -- The step of the machine of a function is the value of the function in the monad.
+    change (fun (result : Output × PUnit) ↦ (result.1, result.2)) <$>
+      (pure (f inputs.head, state) : m (Output × PUnit)) >>= _ = _
+    rw [map_pure]
+    exact (pure_bind _ _).trans ((congrArg _ (ih _ _)).trans (by simp [Stream'.take_succ]))
+
+/-- In every lawful monad, the behavior of the identity machine gives the inputs as they are and
+takes no effect. -/
+theorem behaviorM_identity {Value : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
+    (state : PUnit) (inputs : Stream' Value) (count : ℕ) :
+    (identity (m := m)).behaviorM state inputs count = pure (inputs.take count) :=
+  behaviorM_ofFunction _ state inputs count
+
+/-- In every lawful monad, the behavior of the identity machine in series with a Mealy machine is
+the behavior of the machine. -/
+theorem behaviorM_identity_series {Input Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (machine : MealyMachine Input Output m) (identityState : PUnit)
+    (state : machine.V) (inputs : Stream' Input) (count : ℕ) :
+    (identity.series machine).behaviorM (identityState, state) inputs count =
+      machine.behaviorM state inputs count := by
+  -- The step of the identity gives its input in the monad, which the binding passes on.
+  have h (step : Input → m (Output × machine.V)) (input : Input) :
+      (fun (result : Output × PUnit × machine.V) ↦ (result.1, result.2)) <$>
+        ((pure (input, identityState) : m (Input × PUnit)) >>= fun firstResult ↦
+          (fun (secondResult : Output × machine.V) ↦
+            (secondResult.1, firstResult.2, secondResult.2)) <$> step firstResult.1) =
+      (fun (result : Output × machine.V) ↦ (result.1, identityState, result.2)) <$>
+        (fun (result : Output × machine.V) ↦ (result.1, result.2)) <$> step input := by
+    simp [Functor.map_map]
+  exact MonadicStream.mapAccum_eq_of_map_state _ _ (fun state ↦ (identityState, state))
+    (fun _ _ ↦ h _ _) state inputs count
+
+/-- In every lawful monad, the behavior of a Mealy machine in series with the identity machine is
+the behavior of the machine. -/
+theorem behaviorM_series_identity {Input Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] (machine : MealyMachine Input Output m) (state : machine.V)
+    (identityState : PUnit) (inputs : Stream' Input) (count : ℕ) :
+    (machine.series identity).behaviorM (state, identityState) inputs count =
+      machine.behaviorM state inputs count := by
+  -- The step of the identity gives its input in the monad, which the map passes on.
+  have h (step : m (Output × machine.V)) :
+      (fun (result : Output × machine.V × PUnit) ↦ (result.1, result.2)) <$>
+        (step >>= fun firstResult ↦
+          (fun (secondResult : Output × PUnit) ↦
+            (secondResult.1, firstResult.2, secondResult.2)) <$>
+            (pure (firstResult.1, identityState) : m (Output × PUnit))) =
+      (fun (result : Output × machine.V) ↦ (result.1, result.2, identityState)) <$>
+        (fun (result : Output × machine.V) ↦ (result.1, result.2)) <$> step := by
+    simp [Functor.map_map]
+  exact MonadicStream.mapAccum_eq_of_map_state _ _ (fun state ↦ (state, identityState))
+    (fun _ _ ↦ h _) state inputs count
+
+/-- In every lawful monad, the behavior of three Mealy machines in series is the same whichever two
+of them compose first. -/
+theorem behaviorM_series_assoc {Input FirstMiddle SecondMiddle Output : Type u}
+    {m : Type u → Type u} [Monad m] [LawfulMonad m] (first : MealyMachine Input FirstMiddle m)
+    (second : MealyMachine FirstMiddle SecondMiddle m) (third : MealyMachine SecondMiddle Output m)
+    (firstState : first.V) (secondState : second.V) (thirdState : third.V)
+    (inputs : Stream' Input) (count : ℕ) :
+    ((first.series second).series third).behaviorM ((firstState, secondState), thirdState) inputs
+      count =
+      (first.series (second.series third)).behaviorM (firstState, secondState, thirdState) inputs
+        count := by
+  -- The steps of the three machines run in one order under either grouping, as binding is
+  -- associative.
+  have h (firstStep : m (FirstMiddle × first.V))
+      (secondStep : FirstMiddle → m (SecondMiddle × second.V))
+      (thirdStep : SecondMiddle → m (Output × third.V)) :
+      (fun (result : Output × (first.V × second.V) × third.V) ↦ (result.1, result.2)) <$>
+        ((firstStep >>= fun (firstResult : FirstMiddle × first.V) ↦
+          (fun (secondResult : SecondMiddle × second.V) ↦
+            (secondResult.1, firstResult.2, secondResult.2)) <$> secondStep firstResult.1) >>=
+          fun (firstResult : SecondMiddle × first.V × second.V) ↦
+            (fun (secondResult : Output × third.V) ↦
+              (secondResult.1, firstResult.2, secondResult.2)) <$> thirdStep firstResult.1) =
+      (fun (result : Output × first.V × second.V × third.V) ↦
+          (result.1, (result.2.1, result.2.2.1), result.2.2.2)) <$>
+        (fun (result : Output × first.V × second.V × third.V) ↦ (result.1, result.2)) <$>
+          (firstStep >>= fun (firstResult : FirstMiddle × first.V) ↦
+            (fun (secondResult : Output × second.V × third.V) ↦
+              (secondResult.1, firstResult.2, secondResult.2)) <$>
+              (secondStep firstResult.1 >>= fun (secondResult : SecondMiddle × second.V) ↦
+                (fun (thirdResult : Output × third.V) ↦
+                  (thirdResult.1, secondResult.2, thirdResult.2)) <$>
+                  thirdStep secondResult.1)) := by
+    simp [map_bind, bind_assoc, bind_map_left, Functor.map_map]
+  exact MonadicStream.mapAccum_eq_of_map_state (m := m) _ _
+    (fun (state : first.V × second.V × third.V) ↦ ((state.1, state.2.1), state.2.2))
+    (fun _ _ ↦ h _ _ _) (firstState, secondState, thirdState) inputs count
 
 /-- The behavior of a Mealy machine at a state upon a stream of inputs opens with the output that
 the machine gives upon the first input and goes on with the behavior at the next state upon the rest
@@ -343,6 +516,146 @@ theorem behavior_parallel {FirstInput FirstOutput SecondInput SecondOutput : Typ
   -- by unfolding.
   erw [MealyMachine.behavior_eq first firstCurrent _,
     MealyMachine.behavior_eq second secondCurrent _, Stream'.tail_zip]
+  rfl
+
+/-- The behavior of the machine of a function maps every input by the function. -/
+theorem behavior_ofFunction {Input Output : Type u} (f : (input : Input) → Output)
+    (state : PUnit) (inputs : Stream' Input) :
+    (ofFunction f).behavior state inputs = inputs.map f := by
+  refine Stream'.eq_of_bisim (fun left right ↦ ∃ current rest,
+    left = (ofFunction f).behavior current rest ∧ right = rest.map f) ?_ ⟨state, inputs, rfl, rfl⟩
+  rintro _ _ ⟨current, rest, rfl, rfl⟩
+  exact ⟨rfl, _, rest.tail, congrArg Stream'.tail (MealyMachine.behavior_eq _ _ _), rfl⟩
+
+/-- The behavior of the identity machine gives the inputs as they are. -/
+theorem behavior_identity {Value : Type u} (state : PUnit) (inputs : Stream' Value) :
+    (identity : MealyMachine Value Value).behavior state inputs = inputs :=
+  behavior_ofFunction _ state inputs
+
+/-- The behavior of the machine of the sum gives the sum of the two components of every input. -/
+theorem behavior_add (state : PUnit) (inputs : Stream' (Rat × Rat)) :
+    (add : MealyMachine (Rat × Rat) Rat).behavior state inputs =
+      inputs.map fun pair ↦ pair.1 + pair.2 :=
+  behavior_ofFunction _ state inputs
+
+/-- The behavior of the machine of the product with a factor gives every input times the factor. -/
+theorem behavior_scale (factor : Rat) (state : PUnit) (inputs : Stream' Rat) :
+    (scale factor : MealyMachine Rat Rat).behavior state inputs =
+      inputs.map fun value ↦ value * factor :=
+  behavior_ofFunction _ state inputs
+
+/-- The behavior of the identity machine in series with a Mealy machine is the behavior of the
+machine. -/
+theorem behavior_identity_series {Input Output : Type u} (machine : MealyMachine Input Output)
+    (identityState : PUnit) (state : machine.V) (inputs : Stream' Input) :
+    (identity.series machine).behavior (identityState, state) inputs =
+      machine.behavior state inputs :=
+  (behavior_series _ _ _ _ _).trans (congrArg _ (behavior_identity _ _))
+
+/-- The behavior of a Mealy machine in series with the identity machine is the behavior of the
+machine. -/
+theorem behavior_series_identity {Input Output : Type u} (machine : MealyMachine Input Output)
+    (state : machine.V) (identityState : PUnit) (inputs : Stream' Input) :
+    (machine.series identity).behavior (state, identityState) inputs =
+      machine.behavior state inputs :=
+  (behavior_series _ _ _ _ _).trans (behavior_identity _ _)
+
+/-- The behavior of three Mealy machines in series is the same whichever two of them compose
+first. -/
+theorem behavior_series_assoc {Input FirstMiddle SecondMiddle Output : Type u}
+    (first : MealyMachine Input FirstMiddle) (second : MealyMachine FirstMiddle SecondMiddle)
+    (third : MealyMachine SecondMiddle Output) (firstState : first.V) (secondState : second.V)
+    (thirdState : third.V) (inputs : Stream' Input) :
+    ((first.series second).series third).behavior ((firstState, secondState), thirdState) inputs =
+      (first.series (second.series third)).behavior (firstState, secondState, thirdState)
+        inputs :=
+  ((behavior_series _ _ _ _ _).trans (congrArg _ (behavior_series _ _ _ _ _))).trans
+    ((behavior_series _ _ _ _ _).trans (behavior_series _ _ _ _ _)).symm
+
+/-- The steps of a Mealy machine upon the inputs paired with the values that the machine with
+feedback feeds back, the first value first, are the steps of the machine with feedback, each with
+the value that it feeds back beside its output. -/
+theorem steps_feedback {Input Output Loop : Type u}
+    (machine : MealyMachine (Input × Loop) (Output × Loop)) (state : machine.V) (loop : Loop)
+    (inputs : Stream' Input) :
+    machine.steps state (Stream'.zip Prod.mk inputs (Stream'.cons loop
+      ((machine.feedback.steps (state, loop) inputs).map fun step ↦ step.2.2))) =
+      (machine.feedback.steps (state, loop) inputs).map
+        fun step ↦ ((step.1, step.2.2), step.2.1) := by
+  refine Stream'.eq_of_bisim (fun left right ↦ ∃ current loop rest,
+    left = machine.steps current (Stream'.zip Prod.mk rest (Stream'.cons loop
+      ((machine.feedback.steps (current, loop) rest).map fun step ↦ step.2.2))) ∧
+      right = (machine.feedback.steps (current, loop) rest).map
+        fun step ↦ ((step.1, step.2.2), step.2.1)) ?_ ⟨state, loop, inputs, rfl, rfl⟩
+  rintro _ _ ⟨current, loop, rest, rfl, rfl⟩
+  refine ⟨rfl, _, _, rest.tail, ?_,
+    congrArg Stream'.tail (congrArg (Stream'.map _) (MealyMachine.steps_eq _ _ _))⟩
+  -- The values that the machine with feedback feeds back open with the one of its first step.
+  rw [← Stream'.eta ((machine.feedback.steps (current, loop) rest).map fun step ↦ step.2.2)]
+  erw [MealyMachine.steps_eq machine current, MealyMachine.steps_eq machine.feedback]
+  rfl
+
+/-- Upon every state of a Mealy machine, first value fed back, and stream of inputs, exactly one
+stream of the values fed back opens with the first value and goes on with the second parts of the
+outputs that the machine gives upon the inputs paired with the stream. -/
+theorem existsUnique_loops_feedback {Input Output Loop : Type u}
+    (machine : MealyMachine (Input × Loop) (Output × Loop)) (state : machine.V)
+    (initial : Loop) (inputs : Stream' Input) :
+    ∃! loops : Stream' Loop, loops = Stream'.cons initial
+      ((machine.behavior state (Stream'.zip Prod.mk inputs loops)).map Prod.snd) := by
+  -- The values that the machine with feedback feeds back are one, as its steps are those of the
+  -- machine upon the inputs paired with them.
+  have stored : Stream'.cons initial
+      ((machine.feedback.steps (state, initial) inputs).map fun step ↦ step.2.2) =
+      Stream'.cons initial ((machine.behavior state (Stream'.zip Prod.mk inputs (Stream'.cons
+        initial ((machine.feedback.steps (state, initial) inputs).map fun step ↦ step.2.2)))).map
+          Prod.snd) := by
+    rw [behavior_eq_map_steps, steps_feedback, Stream'.map_map, Stream'.map_map]
+    rfl
+  refine ⟨_, stored, fun loops h ↦ Stream'.eq_of_bisim (fun first second ↦ ∃ current loop rest,
+    first = Stream'.cons loop
+      ((machine.behavior current (Stream'.zip Prod.mk rest first)).map Prod.snd) ∧
+    second = Stream'.cons loop
+      ((machine.behavior current (Stream'.zip Prod.mk rest second)).map Prod.snd)) ?_
+    ⟨state, initial, inputs, h, stored⟩⟩
+  rintro first second ⟨current, loop, rest, hFirst, hSecond⟩
+  -- Every such stream opens with the first value and goes on with such a stream from the next
+  -- state, the value fed back, and the rest of the inputs.
+  have next (loops : Stream' Loop) (h : loops = Stream'.cons loop
+      ((machine.behavior current (Stream'.zip Prod.mk rest loops)).map Prod.snd)) :
+      let step : Input × Loop ⟶ (Output × Loop) × machine.V := machine.str current
+      loops.head = loop ∧ loops.tail = Stream'.cons (step (rest.head, loop)).1.2
+        ((machine.behavior (step (rest.head, loop)).2
+          (Stream'.zip Prod.mk rest.tail loops.tail)).map Prod.snd) := by
+    have head : loops.head = loop := by rw [h]; rfl
+    refine ⟨head, ?_⟩
+    conv_lhs => rw [h]
+    erw [Stream'.tail_cons, MealyMachine.behavior_eq, Stream'.map_cons, Stream'.head_zip,
+      Stream'.tail_zip, head]
+  exact ⟨(next first hFirst).1.trans (next second hSecond).1.symm, _, _, _, (next first hFirst).2,
+    (next second hSecond).2⟩
+
+/-- The behavior of the machine that feeds back the second part of every output of a Mealy machine
+gives the first parts of the outputs that the machine gives upon the inputs paired with the stream
+of the values fed back, the stream that opens with the first value and goes on with the second
+parts of those outputs. -/
+theorem behavior_feedback_of_eq {Input Output Loop : Type u}
+    (machine : MealyMachine (Input × Loop) (Output × Loop)) (state : machine.V)
+    (initial : Loop) (inputs : Stream' Input) (loops : Stream' Loop)
+    (h : loops = Stream'.cons initial
+      ((machine.behavior state (Stream'.zip Prod.mk inputs loops)).map Prod.snd)) :
+    machine.feedback.behavior (state, initial) inputs =
+      (machine.behavior state (Stream'.zip Prod.mk inputs loops)).map Prod.fst := by
+  -- The stream is the one of the values that the machine with feedback feeds back.
+  have stored : Stream'.cons initial
+      ((machine.feedback.steps (state, initial) inputs).map fun step ↦ step.2.2) =
+      Stream'.cons initial ((machine.behavior state (Stream'.zip Prod.mk inputs (Stream'.cons
+        initial ((machine.feedback.steps (state, initial) inputs).map fun step ↦ step.2.2)))).map
+          Prod.snd) := by
+    rw [behavior_eq_map_steps, steps_feedback, Stream'.map_map, Stream'.map_map]
+    rfl
+  rw [(existsUnique_loops_feedback machine state initial inputs).unique h stored,
+    behavior_eq_map_steps, steps_feedback, Stream'.map_map, Stream'.map_map]
   rfl
 
 /-- Upon inputs that open with a list, the behavior of a Mealy machine opens with as many outputs

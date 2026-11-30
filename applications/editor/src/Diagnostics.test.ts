@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@effect/vitest';
-import { Exit } from 'effect';
+import { Exit, Rational } from 'effect';
 
 import * as Diagnostics from '#src/Diagnostics';
+import * as Palette from '#src/Palette';
 
 describe('fromJson', () => {
   it('reads diagnostics written without terms as giving none, as the sample of the design does', () => {
@@ -50,6 +51,127 @@ describe('fromJson', () => {
         },
       }),
     );
+  });
+
+  it('reads a refusal of every kind the palette names, as the translator wrote it from the theory', () => {
+    expect(
+      Palette.refusalKinds.map((kind) =>
+        Exit.map(
+          Diagnostics.fromJson(
+            JSON.stringify({
+              design: 'Editor',
+              accepted: false,
+              refusals: [{ kind, box: 'box-1', message: 'A refusal.' }],
+              types: {},
+            }),
+          ),
+          (diagnostics) => diagnostics.refusals.map((refusal) => refusal.kind),
+        ),
+      ),
+    ).toStrictEqual(Palette.refusalKinds.map((kind) => Exit.succeed([kind])));
+  });
+
+  it('reads the run of a diagram of signals, its term, its state and the values the kernel computed', () => {
+    expect(
+      Diagnostics.fromJson(
+        JSON.stringify({
+          design: 'Accumulator',
+          accepted: true,
+          refusals: [],
+          types: {},
+          run: {
+            inputs: ['box-1'],
+            outputs: [
+              { denominator: '1', numerator: '1' },
+              {
+                first: { numerator: '-6', denominator: '4' },
+                second: { numerator: '0', denominator: '1' },
+              },
+            ],
+            state: {
+              _tag: 'Pair',
+              first: { _tag: 'Unit' },
+              second: { _tag: 'Delay', id: 'box-2' },
+            },
+            term: {
+              _tag: 'Feedback',
+              body: {
+                _tag: 'Series',
+                first: {
+                  _tag: 'OfFunction',
+                  selection: {
+                    _tag: 'Pair',
+                    first: { _tag: 'First', of: { _tag: 'Whole' } },
+                    second: { _tag: 'Second', of: { _tag: 'Whole' } },
+                  },
+                },
+                second: {
+                  _tag: 'Parallel',
+                  first: { _tag: 'Identity' },
+                  second: { _tag: 'Box', id: 'box-4' },
+                },
+              },
+            },
+          },
+        }),
+      ),
+    ).toStrictEqual(
+      Exit.succeed({
+        design: 'Accumulator',
+        accepted: true,
+        refusals: [],
+        types: {},
+        terms: {},
+        run: {
+          inputs: ['box-1'],
+          outputs: [
+            Rational.fromBigInt(1n),
+            { first: Rational.makeUnsafe(-3n, 2n), second: Rational.fromBigInt(0n) },
+          ],
+          state: { _tag: 'Pair', first: { _tag: 'Unit' }, second: { _tag: 'Delay', id: 'box-2' } },
+          term: {
+            _tag: 'Feedback',
+            body: {
+              _tag: 'Series',
+              first: {
+                _tag: 'OfFunction',
+                selection: {
+                  _tag: 'Pair',
+                  first: { _tag: 'First', of: { _tag: 'Whole' } },
+                  second: { _tag: 'Second', of: { _tag: 'Whole' } },
+                },
+              },
+              second: {
+                _tag: 'Parallel',
+                first: { _tag: 'Identity' },
+                second: { _tag: 'Box', id: 'box-4' },
+              },
+            },
+          },
+        },
+      }),
+    );
+  });
+
+  it('refuses a run whose value has no positive denominator', () => {
+    expect(
+      Exit.isFailure(
+        Diagnostics.fromJson(
+          JSON.stringify({
+            design: 'Accumulator',
+            accepted: true,
+            refusals: [],
+            types: {},
+            run: {
+              inputs: [],
+              outputs: [{ numerator: '1', denominator: '0' }],
+              state: { _tag: 'Unit' },
+              term: { _tag: 'Identity' },
+            },
+          }),
+        ),
+      ),
+    ).toBe(true);
   });
 
   it('refuses a text that is not JSON', () => {

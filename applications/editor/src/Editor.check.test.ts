@@ -4,15 +4,35 @@ import { Component } from '@effect/ui';
 import { HtmlLocator, HtmlScene, ssr } from '@effect/ui/html/testing';
 import { Locator, Story, TestHost } from '@effect/ui/testing';
 import { afterEach, describe, expect, it } from '@effect/vitest';
-import { Effect, Layer, Option } from 'effect';
+import { Effect, Layer, Option, Rational, Schema } from 'effect';
 import { HttpClient, HttpClientResponse } from 'effect/http';
 
+import * as Capabilities from '#src/Capabilities';
 import * as Design from '#src/Design';
-import type * as Diagnostics from '#src/Diagnostics';
+import * as Diagnostics from '#src/Diagnostics';
 import { CheckDesign, CopyDesign, Editor, EditorNoDeps } from '#src/Editor';
 import { EditorMessage, diagnosticsOf, isStale } from '#src/EditorDefinition';
+import * as Palette from '#src/Palette';
 import { schemeKey } from '#src/Scheme';
 import { localStorage } from '#src/Storage';
+
+import accumulatorDiagnostics from '../../../libraries/simulation/examples/Design/Accumulator.wiring.diagnostics.json';
+import accumulatorFile from '../designs/Accumulator.wiring.json';
+
+/** What the development server offers: it checks and runs a design, elaborates the texts of Lean, and holds the image the palette was written from. */
+const development: Capabilities.Offer = {
+  check: true,
+  run: true,
+  expert: true,
+  image: Palette.image,
+};
+
+/** What the checker of production offers: it checks a design and gives the run of a diagram with the values the kernel computed, which the editor runs, elaborates no text of Lean, and holds the image the palette was written from. */
+const production: Capabilities.Offer = { ...development, expert: false };
+
+/** The answer of the checker to the request of the editor as it starts, which a Scene gives in place of the Subscription that asks for it. */
+const answered = (offer: Capabilities.Offer | null) =>
+  EditorMessage.AnsweredCapabilities({ offer });
 
 /** The status of the canvas, which counts the boxes and the wires and says how the last check of the design stands. */
 const canvasStatus = Locator.inside(
@@ -97,7 +117,7 @@ const missingInput: Diagnostics.Diagnostics = {
 
 /** Gives what the Command answers over its test layer, which answers every design with the same diagnostics. */
 const checkedWith = (diagnostics: Diagnostics.Diagnostics) =>
-  CheckDesign.make({ design: Design.empty, run: false }).effect.pipe(
+  CheckDesign.make({ design: Design.empty, run: false, file: null }).effect.pipe(
     Effect.provide(CheckDesign.layerTest(diagnostics)),
   );
 
@@ -163,9 +183,11 @@ describe('update', () => {
   it.effect('runs the design and keeps the outputs of its program with the diagnostics', () =>
     Effect.gen(function* () {
       const story = yield* Story.make(Editor, {});
-      const message = yield* CheckDesign.make({ design: Design.empty, run: true }).effect.pipe(
-        Effect.provide(CheckDesign.layerTest(accepted, { 'box-2': ['2', '8'] })),
-      );
+      const message = yield* CheckDesign.make({
+        design: Design.empty,
+        run: true,
+        file: null,
+      }).effect.pipe(Effect.provide(CheckDesign.layerTest(accepted, { 'box-2': ['2', '8'] })));
 
       // A design with no box has nothing to run.
       story.send(EditorMessage.ClickedRun()).expectNone();
@@ -189,6 +211,106 @@ describe('update', () => {
       ]);
     }),
   );
+
+  it.effect(
+    'keeps the diagnostics of a run at fault and shows the fault alone, never an output',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        story.send(
+          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.add', pointer: false }),
+        );
+        const design = story.model.design;
+
+        story
+          .send(EditorMessage.ClickedRun())
+          .resolve(
+            CheckDesign,
+            EditorMessage.FaultedRunDesign({ diagnostics: accepted, fault: 'It differs.' }),
+          );
+
+        expect(story.model.check).toStrictEqual({
+          _tag: 'Checked',
+          design,
+          diagnostics: accepted,
+          outputs: null,
+        });
+        expect(story.model.toasts.map(({ text }) => text)).toStrictEqual([
+          'The program of the design is at fault: It differs.',
+        ]);
+      }),
+  );
+});
+
+describe('run of production', () => {
+  // Runs the diagram `Accumulator` as the checker of production answers it, with the diagnostics given, whose run holds the outputs of the kernel of Lean or others.
+  const runWith = (answer: unknown) =>
+    Effect.gen(function* () {
+      const design = yield* Schema.decodeEffect(Design.Design)(accumulatorFile);
+      return yield* CheckDesign.make({
+        design,
+        run: true,
+        file: 'Accumulator.wiring.json',
+      }).effect.pipe(
+        Effect.provide(
+          CheckDesign.layer.pipe(
+            Layer.provide(
+              Layer.succeed(
+                HttpClient.HttpClient,
+                HttpClient.make((request) =>
+                  Effect.succeed(
+                    HttpClientResponse.fromWeb(
+                      request,
+                      new Response(JSON.stringify(answer), {
+                        headers: { 'content-type': 'application/json' },
+                      }),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+
+  it.effect(
+    'runs the term the checker gives by Falkara Simulation and shows the outputs where they are those of the kernel of Lean',
+    () =>
+      Effect.gen(function* () {
+        const message = yield* runWith(accumulatorDiagnostics);
+        const diagnostics = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(
+          accumulatorDiagnostics,
+        );
+
+        expect(message).toStrictEqual(
+          EditorMessage.SucceededCheckDesign({
+            diagnostics,
+            outputs: { 'box-5': ['1', '3', '5', '7', '9'] },
+          }),
+        );
+      }),
+  );
+
+  it.effect('says the program is at fault where its outputs differ from those of the kernel', () =>
+    Effect.gen(function* () {
+      const message = yield* runWith({
+        ...accumulatorDiagnostics,
+        run: {
+          ...accumulatorDiagnostics.run,
+          outputs: [
+            { numerator: '1', denominator: '1' },
+            { numerator: '4', denominator: '1' },
+          ],
+        },
+      });
+
+      expect(message._tag).toBe('FaultedRunDesign');
+      expect(message._tag === 'FaultedRunDesign' ? message.fault : '').toBe(
+        'The program gives another value than the kernel of Lean at output 2, so the editor shows none of its outputs.',
+      );
+    }),
+  );
 });
 
 describe('view', () => {
@@ -199,6 +321,7 @@ describe('view', () => {
         const scene = yield* HtmlScene.make(Editor, {});
 
         scene
+          .subscription('capabilities', answered(development))
           .click(HtmlLocator.role('button', { name: 'Series' }))
           .expect(HtmlLocator.role('group', { name: 'Definition of Series in Lean' }))
           .toHaveText(/^def MealyMachine\.series \{Input Middle Output : Type u\}/)
@@ -214,10 +337,15 @@ describe('view', () => {
     () =>
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(Editor, {});
-        const message = yield* CheckDesign.make({ design: Design.empty, run: true }).effect.pipe(
+        const message = yield* CheckDesign.make({
+          design: Design.empty,
+          run: true,
+          file: null,
+        }).effect.pipe(
           Effect.provide(CheckDesign.layerTest(accepted, { 'box-2': ['2', '8', '18'] })),
         );
         scene
+          .subscription('capabilities', answered(development))
           .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
           .click(HtmlLocator.role('button', { name: 'Map output' }))
           .click(HtmlLocator.role('button', { name: 'Output machine of Mealy machine 1' }))
@@ -261,6 +389,7 @@ describe('view', () => {
         const scene = yield* HtmlScene.make(Editor, {});
         const message = yield* checkedWith(accepted);
         scene
+          .subscription('capabilities', answered(development))
           .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
           .click(HtmlLocator.role('button', { name: 'Map output' }))
           .click(HtmlLocator.role('button', { name: 'Output machine of Mealy machine 1' }))
@@ -297,6 +426,7 @@ describe('view', () => {
         const scene = yield* HtmlScene.make(Editor, {});
         const message = yield* checkedWith(accepted);
         scene
+          .subscription('capabilities', answered(development))
           .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
           .click(HtmlLocator.role('button', { name: 'Map output' }))
           .click(HtmlLocator.role('button', { name: 'Output machine of Mealy machine 1' }))
@@ -333,6 +463,7 @@ describe('view', () => {
         const message = yield* checkedWith(wireMismatch);
         const refusal = wireMismatch.refusals[0]?.message ?? '';
         scene
+          .subscription('capabilities', answered(development))
           .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
           .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
           .click(HtmlLocator.role('button', { name: 'Series' }))
@@ -362,6 +493,7 @@ describe('view', () => {
       const message = yield* checkedWith(parameterType);
       const refusal = parameterType.refusals[0]?.message ?? '';
       scene
+        .subscription('capabilities', answered(development))
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .type(HtmlLocator.role('textbox', { name: 'structure' }), 'fun x => x');
 
@@ -384,7 +516,9 @@ describe('view', () => {
       const scene = yield* HtmlScene.make(Editor, {});
       const message = yield* checkedWith(missingInput);
       const refusal = missingInput.refusals[0]?.message ?? '';
-      scene.click(HtmlLocator.role('button', { name: 'Map output' }));
+      scene
+        .subscription('capabilities', answered(development))
+        .click(HtmlLocator.role('button', { name: 'Map output' }));
 
       scene
         .click(HtmlLocator.role('button', { name: 'Check' }))
@@ -403,6 +537,7 @@ describe('view', () => {
       const scene = yield* HtmlScene.make(Editor, {});
 
       scene
+        .subscription('capabilities', answered(production))
         .click(HtmlLocator.role('button', { name: 'Check' }))
         .resolve(
           CheckDesign,
@@ -415,54 +550,134 @@ describe('view', () => {
 });
 
 describe('CheckDesign', () => {
-  it.effect('posts the design file and reads the diagnostics the server answers', () =>
-    Effect.gen(function* () {
-      const posted: Array<{ method: string; url: string; body: string }> = [];
+  it.effect(
+    'posts the design file by the name of its file and reads the diagnostics the server answers',
+    () =>
+      Effect.gen(function* () {
+        const posted: Array<{ method: string; url: string; body: string }> = [];
 
-      const message = yield* CheckDesign.make({ design: Design.empty, run: false }).effect.pipe(
-        Effect.provide(
-          CheckDesign.layer.pipe(
-            Layer.provide(
-              Layer.succeed(
-                HttpClient.HttpClient,
-                HttpClient.make((request, url) =>
-                  Effect.sync(() => {
-                    posted.push({
-                      method: request.method,
-                      url: url.pathname,
-                      body:
-                        request.body._tag === 'Uint8Array'
-                          ? new TextDecoder().decode(request.body.body)
-                          : '',
-                    });
-                    return HttpClientResponse.fromWeb(
-                      request,
-                      new Response(JSON.stringify({ diagnostics: accepted, outputs: null }), {
-                        headers: { 'content-type': 'application/json' },
-                      }),
-                    );
-                  }),
+        const message = yield* CheckDesign.make({
+          design: Design.empty,
+          run: false,
+          file: 'Twice.wiring.json',
+        }).effect.pipe(
+          Effect.provide(
+            CheckDesign.layer.pipe(
+              Layer.provide(
+                Layer.succeed(
+                  HttpClient.HttpClient,
+                  HttpClient.make((request, url) =>
+                    Effect.sync(() => {
+                      posted.push({
+                        method: request.method,
+                        url: `${url.pathname}${url.search}`,
+                        body:
+                          request.body._tag === 'Uint8Array'
+                            ? new TextDecoder().decode(request.body.body)
+                            : '',
+                      });
+                      return HttpClientResponse.fromWeb(
+                        request,
+                        new Response(JSON.stringify({ diagnostics: accepted, outputs: null }), {
+                          headers: { 'content-type': 'application/json' },
+                        }),
+                      );
+                    }),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(message).toStrictEqual(
-        EditorMessage.SucceededCheckDesign({ diagnostics: accepted, outputs: null }),
-      );
-      expect(posted).toStrictEqual([
-        { method: 'POST', url: '/design/check', body: '{\n  "boxes": [],\n  "wires": []\n}' },
-      ]);
-    }),
+        expect(message).toStrictEqual(
+          EditorMessage.SucceededCheckDesign({ diagnostics: accepted, outputs: null }),
+        );
+        expect(posted).toStrictEqual([
+          {
+            method: 'POST',
+            url: '/design/check?name=Twice',
+            body: '{\n  "boxes": [],\n  "wires": []\n}',
+          },
+        ]);
+      }),
+  );
+
+  it.effect(
+    'reads the diagnostics alone that the checker of production answers, with the run of a diagram, and names no design whose file has no name it takes',
+    () =>
+      Effect.gen(function* () {
+        const posted: Array<string> = [];
+        const ran: Diagnostics.Diagnostics = {
+          ...accepted,
+          terms: {},
+          run: {
+            term: { _tag: 'Feedback', body: { _tag: 'Box', id: 'box-4' } },
+            state: {
+              _tag: 'Pair',
+              first: { _tag: 'Box', id: 'box-4' },
+              second: { _tag: 'Delay', id: 'box-2' },
+            },
+            inputs: ['box-1'],
+            outputs: [Rational.fromBigInt(1n), Rational.makeUnsafe(-3n, 2n)],
+          },
+        };
+
+        const message = yield* CheckDesign.make({
+          design: Design.empty,
+          run: false,
+          file: '1st design.json',
+        }).effect.pipe(
+          Effect.provide(
+            CheckDesign.layer.pipe(
+              Layer.provide(
+                Layer.succeed(
+                  HttpClient.HttpClient,
+                  HttpClient.make((request, url) =>
+                    Effect.sync(() => {
+                      posted.push(`${url.pathname}${url.search}`);
+                      return HttpClientResponse.fromWeb(
+                        request,
+                        new Response(
+                          JSON.stringify({
+                            ...ran,
+                            run: {
+                              term: ran.run?.term,
+                              state: ran.run?.state,
+                              inputs: ['box-1'],
+                              outputs: [
+                                { numerator: '1', denominator: '1' },
+                                { numerator: '-3', denominator: '2' },
+                              ],
+                            },
+                          }),
+                          { headers: { 'content-type': 'application/json' } },
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(message).toStrictEqual(
+          EditorMessage.SucceededCheckDesign({ diagnostics: ran, outputs: null }),
+        );
+        expect(posted).toStrictEqual(['/design/check']);
+      }),
   );
 
   it.effect('posts a design to be run and reads the outputs the server answers', () =>
     Effect.gen(function* () {
       const posted: Array<string> = [];
 
-      const message = yield* CheckDesign.make({ design: Design.empty, run: true }).effect.pipe(
+      const message = yield* CheckDesign.make({
+        design: Design.empty,
+        run: true,
+        file: null,
+      }).effect.pipe(
         Effect.provide(
           CheckDesign.layer.pipe(
             Layer.provide(
@@ -498,7 +713,11 @@ describe('CheckDesign', () => {
 
   it.effect('says why when the development server answers with a failure', () =>
     Effect.gen(function* () {
-      const message = yield* CheckDesign.make({ design: Design.empty, run: false }).effect.pipe(
+      const message = yield* CheckDesign.make({
+        design: Design.empty,
+        run: false,
+        file: null,
+      }).effect.pipe(
         Effect.provide(
           CheckDesign.layer.pipe(
             Layer.provide(
@@ -524,7 +743,11 @@ describe('CheckDesign', () => {
 
   it.effect('says why when the development server answers with no diagnostics', () =>
     Effect.gen(function* () {
-      const message = yield* CheckDesign.make({ design: Design.empty, run: false }).effect.pipe(
+      const message = yield* CheckDesign.make({
+        design: Design.empty,
+        run: false,
+        file: null,
+      }).effect.pipe(
         Effect.provide(
           CheckDesign.layer.pipe(
             Layer.provide(
@@ -551,6 +774,48 @@ describe('color scheme', () => {
   afterEach(() => {
     globalThis.localStorage.clear();
   });
+
+  it.effect.each(['light', 'dark'] as const)(
+    'offers Run in production and shows a run at fault as a fault alone, in the %s scheme',
+    (scheme) =>
+      Effect.gen(function* () {
+        globalThis.localStorage.setItem(schemeKey, scheme);
+        const rendered = yield* ssr(
+          EditorNoDeps.pipe(
+            Component.provide(
+              Layer.mergeAll(
+                CheckDesign.layerFaulted(accepted, 'It differs.'),
+                Capabilities.Capabilities.layerTest(Option.some(production)),
+                CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
+                localStorage,
+              ),
+            ),
+          ),
+          {},
+          { static: true },
+        );
+        yield* TestHost.settle;
+        const click = (name: string) =>
+          Effect.gen(function* () {
+            [...rendered.container.querySelectorAll<HTMLElement>('button')]
+              .find(
+                (button) =>
+                  button.getAttribute('aria-label') === name ||
+                  (button.getAttribute('aria-label') === null && button.textContent === name),
+              )
+              ?.click();
+            yield* TestHost.settle;
+          });
+
+        yield* Effect.forEach(['Add', 'Run'], click, { discard: true });
+
+        expect(rendered.document.documentElement.getAttribute('data-scheme')).toBe(scheme);
+        expect(rendered.container.textContent).toContain(
+          'The program of the design is at fault: It differs.',
+        );
+        expect(rendered.container.textContent).not.toContain('Ran the design.');
+      }).pipe(Effect.provide(TestHost.layer())),
+  );
 
   it.effect.each(
     (['light', 'dark'] as const).flatMap((scheme) => [
@@ -597,6 +862,7 @@ describe('color scheme', () => {
             Component.provide(
               Layer.mergeAll(
                 CheckDesign.layerTest(diagnostics),
+                Capabilities.Capabilities.layerTest(Option.some(development)),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
               ),
@@ -654,6 +920,123 @@ describe('color scheme', () => {
             ].map((wire) => wire.getAttribute('class')),
           ).size,
         ).toBe(clicks.length === 1 ? 0 : 3);
+      }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect.each(
+    (['light', 'dark'] as const).flatMap((scheme) => [
+      {
+        scheme,
+        kind: 'no checker',
+        offer: Option.none(),
+        controls: [],
+        notice: false,
+        expert: false,
+      },
+      {
+        scheme,
+        kind: 'a checker of another image',
+        offer: Option.some({ ...production, image: 'another' }),
+        controls: [],
+        notice: true,
+        expert: false,
+      },
+      {
+        scheme,
+        kind: 'the checker of production',
+        offer: Option.some(production),
+        controls: ['Check', 'Run'],
+        notice: false,
+        expert: false,
+      },
+      {
+        scheme,
+        kind: 'the development server',
+        offer: Option.some(development),
+        controls: ['Check', 'Run'],
+        notice: false,
+        expert: true,
+      },
+    ]),
+  )(
+    'offers what $kind offers, in the $scheme scheme',
+    ({ scheme, offer, controls, notice, expert }) =>
+      Effect.gen(function* () {
+        globalThis.localStorage.setItem(schemeKey, scheme);
+        const rendered = yield* ssr(
+          EditorNoDeps.pipe(
+            Component.provide(
+              Layer.mergeAll(
+                CheckDesign.layerTest(accepted),
+                Capabilities.Capabilities.layerTest(offer),
+                CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
+                localStorage,
+              ),
+            ),
+          ),
+          {},
+          { static: true },
+        );
+        yield* TestHost.settle;
+        // The texts of the buttons of the document.
+        const buttons = [...rendered.container.querySelectorAll<HTMLElement>('button')].map(
+          (button) => button.textContent,
+        );
+
+        expect(rendered.document.documentElement.getAttribute('data-scheme')).toBe(scheme);
+        expect(buttons.filter((text) => text === 'Check' || text === 'Run')).toStrictEqual(
+          controls,
+        );
+        expect(
+          rendered.container
+            .querySelector('[aria-label="Notifications"]')
+            ?.textContent?.includes('The checker holds another image of the theory') ?? false,
+        ).toBe(notice);
+        // The palette offers the plumbing and the boxes the checker of production takes everywhere, and every primitive where the checker elaborates Lean.
+        expect([buttons.includes('Add'), buttons.includes('Delay')]).toStrictEqual([true, true]);
+        expect(buttons.includes('Mealy machine')).toBe(expert);
+      }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect.each([
+    { scheme: 'light', offer: production, labels: ['Numerator', 'Denominator'] },
+    { scheme: 'dark', offer: production, labels: ['Numerator', 'Denominator'] },
+    { scheme: 'light', offer: development, labels: ['Numerator', 'Denominator', 'factor in Lean'] },
+    { scheme: 'dark', offer: development, labels: ['Numerator', 'Denominator', 'factor in Lean'] },
+  ] as const)(
+    'writes the factor of a box that scales in the fields of a rational number, in the $scheme scheme, a text of Lean beside them only where the checker elaborates one: $labels',
+    ({ scheme, offer, labels }) =>
+      Effect.gen(function* () {
+        globalThis.localStorage.setItem(schemeKey, scheme);
+        const rendered = yield* ssr(
+          EditorNoDeps.pipe(
+            Component.provide(
+              Layer.mergeAll(
+                CheckDesign.layerTest(accepted),
+                Capabilities.Capabilities.layerTest(Option.some(offer)),
+                CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
+                localStorage,
+              ),
+            ),
+          ),
+          {},
+          { static: true },
+        );
+        yield* TestHost.settle;
+        [...rendered.container.querySelectorAll<HTMLElement>('button')]
+          .find((button) => button.textContent === 'Scale')
+          ?.click();
+        yield* TestHost.settle;
+        // The settings of the box, from the name of the parameter to the coordinates.
+        const inspector = rendered.container.querySelector('[aria-label="Inspector"]');
+
+        expect(rendered.document.documentElement.getAttribute('data-scheme')).toBe(scheme);
+        expect(inspector?.querySelector('fieldset legend')?.textContent).toBe('factor');
+        expect(
+          [...(inspector?.querySelectorAll('label') ?? [])]
+            .map((label) => label.textContent)
+            .filter((text) => text !== 'Name' && text !== 'X' && text !== 'Y'),
+        ).toStrictEqual(labels);
       }).pipe(Effect.provide(TestHost.layer())),
   );
 });

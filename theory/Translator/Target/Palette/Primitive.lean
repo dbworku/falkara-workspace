@@ -8,6 +8,7 @@ module
 public import Core.Declaration
 public import Translator.Target.Palette.Type
 
+import Checker.Design.Wiring
 import Translator.Target.Effect.Declaration
 import Translator.Target.Effect.Shape
 import TypeScript.Print
@@ -40,7 +41,17 @@ such as `machine` for a Mealy machine, as the theory names the binders of such s
 other output port the name of its function.
 
 A primitive refuses where one of its type parameters occurs in the type of no port and no parameter
-that it takes, as no wire then determines the parameter.
+that it takes, as no wire then determines the parameter. A function without parameters that takes
+type parameters, such as the identity machine, takes no box at all, as a box determines the type
+parameters of its declaration by its input ports and its parameters alone, and such a function has
+neither, while a function without parameters and without type parameters, such as the machine of
+the sum, takes a box of no input and no parameter.
+
+A primitive is a leaf of the checker where it takes no type parameter and no input port, gives a
+machine, and takes a value for every parameter, a rational number or a pair of such, as the
+checker reads values alone and no text of Lean. The palette offers as well the plumbing of a
+diagram of signals, the inputs, the outputs, the delays, and the pairs and their components, each
+with the ports that the compiler of `Translator.Wiring` gives its kind.
 -/
 
 public section
@@ -101,6 +112,48 @@ def titleOf (name : String) : String :=
   match wordsOf name with
   | [] => ""
   | first :: rest => " ".intercalate (first.capitalize :: rest.map String.toLower)
+
+/-- Tells whether a type of the palette is a type of the values that the checker reads, a rational
+number or a pair of such. -/
+def TypeTerm.isValue : TypeTerm → Bool
+  | .rational => true
+  | .product first second => first.isValue && second.isValue
+  | _ => false
+
+/-- Tells whether a primitive is a leaf that the checker takes: no type parameter, no input port,
+one output port that gives a machine, and a value for every parameter. -/
+def Primitive.isLeaf (primitive : Primitive) : Bool :=
+  primitive.typeParameters.isEmpty && primitive.inputs.isEmpty &&
+    primitive.outputs.map (·.name) == ["machine"] && primitive.parameters.all (·.type.isValue)
+
+/-- The plumbing of a diagram of signals, each with the ports that the compiler gives its kind, the
+type of every port and every value of it a type parameter or a pair of type parameters: the input
+with the stream of its values, the output, the delay with its initial value, the pair, and its
+first and its second component. -/
+def plumbing : List Primitive :=
+  let value := TypeTerm.variable "Value"
+  let first := TypeTerm.variable "First"
+  let second := TypeTerm.variable "Second"
+  let pair := TypeTerm.product first second
+  let primitiveOf := fun (name description : String) (kind : Wiring.Kind)
+      (typeParameters : List String) (inputs outputs : List TypeTerm) (parameters : List Port) ↦
+    ({ name := s!"Wiring.{name}", declaration := .anonymous, title := titleOf name, description
+       typeParameters, parameters, source := { lean := "", effect := "" }
+       inputs := (kind.inputs.zip inputs).map fun (name, type) ↦ { name, type }
+       outputs := (kind.outputs.zip outputs).map fun (name, type) ↦ { name, type } } : Primitive)
+  [primitiveOf "input" "An input of the diagram, the signal of a stream of values." .input
+      ["Value"] [] [value] [{ name := "inputs", type := .stream value }],
+    primitiveOf "output" "An output of the diagram, the signal that it gives." .output ["Value"]
+      [value] [] [],
+    primitiveOf "delay"
+      "A delay, which gives at every step the value that its input took at the step before." .delay
+      ["Value"] [value] [value] [{ name := "initial", type := value }],
+    primitiveOf "pair" "The pair of two signals." .pair ["First", "Second"] [first, second] [pair]
+      [],
+    primitiveOf "first" "The first component of a signal that is a pair." .first
+      ["First", "Second"] [pair] [first] [],
+    primitiveOf "second" "The second component of a signal that is a pair." .second
+      ["First", "Second"] [pair] [second] []]
 
 /-- Gives the primitives of a module of the core in the order of its declarations, given the
 namespaces of the theory and of the package and the definition of every declaration as the file of
@@ -169,6 +222,9 @@ def primitivesOf (theory packageNamespace : Lean.Name) (definitions : List (Lean
       let name := reference.declaration
       let (explicit, result) := signature.parametersAndResult
       let all := typeParameters ++ bundledParameters
+      -- A function without parameters takes no box where it takes type parameters, as no port and
+      -- no parameter fixes them.
+      if explicit.isEmpty && !all.isEmpty then return none
       determine name all (explicit.map fun | .mk _ type => type)
       let isPort := fun (parameter : Core.NamedType) ↦ match parameter with
         | .mk _ (.named parameterReference ..) => bundles.contains parameterReference.declaration

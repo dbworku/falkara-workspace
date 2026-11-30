@@ -5,23 +5,35 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Refusal
+public import Checker.Refusal
+public import Checker.Value
+
+import Lean.Data.Json.Parser
+
+meta import Mathlib.Init -- shake: keep
 
 /-!
 # Read
 
 The module defines a design of the editor, the boxes of an application, each a primitive of the
-theory with the texts of its parameters, and the wires between their ports, and the reading of a
-design from the JSON text of its file, `<Name>.design.json`, as the editor writes it: an object of
-the boxes, each with its id, its primitive, its position, and its parameters, and of the wires, each
-from an output port to an input port, each port by its box and its name. The reading refuses a text
+theory with the texts and the values of its parameters, and the wires between their ports, and the
+reading of a design from the JSON text of its file, `<Name>.design.json`, as the editor writes it:
+an object of the boxes, each with its id, its primitive, its position, its parameters, and the
+values of its parameters where it has any, and of the wires, each from an output port to an input
+port, each port by its box and its name. The reading refuses a text
 that is no JSON or no design, and a design that the editor never makes: one where two boxes share an
-id, a wire joins a box that the design lacks, or two wires enter one input port.
+id, a wire joins a box that the design lacks, or two wires enter one input port. A diagram of
+signals, `<Name>.wiring.json`, takes the same form. The module defines as well the order of the
+boxes of a design where every box follows the boxes wired into it.
 
 ## Implementation Notes
 
 A box keeps no position, as Lean reads none, while the reading still requires one of numbers, so
 that it reads the designs that the schema `Design` of the editor reads and no other.
+
+The order places the boxes round after round, every box whose wires leave placed boxes alone, in the
+order of the file within a round, from the boxes placed before the first round, which a diagram of
+signals places as the sources of its signals, so the order is one function of the file.
 -/
 
 public section
@@ -45,6 +57,9 @@ structure Design.Box where
   primitive : String
   /-- The text of every parameter of the box, by the name of the parameter. -/
   parameters : List (String × String)
+  /-- The value of every parameter of the box that takes a value in place of a text, by the name
+  of the parameter. -/
+  values : List (String × Value) := []
   deriving Repr, BEq
 
 /-- A wire, from an output port of a box to an input port of another. -/
@@ -83,7 +98,14 @@ def Design.boxOf (json : Lean.Json) : Except String Design.Box := do
     | throw s!"the box `{id}` takes a position of numbers"
   let .ok (.obj parameters) := json.getObjVal? "parameters"
     | throw s!"the box `{id}` takes its parameters as an object"
-  return { id, primitive, parameters := ← parameters.toList.mapM fun
+  -- The values are optional, as a design of the editor that takes none writes none.
+  let values ← match json.getObjVal? "values" with
+    | .ok (.obj values) => values.toList.mapM fun (name, value) ↦
+      return (name, ← (Value.ofJson Value.depth value).mapError
+        (s!"the value of `{name}` of the box `{id}` is no value: " ++ ·))
+    | .ok _ => throw s!"the box `{id}` takes its values as an object"
+    | .error _ => pure []
+  return { id, primitive, values, parameters := ← parameters.toList.mapM fun
     | (name, .str text) => pure (name, text)
     | (name, _) => throw s!"the parameter `{name}` of the box `{id}` takes its text as a string" }
 
@@ -119,5 +141,22 @@ def Design.read (name text : String) : Except DesignRefusal Design :=
     else if inputs.eraseDups.length != inputs.length then
       throw (.designJson "two wires enter one input port, while an input takes one value.")
     else pure design
+
+/-- Gives the boxes of a design in an order where every box follows the boxes wired into it, after
+the boxes placed before it, and the boxes that lie on a cycle of wires or follow one, which no such
+order places. -/
+def Design.orderOf (design : Design) (placed : List Design.Box := []) :
+    List Design.Box × List Design.Box :=
+  loop design.boxes.length placed (design.boxes.filter (!placed.contains ·))
+where
+  /-- Places every box whose wires leave placed boxes alone, round after round, a round for a step
+  of the fuel, which the number of the boxes gives, as every round places a box. -/
+  loop : Nat → List Design.Box → List Design.Box → List Design.Box × List Design.Box
+    | 0, placed, remaining => (placed, remaining)
+    | fuel + 1, placed, remaining =>
+      let ready := remaining.filter fun box ↦ design.wires.all fun wire ↦
+        wire.to.box != box.id || placed.any (·.id == wire.from.box)
+      if ready.isEmpty then (placed, remaining)
+      else loop fuel (placed ++ ready) (remaining.filter (!ready.contains ·))
 
 end Translator

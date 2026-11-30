@@ -7,7 +7,7 @@ module
 
 public import Lean.Elab.Term.TermElabM
 public import Translator.Core.Design
-public import Translator.Design.Read
+public import Checker.Design.Diagnostics
 public import Translator.Lean.Elaborate.Type
 public import Translator.Lean.Tree.Term
 public import Translator.Target.Palette.Primitive
@@ -26,7 +26,8 @@ The module defines the elaboration of a design of the editor into terms of Lean,
 the kernel of Lean checks, and the design of the core that the checked terms take. A box is the
 declaration of its primitive applied to its arguments: every input port takes the term of the box
 whose wire enters it, which fixes the type parameters of the declaration by unification, and every
-parameter takes its text, which Lean parses and elaborates at the type that the wires fix. A box of
+parameter takes its text, which Lean parses and elaborates at the type that the wires fix, or, in
+a diagram of signals, its value, whose term the grammar of the wiring of machines gives. A box of
 the constructor of a bundled structure builds the structure from its carrier and a morphism of the
 category of types for every other field, which the text of its parameter gives as a function of
 nested parameters into a pair. The kernel of Lean checks the closed term of every box, and the
@@ -57,7 +58,9 @@ constant that the elaboration builds comes from the declaration of the primitive
 of the translator.
 
 The elaboration takes the universe level `0` for every level of a declaration, as the types that a
-design names are types of data, such as `Rat`.
+design names are types of data, such as `Rat`, and the identity monad for a monad that neither a
+wire nor a text fixes, such as that of the machine of a function, as a design builds its systems in
+the identity monad.
 -/
 
 public section
@@ -87,10 +90,11 @@ structure Checked where
   box : String
   /-- The name of TypeScript that the program binds the term of the box to. -/
   name : String
-  /-- The primitive of the box. -/
-  primitive : Palette.Primitive
-  /-- The function of the term of the box, the declaration of its primitive or the term itself
-  where the box is the constructor of a bundled structure. -/
+  /-- The names of the output ports of the box, which the primitive of the box gives. -/
+  outputs : List String
+  /-- The function of the term of the box, the declaration of its primitive, the term itself where
+  the box is the constructor of a bundled structure, or a function of the terms of the boxes that
+  its arguments name. -/
   function : Lean.Expr
   /-- The arguments that the function takes. -/
   arguments : List Argument
@@ -112,6 +116,8 @@ structure Outcome where
   terms : List (String × String)
   /-- The design of the core of the boxes with a term of the core. -/
   design : Core.Design
+  /-- The run of a diagram of signals that Lean accepts, none for a design. -/
+  run : Option Design.Run := none
 
 /-- Gives the name of TypeScript that the term of a box binds to, the words of its id between
 hyphens in camel case, such as `box1` for `box-1`, where the words give a name that is no reserved
@@ -125,21 +131,6 @@ def nameOf? (id : String) : Option String :=
         !TypeScript.reservedWords.contains name then some name
     else none
   | [] => none
-
-/-- Gives the boxes of a design in an order where every box follows the boxes wired into it, and the
-boxes that lie on a cycle of wires or follow one, which no such order places. -/
-def orderOf (design : Design) : List Design.Box × List Design.Box :=
-  loop design.boxes.length [] design.boxes
-where
-  /-- Places every box whose wires leave placed boxes alone, round after round, a round for a step
-  of the fuel, which the number of the boxes gives, as every round places a box. -/
-  loop : Nat → List Design.Box → List Design.Box → List Design.Box × List Design.Box
-    | 0, placed, remaining => (placed, remaining)
-    | fuel + 1, placed, remaining =>
-      let ready := remaining.filter fun box ↦ design.wires.all fun wire ↦
-        wire.to.box != box.id || placed.any (·.id == wire.from.box)
-      if ready.isEmpty then (placed, remaining)
-      else loop fuel (placed ++ ready) (remaining.filter (!ready.contains ·))
 
 /-- Gives the names of the binders of a type, in order. -/
 def binderNamesOf : Lean.Expr → List Lean.Name
@@ -296,9 +287,10 @@ def elaborateConstructor (rules : List Translation.Rule) (box : Design.Box)
 the declaration applied to the term of the box of every wire that enters an input port, which
 fixes its type parameters, and to the term of the text of every parameter, or refuses with the
 reason where a wire carries a type that its port does not take, a text does not elaborate, or a
-type parameter stays open. -/
-def elaborateFunction (box : Design.Box) (primitive : Palette.Primitive)
-    (wired : List (String × Checked)) :
+type parameter stays open. A monad that no wire fixes is the identity monad. -/
+def elaborateFunction (rules : List Translation.Rule) (box : Design.Box)
+    (primitive : Palette.Primitive) (wired : List (String × Checked))
+    (valueOf : Value → Except String (Lean.Expr × Lean.Expr)) :
     ExceptT DesignRefusal Lean.Elab.TermElabM
       (Lean.Expr × List Argument × Lean.Expr × Lean.Expr) := do
   let information ← Lean.getConstInfo primitive.declaration
@@ -317,6 +309,12 @@ def elaborateFunction (box : Design.Box) (primitive : Palette.Primitive)
       throwThe DesignRefusal (.wireMismatch box.id port (← printedOf source.type)
         (← printedOf (← Lean.instantiateMVars expected)))
     argument.mvarId!.assign source.value
+  -- A monad that no wire fixes, such as that of the machine of a function, is the identity monad.
+  if let some identity := (Translation.constantsOf rules (.type .identity)).head? then
+    for argument in arguments do
+      if !(← argument.mvarId!.isAssigned) &&
+          isTypeConstructorType (← Lean.instantiateMVars (← Lean.Meta.inferType argument)) then
+        argument.mvarId!.assign (Lean.mkConst identity [.zero])
   -- The metavariables of the input ports, which the type of a parameter depends on.
   let ports := (wired.filterMap fun (port, _) ↦ explicit.lookup port).map (·.mvarId!)
   for parameter in primitive.parameters do
@@ -327,8 +325,13 @@ def elaborateFunction (box : Design.Box) (primitive : Palette.Primitive)
     let expected ← if (declared.findMVar? (ports.contains ·)).isSome then
         Lean.Meta.reduce expected (skipTypes := false)
       else pure expected
-    let term ← ExceptT.mk (elaborateText box.id parameter.name
-      ((box.parameters.lookup parameter.name).getD "") expected)
+    -- A value takes its term by the grammar, and a text by the elaboration.
+    let refusal := DesignRefusal.parameterType box.id parameter.name (← printedOf expected)
+    let term ← match (box.values.lookup parameter.name).map valueOf with
+      | some (.ok (term, _)) => pure term
+      | some (.error reason) => throwThe DesignRefusal (refusal reason)
+      | none => ExceptT.mk (elaborateText box.id parameter.name
+          ((box.parameters.lookup parameter.name).getD "") expected)
     unless ← Lean.Meta.isDefEq argument term do
       throwThe DesignRefusal (.parameterType box.id parameter.name (← printedOf expected)
         "Lean gives the text another type.")
@@ -353,7 +356,9 @@ port takes no wire, a parameter has no text, the elaboration refuses, or the ker
 its term. -/
 def checkedOf (rules : List Translation.Rule)
     (primitives : List (String × Except String Palette.Primitive)) (design : Design)
-    (checked : List Checked) (box : Design.Box) :
+    (checked : List Checked) (box : Design.Box)
+    (valueOf : Value → Except String (Lean.Expr × Lean.Expr) := fun _ ↦
+      .error "A design takes the texts of its parameters.") :
     ExceptT DesignRefusal Lean.Elab.TermElabM (Option Checked) := do
   let wires := design.wires.filter (·.to.box == box.id)
   -- The box that every wire into the box leaves, which Lean checks before the box.
@@ -369,7 +374,7 @@ def checkedOf (rules : List Translation.Rule)
     | some (.error reason) => throwThe DesignRefusal (.untranslatable box.id reason)
     | none => throwThe DesignRefusal (.unknownPrimitive box.id box.primitive)
   for (wire, source) in sources do
-    unless source.primitive.outputs.any (·.name == wire.from.port) do
+    unless source.outputs.contains wire.from.port do
       throwThe DesignRefusal (.unknownPort wire.from.box wire.from.port)
     unless primitive.inputs.any (·.name == wire.to.port) do
       throwThe DesignRefusal (.unknownPort box.id wire.to.port)
@@ -377,7 +382,8 @@ def checkedOf (rules : List Translation.Rule)
     unless wires.any (·.to.port == input.name) do
       throwThe DesignRefusal (.missingInput box.id input.name)
   for parameter in primitive.parameters do
-    if ((box.parameters.lookup parameter.name).getD "").toList.all Char.isWhitespace then
+    if ((box.parameters.lookup parameter.name).getD "").toList.all Char.isWhitespace &&
+        (box.values.lookup parameter.name).isNone then
       throwThe DesignRefusal (.missingParameter box.id parameter.name)
   let wired := sources.map fun (wire, source) ↦ (wire.to.port, source)
   -- A primitive whose declaration is a type is the constructor of the structure that it unfolds to.
@@ -386,9 +392,11 @@ def checkedOf (rules : List Translation.Rule)
   let (function, arguments, value, type) ← if isType then do
       let (value, type) ← elaborateConstructor rules box primitive
       pure (value, [], value, type)
-    else elaborateFunction box primitive wired
+    else elaborateFunction rules box primitive wired valueOf
   match Lean.Kernel.check (← Lean.getEnv) {} value with
-  | .ok _ => return some { box := box.id, name, primitive, function, arguments, type, value }
+  | .ok _ => return some {
+      box := box.id, name, outputs := primitive.outputs.map (·.name), function, arguments, type,
+      value }
   | .error error =>
     throwThe DesignRefusal
       (.kernelRefusal box.id (← (error.toMessageData (← Lean.getOptions)).toString))
@@ -429,7 +437,8 @@ def bindingOf (context : Elaborate.Context) (packageNamespace : Lean.Name)
       | .wire box => locals.lookup box
       | .term term => some term
     | return .error (.untranslatable checked.box s!"A box wired into `{checked.box}` has no term.")
-  let term := Lean.mkAppN checked.function arguments.toArray
+  -- A function of the terms of the boxes that the arguments name takes the locals of the boxes.
+  let term := (Lean.mkAppN checked.function arguments.toArray).headBeta
   let printed ← printedOf term
   tryCatch
     (do
@@ -509,7 +518,7 @@ def elaborate (context : Elaborate.Context) (packageNamespace : Lean.Name)
   -- The names of the package read and print after its namespace.
   withTheReader Lean.Core.Context (fun core ↦ { core with currNamespace := packageNamespace }) do
   Lean.Elab.Term.TermElabM.run' do
-    let (ordered, cyclic) := orderOf design
+    let (ordered, cyclic) := design.orderOf
     let (refusals, checked) ← ordered.foldlM (init := ([], [])) fun (refusals, checked) box ↦ do
       match ← (checkedOf context.rules primitives design checked box).run with
       | .ok (some box) => return (refusals, checked ++ [box])

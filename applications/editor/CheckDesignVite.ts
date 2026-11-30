@@ -5,6 +5,7 @@ import {
   Exit,
   FileSystem,
   Layer,
+  Option,
   Path,
   Rational,
   Schema,
@@ -15,9 +16,12 @@ import { HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { ChildProcess } from 'effect/process';
 import type { Plugin } from 'vite-plus';
 
+import * as Capabilities from './src/Capabilities';
+import * as Design from './src/Design';
 import * as Diagnostics from './src/Diagnostics';
+import * as Palette from './src/Palette';
 
-/** The name the development server gives every design it checks, as the translator names the files it reads and writes after the design. */
+/** The name the development server gives a design it checks where the request names none it takes, as the translator names the files it reads and writes after the design. */
 const designName = 'Editor';
 
 /** How many of the first elements of every stream of the program of a design a run gives, twice the five the translator checks the program against, so that a run shows the program beyond what its test checks. */
@@ -46,9 +50,9 @@ const textOf = (value: unknown): string =>
 const isStream = (value: unknown): value is Stream.Stream<unknown> => Stream.isStream(value);
 
 /**
- * Answers a request of the editor at a root, the directory of the editor, to check a design or to run it: writes the design file the request posts into a directory of its own, has `lake exe translator design Simulation <design file> <directory>` check it from the `theory` directory of the repository, two levels above the root, and answers with the diagnostics the translator writes there, `<Name>.design.diagnostics.json`, as JSON. The directory is removed once the answer is made.
+ * Answers a request of the editor at a root, the directory of the editor, to check a design or to run it: writes the design file the request posts into a directory of its own, `<Name>.wiring.json` for a diagram of signals and `<Name>.design.json` for a design of machines, under the name `?name=` gives or `Editor`, has `lake exe translator design Simulation <design file> <directory>` check it from the `theory` directory of the repository, two levels above the root, and answers with the diagnostics the translator writes there, `<Name>.wiring.diagnostics.json` or `<Name>.design.diagnostics.json`, as JSON. The directory is removed once the answer is made.
  *
- * Both answer as `Diagnostics.Answer`, a run with the first elements of every stream that the program of a design Lean accepts gives as well: it loads the program the translator wrote, `<Name>.design.ts`, into the server, which Node.js runs as it is, its types stripped, and takes the elements of every box whose binding is a stream. The directory of a run lies in the package `libraries/simulation`, so that the program imports the package by its name and Effect as the package does. Node.js keeps every program it loaded until the server stops.
+ * Both answer as `Diagnostics.Answer`, a run with the first elements of every stream that the program of a design Lean accepts gives as well: it loads the program the translator wrote, `<Name>.wiring.ts` or `<Name>.design.ts`, into the server, which Node.js runs as it is, its types stripped, and takes the elements of every box whose binding is a stream. The directory of a run lies in the package `libraries/simulation`, so that the program imports the package by its name and Effect as the package does. Node.js keeps every program it loaded until the server stops.
  *
  * The translator writes the diagnostics and exits with 0 whatever Lean refuses, as a refusal is a value of the diagnostics. Every other end is answered with the status 500 and the reason as text: a translator that exits otherwise, with what it wrote, a file that cannot be written or read, or a program that cannot be loaded or fails. A request other than a post is answered with the status 405, and a post of anything but JSON with the status 415, as a page of another site posts JSON to the server only with the consent of the server, which Vite gives only to its own origins, while a check elaborates the texts of the design in Lean, which can run code.
  */
@@ -75,9 +79,25 @@ const answer = (root: string, run: boolean) =>
           }
         : { prefix: 'falkara-design-' },
     );
+    const text = yield* request.text;
+    // The name of the design, which the request gives as `?name=` where it is a name the checker of production takes too, a letter and then letters, digits and underscores, 64 at most.
+    const name = Option.getOrElse(
+      Option.filter(
+        Option.flatMap(Option.fromNullishOr(URL.parse(request.url, 'http://localhost')), (url) =>
+          Option.fromNullishOr(url.searchParams.get('name')),
+        ),
+        (given) => /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(given),
+      ),
+      () => designName,
+    );
+    // The kind of the design file, as the translator reads it by its extension: a diagram of signals, which holds a box of the plumbing, or a design of machines; a text that holds no design is left to the translator to refuse.
+    const kind = Exit.match(Design.fromJson(text), {
+      onFailure: () => 'design',
+      onSuccess: (decoded) => (Palette.isSignals(decoded.boxes) ? 'wiring' : 'design'),
+    });
     // The design file, named as the translator reads a design.
-    const design = path.join(directory, `${designName}.design.json`);
-    yield* fileSystem.writeFileString(design, yield* request.text);
+    const design = path.join(directory, `${name}.${kind}.json`);
+    yield* fileSystem.writeFileString(design, text);
     // The translator as it runs, from the theory, where Lake finds it.
     const translator = yield* ChildProcess.make(
       'lake',
@@ -95,13 +115,13 @@ const answer = (root: string, run: boolean) =>
         { status: 500 },
       );
     const diagnostics = yield* fileSystem.readFileString(
-      path.join(directory, `${designName}.design.diagnostics.json`),
+      path.join(directory, `${name}.${kind}.diagnostics.json`),
     );
     const decoded = yield* Schema.decodeEffect(Diagnostics.DiagnosticsJson)(diagnostics);
     // The program the translator wrote, loaded where the design is run and Lean accepts it, as a design Lean refuses has none.
     const program =
       run && decoded.accepted
-        ? yield* path.toFileUrl(path.join(directory, `${designName}.design.ts`)).pipe(
+        ? yield* path.toFileUrl(path.join(directory, `${name}.${kind}.ts`)).pipe(
             Effect.flatMap((url) =>
               Effect.tryPromise({
                 try: (): Promise<Record<string, unknown>> => import(/* @vite-ignore */ url.href),
@@ -138,7 +158,7 @@ const answer = (root: string, run: boolean) =>
   );
 
 /**
- * Creates the plugin of the development server that serves `/design/check`, where the editor posts its design for the translator to check, and `/design/run`, where it posts its design to be checked and run, as `answer` answers them. It runs in development alone, as the build serves nothing and the editor is deployed as a document of its own. The services of Node.js it reads files and runs the translator with live as long as the server, which closes them as it closes.
+ * Creates the plugin of the development server that serves `/design/capabilities`, where the editor asks what the server offers, `/design/check`, where the editor posts its design for the translator to check, and `/design/run`, where it posts its design to be checked and run, as `answer` answers them. It runs in development alone, as the build serves nothing and the editor is deployed as a document of its own. The services of Node.js it reads files and runs the translator with live as long as the server, which closes them as it closes.
  */
 export const plugin = (): Plugin => ({
   name: 'falkara-editor-check-design',
@@ -162,6 +182,26 @@ export const plugin = (): Plugin => ({
               Effect.provideContext(services),
             ),
           );
+        // What the development server offers, which the editor asks as it starts: it checks and runs a design, elaborates the texts of Lean, and holds the image the palette was written from, as the translator checks against the theory itself.
+        server.middlewares.use(
+          '/design/capabilities',
+          yield* NodeHttpServer.makeHandler(
+            Schema.encodeEffect(Schema.fromJsonString(Capabilities.Offer))({
+              check: true,
+              run: true,
+              expert: true,
+              image: Palette.image,
+            }).pipe(
+              Effect.map((json) =>
+                HttpServerResponse.text(json, { contentType: 'application/json' }),
+              ),
+              Effect.catch((error) =>
+                Effect.succeed(HttpServerResponse.text(error.message, { status: 500 })),
+              ),
+            ),
+            { scope },
+          ).pipe(Effect.provideContext(services)),
+        );
         // The context the plugin is set up in, which the scope is closed in once the server closes.
         const context = yield* Effect.context<never>();
         server.httpServer?.once('close', () =>

@@ -55,8 +55,9 @@ inductive Head where
   theory that the type its place expects names, with the names that its fields take and whether
   the value of each is a type, after the parameters of the structure. -/
   | bundle (reference : Core.Reference) (fields : List (String × Bool)) (parameters : Nat)
-  /-- A function or a value that the theory gives a counterpart. -/
-  | function (reference : Core.Reference)
+  /-- A function or a value that the theory gives a counterpart, and whether it is a function that
+  takes no parameter beyond its type parameters, which a target calls with no arguments. -/
+  | function (reference : Core.Reference) (nullary : Bool)
   deriving Repr, BEq
 
 mutual

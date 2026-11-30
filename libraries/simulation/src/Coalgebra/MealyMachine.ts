@@ -1,5 +1,5 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the translator runs.
-import { Effect, Function, type HKT, Stream } from 'effect';
+import { Effect, Function, type HKT, Rational, Stream } from 'effect';
 
 import type * as Coalgebra from '#src/Coalgebra';
 import type * as Functor from '#src/Functor';
@@ -200,7 +200,11 @@ export const mapInput: {
   }),
 );
 
-/** The machine that feeds every output of a Mealy machine into another as its input, upon the pairs of the states of the two machines. */
+/**
+ * The machine that feeds every output of a Mealy machine into another as its input, upon the pairs of the states of the two machines.
+ *
+ * @see https://doi.org/10.1051/ita:2002009 Definition 2.4
+ */
 export const series: {
   <Input, Middle, Output, FirstState, SecondState>(
     first: MealyMachine<Input, Middle, FirstState>,
@@ -232,7 +236,11 @@ export const series: {
   }),
 );
 
-/** The machine that feeds every output of a Mealy machine whose every step is an effect into another as its input, upon the pairs of the states of the two machines, running the effect of the first machine before the effect of the second. */
+/**
+ * The machine that feeds every output of a Mealy machine whose every step is an effect into another as its input, upon the pairs of the states of the two machines, running the effect of the first machine before the effect of the second.
+ *
+ * @see https://doi.org/10.1051/ita:2002009 Definition 2.4
+ */
 export const seriesEffect: {
   <Input, Middle, Output, FirstState, SecondState, E, R, E2, R2>(
     first: MealyMachine<Input, Middle, FirstState, EffectFunctor.EffectFunctor<E, R>>,
@@ -278,7 +286,11 @@ export const seriesEffect: {
   }),
 );
 
-/** The machine that runs two Mealy machines side by side, each upon its part of every input, upon the pairs of the states of the two machines. */
+/**
+ * The machine that runs two Mealy machines side by side, each upon its part of every input, upon the pairs of the states of the two machines.
+ *
+ * @see https://doi.org/10.1051/ita:2002009 Definition 2.4
+ */
 export const parallel: {
   <FirstInput, FirstOutput, SecondInput, SecondOutput, FirstState, SecondState>(
     first: MealyMachine<FirstInput, FirstOutput, FirstState>,
@@ -322,7 +334,11 @@ export const parallel: {
   }),
 );
 
-/** The machine that runs two Mealy machines whose every step is an effect side by side, each upon its part of every input, upon the pairs of the states of the two machines, running the effect of the first machine before the effect of the second. */
+/**
+ * The machine that runs two Mealy machines whose every step is an effect side by side, each upon its part of every input, upon the pairs of the states of the two machines, running the effect of the first machine before the effect of the second.
+ *
+ * @see https://doi.org/10.1051/ita:2002009 Definition 2.4
+ */
 export const parallelEffect: {
   <FirstInput, FirstOutput, SecondInput, SecondOutput, FirstState, SecondState, E, R, E2, R2>(
     first: MealyMachine<FirstInput, FirstOutput, FirstState, EffectFunctor.EffectFunctor<E, R>>,
@@ -384,6 +400,115 @@ export const parallelEffect: {
     },
   }),
 );
+
+/**
+ * The machine that gives upon every input the value of a function at the input, upon a state that holds nothing.
+ *
+ * @see https://doi.org/10.1051/ita:2002009 Section 2.2
+ */
+export const ofFunction = <Input, Output>(
+  f: (input: Input) => Output,
+): MealyMachine<Input, Output, void> => ({
+  structure: (state: void) => (input: Input) => ({ output: f(input), next: state }),
+});
+
+/**
+ * The machine whose every step is an effect that gives upon every input the value of a function at the input and fails with nothing, upon a state that holds nothing.
+ *
+ * @see https://doi.org/10.1051/ita:2002009 Section 2.2
+ */
+export const ofFunctionEffect = <Input, Output, E = never, R = never>(
+  f: (input: Input) => Output,
+): MealyMachine<Input, Output, void, EffectFunctor.EffectFunctor<E, R>> => ({
+  structure: (state: void) => (input: Input) => Effect.succeed({ output: f(input), next: state }),
+});
+
+/**
+ * The machine that gives every input as its output, upon a state that holds nothing.
+ *
+ * @see https://doi.org/10.1051/ita:2002009 Definition 2.4
+ */
+export const identity = <Value>(): MealyMachine<Value, Value, void> =>
+  ofFunction((value: Value) => value);
+
+/**
+ * The machine whose every step is an effect that gives every input as its output and fails with nothing, upon a state that holds nothing.
+ *
+ * @see https://doi.org/10.1051/ita:2002009 Definition 2.4
+ */
+export const identityEffect = <Value, E = never, R = never>(): MealyMachine<
+  Value,
+  Value,
+  void,
+  EffectFunctor.EffectFunctor<E, R>
+> => ofFunctionEffect((value: Value) => value);
+
+/** The machine that adds the two components of every input, upon a state that holds nothing. */
+export const add = (): MealyMachine<
+  readonly [Rational.Rational, Rational.Rational],
+  Rational.Rational,
+  void
+> => ofFunction((pair) => Rational.sum(pair[0], pair[1]));
+
+/** The machine whose every step is an effect that adds the two components of every input and fails with nothing, upon a state that holds nothing. */
+export const addEffect = <E = never, R = never>(): MealyMachine<
+  readonly [Rational.Rational, Rational.Rational],
+  Rational.Rational,
+  void,
+  EffectFunctor.EffectFunctor<E, R>
+> => ofFunctionEffect((pair) => Rational.sum(pair[0], pair[1]));
+
+/** The machine that multiplies every input by a factor, upon a state that holds nothing. */
+export const scale = (
+  factor: Rational.Rational,
+): MealyMachine<Rational.Rational, Rational.Rational, void> =>
+  ofFunction((value) => Rational.multiply(value, factor));
+
+/** The machine whose every step is an effect that multiplies every input by a factor and fails with nothing, upon a state that holds nothing. */
+export const scaleEffect = <E = never, R = never>(
+  factor: Rational.Rational,
+): MealyMachine<Rational.Rational, Rational.Rational, void, EffectFunctor.EffectFunctor<E, R>> =>
+  ofFunctionEffect((value) => Rational.multiply(value, factor));
+
+/**
+ * The machine that feeds the second part of every output of a Mealy machine back as the second part of its next input, upon the pairs of a state of the machine and the value fed back, so the first value fed back is a part of the state that it starts from.
+ *
+ * @see https://doi.org/10.1051/ita:2002009 Proposition 2.5
+ */
+export const feedback = <Input, Output, Loop, State>(
+  machine: MealyMachine<readonly [Input, Loop], readonly [Output, Loop], State>,
+): MealyMachine<Input, Output, readonly [State, Loop]> => ({
+  structure: ([state, loop]: readonly [State, Loop]) => {
+    const step = machine.structure(state);
+    return (input: Input) => {
+      const result = step([input, loop] as const);
+      return { output: result.output[0], next: [result.next, result.output[1]] as const };
+    };
+  },
+});
+
+/**
+ * The machine that feeds the second part of every output of a Mealy machine whose every step is an effect back as the second part of its next input, upon the pairs of a state of the machine and the value fed back, so the first value fed back is a part of the state that it starts from.
+ *
+ * @see https://doi.org/10.1051/ita:2002009 Proposition 2.5
+ */
+export const feedbackEffect = <Input, Output, Loop, State, E, R>(
+  machine: MealyMachine<
+    readonly [Input, Loop],
+    readonly [Output, Loop],
+    State,
+    EffectFunctor.EffectFunctor<E, R>
+  >,
+): MealyMachine<Input, Output, readonly [State, Loop], EffectFunctor.EffectFunctor<E, R>> => ({
+  structure: ([state, loop]: readonly [State, Loop]) => {
+    const step = machine.structure(state);
+    return (input: Input) =>
+      Effect.map(step([input, loop] as const), (result) => ({
+        output: result.output[0],
+        next: [result.next, result.output[1]] as const,
+      }));
+  },
+});
 
 /**
  * The behavior of a Mealy machine whose every step is an effect, which gives from every state upon a stream of inputs the stream of the outputs that the machine gives upon the inputs one after another, and fails where a step or the inputs fail.

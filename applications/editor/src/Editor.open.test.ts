@@ -3,11 +3,15 @@ import { HtmlCommand, HtmlFiles } from '@effect/ui/html';
 import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing';
 import { Locator, Story } from '@effect/ui/testing';
 import { describe, expect, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, Exit, Rational, Schema } from 'effect';
 
 import * as Design from '#src/Design';
 import { CopyDesign, Editor, OpenDesign } from '#src/Editor';
 import { EditorMessage } from '#src/EditorDefinition';
+import * as Palette from '#src/Palette';
+
+import accumulatorFile from '../designs/Accumulator.wiring.json';
+import twiceFile from '../designs/Twice.wiring.json';
 
 /** A design file as a person keeps it: a Mealy machine wired into the machine that maps its outputs, numbered `box-1` and `box-5`, as after three boxes were deleted. */
 const wired: Design.Design = {
@@ -124,6 +128,55 @@ describe('OpenDesign', () => {
       );
     }),
   );
+
+  it.effect.each([
+    { name: 'Accumulator.wiring.json', json: accumulatorFile },
+    { name: 'Twice.wiring.json', json: twiceFile },
+  ])(
+    'opens the diagram of signals $name of the translator, with the values of its parameters',
+    ({ name, json }) =>
+      Effect.gen(function* () {
+        const design = Schema.decodeExit(Design.Design)(json);
+
+        const message = yield* OpenDesign.make({
+          file: new File([JSON.stringify(json)], name, { type: 'application/json' }),
+        }).effect;
+
+        expect(
+          Exit.map(design, (decoded) => EditorMessage.OpenedDesign({ name, design: decoded })),
+        ).toStrictEqual(Exit.succeed(message));
+        expect(
+          Exit.map(design, (decoded) => decoded.boxes.find((box) => box.id === 'box-2')?.values),
+        ).toStrictEqual(Exit.succeed({ initial: Rational.fromBigInt(0n) }));
+      }),
+  );
+
+  it.effect('refuses a diagram of signals whose loop runs through no delay', () =>
+    Effect.gen(function* () {
+      const file = new File(
+        [
+          JSON.stringify({
+            boxes: accumulatorFile.boxes,
+            wires: [
+              ...accumulatorFile.wires.filter((wire) => wire.to.port !== 'second'),
+              { from: { box: 'box-4', port: 'output' }, to: { box: 'box-3', port: 'second' } },
+            ],
+          }),
+        ],
+        'Looped.wiring.json',
+      );
+
+      const message = yield* OpenDesign.make({ file }).effect;
+
+      expect(message).toStrictEqual(
+        EditorMessage.RefusedDesign({
+          name: 'Looped.wiring.json',
+          reason:
+            'The wire from output of box-4 into second of box-3 closes a loop through no delay.',
+        }),
+      );
+    }),
+  );
 });
 
 describe('update', () => {
@@ -207,6 +260,12 @@ describe('view', () => {
         const opened = yield* OpenDesign.make({ file: wiredFile }).effect;
 
         scene
+          .subscription(
+            'capabilities',
+            EditorMessage.AnsweredCapabilities({
+              offer: { check: true, run: true, expert: true, image: Palette.image },
+            }),
+          )
           .expect(fileName('Untitled design'))
           .toExist()
           .click(HtmlLocator.role('button', { name: 'File' }))

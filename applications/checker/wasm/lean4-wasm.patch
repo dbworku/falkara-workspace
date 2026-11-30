@@ -1,0 +1,34 @@
+The two changes the runtime of Lean needs to compile for wasm32 with Emscripten 7.0.1 and no threads,
+applied by the Makefile to the sources of Lean at the tag of the toolchain of the theory.
+
+- `runtime/thread.h`: the build without threads defines `unique_lock` with `std::adopt_lock_t`, which
+  libc++ of Emscripten 7 declares in `<mutex>` alone, and `runtime/mutex.cpp` uses it too.
+- `runtime/uv/system.cpp`: the stub of `lean_uv_os_get_group` for a build without libuv's system
+  functions takes no argument, while `Std.Internal.UV.System.osGetGroup` passes the id of the group;
+  wasm-ld refuses to link a call through a signature that differs.
+
+diff --git a/src/runtime/thread.h b/src/runtime/thread.h
+index 07e18dc..94dddf3 100644
+--- a/src/runtime/thread.h
++++ b/src/runtime/thread.h
+@@ -70,6 +70,7 @@ public:
+ // NO MULTI THREADING SUPPORT
+ #include <utility>
+ #include <cstdlib>
++#include <mutex> // std::adopt_lock_t, used by `unique_lock` below and by `runtime/mutex.cpp`
+ #define LEAN_THREAD_LOCAL
+ namespace lean {
+ constexpr int memory_order_relaxed = 0;
+diff --git a/src/runtime/uv/system.cpp b/src/runtime/uv/system.cpp
+index 5982a3d..974acfe 100644
+--- a/src/runtime/uv/system.cpp
++++ b/src/runtime/uv/system.cpp
+@@ -630,7 +630,7 @@ extern "C" LEAN_EXPORT lean_obj_res lean_uv_os_get_passwd() {
+ }
+
+ // Std.Internal.UV.System.osGetGroup : IO (Option GroupInfo)
+-extern "C" LEAN_EXPORT lean_obj_res lean_uv_os_get_group() {
++extern "C" LEAN_EXPORT lean_obj_res lean_uv_os_get_group(uint64_t gid) {
+     lean_always_assert(
+         false && ("Please build a version of Lean4 with libuv to invoke this.")
+     );

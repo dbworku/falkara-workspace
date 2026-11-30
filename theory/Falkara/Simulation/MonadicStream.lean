@@ -23,11 +23,12 @@ and that a function maps. In the identity monad, every prefix of each is the pre
 or the sequence of Mathlib that the same step gives, and in every lawful monad, the map of the
 outputs of an unfold or an accumulating map is the combinator of the step that maps its outputs,
 the accumulating map and the scan of mapped inputs are those of the step that maps its inputs, an
-accumulating map that reads no input is an unfold, two maps are the map of their composite, and the
+accumulating map that reads no input is an unfold, two maps are the map of their composite, the
 accumulating map of the step that gives the state it leaves is the scan one longer, without its
-last state. In a commutative lawful monad, the accumulating map of two steps in series is the
-accumulating map of the second upon the outputs of the first, and that of two steps side by side
-pairs their accumulating maps.
+last state, and a map of the states that takes one step to another takes the accumulating map of
+the one to that of the other. In a commutative lawful monad, the accumulating map of two steps in
+series is the accumulating map of the second upon the outputs of the first, and that of two steps
+side by side pairs their accumulating maps.
 
 ## Implementation Notes
 
@@ -265,6 +266,19 @@ theorem mapAccum_succ {σ α β : Type u} (step : σ → α → m (β × σ)) (s
       step state inputs.head >>= fun result ↦
         (fun rest ↦ result.1 :: rest) <$> mapAccum step result.2 inputs.tail count := by
   simp only [mapAccum, unfold, bind_map_left]
+
+/-- In every lawful monad, the accumulating map of a step from the image of a state under a map of
+the states is the accumulating map of another step from the state, where the first step gives from
+the image of every state what the second gives from the state, its next state mapped. -/
+theorem mapAccum_eq_of_map_state {σ τ α β : Type u} (step : σ → α → m (β × σ))
+    (mappedStep : τ → α → m (β × τ)) (f : σ → τ)
+    (h : ∀ state input, mappedStep (f state) input =
+      (fun (result : β × σ) ↦ (result.1, f result.2)) <$> step state input)
+    (state : σ) (inputs : Stream' α) (count : ℕ) :
+    mapAccum mappedStep (f state) inputs count = mapAccum step state inputs count := by
+  induction count generalizing state inputs with
+  | zero => rfl
+  | succ count ih => simp only [mapAccum_succ, h, bind_map_left, ih]
 
 /-- In a commutative lawful monad, the accumulating map of two steps in series is the accumulating
 map of the second upon the outputs of the first, whatever follows them. -/

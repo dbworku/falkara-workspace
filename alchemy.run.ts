@@ -39,6 +39,19 @@ export default Alchemy.Stack(
       },
     });
 
+    // The checker of designs, the kernel of Lean built for WebAssembly, which answers the editor under `/design/` on its domain. The Worker bundles what `applications/checker/build` holds, which a deploy needs built first: `lake build Checker checker` in `theory`, then `make -C applications/checker/wasm`.
+    yield* Cloudflare.Worker('Checker', {
+      main: 'applications/checker/src/Worker.ts',
+      rules: [{ type: 'Data', globs: ['**/*.export'] }], // Image of the theory uploaded beside the script as a module of data by Cloudflare, which keeps it in memory with the script.
+      env: {
+        Checker: Cloudflare.DurableObject('Checker'), // Checker held warm between requests by a Durable Object of Cloudflare, backed by SQLite as every new class.
+      },
+      compatibility: { date: '2026-10-26' }, // Runtime checked against workerd 1.20261026.1, the newest date it supports.
+      limits: { cpuMs: 30_000 }, // CPU time of a request held to 30 seconds by Cloudflare on Workers Paid, six times the 5 seconds that checking the image took there at most.
+      workersDev: false, // Worker served on no workers.dev URL and no version preview URL by Cloudflare.
+      ...(editorDomain === undefined ? {} : { routes: [{ pattern: `${editorDomain}/design/*` }] }), // Paths under `/design/` of the domain of the editor served by the checker, as Cloudflare runs a route ahead of a custom domain.
+    });
+
     return {
       editor: editor.urls,
     };

@@ -190,6 +190,7 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
     | .number value => return s!"({value} : {← constantOf context.toContext (.type .natural)})"
     | .character value => pure value.quote
     | .text value => pure value.quote
+    | .unit => constantOf context.toContext (.structural .unitValue)
     | .array elements => do
       return s!"[{", ".intercalate (← elements.mapM print)}]"
     | .element pair index => return s!"({← print pair}).{index + 1}"

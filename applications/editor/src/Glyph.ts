@@ -23,16 +23,17 @@ export const controls = {
   fit: ['M2.5 6V2.5H6', 'M10 2.5h3.5V6', 'M13.5 10v3.5H10', 'M6 13.5H2.5V10', 'M5.5 5.5h5v5h-5z'],
 } satisfies Record<string, ReadonlyArray<string>>;
 
-/** The glyph of every category, which a primitive with no glyph of its own takes: a square that holds its state, the arrow that maps a value to another, two squares joined, and values that flow on. */
+/** The glyph of every category, which a primitive with no glyph of its own takes: a square that holds its state, the arrow that maps a value to another, two squares joined, values that flow on, and two wires that cross. */
 const categories: Record<Palette.Category, ReadonlyArray<string>> = {
   machines: ['M2.5 2.5h11v11h-11z', 'M8 7v2', 'M7 8h2'],
   transformations: ['M2.5 5v6', 'M2.5 8h10', 'M10 5.5l2.5 2.5-2.5 2.5'],
   compositions: ['M1.5 5h5v6h-5z', 'M9.5 5h5v6h-5z', 'M6.5 8h3'],
   runs: ['M2 8h.01', 'M5.5 8h.01', 'M9 8h4.5', 'M11.5 6l2 2-2 2'],
+  signals: ['M1.5 4.5h3l7 7h3', 'M1.5 11.5h3l7-7h3'],
 };
 
 /**
- * The glyph of every primitive, by its name, each drawing what it does, so that no two primitives are told apart by their titles alone. This is the one place of the editor that names primitives, for their glyphs only.
+ * The glyph of every primitive and of every box of the plumbing, by its name, each drawing what it does, so that no two primitives are told apart by their titles alone. This is the one place of the editor that names primitives, for their glyphs only.
  */
 const primitives: Record<string, ReadonlyArray<string>> = {
   // A Mealy machine: a box whose state turns around within it.
@@ -56,6 +57,26 @@ const primitives: Record<string, ReadonlyArray<string>> = {
     'M11.5 4.5h3',
     'M11.5 11.5h3',
   ],
+  // The machine that adds the two components of every input: the plus in a circle, as the sum of two signals is drawn.
+  'MealyMachine.add': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M8 6v4', 'M6 8h4'],
+  // The machine that multiplies every input by a factor: the cross in a circle, as a product of signals is drawn.
+  'MealyMachine.scale': [
+    'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',
+    'M6.5 6.5l3 3',
+    'M9.5 6.5l-3 3',
+  ],
+  // An input of a diagram: a source, a ring the signal leaves to the right.
+  'Wiring.input': ['M4 6a2 2 0 1 0 0 4a2 2 0 1 0 0-4', 'M6 8h7.5', 'M11.5 6l2 2-2 2'],
+  // An output of a diagram: a sink, the signal arriving at a filled ring.
+  'Wiring.output': ['M1.5 8h7', 'M6.5 6l2 2-2 2', 'M12 6a2 2 0 1 0 0 4a2 2 0 1 0 0-4', 'M12 8h.01'],
+  // A delay: a box that holds an hourglass, a value kept for a step.
+  'Wiring.delay': ['M2.5 3.5h11v9h-11z', 'M6 5.5h4L6 10.5h4z'],
+  // The pair of two signals: two wires that merge into one.
+  'Wiring.pair': ['M1.5 4.5h4l3 3.5', 'M1.5 11.5h4l3-3.5', 'M8.5 8h6'],
+  // The first component of a pair: one wire that forks, the upper branch kept, the lower cut short.
+  'Wiring.first': ['M1.5 8h5', 'M6.5 8l3-3.5h5', 'M9.5 11.5h.01'],
+  // The second component of a pair: one wire that forks, the lower branch kept, the upper cut short.
+  'Wiring.second': ['M1.5 8h5', 'M6.5 8l3 3.5h5', 'M9.5 4.5h.01'],
 };
 
 /** The glyph of a primitive: its own, or, for a primitive with none, as from a later theory, that of its category, which the types of its ports give it. */

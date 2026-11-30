@@ -1,0 +1,84 @@
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, Exit, Option, Rational, Schema } from 'effect';
+
+import * as Design from '#src/Design';
+import * as Diagnostics from '#src/Diagnostics';
+import * as Run from '#src/Run';
+
+import accumulatorDiagnostics from '../../../libraries/simulation/examples/Design/Accumulator.wiring.diagnostics.json';
+import twiceDiagnostics from '../../../libraries/simulation/examples/Design/Twice.wiring.diagnostics.json';
+import accumulatorFile from '../designs/Accumulator.wiring.json';
+import twiceFile from '../designs/Twice.wiring.json';
+
+describe('run', () => {
+  it.effect.each([
+    {
+      name: 'Accumulator',
+      file: accumulatorFile,
+      diagnostics: accumulatorDiagnostics,
+      expected: ['1', '3', '5', '7', '9'],
+    },
+    {
+      name: 'Twice',
+      file: twiceFile,
+      diagnostics: twiceDiagnostics,
+      expected: ['2', '8', '18', '32', '50'],
+    },
+  ])(
+    'runs the term of $name by Falkara Simulation and gives the outputs the kernel of Lean gives, by its output box',
+    ({ file, diagnostics, expected }) =>
+      Effect.gen(function* () {
+        const design = yield* Schema.decodeEffect(Design.Design)(file);
+        const { run } = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(diagnostics);
+        const given = yield* Effect.fromOption(Option.fromNullishOr(run));
+        const outputs = yield* Run.run(design, given);
+        expect(Object.values(Run.outputsOf(design, outputs))).toEqual([expected]);
+      }),
+  );
+
+  it.effect(
+    'fails with a fault where the program gives another value than the kernel of Lean',
+    () =>
+      Effect.gen(function* () {
+        const design = yield* Schema.decodeEffect(Design.Design)(accumulatorFile);
+        const { run } = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(
+          accumulatorDiagnostics,
+        );
+        const given = yield* Effect.fromOption(Option.fromNullishOr(run));
+        const exit = yield* Effect.exit(
+          Run.run(design, {
+            ...given,
+            outputs: given.outputs.map((value, index) =>
+              index === 2 ? Rational.fromBigInt(6n) : value,
+            ),
+          }),
+        );
+        expect(exit).toEqual(
+          Exit.fail(
+            new Run.Fault({
+              reason:
+                'The program gives another value than the kernel of Lean at output 3, so the editor shows none of its outputs.',
+            }),
+          ),
+        );
+      }),
+  );
+
+  it.effect('fails with a fault where a leaf of the term has no value of its parameter', () =>
+    Effect.gen(function* () {
+      const design = yield* Schema.decodeEffect(Design.Design)(twiceFile);
+      const { run } = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(twiceDiagnostics);
+      const given = yield* Effect.fromOption(Option.fromNullishOr(run));
+      const exit = yield* Effect.exit(
+        Run.run(
+          {
+            ...design,
+            boxes: design.boxes.map((box) => (box.id === 'box-8' ? { ...box, values: {} } : box)),
+          },
+          given,
+        ),
+      );
+      expect(Exit.isFailure(exit)).toBe(true);
+    }),
+  );
+});

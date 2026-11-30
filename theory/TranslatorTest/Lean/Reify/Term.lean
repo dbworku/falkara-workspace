@@ -65,7 +65,7 @@ meta def linesOf : Nat → Nat → TermTree → List String
         | .bundle reference fields _ =>
           s!" [bundle {"".intercalate reference.words}: {", ".intercalate (fields.map
             fun (field : String × Bool) ↦ if field.2 then s!"{field.1} type" else field.1)}]"
-        | .function reference => s!" [function {"".intercalate reference.words}]"
+        | .function reference _ => s!" [function {"".intercalate reference.words}]"
       let named := match fields with
         | some fields => s!" \{{", ".intercalate (fields.map Prod.snd)}}"
         | none => ""
@@ -107,7 +107,7 @@ info: [("Option.some", "plain", ["Geometry.Point.mk"]),
             | .constructor reference fields _ =>
               s!"constructor of {"".intercalate reference.words} with {", ".intercalate fields}"
             | .bundle reference _ _ => s!"bundle {"".intercalate reference.words}"
-            | .function reference => s!"function {"".intercalate reference.words}"
+            | .function reference _ => s!"function {"".intercalate reference.words}"
           let explicit := arguments.filterMap fun
             | .mk (.apply name _ _ _ _) true => some name.toString
             | .mk (.bound name _) true => some name

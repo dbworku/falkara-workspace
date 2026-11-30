@@ -13,8 +13,16 @@ applications/editor/src/Palette.theory.ts linguist-generated=true
 libraries/simulation/src/** linguist-generated=true
 libraries/presentation/src/Colorimetry/** linguist-generated=true
 
-# The translator writes the program of every design that Lean accepts, its test,
-# and the diagnostics of every design it checks.
+# The translator writes the program of every design and of every diagram of
+# signals that Lean accepts, its test, and the diagnostics of every design and
+# every diagram it checks.
 *.design.ts linguist-generated=true
 *.design.test.ts linguist-generated=true
 *.design.diagnostics.json linguist-generated=true
+*.wiring.ts linguist-generated=true
+*.wiring.test.ts linguist-generated=true
+*.wiring.diagnostics.json linguist-generated=true
+
+# The translator writes the image of the checker, the export of Lean of every
+# constant that a diagram of signals may name.
+applications/checker/assets/*.export linguist-generated=true

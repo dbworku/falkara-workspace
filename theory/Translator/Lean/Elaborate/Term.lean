@@ -91,7 +91,7 @@ def Core.Term.mentions : Nat → String → Core.Term → Bool
   | fuel + 1, name, term =>
     match term with
     | .bound bound | .sample bound => bound == name
-    | .natural _ | .number _ | .character _ | .text _ => false
+    | .natural _ | .number _ | .character _ | .text _ | .unit => false
     | .array elements => elements.any (Core.Term.mentions fuel name)
     | .element inner _ | .field inner _ | .morphism inner | .functorMap _ inner =>
       Core.Term.mentions fuel name inner
@@ -116,7 +116,7 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
   | fuel + 1, term =>
     let erase := Core.Term.atIdentity name fuel
     match term with
-    | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ => pure term
+    | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ | .unit => pure term
     | .array elements => return .array (← elements.mapM erase)
     | .element inner index => return .element (← erase inner) index
     | .field inner field => return .field (← erase inner) field
@@ -246,6 +246,7 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
         | .structural .characterLiteral, [.literal value _] => pure (.character (Char.ofNat value))
         | .structural .naturalLiteral, [.literal value _] => pure (.number value)
         | .structural .arrayNil, [] => pure (.array [])
+        | .structural .unitValue, [] => pure .unit
         | .structural .arrayCons, [head, tail] => do
           let head ← translate head
           match ← translate tail with
@@ -338,7 +339,10 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
             | _ => throw (.unreadCarrier source)
           return .construct reference carrier (← (fields.filter (!·.1.2)).mapM
             fun ((name, _), value) ↦ return (name, ← translate value))
-        | .function reference => return .global reference (← explicit.mapM translate)
+        -- A function without parameters is called with no arguments, while a value is the
+        -- constant itself.
+        | .function reference true => return .call (.global reference []) []
+        | .function reference false => return .global reference (← explicit.mapM translate)
         | .plain => throw (.noTestExpression source)
 
 end Translator.Lean

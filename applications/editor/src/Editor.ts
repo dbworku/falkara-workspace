@@ -16,6 +16,7 @@ import {
 } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 
+import { Capabilities } from '#src/Capabilities';
 import * as Design from '#src/Design';
 import * as Diagnostics from '#src/Diagnostics';
 import {
@@ -40,9 +41,11 @@ import {
   itemsOf,
   invalidOf,
   isDirty,
+  isRunOffered,
   marqueedOf,
   outlineActiveOf,
   outlineRowsOf,
+  parameterTypeOf,
   placementOf,
   pointerOf,
   problemsOf,
@@ -68,9 +71,11 @@ import {
 } from '#src/EditorView';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
+import * as Run from '#src/Run';
 import { KeptJson, keep } from '#src/Session';
 import { localStorage } from '#src/Storage';
 import * as Typing from '#src/Typing';
+import * as Value from '#src/Value';
 
 /** The Command that fits the view to boxes of the design: it measures the canvas panel as the browser lays it out now, so that a fit right after the palette or the inspector folds, or the window is resized, takes the panel as it is, not as the browser last told of it, which it does only after the layout. */
 const fitting = (ids: ReadonlyArray<string>) =>
@@ -219,7 +224,17 @@ const withQuickBox = (
   quickAdd: NonNullable<EditorModel['quickAdd']>,
   option: { readonly primitive: Palette.Primitive; readonly port: string | null },
 ) => {
-  const index = option.primitive.inputs.findIndex((port) => port.name === option.port);
+  // The row of the input port the wire enters, among the inputs of the box as the design with it places it.
+  const index = Option.match(
+    Palette.ofBox(
+      [...model.design.boxes, { primitive: option.primitive.name }],
+      option.primitive.name,
+    ),
+    {
+      onNone: () => -1,
+      onSome: (placed) => placed.inputs.findIndex((port) => port.name === option.port),
+    },
+  );
   const place = Geometry.snap(
     quickAdd.from === null || index < 0
       ? {
@@ -370,9 +385,9 @@ const insertionOf = (model: EditorModel, primitive: Palette.Primitive): Design.P
   );
 };
 
-/** What drawing a wire into the design of the editor changes, when the types of the design with the wire unify: the design gains the wire, in one step of the history, and the wire is selected, so that the inspector shows it at once, and no refusal stands. Otherwise the design stays as it is and keeps the refusal of the wire, which the canvas announces and the inspector shows. */
+/** What drawing a wire into the design of the editor changes, when the types of the design with the wire unify and the wire closes no loop through no delay: the design gains the wire, in one step of the history, and the wire is selected, so that the inspector shows it at once, and no refusal stands. Otherwise the design stays as it is and keeps the refusal of the wire, which the canvas announces and the inspector shows. */
 const withWire = (model: EditorModel, wire: Design.Wire) =>
-  Result.match(Typing.solve(Design.connect(wire)(model.design), Palette.primitives), {
+  Result.match(Typing.solve(Design.connect(wire)(model.design)), {
     onSuccess: () =>
       ({
         ...recorded(model, null),
@@ -380,10 +395,10 @@ const withWire = (model: EditorModel, wire: Design.Wire) =>
         ...selecting({ _tag: 'Wire', to: wire.to }),
         refused: null,
       }) satisfies UiStruct.EvolveFields<EditorModel>,
-    onFailure: (mismatch) =>
+    onFailure: (refusal) =>
       ({
-        refused: mismatch,
-        ...withToast(model, 'error', refusalOf(model.design, mismatch)),
+        refused: refusal,
+        ...withToast(model, 'error', refusalOf(model.design, refusal)),
       }) satisfies UiStruct.EvolveFields<EditorModel>,
   });
 
@@ -433,7 +448,7 @@ export class CopyDesign extends Command.Service<CopyDesign>()('editor/CopyDesign
   );
 }
 
-/** The Command that reads a design file the person chose and says whether it holds a design the editor could have made: a text the schema of the design file decodes, whose wires unify as the editor draws them. A file read anew interrupts the read before it, so that the last file chosen is the one opened. */
+/** The Command that reads a design file the person chose and says whether it holds a design the editor could have made: a text the schema of the design file decodes, whose wires unify and close no loop through no delay, as the editor draws them. A diagram of signals, `*.wiring.json`, is one such file. A file read anew interrupts the read before it, so that the last file chosen is the one opened. */
 export const OpenDesign = Command.make(
   'editor/OpenDesign',
   { args: { file: Schema.instanceOf(File) }, mode: 'switch' },
@@ -450,12 +465,12 @@ export const OpenDesign = Command.make(
                 : `The file holds no design: ${error.message}`,
           }),
         onSuccess: (design) =>
-          Result.match(Typing.solve(design, Palette.primitives), {
+          Result.match(Typing.solve(design), {
             onSuccess: () => EditorMessage.OpenedDesign({ name: file.name, design }),
-            onFailure: (mismatch) =>
+            onFailure: (refusal) =>
               EditorMessage.RefusedDesign({
                 name: file.name,
-                reason: `The wire from ${mismatch.wire.from.port} of ${mismatch.wire.from.box} into ${mismatch.wire.to.port} of ${mismatch.wire.to.box} does not unify: the output gives ${Typing.format(mismatch.from)}, and the input takes ${Typing.format(mismatch.to)}.`,
+                reason: `The wire from ${refusal.wire.from.port} of ${refusal.wire.from.box} into ${refusal.wire.to.port} of ${refusal.wire.to.box} ${refusal._tag === 'Mismatch' ? `does not unify: the output gives ${Typing.format(refusal.from)}, and the input takes ${Typing.format(refusal.to)}.` : 'closes a loop through no delay.'}`,
               }),
           }),
       }),
@@ -486,29 +501,69 @@ const saveOf = (model: EditorModel) =>
       ),
   });
 
-/** The Command that has the translator check a design, and run its program where it is to: it posts the design file to `/design/check`, which the development server answers with the diagnostics the translator wrote, or to `/design/run`, which it answers with the diagnostics and the first elements of every stream of the program, and says what came back, or why nothing did. It reaches the server through the HTTP client of Effect, so that a test gives it diagnostics of its own. */
+/** The Command that has a checker check a design, and run its program where it is to: it posts the design file to `/design/check`, which the checker answers with the diagnostics of the design, or to `/design/run`, which the development server answers with the diagnostics and the first elements of every stream of the program, and says what came back, or why nothing did. The design goes by a name, the name of its file without its extensions where that is a name the checker takes, a letter and then letters, digits and underscores, 64 at most, so that its diagnostics name it as its file does. It reaches the checker through the HTTP client of Effect, so that a test gives it diagnostics of its own. */
 export class CheckDesign extends Command.Service<CheckDesign>()('editor/CheckDesign', {
-  args: { design: Design.Design, run: Schema.Boolean },
+  args: { design: Design.Design, run: Schema.Boolean, file: Schema.NullOr(Schema.String) },
   success: EditorMessage,
 }) {
-  /** The Command over the HTTP client of Effect, whose answer must have a status of success and be an answer of the development server. */
+  /** The Command over the HTTP client of Effect, whose answer must have a status of success and be the answer of the development server or the diagnostics alone, as the checker of production answers, which give no outputs. */
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
-      return ({ design, run }) =>
+      return ({ design, run, file }) =>
         Schema.encodeEffect(Design.DesignJson)(design).pipe(
           Effect.flatMap((json) =>
             client.execute(
               HttpClientRequest.post(run ? '/design/run' : '/design/check').pipe(
                 HttpClientRequest.bodyText(json, 'application/json'),
+                (request) =>
+                  Option.match(
+                    Option.filter(Option.fromNullishOr(file?.split('.')[0]), (name) =>
+                      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name),
+                    ),
+                    {
+                      onNone: () => request,
+                      onSome: (name) => HttpClientRequest.setUrlParam(request, 'name', name),
+                    },
+                  ),
               ),
             ),
           ),
-          Effect.flatMap(HttpClientResponse.schemaBodyJson(Diagnostics.Answer)),
-          Effect.match({
-            onSuccess: ({ diagnostics, outputs }) =>
-              EditorMessage.SucceededCheckDesign({ diagnostics, outputs }),
-            onFailure: (error) => EditorMessage.FailedCheckDesign({ reason: error.message }),
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(Diagnostics.Answered)),
+          Effect.matchEffect({
+            onSuccess: (answer) =>
+              'diagnostics' in answer
+                ? Effect.succeed(EditorMessage.SucceededCheckDesign(answer))
+                : // The checker of production gives the run of a diagram it accepts, which the editor runs where the design is to run, and checks against the kernel of Lean.
+                  Option.match(
+                    Option.filter(Option.fromNullishOr(answer.run), () => run),
+                    {
+                      onNone: () =>
+                        Effect.succeed(
+                          EditorMessage.SucceededCheckDesign({
+                            diagnostics: answer,
+                            outputs: null,
+                          }),
+                        ),
+                      onSome: (given) =>
+                        Run.run(design, given).pipe(
+                          Effect.match({
+                            onSuccess: (outputs) =>
+                              EditorMessage.SucceededCheckDesign({
+                                diagnostics: answer,
+                                outputs: Run.outputsOf(design, outputs),
+                              }),
+                            onFailure: (fault) =>
+                              EditorMessage.FaultedRunDesign({
+                                diagnostics: answer,
+                                fault: fault.reason,
+                              }),
+                          }),
+                        ),
+                    },
+                  ),
+            onFailure: (error) =>
+              Effect.succeed(EditorMessage.FailedCheckDesign({ reason: error.message })),
           }),
         );
     }),
@@ -522,6 +577,16 @@ export class CheckDesign extends Command.Service<CheckDesign>()('editor/CheckDes
     this.toLayer(({ run }) =>
       Effect.succeed(
         EditorMessage.SucceededCheckDesign({ diagnostics, outputs: run ? outputs : null }),
+      ),
+    );
+
+  /** The Command over diagnostics given in place of the checker, whose every run is at fault for a reason, as a run that differs from the kernel of Lean is, for a test. */
+  static readonly layerFaulted = (diagnostics: Diagnostics.Diagnostics, fault: string) =>
+    this.toLayer(({ run }) =>
+      Effect.succeed(
+        run
+          ? EditorMessage.FaultedRunDesign({ diagnostics, fault })
+          : EditorMessage.SucceededCheckDesign({ diagnostics, outputs: null }),
       ),
     );
 }
@@ -580,6 +645,7 @@ export const EditorNoDeps = EditorDef.make({
     resizingInspector: null,
     refused: null,
     check: null,
+    capabilities: null,
   }),
   update: {
     // A box of the primitive where `insertionOf` places it, in view however the canvas is panned and zoomed, in one step of the history. A name the palette does not offer places nothing. The click a pointer sends as it ends a drag places nothing of its own: the drag placed its box, or gave it up.
@@ -1697,12 +1763,12 @@ export const EditorNoDeps = EditorDef.make({
             }).run(HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop)),
     // A field is written into its draft, which the design takes as the field is submitted.
     UpdatedDraft: ($, { key, value }) => $.evolve({ draft: { key, value } }),
-    // The draft is the design's, in one step of the history where it changes the design: the name of a box, a parameter, or a coordinate of a box, which only a number takes; a draft that is no value the design takes stays, said why beside its field, the design keeping the last value it took.
+    // The draft is the design's, in one step of the history where it changes the design: the name of a box, the text of a parameter, a part of the value of a parameter, which takes the rest of the value it had, or of the value its type starts from, or a coordinate of a box, which only a number takes; a draft that is no value the design takes stays, said why beside its field, the design keeping the last value it took.
     SubmittedDraft: ($) => {
       const draft = $.model.draft;
       if (draft === null) return $.model;
       if (Option.isSome(invalidOf(draft.key, draft.value))) return $.model;
-      const [kind, id = '', name = ''] = draft.key.split(':');
+      const [kind, id = '', name = '', path = ''] = draft.key.split(':');
       const box = $.model.design.boxes.find((each) => each.id === id);
       if (box === undefined) return $.evolve({ draft: null });
       const design =
@@ -1714,10 +1780,23 @@ export const EditorNoDeps = EditorDef.make({
             )($.model.design)
           : kind === 'parameter'
             ? Design.setParameter(id, name, draft.value)($.model.design)
-            : Design.move(id, {
-                x: kind === 'x' ? Number(draft.value) : box.position.x,
-                y: kind === 'y' ? Number(draft.value) : box.position.y,
-              })($.model.design);
+            : kind === 'value'
+              ? Option.match(
+                  Option.flatMap(
+                    Option.orElse(Option.fromNullishOr(box.values?.[name]), () =>
+                      Option.flatMap(parameterTypeOf($.model.design, id, name), Value.initialOf),
+                    ),
+                    (value) => Value.write(value, path.split('.'), draft.value),
+                  ),
+                  {
+                    onNone: () => $.model.design,
+                    onSome: (value) => Design.setValue(id, name, value)($.model.design),
+                  },
+                )
+              : Design.move(id, {
+                  x: kind === 'x' ? Number(draft.value) : box.position.x,
+                  y: kind === 'y' ? Number(draft.value) : box.position.y,
+                })($.model.design);
       return $.evolve({
         ...(Schema.toEquivalence(Design.Design)(design, $.model.design)
           ? {}
@@ -2008,14 +2087,22 @@ export const EditorNoDeps = EditorDef.make({
       $.model.check?._tag === 'Checking'
         ? $.model
         : $.evolve({ check: { _tag: 'Checking', design: $.model.design, run: false } }).run(
-            CheckDesign.make({ design: $.model.design, run: false }),
+            CheckDesign.make({
+              design: $.model.design,
+              run: false,
+              file: $.model.file?.name ?? null,
+            }),
           ),
     // The design as it stands goes to the translator and its program runs where Lean accepts it; a check still running is left to finish, as the button waits for it, and a design with no box has nothing to run.
     ClickedRun: ($) =>
       $.model.check?._tag === 'Checking' || $.model.design.boxes.length === 0
         ? $.model
         : $.evolve({ check: { _tag: 'Checking', design: $.model.design, run: true } }).run(
-            CheckDesign.make({ design: $.model.design, run: true }),
+            CheckDesign.make({
+              design: $.model.design,
+              run: true,
+              file: $.model.file?.name ?? null,
+            }),
           ),
     // The outcome belongs to the design being checked, the one check that runs at a time; no problem is stepped to yet. A run says how it went in a notification: that the program ran, or that Lean refuses the design, with the action that steps to its problems.
     SucceededCheckDesign: ($, { diagnostics, outputs }) =>
@@ -2039,6 +2126,15 @@ export const EditorNoDeps = EditorDef.make({
                     'problems',
                   )),
           }),
+    // A run that differs from the kernel of Lean is a fault of the program: the diagnostics stand, as Lean accepts the design, and no output is shown, only the fault in a notification that stays.
+    FaultedRunDesign: ($, { diagnostics, fault }) =>
+      $.model.check?._tag !== 'Checking'
+        ? $.model
+        : $.evolve({
+            check: { _tag: 'Checked', design: $.model.check.design, diagnostics, outputs: null },
+            problem: null,
+            ...withToast($.model, 'error', `The program of the design is at fault: ${fault}`),
+          }),
     FailedCheckDesign: ($, { reason }) =>
       $.model.check?._tag !== 'Checking'
         ? $.model
@@ -2050,8 +2146,72 @@ export const EditorNoDeps = EditorDef.make({
               `The ${$.model.check.run ? 'run' : 'check'} failed: ${reason}`,
             ),
           }),
+    // The editor offers what the checker offers where the checker holds the image the palette was written from; a checker of another image checks against another theory, so the editor offers nothing of it and says why in a notification that stays.
+    AnsweredCapabilities: ($, { offer }) =>
+      offer === null
+        ? $.evolve({ capabilities: null })
+        : offer.image === Palette.image
+          ? $.evolve({ capabilities: offer })
+          : $.evolve({
+              capabilities: null,
+              ...withToast(
+                $.model,
+                'error',
+                `The checker holds another image of the theory, ${offer.image}, than the palette was written from, ${Palette.image}, so the design cannot be checked until the two are deployed together.`,
+              ),
+            }),
+    // A value joins the opening of the stream, the value its elements start from, in one step of the history; a stream not yet given a value starts as its type gives it.
+    ClickedAddValue: ($, { box, parameter }) =>
+      Option.match(
+        Option.flatMap(parameterTypeOf($.model.design, box, parameter), (type) =>
+          type._tag !== 'Stream'
+            ? Option.none()
+            : Option.flatMap(Value.initialOf(type.element), (element) =>
+                Option.map(
+                  Option.orElse(
+                    Option.fromNullishOr(
+                      $.model.design.boxes.find((each) => each.id === box)?.values?.[parameter],
+                    ),
+                    () => Value.initialOf(type),
+                  ),
+                  (stream) =>
+                    'opening' in stream
+                      ? { opening: [...stream.opening, element], rest: stream.rest }
+                      : stream,
+                ),
+              ),
+        ),
+        {
+          onNone: () => $.model,
+          onSome: (stream) =>
+            $.evolve({
+              ...recorded($.model, null),
+              design: Design.setValue(box, parameter, stream),
+            }),
+        },
+      ),
+    // The value at the index leaves the opening of the stream, in one step of the history.
+    ClickedRemoveValue: ($, { box, parameter, index }) =>
+      Option.match(
+        Option.fromNullishOr(
+          $.model.design.boxes.find((each) => each.id === box)?.values?.[parameter],
+        ),
+        {
+          onNone: () => $.model,
+          onSome: (stream) =>
+            'opening' in stream
+              ? $.evolve({
+                  ...recorded($.model, null),
+                  design: Design.setValue(box, parameter, {
+                    opening: Array.remove(stream.opening, index),
+                    rest: stream.rest,
+                  }),
+                })
+              : $.model,
+        },
+      ),
   },
-  // The keys of the editor are heard on the whole document, wherever focus is: Escape, in a field too, while something is open, being drawn or dragged, or selected; Delete and Backspace, anywhere but in a field, while something is selected; `/` anywhere but in a field and Command-K or Control-K anywhere, which go to the search of the palette; Command-Enter or Control-Enter anywhere, which runs the design, and with Shift checks it; the keys of copy, paste and duplicate anywhere but in a field, while there is something to copy or paste, so that a text selected in the inspector copies as the browser copies it; Space while the pointer is over the canvas, which pans by a press; and the keys that zoom the view anywhere but in a field, with Command or Control too, which the editor takes from the browser's zoom of the page, as the canvas is what they zoom, and Shift with 1 or 2, which fit the view to every box or to the selected ones, on a layout whose digits need Shift too. A key an element has handled, as a box handles Delete, is left alone.
+  // The keys of the editor are heard on the whole document, wherever focus is: Escape, in a field too, while something is open, being drawn or dragged, or selected; Delete and Backspace, anywhere but in a field, while something is selected; `/` anywhere but in a field and Command-K or Control-K anywhere, which go to the search of the palette; Command-Enter or Control-Enter anywhere, which runs the design, and with Shift checks it, each while the checker offers it; the keys of copy, paste and duplicate anywhere but in a field, while there is something to copy or paste, so that a text selected in the inspector copies as the browser copies it; Space while the pointer is over the canvas, which pans by a press; and the keys that zoom the view anywhere but in a field, with Command or Control too, which the editor takes from the browser's zoom of the page, as the canvas is what they zoom, and Shift with 1 or 2, which fit the view to every box or to the selected ones, on a layout whose digits need Shift too. A key an element has handled, as a box handles Delete, is left alone.
   subscriptions: ({ model }) => [
     HtmlSubscription.shortcuts([
       ...(model.connecting !== null ||
@@ -2099,20 +2259,28 @@ export const EditorNoDeps = EditorDef.make({
       { key: 'z', mod: true, shift: true, message: EditorMessage.PressedRedo() },
       { key: 'z', mod: true, shift: false, message: EditorMessage.PressedUndo() },
       { key: 'y', ctrl: true, message: EditorMessage.PressedRedo() },
-      {
-        key: 'Enter',
-        mod: true,
-        shift: true,
-        message: EditorMessage.ClickedCheck(),
-        whileTyping: true,
-      },
-      {
-        key: 'Enter',
-        mod: true,
-        shift: false,
-        message: EditorMessage.ClickedRun(),
-        whileTyping: true,
-      },
+      ...(model.capabilities?.check === true
+        ? [
+            {
+              key: 'Enter',
+              mod: true,
+              shift: true,
+              message: EditorMessage.ClickedCheck(),
+              whileTyping: true,
+            },
+          ]
+        : []),
+      ...(isRunOffered(model)
+        ? [
+            {
+              key: 'Enter',
+              mod: true,
+              shift: false,
+              message: EditorMessage.ClickedRun(),
+              whileTyping: true,
+            },
+          ]
+        : []),
       ...([false, true] as const).flatMap((mod) => [
         { key: '+', mod, message: EditorMessage.PressedZoom({ direction: 'in' }) },
         { key: '=', mod, message: EditorMessage.PressedZoom({ direction: 'in' }) },
@@ -2208,6 +2376,17 @@ export const EditorNoDeps = EditorDef.make({
               ),
             ),
       ),
+    // What the checker beside the editor offers, asked once as the editor starts, so that Check and Run are offered only where a checker of the image of the palette answers. A Story or a Scene runs no Subscription, so a test gives the answer itself.
+    Subscription.make(
+      'capabilities',
+      Stream.fromEffect(
+        Capabilities.use((capabilities) => capabilities.read).pipe(
+          Effect.map((offer) =>
+            EditorMessage.AnsweredCapabilities({ offer: Option.getOrNull(offer) }),
+          ),
+        ),
+      ),
+    ),
     // The session as the browser keeps it, keyed on its text, so that every change of the design, the view, the groups, the pins or the palette starts the keeping anew, and the browser keeps the session once it rests.
     ...Exit.match(
       Schema.encodeExit(KeptJson)({
@@ -2240,12 +2419,14 @@ export const EditorNoDeps = EditorDef.make({
   ],
 });
 
-/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser, the Command that checks the design, over the fetch of the browser, and the local storage of the browser, which keeps the session. */
+/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser, the Command that checks the design and what the checker offers, over the fetch of the browser, and the local storage of the browser, which keeps the session. */
 export const Editor = EditorNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
-      CheckDesign.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+      Layer.mergeAll(CheckDesign.layer, Capabilities.layer).pipe(
+        Layer.provide(FetchHttpClient.layer),
+      ),
       localStorage,
     ),
   ),

@@ -1,0 +1,612 @@
+/-
+Copyright (c) 2026 Filip Falcon. All rights reserved.
+Released under MIT license as described in the file LICENSE.
+Authors: Filip Falcon
+-/
+module
+
+public import Checker.Design.Read
+public import Lean.Expr
+
+meta import Mathlib.Init -- shake: keep
+
+/-!
+# Wiring
+
+The module defines the compiler of a diagram of signals into a term of the grammar of the wiring of
+machines, and the term of Lean that a term of the grammar takes. A diagram of signals is a design,
+`<Name>.wiring.json`, whose wires carry the signals of its boxes: every input of the diagram, every
+machine of a box, a leaf, and the plumbing of pairs, each a step of the signals, and every delay,
+which gives at every step the value that its input took at the step before, from an initial value.
+The term of a diagram is the feedback of all its delays around the machine of one step, which runs
+the leaves one after another, every leaf beside the environment of the signals before it, the
+inputs, the values that the delays give, and the outputs of the leaves before it, and gives the
+outputs of the diagram and the next values of its delays, or that machine alone where the diagram
+has no delay. The compiler refuses a box of an unknown primitive, a wire to an unknown port, an
+input port without a wire, a diagram without an input or without an output, a loop of wires through
+no delay, a type that no wire fixes, a component of a value that is no pair, and a wire that carries
+a type that the port of its leaf does not take. The module defines as well the term of Lean of a
+value of a parameter, by the constants of the values that the grammar holds, the entries of the
+grammar, by which the image of the checker holds it as definitions, and the JSON of a term and of a
+state without their types, which the editor runs.
+
+## Implementation Notes
+
+The compiler and the term of Lean are functions of data alone, which neither elaborate nor reduce:
+the elaboration of the leaves gives their types, the grammar gives the constants of the combinators
+by the rules of the translator, and every type is a closed term of Lean, which the compiler compares
+by syntactic equality. The kernel of Lean checks the term of Lean, so a term that the kernel refuses
+is a fault of the compiler rather than of the diagram.
+
+The term takes the shortest total form: every plumbing of the environment is a function of one
+selection of it, so the fan-out, the dropping, the crossing, and the grouping of the signals take no
+case of their own, and every leaf runs once per step, in the order of the boxes of the file within a
+round of the order, which is the order of their effects in a monad. A shorter term of the same
+behavior exists, and the laws of the identity machine and of the series make any two such terms
+behave alike.
+
+The environment is the right-nested product of the inputs, of the values of the delays, and of the
+output of every leaf in its order, each grouping taking the boxes in the order of the file, and the
+state of the term is the unit for every machine of a function and every identity, the state of a
+box for a leaf, a pair for two machines in series or side by side, and the pair of the state of the
+machine of one step and the initial values of the delays for the feedback.
+-/
+
+public section
+
+namespace Translator.Wiring
+
+/-- A function of plumbing, which gives a value from its argument by its components. -/
+inductive Selection where
+  /-- The argument. -/
+  | whole
+  /-- The first component of the value of a selection. -/
+  | first (of : Selection)
+  /-- The second component of the value of a selection. -/
+  | second (of : Selection)
+  /-- The pair of the values of two selections. -/
+  | pair (first second : Selection)
+  deriving Repr, BEq, Inhabited
+
+/-- A term of the grammar of the wiring of machines, whose types are closed types of Lean. -/
+inductive Term where
+  /-- The machine of a leaf box, by the id of the box. -/
+  | box (id : String)
+  /-- The identity machine of a type. -/
+  | identity (type : Lean.Expr)
+  /-- The machine of a function of plumbing upon a domain. -/
+  | ofFunction (domain : Lean.Expr) (selection : Selection)
+  /-- Two machines in series. -/
+  | series (first second : Term)
+  /-- Two machines side by side. -/
+  | parallel (first second : Term)
+  /-- The machine that feeds back the second part of every output of a machine. -/
+  | feedback (body : Term)
+  deriving Repr, BEq, Inhabited
+
+/-- The state that a term starts from, by the boxes of its diagram. -/
+inductive State where
+  /-- The one state of a machine of a function or of an identity machine. -/
+  | unit
+  /-- The state of a leaf box, by the id of the box. -/
+  | box (id : String)
+  /-- The initial value of a delay box, by the id of the box. -/
+  | delay (id : String)
+  /-- The pair of two states. -/
+  | pair (first second : State)
+  deriving Repr, BEq, Inhabited
+
+/-- The types of the machine of a leaf box, each a closed type of Lean. -/
+structure Leaf where
+  /-- The type of the inputs of the machine. -/
+  input : Lean.Expr
+  /-- The type of the outputs of the machine. -/
+  output : Lean.Expr
+  /-- The type of the states of the machine. -/
+  state : Lean.Expr
+  deriving Repr, BEq
+
+/-- What the elaboration of the boxes of a diagram gives the compiler: the types of the machine of
+every leaf box and the type of the elements of the stream of every input box, by the ids of the
+boxes. -/
+structure Leaves where
+  /-- The types of the machine of every leaf box. -/
+  machines : List (String × Leaf)
+  /-- The type of the elements of the stream of every input box. -/
+  inputs : List (String × Lean.Expr)
+  deriving Repr, BEq
+
+/-- The constants of the grammar, each a closed term of Lean: the type of one value and its value,
+the product, the pair and its components, the zip of two streams, every combinator at the monad of
+the diagram with its instances, as a function of the type parameters of the combinator in the order
+of its binders, the behavior of a machine, and the constants of the values: the rational numbers,
+the numeral, the negation and the fraction of natural numbers, the streams, and the stream that
+opens with a value and the stream of one value forever. -/
+structure Grammar where
+  /-- The type of one value. -/
+  unit : Lean.Expr
+  /-- The one value of the type of one value. -/
+  unitValue : Lean.Expr
+  /-- The product of two types. -/
+  product : Lean.Expr
+  /-- The pair of two values, by the types of its components. -/
+  pair : Lean.Expr
+  /-- The first component of a pair, by the types of its components. -/
+  first : Lean.Expr
+  /-- The second component of a pair, by the types of its components. -/
+  second : Lean.Expr
+  /-- The zip of two streams by a function, by the types of the elements and of the values. -/
+  zip : Lean.Expr
+  /-- The identity machine, as a function of its type. -/
+  identity : Lean.Expr
+  /-- The machine of a function, as a function of its domain and its codomain. -/
+  ofFunction : Lean.Expr
+  /-- Two machines in series, as a function of the inputs, the middle, and the outputs. -/
+  series : Lean.Expr
+  /-- Two machines side by side, as a function of the inputs and the outputs of each. -/
+  parallel : Lean.Expr
+  /-- The feedback, as a function of the inputs, the outputs, and the values fed back. -/
+  feedback : Lean.Expr
+  /-- The behavior of a machine, as a function of its inputs and its outputs. -/
+  behavior : Lean.Expr
+  /-- The type of the rational numbers. -/
+  rational : Lean.Expr
+  /-- The rational number of a natural number, as a function of the natural number. -/
+  natural : Lean.Expr
+  /-- The negation of a rational number, as a function of the number. -/
+  negate : Lean.Expr
+  /-- The fraction of two natural numbers, as a function of the numerator and the denominator. -/
+  fraction : Lean.Expr
+  /-- The type of the streams, as a function of the type of the elements. -/
+  stream : Lean.Expr
+  /-- The stream that opens with a value, by the type of the elements. -/
+  cons : Lean.Expr
+  /-- The stream of one value forever, by the type of the elements. -/
+  constant : Lean.Expr
+  deriving Repr, BEq
+
+/-- The names of the fields of the grammar, in the order of the structure. -/
+def Grammar.fields : List String :=
+  ["unit", "unitValue", "product", "pair", "first", "second", "zip", "identity", "ofFunction",
+    "series", "parallel", "feedback", "behavior", "rational", "natural", "negate", "fraction",
+    "stream", "cons", "constant"]
+
+/-- Gives the value of every field of the grammar by its name, in the order of `Grammar.fields`. -/
+def Grammar.entries (grammar : Grammar) : List (String × Lean.Expr) :=
+  Grammar.fields.zip [grammar.unit, grammar.unitValue, grammar.product, grammar.pair,
+    grammar.first, grammar.second, grammar.zip, grammar.identity, grammar.ofFunction,
+    grammar.series, grammar.parallel, grammar.feedback, grammar.behavior, grammar.rational,
+    grammar.natural, grammar.negate, grammar.fraction, grammar.stream, grammar.cons,
+    grammar.constant]
+
+/-- Gives the grammar whose every field takes the value that a function gives at its name, or none
+where it gives none for a field. -/
+def Grammar.ofEntries (valueOf : String → Option Lean.Expr) : Option Grammar := do
+  return {
+    unit := ← valueOf "unit", unitValue := ← valueOf "unitValue", product := ← valueOf "product"
+    pair := ← valueOf "pair", first := ← valueOf "first", second := ← valueOf "second"
+    zip := ← valueOf "zip", identity := ← valueOf "identity", ofFunction := ← valueOf "ofFunction"
+    series := ← valueOf "series", parallel := ← valueOf "parallel"
+    feedback := ← valueOf "feedback", behavior := ← valueOf "behavior"
+    rational := ← valueOf "rational", natural := ← valueOf "natural"
+    negate := ← valueOf "negate", fraction := ← valueOf "fraction", stream := ← valueOf "stream"
+    cons := ← valueOf "cons", constant := ← valueOf "constant" }
+
+/-- The grammar that its entries give is the grammar itself, so the image of the checker, which
+holds the entries, holds the whole grammar. -/
+theorem Grammar.ofEntries_entries (grammar : Grammar) :
+    Grammar.ofEntries (grammar.entries.lookup ·) = some grammar := by
+  cases grammar
+  rfl
+
+/-- Gives the name of the definition of the image of the checker that holds a field of the
+grammar. -/
+def Grammar.imageName (field : String) : Lean.Name :=
+  .str `Checker.Image field
+
+/-- Gives the term of Lean of a value with its type, a rational number as the numeral of a natural
+number or the fraction of two, in lowest terms, negated where it is negative, or refuses with the
+reason where a denominator is zero or the values of a stream take two types. -/
+def Grammar.valueOf (grammar : Grammar) : Value → Except String (Lean.Expr × Lean.Expr)
+  | .rational numerator denominator =>
+    if denominator == 0 then throw "a rational number takes a positive denominator" else
+    let divisor := numerator.natAbs.gcd denominator
+    let magnitude := if denominator / divisor == 1 then
+        Lean.mkApp grammar.natural (Lean.mkRawNatLit (numerator.natAbs / divisor))
+      else Lean.mkApp2 grammar.fraction (Lean.mkRawNatLit (numerator.natAbs / divisor))
+        (Lean.mkRawNatLit (denominator / divisor))
+    let signed := if numerator < 0 then Lean.mkApp grammar.negate magnitude.headBeta
+      else magnitude
+    pure (signed.headBeta, grammar.rational)
+  | .pair first second => do
+    let (firstValue, firstType) ← grammar.valueOf first
+    let (secondValue, secondType) ← grammar.valueOf second
+    return (Lean.mkApp4 grammar.pair firstType secondType firstValue secondValue,
+      Lean.mkApp2 grammar.product firstType secondType)
+  | .stream opening rest => do
+    let (restValue, element) ← grammar.valueOf rest
+    let values ← opening.attach.mapM fun ⟨value, _⟩ ↦ do
+      let (term, type) ← grammar.valueOf value
+      unless type == element do throw "the values of a stream take one type"
+      return term
+    return (values.foldr (Lean.mkApp3 grammar.cons element) (Lean.mkApp2 grammar.constant element
+      restValue), (Lean.mkApp grammar.stream element).headBeta)
+
+/-- A diagram that the compiler compiles: its term, the types of its inputs and its outputs, the
+state that the term starts from, the input boxes in the order of the product of its inputs, and the
+delay boxes with their types in the order of the values that its feedback keeps. -/
+structure Compiled where
+  /-- The term of the diagram. -/
+  term : Term
+  /-- The type of the inputs of the diagram. -/
+  input : Lean.Expr
+  /-- The type of the outputs of the diagram. -/
+  output : Lean.Expr
+  /-- The state that the term starts from. -/
+  state : State
+  /-- The ids of the input boxes, in the order of the product of the inputs. -/
+  inputs : List String
+  /-- The ids of the delay boxes with their types, in the order of the values that the feedback
+  keeps. -/
+  delays : List (String × Lean.Expr)
+  deriving Repr, BEq
+
+/-- A refusal of the compiler: a refusal of a design that names no type, or one that names types of
+Lean, which a refusal of a design takes as Lean prints them. -/
+inductive Refusal where
+  /-- A refusal of a design that names no type. -/
+  | design (refusal : DesignRefusal)
+  /-- A wire into the input of a leaf carries a type that the leaf does not take. -/
+  | wireMismatch (box port : String) (actual expected : Lean.Expr)
+  /-- A box takes a component of the value at a port of a type that is no product. -/
+  | notAPair (box port : String) (type : Lean.Expr)
+  deriving Repr, BEq
+
+/-- The kind of a box of a diagram: an input, an output, a delay, the pair of two values, the first
+or the second component of a pair, or a leaf with the types of its machine. -/
+inductive Kind where
+  /-- An input of the diagram, a source of a signal. -/
+  | input
+  /-- An output of the diagram, a sink of a signal. -/
+  | output
+  /-- A delay, which gives the value that its input took at the step before. -/
+  | delay
+  /-- The pair of two signals. -/
+  | pair
+  /-- The first component of a signal that is a pair. -/
+  | first
+  /-- The second component of a signal that is a pair. -/
+  | second
+  /-- A leaf, the machine of a box. -/
+  | leaf (leaf : Leaf)
+  deriving Repr, BEq
+
+/-- Gives the input ports of a kind of box. -/
+def Kind.inputs : Kind → List String
+  | .input => []
+  | .output => ["signal"]
+  | .delay | .leaf _ => ["input"]
+  | .pair => ["first", "second"]
+  | .first | .second => ["pair"]
+
+/-- Gives the output ports of a kind of box. -/
+def Kind.outputs : Kind → List String
+  | .input => ["signal"]
+  | .output => []
+  | .delay | .leaf _ => ["output"]
+  | .pair => ["pair"]
+  | .first | .second => ["value"]
+
+/-- Gives the two components of a product type, where the type is one. -/
+def Grammar.componentsOf (grammar : Grammar) : Lean.Expr → Option (Lean.Expr × Lean.Expr)
+  | .app (.app product first) second =>
+    if product == grammar.product then some (first, second) else none
+  | _ => none
+
+/-- Gives the right-nested product of types, the type itself for one, and none for none. -/
+def Grammar.productOf (grammar : Grammar) : List Lean.Expr → Option Lean.Expr
+  | [] => none
+  | [type] => some type
+  | type :: rest => (grammar.productOf rest).map (Lean.mkApp2 grammar.product type)
+
+/-- Gives the selections of the components of a right-nested product of a number of components that
+a selection gives. -/
+def Selection.componentsOf : Nat → Selection → List Selection
+  | 0, _ => []
+  | 1, product => [product]
+  | count + 2, product => .first product :: Selection.componentsOf (count + 1) (.second product)
+
+/-- Gives the right-nested pair of selections, the selection itself for one, and none for none. -/
+def Selection.pairOf : List Selection → Option Selection
+  | [] => none
+  | [selection] => some selection
+  | selection :: rest => (Selection.pairOf rest).map (.pair selection)
+
+/-- Gives the selection that a selection gives where its argument is what another selection gives,
+as the selections of the environment become once a leaf extends it. -/
+def Selection.rebase (base : Selection) : Selection → Selection
+  | .whole => base
+  | .first of => .first (Selection.rebase base of)
+  | .second of => .second (Selection.rebase base of)
+  | .pair left right => .pair (Selection.rebase base left) (Selection.rebase base right)
+
+/-- Gives the term of Lean and the type of the value that a selection gives from a value of a type,
+or none where it takes a component of a value that is no pair. -/
+def Grammar.selectionOf (grammar : Grammar) (type value : Lean.Expr) :
+    Selection → Option (Lean.Expr × Lean.Expr)
+  | .whole => some (value, type)
+  | .first of => do
+    let (pair, pairType) ← grammar.selectionOf type value of
+    let (first, second) ← grammar.componentsOf pairType
+    return (Lean.mkApp3 grammar.first first second pair, first)
+  | .second of => do
+    let (pair, pairType) ← grammar.selectionOf type value of
+    let (first, second) ← grammar.componentsOf pairType
+    return (Lean.mkApp3 grammar.second first second pair, second)
+  | .pair first second => do
+    let (firstValue, firstType) ← grammar.selectionOf type value first
+    let (secondValue, secondType) ← grammar.selectionOf type value second
+    return (Lean.mkApp4 grammar.pair firstType secondType firstValue secondValue,
+      Lean.mkApp2 grammar.product firstType secondType)
+
+/-- Gives the term of Lean of a term of the grammar with the types of its inputs and its outputs,
+given the term of the machine of every leaf box by its id, or none where a box has no term or no
+types. -/
+def Term.toExpr (grammar : Grammar) (leaves : Leaves) (machines : String → Option Lean.Expr) :
+    Term → Option (Lean.Expr × Lean.Expr × Lean.Expr)
+  | .box id => do
+    let leaf ← leaves.machines.lookup id
+    return (← machines id, leaf.input, leaf.output)
+  | .identity type => some ((Lean.mkApp grammar.identity type).headBeta, type, type)
+  | .ofFunction domain selection => do
+    let (body, codomain) ← grammar.selectionOf domain (.bvar 0) selection
+    return ((Lean.mkApp3 grammar.ofFunction domain codomain
+      (.lam `value domain body .default)).headBeta, domain, codomain)
+  | .series first second => do
+    let (firstValue, input, middle) ← Term.toExpr grammar leaves machines first
+    let (secondValue, _, output) ← Term.toExpr grammar leaves machines second
+    return ((Lean.mkAppN grammar.series #[input, middle, output, firstValue, secondValue]).headBeta,
+      input, output)
+  | .parallel first second => do
+    let (firstValue, firstInput, firstOutput) ← Term.toExpr grammar leaves machines first
+    let (secondValue, secondInput, secondOutput) ← Term.toExpr grammar leaves machines second
+    return ((Lean.mkAppN grammar.parallel
+        #[firstInput, firstOutput, secondInput, secondOutput, firstValue, secondValue]).headBeta,
+      Lean.mkApp2 grammar.product firstInput secondInput,
+      Lean.mkApp2 grammar.product firstOutput secondOutput)
+  | .feedback body => do
+    let (value, input, output) ← Term.toExpr grammar leaves machines body
+    let (outerInput, loop) ← grammar.componentsOf input
+    let (outerOutput, _) ← grammar.componentsOf output
+    return ((Lean.mkAppN grammar.feedback #[outerInput, outerOutput, loop, value]).headBeta,
+      outerInput, outerOutput)
+
+/-- Gives the term of Lean of a state with its type, given the state of every leaf box and the
+initial value of every delay box by its id, or none where a box has none. -/
+def State.toExpr (grammar : Grammar) (leaves : Leaves) (delays : List (String × Lean.Expr))
+    (states initials : String → Option Lean.Expr) : State → Option (Lean.Expr × Lean.Expr)
+  | .unit => some (grammar.unitValue, grammar.unit)
+  | .box id => return (← states id, (← leaves.machines.lookup id).state)
+  | .delay id => return (← initials id, ← delays.lookup id)
+  | .pair first second => do
+    let (firstValue, firstType) ← State.toExpr grammar leaves delays states initials first
+    let (secondValue, secondType) ← State.toExpr grammar leaves delays states initials second
+    return (Lean.mkApp4 grammar.pair firstType secondType firstValue secondValue,
+      Lean.mkApp2 grammar.product firstType secondType)
+
+/-- Gives the stream of the inputs of a diagram with the type of its elements, the right-nested zip
+of the streams of its input boxes into pairs, each with the type of its elements, or none for
+none. -/
+def Grammar.inputsOf (grammar : Grammar) : List (Lean.Expr × Lean.Expr) →
+    Option (Lean.Expr × Lean.Expr)
+  | [] => none
+  | [stream] => some stream
+  | (stream, type) :: rest => do
+    let (restStream, restType) ← grammar.inputsOf rest
+    return (Lean.mkAppN grammar.zip #[type, restType, Lean.mkApp2 grammar.product type restType,
+        Lean.mkApp2 grammar.pair type restType, stream, restStream],
+      Lean.mkApp2 grammar.product type restType)
+
+/-- Gives the state that a term starts from, given the state of the values that its feedback
+keeps. -/
+def Term.stateOf (loops : State) : Term → State
+  | .box id => .box id
+  | .identity _ | .ofFunction .. => .unit
+  | .series first second | .parallel first second =>
+    .pair (Term.stateOf loops first) (Term.stateOf loops second)
+  | .feedback body => .pair (Term.stateOf loops body) loops
+
+/-- Gives the kind of a box of a diagram, a leaf where the leaves give it types and the plumbing of
+its primitive otherwise, or refuses where its primitive is neither. -/
+def kindOf (leaves : Leaves) (box : Design.Box) : Except Refusal Kind :=
+  match leaves.machines.lookup box.id, box.primitive with
+  | some leaf, _ => pure (.leaf leaf)
+  | none, "Wiring.input" => pure .input
+  | none, "Wiring.output" => pure .output
+  | none, "Wiring.delay" => pure .delay
+  | none, "Wiring.pair" => pure .pair
+  | none, "Wiring.first" => pure .first
+  | none, "Wiring.second" => pure .second
+  | none, primitive => throw (.design (.unknownPrimitive box.id primitive))
+
+/-- Gives the type of the value at every output port of the boxes of a diagram, by its box and its
+port, round after round, a round for a step of the fuel, each typing every port whose wires carry
+typed values, or refuses where a box takes a component of a value that is no pair. -/
+def typesOf (grammar : Grammar) (leaves : Leaves) (design : Design)
+    (kinds : List (String × Kind)) :
+    Nat → List ((String × String) × Lean.Expr) →
+      Except Refusal (List ((String × String) × Lean.Expr))
+  | 0, known => pure known
+  | fuel + 1, known => do
+    -- The type that the wire into an input port of a box carries, where it is known.
+    let typeAt := fun (box port : String) ↦ (do
+      let wire ← design.wires.find? fun wire ↦ wire.to.box == box && wire.to.port == port
+      known.lookup (wire.from.box, wire.from.port) : Option Lean.Expr)
+    let found ← design.boxes.filterMapM fun box ↦ do
+      let some kind := kinds.lookup box.id | return none
+      let some port := kind.outputs.head? | return none
+      if (known.lookup (box.id, port)).isSome then return none
+      let type ← match kind with
+        | .input => pure (leaves.inputs.lookup box.id)
+        | .leaf leaf => pure (some leaf.output)
+        | .output => pure none
+        | .delay => pure (typeAt box.id "input")
+        | .pair =>
+          pure ((typeAt box.id "first").bind fun first ↦
+            (typeAt box.id "second").map (Lean.mkApp2 grammar.product first))
+        | .first | .second =>
+          match typeAt box.id "pair" with
+          | none => pure none
+          | some pairType =>
+            match grammar.componentsOf pairType, kind with
+            | some (component, _), Kind.first | some (_, component), _ => pure (some component)
+            | none, _ => throw (.notAPair box.id "pair" pairType)
+      return type.map ((box.id, port), ·)
+    if found.isEmpty then pure known else typesOf grammar leaves design kinds fuel (known ++ found)
+
+/-- Gives the compiled diagram of a design of signals, given the types of its leaves and its
+inputs, or refuses with the reason. -/
+def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Refusal Compiled := do
+  let kinds ← design.boxes.mapM fun box ↦ return (box.id, ← kindOf leaves box)
+  -- Every wire leaves an output port and enters an input port of its boxes.
+  for wire in design.wires do
+    let some sourceKind := kinds.lookup wire.from.box
+      | throw (.design (.unknownPort wire.from.box wire.from.port))
+    unless sourceKind.outputs.contains wire.from.port do
+      throw (.design (.unknownPort wire.from.box wire.from.port))
+    let some targetKind := kinds.lookup wire.to.box
+      | throw (.design (.unknownPort wire.to.box wire.to.port))
+    unless targetKind.inputs.contains wire.to.port do
+      throw (.design (.unknownPort wire.to.box wire.to.port))
+  -- Every input port takes a wire.
+  for (id, kind) in kinds do
+    for port in kind.inputs do
+      unless design.wires.any (fun wire ↦ wire.to.box == id && wire.to.port == port) do
+        throw (.design (.missingInput id port))
+  let inputs := design.boxes.filter fun box ↦ kinds.lookup box.id == some .input
+  let outputs := design.boxes.filter fun box ↦ kinds.lookup box.id == some .output
+  let delays := design.boxes.filter fun box ↦ kinds.lookup box.id == some .delay
+  if inputs.isEmpty then throw (.design .noInput)
+  if outputs.isEmpty then throw (.design .noOutput)
+  -- The inputs and the delays are the sources of the signals, which every order places first.
+  let (ordered, looped) := design.orderOf (inputs ++ delays)
+  unless looped.isEmpty do throw (.design (.loopWithoutDelay (looped.map (·.id))))
+  let types ← typesOf grammar leaves design kinds (design.boxes.length + 1) []
+  let typeOf := fun (box : Design.Box) (port : String) ↦
+    (match types.lookup (box.id, port) with
+    | some type => pure type
+    | none => throw (.design (.undeterminedType box.id port)) : Except Refusal Lean.Expr)
+  -- The source of the wire into an input port of a box, which every check above gives.
+  let sourceOf := fun (box : Design.Box) (port : String) ↦
+    (match design.wires.find? fun wire ↦ wire.to.box == box.id && wire.to.port == port with
+    | some wire => pure (wire.from.box, wire.from.port)
+    | none => throw (.design (.missingInput box.id port)) : Except Refusal (String × String))
+  for box in design.boxes do
+    for port in ((kinds.lookup box.id).map Kind.outputs).getD [] do
+      let _ ← typeOf box port
+  let inputTypes ← inputs.mapM (typeOf · "signal")
+  let delayTypes ← delays.mapM (typeOf · "output")
+  -- The environment that the first leaf reads: the inputs, and the values of the delays.
+  let some inputType := grammar.productOf inputTypes | throw (.design .noInput)
+  let (environment, inputBase, delayBase) := match grammar.productOf delayTypes with
+    | some loopType =>
+      (Lean.mkApp2 grammar.product inputType loopType, Selection.first .whole,
+        Selection.second .whole)
+    | none => (inputType, .whole, .whole)
+  let initial := (inputs.zip (Selection.componentsOf inputs.length inputBase)).map
+      (fun (box, selection) ↦ ((box.id, "signal"), selection)) ++
+    (delays.zip (Selection.componentsOf delays.length delayBase)).map
+      fun (box, selection) ↦ ((box.id, "output"), selection)
+  -- Every box in its order extends the selections of the environment, a leaf by a step that runs
+  -- it beside the environment.
+  let (environment, selections, steps) ← (ordered.drop (inputs.length + delays.length)).foldlM
+    (init := (environment, initial, ([] : List Term)))
+    fun (environment, selections, steps) box ↦ do
+      let selectionAt := fun (port : String) ↦ (do
+        let source ← sourceOf box port
+        match selections.lookup source with
+        | some selection => pure selection
+        | none => throw (.design (.undeterminedType box.id port)) : Except Refusal Selection)
+      match kinds.lookup box.id with
+      | some (.leaf leaf) => do
+        let source ← sourceOf box "input"
+        let some actual := types.lookup source
+          | throw (Refusal.design (.undeterminedType box.id "input"))
+        unless actual == leaf.input do throw (.wireMismatch box.id "input" actual leaf.input)
+        let selection ← selectionAt "input"
+        let step := Term.series (.ofFunction environment (.pair .whole selection))
+          (.parallel (.identity environment) (.box box.id))
+        return (Lean.mkApp2 grammar.product environment leaf.output,
+          ((box.id, "output"), Selection.second .whole) ::
+            selections.map fun (port, selection) ↦
+              (port, Selection.rebase (.first .whole) selection),
+          steps ++ [step])
+      | some .pair =>
+        return (environment,
+          ((box.id, "pair"), .pair (← selectionAt "first") (← selectionAt "second")) :: selections,
+          steps)
+      | some .first => return (environment,
+          ((box.id, "value"), .first (← selectionAt "pair")) :: selections, steps)
+      | some .second => return (environment,
+          ((box.id, "value"), .second (← selectionAt "pair")) :: selections, steps)
+      | _ => return (environment, selections, steps)
+  let selectionOf := fun (box : Design.Box) (port : String) ↦ (do
+    let source ← sourceOf box port
+    match selections.lookup source with
+    | some selection => pure selection
+    | none => throw (.design (.undeterminedType box.id port)) : Except Refusal Selection)
+  let some outputSelection := Selection.pairOf (← outputs.mapM (selectionOf · "signal"))
+    | throw (.design .noOutput)
+  let some outputType := grammar.productOf (← outputs.mapM fun box ↦ do
+      let source ← sourceOf box "signal"
+      match types.lookup source with
+      | some type => pure type
+      | none => throw (Refusal.design (.undeterminedType box.id "signal")))
+    | throw (.design .noOutput)
+  -- The last step gives the outputs, and the next values of the delays where it has delays.
+  let delayStates := delays.map fun box ↦ State.delay box.id
+  let (final, loops) := match Selection.pairOf (← delays.mapM (selectionOf · "input")),
+      delayStates.getLast? with
+    | some loopSelection, some last =>
+      (Term.ofFunction environment (.pair outputSelection loopSelection),
+        delayStates.dropLast.foldr State.pair last)
+    | _, _ => (Term.ofFunction environment outputSelection, State.unit)
+  let body := steps.foldr Term.series final
+  let term := if delays.isEmpty then body else Term.feedback body
+  return {
+    term
+    input := inputType
+    output := outputType
+    state := term.stateOf loops
+    inputs := inputs.map (·.id)
+    delays := delays.map (·.id) |>.zip delayTypes }
+
+/-- Gives the JSON of a selection, an object that names its case by `_tag`. -/
+def Selection.toJson : Selection → Lean.Json
+  | .whole => .mkObj [("_tag", "Whole")]
+  | .first inner => .mkObj [("_tag", "First"), ("of", inner.toJson)]
+  | .second inner => .mkObj [("_tag", "Second"), ("of", inner.toJson)]
+  | .pair left right =>
+    .mkObj [("_tag", "Pair"), ("first", left.toJson), ("second", right.toJson)]
+
+/-- Gives the JSON of a term without its types, an object that names its case by `_tag`, which the
+editor runs by the functions of Falkara Simulation. -/
+def Term.toJson : Term → Lean.Json
+  | .box id => .mkObj [("_tag", "Box"), ("id", id)]
+  | .identity _ => .mkObj [("_tag", "Identity")]
+  | .ofFunction _ selection => .mkObj [("_tag", "OfFunction"), ("selection", selection.toJson)]
+  | .series first second =>
+    .mkObj [("_tag", "Series"), ("first", first.toJson), ("second", second.toJson)]
+  | .parallel first second =>
+    .mkObj [("_tag", "Parallel"), ("first", first.toJson), ("second", second.toJson)]
+  | .feedback body => .mkObj [("_tag", "Feedback"), ("body", body.toJson)]
+
+/-- Gives the JSON of a state, an object that names its case by `_tag`. -/
+def State.toJson : State → Lean.Json
+  | .unit => .mkObj [("_tag", "Unit")]
+  | .box id => .mkObj [("_tag", "Box"), ("id", id)]
+  | .delay id => .mkObj [("_tag", "Delay"), ("id", id)]
+  | .pair first second =>
+    .mkObj [("_tag", "Pair"), ("first", first.toJson), ("second", second.toJson)]
+
+end Translator.Wiring

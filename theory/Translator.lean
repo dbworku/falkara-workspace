@@ -1,10 +1,9 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
 public import Translator.Core.Design
-public import Translator.Design.Diagnostics
-public import Translator.Design.Read
 public import Translator.Lean.Body
 public import Translator.Lean.Design
+public import Translator.Lean.Design.Wiring
 public import Translator.Lean.Elaborate.Declaration
 public import Translator.Lean.Elaborate.Term
 public import Translator.Lean.Elaborate.Theorem

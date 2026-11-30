@@ -6,18 +6,24 @@ import * as Palette from '#src/Palette';
 /** A substitution of types for type variables, by the names of the variables. No type it gives holds a variable it substitutes, so that one application of it gives every type in full. */
 export type Substitution = HashMap.HashMap<string, Palette.Type>;
 
-/** A schema of a wire whose two types do not unify: the wire, the type its output port gives, and the type its input port takes, both after the substitution of the wires drawn before it. */
-export const Mismatch = Schema.Struct({
-  /** The wire whose types do not unify. */
-  wire: Design.Wire,
-  /** The type the output port of the wire gives. */
-  from: Palette.Type,
-  /** The type the input port of the wire takes. */
-  to: Palette.Type,
-});
+/** A schema of a wire the design cannot take: one whose two types do not unify, with the type its output port gives and the type its input port takes, both after the substitution of the wires drawn before it; or one that closes a loop of wires through no delay, which would have a value of a step depend on itself. */
+export const Refusal = Schema.Union([
+  Schema.TaggedStruct('Mismatch', {
+    /** The wire whose types do not unify. */
+    wire: Design.Wire,
+    /** The type the output port of the wire gives. */
+    from: Palette.Type,
+    /** The type the input port of the wire takes. */
+    to: Palette.Type,
+  }),
+  Schema.TaggedStruct('Loop', {
+    /** The wire that closes the loop. */
+    wire: Design.Wire,
+  }),
+]);
 
-/** A wire whose two types do not unify. */
-export type Mismatch = typeof Mismatch.Type;
+/** A wire the design cannot take. */
+export type Refusal = typeof Refusal.Type;
 
 /** Gives the types a type is made of, in their order, the types of the parameters of a function before that of its result. */
 const children = (type: Palette.Type): ReadonlyArray<Palette.Type> =>
@@ -182,60 +188,77 @@ export const unify = (
     substitution,
   );
 
-/** Finds the type of a port of a box of a design, its type parameters renamed by the id of the box, if the design has the box, the primitives have its primitive, and the primitive has the port on that side. */
+/** Finds the type of a port of a box of a design, its type parameters renamed by the id of the box, if the design has the box, the palette or the plumbing has its primitive, and the primitive, as the design places it, has the port on that side. */
 const typeOf = (
   design: Design.Design,
-  primitives: ReadonlyArray<Palette.Primitive>,
   port: Design.Port,
   side: 'inputs' | 'outputs',
 ): Option.Option<Palette.Type> =>
   Option.flatMap(
     Array.findFirst(design.boxes, (box) => box.id === port.box),
     (box) =>
-      Option.flatMap(
-        Array.findFirst(primitives, (primitive) => primitive.name === box.primitive),
-        (primitive) =>
-          Option.map(
-            Array.findFirst(primitive[side], (candidate) => candidate.name === port.port),
-            (found) => rename(box.id, primitive, found.type),
-          ),
+      Option.flatMap(Palette.ofBox(design.boxes, box.primitive), (primitive) =>
+        Option.map(
+          Array.findFirst(primitive[side], (candidate) => candidate.name === port.port),
+          (found) => rename(box.id, primitive, found.type),
+        ),
       ),
   );
 
+/** Tells whether a box reaches another along wires, one wire after another from the box each enters, which a count of rounds as large as the number of the wires bounds, as every round that reaches a box more takes one wire more. */
+const reaches = (wires: ReadonlyArray<Design.Wire>, from: string, to: string): boolean =>
+  Array.reduce(Array.range(0, wires.length), [from], (reached) =>
+    Array.dedupe([
+      ...reached,
+      ...wires.filter((wire) => reached.includes(wire.from.box)).map((wire) => wire.to.box),
+    ]),
+  ).includes(to);
+
 /**
- * Solves the types of a design: unifies, wire by wire in the order they were drawn, the type the output port of each gives with the type its input port takes, every type parameter renamed by the id of its box. Gives the substitution that makes the types of every wire one; or the first wire whose types do not unify, with both types after the substitution of the wires before it.
+ * Solves the types of a design: unifies, wire by wire in the order they were drawn, the type the output port of each gives with the type its input port takes, every type parameter renamed by the id of its box, the boxes of a diagram of signals placed as `Palette.ofBox` places them. Gives the substitution that makes the types of every wire one; or the first wire whose types do not unify, with both types after the substitution of the wires before it; or the first wire that closes a loop of the wires before it through no delay, as a delay alone gives a value its input took at the step before rather than within the step, and a design of machines has none.
  *
- * A wire into or out of a box whose primitive or port the primitives lack, as in a design file written for a later theory, binds nothing, as the editor knows no type of it. Lean decides whether a design is typed, so a design this accepts and Lean refuses is refused.
+ * A wire into or out of a box whose primitive or port the palette lacks, as in a design file written for a later theory, binds nothing, as the editor knows no type of it. Lean decides whether a design is typed, so a design this accepts and Lean refuses is refused.
  */
-export const solve = (
-  design: Design.Design,
-  primitives: ReadonlyArray<Palette.Primitive>,
-): Result.Result<Substitution, Mismatch> =>
-  Array.reduce<Design.Wire, Result.Result<Substitution, Mismatch>>(
-    design.wires,
+export const solve = (design: Design.Design): Result.Result<Substitution, Refusal> =>
+  Array.reduce<readonly [number, Design.Wire], Result.Result<Substitution, Refusal>>(
+    Array.map(design.wires, (wire, index) => [index, wire] as const),
     Result.succeed(HashMap.empty()),
-    (solved, wire) =>
-      Result.flatMap(solved, (substitution) =>
-        Option.match(
-          Option.all({
-            from: typeOf(design, primitives, wire.from, 'outputs'),
-            to: typeOf(design, primitives, wire.to, 'inputs'),
-          }),
-          {
-            onNone: () => Result.succeed(substitution),
-            onSome: ({ from, to }) =>
-              Option.match(unify(from, to, substitution), {
-                onNone: () =>
-                  Result.fail({
-                    wire,
-                    from: apply(substitution, from),
-                    to: apply(substitution, to),
-                  }),
-                onSome: Result.succeed,
+    (solved, [index, wire]) =>
+      Result.flatMap(solved, (substitution): Result.Result<Substitution, Refusal> => {
+        // The wires before it and itself, but every wire that leaves a delay, which no loop within a step runs through.
+        const within = design.wires
+          .slice(0, index + 1)
+          .filter(
+            (drawn) =>
+              !design.boxes.some(
+                (box) =>
+                  box.id === drawn.from.box &&
+                  Option.exists(Palette.ofBox(design.boxes, box.primitive), Palette.isDelay),
+              ),
+          );
+        return within.includes(wire) && reaches(within, wire.to.box, wire.from.box)
+          ? Result.fail({ _tag: 'Loop', wire })
+          : Option.match(
+              Option.all({
+                from: typeOf(design, wire.from, 'outputs'),
+                to: typeOf(design, wire.to, 'inputs'),
               }),
-          },
-        ),
-      ),
+              {
+                onNone: () => Result.succeed(substitution),
+                onSome: ({ from, to }) =>
+                  Option.match(unify(from, to, substitution), {
+                    onNone: () =>
+                      Result.fail({
+                        _tag: 'Mismatch',
+                        wire,
+                        from: apply(substitution, from),
+                        to: apply(substitution, to),
+                      }),
+                    onSome: Result.succeed,
+                  }),
+              },
+            );
+      }),
   );
 
 /** Writes a type where it is an operand of another, in parentheses unless it is a variable, a type made of no other, a record, or a declaration applied to nothing. */

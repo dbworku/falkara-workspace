@@ -10,7 +10,8 @@ The module defines the checks of the text of Lean that the types and the values 
 computation by the reader of a result that may fail, the object of a functor that is a parameter by
 the object of a functor, the object of a type constructor that is a parameter by its application, a
 function type by its binders, and a value by its rational numbers and pairs, while a type that
-applies a declaration of the theory gives the reason why it has no text.
+applies a declaration of the theory gives the reason why it has no text, and the text of Lean of a
+term with the one value of the type of one value and the call of a function without parameters.
 
 ## Implementation Notes
 
@@ -51,3 +52,13 @@ info: [Except.ok "(ReaderT R (Except E) target)",
   LeanTarget.TypeTerm.toLean printContext
     (.named { declaration := `Shelf, module := `Shelf, words := ["Shelf"] } [] []),
   LeanTarget.Value.toLean printContext (.pair (.rational 1 2) (.rational (-3) 1))]
+
+/-- info: Except.ok "(PUnit.unit, ((Shelf.empty)))" -/
+#guard_msgs in
+#eval
+  let unit : Falkara.Translation.Rule :=
+    { constant := `PUnit.unit, arity := 0, domain := .every, action := .structural .unitValue }
+  let empty : Core.Reference :=
+    { declaration := `Shelf.empty, module := `Shelf, words := ["empty"] }
+  LeanTarget.Term.toLean { printContext with rules := unit :: printContext.rules, fields := [] } 8
+    (.pair none .unit (.call (.global empty []) []))

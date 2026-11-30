@@ -1,5 +1,7 @@
 import { Equivalence, Schema, Struct } from 'effect';
 
+import * as Value from '#src/Value';
+
 /** A schema of a place on the canvas, from its origin, which has no edge: a place left of or above the origin is negative. Measured in CSS pixels. */
 export const Position = Schema.Struct({
   /** The distance right of the origin, negative to its left. */
@@ -32,8 +34,10 @@ export const Box = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   /** Where the top left corner of the box lies on the canvas. */
   position: Position,
-  /** What the primitive takes besides its inputs, each as it is written, by the name of the parameter. */
+  /** What the primitive takes besides its inputs, each as it is written in Lean, by the name of the parameter. A text that is not blank is what Lean elaborates in place of the value of the parameter, which only the expert mode of the translator does. */
   parameters: Schema.Record(Schema.String, Schema.String),
+  /** The value of every parameter that takes one, written in the fields of its type rather than in Lean, by the name of the parameter; none while no parameter of the box was given a value, which a design file then leaves out. */
+  values: Schema.optionalKey(Schema.Record(Schema.String, Value.Value)),
 });
 
 /** A box: a primitive of the theory placed on the canvas. */
@@ -99,7 +103,7 @@ export const fromJson = Schema.decodeExit(DesignJson);
 /** The JSON text of a design; or a failure with the reason when the design breaks what the schema checks. */
 export const toJson = Schema.encodeExit(DesignJson);
 
-/** Tells whether two designs give Lean the same terms to elaborate: the same boxes by id, primitive and parameters, in their order, and the same wires, wherever the boxes lie and whatever the person named them, as Lean reads no position and no name. */
+/** Tells whether two designs give Lean the same terms to elaborate: the same boxes by id, primitive, parameters and values, in their order, and the same wires, wherever the boxes lie and whatever the person named them, as Lean reads no position and no name. */
 export const isSameElaboration: Equivalence.Equivalence<Design> = Equivalence.mapInput(
   Schema.toEquivalence(
     Schema.Struct({
@@ -178,6 +182,16 @@ export const setParameter =
   (design: Design): Design => ({
     boxes: design.boxes.map((box) =>
       box.id === id ? { ...box, parameters: { ...box.parameters, [name]: value } } : box,
+    ),
+    wires: design.wires,
+  });
+
+/** The design with the value of a parameter of the box of an id given anew. */
+export const setValue =
+  (id: string, name: string, value: Value.Value) =>
+  (design: Design): Design => ({
+    boxes: design.boxes.map((box) =>
+      box.id === id ? { ...box, values: { ...box.values, [name]: value } } : box,
     ),
     wires: design.wires,
   });

@@ -60,7 +60,7 @@
     "TypeScript",
     "Translator.Target",
     "Translator.Lean",
-    "Translator.Design",
+    "Checker",
     "Translator.Main",
     "Translator.Refusal",
     "Translator.Path"
@@ -70,7 +70,7 @@
     "TypeScript",
     "Translator.Target",
     "Translator.Lean",
-    "Translator.Design",
+    "Checker",
     "Translator.Main",
     "Translator.Refusal",
     "Translator.Path"
@@ -94,7 +94,7 @@
     "TypeScript",
     "Translator.Target",
     "Translator.Lean",
-    "Translator.Design",
+    "Checker",
     "Translator.Main",
     "Translator.Refusal",
     "Translator.Path"
@@ -105,7 +105,7 @@
     "Translator.Target.Effect",
     "Translator.Target.Lean",
     "Translator.Target.Palette",
-    "Translator.Design",
+    "Checker",
     "Translator.Main"
   ],
   "Translator.Path": [
@@ -116,7 +116,7 @@
     "Translator.Target.Effect",
     "Translator.Target.Lean",
     "Translator.Target.Palette",
-    "Translator.Design",
+    "Checker",
     "Translator.Main"
   ],
   "Translator.Lean": ["Translator.Target.Effect", "Translator.Target.Lean", "Translator.Main"],
@@ -124,16 +124,16 @@
     "Translator.Lean",
     "Translator.Target.Lean",
     "Translator.Target.Palette",
-    "Translator.Design",
+    "Checker",
     "Translator.Main"
   ],
   "Translator.Target.Lean": [
     "Translator.Lean",
     "Translator.Target.Effect",
     "Translator.Target.Palette",
-    "Translator.Design",
+    "Checker",
     "Translator.Main"
   ],
-  "Translator.Design": ["Translator.Main"],
+  "Checker": ["Citation", "Core", "Falkara", "Binding", "TypeScript", "Translator"],
   "Translator.Target.Palette": ["Translator.Main"]
 }

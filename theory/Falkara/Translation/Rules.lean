@@ -7,17 +7,18 @@ module
 
 import Aesop.BuiltinRules
 import Falkara.Presentation.Rational
+import Falkara.Simulation.Coalgebra.MealyMachine
 import Falkara.Simulation.MonadicResumption
 import Falkara.TranslationRule
-import Mathlib.CategoryTheory.Types.Basic
 
 /-!
 # Rules
 
 The module lists every rule by which a translator reads the constants of Lean that the theory builds
 on: the formers of the types of the core, the structural parts of the categories and the functors
-that the theory states its systems by, the structural parts of the terms of a theorem, and the
-primitives of a target, each at the number of arguments that an application of its constant takes.
+that the theory states its systems by, the structural parts of the terms of a theorem, the
+primitives of a target, and the combinators of the wiring of machines, each at the number of
+arguments that an application of its constant takes.
 
 ## Implementation Notes
 
@@ -69,6 +70,12 @@ every function in a monad for every lawful monad, and at `ReaderT`, the monad by
 states the computations of Effect, at which their vectors compute, and at no other monad, so the map
 of the options is never read as the map of a monad. A failure holds at every monad, as its first
 argument is the failure rather than the monad.
+
+The one value of the type of one value is structural, as every target writes it as the value that
+its type of one value holds, and a state of a machine that a diagram of signals compiles into holds
+it for every machine of a function. The combinators of the wiring of machines are the machines of
+the module of the Mealy machines, which the module imports for them alone, and each takes all its
+arguments, the type parameters, the monad and its two instances, and the machines or the function.
 -/
 
 -- The formers of the types of the core.
@@ -121,6 +128,7 @@ translation_rule Char.ofNat 1 structural characterLiteral
 translation_rule OfNat.ofNat 3 at Nat structural naturalLiteral
 translation_rule List.cons 3 structural arrayCons
 translation_rule List.nil 1 structural arrayNil
+translation_rule PUnit.unit 0 structural unitValue
 
 -- The primitives of a target.
 translation_rule OfNat.ofNat 3 at Rat primitive rationalLiteral
@@ -204,3 +212,10 @@ translation_rule List.map 4 primitive arrayMap
 translation_rule Char.toUpper 1 primitive characterToUpper
 translation_rule BEq.beq 4 at Char primitive characterEquals
 translation_rule bne 4 at Char primitive characterNotEquals
+
+-- The combinators of the wiring of machines.
+translation_rule Falkara.Simulation.MealyMachine.identity 4 combinator identity
+translation_rule Falkara.Simulation.MealyMachine.ofFunction 6 combinator ofFunction
+translation_rule Falkara.Simulation.MealyMachine.series 8 combinator series
+translation_rule Falkara.Simulation.MealyMachine.parallel 9 combinator parallel
+translation_rule Falkara.Simulation.MealyMachine.feedback 7 combinator feedback

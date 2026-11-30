@@ -1,0 +1,195 @@
+{
+  "design": "Twice",
+  "accepted": true,
+  "refusals": [],
+  "types": {
+    "box-4": "MealyMachine (Rat × Rat) Rat Id",
+    "box-7": "MealyMachine (Rat × Rat) Rat Id",
+    "box-8": "MealyMachine Rat Rat Id",
+    "machine": "MealyMachine Rat Rat Id",
+    "state": "((PUnit.{1} × PUnit.{1} × PUnit.{1}) ×\n    (PUnit.{1} × PUnit.{1} × PUnit.{1}) × (PUnit.{1} × PUnit.{1} × PUnit.{1}) × PUnit.{1}) ×\n  Rat × Rat",
+    "inputs": "Stream' Rat",
+    "outputs": "Stream' Rat"
+  },
+  "terms": {
+    "box-4": {
+      "lean": "MealyMachine.add",
+      "effect": "MealyMachine.add()",
+      "binding": "box4"
+    },
+    "box-7": {
+      "lean": "MealyMachine.add",
+      "effect": "MealyMachine.add()",
+      "binding": "box7"
+    },
+    "box-8": {
+      "lean": "MealyMachine.scale 2",
+      "effect": "MealyMachine.scale(Rational.fromBigInt(2n))",
+      "binding": "box8"
+    },
+    "machine": {
+      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1, value.2.1))\n      (MealyMachine.parallel MealyMachine.identity box4))\n    (MealyMachine.series\n      (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.2, value.1.2.2))\n        (MealyMachine.parallel MealyMachine.identity box7))\n      (MealyMachine.series\n        (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.2))\n          (MealyMachine.parallel MealyMachine.identity box8))\n        (MealyMachine.ofFunction fun value ↦ (value.2, value.1.1.2, value.1.2)))))",
+      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]]) => [value, [value[0], value[1][0]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box4)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]], Rational.Rational]) => [value, [value[1], value[0][1][1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box7)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]], Rational.Rational], Rational.Rational]) => [value, value[1]] as const), MealyMachine.parallel(MealyMachine.identity(), box8)), MealyMachine.ofFunction((value: readonly [readonly [readonly [readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]], Rational.Rational], Rational.Rational], Rational.Rational]) => [value[1], [value[0][0][1], value[0][1]] as const] as const)))))",
+      "binding": "machine"
+    },
+    "state": {
+      "lean": "(((PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit),\n    PUnit.unit),\n  0, 0)",
+      "effect": "[[[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, undefined] as const] as const] as const, [Rational.fromBigInt(0n), Rational.fromBigInt(0n)] as const] as const",
+      "binding": "state"
+    },
+    "inputs": {
+      "lean": "Stream'.cons 1 (Stream'.const 2)",
+      "effect": "Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(2n))), [Rational.fromBigInt(1n)])",
+      "binding": "inputs"
+    },
+    "outputs": {
+      "lean": "MealyMachine.behavior machine state inputs",
+      "effect": "MealyMachine.behavior(machine, state, inputs)",
+      "binding": "outputs"
+    }
+  },
+  "run": {
+    "inputs": ["box-1"],
+    "outputs": [
+      { "denominator": "1", "numerator": "2" },
+      { "denominator": "1", "numerator": "8" },
+      { "denominator": "1", "numerator": "18" },
+      { "denominator": "1", "numerator": "32" },
+      { "denominator": "1", "numerator": "50" }
+    ],
+    "state": {
+      "_tag": "Pair",
+      "first": {
+        "_tag": "Pair",
+        "first": {
+          "_tag": "Pair",
+          "first": { "_tag": "Unit" },
+          "second": {
+            "_tag": "Pair",
+            "first": { "_tag": "Unit" },
+            "second": { "_tag": "Box", "id": "box-4" }
+          }
+        },
+        "second": {
+          "_tag": "Pair",
+          "first": {
+            "_tag": "Pair",
+            "first": { "_tag": "Unit" },
+            "second": {
+              "_tag": "Pair",
+              "first": { "_tag": "Unit" },
+              "second": { "_tag": "Box", "id": "box-7" }
+            }
+          },
+          "second": {
+            "_tag": "Pair",
+            "first": {
+              "_tag": "Pair",
+              "first": { "_tag": "Unit" },
+              "second": {
+                "_tag": "Pair",
+                "first": { "_tag": "Unit" },
+                "second": { "_tag": "Box", "id": "box-8" }
+              }
+            },
+            "second": { "_tag": "Unit" }
+          }
+        }
+      },
+      "second": {
+        "_tag": "Pair",
+        "first": { "_tag": "Delay", "id": "box-2" },
+        "second": { "_tag": "Delay", "id": "box-5" }
+      }
+    },
+    "term": {
+      "_tag": "Feedback",
+      "body": {
+        "_tag": "Series",
+        "first": {
+          "_tag": "Series",
+          "first": {
+            "_tag": "OfFunction",
+            "selection": {
+              "_tag": "Pair",
+              "first": { "_tag": "Whole" },
+              "second": {
+                "_tag": "Pair",
+                "first": { "_tag": "First", "of": { "_tag": "Whole" } },
+                "second": { "_tag": "First", "of": { "_tag": "Second", "of": { "_tag": "Whole" } } }
+              }
+            }
+          },
+          "second": {
+            "_tag": "Parallel",
+            "first": { "_tag": "Identity" },
+            "second": { "_tag": "Box", "id": "box-4" }
+          }
+        },
+        "second": {
+          "_tag": "Series",
+          "first": {
+            "_tag": "Series",
+            "first": {
+              "_tag": "OfFunction",
+              "selection": {
+                "_tag": "Pair",
+                "first": { "_tag": "Whole" },
+                "second": {
+                  "_tag": "Pair",
+                  "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
+                  "second": {
+                    "_tag": "Second",
+                    "of": { "_tag": "Second", "of": { "_tag": "First", "of": { "_tag": "Whole" } } }
+                  }
+                }
+              }
+            },
+            "second": {
+              "_tag": "Parallel",
+              "first": { "_tag": "Identity" },
+              "second": { "_tag": "Box", "id": "box-7" }
+            }
+          },
+          "second": {
+            "_tag": "Series",
+            "first": {
+              "_tag": "Series",
+              "first": {
+                "_tag": "OfFunction",
+                "selection": {
+                  "_tag": "Pair",
+                  "first": { "_tag": "Whole" },
+                  "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
+                }
+              },
+              "second": {
+                "_tag": "Parallel",
+                "first": { "_tag": "Identity" },
+                "second": { "_tag": "Box", "id": "box-8" }
+              }
+            },
+            "second": {
+              "_tag": "OfFunction",
+              "selection": {
+                "_tag": "Pair",
+                "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
+                "second": {
+                  "_tag": "Pair",
+                  "first": {
+                    "_tag": "Second",
+                    "of": { "_tag": "First", "of": { "_tag": "First", "of": { "_tag": "Whole" } } }
+                  },
+                  "second": {
+                    "_tag": "Second",
+                    "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

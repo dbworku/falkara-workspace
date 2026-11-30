@@ -39,6 +39,9 @@ globs = ["FalkaraTest.+"]
 name = "TypeScript"
 
 [[lean_lib]]
+name = "Checker"
+
+[[lean_lib]]
 name = "Translator"
 
 [[lean_lib]]
@@ -49,3 +52,7 @@ globs = ["TranslatorTest.+"]
 name = "translator"
 root = "Translator.Main"
 supportInterpreter = true
+
+[[lean_exe]]
+name = "checker"
+root = "Checker.Main"

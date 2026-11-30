@@ -3,7 +3,7 @@ import { HtmlCommand } from '@effect/ui/html';
 import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing';
 import { Locator, Story } from '@effect/ui/testing';
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Layer, Option } from 'effect';
+import { Effect, Layer, Option, Rational } from 'effect';
 
 import { CopyDesign, Editor } from '#src/Editor';
 import {
@@ -17,6 +17,12 @@ import {
   sourceOf,
 } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
+import * as Palette from '#src/Palette';
+
+/** The answer of the development server to the editor as it starts, which a Story and a Scene give in place of the Subscription that asks for it: it checks and runs a design and elaborates the texts of Lean, so that the palette offers every primitive. */
+const development = EditorMessage.AnsweredCapabilities({
+  offer: { check: true, run: true, expert: true, image: Palette.image },
+});
 
 /** The status of the canvas, which counts the boxes and the wires or says what wire is being drawn; the inspector has a status of its own, for the copy of the design file. */
 const canvasStatus = Locator.inside(
@@ -273,6 +279,7 @@ describe('update', () => {
         const story = yield* Story.make(Editor, {});
 
         story
+          .send(development)
           .send(EditorMessage.UpdatedSearch({ search: ' MAP ' }))
           .send(EditorMessage.SubmittedSearch())
           .send(EditorMessage.ClickedPin({ primitive: 'MealyMachine.mapInput' }))
@@ -396,6 +403,7 @@ describe('update', () => {
       const story = yield* Story.make(Editor, {});
 
       story
+        .send(development)
         .send(EditorMessage.UpdatedSearch({ search: 'map' }))
         .send(EditorMessage.PressedSearchDown())
         .expectExact(HtmlCommand.Focus)
@@ -1403,12 +1411,106 @@ describe('update', () => {
   );
 });
 
+describe('signals', () => {
+  it.effect(
+    'gives a stream of inputs its values one by one, of the type its wire gives, and takes one away',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+
+        story
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'Wiring.input', pointer: false }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.scale', pointer: false }))
+          .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'signal', pointer: false }))
+          .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'input' }))
+          .send(EditorMessage.ClickedAddValue({ box: 'box-1', parameter: 'inputs' }))
+          .send(EditorMessage.ClickedAddValue({ box: 'box-1', parameter: 'inputs' }))
+          .send(
+            EditorMessage.UpdatedDraft({
+              key: 'value:box-1:inputs:opening.1.numerator',
+              value: '-5',
+            }),
+          )
+          .send(EditorMessage.SubmittedDraft())
+          .send(
+            EditorMessage.UpdatedDraft({ key: 'value:box-1:inputs:rest.denominator', value: '3' }),
+          )
+          .send(EditorMessage.SubmittedDraft());
+
+        expect(story.model.design.boxes[0]?.values).toStrictEqual({
+          inputs: {
+            opening: [Rational.fromBigInt(0n), Rational.fromBigInt(-5n)],
+            rest: Rational.fromBigInt(0n),
+          },
+        });
+
+        story.send(
+          EditorMessage.ClickedRemoveValue({ box: 'box-1', parameter: 'inputs', index: 0 }),
+        );
+
+        expect(story.model.design.boxes[0]?.values).toStrictEqual({
+          inputs: { opening: [Rational.fromBigInt(-5n)], rest: Rational.fromBigInt(0n) },
+        });
+      }),
+  );
+
+  it.effect('takes a loop of signals through a delay, and refuses one through no delay', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+
+      story
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.scale', pointer: false }))
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'Wiring.delay', pointer: false }))
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.scale', pointer: false }))
+        .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'output', pointer: false }))
+        .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'input' }))
+        .send(EditorMessage.ClickedOutput({ box: 'box-2', port: 'output', pointer: false }))
+        .send(EditorMessage.ClickedInput({ box: 'box-1', port: 'input' }));
+
+      expect(story.model.design.wires).toHaveLength(2);
+      expect(story.model.refused).toBeNull();
+
+      story
+        .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'output', pointer: false }))
+        .send(EditorMessage.ClickedInput({ box: 'box-3', port: 'input' }));
+
+      expect(story.model.refused).toBeNull();
+
+      story
+        .send(EditorMessage.ClickedOutput({ box: 'box-3', port: 'output', pointer: false }))
+        .send(EditorMessage.ClickedInput({ box: 'box-1', port: 'input' }));
+
+      expect(story.model.refused?._tag).toBe('Loop');
+      expect(story.model.design.wires).toHaveLength(3);
+    }),
+  );
+
+  it.effect(
+    'offers Check and Run where the checker of the image of the palette answers, and says when it holds another',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        const offer = { check: true, run: true, expert: false, image: Palette.image };
+
+        story.send(EditorMessage.AnsweredCapabilities({ offer: null }));
+        expect([story.model.capabilities, story.model.toasts]).toStrictEqual([null, []]);
+
+        story.send(EditorMessage.AnsweredCapabilities({ offer }));
+        expect(story.model.capabilities).toStrictEqual(offer);
+
+        story.send(EditorMessage.AnsweredCapabilities({ offer: { ...offer, image: 'another' } }));
+        expect(story.model.capabilities).toBeNull();
+        expect(story.model.toasts.map(({ kind }) => kind)).toStrictEqual(['error']);
+      }),
+  );
+});
+
 describe('view', () => {
   it.effect(
     'draws a wire that follows the pointer dragged from an output port, and ends it on an input port',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
         scene
           .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
           .click(HtmlLocator.role('button', { name: 'Map output' }));
@@ -1445,7 +1547,7 @@ describe('view', () => {
     'places a primitive dragged from the palette where it is released on the canvas, its box following the pointer',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
         const tile = HtmlLocator.role('button', { name: 'Series' });
         const position = Geometry.attract({
           x: 300 - Geometry.boxWidth / 2,
@@ -1477,7 +1579,7 @@ describe('view', () => {
     'groups the palette by category, pins a primitive to a first group shown only while it holds one, and searches by title and category',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
         const palette = HtmlLocator.role('complementary', { name: 'Palette' });
         const search = HtmlLocator.role('searchbox', { name: 'Search' });
 
@@ -1529,6 +1631,7 @@ describe('view', () => {
           story.send(EditorMessage.PressedPaletteKey({ key }));
           if (story.current.pending.length > 0) story.resolve(HtmlCommand.Focus, { found: true });
         };
+        story.send(development);
 
         expect(activeOf(story.model)).toBe('group:machines');
         press('ArrowDown');
@@ -1543,9 +1646,11 @@ describe('view', () => {
         press('ArrowRight');
         expect(story.model.collapsed).toStrictEqual([]);
         press('End');
-        expect(story.model.active).toBe('row:runs:MealyMachine.steps');
+        expect(story.model.active).toBe('row:signals:Wiring.second');
         press('Home');
         expect(story.model.active).toBe('group:machines');
+        press('s');
+        expect(story.model.active).toBe('row:machines:MealyMachine.scale');
         press('s');
         expect(story.model.active).toBe('row:compositions:MealyMachine.series');
         press('s');
@@ -1561,7 +1666,7 @@ describe('view', () => {
 
   it.effect('places a box from the palette and shows it in the inspector', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
 
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
@@ -1578,7 +1683,7 @@ describe('view', () => {
 
   it.effect('drags a box by its header, which hears the pointer move only from the press on', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
       const header = Locator.inside(
         HtmlLocator.role('group', { name: 'Mealy machine 1' }),
@@ -1603,7 +1708,7 @@ describe('view', () => {
     'keeps a box selected on a click within it, and deselects it on a click on the canvas',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
         scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
         scene
@@ -1620,7 +1725,7 @@ describe('view', () => {
     'pans by a touch or the middle button on the canvas, not by a press on a box, and by the arrow keys on the canvas',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
         scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
         const region = HtmlLocator.role('region', { name: 'Canvas' });
         const box = HtmlLocator.role('group', { name: 'Mealy machine 1' });
@@ -1697,7 +1802,7 @@ describe('view', () => {
     'zooms by its buttons, and by keys anywhere but in a field, and hears Escape only while there is something to give up',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
 
         scene
           .fireDocument('keydown', { key: 'Escape' })
@@ -1725,7 +1830,7 @@ describe('view', () => {
     'draws the grid as the background of the whole panel, from the origin of the view, its dots no closer than the closest spacing',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
         const region = HtmlLocator.role('region', { name: 'Canvas' });
 
         scene
@@ -1757,7 +1862,7 @@ describe('view', () => {
 
   it.effect('moves a box by the arrow keys without scrolling the page', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
       scene
@@ -1770,7 +1875,7 @@ describe('view', () => {
 
   it.effect('leaves a key that does nothing to a box to the browser', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
       scene
@@ -1782,7 +1887,7 @@ describe('view', () => {
 
   it.effect('draws a wire between two boxes by their ports, and names it on the input port', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Map output' }));
@@ -1812,7 +1917,7 @@ describe('view', () => {
     'outlines the design while nothing is selected, unfolds the wires of a box, and selects what a row shows',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
         const row = (name: string | RegExp) =>
           Locator.inside(inspector, HtmlLocator.role('treeitem', { name }));
         scene
@@ -1887,7 +1992,7 @@ describe('view', () => {
 
   it.effect('selects a wire by a click on it, and removes it from the inspector', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Map output' }))
@@ -1920,7 +2025,7 @@ describe('view', () => {
 
   it.effect('deletes the selected wire by Delete anywhere but in a field', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Map output' }))
@@ -1940,7 +2045,7 @@ describe('view', () => {
 
   it.effect('draws no wire whose types do not unify, and announces and shows why', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       const refusal =
         'Refused the wire from behavior of Behavior 2 into machine of Map output 3: the output gives Stream ?box-1.Output, and the input takes MealyMachine ?box-3.Input ?box-3.Output ?box-3.State.';
       scene
@@ -1978,7 +2083,7 @@ describe('view', () => {
 
   it.effect('shows the type of every port of the selected box as the wires solve it', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Series' }))
@@ -2010,7 +2115,7 @@ describe('view', () => {
 
   it.effect('keeps an input port focusable and inert while no wire is drawn', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Map output' }));
 
       scene
@@ -2021,7 +2126,7 @@ describe('view', () => {
 
   it.effect('shows every port by a handle beside its name, and names it by its label alone', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Series' }));
 
       scene
@@ -2041,7 +2146,7 @@ describe('view', () => {
     'offers the input ports of the other boxes while a wire is drawn, not those of its own',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
         scene
           .click(HtmlLocator.role('button', { name: 'Map output' }))
           .click(HtmlLocator.role('button', { name: 'Map input' }));
@@ -2057,7 +2162,7 @@ describe('view', () => {
 
   it.effect('gives up the wire being drawn on Escape, wherever focus is', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Output machine of Mealy machine 1' }));
@@ -2070,7 +2175,7 @@ describe('view', () => {
     'writes a parameter of the selected box from its field as Enter takes it, and shows it in the text of the design file',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
         scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
         scene
@@ -2087,10 +2192,77 @@ describe('view', () => {
   );
 
   it.effect(
+    'writes the value of a parameter in the fields of its type, with no text of Lean beside the checker of production, and marks a field that holds no part of a value',
+    () =>
+      Effect.gen(function* () {
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription(
+          'capabilities',
+          EditorMessage.AnsweredCapabilities({
+            offer: { check: true, run: true, expert: false, image: Palette.image },
+          }),
+        );
+        const numerator = HtmlLocator.role('textbox', { name: 'Numerator' });
+        const denominator = HtmlLocator.role('textbox', { name: 'Denominator' });
+
+        scene
+          .click(HtmlLocator.role('button', { name: 'Scale' }))
+          .expect(HtmlLocator.role('textbox', { name: 'factor in Lean' }))
+          .toHaveCount(0)
+          .expect(numerator)
+          .toHaveValue('')
+          .type(numerator, '6')
+          .keydown(numerator, 'Enter')
+          .expect(numerator)
+          .toHaveValue('6')
+          .expect(denominator)
+          .toHaveValue('1')
+          // A rational number is kept in lowest terms.
+          .type(denominator, '4')
+          .keydown(denominator, 'Enter')
+          .expect(numerator)
+          .toHaveValue('3')
+          .expect(denominator)
+          .toHaveValue('2')
+          .type(denominator, '0')
+          .keydown(denominator, 'Enter')
+          .expect(denominator)
+          .toHaveAttribute('aria-invalid', 'true')
+          .expect(Locator.inside(inspector, Locator.text('Write a positive integer, such as 2.')))
+          .toExist()
+          .keydown(denominator, 'Escape')
+          .click(HtmlLocator.role('button', { name: 'File' }))
+          .resolve(HtmlCommand.Focus, { found: true })
+          .click(HtmlLocator.role('menuitem', { name: 'View JSON' }))
+          .expect(HtmlLocator.role('group', { name: 'Design file' }))
+          .toHaveText(/"numerator": "3",\d+ "denominator": "2"/);
+      }),
+  );
+
+  it.effect('says that a value waits for a wire to give its type', () =>
+    Effect.gen(function* () {
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription(
+        'capabilities',
+        EditorMessage.AnsweredCapabilities({
+          offer: { check: true, run: true, expert: false, image: Palette.image },
+        }),
+      );
+
+      scene
+        .click(HtmlLocator.role('button', { name: 'Delay' }))
+        .expect(
+          Locator.inside(inspector, Locator.text('Takes a value once a wire gives its type.')),
+        )
+        .toExist()
+        .expect(HtmlLocator.role('textbox', { name: 'initial' }))
+        .toHaveCount(0);
+    }),
+  );
+
+  it.effect(
     'shows the text of the design file in a dialog, every line numbered, in a region the keyboard reaches',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
 
         scene
           .click(HtmlLocator.role('button', { name: 'File' }))
@@ -2107,7 +2279,7 @@ describe('view', () => {
 
   it.effect('copies the design file from the menu of the file and says so in a notification', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
 
       scene
         .click(HtmlLocator.role('button', { name: 'File' }))
@@ -2130,7 +2302,7 @@ describe('view', () => {
 
   it.effect('says when the clipboard refused the design file', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
 
       scene
         .click(HtmlLocator.role('button', { name: 'File' }))
@@ -2152,7 +2324,7 @@ describe('view', () => {
 
   it.effect('deletes the selected box from the inspector and moves focus to the canvas', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
       scene

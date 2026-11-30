@@ -21,7 +21,9 @@ the map of a monad that a function takes, and its action, a value of a vocabular
 `Core.Vocabulary`: a former of a type of the core, such as the rational numbers or the options, a
 structural part of a term or a type, such as a pair or the object of a functor, a primitive of a
 target, an operation of a library that a target implements by a rule of its own, such as the sum
-of two rational numbers, or the erasure of the application to one of its arguments. A vector gives
+of two rational numbers, a combinator of the wiring of machines, a function of the theory that the
+compiler of a diagram of signals applies, such as two machines in series, or the erasure of the
+application to one of its arguments. A vector gives
 a primitive a closed declaration of the theory whose value the kernel of Lean computes, against
 which a target checks the rule that implements the primitive. The equation of an instance gives a
 functor that the theory gives an instance the theorem that states its action on a morphism at a
@@ -47,6 +49,11 @@ extensions, as `Binding.Effect.Export` looks an export up.
 A rule at a type constructor that is a parameter holds where the monad of a function is its type
 parameter, and a constant without a rule at every type has no rule at any other type, so the map of
 a monad that a function takes is never read as the map of the options.
+
+A combinator names a function of the theory by its role, so that the compiler of a diagram names
+the function by a rule that the build checks, and leaves the reading of the function as it is, so
+the rule of an application is never a combinator, and a reading reads the function of a combinator
+as every other function of the theory.
 -/
 
 public section
@@ -61,6 +68,9 @@ inductive Action where
   | structural (part : Translator.Core.Structural)
   /-- A primitive of a target, applied to the explicit arguments of the application. -/
   | primitive (primitive : Translator.Core.Primitive)
+  /-- A combinator of the wiring of machines, which the compiler of a diagram applies and every
+  reading reads as the function of the theory that it is. -/
+  | combinator (combinator : Translator.Core.Combinator)
   /-- The argument of the application at an index, which the application stands for. -/
   | erase (kept : Nat)
   deriving Repr, DecidableEq
@@ -194,10 +204,12 @@ def valueEquationOf? (environment : Lean.Environment) (value : Lean.Name) : Opti
 
 /-- Gives the rule of an application of a constant to a number of arguments, at the domain of its
 first argument, where a rule holds there: a rule at the domain of the first argument before a rule
-at every first argument. -/
+at every first argument, and never a combinator, which leaves the reading of its function as it
+is. -/
 def ruleOf? (rules : List Rule) (constant : Lean.Name) (arity : Nat) (domain : Domain) :
     Option Rule :=
-  let candidates := rules.filter fun rule ↦ rule.constant == constant && rule.arity == arity
+  let candidates := rules.filter fun rule ↦ rule.constant == constant && rule.arity == arity &&
+    !(rule.action matches .combinator _)
   (candidates.find? fun rule ↦ rule.domain != .every && rule.domain == domain) <|>
     candidates.find? (·.domain == .every)
 

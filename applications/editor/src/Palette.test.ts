@@ -63,4 +63,66 @@ describe('find', () => {
   it('finds nothing for a name the palette does not offer', () => {
     expect(Palette.find('MealyMachine.unknown')).toStrictEqual(Option.none());
   });
+
+  it('finds a box of the plumbing by its name', () => {
+    expect(
+      Option.map(Palette.find('Wiring.pair'), (primitive) => Palette.categoryOf(primitive)),
+    ).toStrictEqual(Option.some('signals'));
+  });
+});
+
+describe('plumbing', () => {
+  it('is a list of primitives as their schema describes them, none named as a primitive of the palette', () => {
+    const names = [...Palette.primitives, ...Palette.plumbing].map((primitive) => primitive.name);
+
+    expect(Palette.plumbing.every(Schema.is(Palette.Primitive))).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe('offered', () => {
+  it('offers the plumbing and the boxes the checker of production takes where no checker elaborates Lean, and every primitive where one does', () => {
+    expect(Palette.offered(false).map((primitive) => primitive.name)).toStrictEqual([
+      ...Palette.primitives
+        .filter((primitive) => primitive.leaf)
+        .map((primitive) => primitive.name),
+      ...Palette.plumbing.map((primitive) => primitive.name),
+    ]);
+    expect(Palette.offered(true)).toHaveLength(Palette.primitives.length + Palette.plumbing.length);
+  });
+});
+
+describe('ofBox', () => {
+  it('places a box of a machine as a box of signals in a diagram of signals, with the state of its machine where it holds more than nothing', () => {
+    const ports = (boxes: ReadonlyArray<{ readonly primitive: string }>, name: string) =>
+      Option.map(Palette.ofBox(boxes, name), (primitive) => ({
+        inputs: primitive.inputs.map((port) => port.name),
+        outputs: primitive.outputs.map((port) => port.name),
+        parameters: primitive.parameters.map((port) => port.name),
+      }));
+    const signals = [{ primitive: 'Wiring.input' }];
+
+    expect(ports([], 'MealyMachine.scale')).toStrictEqual(
+      Option.some({ inputs: [], outputs: ['machine'], parameters: ['factor'] }),
+    );
+    expect(ports(signals, 'MealyMachine.scale')).toStrictEqual(
+      Option.some({ inputs: ['input'], outputs: ['output'], parameters: ['factor'] }),
+    );
+    expect(ports(signals, 'MealyMachine.make')).toStrictEqual(
+      Option.some({ inputs: ['input'], outputs: ['output'], parameters: ['structure', 'state'] }),
+    );
+    expect(ports(signals, 'MealyMachine.series')).toStrictEqual(
+      Option.some({ inputs: ['first', 'second'], outputs: ['machine'], parameters: [] }),
+    );
+  });
+});
+
+describe('isDelay', () => {
+  it('tells the delay apart from every other primitive and box of the plumbing', () => {
+    expect(
+      [...Palette.primitives, ...Palette.plumbing]
+        .filter(Palette.isDelay)
+        .map((primitive) => primitive.title),
+    ).toStrictEqual(['Delay']);
+  });
 });

@@ -88,6 +88,16 @@ def CIE.internationalLightingVocabulary : Citation.Work where
   doi := some "10.25039/S017.2020"
   itemAddress := some "https://cie.co.at/eilvterm/"
 
+/-- The paper of Di Lavore, Gianola, Román, Sabadini, and Sobociński on the feedback categories,
+whose stateful processes over the category of sets are the Mealy machines up to an isomorphism of
+their state spaces, in the third version of its preprint. -/
+def DiLavore.spanGraph : Citation.Work where
+  author := "Elena Di Lavore, Alessandro Gianola, Mario Román, Nicoletta Sabadini, and Paweł \
+    Sobociński"
+  title := "Span(Graph): a Canonical Feedback Algebra of Open Transition Systems"
+  year := 2022
+  doi := some "10.48550/arXiv.2010.10069"
+
 /-- The standard of the IEEE and The Open Group that defines the interface of a portable operating
 system, with its filenames and pathnames. -/
 def IEEE.portableOperatingSystemInterface : Citation.Work where
@@ -105,6 +115,16 @@ def Jacobs.introductionToCoalgebra : Citation.Work where
   year := 2017
   publisher := some "Cambridge University Press, Cambridge, GB"
   doi := some "10.1017/CBO9781316823187"
+
+/-- The paper of Katis, Sabadini, and Walters on the categories with feedback, with the category of
+the circuits of the arrows of a monoidal category, which compose in series and side by side and
+feed back with delay through a state. -/
+def Katis.feedbackTraceFixedPointSemantics : Citation.Work where
+  author := "Piergiulio Katis, Nicoletta Sabadini, and Robert F. C. Walters"
+  title := "Feedback, trace and fixed-point semantics"
+  year := 2002
+  publisher := some "EDP Sciences, Les Ulis, FR"
+  doi := some "10.1051/ita:2002009"
 
 /-- The library of mathematics of Lean, Mathlib, which the theory builds on, with a page of
 documentation for every declaration, which the full name of the declaration finds. -/

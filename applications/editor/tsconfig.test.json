@@ -6,9 +6,10 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        // The modules Effect still marks unstable that the tests of the editor rest on by choice: the rational numbers the values of the design language are worked out in, the HTTP client and response the design is checked over, the clipboard of the browser the design file is copied to, the key-value store the chosen color scheme is kept in, and the test runner and test services every test is written with.
+        // The modules Effect still marks unstable that the tests of the editor rest on by choice: the rational numbers the values of the design language are worked out in and a value of a parameter holds, with their schema, the HTTP client and response the design is checked over, the clipboard of the browser the design file is copied to, the key-value store the chosen color scheme is kept in, and the test runner and test services every test is written with.
         "allowedUnstableApis": [
           "effect/Rational",
+          "effect/Schema#Rational",
           "effect/http",
           "@effect/platform-browser",
           "effect/persistence",

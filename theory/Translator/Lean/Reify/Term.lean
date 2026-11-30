@@ -169,7 +169,12 @@ def headOf (packageNamespace name : Lean.Name) (expected : Option Lean.Expr)
     if (← kindOf name) matches .function && arguments.length > 0 ||
         (← kindOf name) matches .value && arguments.isEmpty then
       testModuleOf name
-      return .function (← declarationReferenceOf packageNamespace name)
+      -- A function without parameters takes implicit binders alone, its type parameters.
+      let nullary ← if (← kindOf name) matches .function then
+          Lean.Meta.forallTelescope (← Lean.getConstInfo name).type fun binders _ ↦
+            binders.allM fun binder ↦ return !(← binder.fvarId!.getBinderInfo).isExplicit
+        else pure false
+      return .function (← declarationReferenceOf packageNamespace name) nullary
   return .plain
 
 /-- Gives the type that an application expects of every argument, the binder of the type of its

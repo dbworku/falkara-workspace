@@ -15,8 +15,9 @@ import TypeScript.Imports
 /-!
 # Design
 
-The module defines the program of Effect that a design of the core takes, `<Name>.design.ts`, and
-its test, `<Name>.design.test.ts`. The program binds the expression of the term of every box to an
+The module defines the program of Effect that a design of the core takes, `<Name>.design.ts`, or
+`<Name>.wiring.ts` for a diagram of signals, and its test, `<Name>.design.test.ts` or
+`<Name>.wiring.test.ts`. The program binds the expression of the term of every box to an
 exported constant by the name of its binding, after the boxes wired into it, and imports every
 module of the package that the expressions name from the package by its name, such as
 `import { MealyMachine } from '@falkara/simulation';`, as an application of the package does, and
@@ -62,9 +63,10 @@ def designModuleOf (theory : Lean.Name) (package header : String) (design : Core
       [.named false (effect.map fun (module, usage) ↦ ⟨usage == .type, module⟩) "effect"]
   return { header, imports := [imports], statements }
 
-/-- Gives the test of a design, given the header of the file, which checks the first elements of
-every box whose term is a stream against the values that the kernel of Lean computes. -/
-def designTestModuleOf (header : String) (design : Core.Design) : TypeScript.Module :=
+/-- Gives the test of a design, given the header of the file and the path of the program of the
+design, such as `./Twice.design`, which checks the first elements of every box whose term is a
+stream against the values that the kernel of Lean computes. -/
+def designTestModuleOf (header program : String) (design : Core.Design) : TypeScript.Module :=
   let tests := design.checks.map fun check ↦ TypeScript.Statement.expression
     (some { text := s!"Checks that the box `{check.box}` gives the first elements that the \
       kernel of Lean computes for its term, which checks the chain from the design to the \
@@ -91,7 +93,7 @@ def designTestModuleOf (header : String) (design : Core.Design) : TypeScript.Mod
       .named false [⟨false, "describe"⟩, ⟨false, "expect"⟩, ⟨false, "it"⟩] "@effect/vitest" ::
         if effect.isEmpty then [] else
           [.named false (effect.map fun (module, _) ↦ ⟨false, module⟩) "effect"],
-      [.namespaced false "Design" s!"./{design.name}.design"]]
+      [.namespaced false "Design" program]]
     statements }
 
 end Translator.Effect

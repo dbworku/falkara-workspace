@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024"], // Built-in API checked against Node.js 22.
+    "module": "preserve", // Imports resolved by the loader of vpx instead.
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        // The modules Effect still marks unstable that the test of the Worker rests on by choice: the services of Node.js, the files, the paths and the child process it runs workerd in.
+        "allowedUnstableApis": [
+          "@effect/platform-node",
+          "effect/FileSystem",
+          "effect/Path",
+          "effect/PlatformError",
+          "effect/process"
+        ]
+      }
+    ], // Effect rules checked by the Effect language service on top of TypeScript.
+    "types": ["node"] // Host API checked against Node.js 22.
+  },
+  "include": ["test/Run.ts"]
+}

@@ -1,8 +1,9 @@
 import { describe, expect, it } from '@effect/vitest';
-import { Exit, Schema } from 'effect';
+import { Exit, Rational, Schema } from 'effect';
 
 import * as Design from '#src/Design';
 
+import accumulator from '../designs/Accumulator.wiring.json';
 import twice from '../designs/Twice.design.json';
 
 /** A design of two boxes with a wire from the first into the second. */
@@ -60,6 +61,54 @@ describe('fromJson', () => {
         'MealyMachine.behavior',
       ]),
     );
+  });
+
+  it('reads the diagram of signals `designs/Accumulator.wiring.json` with the values of its parameters, and writes them back as it read them', () => {
+    const design = Schema.decodeExit(Design.Design)(accumulator);
+
+    expect(
+      Exit.map(design, (decoded) => decoded.boxes.map((box) => box.values ?? null)),
+    ).toStrictEqual(
+      Exit.succeed([
+        { inputs: { opening: [Rational.fromBigInt(1n)], rest: Rational.fromBigInt(2n) } },
+        { initial: Rational.fromBigInt(0n) },
+        null,
+        null,
+        null,
+      ]),
+    );
+    expect(
+      Exit.match(design, {
+        onFailure: Exit.failCause,
+        onSuccess: Schema.encodeExit(Design.Design),
+      }),
+    ).toStrictEqual(Exit.succeed(accumulator));
+  });
+
+  it('reads a rational number in lowest terms, its sign on the numerator', () => {
+    expect(
+      Exit.map(
+        Design.fromJson(
+          '{"boxes":[{"id":"a","primitive":"MealyMachine.scale","position":{"x":0,"y":0},"parameters":{},"values":{"factor":{"numerator":"6","denominator":"4"}}}],"wires":[]}',
+        ),
+        (design) => design.boxes[0]?.values,
+      ),
+    ).toStrictEqual(Exit.succeed({ factor: Rational.makeUnsafe(3n, 2n) }));
+  });
+
+  it.each([
+    ['a denominator of zero', '{"numerator":"1","denominator":"0"}'],
+    ['a negative denominator', '{"numerator":"1","denominator":"-2"}'],
+    ['a numerator that is no integer', '{"numerator":"1.5","denominator":"2"}'],
+    ['a number in place of a string', '{"numerator":1,"denominator":2}'],
+  ])('refuses a value with %s', (_, value) => {
+    expect(
+      Exit.isFailure(
+        Design.fromJson(
+          `{"boxes":[{"id":"a","primitive":"MealyMachine.scale","position":{"x":0,"y":0},"parameters":{},"values":{"factor":${value}}}],"wires":[]}`,
+        ),
+      ),
+    ).toBe(true);
   });
 
   it('refuses a text that is not JSON', () => {
@@ -171,6 +220,22 @@ describe('setParameter', () => {
     const written = Design.setParameter('box-1', 'structure', 'toggle')(wired);
 
     expect(written.boxes.map((box) => box.parameters)).toStrictEqual([{ structure: 'toggle' }, {}]);
+  });
+});
+
+describe('setValue', () => {
+  it('gives the value of a parameter of the box of the id, keeps its others, and tells the design apart', () => {
+    const written = Design.setValue(
+      'box-1',
+      'factor',
+      Rational.fromBigInt(2n),
+    )(Design.setValue('box-1', 'state', Rational.fromBigInt(0n))(wired));
+
+    expect(written.boxes.map((box) => box.values)).toStrictEqual([
+      { state: Rational.fromBigInt(0n), factor: Rational.fromBigInt(2n) },
+      undefined,
+    ]);
+    expect(Design.isSameElaboration(written, wired)).toBe(false);
   });
 });
 

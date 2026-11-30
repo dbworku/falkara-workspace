@@ -65,13 +65,15 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
     throw (.bodyParameters reference.declaration)
   let form := formOf parameters result
   -- The parameters take the names of the body, and every type parameter and channel of the
-  -- signature, without its default, as the overloads give the defaults.
+  -- signature, without its default where overloads give the defaults, and with it in a plain
+  -- function, which has no overloads.
   let lowered := signatureOf context typeParameters monad signature
   let written := (body.parameters.zip lowered.parameters).map fun (name, parameter) ↦
     match parameter with
     | .mk _ type => TypeScript.Parameter.mk (.identifier name) type
   let generics := lowered.typeParameters.map fun
-    | .mk variance name constraint _ => TypeScript.TypeParameter.mk variance name constraint none
+    | .mk variance name constraint default => TypeScript.TypeParameter.mk variance name constraint
+      (if form == .plain then default else none)
   -- The channels take the names `E`, `R`, `E2`, `R2`, and so on, and the body that waits for a
   -- stream the name `piped`, for their own.
   let ordinary := typeParameters.filter fun parameter ↦ !lowered.channels.flatten.contains parameter

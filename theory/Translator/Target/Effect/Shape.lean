@@ -277,8 +277,9 @@ that it is written at, and its signature. A stream carries the channels `E` and 
 of Effect its failures and its requirements, which every parameter that names them takes apart,
 `E` and `R` for the first, `E2` and `R2` for the second, and so on, with the default `never` for a
 stream, and which the result takes the unions of, as every function of Effect passes the channels of
-what it takes on to what it gives. A monad that is a type parameter is a type lambda, after every
-other type parameter. -/
+what it takes on to what it gives, while a result whose channels no parameter names takes them as
+type parameters of its own, `never` by default. A monad that is a type parameter is a type lambda,
+after every other type parameter. -/
 def signatureOf (context : Context) (typeParameters : List String)
     (monad : Option Core.FunctionMonad) (signature : Core.TypeTerm) : Signature :=
   let (parameters, result) := signature.parametersAndResult
@@ -322,8 +323,16 @@ def signatureOf (context : Context) (typeParameters : List String)
       let default := if isStream type then some (.keyword .never) else none
       [TypeScript.TypeParameter.mk .inferred failureName none default,
         .mk .inferred requirementsName none default]
+  -- A result in the monad of Effect whose channels no parameter names, such as the machine of a
+  -- function, takes them as type parameters of its own, `never` by default, as nothing that it
+  -- takes may fail or need services.
+  let unnamed := if monad matches some (.computation ..) && channelled.isEmpty &&
+      (namesParameter failure fuel resultType || namesParameter requirements fuel resultType) then
+      [TypeScript.TypeParameter.mk .inferred failure none (some (.keyword .never)),
+        .mk .inferred requirements none (some (.keyword .never))]
+    else []
   { typeParameters := ordinary.map (fun name ↦ .mk .inferred name none none) ++ monadParameters ++
-      channels
+      channels ++ unnamed
     parameters := lowered.map fun (name, _, written) ↦
       .mk (.identifier name) (some (rename name written))
     result := resultType

@@ -21,7 +21,8 @@ import all Falkara.Simulation.Coalgebra.StreamCoalgebra
 The module defines the checks of the translation of term trees into the core: a pair as a record
 where its type names its fields, a component of a tuple by its index, the first element of a stream
 that the test draws as the first element of its data, the map of a stream by a component of a pair
-as a function of `value`, and a function of the theory on its explicit arguments, while a zip by a
+as a function of `value`, a function of the theory on its explicit arguments, and a function of
+the theory without parameters as its call with no arguments, while a zip by a
 function other than the pair constructor, the first element of a stream that the test does not
 draw, a primitive that the target does not implement, and a constant of which nothing tells refuse
 with the reason. The body of the map of the outputs of a stream coalgebra translates into the
@@ -81,7 +82,12 @@ info: Except.ok [Translator.Core.Term.pair
     Translator.Core.Term.bound "keys"],
  Translator.Core.Term.global
    { declaration := `play, module := `Organ, words := ["play"], takesModuleName := false }
-   [Translator.Core.Term.bound "organ"]]
+   [Translator.Core.Term.bound "organ"],
+ Translator.Core.Term.call
+   (Translator.Core.Term.global
+     { declaration := `silent, module := `Organ, words := ["silent"], takesModuleName := false }
+     [])
+   []]
 -/
 #guard_msgs in
 #eval [TermTree.apply `Prod.mk .plain
@@ -100,8 +106,11 @@ info: Except.ok [Translator.Core.Term.pair
           [argumentOf false (localOf "A"), argumentOf false (localOf "B")] none (.const `fst [])),
         argumentOf true (localOf "keys")]
       none (.const `map []),
-    .apply `play (.function { declaration := `play, module := `Organ, words := ["play"] })
-      [argumentOf false (localOf "A"), argumentOf true (localOf "organ")] none (.const `play [])
+    .apply `play (.function { declaration := `play, module := `Organ, words := ["play"] } false)
+      [argumentOf false (localOf "A"), argumentOf true (localOf "organ")] none (.const `play []),
+    .apply `silent
+      (.function { declaration := `silent, module := `Organ, words := ["silent"] } true)
+      [argumentOf false (localOf "A")] none (.const `silent [])
   ].mapM (TermTree.toTerm termContext 16) |>.mapError fun _ ↦ "refused"
 
 /--

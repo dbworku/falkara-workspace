@@ -30,6 +30,13 @@ The translator writes every machine that a machine maps into or that two machine
 the identity monad and at the monad of `EffectFunctor`, and the map of the inputs, which applies no
 operation of the monad, for every monad. TypeScript takes every one of them with its machine last,
 so that a machine pipes into it.
+
+The translator writes the machine of a function, the identity machine, and the feedback at the
+identity monad and at the monad of `EffectFunctor` as well, the identity machine as a function
+without parameters, as a constant of TypeScript takes no type parameters. The laws of the machine
+of a function and of the identity machine in a monad, whose right sides are the computation of a
+prefix rather than a stream in the monad, and the laws of the feedback, which speak of a stream that
+solves an equation or of a machine upon pairs, which no test draws, take no test.
 -/
 
 export_typescript Falkara.Simulation.MealyMachine
@@ -81,6 +88,41 @@ export_typescript Falkara.Simulation.MealyMachine.parallel
     upon its part of every input, upon the pairs of the states of the two machines, running the
     effect of the first machine before the effect of the second."
 
+export_typescript Falkara.Simulation.MealyMachine.ofFunction
+  r"The machine that gives upon every input the value of a function at the input, upon a state
+  that holds nothing."
+  effect
+    r"The machine whose every step is an effect that gives upon every input the value of a
+    function at the input and fails with nothing, upon a state that holds nothing."
+
+export_typescript Falkara.Simulation.MealyMachine.identity
+  r"The machine that gives every input as its output, upon a state that holds nothing."
+  effect
+    r"The machine whose every step is an effect that gives every input as its output and fails
+    with nothing, upon a state that holds nothing."
+
+export_typescript Falkara.Simulation.MealyMachine.add
+  r"The machine that adds the two components of every input, upon a state that holds nothing."
+  effect
+    r"The machine whose every step is an effect that adds the two components of every input and
+    fails with nothing, upon a state that holds nothing."
+
+export_typescript Falkara.Simulation.MealyMachine.scale
+  r"The machine that multiplies every input by a factor, upon a state that holds nothing."
+  effect
+    r"The machine whose every step is an effect that multiplies every input by a factor and fails
+    with nothing, upon a state that holds nothing."
+
+export_typescript Falkara.Simulation.MealyMachine.feedback
+  r"The machine that feeds the second part of every output of a Mealy machine back as the second
+  part of its next input, upon the pairs of a state of the machine and the value fed back, so the
+  first value fed back is a part of the state that it starts from."
+  effect
+    r"The machine that feeds the second part of every output of a Mealy machine whose every step
+    is an effect back as the second part of its next input, upon the pairs of a state of the
+    machine and the value fed back, so the first value fed back is a part of the state that it
+    starts from."
+
 export_typescript Falkara.Simulation.MealyMachine.behaviorM
   r"The behavior of a Mealy machine in a monad, which gives from every state upon a stream of
   inputs the stream in the monad of the outputs that the machine gives upon the inputs one after
@@ -112,6 +154,18 @@ export_typescript Falkara.Simulation.MealyMachine.behaviorM_mapInput
   r"Running a Mealy machine whose every step is an effect with mapped inputs gives what running
   it upon the mapped inputs gives, and the same failure."
 
+export_typescript Falkara.Simulation.MealyMachine.behaviorM_identity_series
+  r"Running the identity machine in series with a Mealy machine whose every step is an effect
+  gives what running the machine gives, and the same failure."
+
+export_typescript Falkara.Simulation.MealyMachine.behaviorM_series_identity
+  r"Running a Mealy machine whose every step is an effect in series with the identity machine
+  gives what running the machine gives, and the same failure."
+
+export_typescript Falkara.Simulation.MealyMachine.behaviorM_series_assoc
+  r"Running three Mealy machines whose every step is an effect in series gives the same outputs
+  and the same failure whichever two of them are put in series first."
+
 export_typescript Falkara.Simulation.MealyMachine.behavior_eq
   r"Running a Mealy machine upon inputs gives first its output upon the first input and then what
   running it from the next state gives upon the rest of the inputs."
@@ -137,3 +191,27 @@ export_typescript Falkara.Simulation.MealyMachine.behavior_series
 export_typescript Falkara.Simulation.MealyMachine.behavior_parallel
   r"Running two Mealy machines side by side gives the pairs of what each gives upon its part of
   the inputs."
+
+export_typescript Falkara.Simulation.MealyMachine.behavior_ofFunction
+  r"Running the machine of a function gives the value of the function at every input."
+
+export_typescript Falkara.Simulation.MealyMachine.behavior_identity
+  r"Running the identity machine gives the inputs as they are."
+
+export_typescript Falkara.Simulation.MealyMachine.behavior_add
+  r"Running the machine of the sum gives the sum of the two components of every input."
+
+export_typescript Falkara.Simulation.MealyMachine.behavior_scale
+  r"Running the machine of the product with a factor gives every input times the factor."
+
+export_typescript Falkara.Simulation.MealyMachine.behavior_identity_series
+  r"Running the identity machine in series with a Mealy machine gives what running the machine
+  gives."
+
+export_typescript Falkara.Simulation.MealyMachine.behavior_series_identity
+  r"Running a Mealy machine in series with the identity machine gives what running the machine
+  gives."
+
+export_typescript Falkara.Simulation.MealyMachine.behavior_series_assoc
+  r"Running three Mealy machines in series gives the same outputs whichever two of them are put
+  in series first."

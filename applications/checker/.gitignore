@@ -1,0 +1,2 @@
+# Built by `make -C applications/checker/wasm` and by the test of the Worker
+/build/
