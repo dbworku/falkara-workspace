@@ -553,8 +553,8 @@ def functionMonadsOf (rules : List Translation.Rule) (information : Lean.Constan
       Lean.Meta.withLocalDecl `R .implicit (.sort (.succ level)) fun requirements ↦
         atMonad (Lean.mkApp2 (Lean.mkConst effect [level]) failure requirements)
           #[failure, requirements]
-    if run then return some [(effectReading, .effect "E" "R")]
-    return some [(identityReading, .identity), (effectReading, .effect "E" "R")]
+    if run then return some [(effectReading, .computation "E" "R")]
+    return some [(identityReading, .identity), (effectReading, .computation "E" "R")]
 
 /-- Gives the trees of the declarations of the core that a declaration of the theory takes, where
 the theory gives it a counterpart: the declaration, and the instance of the class of functors that
@@ -580,27 +580,26 @@ def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool :
   -- A function takes its signature after its type parameters, with a type parameter for every
   -- field whose value is a type of a bundled structure among its parameters, such as `State` of a
   -- coalgebra, and its body is read apart, where a target takes the function from the theory.
-  let functionOf := fun (functionReference : Core.Reference) (documentation : Core.Documentation)
+  let functionOf := fun (documentation : Core.Documentation)
       (typeParameters : List (Core.TypeParameter Tree)) (monad : Option Core.FunctionMonad)
       (rest : Lean.Expr) (value? : Option Lean.Expr) ↦
     unbundledOf rest value? fun bundledParameters unbundled ↦ do
       let unbundled ← normalizedOf rules unbundled
-      return [Core.Declaration.function functionReference documentation
+      return [Core.Declaration.function reference documentation
         (typeParameters.map (·.name)) (← bundledParameters.mapM binderNameOf) monad
         (← reify context (fuelOf unbundled) unbundled) none]
-  -- A function in a monad is read at every monad that it is written at, the one at the monad of
-  -- Effect under its name followed by `Effect`, after a final `M` that names a function in a monad
-  -- in Lean, as Effect names the functions of its effects.
+  -- A function in a monad is read at every monad that it is written at, each under the name of the
+  -- function, as every target names a function at a monad by conventions of its own, and the one
+  -- at the monad of the computations with the comment of its role.
   if kind matches .function then
     if let some readings ← functionMonadsOf rules (← Lean.getConstInfo name) identityAlone then
       return ← readings.flatMapM fun (information, monad) ↦
         parametersOf rules information fun parameters rest value? ↦ do
           let typeParameters ← parameters.toList.mapM (typeParameterOf context)
           match monad with
-          | .effect .. =>
-            functionOf reference.atEffect (← derived .effect) typeParameters (some monad) rest
-              value?
-          | _ => functionOf reference (← comment ()) typeParameters (some monad) rest value?
+          | .computation .. =>
+            functionOf (← derived .effect) typeParameters (some monad) rest value?
+          | _ => functionOf (← comment ()) typeParameters (some monad) rest value?
   parametersOf rules (← Lean.getConstInfo name) fun parameters rest value? ↦ do
     let typeParameters ← parameters.toList.mapM (typeParameterOf context)
     let fieldsOf := fun (structureName : Lean.Name) (fields : List (Lean.Name × Lean.Expr)) ↦
@@ -656,17 +655,17 @@ def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool :
           | none => pure none
         -- A kind of system whose monad is a type parameter takes its constructor at the monad of
         -- Effect as well, with every type parameter but the monad.
-        let effectConstructor ←
+        let computationConstructor ←
           match ordered.any (fun parameter ↦
               parameter.kind == .constructor && parameter.default.isSome),
             ← effectLabelOf? rules with
           | true, some effect =>
-            pure [Core.Declaration.effectConstructor reference (← derived .effectConstructor)
+            pure [Core.Declaration.computationConstructor reference (← derived .effectConstructor)
               (ordered.filter (·.default.isNone))
               (← declarationReferenceOf packageNamespace effect)]
           | _, _ => pure []
         return [.bundle reference (← comment ()) (← derived .constructor) ordered extended
-          (← fieldsOf structureName fields)] ++ effectConstructor
+          (← fieldsOf structureName fields)] ++ computationConstructor
     | .functor =>
       let some value := value? | Lean.throwError (Refusal.render (.valuelessFunctor name))
       lambdaObjectOf rules value rest fun target object ↦ do
@@ -708,7 +707,7 @@ def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool :
     | .type =>
       let some value := value? | Lean.throwError (Refusal.render (.valuelessType name))
       return [.alias reference (← comment ()) typeParameters (← reify context (fuelOf value) value)]
-    | .function => functionOf reference (← comment ()) typeParameters none rest value?
+    | .function => functionOf (← comment ()) typeParameters none rest value?
     | .value =>
       unless parameters.isEmpty do Lean.throwError (Refusal.render (.parametricValue name))
       -- The value is evaluated apart from the reading, by the kernel of Lean alone, from the right

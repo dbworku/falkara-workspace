@@ -1,12 +1,6 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
-public import Translator.Core.Declaration
 public import Translator.Core.Design
-public import Translator.Core.Reference
-public import Translator.Core.References
-public import Translator.Core.Specification
-public import Translator.Core.Term
-public import Translator.Core.Type
 public import Translator.Design.Diagnostics
 public import Translator.Design.Read
 public import Translator.Lean.Body
@@ -43,7 +37,3 @@ public import Translator.Target.Lean.Print
 public import Translator.Target.Palette.Module
 public import Translator.Target.Palette.Primitive
 public import Translator.Target.Palette.Type
-public import Translator.Target.TypeScript.Imports
-public import Translator.Target.TypeScript.Name
-public import Translator.Target.TypeScript.Print
-public import Translator.Target.TypeScript.Syntax

@@ -4,7 +4,7 @@ public import Citation.Citation
 
 public meta import Translator.Lean.Source
 public meta import Translator.Target.Effect.Declaration
-public meta import Translator.Target.TypeScript.Print
+public meta import TypeScript.Print
 import Binding.Effect.ExportTypeScript
 import Citation.Counterpart
 

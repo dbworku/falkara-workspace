@@ -7,10 +7,10 @@ module
 
 public import Translator.Core.Design
 public import Translator.Refusal
-public import Translator.Target.TypeScript.Syntax
+public import TypeScript.Syntax
 
 import Translator.Target.Effect.Term
-import Translator.Target.TypeScript.Imports
+import TypeScript.Imports
 
 /-!
 # Design

@@ -86,7 +86,7 @@ public section
 namespace Translator.Effect
 
 /-- Gives the rule by which Effect implements a primitive. -/
-def rule : Falkara.Translation.Primitive → Target.Rule
+def rule : Core.Primitive → Target.Rule
   | .rationalLiteral =>
     .implemented (.call (.symbol (.effect "Rational" "fromBigInt")) [.argument 0])
       (.assumption "`Rational.fromBigInt(n)` is the rational number `n`")

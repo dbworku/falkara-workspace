@@ -6,7 +6,7 @@ Authors: Filip Falcon
 module
 
 public import Citation.Citation
-public import Translator.Core.Declaration
+public import Core.Declaration
 public import Translator.Refusal
 
 import Lean.DeclarationRange

@@ -5,9 +5,10 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Declaration
+public import Core.Declaration
 public import Translator.Refusal
 
+import Falkara.Translation
 import Lean.Structure
 import Translator.Lean.Source
 

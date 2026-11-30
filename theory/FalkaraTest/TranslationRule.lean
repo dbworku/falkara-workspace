@@ -112,7 +112,7 @@ translation_value Checks.doubledThree Checks.doubledThree_eq
 info: [{ constant := `Checks.scale,
    arity := 2,
    domain := Falkara.Translation.Domain.every,
-   action := Falkara.Translation.Action.primitive (Falkara.Translation.Primitive.rationalMultiply) },
+   action := Falkara.Translation.Action.primitive (Translator.Core.Primitive.rationalMultiply) },
  { constant := `Checks.scale,
    arity := 2,
    domain := Falkara.Translation.Domain.constant `Nat,
@@ -124,7 +124,7 @@ info: [{ constant := `Checks.scale,
  { constant := `Checks.scale,
    arity := 1,
    domain := Falkara.Translation.Domain.every,
-   action := Falkara.Translation.Action.structural (Falkara.Translation.Structural.pair) }]
+   action := Falkara.Translation.Action.structural (Translator.Core.Structural.pair) }]
 -/
 #guard_msgs in
 #eval show Lean.CoreM (List Falkara.Translation.Rule) from do
@@ -133,7 +133,7 @@ info: [{ constant := `Checks.scale,
 /--
 info: [some (Falkara.Translation.Action.erase 1),
  some (Falkara.Translation.Action.erase 0),
- some (Falkara.Translation.Action.primitive (Falkara.Translation.Primitive.rationalMultiply))]
+ some (Falkara.Translation.Action.primitive (Translator.Core.Primitive.rationalMultiply))]
 -/
 #guard_msgs in
 #eval show Lean.CoreM (List (Option Falkara.Translation.Action)) from do
@@ -142,13 +142,13 @@ info: [some (Falkara.Translation.Action.erase 1),
     (Falkara.Translation.ruleOf? rules ``Checks.scale 2 .parameter).map (·.action),
     (Falkara.Translation.ruleOf? rules ``Checks.scale 2 (.constant ``Int)).map (·.action)]
 
-/-- info: [{ primitive := Falkara.Translation.Primitive.rationalMultiply, declaration := `Checks.doubledThree }] -/
+/-- info: [{ primitive := Translator.Core.Primitive.rationalMultiply, declaration := `Checks.doubledThree }] -/
 #guard_msgs in
 #eval show Lean.CoreM (List Falkara.Translation.Vector) from do
   return Falkara.Translation.vectorsOf (← Lean.getEnv) .rationalMultiply
 
 /--
-info: [some (Falkara.Translation.Action.primitive (Falkara.Translation.Primitive.rationalAdd)), none]
+info: [some (Falkara.Translation.Action.primitive (Translator.Core.Primitive.rationalAdd)), none]
 -/
 #guard_msgs in
 #eval show Lean.CoreM (List (Option Falkara.Translation.Action)) from do
@@ -157,8 +157,8 @@ info: [some (Falkara.Translation.Action.primitive (Falkara.Translation.Primitive
     (Falkara.Translation.ruleOf? rules ``HAdd.hAdd 6 (.constant ``Nat)).map (·.action)]
 
 /--
-info: [some (Falkara.Translation.Action.primitive (Falkara.Translation.Primitive.monadMap)),
- some (Falkara.Translation.Action.primitive (Falkara.Translation.Primitive.monadMap)),
+info: [some (Falkara.Translation.Action.primitive (Translator.Core.Primitive.monadMap)),
+ some (Falkara.Translation.Action.primitive (Translator.Core.Primitive.monadMap)),
  none]
 -/
 #guard_msgs in

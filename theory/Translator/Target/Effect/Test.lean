@@ -5,10 +5,10 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Specification
+public import Core.Specification
 public import Translator.Target.Effect.Term
 
-import Translator.Target.TypeScript.Imports
+import TypeScript.Imports
 
 /-!
 # Test
@@ -130,7 +130,7 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
     | .system .. => none
   let context : TermContext := {
     theory, readers, functions
-    monad := if specification.effect then some (.effect "E" "R") else none }
+    monad := if specification.computation then some (.computation "E" "R") else none }
   let arbitraries := specification.variables.map fun
     | .value name draw => (name, schemaOf theory draw)
     | .stream name element headed =>
@@ -140,11 +140,11 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
   -- A system is given from the table of its structure by the constructor of its kind, at the monad
   -- of Effect where its every step is an effect.
   let systems := specification.variables.filterMap fun
-    | .system name declaration field table effect =>
+    | .system name declaration field table computation =>
       let data := TypeScript.Expression.identifier s!"{name}Table"
       some (TypeScript.Statement.constant none false name none
         (.call (.symbol (packageOf theory declaration
-            (if effect then s!"{constructorNameOf declaration}Effect"
+            (if computation then s!"{constructorNameOf declaration}Effect"
               else constructorNameOf declaration)))
           [.object [.mk none field ((readerOf table data).getD data)]]))
     | _ => none

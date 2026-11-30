@@ -5,14 +5,14 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Declaration
+public import Core.Declaration
 public import Translator.Refusal
 public import Translator.Target.Effect.Type
 
 import Translator.Target.Effect.Body
 import Translator.Target.Effect.Shape
 import Translator.Target.Effect.Term
-import Translator.Target.TypeScript.Name
+import TypeScript.Name
 
 /-!
 # Module
@@ -60,7 +60,7 @@ def instanceImplementationOf (context : Context) (functorClass : Option Core.Ref
     | .mk (.identifier name) _ => some name
     | _ => none
   let unused := match action with
-    | .expression expression => Target.isClosed (value :: instances) 64 expression
+    | .expression expression => TypeScript.isClosed (value :: instances) 64 expression
     | .block _ => false
   let make := match functorClass with
     | some functorClass =>

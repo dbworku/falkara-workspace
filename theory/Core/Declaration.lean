@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Term
+public import Core.Term
 
 /-!
 # Declaration
@@ -29,16 +29,16 @@ as the palette of the editor does. An instance holds the action of its functor o
 value in the same form, where a target writes the instance.
 
 A bundled structure whose monad is a type parameter, such as a kind of system, takes as well its
-constructor at the monad of Effect, as a declaration of its own, as a target infers no type
-through the type lambda of a monad that the constructor at the identity monad leaves at its
+constructor at the monad of the computations, as a declaration of its own, as a target may infer
+no type through the type lambda of a monad that the constructor at the identity monad leaves at its
 default.
 
 A function whose definition takes a monad as a type parameter holds the monad that it is written
 at: the type parameter where it applies no operation of the monad, so that a target takes it for
-every monad, and otherwise the identity monad and the monad of Effect, a declaration each, as a
-target writes a function at a monad without a class of monads, which Effect does not declare. The
-monad of Effect names the type parameters of its failures and its requirements, which a target
-may give every parameter of the function apart.
+every monad, and otherwise the identity monad and the monad of the computations that read
+requirements and may fail, a declaration each, as a target may lack a class of monads to write a
+function at a monad that is a parameter. The monad of the computations names the type parameters of
+its failures and its requirements, which a target may give every parameter of the function apart.
 -/
 
 public section
@@ -107,15 +107,16 @@ inductive Value where
 
 /-- The monad that a function of the theory is written at, where its definition takes a monad as a
 type parameter: the type parameter, where the function applies no operation of the monad, the
-identity monad, or the monad of Effect, with the type parameters of its failures and its
-requirements. -/
+identity monad, or the monad of the computations that read requirements and may fail, with the type
+parameters of its failures and its requirements. -/
 inductive FunctionMonad where
   /-- The type parameter of the monad, by its name, as the function applies no operation of it. -/
   | parameter (name : String)
   /-- The identity monad. -/
   | identity
-  /-- The monad of Effect, with the type parameters of its failures and its requirements. -/
-  | effect (failure requirements : String)
+  /-- The monad of the computations that read requirements and may fail, with the type parameters
+  of its failures and its requirements. -/
+  | computation (failure requirements : String)
   deriving Repr, DecidableEq
 
 /-- The body of a function, the term of its definition by the names of its parameters, in the order
@@ -225,11 +226,11 @@ inductive Declaration (τ κ σ : Type) where
   instance from the theory. -/
   | «instance» (reference : Reference) (documentation : Documentation)
       (typeParameters : List (TypeParameter κ)) (body : Option Body)
-  /-- The constructor of a bundled structure whose monad is a type parameter at the monad of
-  Effect, by the type parameters of the structure but its monad, and the declaration that states
-  the monad of Effect. -/
-  | effectConstructor (reference : Reference) (documentation : Documentation)
-      (typeParameters : List (TypeParameter κ)) (effect : Reference)
+  /-- The constructor of a bundled structure whose monad is a type parameter at the monad of the
+  computations, by the type parameters of the structure but its monad, and the declaration that
+  states the monad of the computations. -/
+  | computationConstructor (reference : Reference) (documentation : Documentation)
+      (typeParameters : List (TypeParameter κ)) (computation : Reference)
   deriving Repr, BEq
 
 /-- A module of the core, the declarations of a module of the theory in the order of their lines,

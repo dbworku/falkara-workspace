@@ -5,8 +5,8 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.Translation
-public import Translator.Core.Type
+public import Core.Type
+public import Core.Vocabulary
 
 /-!
 # Term
@@ -111,7 +111,7 @@ inductive Term where
   /-- The call of a function of the theory. -/
   | global (reference : Reference) (arguments : List Term)
   /-- The application of a primitive of a target. -/
-  | primitive (primitive : Falkara.Translation.Primitive) (arguments : List Term)
+  | primitive (primitive : Primitive) (arguments : List Term)
   /-- The action on a morphism of a functor that is a type parameter, by the name of the
   functor. -/
   | functorMap (functor : String) (morphism : Term)

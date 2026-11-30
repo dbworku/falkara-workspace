@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Declaration
+public import Core.Declaration
 
 /-!
 # Specification
@@ -56,8 +56,8 @@ inductive Draw where
   /-- The table of a function from a type variable, the data of its value at each of the three
   values, which the function reads under the name of its parameter. -/
   | table (parameter : String) (result : Draw)
-  /-- A computation of the monad of Effect, as the result of the data of the value that it fails
-  with or of the value that it gives. -/
+  /-- A computation that reads requirements and may fail, as the result of the data of the value
+  that it fails with or of the value that it gives. -/
   | computation (failure value : Draw)
   /-- A count of the elements of a prefix, one of the counts that the vectors take. -/
   | count
@@ -126,9 +126,9 @@ inductive Variable where
   where the theorem takes the first element of the stream. -/
   | stream (name : String) (element : Draw) (headed : Bool)
   /-- A system by its name, drawn as the table of its structure, the one field of the declaration
-  of its kind, with whether its every step is an effect. -/
+  of its kind, with whether its every step is a computation. -/
   | system (name : String) (declaration : Reference) (field : String) (table : Draw)
-      (effect : Bool)
+      (computation : Bool)
   deriving Repr, BEq
 
 /-- A hypothesis of a theorem, an equation or the negation of one, whose breaking values a test
@@ -149,8 +149,8 @@ inductive Comparison where
   /-- By a prefix of each, as long as the stream of the name where the test draws one and of a
   fixed length otherwise, requiring of an infinite stream that its prefix has every element. -/
   | prefix (stream : Option String) (infinite : Bool)
-  /-- Two streams of effects by the result of a prefix of each, as long as the count of the name
-  and at most as long as the stream of the name where the test draws one. -/
+  /-- Two streams of computations by the result of a prefix of each, as long as the count of the
+  name and at most as long as the stream of the name where the test draws one. -/
   | computation (count : String) (stream : Option String)
   deriving Repr, BEq
 
@@ -172,9 +172,9 @@ structure Specification where
   right : Term
   /-- The way the test compares the two sides. -/
   comparison : Comparison
-  /-- Whether the theorem holds in every lawful monad, which the test takes at the monad of
-  Effect. -/
-  effect : Bool := false
+  /-- Whether the theorem holds in every lawful monad, which the test takes at the monad of the
+  computations that read requirements and may fail. -/
+  computation : Bool := false
   deriving Repr, BEq
 
 /-- The value that the kernel of Lean computes for a vector: a value, the values of the first
@@ -200,7 +200,7 @@ inductive Expected where
 primitive and the value that the kernel of Lean computes for it. -/
 structure Vector where
   /-- The primitive. -/
-  primitive : Falkara.Translation.Primitive
+  primitive : Primitive
   /-- The term that applies the primitive. -/
   term : Term
   /-- The value that the kernel of Lean computes for the term. -/

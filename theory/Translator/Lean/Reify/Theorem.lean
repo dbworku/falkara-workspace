@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public import Falkara.Translation
 public import Lean.Meta.Basic
 public import Translator.Lean.Tree.Term
 

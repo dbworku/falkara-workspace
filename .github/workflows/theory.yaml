@@ -42,14 +42,15 @@ jobs:
           build-args: --wfail
           test-args: --wfail
       - name: Build the translator
-        # The translator lies outside the default targets, as the tools of Mathlib do, and the steps below read its built modules.
+        # The syntax of TypeScript and the translator lie outside the default targets, as the tools of Mathlib do, and the steps below read their built modules.
         working-directory: theory
-        run: lake build --wfail Translator translator
+        run: lake build --wfail TypeScript Translator translator
       - name: Check the translator
-        # The checks and the lint of the translator lie outside the test driver and the lint driver, as those of the cache of Mathlib do.
+        # The checks and the lint of the syntax of TypeScript and of the translator lie outside the test driver and the lint driver, as those of the cache of Mathlib do.
         working-directory: theory
         run: |
           lake build --wfail TranslatorTest
+          lake exe runLinter TypeScript
           lake exe runLinter Translator
       - name: Lint the checks
         # The checks have no root module, so the step names every module of their libraries, which the lint driver never lints. Each module is linted in a process of its own, as the environments that one process imports add up past the memory of the runner.
@@ -60,14 +61,16 @@ jobs:
         working-directory: theory
         run: |
           lake exe mk_all --check --lib Citation
+          lake exe mk_all --check --lib Core
           lake exe mk_all --check --lib Falkara
           lake exe mk_all --check --lib Binding
+          lake exe mk_all --check --lib TypeScript
           lake exe mk_all --check --lib Translator
       - name: Check that every module imports what it needs alone
         # Fails where a module imports a module it never uses or one that another import implies, as `lake shake` finds them.
         working-directory: theory
-        # The translator lies outside the default targets, so the step names it beside the citations, the theory, and the binding.
-        run: lake shake Citation Falkara Binding Translator
+        # The syntax of TypeScript and the translator lie outside the default targets, so the step names them beside the citations, the core, the theory, and the binding.
+        run: lake shake Citation Core Falkara Binding TypeScript Translator
       - name: Translate the theory into TypeScript
         # Fails where a path that the translator writes holds a file by hand, and where a function or an instance of the theory has no body in TypeScript.
         working-directory: theory

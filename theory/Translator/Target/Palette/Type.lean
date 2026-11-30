@@ -5,9 +5,9 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Type
+public import Core.Type
 public import Translator.Refusal
-public import Translator.Target.TypeScript.Name
+public import TypeScript.Name
 
 /-!
 # Type
@@ -102,10 +102,10 @@ def typeOf (name : Lean.Name) (identities : List String) : Core.TypeTerm → Exc
   | .option _ => throw (.paletteType name "an option")
   | .array _ => throw (.paletteType name "an array")
   | .sum .. => throw (.paletteType name "a sum")
-  | .effect .. => throw (.paletteType name "an effect")
-  | .effectStream .. => throw (.paletteType name "a stream of effects")
+  | .computation .. => throw (.paletteType name "an effect")
+  | .computationStream .. => throw (.paletteType name "a stream of effects")
   | .resumption .. => throw (.paletteType name "a resumption")
-  | .effectResumption .. => throw (.paletteType name "a resumption of effects")
+  | .computationResumption .. => throw (.paletteType name "a resumption of effects")
 
 /-- Gives the names and the types of the palette that fields or parameters of the core take, in
 order. -/

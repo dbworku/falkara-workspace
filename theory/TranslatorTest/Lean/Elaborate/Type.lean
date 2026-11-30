@@ -49,7 +49,7 @@ info: some (Translator.Core.TypeTerm.sum (Translator.Core.TypeTerm.string) (Tran
     (.const `Sum []))).toOption
 
 /--
-info: some (Translator.Core.TypeTerm.effect
+info: some (Translator.Core.TypeTerm.computation
   (Translator.Core.TypeTerm.parameter "Success")
   (Translator.Core.TypeTerm.parameter "Failure")
   (Translator.Core.TypeTerm.parameter "Requirements"))

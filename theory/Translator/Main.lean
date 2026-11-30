@@ -5,12 +5,12 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Specification
+public import Core.Specification
 public import Translator.Design.Read
 public import Translator.Lean.Elaborate.Type
 public import Translator.Lean.Reify.Declaration
 public import Translator.Target.Palette.Primitive
-public import Translator.Target.TypeScript.Syntax
+public import TypeScript.Syntax
 
 import Translator.Design.Diagnostics
 import Translator.Lean.Body
@@ -26,8 +26,8 @@ import Translator.Target.Effect.Schema
 import Translator.Target.Effect.Test
 import Translator.Target.Effect.Vector
 import Translator.Target.Palette.Module
-import Translator.Target.TypeScript.Imports
-import Translator.Target.TypeScript.Print
+import TypeScript.Imports
+import TypeScript.Print
 
 /-!
 # Main
@@ -206,7 +206,7 @@ def surplusOf (name : Lean.Name) : Lean.MetaM (List Refusal) := do
     -- monad of Effect.
     let effect ← if kind matches .function then
         pure ((← functionMonadsOf (← rulesOf) (← Lean.getConstInfo name)).any
-          (·.any (·.2 matches .effect ..)))
+          (·.any (·.2 matches .computation ..)))
       else pure false
     -- A kind of system whose monad is a type parameter with a default value takes a constructor
     -- at the monad of Effect.
@@ -296,7 +296,8 @@ without one. -/
 def fileOf (theory packageNamespace module : Lean.Name) : Lean.MetaM String := do
   let core ← implementedModuleOf packageNamespace module
   match printedFileOf theory core (core.declarations.filterMap fun
-      | .function reference _ _ _ _ _ (some _) => some (module, Effect.valueNameOf reference)
+      | .function reference _ _ _ monad _ (some _) =>
+        some (module, Effect.valueNameOf (Effect.functionReferenceOf monad reference))
       | _ => none) with
   | .ok file => return file
   | .error refusal => Lean.throwError refusal.render
@@ -433,7 +434,7 @@ or fails with the reason where a vector has no term or no value. -/
 def vectorsOf : Lean.MetaM (List Core.Vector) := do
   let rules ← rulesOf
   let environment ← Lean.getEnv
-  Falkara.Translation.Primitive.all.flatMapM fun primitive ↦
+  Core.Primitive.all.flatMapM fun primitive ↦
     (Falkara.Translation.vectorsOf environment primitive).mapM fun vector ↦ do
       let (tree, expected) ← reifyVector vector
       -- Every parameter of a function of a vector takes its closed type, as a target infers no
@@ -567,8 +568,9 @@ def main (arguments : List String) : IO Unit := do
   -- A term at the monad of Effect calls a function of any module at the monad of Effect, where the
   -- module writes it there.
   let functions := cores.flatMap fun (module, core) ↦ core.declarations.filterMap fun
-    | .function reference _ _ _ _ _ (some _) =>
-      some (module, Translator.Effect.valueNameOf reference)
+    | .function reference _ _ _ monad _ (some _) =>
+      some (module, Translator.Effect.valueNameOf (Translator.Effect.functionReferenceOf monad
+        reference))
     | _ => none
   -- The body of a function builds a bundled structure of any module as the object of its fields.
   let bundles ← Translator.runIn environment (sources.flatMapM fun source ↦

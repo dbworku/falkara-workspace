@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Declaration
+public import Core.Declaration
 public import Translator.Refusal
 public import Translator.Target.Effect.Type
 
@@ -59,7 +59,8 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
     (documentation : Core.Documentation) (typeParameters : List String)
     (monad : Option Core.FunctionMonad) (signature : Core.TypeTerm) (body : Core.Body) :
     Except Refusal TypeScript.Statement := do
-  let (parameters, result) := signature.parametersOf
+  let reference := functionReferenceOf monad reference
+  let (parameters, result) := signature.parametersAndResult
   unless parameters.length == body.parameters.length do
     throw (.bodyParameters reference.declaration)
   let form := formOf parameters result

@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public import Falkara.Translation
 public import Lean.Meta.AppBuilder
 public import Lean.Structure
 public import Translator.Lean.Source
@@ -66,7 +67,7 @@ def rulesOf : Lean.MetaM (List Translation.Rule) := do
   return Translation.rulesOf (← Lean.getEnv)
 
 /-- Gives the constant that the rules give a structural part, or refuses where they give none. -/
-def structuralConstantOf (rules : List Translation.Rule) (part : Translation.Structural) :
+def structuralConstantOf (rules : List Translation.Rule) (part : Core.Structural) :
     Lean.MetaM Lean.Name := do
   let some constant := (Translation.constantsOf rules (.structural part)).head?
     | Lean.throwError (Refusal.render (.missingRule part.word))
@@ -74,7 +75,7 @@ def structuralConstantOf (rules : List Translation.Rule) (part : Translation.Str
 
 /-- Tells whether an expression is an application of a constant that the rules give a structural
 part. -/
-def isApplicationOf (rules : List Translation.Rule) (part : Translation.Structural)
+def isApplicationOf (rules : List Translation.Rule) (part : Core.Structural)
     (expression : Lean.Expr) : Bool :=
   match expression.getAppFn with
   | .const name _ => Translation.isStructural rules part name

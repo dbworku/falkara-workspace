@@ -1,7 +1,7 @@
 name = "falkara"
 license = "MIT AND CC-BY-SA-4.0"
 reservoir = false
-defaultTargets = ["Citation", "Falkara", "Binding"]
+defaultTargets = ["Citation", "Core", "Falkara", "Binding"]
 testDriver = "FalkaraTest"
 lintDriver = "batteries/runLinter"
 requiresModuleSystem = true
@@ -23,6 +23,9 @@ rev = "v4.36.0"
 name = "Citation"
 
 [[lean_lib]]
+name = "Core"
+
+[[lean_lib]]
 name = "Falkara"
 
 [[lean_lib]]
@@ -31,6 +34,9 @@ name = "Binding"
 [[lean_lib]]
 name = "FalkaraTest"
 globs = ["FalkaraTest.+"]
+
+[[lean_lib]]
+name = "TypeScript"
 
 [[lean_lib]]
 name = "Translator"

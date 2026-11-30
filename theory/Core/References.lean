@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Declaration
+public import Core.Declaration
 
 /-!
 # References
@@ -28,10 +28,11 @@ def TypeTerm.references : TypeTerm → List Reference
   | .product presentation fields =>
     presentation.toList ++ fields.flatMap NamedType.references
   | .sum left right => left.references ++ right.references
-  | .effect success failure requirements | .effectStream success failure requirements =>
+  | .computation success failure requirements
+  | .computationStream success failure requirements =>
     success.references ++ failure.references ++ requirements.references
   | .resumption element result => element.references ++ result.references
-  | .effectResumption element result failure requirements =>
+  | .computationResumption element result failure requirements =>
     element.references ++ result.references ++ failure.references ++ requirements.references
   | .apply constructor argument => constructor.references ++ argument.references
   | .named reference arguments _ => reference :: arguments.flatMap Argument.references
@@ -118,8 +119,8 @@ def Declaration.references : Declaration TypeTerm Argument Schema → List Refer
   | .function _ _ _ _ _ signature _ => signature.references
   | .value _ _ type contents => type.references ++ contents.references
   | .instance _ _ typeParameters _ => typeParameters.flatMap TypeParameter.references
-  | .effectConstructor _ _ typeParameters effect =>
-    typeParameters.flatMap TypeParameter.references ++ [effect]
+  | .computationConstructor _ _ typeParameters computation =>
+    typeParameters.flatMap TypeParameter.references ++ [computation]
 
 /-- Gives the declarations that a module names, each once, in the order in which it first names
 them. -/

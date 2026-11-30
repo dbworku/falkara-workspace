@@ -1,6 +1,6 @@
 module
 
-meta import Translator.Core.Specification
+meta import Core.Specification
 
 /-!
 # Specification

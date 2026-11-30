@@ -5,11 +5,11 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Type
-public import Translator.Target.TypeScript.Syntax
+public import Core.Type
+public import TypeScript.Syntax
 
 import Translator.Path
-import Translator.Target.TypeScript.Name
+import TypeScript.Name
 
 /-!
 # Type
@@ -91,17 +91,17 @@ def lowerType (context : Context) : Core.TypeTerm → TypeScript.TypeExpression
   | .sum left right =>
     .reference (.symbol (.effect "Result" "Result"))
       [lowerType context right, lowerType context left]
-  | .effect success failure requirements =>
+  | .computation success failure requirements =>
     .reference (.symbol (.effect "Effect" "Effect"))
       [lowerType context success, lowerType context failure, lowerType context requirements]
-  | .effectStream element failure requirements =>
+  | .computationStream element failure requirements =>
     .reference (.symbol (.effect "Stream" "Stream"))
       [lowerType context element, lowerType context failure, lowerType context requirements]
   | .resumption element result =>
     .reference (.symbol (.effect "Channel" "Channel"))
       [.reference (.symbol (.effect "Array" "NonEmptyReadonlyArray")) [lowerType context element],
         .keyword .never, lowerType context result]
-  | .effectResumption element result failure requirements =>
+  | .computationResumption element result failure requirements =>
     .reference (.symbol (.effect "Channel" "Channel"))
       [.reference (.symbol (.effect "Array" "NonEmptyReadonlyArray")) [lowerType context element],
         lowerType context failure, lowerType context result, .keyword .unknown,

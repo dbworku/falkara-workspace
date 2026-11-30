@@ -1,6 +1,6 @@
 module
 
-meta import Translator.Core.References
+meta import Core.References
 
 /-!
 # References

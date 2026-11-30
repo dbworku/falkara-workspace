@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public import Falkara.Translation
 public import Translator.Lean.Tree.Term
 
 /-!
@@ -77,7 +78,7 @@ structure Elaborate.TermContext where
   /-- The streams that the test draws, by their names. -/
   streams : List String
   /-- The reason why the target does not implement a primitive, where it does not. -/
-  unavailable : Translation.Primitive → Option String
+  unavailable : Core.Primitive → Option String
   /-- The types of the core that the closed types of Lean take where a target cannot infer them,
   the parameters of the functions and the carriers of the structures of a design, and none
   elsewhere. -/

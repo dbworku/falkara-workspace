@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Target.TypeScript.Syntax
+public import TypeScript.Syntax
 
 /-!
 # Imports

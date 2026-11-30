@@ -1,6 +1,6 @@
 module
 
-meta import Translator.Core.Term
+meta import Core.Term
 
 /-!
 # Term
@@ -18,7 +18,7 @@ open Translator.Core
 
 /--
 info: Translator.Core.Term.primitive
-  (Falkara.Translation.Primitive.streamCons)
+  (Translator.Core.Primitive.streamCons)
   [Translator.Core.Term.element (Translator.Core.Term.sample "keys") 0, Translator.Core.Term.bound "rest"]
 -/
 #guard_msgs in

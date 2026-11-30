@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Declaration
+public import Core.Declaration
 public import Translator.Target.Effect.Type
 
 /-!
@@ -58,12 +58,13 @@ def polaritiesOf (parameter : String) (positive : Bool) : Core.TypeTerm → List
     polaritiesOf parameter positive element
   | .product _ fields => namedPolaritiesOf parameter positive fields
   | .sum left right => polaritiesOf parameter positive left ++ polaritiesOf parameter positive right
-  | .effect success failure requirements | .effectStream success failure requirements =>
+  | .computation success failure requirements
+  | .computationStream success failure requirements =>
     polaritiesOf parameter positive success ++ polaritiesOf parameter positive failure ++
       polaritiesOf parameter positive requirements
   | .resumption element result =>
     polaritiesOf parameter positive element ++ polaritiesOf parameter positive result
-  | .effectResumption element result failure requirements =>
+  | .computationResumption element result failure requirements =>
     polaritiesOf parameter positive element ++ polaritiesOf parameter positive result ++
       polaritiesOf parameter positive failure ++ polaritiesOf parameter positive requirements
   | .apply constructor argument =>
@@ -135,11 +136,12 @@ def TypeTerm.mentions (name : String) : Core.TypeTerm → Bool
     TypeTerm.mentions name element
   | .product _ fields => fields.any (NamedType.mentions name)
   | .sum left right => TypeTerm.mentions name left || TypeTerm.mentions name right
-  | .effect success failure requirements | .effectStream success failure requirements =>
+  | .computation success failure requirements
+  | .computationStream success failure requirements =>
     TypeTerm.mentions name success || TypeTerm.mentions name failure ||
       TypeTerm.mentions name requirements
   | .resumption element result => TypeTerm.mentions name element || TypeTerm.mentions name result
-  | .effectResumption element result failure requirements =>
+  | .computationResumption element result failure requirements =>
     TypeTerm.mentions name element || TypeTerm.mentions name result ||
       TypeTerm.mentions name failure || TypeTerm.mentions name requirements
   | .apply constructor argument =>
@@ -181,10 +183,10 @@ def headOf : Core.TypeTerm → Option String
   | .sequence _ => some "Stream'.Seq"
   | .product none _ => some "Prod"
   | .sum .. => some "Sum"
-  | .effect .. => some "ReaderT"
-  | .effectStream .. => some "MonadicStream"
+  | .computation .. => some "ReaderT"
+  | .computationStream .. => some "MonadicStream"
   | .resumption .. => some "Resumption"
-  | .effectResumption .. => some "MonadicResumption"
+  | .computationResumption .. => some "MonadicResumption"
   | .named reference _ _ => some reference.declaration.toString
   | .parameter _ | .target | .product (some _) _ | .apply .. | .function .. | .morphism .. => none
 
@@ -279,13 +281,13 @@ what it takes on to what it gives. A monad that is a type parameter is a type la
 other type parameter. -/
 def signatureOf (context : Context) (typeParameters : List String)
     (monad : Option Core.FunctionMonad) (signature : Core.TypeTerm) : Signature :=
-  let (parameters, result) := signature.parametersOf
+  let (parameters, result) := signature.parametersAndResult
   let isStream := fun (type : Core.TypeTerm) ↦ match type with
     | .stream _ | .sequence _ => true
     | _ => false
   let lowering := { context with channels := parameters.any fun | .mk _ type => isStream type }
   let (failure, requirements) := match monad with
-    | some (.effect failure requirements) => (failure, requirements)
+    | some (.computation failure requirements) => (failure, requirements)
     | _ => ("E", "R")
   let fuel := 256
   let lowered := parameters.map fun | .mk name type => (name, type, lowerType lowering type)
@@ -307,7 +309,7 @@ def signatureOf (context : Context) (typeParameters : List String)
     substitute requirements (unionOf (pairs.map (·.2))) fuel
       (substitute failure (unionOf (pairs.map (·.1))) fuel (lowerType lowering result))
   let ordinary := typeParameters.filter fun name ↦
-    !(monad matches some (.effect ..) && (name == failure || name == requirements)) &&
+    !(monad matches some (.computation ..) && (name == failure || name == requirements)) &&
       !(monad == some (.parameter name))
   let monadParameters := match monad with
     | some (.parameter name) =>
@@ -327,7 +329,8 @@ def signatureOf (context : Context) (typeParameters : List String)
     result := resultType
     named := lowered.map fun (name, type, _) ↦
       (typeParameters.filter fun parameter ↦
-        !(monad matches some (.effect ..) && (parameter == failure || parameter == requirements)) &&
+        !(monad matches some (.computation ..) &&
+          (parameter == failure || parameter == requirements)) &&
           TypeTerm.mentions parameter type) ++
         ((channelsOf name).map fun (failureName, requirementsName) ↦
           [failureName, requirementsName]).getD []
@@ -347,7 +350,7 @@ last parameter is a stream, or without its first parameter where it is an operat
 def functionStatementOf (context : Context) (documentation : TypeScript.Documentation)
     (name : String) (typeParameters : List String) (monad : Option Core.FunctionMonad)
     (signature : Core.TypeTerm) : TypeScript.Statement :=
-  let (parameters, result) := signature.parametersOf
+  let (parameters, result) := signature.parametersAndResult
   let written := signatureOf context typeParameters monad signature
   let functionType := TypeScript.Statement.typeAlias (some documentation) true name []
     (.function written.typeParameters written.parameters written.result)

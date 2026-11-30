@@ -12,8 +12,9 @@ public import Mathlib.Init -- shake: keep
 
 The module defines the syntax of the TypeScript that the translator writes: the documentation
 comments, the names that a file takes from a module of Effect, the types, the expressions, the
-statements, the imports, and the modules, as data that `Print` writes as text and `Imports` folds
-into the modules that a file imports.
+statements, the imports, and the modules, as data that `Print` writes as text, `Imports` folds
+into the modules that a file imports, and `Template` builds from the expressions of the arguments
+of an application.
 
 ## Implementation Notes
 

@@ -4,7 +4,7 @@ meta import Translator.Lean.Body
 meta import Translator.Main
 meta import Translator.Target.Effect.Module
 meta import Translator.Target.Effect.Rules
-meta import Translator.Target.TypeScript.Print
+meta import TypeScript.Print
 import Falkara.Translation.Rules
 
 import all TranslatorTest.Fixture.Coordinate

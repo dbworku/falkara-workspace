@@ -5,8 +5,8 @@ Authors: Filip Falcon
 -/
 module
 
+public import Core.Type
 public import Falkara.Translation
-public import Translator.Core.Type
 public import Translator.Lean.Tree
 public import Translator.Refusal
 
@@ -109,7 +109,7 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
       if Falkara.Translation.formerOf? context.rules except == some .except then do
         let success ← success.toType context
         let failure ← failure.toType context
-        return .effect success failure (← requirements.toType context)
+        return .computation success failure (← requirements.toType context)
       else throw (.notExported name)
     -- A stream in a monad is a stream of effects at the monad of Effect, as the theory states the
     -- monad or as it unfolds, and has no type at any other monad.
@@ -118,17 +118,15 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
       if context.effect == some reference then do
         let element ← element.toType context
         let failure ← failure.toType context
-        return .effectStream element failure (← requirements.toType context)
+        return .computationStream element failure (← requirements.toType context)
       else throw (Refusal.foreignMonadicStream monad.source)
     | some .monadicStream,
         [monad@(.constant reader [requirements, .constant except [failure] _] _), element] =>
-      if Falkara.Translation.formerOf? context.rules reader ==
-            some Falkara.Translation.Former.reader &&
-          Falkara.Translation.formerOf? context.rules except ==
-            some Falkara.Translation.Former.except then do
+      if Falkara.Translation.formerOf? context.rules reader == some Core.Former.reader &&
+          Falkara.Translation.formerOf? context.rules except == some Core.Former.except then do
         let element ← element.toType context
         let failure ← failure.toType context
-        return .effectStream element failure (← requirements.toType context)
+        return .computationStream element failure (← requirements.toType context)
       else throw (Refusal.foreignMonadicStream monad.source)
     | some .monadicStream, [monad, _] => throw (Refusal.foreignMonadicStream monad.source)
     | some .resumption, [element, result] => do
@@ -143,19 +141,17 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
         let element ← element.toType context
         let result ← result.toType context
         let failure ← failure.toType context
-        return .effectResumption element result failure (← requirements.toType context)
+        return .computationResumption element result failure (← requirements.toType context)
       else throw (Refusal.foreignMonadicResumption monad.source)
     | some .monadicResumption,
         [monad@(.constant reader [requirements, .constant except [failure] _] _), element,
           result] =>
-      if Falkara.Translation.formerOf? context.rules reader ==
-            some Falkara.Translation.Former.reader &&
-          Falkara.Translation.formerOf? context.rules except ==
-            some Falkara.Translation.Former.except then do
+      if Falkara.Translation.formerOf? context.rules reader == some Core.Former.reader &&
+          Falkara.Translation.formerOf? context.rules except == some Core.Former.except then do
         let element ← element.toType context
         let result ← result.toType context
         let failure ← failure.toType context
-        return .effectResumption element result failure (← requirements.toType context)
+        return .computationResumption element result failure (← requirements.toType context)
       else throw (Refusal.foreignMonadicResumption monad.source)
     | some .monadicResumption, [monad, _, _] =>
       throw (Refusal.foreignMonadicResumption monad.source)
@@ -189,7 +185,7 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
     | .function typeParameters parameters result =>
       return .function (name.toString :: typeParameters) parameters result
     | morphism@(.morphism ..) =>
-      let (parameters, result) := morphism.parametersOf
+      let (parameters, result) := morphism.parametersAndResult
       return .function [name.toString] parameters result
     | _ => throw (.noType source)
   | .other source => throw (.noType source)

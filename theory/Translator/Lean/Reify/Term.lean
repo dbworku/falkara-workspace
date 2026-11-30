@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public import Falkara.Translation
 public import Lean.Meta.Basic
 public import Translator.Lean.Tree.Term
 
@@ -187,7 +188,8 @@ type, which keeps the functor that names the fields of a pair where the binder o
 names the product of its components alone, and the type that the function is expected at, the
 function type of its parameters into a codomain, where the codomain is given and the function
 takes a parameter for every value. -/
-def mappedFunctionOf (rules : List Translation.Rule) (fuel : Nat) (codomain : Option Lean.Expr) :
+private def mappedFunctionOf (rules : List Translation.Rule) (fuel : Nat)
+    (codomain : Option Lean.Expr) :
     List Lean.Expr → Lean.Expr → Lean.MetaM (Lean.Expr × Option Lean.Expr)
   | [], function => return (function, codomain)
   | value :: values, .lam binder domain body binderInfo => do

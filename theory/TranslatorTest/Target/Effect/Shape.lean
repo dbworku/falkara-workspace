@@ -1,7 +1,7 @@
 module
 
 meta import Translator.Target.Effect.Shape
-meta import Translator.Target.TypeScript.Print
+meta import TypeScript.Print
 
 /-!
 # Shape
@@ -111,7 +111,7 @@ export interface Relabel {
     [.type (.parameter "E"), .type (.parameter "R")] [[true], [true]]
   IO.print (TypeScript.Statement.printBlock
     [functionStatementOf context { text := "Joins two machines in a monad.", addresses := [] }
-        "Join" ["E", "R", "Input"] (some (.effect "E" "R"))
+        "Join" ["E", "R", "Input"] (some (.computation "E" "R"))
         (.function [] [.mk "first" (machine effect), .mk "second" (machine effect)]
           (machine effect)),
       functionStatementOf context

@@ -1,7 +1,7 @@
 module
 
 meta import Translator.Target.Effect.Body
-meta import Translator.Target.TypeScript.Print
+meta import TypeScript.Print
 
 /-!
 # Body

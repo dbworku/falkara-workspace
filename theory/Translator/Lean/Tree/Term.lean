@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Specification
+public import Core.Specification
 public import Translator.Refusal
 
 /-!

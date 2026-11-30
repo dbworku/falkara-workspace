@@ -1,7 +1,7 @@
 module
 
-meta import Translator.Target.TypeScript.Imports
-meta import Translator.Target.TypeScript.Print
+meta import TypeScript.Imports
+meta import TypeScript.Print
 
 /-!
 # Imports

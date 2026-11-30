@@ -6,9 +6,9 @@ Authors: Filip Falcon
 module
 
 public import Translator.Target.Palette.Primitive
-public import Translator.Target.TypeScript.Syntax
+public import TypeScript.Syntax
 
-import Translator.Target.TypeScript.Imports
+import TypeScript.Imports
 
 /-!
 # Module

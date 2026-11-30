@@ -184,9 +184,9 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     let arguments ← lowerTerms context arguments
     -- A term at the monad of Effect calls a function in a monad at the monad of Effect, where the
     -- function is written there, and the function itself otherwise.
-    let name := if context.monad matches some (.effect ..) &&
-        context.functions.contains (reference.module, valueNameOf reference.atEffect) then
-        valueNameOf reference.atEffect
+    let name := if context.functions.contains
+        (reference.module, valueNameOf (functionReferenceOf context.monad reference)) then
+        valueNameOf (functionReferenceOf context.monad reference)
       else valueNameOf reference
     -- A value of the theory is the constant itself, which takes no arguments.
     match context.module with
@@ -202,7 +202,10 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     let arguments ← lowerTerms context arguments
     match rule primitive with
     | .implemented template _ =>
-      return .expression (← template.instantiate primitive.word arguments)
+      match template.instantiate arguments with
+      | .ok expression => return .expression expression
+      | .error .missingArgument => throw (.templateArity primitive.word)
+      | .error (.uncurriedArgument index) => throw (.uncurriedArgument primitive.word index)
     | .unavailable _ => throw (.templateArity primitive.word)
 
 /-- Gives the expressions of TypeScript that terms take, in order. -/

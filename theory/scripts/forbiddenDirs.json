@@ -1,6 +1,8 @@
 {
-  "Citation": ["Falkara", "Binding", "Translator"],
+  "Citation": ["Core", "Falkara", "Binding", "TypeScript", "Translator"],
+  "Core": ["Citation", "Falkara", "Binding", "TypeScript", "Translator"],
   "Falkara.References": [
+    "Core",
     "Falkara.Mathlib",
     "Falkara.Simulation",
     "Falkara.Presentation",
@@ -8,9 +10,11 @@
     "Falkara.Translation",
     "Falkara.TranslationRule",
     "Binding",
+    "TypeScript",
     "Translator"
   ],
   "Falkara.Mathlib": [
+    "Core",
     "Falkara.References",
     "Falkara.Simulation",
     "Falkara.Presentation",
@@ -18,34 +22,42 @@
     "Falkara.Translation",
     "Falkara.TranslationRule",
     "Binding",
+    "TypeScript",
     "Translator"
   ],
   "Falkara.Simulation": [
+    "Core",
     "Falkara.Presentation",
     "Falkara.Cli",
     "Falkara.Translation",
     "Falkara.TranslationRule",
     "Binding",
+    "TypeScript",
     "Translator"
   ],
   "Falkara.Presentation": [
+    "Core",
     "Falkara.Simulation",
     "Falkara.Cli",
     "Falkara.Translation",
     "Falkara.TranslationRule",
     "Binding",
+    "TypeScript",
     "Translator"
   ],
   "Falkara.Cli": [
+    "Core",
     "Falkara.Simulation",
     "Falkara.Presentation",
     "Falkara.Translation",
     "Falkara.TranslationRule",
     "Binding",
+    "TypeScript",
     "Translator"
   ],
   "Falkara.Translation": [
     "Binding",
+    "TypeScript",
     "Translator.Target",
     "Translator.Lean",
     "Translator.Design",
@@ -55,6 +67,7 @@
   ],
   "Falkara.TranslationRule": [
     "Binding",
+    "TypeScript",
     "Translator.Target",
     "Translator.Lean",
     "Translator.Design",
@@ -62,9 +75,10 @@
     "Translator.Refusal",
     "Translator.Path"
   ],
-  "Binding": ["Translator"],
-  "Binding.Effect.Export": ["Citation", "Falkara"],
-  "Binding.Effect.ExportTypeScript": ["Citation", "Falkara"],
+  "Binding": ["TypeScript", "Translator"],
+  "Binding.Effect.Export": ["Citation", "Core", "Falkara"],
+  "Binding.Effect.ExportTypeScript": ["Citation", "Core", "Falkara"],
+  "TypeScript": ["Citation", "Core", "Falkara", "Binding", "Translator"],
   "Translator": [
     "Falkara.Mathlib",
     "Falkara.Simulation",
@@ -75,24 +89,10 @@
   ],
   "Translator.Core": [
     "Citation",
-    "Falkara.References",
-    "Binding",
-    "Falkara.TranslationRule",
-    "Translator.Target",
-    "Translator.Lean",
-    "Translator.Design",
-    "Translator.Main",
-    "Translator.Refusal",
-    "Translator.Path"
-  ],
-  "Translator.Target.TypeScript": [
-    "Citation",
     "Falkara",
     "Binding",
-    "Translator.Core",
-    "Translator.Target.Effect",
-    "Translator.Target.Lean",
-    "Translator.Target.Palette",
+    "TypeScript",
+    "Translator.Target",
     "Translator.Lean",
     "Translator.Design",
     "Translator.Main",

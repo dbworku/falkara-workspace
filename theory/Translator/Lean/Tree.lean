@@ -5,8 +5,8 @@ Authors: Filip Falcon
 -/
 module
 
+public import Core.Reference
 public import Lean.Expr
-public import Translator.Core.Reference
 
 /-!
 # Tree

@@ -5,12 +5,12 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Declaration
+public import Core.Declaration
 public import Translator.Target.Palette.Type
 
 import Translator.Target.Effect.Declaration
 import Translator.Target.Effect.Shape
-import Translator.Target.TypeScript.Print
+import TypeScript.Print
 
 /-!
 # Primitive
@@ -164,10 +164,10 @@ def primitivesOf (theory packageNamespace : Lean.Name) (definitions : List (Lean
               | _ => false) } }
     -- A function at the monad of Effect takes no box, as a design builds its systems in the
     -- identity monad.
-    | .function _ _ _ _ (some (.effect ..)) _ _ => pure none
+    | .function _ _ _ _ (some (.computation ..)) _ _ => pure none
     | .function reference documentation typeParameters bundledParameters _ signature _ => do
       let name := reference.declaration
-      let (explicit, result) := signature.parametersOf
+      let (explicit, result) := signature.parametersAndResult
       let all := typeParameters ++ bundledParameters
       determine name all (explicit.map fun | .mk _ type => type)
       let isPort := fun (parameter : Core.NamedType) ↦ match parameter with

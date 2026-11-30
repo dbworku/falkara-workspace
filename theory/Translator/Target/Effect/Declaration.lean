@@ -5,13 +5,13 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Declaration
+public import Core.Declaration
 public import Translator.Target.Effect.Type
 
 import Translator.Path
 import Translator.Target.Effect.Schema
 import Translator.Target.Effect.Shape
-import Translator.Target.TypeScript.Name
+import TypeScript.Name
 
 /-!
 # Declaration
@@ -41,6 +41,12 @@ A declaration takes its name in Pascal case, such as `Tristimulus`, and its valu
 and the predicates of its axioms in camel case, `make` and `axioms` where it takes the name of its
 module, as Effect names a constructor, such as `Tristimulus.make`.
 
+A function in a monad at the monad of the computations, which Effect writes as its effects, takes
+the words of the function without a final `M`, which names a function in a monad in Lean, as
+`behaviorM`, followed by `Effect`, as Effect names the functions of its effects, `behaviorEffect`,
+while the core holds the words of the function at every monad, as every target names a function at
+a monad by conventions of its own.
+
 A structure takes a schema in place of a type alone, so a value from outside the package takes the
 brand of the structure only by decoding, which checks every field, and a brand of Effect, as two
 structures with the same fields, such as a color and a change of a color, stay apart in TypeScript
@@ -69,6 +75,21 @@ def typeNameOf (reference : Core.Reference) : String :=
 /-- Gives the name that a declaration takes as a value, its words in camel case. -/
 def valueNameOf (reference : Core.Reference) : String :=
   TypeScript.camelCaseOf reference.words
+
+/-- Gives the reference that a function takes at the monad that it is written at: at the monad of
+the computations, the words of the function without a final `M`, followed by `Effect`, and the
+reference itself at every other monad. -/
+def functionReferenceOf (monad : Option Core.FunctionMonad) (reference : Core.Reference) :
+    Core.Reference :=
+  if monad matches some (.computation ..) then
+    { reference with
+      words := match reference.words.getLast? with
+        | some last =>
+          if last.endsWith "M" then
+            reference.words.dropLast ++ [String.ofList last.toList.dropLast, "Effect"]
+          else reference.words ++ ["Effect"]
+        | none => ["Effect"] }
+  else reference
 
 /-- Gives the name that the instance of the class of functors that a functor takes takes, given the
 class: the name of the class in camel case where the functor takes the name of its module, such as
@@ -321,13 +342,14 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
     [.typeAlias (some (documentationOf documentation)) true (typeNameOf reference)
       (typeParametersOf context [type] typeParameters) (lowerType context type)]
   | .function reference documentation typeParameters bundledParameters monad signature _ =>
-    [functionStatementOf context (documentationOf documentation) (typeNameOf reference)
-      (typeParameters ++ bundledParameters) monad signature]
+    [functionStatementOf context (documentationOf documentation)
+      (typeNameOf (functionReferenceOf monad reference)) (typeParameters ++ bundledParameters) monad
+      signature]
   | .value reference documentation type value =>
     [.constant (some (documentationOf documentation)) true (valueNameOf reference)
       (some (lowerType context type)) (initializerOf value)]
   | .instance .. => []
-  | .effectConstructor reference documentation typeParameters effect =>
+  | .computationConstructor reference documentation typeParameters computation =>
     -- The constructor takes the failures and the requirements of Effect after the type parameters
     -- of the structure, and the structure takes the monad of Effect at them in place of its monad.
     let channels := ["E", "R"].map fun name ↦ TypeScript.TypeParameter.mk .inferred name none none
@@ -336,7 +358,7 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
       (.arrow ((typeParameters.map (typeParameterOf context .inferred)) ++ channels)
         [.mk (.identifier "fields") (some (.reference (.identifier (typeNameOf reference))
           (typeParameters.map (fun parameter ↦ .reference (.identifier parameter.name) []) ++
-            [.reference (nameOf context effect)
+            [.reference (nameOf context computation)
               [.reference (.identifier "E") [], .reference (.identifier "R") []]])))]
         .inline none (.expression (.identifier "fields")))]
 

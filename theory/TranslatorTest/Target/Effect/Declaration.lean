@@ -1,7 +1,7 @@
 module
 
 meta import Translator.Target.Effect.Declaration
-meta import Translator.Target.TypeScript.Print
+meta import TypeScript.Print
 
 /-!
 # Declaration

@@ -1,7 +1,7 @@
 module
 
 meta import Translator.Target.Effect.Type
-meta import Translator.Target.TypeScript.Print
+meta import TypeScript.Print
 
 /-!
 # Type
@@ -65,7 +65,8 @@ HKT.Kind<Monad, never, never, never, this['Target']>
             [.mk "output" (.parameter "Output"), .mk "next" .target]),
         lowerType context (.sum .string .rational),
         lowerType context
-          (.effect (.parameter "Success") (.parameter "Failure") (.parameter "Requirements")),
+          (.computation (.parameter "Success") (.parameter "Failure")
+            (.parameter "Requirements")),
         lowerType context (.apply (.parameter "Monad") .target)].map
       (·.print)))
 

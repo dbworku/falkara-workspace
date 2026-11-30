@@ -5,7 +5,8 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Declaration
+public import Core.Declaration
+public import Falkara.Translation
 
 /-!
 # Print
@@ -100,11 +101,11 @@ def TypeTerm.toLean (context : Context) : Core.TypeTerm → Except String String
   | .sum left right => do
     return s!"({← constantOf context (.type .sum)} {← TypeTerm.toLean context left} \
       {← TypeTerm.toLean context right})"
-  | .effect success failure requirements => do
+  | .computation success failure requirements => do
     return s!"({← constantOf context (.type .reader)} {← TypeTerm.toLean context requirements} \
       ({← constantOf context (.type .except)} {← TypeTerm.toLean context failure}) \
       {← TypeTerm.toLean context success})"
-  | .effectStream element failure requirements => do
+  | .computationStream element failure requirements => do
     return s!"({← constantOf context (.type .monadicStream)} \
       ({← constantOf context (.type .reader)} {← TypeTerm.toLean context requirements} \
       ({← constantOf context (.type .except)} {← TypeTerm.toLean context failure})) \
@@ -112,7 +113,7 @@ def TypeTerm.toLean (context : Context) : Core.TypeTerm → Except String String
   | .resumption element result => do
     return s!"({← constantOf context (.type .resumption)} {← TypeTerm.toLean context element} \
       {← TypeTerm.toLean context result})"
-  | .effectResumption element result failure requirements => do
+  | .computationResumption element result failure requirements => do
     return s!"({← constantOf context (.type .monadicResumption)} \
       ({← constantOf context (.type .reader)} {← TypeTerm.toLean context requirements} \
       ({← constantOf context (.type .except)} {← TypeTerm.toLean context failure})) \

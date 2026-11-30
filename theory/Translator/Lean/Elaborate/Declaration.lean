@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Declaration
+public import Core.Declaration
 public import Translator.Lean.Elaborate.Type
 
 /-!
@@ -110,9 +110,9 @@ def Declaration.toCore (context : Elaborate.Context) :
   | .instance reference documentation typeParameters body => do
     return .instance reference documentation (← typeParameters.mapM (TypeParameter.toCore context))
       body
-  | .effectConstructor reference documentation typeParameters effect => do
-    return .effectConstructor reference documentation
-      (← typeParameters.mapM (TypeParameter.toCore context)) effect
+  | .computationConstructor reference documentation typeParameters computation => do
+    return .computationConstructor reference documentation
+      (← typeParameters.mapM (TypeParameter.toCore context)) computation
 
 /-- Gives the module of the core that the trees of a module take, or refuses with the reason of the
 first declaration without a translation. -/

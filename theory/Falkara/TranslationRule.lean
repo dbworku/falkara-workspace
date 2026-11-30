@@ -6,7 +6,6 @@ Authors: Filip Falcon
 module
 
 public meta import Falkara.Translation
-public meta import Lean.Elab.Command
 
 import Falkara.Translation
 import Lean.Message
@@ -27,14 +26,14 @@ translation_vector rationalAdd Checks.sumOfHalves
 
 with the constant, the number of arguments that an application of it takes, after `at` the
 constant that its first argument names, or `parameter` for a first argument that is a parameter,
-where the rule holds there alone, and the action of the rule:
-`type` with the word of a former, `structural` with the word of a structural part, `primitive` with
-the word of a primitive, or `erase` with the index of the argument that the application stands
-for. A vector takes the word of its primitive and a closed declaration of the theory, the equation of
-an instance, `translation_instance`, a functor and the theorem that states its action on a morphism
-at a value, the sample of a functor that takes functors, `translation_sample`, the functor and a
-declaration that applies it to functors with instances, and the equation of a value,
-`translation_value`, a closed declaration and the theorem that states it equal to a closed term.
+where the rule holds there alone, and the action of the rule: `type` with the word of a former,
+`structural` with the word of a structural part, `primitive` with the word of a primitive, or
+`erase` with the index of the argument that the application stands for. A vector takes the word of
+its primitive and a closed declaration of the theory, the equation of an instance,
+`translation_instance`, a functor and the theorem that states its action on a morphism at a value,
+the sample of a functor that takes functors, `translation_sample`, the functor and a declaration
+that applies it to functors with instances, and the equation of a value, `translation_value`, a
+closed declaration and the theorem that states it equal to a closed term.
 
 ## Implementation Notes
 
@@ -109,13 +108,13 @@ def actionOf (action : Lean.TSyntax ``translationAction) :
   let argument := action.raw[0][1]
   match action.raw[0][0].getAtomVal, argument.isIdent, argument.isNatLit? with
   | "type", true, _ =>
-    .type <$> wordOf "former" Translation.Former.all Translation.Former.word ⟨argument⟩
+    .type <$> wordOf "former" Translator.Core.Former.all Translator.Core.Former.word ⟨argument⟩
   | "structural", true, _ =>
-    .structural <$>
-      wordOf "structural part" Translation.Structural.all Translation.Structural.word ⟨argument⟩
+    .structural <$> wordOf "structural part" Translator.Core.Structural.all
+      Translator.Core.Structural.word ⟨argument⟩
   | "primitive", true, _ =>
     .primitive <$>
-      wordOf "primitive" Translation.Primitive.all Translation.Primitive.word ⟨argument⟩
+      wordOf "primitive" Translator.Core.Primitive.all Translator.Core.Primitive.word ⟨argument⟩
   | "erase", _, some kept => pure (.erase kept)
   | _, _, _ => Lean.throwErrorAt action "An action is a former, a structural part, a primitive, \
       or an erasure."
@@ -162,7 +161,7 @@ def elaborateVector : Lean.Elab.Command.CommandElab := fun command ↦ do
   let `(translation_vector $primitive:ident $declaration:ident) := command
     | Lean.throwErrorAt command "A vector takes a primitive and a closed declaration."
   let primitive ←
-    wordOf "primitive" Translation.Primitive.all Translation.Primitive.word primitive
+    wordOf "primitive" Translator.Core.Primitive.all Translator.Core.Primitive.word primitive
   let declaration ← constantOf declaration
   Lean.modifyEnv (Translation.translationExtension.addEntry · (.vector { primitive, declaration }))
 

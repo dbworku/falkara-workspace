@@ -74,7 +74,7 @@ info: Except.ok [Translator.Core.Term.pair
  Translator.Core.Term.element (Translator.Core.Term.bound "pair") 0,
  Translator.Core.Term.element (Translator.Core.Term.sample "keys") 0,
  Translator.Core.Term.primitive
-   (Falkara.Translation.Primitive.streamMap)
+   (Translator.Core.Primitive.streamMap)
    [Translator.Core.Term.lambda
       { pattern := Translator.Core.Pattern.name "value", type := none }
       (Translator.Core.Term.element (Translator.Core.Term.bound "value") 0),

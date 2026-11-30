@@ -1,7 +1,8 @@
 module
 
+meta import Falkara.Translation
 meta import Translator.Target.Effect.Rules
-meta import Translator.Target.TypeScript.Print
+meta import TypeScript.Print
 import Falkara.Translation.Vectors
 
 /-!
@@ -87,7 +88,7 @@ characterEquals: a === b (assumption)
 characterNotEquals: a !== b (assumption)
 -/
 #guard_msgs in
-#eval IO.print (String.join (Falkara.Translation.Primitive.all.map fun primitive ↦
+#eval IO.print (String.join (Translator.Core.Primitive.all.map fun primitive ↦
   -- A step of an accumulating map and of a scan and the function of a binary map are functions
   -- that give a function, and the stream, the second option or the second computation is the
   -- third argument.
@@ -101,7 +102,7 @@ characterNotEquals: a !== b (assumption)
     | _ => [.identifier "a", .identifier "b"]
   let written := match Effect.rule primitive with
     | .implemented template trust =>
-      let expression := (template.instantiate primitive.word arguments).toOption.map
+      let expression := (template.instantiate arguments).toOption.map
         TypeScript.Expression.print
       let kind := match trust with
         | .erasure => "erasure"

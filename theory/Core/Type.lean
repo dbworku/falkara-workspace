@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Translator.Core.Reference
+public import Core.Reference
 
 /-!
 # Type
@@ -13,9 +13,9 @@ public import Translator.Core.Reference
 The module defines the types of the core of the translator, which neither the theory nor a target
 dictates: the primitive types, the characters and the natural numbers among them, the type
 parameters, the object of a type lambda, options, arrays, streams, sequences, products, sums,
-effects, objects of type constructors, declarations of the theory with their arguments, functions,
-and morphisms of the category of types, with the type constructors and the arguments they take,
-and the schemas of the types of data.
+computations, objects of type constructors, declarations of the theory with their arguments,
+functions, and morphisms of the category of types, with the type constructors and the arguments
+they take, and the schemas of the types of data.
 
 ## Implementation Notes
 
@@ -26,8 +26,8 @@ any other product are one type in Lean but take two forms in a target.
 An infinite stream and a sequence, which may end, are types of their own, so a target tells them
 apart even where it writes both alike. A stream in the monad of the computations that read
 requirements and may fail is a type of its own as well, with the failure and the requirements of
-its computations, as a target that writes the monad as its effects writes such a stream as a stream
-of its effects.
+its computations, as a target that writes the monad as computations of its own writes such a stream
+as a stream of them.
 
 A morphism of the category of types is a type of its own beside a function type, as Lean tells
 `X ⟶ Y` from `X → Y`, so a target that is Lean writes each back as it was read, while every other
@@ -80,15 +80,15 @@ inductive TypeTerm where
   /-- A binary sum, whose right summand is the one a computation goes on with. -/
   | sum (left right : TypeTerm)
   /-- A computation that reads requirements and either fails or succeeds. -/
-  | effect (success failure requirements : TypeTerm)
+  | computation (success failure requirements : TypeTerm)
   /-- A stream whose elements come one computation after another, each of which reads
   requirements and may fail. -/
-  | effectStream (element failure requirements : TypeTerm)
+  | computationStream (element failure requirements : TypeTerm)
   /-- A resumption, a stream of outputs that may end in a result. -/
   | resumption (element result : TypeTerm)
   /-- A resumption whose steps come one computation after another, each of which reads
   requirements and may fail. -/
-  | effectResumption (element result failure requirements : TypeTerm)
+  | computationResumption (element result failure requirements : TypeTerm)
   /-- The object of a type constructor at a type. -/
   | apply (constructor : Constructor) (argument : TypeTerm)
   /-- A declaration of the theory with its arguments, each with the polarities at which the
@@ -132,7 +132,7 @@ deriving instance Repr, BEq for TypeTerm, Constructor, Argument, NamedType
 category of types is a function: those of a function type without type parameters, the parameter of
 the domain of a morphism followed by the parameters of the function type without type parameters
 that it gives, and no parameters and the type itself otherwise. -/
-def TypeTerm.parametersOf : TypeTerm → List NamedType × TypeTerm
+def TypeTerm.parametersAndResult : TypeTerm → List NamedType × TypeTerm
   | .function [] parameters result => (parameters, result)
   | .morphism domain (.function [] parameters result) => (domain :: parameters, result)
   | .morphism domain codomain => ([domain], codomain)

@@ -42,7 +42,7 @@ info: [Except.ok "(ReaderT R (Except E) target)",
 -/
 #guard_msgs in
 #eval [LeanTarget.TypeTerm.toLean printContext
-    (.effect .target (.parameter "E") (.parameter "R")),
+    (.computation .target (.parameter "E") (.parameter "R")),
   LeanTarget.TypeTerm.toLean printContext
     (.apply (.parameter "F") (.apply (.parameter "m") .target)),
   LeanTarget.TypeTerm.toLean printContext
