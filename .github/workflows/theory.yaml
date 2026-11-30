@@ -1,11 +1,14 @@
 name: Theory
 on:
-  # Only a change to the theory, to the files that the translator writes from it, or to the workflow runs it, as a run takes minutes and the theory changes rarely.
+  # Only a change to the theory, to the files that the translator writes from it or reads, or to the workflow runs it, as a run takes minutes and the theory changes rarely.
   pull_request:
     paths:
       - theory/**
       - libraries/presentation/src/**
       - libraries/simulation/src/**
+      - libraries/simulation/examples/Design/**
+      - applications/editor/src/Palette.theory.ts
+      - applications/editor/designs/**
       - .github/workflows/theory.yaml
   push:
     branches: [main]
@@ -13,6 +16,9 @@ on:
       - theory/**
       - libraries/presentation/src/**
       - libraries/simulation/src/**
+      - libraries/simulation/examples/Design/**
+      - applications/editor/src/Palette.theory.ts
+      - applications/editor/designs/**
       - .github/workflows/theory.yaml
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -68,6 +74,14 @@ jobs:
         run: |
           lake exe translator Presentation ../libraries/presentation/src
           lake exe translator Simulation ../libraries/simulation/src
+      - name: Write the palette of the editor
+        # The editor offers the declarations of the module of Mealy machines as boxes, each with the types and the definition that the theory gives it.
+        working-directory: theory
+        run: lake exe translator palette Simulation Falkara.Simulation.Coalgebra.MealyMachine ../applications/editor/src/Palette.theory.ts
+      - name: Check the sample design
+        # The kernel of Lean checks every box of the design, and the translator writes its diagnostics, its program, and the test of its program, which the example of the package keeps.
+        working-directory: theory
+        run: lake exe translator design Simulation ../applications/editor/designs/Twice.design.json ../libraries/simulation/examples/Design
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -81,11 +95,11 @@ jobs:
       - name: Install the dependencies
         run: npm ci
       - name: Format the generated files
-        # The translator writes the files unformatted and leaves their layout to oxfmt, as the repository formats every other file. It writes every file of the source of Simulation, and the modules of Colorimetry and the tests of the vectors of Presentation.
-        run: npx vp fmt libraries/simulation/src libraries/presentation/src/Colorimetry libraries/presentation/src/Translation.test.ts
+        # The translator writes the files unformatted and leaves their layout to oxfmt, as the repository formats every other file. It writes every file of the source of Simulation, the modules of Colorimetry and the tests of the vectors of Presentation, the palette of the editor, and the files of the sample design.
+        run: npx vp fmt libraries/simulation/src libraries/presentation/src/Colorimetry libraries/presentation/src/Translation.test.ts applications/editor/src/Palette.theory.ts libraries/simulation/examples/Design
       - name: Check that the generated files match the theory
         # A file that the translator changes or writes anew means the theory changed without its files.
         run: |
-          git status --porcelain -- libraries/presentation/src libraries/simulation/src
-          git diff --exit-code -- libraries/presentation/src libraries/simulation/src
-          test -z "$(git status --porcelain -- libraries/presentation/src libraries/simulation/src)"
+          git status --porcelain -- libraries/presentation/src libraries/simulation/src applications/editor/src/Palette.theory.ts libraries/simulation/examples/Design
+          git diff --exit-code -- libraries/presentation/src libraries/simulation/src applications/editor/src/Palette.theory.ts libraries/simulation/examples/Design
+          test -z "$(git status --porcelain -- libraries/presentation/src libraries/simulation/src applications/editor/src/Palette.theory.ts libraries/simulation/examples/Design)"
