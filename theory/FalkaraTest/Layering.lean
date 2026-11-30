@@ -8,28 +8,30 @@ import Translator
 /-!
 # Layering
 
-The module defines the check of the direction of the imports of the theory and the translator: every
-module of `Falkara` and of `Translator` lies in a layer, which its longest prefix in the table of
-the layers names, and imports modules of its own layer and of the layers that the table allows it,
-and no other, and imports the whole of a module, its private declarations and proofs included, by
-`import all`, within its own layer alone or along an edge that the table allows for it. The
-mathematics of the systems, of the colorimetry, and of the command line never import each other,
-and the translator never imports a mathematical module, as it reads the theory when it runs. An
-import that the table forbids but the restructuring of the layers has yet to remove is an
-exception of the table, with its reason, and an exception that no import needs any more fails the
-check as well, so the list of the exceptions shrinks with every move and the check measures the
-restructuring itself.
+The module defines the checks of the layers of the theory and the translator that the linter
+`linter.directoryDependency` of Mathlib leaves out. The linter forbids, as Lean compiles every
+module, the imports between layers that `scripts/forbiddenDirs.json` lists, such as the
+mathematics of the systems, of the colorimetry, and of the command line importing each other, or
+the translator importing a mathematical module. The checks here hold what the linter cannot state:
+every module of `Falkara` and of `Translator` lies in a layer, which its longest prefix in the
+table of the layers names, so that the linter has an entry for it; a module imports the whole of a
+module, its private declarations and proofs included, by `import all`, within its own layer alone
+or along an edge that the table allows for it; and every import that the restructuring of the
+layers has yet to remove, which the list of the linter leaves out on purpose, is an exception with
+its reason, and an exception that no import needs any more fails the check, so the list of the
+linter is tightened with every move and the checks measure the restructuring itself.
 
 ## Implementation Notes
 
-The check reads the imports that Lean records of every module in the header of the environment,
-rather than the text of the files, so it sees every import of every kind, `public`, `meta`, and
+The checks read the imports that Lean records of every module in the header of the environment,
+rather than the text of the files, so they see every import of every kind, `public`, `meta`, and
 `all`, as the compiler resolves it. The root modules `Falkara` and `Translator` import every module
 of their library and lie in no layer, so no module may import them.
 
-The table lies in this module rather than in a library of the theory, as nothing but the check reads
-it, and it replaces every sentence of the form "X never imports Y" of the documentation, which a
-reader could only trust.
+The linter of Mathlib relates prefixes of module names, and a module whose name extends the prefix
+of another layer, such as `Translator.Lean.Design` under `Translator.Lean` or the modules of
+`Translator.Target` under the module itself, takes the forbidden imports of both, so the list
+leaves out the imports that one of them may make, until the layers take names of their own.
 
 The check compares the result with its expected value by `#guard_msgs` on `#eval`, as `#guard`
 emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
@@ -58,26 +60,6 @@ def layers : List (String × List Name) := [
   ("Design", [`Translator.Design, `Translator.Lean.Design, `Translator.Target.Palette]),
   ("Program", [`Translator.Main])]
 
-/-- The layers that every layer may import beside its own. -/
-def allowed : List (String × List String) := [
-  ("Citation", []),
-  ("References", ["Citation"]),
-  ("Simulation", ["Citation", "References"]),
-  ("Presentation", ["Citation", "References"]),
-  ("Cli", ["Citation", "References"]),
-  ("Export", []),
-  ("Translation", ["Citation", "References", "Simulation", "Presentation", "Cli", "Core"]),
-  ("Core", []),
-  ("TypeScript", []),
-  ("Support", ["Citation", "Export", "Translation", "Core", "TypeScript"]),
-  ("Reading", ["Citation", "Export", "Translation", "Core", "Support"]),
-  ("Effect", ["Export", "Core", "TypeScript", "Support"]),
-  ("LeanTarget", ["Translation", "Core", "Support"]),
-  ("Design", ["Citation", "Export", "Translation", "Core", "TypeScript", "Support", "Reading",
-    "Effect", "LeanTarget"]),
-  ("Program", ["Citation", "Export", "Translation", "Core", "TypeScript", "Support", "Reading",
-    "Effect", "LeanTarget", "Design"])]
-
 /-- The edges along which a layer may import the whole of a module of another layer, its proofs
 included, each with its reason. -/
 def wholeImports : List ((String × String) × String) := [
@@ -85,16 +67,17 @@ def wholeImports : List ((String × String) × String) := [
     whites with their proofs, as a theorem imported without its proof is an axiom, which the \
     command `translation_value` refuses.")]
 
-/-- The imports that the table forbids and the restructuring of the layers has yet to remove, each
-as an edge between two layers with its reason. -/
+/-- The imports that the layers forbid and the restructuring of the layers has yet to remove, which
+the list of the linter leaves out, each as an edge between two layers with its reason. -/
 def exceptions : List ((String × String) × String) := [
   (("Citation", "Export"), "The attribute `counterpart` carries the names and the comments of \
     TypeScript beside the citation, until the attribute is split and the theory names no target."),
   (("Core", "Translation"), "The core names the primitives and the formers that the vocabulary \
     of the translation declares, until the vocabulary moves into the core.")]
 
-/-- Gives every import of a module of the theory or the translator that the table forbids, every
-module in no layer, and every exception that no import needs, each as a sentence. -/
+/-- Gives every module of the theory or the translator in no layer, every import of the whole of a
+module across layers along no edge of the table, and every exception that no import needs, each as
+a sentence. -/
 def violationsOf (header : EnvironmentHeader) : List String :=
   let ours := fun (module : Name) ↦ (`Falkara).isPrefixOf module || (`Translator).isPrefixOf module
   let layerOf? := fun (module : Name) ↦
@@ -112,14 +95,10 @@ def violationsOf (header : EnvironmentHeader) : List String :=
     (module, imported, layerOf? module, layerOf? imported.module)
   let forbidden := layered.filterMap fun
     | (module, imported, some layer, some importedLayer) =>
-      if layer == importedLayer ||
-          ((allowed.lookup layer).getD []).contains importedLayer ||
-          (exceptions.lookup (layer, importedLayer)).isSome then
-        if imported.importAll && layer != importedLayer &&
-            (wholeImports.lookup (layer, importedLayer)).isNone then
-          some s!"`{module}` ({layer}) imports all of `{imported.module}` ({importedLayer})"
-        else none
-      else some s!"`{module}` ({layer}) imports `{imported.module}` ({importedLayer})"
+      if imported.importAll && layer != importedLayer &&
+          (wholeImports.lookup (layer, importedLayer)).isNone then
+        some s!"`{module}` ({layer}) imports all of `{imported.module}` ({importedLayer})"
+      else none
     | (module, _, none, _) => some s!"`{module}` lies in no layer"
     | (module, imported, some _, none) =>
       some s!"`{module}` imports `{imported.module}`, which lies in no layer"

@@ -1,0 +1,138 @@
+{
+  "Falkara.Citation": [
+    "Falkara.References",
+    "Falkara.Simulation",
+    "Falkara.Presentation",
+    "Falkara.Cli",
+    "Falkara.ExportTypeScript",
+    "Falkara.Translation",
+    "Falkara.TranslationRule",
+    "Translator"
+  ],
+  "Falkara.Counterpart": [
+    "Falkara.References",
+    "Falkara.Simulation",
+    "Falkara.Presentation",
+    "Falkara.Cli",
+    "Falkara.Translation",
+    "Falkara.TranslationRule",
+    "Translator"
+  ],
+  "Falkara.References": [
+    "Falkara.Simulation",
+    "Falkara.Presentation",
+    "Falkara.Cli",
+    "Falkara.ExportTypeScript",
+    "Falkara.Translation",
+    "Falkara.TranslationRule",
+    "Translator"
+  ],
+  "Falkara.Simulation": [
+    "Falkara.Presentation",
+    "Falkara.Cli",
+    "Falkara.Translation",
+    "Falkara.TranslationRule",
+    "Translator"
+  ],
+  "Falkara.Presentation": [
+    "Falkara.Simulation",
+    "Falkara.Cli",
+    "Falkara.Translation",
+    "Falkara.TranslationRule",
+    "Translator"
+  ],
+  "Falkara.Cli": [
+    "Falkara.Simulation",
+    "Falkara.Presentation",
+    "Falkara.Translation",
+    "Falkara.TranslationRule",
+    "Translator"
+  ],
+  "Falkara.ExportTypeScript": [
+    "Falkara.Citation",
+    "Falkara.Counterpart",
+    "Falkara.References",
+    "Falkara.Simulation",
+    "Falkara.Presentation",
+    "Falkara.Cli",
+    "Falkara.Translation",
+    "Falkara.TranslationRule",
+    "Translator"
+  ],
+  "Falkara.Translation": [
+    "Translator.Target",
+    "Translator.Lean",
+    "Translator.Design",
+    "Translator.Main",
+    "Translator.Refusal",
+    "Translator.Path"
+  ],
+  "Falkara.TranslationRule": [
+    "Translator.Target",
+    "Translator.Lean",
+    "Translator.Design",
+    "Translator.Main",
+    "Translator.Refusal",
+    "Translator.Path"
+  ],
+  "Translator": ["Falkara.Simulation", "Falkara.Presentation", "Falkara.Cli"],
+  "Translator.Core": [
+    "Falkara.Counterpart",
+    "Falkara.References",
+    "Falkara.ExportTypeScript",
+    "Falkara.TranslationRule",
+    "Translator.Target",
+    "Translator.Lean",
+    "Translator.Design",
+    "Translator.Main",
+    "Translator.Refusal",
+    "Translator.Path"
+  ],
+  "Translator.Target.TypeScript": [
+    "Falkara",
+    "Translator.Core",
+    "Translator.Target.Effect",
+    "Translator.Target.Lean",
+    "Translator.Target.Palette",
+    "Translator.Lean",
+    "Translator.Design",
+    "Translator.Main",
+    "Translator.Refusal",
+    "Translator.Path"
+  ],
+  "Translator.Refusal": [
+    "Falkara.References",
+    "Translator.Lean",
+    "Translator.Target.Effect",
+    "Translator.Target.Lean",
+    "Translator.Target.Palette",
+    "Translator.Design",
+    "Translator.Main"
+  ],
+  "Translator.Path": [
+    "Falkara.References",
+    "Translator.Lean",
+    "Translator.Target.Effect",
+    "Translator.Target.Lean",
+    "Translator.Target.Palette",
+    "Translator.Design",
+    "Translator.Main"
+  ],
+  "Translator.Lean": ["Translator.Target.Effect", "Translator.Target.Lean", "Translator.Main"],
+  "Translator.Target.Effect": [
+    "Translator.Lean",
+    "Translator.Target.Lean",
+    "Translator.Target.Palette",
+    "Translator.Design",
+    "Translator.Main"
+  ],
+  "Translator.Target.Lean": [
+    "Translator.Lean",
+    "Translator.Target.Effect",
+    "Translator.Target.Palette",
+    "Translator.Design",
+    "Translator.Main"
+  ],
+  "Translator.Design": ["Translator.Main"],
+  "Translator.Target.Palette": ["Translator.Main"]
+}
