@@ -6,7 +6,8 @@
     "paths": {
       "@falkara/simulation": ["./src/Entrypoint.ts"],
       "@falkara/simulation/*": ["./src/*.ts"]
-    } // Public paths of the examples resolved to the source of the package.
+    }, // Public paths of the examples resolved to the source of the package.
+    "types": ["vite-plus/client"] // Host API of the tests checked against the client of Vite+.
   },
   "include": ["**/*.ts"]
 }

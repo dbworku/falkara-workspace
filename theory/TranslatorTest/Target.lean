@@ -6,9 +6,10 @@ meta import Translator.Target
 # Target
 
 The module defines the checks of the rules of a target: the reason of a primitive that the target
-does not implement is read from its rule, and the audit refuses an assumption without a vector and
-an expression of a template that names a variable it does not bind, never a structural rule, a
-verified assumption, or an expression that binds every variable it names.
+does not implement is read from its rule, and the audit refuses an assumption without a vector, an
+expression of a template that names a variable it does not bind, and an exported function without a
+vector, never a structural rule, a verified assumption, an expression that binds every variable it
+names, or a function with a vector.
 
 ## Implementation Notes
 
@@ -34,7 +35,7 @@ error: The rule of the target for `rationalNegate` holds an expression that name
           .inline none (.expression (.array [.identifier "second", .identifier "first"]))))
         .structural
     | _ => .implemented (.argument 0) .structural
-  (audit rule fun _ ↦ true).forM fun refusal ↦ Lean.logError refusal.render
+  (audit rule (fun _ ↦ true) [] fun _ ↦ true).forM fun refusal ↦ Lean.logError refusal.render
 
 /--
 error: The rule of the target for `rationalAdd` assumes that the sum is the sum, and no vector checks it.
@@ -48,5 +49,15 @@ info: [none, some "a sum of two values is out of reach"]
     | .rationalSubtract => .implemented (.argument 0) (.assumption "the difference is the difference")
     | .rationalMultiply => .unavailable "a sum of two values is out of reach"
     | _ => .implemented (.argument 0) .structural
-  (audit rule (· == .rationalSubtract)).forM fun refusal ↦ Lean.logError refusal.render
+  (audit rule (· == .rationalSubtract) [] fun _ ↦ true).forM fun refusal ↦
+    Lean.logError refusal.render
   return [unavailableOf rule .rationalAdd, unavailableOf rule .rationalMultiply]
+
+/--
+error: The binding exports the function `Point.translate`, and no vector checks it, so the function that a target writes from its definition is checked at no value.
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  (audit (fun _ ↦ .implemented (.argument 0) .structural) (fun _ ↦ true)
+      [`Point.translate, `Point.scale] (· == `Point.scale)).forM fun refusal ↦
+    Lean.logError refusal.render

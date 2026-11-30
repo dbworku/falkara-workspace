@@ -68,5 +68,5 @@ jobs:
       - name: Install the dependencies
         run: npm ci
       - name: Test the Worker in workerd
-        # Bundles the Worker as Alchemy bundles it for a deploy and runs it once in workerd with its Durable Object: the checker answers the image of the palette, checks and runs both sample diagrams with the outputs the translator gives, refuses an ill-typed diagram and a text of Lean, keeps to its protocol, and answers that it is unavailable where its image has one byte changed in a value or in a proof, or holds a value or a proof of another declaration, well-formed and of another type, which the kernel refuses as a mismatch of types.
+        # Bundles the Worker as Alchemy bundles it for a deploy and runs it once in workerd with its Durable Object: the checker answers the image of the palette, checks and runs both sample diagrams with the outputs the program `design` gives, refuses an ill-typed diagram and a text of Lean, keeps to its protocol, and answers that it is unavailable where its image has one byte changed in a value or in a proof, or holds a value or a proof of another declaration, well-formed and of another type, which the kernel refuses as a mismatch of types.
         run: npx vpx applications/checker/test/Run.ts

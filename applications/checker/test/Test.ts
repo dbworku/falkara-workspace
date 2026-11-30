@@ -2,9 +2,9 @@ import { Clock, Data, Effect, Schema } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http';
 import { HttpApiClient } from 'effect/http-api';
 
-import accumulatorDiagnostics from '../../../libraries/simulation/examples/Design/Accumulator.wiring.diagnostics.json';
-import twiceDiagnostics from '../../../libraries/simulation/examples/Design/Twice.wiring.diagnostics.json';
+import accumulatorDiagnostics from '../../editor/designs/Accumulator.wiring.diagnostics.json';
 import accumulator from '../../editor/designs/Accumulator.wiring.json';
+import twiceDiagnostics from '../../editor/designs/Twice.wiring.diagnostics.json';
 import twice from '../../editor/designs/Twice.wiring.json';
 import { image } from '../../editor/src/Palette.theory';
 import { Api } from '../src/Api';
@@ -26,7 +26,7 @@ interface Env {
 /** A check of the test that does not hold, with what was expected and what came. */
 class Failed extends Data.TaggedError('Failed')<{ readonly message: string }> {}
 
-/** A schema of what the test compares of the diagnostics of a design: whether Lean accepts it, every refusal, and the run that the kernel of Lean computed, which the checker and the translator give alike. */
+/** A schema of what the test compares of the diagnostics of a design: whether Lean accepts it, every refusal, and the run that the kernel of Lean computed, which the checker and the program `design` give alike. */
 const Answer = Schema.Struct({
   design: Schema.String,
   accepted: Schema.Boolean,
@@ -62,7 +62,7 @@ const pairFactor = {
   ),
 };
 
-/** Twice with the factor of `box-8` given as a text of Lean, which only the translator elaborates. */
+/** Twice with the factor of `box-8` given as a text of Lean, which only the program `design` elaborates. */
 const textFactor = {
   ...twice,
   boxes: twice.boxes.map((box) =>
@@ -105,7 +105,7 @@ const checks = Effect.gen(function* () {
         const translated = yield* Schema.decodeEffect(Answer)(expected);
         if (answer.design !== name || !answer.accepted || !sameRun(answer, translated))
           return yield* new Failed({
-            message: `Expected ${name} accepted with the run the translator gives, and the checker answers ${JSON.stringify(answer)}`,
+            message: `Expected ${name} accepted with the run the program design gives, and the checker answers ${JSON.stringify(answer)}`,
           });
         return yield* Effect.log(
           `${name} answered in ${(yield* Clock.currentTimeMillis) - before} ms`,

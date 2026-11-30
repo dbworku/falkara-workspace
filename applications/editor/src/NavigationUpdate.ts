@@ -1,0 +1,138 @@
+import { Command } from '@effect/ui';
+import { HtmlCommand } from '@effect/ui/html';
+import { Array, Option } from 'effect';
+
+import { canvas } from '#src/CanvasView';
+import { fitting, gliding, selecting } from '#src/Changes';
+import {
+  EditorDef,
+  EditorMessage,
+  type View,
+  type ZoomDirection,
+  fitOf,
+  selectedBoxesOf,
+} from '#src/EditorDefinition';
+import * as Geometry from '#src/Geometry';
+import { menuItem } from '#src/MenuView';
+
+/** The Command that zooms the view a way about the centre of the canvas panel: it works out the level to go to from the view as it is, the next level in or out, or the size of the canvas itself, and measures the panel, whose centre nothing else gives. */
+const zoomAboutCentre = (view: View, direction: typeof ZoomDirection.Type) =>
+  HtmlCommand.measure(canvas, (rect) =>
+    EditorMessage.CompletedMeasureZoom({
+      zoom:
+        direction === 'reset'
+          ? 1
+          : direction === 'in'
+            ? Option.getOrElse(
+                Array.findFirst(Geometry.zoomLevels, (level) => level > view.zoom),
+                () => Geometry.maximumZoom,
+              )
+            : Option.getOrElse(
+                Array.findLast(Geometry.zoomLevels, (level) => level < view.zoom),
+                () => Geometry.minimumZoom,
+              ),
+      centre: Option.match(rect, {
+        onNone: () => null,
+        onSome: (rect) => ({ x: rect.width / 2, y: rect.height / 2 }),
+      }),
+    }),
+  );
+
+/** The update of the navigation: the zoom level and its menu, a fit, undo and redo, and the steps of the zoom by its buttons and keys. */
+export const navigationUpdate = {
+  ClickedZoomLevel: EditorDef.update('ClickedZoomLevel', ($) =>
+    $.evolve({ zoomMenu: (open) => !open, menu: null, quickAdd: null }).run(
+      HtmlCommand.Focus.make({ ref: menuItem(0) }).pipe(Command.asNoop),
+    ),
+  ),
+  // The view fits every box, or the selected ones, as large as the panel shows them whole but never larger than their own size, or goes to a level about the middle of the panel; either glides there, once the panel is measured as it is laid out now.
+  ChoseZoom: EditorDef.update('ChoseZoom', ($, { choice }) =>
+    typeof choice === 'number'
+      ? $.evolve({ zoomMenu: false }).run(
+          HtmlCommand.measure(canvas, (rect) =>
+            EditorMessage.CompletedMeasureZoom({
+              zoom: choice,
+              centre: Option.match(rect, {
+                onNone: () => null,
+                onSome: (rect) => ({ x: rect.width / 2, y: rect.height / 2 }),
+              }),
+            }),
+          ),
+        )
+      : $.evolve({ zoomMenu: false }).run(
+          fitting(
+            choice === 'fit' ? $.model.design.boxes.map((box) => box.id) : selectedBoxesOf($.model),
+          ),
+        ),
+  ),
+  // The panel as it was measured is the panel from now on, as the browser tells of a change of its size only after it is laid out, and the view fits the boxes in it.
+  CompletedMeasureFit: EditorDef.update('CompletedMeasureFit', ($, { ids, panel }) =>
+    $.evolve({
+      panel: (old) => panel ?? old,
+      ...Option.match(
+        fitOf({ ...$.model, panel: panel ?? $.model.panel }, $.model.design, ids, 1),
+        {
+          onNone: () => ({}),
+          onSome: gliding,
+        },
+      ),
+    }),
+  ),
+  // Undo puts back the design before the last change, and redo the one undone last; what the person was doing on the design changed is done with.
+  PressedUndo: EditorDef.update('PressedUndo', ($) =>
+    Option.match(Array.last($.model.history.past), {
+      onNone: () => $.model,
+      onSome: (design) =>
+        $.evolve({
+          design,
+          history: {
+            past: $.model.history.past.slice(0, -1),
+            future: [$.model.design, ...$.model.history.future],
+          },
+          edit: null,
+          ...selecting(null),
+          connecting: null,
+          renaming: null,
+          refused: null,
+          inserted: null,
+        }),
+    }),
+  ),
+  PressedRedo: EditorDef.update('PressedRedo', ($) =>
+    Option.match(Array.head($.model.history.future), {
+      onNone: () => $.model,
+      onSome: (design) =>
+        $.evolve({
+          design,
+          history: {
+            past: [...$.model.history.past, $.model.design],
+            future: $.model.history.future.slice(1),
+          },
+          edit: null,
+          ...selecting(null),
+          connecting: null,
+          renaming: null,
+          refused: null,
+          inserted: null,
+        }),
+    }),
+  ),
+  // Zooming by a button or a key keeps the centre of the panel where it is, which the panel is measured for.
+  ClickedZoom: EditorDef.update('ClickedZoom', ($, { direction }) =>
+    $.run(zoomAboutCentre($.model.view, direction)),
+  ),
+  PressedZoom: EditorDef.update('PressedZoom', ($, { direction }) =>
+    $.run(zoomAboutCentre($.model.view, direction)),
+  ),
+  // The point of the canvas at the centre of the panel stays there as the canvas is drawn at the new zoom, which it glides to; a panel that is not drawn zooms about its corner.
+  CompletedMeasureZoom: EditorDef.update('CompletedMeasureZoom', ($, { zoom, centre }) =>
+    $.evolve({
+      gliding: true,
+      view: (view) => ({
+        x: (centre?.x ?? 0) - ((centre?.x ?? 0) - view.x) * (zoom / view.zoom),
+        y: (centre?.y ?? 0) - ((centre?.y ?? 0) - view.y) * (zoom / view.zoom),
+        zoom,
+      }),
+    }),
+  ),
+};

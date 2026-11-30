@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Rational, Schema, Stream } from 'effect';
+import { Effect, Function, Option, Rational, Result, Schema, Stream } from 'effect';
 
 import * as MealyMachine from '#src/Coalgebra/MealyMachine';
 
@@ -980,4 +980,860 @@ describe('Coalgebra/MealyMachine', () => {
       expect(actual).toEqual(expected);
     },
   );
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of differences upon 1, 2, and then 3 without end. */
+  it('behavior', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          MealyMachine.behavior(
+            MealyMachine.make({
+              structure: (state: Rational.Rational) => (input: Rational.Rational) => ({
+                output: Rational.subtract(state, input),
+                next: Rational.sum(state, Rational.multiply(Rational.fromBigInt(2n), input)),
+              }),
+            }),
+            Rational.fromBigInt(0n),
+            Stream.prepend(
+              Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                Rational.fromBigInt(2n),
+              ]),
+              [Rational.fromBigInt(1n)],
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(-1n), Rational.fromBigInt(0n), Rational.fromBigInt(3n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the steps of the machine of differences upon 1, 2, and then 3 without end. */
+  it('steps', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          Stream.map(
+            MealyMachine.steps(
+              MealyMachine.make({
+                structure: (state: Rational.Rational) => (input: Rational.Rational) => ({
+                  output: Rational.subtract(state, input),
+                  next: Rational.sum(state, Rational.multiply(Rational.fromBigInt(2n), input)),
+                }),
+              }),
+              Rational.fromBigInt(0n),
+              Stream.prepend(
+                Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                  Rational.fromBigInt(2n),
+                ]),
+                [Rational.fromBigInt(1n)],
+              ),
+            ),
+            (step: { readonly output: Rational.Rational; readonly next: Rational.Rational }) =>
+              [step.output, step.next] as const,
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [
+      [Rational.fromBigInt(-1n), Rational.fromBigInt(2n)],
+      [Rational.fromBigInt(0n), Rational.fromBigInt(6n)],
+      [Rational.fromBigInt(3n), Rational.fromBigInt(12n)],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of differences, each tripled, upon 1, 2, and then 3 without end. */
+  it('mapOutput', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          MealyMachine.behavior(
+            MealyMachine.mapOutput(
+              MealyMachine.make({
+                structure: (state: Rational.Rational) => (input: Rational.Rational) => ({
+                  output: Rational.subtract(state, input),
+                  next: Rational.sum(state, Rational.multiply(Rational.fromBigInt(2n), input)),
+                }),
+              }),
+              (output: Rational.Rational) => Rational.multiply(output, Rational.fromBigInt(3n)),
+            ),
+            Rational.fromBigInt(0n),
+            Stream.prepend(
+              Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                Rational.fromBigInt(2n),
+              ]),
+              [Rational.fromBigInt(1n)],
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(-3n), Rational.fromBigInt(0n), Rational.fromBigInt(9n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of differences whose every step is a computation, each tripled, upon 1, 2, and then none. */
+  it('mapOutputEffect', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              MealyMachine.behaviorEffect(
+                MealyMachine.mapOutputEffect(
+                  MealyMachine.makeEffect({
+                    structure:
+                      (state: Rational.Rational) => (input: Option.Option<Rational.Rational>) =>
+                        Effect.map(
+                          Option.getOrElse(
+                            Option.map(input, (number: Rational.Rational) =>
+                              Effect.succeed(number),
+                            ),
+                            Function.constant(Effect.fail(state)),
+                          ),
+                          (number: Rational.Rational) => ({
+                            output: Rational.subtract(state, number),
+                            next: Rational.sum(
+                              state,
+                              Rational.multiply(Rational.fromBigInt(2n), number),
+                            ),
+                          }),
+                        ),
+                  }),
+                  (output: Rational.Rational) => Rational.multiply(output, Rational.fromBigInt(3n)),
+                ),
+                Rational.fromBigInt(0n),
+                Stream.prepend(
+                  Stream.prepend(Stream.forever(Stream.succeed(Option.none())), [
+                    Option.some(Rational.fromBigInt(2n)),
+                  ]),
+                  [Option.some(Rational.fromBigInt(1n))],
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(-3n)]),
+      Result.succeed([Rational.fromBigInt(-3n), Rational.fromBigInt(0n)]),
+      Result.fail(Rational.fromBigInt(6n)),
+      Result.fail(Rational.fromBigInt(6n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of differences upon 1, 2, and then 3 without end, each increased by 10 before the machine takes it. */
+  it('mapInput', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          MealyMachine.behavior(
+            MealyMachine.mapInput(
+              MealyMachine.make({
+                structure: (state: Rational.Rational) => (input: Rational.Rational) => ({
+                  output: Rational.subtract(state, input),
+                  next: Rational.sum(state, Rational.multiply(Rational.fromBigInt(2n), input)),
+                }),
+              }),
+              (input: Rational.Rational) => Rational.sum(input, Rational.fromBigInt(10n)),
+            ),
+            Rational.fromBigInt(0n),
+            Stream.prepend(
+              Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                Rational.fromBigInt(2n),
+              ]),
+              [Rational.fromBigInt(1n)],
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [
+      Rational.fromBigInt(-11n),
+      Rational.fromBigInt(10n),
+      Rational.fromBigInt(33n),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of differences fed into an accumulator, upon 1, 2, and then 3 without end. */
+  it('series', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          MealyMachine.behavior(
+            MealyMachine.series(
+              MealyMachine.make({
+                structure: (state: Rational.Rational) => (input: Rational.Rational) => ({
+                  output: Rational.subtract(state, input),
+                  next: Rational.sum(state, Rational.multiply(Rational.fromBigInt(2n), input)),
+                }),
+              }),
+              MealyMachine.make({
+                structure: (state: Rational.Rational) => (input: Rational.Rational) => ({
+                  output: Rational.sum(state, input),
+                  next: Rational.sum(state, input),
+                }),
+              }),
+            ),
+            [Rational.fromBigInt(0n), Rational.fromBigInt(5n)] as const,
+            Stream.prepend(
+              Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                Rational.fromBigInt(2n),
+              ]),
+              [Rational.fromBigInt(1n)],
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(4n), Rational.fromBigInt(4n), Rational.fromBigInt(7n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of differences whose every step is a computation fed into an accumulator, upon 1, 2, and then none. */
+  it('seriesEffect', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              MealyMachine.behaviorEffect(
+                MealyMachine.seriesEffect(
+                  MealyMachine.makeEffect({
+                    structure:
+                      (state: Rational.Rational) => (input: Option.Option<Rational.Rational>) =>
+                        Effect.map(
+                          Option.getOrElse(
+                            Option.map(input, (number: Rational.Rational) =>
+                              Effect.succeed(number),
+                            ),
+                            Function.constant(Effect.fail(state)),
+                          ),
+                          (number: Rational.Rational) => ({
+                            output: Rational.subtract(state, number),
+                            next: Rational.sum(
+                              state,
+                              Rational.multiply(Rational.fromBigInt(2n), number),
+                            ),
+                          }),
+                        ),
+                  }),
+                  MealyMachine.makeEffect({
+                    structure: (state: Rational.Rational) => (input: Rational.Rational) =>
+                      Effect.succeed({
+                        output: Rational.sum(state, input),
+                        next: Rational.sum(state, input),
+                      }),
+                  }),
+                ),
+                [Rational.fromBigInt(0n), Rational.fromBigInt(5n)] as const,
+                Stream.prepend(
+                  Stream.prepend(Stream.forever(Stream.succeed(Option.none())), [
+                    Option.some(Rational.fromBigInt(2n)),
+                  ]),
+                  [Option.some(Rational.fromBigInt(1n))],
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(4n)]),
+      Result.succeed([Rational.fromBigInt(4n), Rational.fromBigInt(4n)]),
+      Result.fail(Rational.fromBigInt(6n)),
+      Result.fail(Rational.fromBigInt(6n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of differences beside an accumulator, upon the pairs of 1, 2, and then 3 without end, and of 5. */
+  it('parallel', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          MealyMachine.behavior(
+            MealyMachine.parallel(
+              MealyMachine.make({
+                structure: (state: Rational.Rational) => (input: Rational.Rational) => ({
+                  output: Rational.subtract(state, input),
+                  next: Rational.sum(state, Rational.multiply(Rational.fromBigInt(2n), input)),
+                }),
+              }),
+              MealyMachine.make({
+                structure: (state: Rational.Rational) => (input: Rational.Rational) => ({
+                  output: Rational.sum(state, input),
+                  next: Rational.sum(state, input),
+                }),
+              }),
+            ),
+            [Rational.fromBigInt(0n), Rational.fromBigInt(5n)] as const,
+            Stream.zip(
+              Stream.prepend(
+                Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                  Rational.fromBigInt(2n),
+                ]),
+                [Rational.fromBigInt(1n)],
+              ),
+              Stream.forever(Stream.succeed(Rational.fromBigInt(5n))),
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [
+      [Rational.fromBigInt(-1n), Rational.fromBigInt(10n)],
+      [Rational.fromBigInt(0n), Rational.fromBigInt(15n)],
+      [Rational.fromBigInt(3n), Rational.fromBigInt(20n)],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of two machines whose every step is a computation side by side upon the pairs of 1, 2, and then none, the first of which fails with its state and the second with its state increased by 100 upon none, so the binary map fails with the failure of the first. */
+  it('parallelEffect', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              MealyMachine.behaviorEffect(
+                MealyMachine.parallelEffect(
+                  MealyMachine.makeEffect({
+                    structure:
+                      (state: Rational.Rational) => (input: Option.Option<Rational.Rational>) =>
+                        Effect.map(
+                          Option.getOrElse(
+                            Option.map(input, (number: Rational.Rational) =>
+                              Effect.succeed(number),
+                            ),
+                            Function.constant(Effect.fail(state)),
+                          ),
+                          (number: Rational.Rational) => ({
+                            output: Rational.subtract(state, number),
+                            next: Rational.sum(
+                              state,
+                              Rational.multiply(Rational.fromBigInt(2n), number),
+                            ),
+                          }),
+                        ),
+                  }),
+                  MealyMachine.makeEffect({
+                    structure:
+                      (state: Rational.Rational) => (input: Option.Option<Rational.Rational>) =>
+                        Effect.map(
+                          Option.getOrElse(
+                            Option.map(input, (number: Rational.Rational) =>
+                              Effect.succeed(number),
+                            ),
+                            Function.constant(
+                              Effect.fail(Rational.sum(state, Rational.fromBigInt(100n))),
+                            ),
+                          ),
+                          (number: Rational.Rational) => ({
+                            output: Rational.sum(state, number),
+                            next: Rational.sum(state, number),
+                          }),
+                        ),
+                  }),
+                ),
+                [Rational.fromBigInt(0n), Rational.fromBigInt(5n)] as const,
+                Stream.zip(
+                  Stream.prepend(
+                    Stream.prepend(Stream.forever(Stream.succeed(Option.none())), [
+                      Option.some(Rational.fromBigInt(2n)),
+                    ]),
+                    [Option.some(Rational.fromBigInt(1n))],
+                  ),
+                  Stream.prepend(
+                    Stream.prepend(Stream.forever(Stream.succeed(Option.none())), [
+                      Option.some(Rational.fromBigInt(2n)),
+                    ]),
+                    [Option.some(Rational.fromBigInt(1n))],
+                  ),
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([[Rational.fromBigInt(-1n), Rational.fromBigInt(6n)]]),
+      Result.succeed([
+        [Rational.fromBigInt(-1n), Rational.fromBigInt(6n)],
+        [Rational.fromBigInt(0n), Rational.fromBigInt(8n)],
+      ]),
+      Result.fail(Rational.fromBigInt(6n)),
+      Result.fail(Rational.fromBigInt(6n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of the square upon 1, 2, and then 3 without end. */
+  it('ofFunction', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          MealyMachine.behavior(
+            MealyMachine.ofFunction((input: Rational.Rational) => Rational.multiply(input, input)),
+            undefined,
+            Stream.prepend(
+              Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                Rational.fromBigInt(2n),
+              ]),
+              [Rational.fromBigInt(1n)],
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(1n), Rational.fromBigInt(4n), Rational.fromBigInt(9n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of the square whose every step is a computation upon 1, 2, and then 3 without end. */
+  it('ofFunctionEffect', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              MealyMachine.behaviorEffect(
+                MealyMachine.ofFunctionEffect((input: Rational.Rational) =>
+                  Rational.multiply(input, input),
+                ),
+                undefined,
+                Stream.prepend(
+                  Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                    Rational.fromBigInt(2n),
+                  ]),
+                  [Rational.fromBigInt(1n)],
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.succeed([Rational.fromBigInt(1n), Rational.fromBigInt(4n)]),
+      Result.succeed([Rational.fromBigInt(1n), Rational.fromBigInt(4n), Rational.fromBigInt(9n)]),
+      Result.succeed([
+        Rational.fromBigInt(1n),
+        Rational.fromBigInt(4n),
+        Rational.fromBigInt(9n),
+        Rational.fromBigInt(9n),
+      ]),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the identity machine upon 1, 2, and then 3 without end. */
+  it('identity', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          MealyMachine.behavior(
+            MealyMachine.identity(),
+            undefined,
+            Stream.prepend(
+              Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                Rational.fromBigInt(2n),
+              ]),
+              [Rational.fromBigInt(1n)],
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(1n), Rational.fromBigInt(2n), Rational.fromBigInt(3n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the identity machine whose every step is a computation upon 1, 2, and then 3 without end. */
+  it('identityEffect', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              MealyMachine.behaviorEffect(
+                MealyMachine.identityEffect(),
+                undefined,
+                Stream.prepend(
+                  Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                    Rational.fromBigInt(2n),
+                  ]),
+                  [Rational.fromBigInt(1n)],
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(1n)]),
+      Result.succeed([Rational.fromBigInt(1n), Rational.fromBigInt(2n)]),
+      Result.succeed([Rational.fromBigInt(1n), Rational.fromBigInt(2n), Rational.fromBigInt(3n)]),
+      Result.succeed([
+        Rational.fromBigInt(1n),
+        Rational.fromBigInt(2n),
+        Rational.fromBigInt(3n),
+        Rational.fromBigInt(3n),
+      ]),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of the sum upon the pairs of 1, 2, and then 3 without end, and of 5. */
+  it('add', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          MealyMachine.behavior(
+            MealyMachine.add(),
+            undefined,
+            Stream.zip(
+              Stream.prepend(
+                Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                  Rational.fromBigInt(2n),
+                ]),
+                [Rational.fromBigInt(1n)],
+              ),
+              Stream.forever(Stream.succeed(Rational.fromBigInt(5n))),
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(6n), Rational.fromBigInt(7n), Rational.fromBigInt(8n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of the sum whose every step is a computation upon the pairs of 1, 2, and then 3 without end, and of 5. */
+  it('addEffect', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              MealyMachine.behaviorEffect(
+                MealyMachine.addEffect(),
+                undefined,
+                Stream.zip(
+                  Stream.prepend(
+                    Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                      Rational.fromBigInt(2n),
+                    ]),
+                    [Rational.fromBigInt(1n)],
+                  ),
+                  Stream.forever(Stream.succeed(Rational.fromBigInt(5n))),
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(6n)]),
+      Result.succeed([Rational.fromBigInt(6n), Rational.fromBigInt(7n)]),
+      Result.succeed([Rational.fromBigInt(6n), Rational.fromBigInt(7n), Rational.fromBigInt(8n)]),
+      Result.succeed([
+        Rational.fromBigInt(6n),
+        Rational.fromBigInt(7n),
+        Rational.fromBigInt(8n),
+        Rational.fromBigInt(8n),
+      ]),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of the product with -3 upon 1, 2, and then 3 without end. */
+  it('scale', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          MealyMachine.behavior(
+            MealyMachine.scale(Rational.negate(Rational.fromBigInt(3n))),
+            undefined,
+            Stream.prepend(
+              Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                Rational.fromBigInt(2n),
+              ]),
+              [Rational.fromBigInt(1n)],
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(-3n), Rational.fromBigInt(-6n), Rational.fromBigInt(-9n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of the product with -3 whose every step is a computation upon 1, 2, and then 3 without end. */
+  it('scaleEffect', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              MealyMachine.behaviorEffect(
+                MealyMachine.scaleEffect(Rational.negate(Rational.fromBigInt(3n))),
+                undefined,
+                Stream.prepend(
+                  Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                    Rational.fromBigInt(2n),
+                  ]),
+                  [Rational.fromBigInt(1n)],
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(-3n)]),
+      Result.succeed([Rational.fromBigInt(-3n), Rational.fromBigInt(-6n)]),
+      Result.succeed([
+        Rational.fromBigInt(-3n),
+        Rational.fromBigInt(-6n),
+        Rational.fromBigInt(-9n),
+      ]),
+      Result.succeed([
+        Rational.fromBigInt(-3n),
+        Rational.fromBigInt(-6n),
+        Rational.fromBigInt(-9n),
+        Rational.fromBigInt(-9n),
+      ]),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine that feeds back the sum of its state and its input, starting from 0 with 1 fed back, upon 1, 2, and then 3 without end. */
+  it('feedback', () => {
+    const actual = Effect.runSync(
+      Stream.runCollect(
+        Stream.take(
+          MealyMachine.behavior(
+            MealyMachine.feedback(
+              MealyMachine.make({
+                structure:
+                  (state: Rational.Rational) =>
+                  (pair: readonly [Rational.Rational, Rational.Rational]) => ({
+                    output: [
+                      Rational.subtract(pair[0], pair[1]),
+                      Rational.sum(state, pair[0]),
+                    ] as const,
+                    next: Rational.sum(state, Rational.fromBigInt(1n)),
+                  }),
+              }),
+            ),
+            [Rational.fromBigInt(0n), Rational.fromBigInt(1n)] as const,
+            Stream.prepend(
+              Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(3n))), [
+                Rational.fromBigInt(2n),
+              ]),
+              [Rational.fromBigInt(1n)],
+            ),
+          ),
+          3,
+        ),
+      ),
+    );
+    const expected = [Rational.fromBigInt(0n), Rational.fromBigInt(1n), Rational.fromBigInt(0n)];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine whose every step is a computation that feeds back the sum of its state and its input, starting from 0 with 1 fed back, upon 1, 2, and then none, which fails with its state upon none. */
+  it('feedbackEffect', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              MealyMachine.behaviorEffect(
+                MealyMachine.feedbackEffect(
+                  MealyMachine.makeEffect({
+                    structure:
+                      (state: Rational.Rational) =>
+                      (pair: readonly [Option.Option<Rational.Rational>, Rational.Rational]) =>
+                        Effect.map(
+                          Option.getOrElse(
+                            Option.map(pair[0], (number: Rational.Rational) =>
+                              Effect.succeed(number),
+                            ),
+                            Function.constant(Effect.fail(state)),
+                          ),
+                          (number: Rational.Rational) => ({
+                            output: [
+                              Rational.subtract(number, pair[1]),
+                              Rational.sum(state, number),
+                            ] as const,
+                            next: Rational.sum(state, Rational.fromBigInt(1n)),
+                          }),
+                        ),
+                  }),
+                ),
+                [Rational.fromBigInt(0n), Rational.fromBigInt(1n)] as const,
+                Stream.prepend(
+                  Stream.prepend(Stream.forever(Stream.succeed(Option.none())), [
+                    Option.some(Rational.fromBigInt(2n)),
+                  ]),
+                  [Option.some(Rational.fromBigInt(1n))],
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(0n)]),
+      Result.succeed([Rational.fromBigInt(0n), Rational.fromBigInt(1n)]),
+      Result.fail(Rational.fromBigInt(2n)),
+      Result.fail(Rational.fromBigInt(2n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the outputs of the machine of differences whose every step is a computation upon 1, 2, and then none, which fails with its state upon none. */
+  it('behaviorM', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              MealyMachine.behaviorEffect(
+                MealyMachine.makeEffect({
+                  structure:
+                    (state: Rational.Rational) => (input: Option.Option<Rational.Rational>) =>
+                      Effect.map(
+                        Option.getOrElse(
+                          Option.map(input, (number: Rational.Rational) => Effect.succeed(number)),
+                          Function.constant(Effect.fail(state)),
+                        ),
+                        (number: Rational.Rational) => ({
+                          output: Rational.subtract(state, number),
+                          next: Rational.sum(
+                            state,
+                            Rational.multiply(Rational.fromBigInt(2n), number),
+                          ),
+                        }),
+                      ),
+                }),
+                Rational.fromBigInt(0n),
+                Stream.prepend(
+                  Stream.prepend(Stream.forever(Stream.succeed(Option.none())), [
+                    Option.some(Rational.fromBigInt(2n)),
+                  ]),
+                  [Option.some(Rational.fromBigInt(1n))],
+                ),
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([Rational.fromBigInt(-1n)]),
+      Result.succeed([Rational.fromBigInt(-1n), Rational.fromBigInt(0n)]),
+      Result.fail(Rational.fromBigInt(6n)),
+      Result.fail(Rational.fromBigInt(6n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks the value that the kernel of Lean computes for the steps of the machine of differences whose every step is a computation upon 1, 2, and then none, which fails with its state upon none. */
+  it('stepsM', () => {
+    const actual = [0, 1, 2, 3, 4].map((count) =>
+      Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.map(
+                MealyMachine.stepsEffect(
+                  MealyMachine.makeEffect({
+                    structure:
+                      (state: Rational.Rational) => (input: Option.Option<Rational.Rational>) =>
+                        Effect.map(
+                          Option.getOrElse(
+                            Option.map(input, (number: Rational.Rational) =>
+                              Effect.succeed(number),
+                            ),
+                            Function.constant(Effect.fail(state)),
+                          ),
+                          (number: Rational.Rational) => ({
+                            output: Rational.subtract(state, number),
+                            next: Rational.sum(
+                              state,
+                              Rational.multiply(Rational.fromBigInt(2n), number),
+                            ),
+                          }),
+                        ),
+                  }),
+                  Rational.fromBigInt(0n),
+                  Stream.prepend(
+                    Stream.prepend(Stream.forever(Stream.succeed(Option.none())), [
+                      Option.some(Rational.fromBigInt(2n)),
+                    ]),
+                    [Option.some(Rational.fromBigInt(1n))],
+                  ),
+                ),
+                (step) => [step.output, step.next] as const,
+              ),
+              count,
+            ),
+          ),
+        ),
+      ),
+    );
+    const expected = [
+      Result.succeed([]),
+      Result.succeed([[Rational.fromBigInt(-1n), Rational.fromBigInt(2n)]]),
+      Result.succeed([
+        [Rational.fromBigInt(-1n), Rational.fromBigInt(2n)],
+        [Rational.fromBigInt(0n), Rational.fromBigInt(6n)],
+      ]),
+      Result.fail(Rational.fromBigInt(6n)),
+      Result.fail(Rational.fromBigInt(6n)),
+    ];
+    expect(actual).toEqual(expected);
+  });
 });

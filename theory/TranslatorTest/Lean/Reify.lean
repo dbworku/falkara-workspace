@@ -3,7 +3,7 @@ module
 meta import Lean.Elab.Term
 meta import Translator.Lean.Reify
 import Binding.Effect.ExportTypeScript
-import Falkara.Translation.Rules
+import Translation.Rules
 
 /-!
 # Reify

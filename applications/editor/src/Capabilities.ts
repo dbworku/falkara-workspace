@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Option, Schema } from 'effect';
 import { HttpClient, HttpClientResponse } from 'effect/http';
 
-/** A schema of what the checker beside the editor offers, as it answers `/design/capabilities`: whether it checks a design and runs it, whether it elaborates the texts of Lean, as the translator does in development and the checker of production does not, and the identity of the image of the theory it holds. */
+/** A schema of what the checker beside the editor offers, as it answers `/design/capabilities`: whether it checks a design and runs it, whether it elaborates the texts of Lean, as the program `design` does in development and the checker of production does not, and the identity of the image of the theory it holds. */
 export const Offer = Schema.Struct({
   /** Whether the checker checks a design. */
   check: Schema.Boolean,

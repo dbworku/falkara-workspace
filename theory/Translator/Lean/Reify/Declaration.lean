@@ -739,6 +739,8 @@ def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool :
           expression with
         | .ok value => pure value
         | .error refusal => Lean.throwError refusal.render
+      if let some structureName := Evaluate.foreignStructureOf? reference.module value then
+        Lean.throwError (Refusal.render (.foreignStructureValue name structureName))
       return [.value reference (← comment ()) (← reify context (fuelOf rest) rest) value]
 
 /-- Gives the trees of a module of the core that a module of the theory takes: the declarations of

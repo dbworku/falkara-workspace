@@ -6,8 +6,9 @@ import { describe, expect, it } from '@effect/vitest';
 import { Effect, Exit, Rational, Schema } from 'effect';
 
 import * as Design from '#src/Design';
-import { CopyDesign, Editor, OpenDesign } from '#src/Editor';
+import { Editor } from '#src/Editor';
 import { EditorMessage } from '#src/EditorDefinition';
+import { CopyDesign, OpenDesign } from '#src/FileUpdate';
 import * as Palette from '#src/Palette';
 
 import accumulatorFile from '../designs/Accumulator.wiring.json';

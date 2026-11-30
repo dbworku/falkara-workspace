@@ -29,6 +29,7 @@ export default defineConfig({
   },
   test: {
     name: 'editor',
-    include: ['src/**/*.test.ts'],
+    // The tests of the editor, and the tests that the program `design` writes beside the sample designs, which run the program of a design by the packages of the editor, as the development server runs it.
+    include: ['src/**/*.test.ts', 'designs/**/*.test.ts'],
   },
 });

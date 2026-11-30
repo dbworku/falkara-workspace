@@ -1,0 +1,176 @@
+import { HtmlCommand } from '@effect/ui/html';
+import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing';
+import { Story } from '@effect/ui/testing';
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, Option } from 'effect';
+
+import { Editor } from '#src/Editor';
+import { EditorMessage, boundsOfBox } from '#src/EditorDefinition';
+import * as Geometry from '#src/Geometry';
+import * as Palette from '#src/Palette';
+
+/** The answer of the development server to the editor as it starts, which a Story and a Scene give in place of the Subscription that asks for it: it checks and runs a design and elaborates the texts of Lean, so that the palette offers every primitive. */
+const development = EditorMessage.AnsweredCapabilities({
+  offer: { check: true, run: true, expert: true, image: Palette.image },
+});
+
+/** The canvas panel as a measurement gives it, 960 by 640 CSS pixels, with its top left corner at a place in the viewport. */
+const canvasAt = (x: number, y: number) => ({
+  x,
+  y,
+  width: 960,
+  height: 640,
+  top: y,
+  left: x,
+  right: x + 960,
+  bottom: y + 640,
+});
+
+describe('update', () => {
+  it.effect(
+    'undoes and redoes every insert as one step, and a parameter written letter by letter and taken as one',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        const key = 'parameter:box-2:structure';
+
+        story
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.UpdatedDraft({ key, value: 'f' }))
+          .send(EditorMessage.UpdatedDraft({ key, value: 'fu' }))
+          .send(EditorMessage.UpdatedDraft({ key, value: 'fun' }));
+        // The draft is no change of the design until it is taken.
+        expect(story.model.history.past).toHaveLength(2);
+        story.send(EditorMessage.SubmittedDraft());
+        expect(story.model.history.past).toHaveLength(3);
+
+        story.send(EditorMessage.PressedUndo());
+        expect(story.model.design.boxes.map((box) => box.parameters['structure'])).toStrictEqual([
+          '',
+          '',
+        ]);
+        story.send(EditorMessage.PressedUndo());
+        expect(story.model.design.boxes).toHaveLength(1);
+        story.send(EditorMessage.PressedRedo()).send(EditorMessage.PressedRedo());
+        expect(story.model.design.boxes.at(-1)?.parameters).toStrictEqual({ structure: 'fun' });
+        expect(story.model.history.future).toStrictEqual([]);
+        // A redo after a new change has nothing to go forward to.
+        story
+          .send(EditorMessage.PressedUndo())
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.PressedRedo());
+        expect(story.model.design.boxes).toHaveLength(3);
+      }),
+  );
+
+  it.effect(
+    'zooms in and out by the levels about the centre of the panel, and back to the size of the canvas',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+
+        story
+          .send(EditorMessage.ClickedZoom({ direction: 'in' }))
+          .expectExact(HtmlCommand.Measure)
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)));
+        expect(story.model.view.zoom).toBe(1.1);
+        // The centre of the panel, half its size from its corner, lies over the same point of the canvas.
+        expect((960 / 2 - story.model.view.x) / story.model.view.zoom).toBeCloseTo(960 / 2);
+        expect((640 / 2 - story.model.view.y) / story.model.view.zoom).toBeCloseTo(640 / 2);
+
+        story
+          .send(EditorMessage.PressedZoom({ direction: 'out' }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
+          .send(EditorMessage.PressedZoom({ direction: 'out' }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)));
+        expect(story.model.view.zoom).toBe(0.9);
+
+        story
+          .send(EditorMessage.ClickedZoom({ direction: 'reset' }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)));
+        expect(story.model.view.zoom).toBe(1);
+        expect(story.model.view.x).toBeCloseTo(0);
+        expect(story.model.view.y).toBeCloseTo(0);
+      }),
+  );
+
+  it.effect('zooms no farther than the smallest and the largest level', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+
+      Geometry.zoomLevels.forEach(() => {
+        story
+          .send(EditorMessage.ClickedZoom({ direction: 'in' }))
+          .resolve(HtmlCommand.Measure, Option.none());
+      });
+      expect(story.model.view.zoom).toBe(Geometry.maximumZoom);
+
+      Geometry.zoomLevels.forEach(() => {
+        story
+          .send(EditorMessage.ClickedZoom({ direction: 'out' }))
+          .resolve(HtmlCommand.Measure, Option.none());
+      });
+      expect(story.model.view.zoom).toBe(Geometry.minimumZoom);
+    }),
+  );
+
+  it.effect(
+    'fits the view to the panel as it is measured, not as the browser last told of it, as right after a panel folds',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        story
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
+          .send(EditorMessage.ResizedCanvas({ x: 200, y: 0, width: 400, height: 640 }));
+
+        story
+          .send(EditorMessage.ChoseZoom({ choice: 'fit' }))
+          .expectExact(HtmlCommand.Measure)
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(200, 0)));
+
+        // The box placed, as the first is, at the first offset.
+        const bounds = boundsOfBox({
+          id: 'box-1',
+          primitive: 'MealyMachine.make',
+          position: { x: Geometry.firstBoxOffset, y: Geometry.firstBoxOffset },
+          parameters: { structure: '' },
+        });
+        expect(story.model.view).toStrictEqual(Geometry.fit(bounds, canvasAt(200, 0), 1));
+        expect(story.model.view).not.toStrictEqual(
+          Geometry.fit(bounds, { width: 400, height: 640 }, 1),
+        );
+        expect(story.model.panel).toStrictEqual({ x: 200, y: 0, width: 960, height: 640 });
+      }),
+  );
+});
+
+describe('view', () => {
+  it.effect(
+    'zooms by its buttons, and by keys anywhere but in a field, and hears Escape only while there is something to give up',
+    () =>
+      Effect.gen(function* () {
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+
+        scene
+          .fireDocument('keydown', { key: 'Escape' })
+          .expectIgnored()
+          .click(HtmlLocator.role('button', { name: 'Zoom in' }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
+          .expect(HtmlLocator.role('button', { name: 'Zoom 110%' }))
+          .toHaveText('110%')
+          .fireDocument('keydown', { key: '-' })
+          .expectDefaultPrevented()
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
+          .expect(HtmlLocator.role('button', { name: 'Zoom 100%' }))
+          .toExist()
+          .fireDocument('keydown', { key: '=', meta: true })
+          .expectDefaultPrevented()
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
+          .expect(HtmlLocator.role('button', { name: 'Zoom 110%' }))
+          .toExist()
+          .fireDocument('keydown', { key: '-', editable: true })
+          .expectIgnored();
+      }),
+  );
+});

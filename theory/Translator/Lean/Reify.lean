@@ -5,9 +5,9 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.Translation
 public import Lean.Meta.AppBuilder
 public import Lean.Structure
+public import Translation.Rule
 public import Translator.Lean.Source
 public import Translator.Lean.Tree
 
@@ -26,7 +26,7 @@ functors whose declarations name their fields, the normal form of a type, and it
 
 The reading names no constant of Lean that the theory builds on, such as the functors of Mathlib,
 but takes them by the structural parts and the formers that the rules of the translator give them,
-so the rules of `Falkara.Translation.Rules`, which resolve every constant when the theory compiles,
+so the rules of `Translation.Rules`, which resolve every constant when the theory compiles,
 are the one list of the constants that the translator knows. The reading takes the rules as an
 argument, as it reads them from the environment once rather than at every node.
 
@@ -196,10 +196,7 @@ where
     | fuel + 1, type =>
       match type.getAppFn, type.getAppArgs[4]? with
       | .const name _, some functor =>
-        if Translation.isStructural rules .prefunctorObject name ||
-            Translation.isStructural rules .functorObject name ||
-            Translation.isStructural rules .toPrefunctor name then
-          loop fuel functor
+        if Translation.isStructural rules .functorObject name then loop fuel functor
         else labelled name
       | .const name _, none => labelled name
       | _, _ => none
@@ -235,8 +232,7 @@ it reduces to, such as the product that the functor of binary products gives, wh
 one. -/
 def recordOf? (rules : List Translation.Rule) (type : Lean.Expr) :
     Lean.MetaM (Option Record) := do
-  unless isApplicationOf rules .prefunctorObject type ||
-      isApplicationOf rules .functorObject type || isApplicationOf rules .fromOpposite type do
+  unless isApplicationOf rules .functorObject type || isApplicationOf rules .fromOpposite type do
     return none
   let environment ← Lean.getEnv
   let some declaration := functorDeclarationOf? environment rules type | return none
@@ -281,9 +277,8 @@ where
           if isApplicationOf rules .typeHom type then
             return Lean.mkAppN type.getAppFn #[← loop fuel domain, ← loop fuel codomain]
         | _ => pure ()
-        if isApplicationOf rules .prefunctorObject type ||
-            isApplicationOf rules .functorObject type || isApplicationOf rules .fromOpposite type
-        then
+        if isApplicationOf rules .functorObject type ||
+            isApplicationOf rules .fromOpposite type then
           if (← recordOf? rules type).isSome then return type
           let reduced ← reducedOf rules type
           if reduced == type then return type
@@ -651,9 +646,7 @@ def reify (context : Reify.Context) : Nat → Lean.Expr → Lean.MetaM Tree
           return .morphism (← reify context fuel domain) (← reify context fuel codomain) type
       | _ => pure ()
       let .const name _ := type.getAppFn | return .other type
-      if isApplicationOf rules .prefunctorObject type ||
-          isApplicationOf rules .functorObject type || isApplicationOf rules .fromOpposite type
-      then
+      if isApplicationOf rules .functorObject type || isApplicationOf rules .fromOpposite type then
         if let some record ← recordOf? rules type then
           return .record (← declarationReferenceOf context.packageNamespace record.declaration)
             (← record.fields.mapM fun (_, name, fieldType) ↦

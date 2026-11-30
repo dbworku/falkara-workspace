@@ -1,17 +1,39 @@
 {
-  "Citation": ["Core", "Falkara", "Binding", "TypeScript", "Translator"],
-  "Core": ["Citation", "Falkara", "Binding", "TypeScript", "Translator"],
+  "Citation": [
+    "Core",
+    "Falkara",
+    "Translation",
+    "Binding",
+    "TypeScript",
+    "Translator",
+    "Palette",
+    "Design",
+    "Semantics"
+  ],
+  "Core": [
+    "Citation",
+    "Falkara",
+    "Translation",
+    "Binding",
+    "TypeScript",
+    "Translator",
+    "Palette",
+    "Design",
+    "Semantics"
+  ],
   "Falkara.References": [
     "Core",
     "Falkara.Mathlib",
     "Falkara.Simulation",
     "Falkara.Presentation",
     "Falkara.Cli",
-    "Falkara.Translation",
-    "Falkara.TranslationRule",
+    "Translation",
     "Binding",
     "TypeScript",
-    "Translator"
+    "Translator",
+    "Palette",
+    "Design",
+    "Semantics"
   ],
   "Falkara.Mathlib": [
     "Core",
@@ -19,93 +41,111 @@
     "Falkara.Simulation",
     "Falkara.Presentation",
     "Falkara.Cli",
-    "Falkara.Translation",
-    "Falkara.TranslationRule",
+    "Translation",
     "Binding",
     "TypeScript",
-    "Translator"
+    "Translator",
+    "Palette",
+    "Design",
+    "Semantics"
   ],
   "Falkara.Simulation": [
     "Core",
     "Falkara.Presentation",
     "Falkara.Cli",
-    "Falkara.Translation",
-    "Falkara.TranslationRule",
+    "Translation",
     "Binding",
     "TypeScript",
-    "Translator"
+    "Translator",
+    "Palette",
+    "Design",
+    "Semantics"
   ],
   "Falkara.Presentation": [
     "Core",
     "Falkara.Simulation",
     "Falkara.Cli",
-    "Falkara.Translation",
-    "Falkara.TranslationRule",
+    "Translation",
     "Binding",
     "TypeScript",
-    "Translator"
+    "Translator",
+    "Palette",
+    "Design",
+    "Semantics"
   ],
   "Falkara.Cli": [
     "Core",
     "Falkara.Simulation",
     "Falkara.Presentation",
-    "Falkara.Translation",
-    "Falkara.TranslationRule",
+    "Translation",
     "Binding",
     "TypeScript",
-    "Translator"
+    "Translator",
+    "Palette",
+    "Design",
+    "Semantics"
   ],
-  "Falkara.Translation": [
+  "Translation": [
     "Binding",
     "TypeScript",
-    "Translator.Target",
-    "Translator.Lean",
     "Checker",
-    "Translator.Main",
-    "Translator.Refusal",
-    "Translator.Path"
+    "Translator",
+    "Palette",
+    "Design",
+    "Semantics"
   ],
-  "Falkara.TranslationRule": [
+  "Binding": ["Translator", "Palette", "Design", "Semantics"],
+  "Binding.Effect.Model": ["TypeScript"],
+  "Binding.Effect.Export": ["Citation", "Core", "Falkara", "Translation", "TypeScript"],
+  "Binding.Effect.ExportTypeScript": ["Citation", "Core", "Falkara", "Translation", "TypeScript"],
+  "Binding.Effect.Simulation": ["TypeScript"],
+  "Binding.Effect.Presentation": ["TypeScript"],
+  "Binding.Effect.Cli": ["TypeScript"],
+  "TypeScript": [
+    "Citation",
+    "Core",
+    "Falkara",
+    "Translation",
+    "Binding",
+    "Translator",
+    "Palette",
+    "Design",
+    "Semantics"
+  ],
+  "Checker": [
+    "Citation",
+    "Core",
+    "Falkara",
+    "Translation",
     "Binding",
     "TypeScript",
-    "Translator.Target",
-    "Translator.Lean",
-    "Checker",
-    "Translator.Main",
-    "Translator.Refusal",
-    "Translator.Path"
+    "Translator",
+    "Palette",
+    "Design",
+    "Semantics"
   ],
-  "Binding": ["TypeScript", "Translator"],
-  "Binding.Effect.Export": ["Citation", "Core", "Falkara"],
-  "Binding.Effect.ExportTypeScript": ["Citation", "Core", "Falkara"],
-  "TypeScript": ["Citation", "Core", "Falkara", "Binding", "Translator"],
   "Translator": [
     "Falkara.Mathlib",
     "Falkara.Simulation",
     "Falkara.Presentation",
     "Falkara.Cli",
+    "Translation.Rules",
+    "Translation.Vectors",
+    "Translation.Instances",
+    "Translation.Values",
     "Binding.Effect.Model",
-    "Binding.Effect.ExportTypeScript"
-  ],
-  "Translator.Core": [
-    "Citation",
-    "Falkara",
-    "Binding",
-    "TypeScript",
-    "Translator.Target",
-    "Translator.Lean",
+    "Binding.Effect.ExportTypeScript",
     "Checker",
-    "Translator.Main",
-    "Translator.Refusal",
-    "Translator.Path"
+    "Palette",
+    "Design",
+    "Semantics"
   ],
   "Translator.Refusal": [
     "Falkara.References",
     "Translator.Lean",
     "Translator.Target.Effect",
     "Translator.Target.Lean",
-    "Translator.Target.Palette",
-    "Checker",
+    "Translator.Translate",
     "Translator.Main"
   ],
   "Translator.Path": [
@@ -115,25 +155,81 @@
     "Translator.Lean",
     "Translator.Target.Effect",
     "Translator.Target.Lean",
-    "Translator.Target.Palette",
-    "Checker",
+    "Translator.Translate",
     "Translator.Main"
   ],
-  "Translator.Lean": ["Translator.Target.Effect", "Translator.Target.Lean", "Translator.Main"],
+  "Translator.Lean": [
+    "Translator.Target.Effect",
+    "Translator.Target.Lean",
+    "Translator.Translate",
+    "Translator.Main"
+  ],
   "Translator.Target.Effect": [
     "Translator.Lean",
     "Translator.Target.Lean",
-    "Translator.Target.Palette",
-    "Checker",
+    "Translator.Translate",
     "Translator.Main"
   ],
   "Translator.Target.Lean": [
     "Translator.Lean",
     "Translator.Target.Effect",
-    "Translator.Target.Palette",
-    "Checker",
+    "Translator.Translate",
     "Translator.Main"
   ],
-  "Checker": ["Citation", "Core", "Falkara", "Binding", "TypeScript", "Translator"],
-  "Translator.Target.Palette": ["Translator.Main"]
+  "Palette": [
+    "Falkara.Mathlib",
+    "Falkara.Simulation",
+    "Falkara.Presentation",
+    "Falkara.Cli",
+    "Translation.Rules",
+    "Translation.Vectors",
+    "Translation.Instances",
+    "Translation.Values",
+    "Binding.Effect.Model",
+    "Binding.Effect.ExportTypeScript",
+    "Translator.Main",
+    "Design",
+    "Semantics"
+  ],
+  "Palette.Type": ["Translator.Lean", "Translator.Translate", "Palette.Theory", "Palette.Main"],
+  "Palette.Primitive": [
+    "Translator.Lean",
+    "Translator.Translate",
+    "Palette.Theory",
+    "Palette.Main"
+  ],
+  "Palette.Module": ["Translator.Lean", "Translator.Translate", "Palette.Theory", "Palette.Main"],
+  "Design": [
+    "Falkara.Mathlib",
+    "Falkara.Simulation",
+    "Falkara.Presentation",
+    "Falkara.Cli",
+    "Translation.Rules",
+    "Translation.Vectors",
+    "Translation.Instances",
+    "Translation.Values",
+    "Binding.Effect.Model",
+    "Binding.Effect.ExportTypeScript",
+    "Translator.Main",
+    "Palette.Main",
+    "Semantics"
+  ],
+  "Design.Schema": [
+    "Citation",
+    "Core",
+    "Falkara",
+    "Translation",
+    "Binding",
+    "Translator",
+    "Palette"
+  ],
+  "Semantics": [
+    "Translation",
+    "Binding",
+    "TypeScript",
+    "Checker",
+    "Translator",
+    "Palette",
+    "Design"
+  ]
 }

@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024"], // Built-in API checked against Node.js 22.
+    "module": "preserve", // Imports resolved by Vitest instead.
+    "types": ["vite-plus/client"] // Host API of the tests checked against the client of Vite+.
+  },
+  "include": ["**/*.ts"]
+}

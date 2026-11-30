@@ -5,8 +5,9 @@ Authors: Filip Falcon
 -/
 module
 
+public import Binding.Effect.Rules
+public import Translator.Refusal
 public import Translator.Target.Effect.Declaration
-public import Translator.Target.Effect.Rules
 
 import Translator.Path
 
@@ -176,8 +177,12 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .construct reference _ fields => do
     let object := TypeScript.Expression.object (← lowerFields context fields)
     match context.module with
+    -- A test builds a kind of system at the monad of Effect by its constructor there.
     | none => return .expression (.call
-        (.symbol (packageOf context.theory reference (constructorNameOf reference))) [object])
+        (.symbol (packageOf context.theory reference
+          (if context.monad matches some (.computation ..) && context.bundles.contains reference
+            then s!"{constructorNameOf reference}Effect" else constructorNameOf reference)))
+        [object])
     | some module =>
       if context.bundles.contains reference then return .expression object
       else return .expression (.call

@@ -1,7 +1,7 @@
 module
 
 meta import Translator.Lean.Reify.Theorem
-import Falkara.Translation.Rules
+import Translation.Rules
 import all TranslatorTest.Fixture.Point
 
 /-!

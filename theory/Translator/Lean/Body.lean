@@ -7,6 +7,7 @@ module
 
 public import Lean.Meta.Basic
 public import Translator.Lean.Elaborate.Term
+public import Translator.Lean.Elaborate.Type
 
 import Translator.Lean.Reify
 import Translator.Lean.Reify.Term
@@ -19,7 +20,9 @@ as the kernel of Lean holds it, after its type parameters and under a local for 
 its signature, read at the type of its result and translated into a term of the core, with the
 name of every parameter, and with the type of the core of every carrier that the body builds as a
 product of the carriers of its parameters, such as `first.V × second.V`, or as the type of one
-value, such as the carrier of the machine of a function.
+value, such as the carrier of the machine of a function. The module defines as well the closed
+types that a term names where a target cannot infer them, with the types of the core that they
+take, which a vector and a design give the translation of their terms.
 
 ## Implementation Notes
 
@@ -159,5 +162,27 @@ def instanceBodyOf (context : Elaborate.TermContext) (packageNamespace functor :
     return do
       let term ← tree.toTerm context (tree.source.approxDepth.toNat + unfoldingDepth)
       return { parameters, term }
+
+/-- Gives every closed type that a term may name where a target cannot infer it: the type of every
+parameter of a function, and every argument of an application, which holds the carrier of every
+structure that the term builds. -/
+def candidateTypesOf : Lean.Expr → List Lean.Expr
+  | .lam _ domain body _ => domain :: candidateTypesOf body
+  | .app function argument => candidateTypesOf function ++ argument :: candidateTypesOf argument
+  | .letE _ _ value body _ => candidateTypesOf value ++ candidateTypesOf body
+  | .mdata _ inner => candidateTypesOf inner
+  | _ => []
+
+/-- Gives the type of the core that a closed type of Lean takes, or none where it takes none. -/
+def coreTypeOf (context : Elaborate.Context) (packageNamespace : Lean.Name) (type : Lean.Expr) :
+    Lean.MetaM (Option Core.TypeTerm) := do
+  if type.hasFVar || type.hasMVar || type.hasLooseBVars then return none
+  unless ← Lean.Meta.isType type do return none
+  tryCatch
+    (do
+      let tree ← reify { rules := context.rules, packageNamespace, target := none } (fuelOf type)
+        type
+      return (tree.toType context).toOption)
+    fun _ ↦ return none
 
 end Translator.Lean

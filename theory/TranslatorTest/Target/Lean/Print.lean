@@ -1,6 +1,6 @@
 module
 
-public meta import Falkara.Translation
+public meta import Translation.Rule
 public meta import Translator.Target.Lean.Print
 
 /-!

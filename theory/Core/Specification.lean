@@ -207,4 +207,21 @@ structure Vector where
   expected : Expected
   deriving Repr, BEq
 
+/-- A vector of a function of the theory as a check of the function that a target writes from its
+definition: the name of the test, its documentation, the term that applies the function, the value
+that the kernel of Lean computes for it, and whether the term computes in the monad of the
+computations that read requirements and may fail, at which it calls every function in a monad. -/
+structure FunctionVector where
+  /-- The name of the test. -/
+  name : String
+  /-- The documentation of the test. -/
+  documentation : Documentation
+  /-- The term that applies the function. -/
+  term : Term
+  /-- The value that the kernel of Lean computes for the term. -/
+  expected : Expected
+  /-- Whether the term computes in the monad of the computations. -/
+  computation : Bool
+  deriving Repr, BEq
+
 end Translator.Core

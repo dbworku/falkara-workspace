@@ -1,0 +1,74 @@
+name: Conformance
+on:
+  # Only a change to the suite, to a peer range of effect, or to the version of effect that the workspace resolves, as a release of effect within the peer range reaches the packages without a change of the repository and the nightly run meets it.
+  pull_request:
+    paths:
+      - libraries/conformance/**
+      - libraries/*/package.json
+      - package.json
+      - package-lock.json
+      - .github/workflows/conformance.yaml
+  schedule:
+    # Every night at 02:00Z.
+    - cron: '0 2 * * *'
+  # The release runs the suite before it versions or publishes anything.
+  workflow_call:
+  workflow_dispatch:
+concurrency:
+  # Named after the workflow that runs the suite, as a workflow that calls it gives `github.workflow` its own name, so a release never waits on itself and a newer push makes the run of an older one moot.
+  group: ${{ github.workflow }}-conformance-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  Conformance:
+    name: Conformance (${{ matrix.bound }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Both bounds report, as a failure at one says nothing of the other.
+      fail-fast: false
+      matrix:
+        # The oldest and the newest version of effect that the peer range of every package allows, as `vp test` runs the suite against the version that the workspace resolves.
+        bound: [floor, latest]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '^26.13.0'
+          # The cache lookup runs the preinstalled npm in the repository, which its devEngines refuse.
+          package-manager-cache: false
+      - name: Set up npm
+        # Run outside the repository, as its devEngines refuse the preinstalled npm.
+        working-directory: ${{ runner.temp }}
+        run: npm install --global npm@12
+      - name: Find the version of effect
+        id: effect
+        env:
+          BOUND: ${{ matrix.bound }}
+        # Every version of effect that the peer range of a package allows, in the order of their numbers, of which the floor takes the first and the latest the last; npm gives one version as a string and several as an array.
+        run: |
+          version="$(npm pkg get peerDependencies.effect --workspaces --json \
+            | jq -r '[.[] | .["peerDependencies.effect"] | strings] | unique | .[]' \
+            | while read -r range; do npm view "effect@$range" version --json; done \
+            | jq -ers --arg bound "$BOUND" '[.[] | if type == "array" then .[] else . end] | unique_by(split(".") | map(tonumber)) | if $bound == "floor" then first else last end')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Take effect at the version for the suite
+        env:
+          VERSION: ${{ steps.effect.outputs.version }}
+        # The overrides hold effect and its test runner at the version of the workspace, so the run lifts them and the suite takes the version as a dependency of its own, which npm installs beside the version of the workspace.
+        run: |
+          npm pkg delete overrides.effect 'overrides[@effect/vitest]'
+          npm pkg set "devDependencies.effect=$VERSION" "devDependencies[@effect/vitest]=$VERSION" --workspace @falkara/conformance
+      - name: Install the dependencies
+        run: npm install
+      - name: Check that the suite resolves effect at the version
+        env:
+          VERSION: ${{ steps.effect.outputs.version }}
+        run: |
+          test "$(node --print "require(require.resolve('effect/package.json', { paths: ['libraries/conformance'] })).version")" = "$VERSION"
+          echo "The suite runs against effect $VERSION." >> "$GITHUB_STEP_SUMMARY"
+      - name: Test
+        run: npx vp test --project @falkara/conformance

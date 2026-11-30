@@ -12,7 +12,8 @@ class of functors with its parameters on lines and its documented properties on 
 with variances, constraints, default types, an extended interface, call signatures, and the object
 of a type lambda, constants of literals, unions, tuples, keywords, and elements, and an arrow
 function whose parameter takes an object apart, a property by its name alone and a property
-renamed to a pattern of an array, and whose block binds a constant and returns an object. A string
+renamed to a pattern of an array, and whose block binds a constant and returns an object, and a
+union of types of objects, one of which sets its documented property on a line. A string
 escapes its backslashes, its quotes, and its line breaks, and a string of lines keeps its line
 breaks and escapes its backslashes, its backticks, and the openings of substitutions.
 
@@ -373,3 +374,17 @@ next`]
 #eval IO.print (Expression.print
   (.array [.literal (.string "Lean's path \\ root\nnext"),
     .literal (.template "Stream' `x` ${y} \\\nnext")]))
+
+/--
+info: { readonly _tag: 'Whole' } | {
+readonly _tag: 'First';
+/** The selection whose first component the value is. */
+readonly of: Selection;
+}
+-/
+#guard_msgs in
+#eval IO.print (TypeExpression.print
+  (.union [.object [.property none "_tag" (.literal (.string "Whole"))],
+    .object [.property none "_tag" (.literal (.string "First")),
+      .property (some ⟨"The selection whose first component the value is.", []⟩) "of"
+        (.reference (.identifier "Selection") [])]]))

@@ -1,8 +1,8 @@
 module
 
 meta import Translator.Lean.Reify.Vector
-import Falkara.Translation.Rules
-import Falkara.Translation.Vectors
+import Translation.Rules
+import Translation.Vectors
 
 /-!
 # Vector
@@ -34,7 +34,7 @@ info: [Translator.Core.Expected.value (Translator.Core.Value.rational (-6) 1),
 #eval show Lean.MetaM (List Core.Expected) from do
   [``Falkara.Translation.Vectors.rationalMultiply, ``Falkara.Translation.Vectors.streamZip,
       ``Falkara.Translation.Vectors.sequenceMap].mapM fun declaration ↦ do
-    return (← reifyVector { primitive := .rationalMultiply, declaration }).2
+    return (← reifyVector .anonymous declaration).2
 
 /--
 info: [Translator.Core.Expected.result (Sum.inr (Translator.Core.Value.rational (-3) 1)),
@@ -44,7 +44,7 @@ info: [Translator.Core.Expected.result (Sum.inr (Translator.Core.Value.rational 
 #eval show Lean.MetaM (List Core.Expected) from do
   [``Falkara.Translation.Vectors.monadBind,
       ``Falkara.Translation.Vectors.monadBindFirstFails].mapM fun declaration ↦ do
-    return (← reifyVector { primitive := .monadBind, declaration }).2
+    return (← reifyVector .anonymous declaration).2
 
 /--
 info: [Translator.Core.Expected.resumptionPrefixes
@@ -66,4 +66,4 @@ info: [Translator.Core.Expected.resumptionPrefixes
 #eval show Lean.MetaM (List Core.Expected) from do
   [``Falkara.Translation.Vectors.resumptionUnfold,
       ``Falkara.Translation.Vectors.monadicResumptionUnfoldFails].mapM fun declaration ↦ do
-    return (← reifyVector { primitive := .monadicResumptionUnfold, declaration }).2
+    return (← reifyVector .anonymous declaration).2

@@ -1,6 +1,6 @@
 module
 
-public meta import Falkara.Translation
+public meta import Translation.Rule
 meta import Translator.Lean.Elaborate.Declaration
 
 /-!

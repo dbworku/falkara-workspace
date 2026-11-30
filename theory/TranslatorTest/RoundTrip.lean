@@ -1,12 +1,11 @@
 module
 
+meta import Binding.Effect.Rules
 meta import Lean.Elab.Tactic
 meta import Lean.Elab.Term
 meta import Lean.Parser.Term
 meta import Translator.Lean.Body
-meta import Translator.Main
-meta import Translator.Target
-meta import Translator.Target.Effect.Rules
+meta import Translator.Translate
 meta import Translator.Target.Lean.Print
 import Binding.Effect.Cli.Filename
 import Binding.Effect.Presentation.Colorimetry.Chromaticity
@@ -22,8 +21,8 @@ import Binding.Effect.Simulation.Functor.BinaryCoproductFunctor
 import Binding.Effect.Simulation.Functor.BinaryProductFunctor
 import Binding.Effect.Simulation.Functor.EffectFunctor
 import Binding.Effect.Simulation.Functor.ExponentFunctor
-import Falkara.Translation.Instances
-import Falkara.Translation.Rules
+import Translation.Instances
+import Translation.Rules
 import all Binding.Effect.Model
 import all Falkara.Cli.Filename
 import all Falkara.Presentation.Colorimetry.Chromaticity

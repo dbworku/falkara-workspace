@@ -5,9 +5,9 @@ import * as Design from '#src/Design';
 import * as Diagnostics from '#src/Diagnostics';
 import * as Run from '#src/Run';
 
-import accumulatorDiagnostics from '../../../libraries/simulation/examples/Design/Accumulator.wiring.diagnostics.json';
-import twiceDiagnostics from '../../../libraries/simulation/examples/Design/Twice.wiring.diagnostics.json';
+import accumulatorDiagnostics from '../designs/Accumulator.wiring.diagnostics.json';
 import accumulatorFile from '../designs/Accumulator.wiring.json';
+import twiceDiagnostics from '../designs/Twice.wiring.diagnostics.json';
 import twiceFile from '../designs/Twice.wiring.json';
 
 describe('run', () => {

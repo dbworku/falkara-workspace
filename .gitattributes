@@ -2,27 +2,31 @@
 # counts the file as JavaScript. The extension is the truth here.
 *.ts linguist-language=TypeScript
 
-# The translator of the theory writes the tests of the vectors of its rules in
-# every package, and the palette of the editor, so GitHub collapses them in a
-# diff and leaves them out of the languages.
-Translation.test.ts linguist-generated=true
-applications/editor/src/Palette.theory.ts linguist-generated=true
+# The translator of the theory writes the conformance suite, the tests of the
+# vectors of its rules and the register of the assumptions, so GitHub collapses
+# them in a diff and leaves them out of the languages.
+libraries/conformance/Translation.test.ts linguist-generated=true
+libraries/conformance/ASSUMPTIONS.md linguist-generated=true
+
+# The programs `palette` and `design` of the theory write the palette of the
+# editor and the schemas of a design file and of its diagnostics.
+applications/editor/src/*.theory.ts linguist-generated=true
 
 # The translator writes every file of the source of Falkara Simulation, and every
 # module of Colorimetry of Falkara Presentation with its tests.
 libraries/simulation/src/** linguist-generated=true
 libraries/presentation/src/Colorimetry/** linguist-generated=true
 
-# The translator writes the program of every design and of every diagram of
-# signals that Lean accepts, its test, and the diagnostics of every design and
-# every diagram it checks.
-*.design.ts linguist-generated=true
-*.design.test.ts linguist-generated=true
-*.design.diagnostics.json linguist-generated=true
-*.wiring.ts linguist-generated=true
-*.wiring.test.ts linguist-generated=true
-*.wiring.diagnostics.json linguist-generated=true
+# The program `design` writes, beside every sample design and diagram of signals
+# of the editor, the program of each that Lean accepts, its test, and the
+# diagnostics of each that it checks.
+applications/editor/designs/*.design.ts linguist-generated=true
+applications/editor/designs/*.design.test.ts linguist-generated=true
+applications/editor/designs/*.design.diagnostics.json linguist-generated=true
+applications/editor/designs/*.wiring.ts linguist-generated=true
+applications/editor/designs/*.wiring.test.ts linguist-generated=true
+applications/editor/designs/*.wiring.diagnostics.json linguist-generated=true
 
-# The translator writes the image of the checker, the export of Lean of every
-# constant that a diagram of signals may name.
+# The program `palette` writes the image of the checker, the export of Lean of
+# every constant that a diagram of signals may name.
 applications/checker/assets/*.export linguist-generated=true

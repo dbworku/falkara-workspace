@@ -8,7 +8,9 @@ import { Effect, Layer, Option } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 
 import { Capabilities } from '#src/Capabilities';
-import { CheckDesign, CopyDesign, Editor, EditorNoDeps } from '#src/Editor';
+import { CheckDesign } from '#src/CheckUpdate';
+import { Editor, EditorNoDeps } from '#src/Editor';
+import { CopyDesign } from '#src/FileUpdate';
 import * as Palette from '#src/Palette';
 import { schemeKey } from '#src/Scheme';
 import { localStorage } from '#src/Storage';

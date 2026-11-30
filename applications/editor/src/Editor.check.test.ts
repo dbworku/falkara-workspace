@@ -8,15 +8,17 @@ import { Effect, Layer, Option, Rational, Schema } from 'effect';
 import { HttpClient, HttpClientResponse } from 'effect/http';
 
 import * as Capabilities from '#src/Capabilities';
+import { CheckDesign } from '#src/CheckUpdate';
 import * as Design from '#src/Design';
 import * as Diagnostics from '#src/Diagnostics';
-import { CheckDesign, CopyDesign, Editor, EditorNoDeps } from '#src/Editor';
+import { Editor, EditorNoDeps } from '#src/Editor';
 import { EditorMessage, diagnosticsOf, isStale } from '#src/EditorDefinition';
+import { CopyDesign } from '#src/FileUpdate';
 import * as Palette from '#src/Palette';
 import { schemeKey } from '#src/Scheme';
 import { localStorage } from '#src/Storage';
 
-import accumulatorDiagnostics from '../../../libraries/simulation/examples/Design/Accumulator.wiring.diagnostics.json';
+import accumulatorDiagnostics from '../designs/Accumulator.wiring.diagnostics.json';
 import accumulatorFile from '../designs/Accumulator.wiring.json';
 
 /** What the development server offers: it checks and runs a design, elaborates the texts of Lean, and holds the image the palette was written from. */
@@ -238,6 +240,27 @@ describe('update', () => {
         expect(story.model.toasts.map(({ text }) => text)).toStrictEqual([
           'The program of the design is at fault: It differs.',
         ]);
+      }),
+  );
+});
+
+describe('signals', () => {
+  it.effect(
+    'offers Check and Run where the checker of the image of the palette answers, and says when it holds another',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        const offer = { check: true, run: true, expert: false, image: Palette.image };
+
+        story.send(EditorMessage.AnsweredCapabilities({ offer: null }));
+        expect([story.model.capabilities, story.model.toasts]).toStrictEqual([null, []]);
+
+        story.send(EditorMessage.AnsweredCapabilities({ offer }));
+        expect(story.model.capabilities).toStrictEqual(offer);
+
+        story.send(EditorMessage.AnsweredCapabilities({ offer: { ...offer, image: 'another' } }));
+        expect(story.model.capabilities).toBeNull();
+        expect(story.model.toasts.map(({ kind }) => kind)).toStrictEqual(['error']);
       }),
   );
 });

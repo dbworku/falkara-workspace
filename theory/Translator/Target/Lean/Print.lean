@@ -6,7 +6,7 @@ Authors: Filip Falcon
 module
 
 public import Core.Declaration
-public import Falkara.Translation
+public import Translation.Rule
 
 /-!
 # Print

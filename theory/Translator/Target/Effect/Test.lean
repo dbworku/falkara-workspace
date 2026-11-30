@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public import Binding.Effect.Harness
 public import Core.Specification
 public import Translator.Target.Effect.Term
 
@@ -33,9 +34,8 @@ computation, reads its value from the data: a function as `(output: 0 | 1 | 2) =
 stream as `Stream.fromIterable(inputs)`, and a computation as `Effect.fromResult(result)`.
 
 A test trusts, beyond the rules, the functions of Effect that draw, read, run and compare its
-values, the harness of a test, which no rule states, as they read no constant of Lean: `Schema`,
-`Stream.fromIterable`, `Effect.fromResult`, `Effect.runSync`, `Effect.result`, `Stream.runCollect`,
-`Stream.take` and `Equal.equals`.
+values, the harness of `Binding.Effect.Harness`, which no rule states, as they read no constant of
+Lean, and the module names every function of Effect by its member of the harness.
 
 A file of tests imports every module of the package that its tests name in the order of the modules
 of the theory, as they import each other, and every module of Effect by name, as a value, as a test
@@ -61,25 +61,26 @@ mutual
 /-- Gives the schema of Effect that a test draws data from. -/
 def schemaOf (theory : Lean.Name) : Core.Draw → TypeScript.Expression
   | .values =>
-    .call (.symbol (.effect "Schema" "Literals"))
+    .call (.symbol (Harness.symbol .schemaLiterals))
       [.array [.literal (.number 0), .literal (.number 1), .literal (.number 2)]]
-  | .unit => .symbol (.effect "Schema" "Void")
-  | .rational => .symbol (.effect "Schema" "Rational")
+  | .unit => .symbol (Harness.symbol .schemaVoid)
+  | .rational => .symbol (Harness.symbol .schemaRational)
   | .schema reference => .symbol (packageOf theory reference (typeNameOf reference))
-  | .option element => .call (.symbol (.effect "Schema" "Option")) [schemaOf theory element]
+  | .option element => .call (.symbol (Harness.symbol .schemaOption)) [schemaOf theory element]
   | .tuple first second =>
-    .call (.symbol (.effect "Schema" "Tuple"))
+    .call (.symbol (Harness.symbol .schemaTuple))
       [.array [schemaOf theory first, schemaOf theory second]]
   | .result left right =>
     -- A result of Effect succeeds with a value of the right summand.
-    .call (.symbol (.effect "Schema" "Result")) [schemaOf theory right, schemaOf theory left]
+    .call (.symbol (Harness.symbol .schemaResult)) [schemaOf theory right, schemaOf theory left]
   | .record fields =>
-    .call (.symbol (.effect "Schema" "Struct")) [.object (fieldSchemasOf theory fields)]
+    .call (.symbol (Harness.symbol .schemaStruct)) [.object (fieldSchemasOf theory fields)]
   | .table _ result => .call (.symbol (.declared "tableOf")) [schemaOf theory result]
   | .computation failure value =>
-    .call (.symbol (.effect "Schema" "Result")) [schemaOf theory value, schemaOf theory failure]
+    .call (.symbol (Harness.symbol .schemaResult))
+      [schemaOf theory value, schemaOf theory failure]
   | .count =>
-    .call (.symbol (.effect "Schema" "Literals"))
+    .call (.symbol (Harness.symbol .schemaLiterals))
       [.array ((List.range 5).map fun count ↦ .literal (.number count))]
 
 /-- Gives the properties of the schema of a record that the schemas of its fields take. -/
@@ -105,7 +106,7 @@ def readerOf : Core.Draw → TypeScript.Expression → Option TypeScript.Express
     if (Core.Draw.record fields).reads then
       some (.parenthesized (.object (fieldReadersOf fields data)))
     else none
-  | .computation .., data => some (.call (.symbol (.effect "Effect" "fromResult")) [data])
+  | .computation .., data => some (.call (.symbol (Harness.symbol .effectFromResult)) [data])
   | _, _ => none
 
 /-- Gives the properties of a record that read its fields from the data of each. -/
@@ -126,7 +127,7 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
   let readers := specification.variables.filterMap fun
     | .value name draw => (readerOf draw (.identifier name)).map (name, ·)
     | .stream name .. =>
-      some (name, .call (.symbol (.effect "Stream" "fromIterable")) [.identifier name])
+      some (name, .call (.symbol (Harness.symbol .streamFromIterable)) [.identifier name])
     | .system .. => none
   let context : TermContext := {
     theory, readers, functions
@@ -134,7 +135,8 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
   let arbitraries := specification.variables.map fun
     | .value name draw => (name, schemaOf theory draw)
     | .stream name element headed =>
-      (name, .call (.symbol (.effect "Schema" (if headed then "NonEmptyArray" else "Array")))
+      (name, .call
+        (.symbol (Harness.symbol (if headed then .schemaNonEmptyArray else .schemaArray)))
         [schemaOf theory element])
     | .system name _ _ table _ => (s!"{name}Table", schemaOf theory table)
   -- A system is given from the table of its structure by the constructor of its kind, at the monad
@@ -149,7 +151,7 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
           [.object [.mk none field ((readerOf table data).getD data)]]))
     | _ => none
   let conditions ← specification.hypotheses.mapM fun hypothesis ↦ do
-    let equals := TypeScript.Expression.call (.symbol (.effect "Equal" "equals"))
+    let equals := TypeScript.Expression.call (.symbol (Harness.symbol .equalEquals))
       [← lowerTerm context hypothesis.left, ← lowerTerm context hypothesis.right]
     return TypeScript.Statement.returnIf (if hypothesis.equal then .not equals else equals)
   let haves ← specification.haves.mapM fun (name, value) ↦ do
@@ -166,9 +168,9 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
         | some stream => .member (.identifier stream) "length"
         | none => .literal (.number 6)
       let collect := fun (side : TypeScript.Expression) ↦
-        TypeScript.Expression.call (.symbol (.effect "Effect" "runSync"))
-          [.call (.symbol (.effect "Stream" "runCollect"))
-            [.call (.symbol (.effect "Stream" "take")) [side, length]]]
+        TypeScript.Expression.call (.symbol (Harness.symbol .effectRunSync))
+          [.call (.symbol (Harness.symbol .streamRunCollect))
+            [.call (.symbol (Harness.symbol .streamTake)) [side, length]]]
       -- An infinite stream never ends, so its prefix has every one of its elements.
       [.constant none false "actual" none (collect left),
           .constant none false "expected" none (collect right)] ++
@@ -181,15 +183,15 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
       -- the theorem takes the stream without end, and the result that the effects of the prefix
       -- give or fail with.
       let take := fun (side : TypeScript.Expression) ↦
-        TypeScript.Expression.call (.symbol (.effect "Stream" "take"))
+        TypeScript.Expression.call (.symbol (Harness.symbol .streamTake))
           [side, .identifier count]
       let collect := fun (side : TypeScript.Expression) ↦
-        TypeScript.Expression.call (.symbol (.effect "Effect" "runSync"))
-          [.call (.symbol (.effect "Effect" "result"))
-            [.call (.symbol (.effect "Stream" "runCollect"))
+        TypeScript.Expression.call (.symbol (Harness.symbol .effectRunSync))
+          [.call (.symbol (Harness.symbol .effectResult))
+            [.call (.symbol (Harness.symbol .streamRunCollect))
               [match stream with
                 | some stream =>
-                  .call (.symbol (.effect "Stream" "take"))
+                  .call (.symbol (Harness.symbol .streamTake))
                     [take side, .member (.identifier stream) "length"]
                 | none => take side]]]
       [.constant none false "actual" none (collect left),
@@ -223,12 +225,12 @@ def comparisonOf :
         (.expression (comparisonOf result (.call self [.identifier parameter])
           (.call that [.identifier parameter])))]
   | .computation .., self, that =>
-    .call (.symbol (.effect "Equal" "equals"))
-      [.call (.symbol (.effect "Effect" "runSync"))
-          [.call (.symbol (.effect "Effect" "result")) [self]],
-        .call (.symbol (.effect "Effect" "runSync"))
-          [.call (.symbol (.effect "Effect" "result")) [that]]]
-  | _, self, that => .call (.symbol (.effect "Equal" "equals")) [self, that]
+    .call (.symbol (Harness.symbol .equalEquals))
+      [.call (.symbol (Harness.symbol .effectRunSync))
+          [.call (.symbol (Harness.symbol .effectResult)) [self]],
+        .call (.symbol (Harness.symbol .effectRunSync))
+          [.call (.symbol (Harness.symbol .effectResult)) [that]]]
+  | _, self, that => .call (.symbol (Harness.symbol .equalEquals)) [self, that]
 
 mutual
 
@@ -271,7 +273,7 @@ def lowerInstanceLaw (theory : Lean.Name) (functorClass : Core.Reference)
       TypeScript.Expression.arrow [] [.mk (.identifier "self") none, .mk (.identifier "that") none]
         .inline none
         (.expression (comparisonOf law.value (.identifier "self") (.identifier "that")))
-    else .symbol (.effect "Equal" "equals")
+    else .symbol (Harness.symbol .equalEquals)
   let predicate := TypeScript.Expression.call
     (.member
       (.call (.symbol (packageOf theory functorClass
@@ -301,10 +303,12 @@ def tableSchema : TypeScript.Statement :=
   .constant
     (some ⟨"A schema of the table of a function from three values, its value at each of them.", []⟩)
     false "tableOf" none
-    (.arrow [.mk .inferred "Value" (some (.reference (.symbol (.effect "Schema" "Constraint")) []))
+    (.arrow
+      [.mk .inferred "Value" (some (.reference (.symbol (Harness.symbol .schemaConstraint)) []))
         none]
       [.mk (.identifier "value") (some (.reference (.identifier "Value") []))] .inline none
-      (.expression (.call (.symbol (.effect "Schema" "Tuple")) [.array [value, value, value]])))
+      (.expression
+        (.call (.symbol (Harness.symbol .schemaTuple)) [.array [value, value, value]])))
 
 /-- Gives the file of the tests of a module of the theory, with its header, the imports that its
 tests name, the modules of the package in the order that a rank gives their paths, and a `describe`

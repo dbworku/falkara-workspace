@@ -16,7 +16,7 @@ The module defines the refusals of the translator, a failure for every declarati
 and theorem of the theory that has no counterpart in TypeScript, for a path that holds a file by
 hand, and for a call of the program with other arguments than it takes, each with the message that
 it renders. The refusals of a design of the editor lie in `Checker/Refusal`, as the checker links
-them.
+them, and those of the palette in `Palette/Refusal`, as the translator writes no palette.
 
 ## Implementation Notes
 
@@ -136,12 +136,19 @@ inductive Refusal where
   | templateArity (primitive : String)
   /-- The rule of a target assumes a statement of its primitive that no vector checks. -/
   | unverifiedRule (primitive statement : String)
+  /-- A function of the theory that the binding exports and no vector checks. -/
+  | vectorlessFunction (function : Lean.Name)
   /-- The template of the rule of a target takes an argument for a function that gives a function,
   and the application gives another expression. -/
   | uncurriedArgument (primitive : String) (index : Nat)
   /-- The template of the rule of a target holds an expression that names a variable it does not
   bind. -/
   | openTemplate (primitive : String)
+  /-- A rule of the translator, by the text of the command that gives it, that no expression that
+  the translator reads meets. -/
+  | unreadRule (rule : String)
+  /-- A word of a vocabulary of the core that no rule of the translator gives a constant. -/
+  | ruleless (vocabulary word : String)
   /-- A step of an accumulating map gives the object of a functor whose declaration names its
   fields, where the map takes a pair. -/
   | recordStep (expression : Lean.Expr)
@@ -232,20 +239,14 @@ inductive Refusal where
   /-- A function of the theory takes a stream as its last parameter and a type parameter or a
   parameter by a name that the body that passes the stream on takes for its own. -/
   | reservedName (name : Lean.Name) (reserved : String)
-  /-- A declaration has no primitive in the palette, as the palette has no type for a type of its
-  ports or its parameters. -/
-  | paletteType (name : Lean.Name) (type : String)
-  /-- A declaration has no primitive in the palette, as a type parameter occurs in the type of no
-  port and no parameter, so no wire determines it. -/
-  | undeterminedImplicit (name : Lean.Name) (parameter : String)
-  /-- A declaration has no primitive in the palette, as Lean holds no range of its source. -/
-  | noDefinition (name : Lean.Name)
   /-- The program takes other arguments than the directory of a theory and of a source, the word
-  `palette`, the directory of a theory, a module, and a file, or the word `design`, the directory
-  of a theory, a design file, and a directory. -/
+  `rules` and the directories of theories, or the word `conformance` and a directory. -/
   | arguments
   /-- A path that the program writes holds a file that the translator did not write. -/
   | handwrittenFile (path : String)
+  /-- The manifest of Lake names no tag and no commit of Mathlib, which the register of the
+  assumptions names. -/
+  | noMathlib
   /-- Reading an expression takes more steps than its fuel allows. -/
   | fuel (expression : Lean.Expr)
   /-- Erasing the operations of the identity monad from the body of a function takes more steps
@@ -336,16 +337,23 @@ def Refusal.render : Refusal → Lean.MessageData
   | .irreducible expression => m!"`{expression}` has no value in TypeScript, as the kernel of Lean \
       fails to reduce it."
   | .missingRule part => m!"The rules of the translator give no constant the structural part \
-      `{part}`, so the module `Falkara.Translation.Rules` is missing from the environment."
+      `{part}`, so the module `Translation.Rules` is missing from the environment."
   | .templateArity primitive => m!"The rule of the target for `{primitive}` names an argument \
       that the application of the primitive does not give."
   | .unverifiedRule primitive statement => m!"The rule of the target for `{primitive}` assumes \
       that {statement}, and no vector checks it."
+  | .vectorlessFunction function => m!"The binding exports the function `{function}`, and no \
+      vector checks it, so the function that a target writes from its definition is checked at \
+      no value."
   | .uncurriedArgument primitive index => m!"The rule of the target for `{primitive}` takes its \
       argument {index} for a function that gives a function, and the application gives another \
       expression."
   | .openTemplate primitive => m!"The rule of the target for `{primitive}` holds an expression \
       that names a variable it does not bind."
+  | .unreadRule rule => m!"The rule `{rule}` meets no expression that the translator reads of the \
+      theories and the vectors, so it is used nowhere."
+  | .ruleless vocabulary word => m!"No rule of the translator gives a constant the {vocabulary} \
+      `{word}`, so it is used nowhere."
   | .recordStep expression => m!"`{expression}` has no expression in TypeScript, as its step gives \
       the object of a functor whose declaration names its fields, where the map takes a pair."
   | .noMorphism morphism => m!"`{morphism}` has no expression in TypeScript."
@@ -419,21 +427,15 @@ def Refusal.render : Refusal → Lean.MessageData
       function for every parameter of its signature."
   | .reservedName name reserved => m!"`{name}` has no body in TypeScript, as it takes a stream as \
       its last parameter and names a parameter `{reserved}`, which the body takes for its own."
-  | .paletteType name type => m!"`{name}` has no primitive in the palette, as the palette has no \
-      type for {type}."
-  | .undeterminedImplicit name parameter => m!"`{name}` has no primitive in the palette, as its \
-      type parameter `{parameter}` occurs in the type of no port and no parameter, so no wire \
-      determines it."
-  | .noDefinition name => m!"`{name}` has no primitive in the palette, as Lean holds no range of \
-      its source."
   | .arguments => m!"The translator takes the directory of the theory of a package, such as \
       `Presentation`, and the directory of the source of the package to write the files of \
-      TypeScript into, `palette`, the directory of the theory of a package, a module of the \
-      theory, and the file of TypeScript to write the palette of the module into, or `design`, \
-      the directory of the theory of a package, a design file, `<Name>.design.json`, and the \
-      directory to write its diagnostics and its program into."
+      TypeScript into, `rules` and the directories of the theories of packages whose reading \
+      every rule is to meet, or `conformance` and the directory of the conformance suite to write \
+      the tests of the vectors and the register of the assumptions into."
   | .handwrittenFile path => m!"`{path}` is written by hand, as its first line is no header of the \
       translator, so the translator leaves it as it is and writes nothing."
+  | .noMathlib => m!"`lake-manifest.json` names no tag and no commit of Mathlib, which the \
+      register of the assumptions names."
   | .fuel expression => m!"`{expression}` has no translation, as reading it takes more steps than \
       its depth and the unfoldings of the translator allow."
   | .identityFuel name => m!"`{name}` has no body at the identity monad, as erasing the \

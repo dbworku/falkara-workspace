@@ -9,7 +9,7 @@ import Binding.Effect.Simulation.Functor
 import Binding.Effect.Simulation.Functor.BinaryProductFunctor
 import Binding.Effect.Simulation.Functor.EffectFunctor
 import Binding.Effect.Simulation.Functor.ExponentFunctor
-import Falkara.Translation.Rules
+import Translation.Rules
 import all Falkara.Simulation.Coalgebra
 import all Falkara.Simulation.Coalgebra.MealyMachine
 import all Falkara.Simulation.Coalgebra.StreamCoalgebra

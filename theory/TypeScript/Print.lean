@@ -18,8 +18,8 @@ on lines, and every other part on the line of its node.
 
 ## Implementation Notes
 
-An object takes a line for every property where one of its properties is documented, and its
-line alone otherwise, as a documentation comment takes lines of its own.
+An object and a type of objects take a line for every property where one of their properties is
+documented, and their line alone otherwise, as a documentation comment takes lines of its own.
 -/
 
 public section
@@ -120,7 +120,10 @@ def TypeExpression.print : TypeExpression → String
   | .this => "this"
   | .indexed whole index => s!"{whole.print}[{index.print}]"
   | .tuple elements => s!"readonly [{", ".intercalate (elements.map TypeExpression.print)}]"
-  | .object members => s!"\{ {"; ".intercalate (members.map Member.print)} }"
+  | .object members =>
+    if members.any fun | .property documentation .. => documentation.isSome | .call .. => false then
+      s!"\{\n{String.join (members.map fun member ↦ s!"{member.print};\n")}}"
+    else s!"\{ {"; ".intercalate (members.map Member.print)} }"
   | .function [] parameters result =>
     s!"({", ".intercalate (parameters.map Parameter.print)}) => {result.print}"
   | .function typeParameters parameters result =>

@@ -1,11 +1,11 @@
 module
 
+meta import Binding.Effect.Rules
 meta import Translator.Lean.Body
-meta import Translator.Main
+meta import Translator.Translate
 meta import Translator.Target.Effect.Module
-meta import Translator.Target.Effect.Rules
 meta import TypeScript.Print
-import Falkara.Translation.Rules
+import Translation.Rules
 
 import all TranslatorTest.Fixture.Coordinate
 import all TranslatorTest.Fixture.Organ

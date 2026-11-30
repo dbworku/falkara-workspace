@@ -1,66 +1,26 @@
 import { Equivalence, Schema, Struct } from 'effect';
 
-import * as Value from '#src/Value';
+import * as Theory from '#src/Design.theory';
+import type * as Value from '#src/Value';
 
-/** A schema of a place on the canvas, from its origin, which has no edge: a place left of or above the origin is negative. Measured in CSS pixels. */
-export const Position = Schema.Struct({
-  /** The distance right of the origin, negative to its left. */
-  x: Schema.Finite,
-  /** The distance below the origin, negative above it. */
-  y: Schema.Finite,
-});
+/**
+ * A schema of a place on the canvas, from its origin, in CSS pixels.
+ *
+ * The theory states the design file once, in `theory/Design/Schema.lean`, and the program `design` writes its schemas into `Design.theory.ts`, `lake exe design schemas ../applications/editor/src` from `theory`, so that the editor reads and writes the file Lean reads and no other.
+ */
+export { Position } from '#src/Design.theory';
 
-/** A place on the canvas, from its origin. */
-export type Position = typeof Position.Type;
+/** A schema of a port of a box, as the theory states it: the box by its id, and the port by the name the primitive of the box gives it. */
+export { Port } from '#src/Design.theory';
 
-/** A schema of a port of a box: the box by its id, and the port by the name the primitive of the box gives it. */
-export const Port = Schema.Struct({
-  /** The id of the box the port is on. */
-  box: Schema.String,
-  /** The name of the port among the inputs or the outputs of the primitive of the box. */
-  port: Schema.String,
-});
+/** A schema of a box, as the theory states it: a primitive of the theory placed on the canvas, with the name the person gave it and its position, which Lean reads and keeps none of. */
+export { Box } from '#src/Design.theory';
 
-/** A port of a box. */
-export type Port = typeof Port.Type;
+/** A schema of a wire, as the theory states it: the composition of two boxes, from an output port of one to an input port of the other. */
+export { Wire } from '#src/Design.theory';
 
-/** A schema of a box: a primitive of the theory placed on the canvas. */
-export const Box = Schema.Struct({
-  /** The name the box goes by in the design, which no other box of the design shares. */
-  id: Schema.String,
-  /** The name of the primitive the box is, as the palette lists it. */
-  primitive: Schema.String,
-  /** The name the person gave the box, which the canvas and the inspector show in place of the title of its primitive and its number; none while the person gave it none. Lean reads no name, as the translator names a box by its id. */
-  name: Schema.optionalKey(Schema.String),
-  /** Where the top left corner of the box lies on the canvas. */
-  position: Position,
-  /** What the primitive takes besides its inputs, each as it is written in Lean, by the name of the parameter. A text that is not blank is what Lean elaborates in place of the value of the parameter, which only the expert mode of the translator does. */
-  parameters: Schema.Record(Schema.String, Schema.String),
-  /** The value of every parameter that takes one, written in the fields of its type rather than in Lean, by the name of the parameter; none while no parameter of the box was given a value, which a design file then leaves out. */
-  values: Schema.optionalKey(Schema.Record(Schema.String, Value.Value)),
-});
-
-/** A box: a primitive of the theory placed on the canvas. */
-export type Box = typeof Box.Type;
-
-/** A schema of a wire: the composition of two boxes, from an output port of one to an input port of the other. */
-export const Wire = Schema.Struct({
-  /** The output port the wire leaves. */
-  from: Port,
-  /** The input port the wire enters. */
-  to: Port,
-});
-
-/** A wire, from an output port to an input port. */
-export type Wire = typeof Wire.Type;
-
-/** A schema of the design file: the boxes of an application and the wires between them, which Lean is to elaborate later. No two boxes share an id, every wire joins boxes of the design, and no input port takes more than one wire, so that a design read from a file is one the editor could have made. */
-export const Design = Schema.Struct({
-  /** The boxes, in the order they were placed. */
-  boxes: Schema.Array(Box),
-  /** The wires, in the order they were drawn. */
-  wires: Schema.Array(Wire),
-}).pipe(
+/** A schema of the design file: the boxes of an application and the wires between them, as the theory states it, which Lean is to elaborate later. No two boxes share an id, every wire joins boxes of the design, and no input port takes more than one wire, as `theory/Checker/Design/Read.lean` refuses such a file too, so that a design read from a file is one the editor could have made. */
+export const Design = Theory.Design.pipe(
   Schema.check(
     Schema.makeFilter(
       (design) =>
@@ -107,8 +67,8 @@ export const toJson = Schema.encodeExit(DesignJson);
 export const isSameElaboration: Equivalence.Equivalence<Design> = Equivalence.mapInput(
   Schema.toEquivalence(
     Schema.Struct({
-      boxes: Schema.Array(Box.mapFields(Struct.omit(['position', 'name']))),
-      wires: Schema.Array(Wire),
+      boxes: Schema.Array(Theory.Box.mapFields(Struct.omit(['position', 'name']))),
+      wires: Schema.Array(Theory.Wire),
     }),
   ),
   (design: Design) => ({
@@ -122,12 +82,12 @@ export const empty: Design = { boxes: [], wires: [] };
 
 /** The design with a box placed on the canvas after the others. The id of the box is one no box of the design has. */
 export const add =
-  (box: Box) =>
+  (box: Theory.Box) =>
   (design: Design): Design => ({ boxes: [...design.boxes, box], wires: design.wires });
 
 /** The design with the box of an id moved to a position. */
 export const move =
-  (id: string, position: Position) =>
+  (id: string, position: Theory.Position) =>
   (design: Design): Design => ({
     boxes: design.boxes.map((box) => (box.id === id ? { ...box, position } : box)),
     wires: design.wires,
@@ -143,7 +103,7 @@ export const remove =
 
 /** The design with a wire drawn, in place of any wire that entered the same input port, as an input takes one value. */
 export const connect =
-  (wire: Wire) =>
+  (wire: Theory.Wire) =>
   (design: Design): Design => ({
     boxes: design.boxes,
     wires: [
@@ -156,7 +116,7 @@ export const connect =
 
 /** The design without the wire that enters an input port, which names the wire, as no input port takes two. */
 export const disconnect =
-  (to: Port) =>
+  (to: Theory.Port) =>
   (design: Design): Design => ({
     boxes: design.boxes,
     wires: design.wires.filter((wire) => wire.to.box !== to.box || wire.to.port !== to.port),

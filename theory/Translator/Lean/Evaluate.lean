@@ -8,8 +8,8 @@ module
 public import Core.Declaration
 public import Translator.Refusal
 
-import Falkara.Translation
 import Lean.Structure
+import Translation.Rule
 import Translator.Lean.Source
 
 /-!
@@ -92,10 +92,10 @@ def rationalOf (environment : Lean.Environment) (fuel : Nat) (expression : Lean.
     (← integerOf environment fuel (Lean.mkApp (Lean.mkConst ``Rat.num) expression))
     (← naturalOf environment fuel (Lean.mkApp (Lean.mkConst ``Rat.den) expression))
 
-/-- Gives the value of an expression of a type of the theory for a declaration of a module: a
-rational number by its numerator and its denominator, a natural number, a boolean, a character, a
-string, and a structure of the module by the value of every field, or refuses with the reason where
-the type has no value, the structure lies in another module, or the fuel runs out. -/
+/-- Gives the value of an expression of a type of the theory for a declaration: a rational number
+by its numerator and its denominator, a natural number, a boolean, a character, a string, and a
+structure that the binding exports by the value of every field, or refuses with the reason where
+the type has no value or the fuel runs out. -/
 def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Name) :
     Nat → Lean.Expr → Lean.Expr → Except Refusal Core.Value
   | 0, _, expression => throw (.fuel expression)
@@ -132,11 +132,6 @@ def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Nam
         return (Source.fieldNameOf environment structureName field,
           ← literalOf environment packageNamespace name fuel fieldType
             (Lean.mkApp (Lean.mkConst (structureName ++ field)) expression))
-      -- A value takes a structure of its own module alone, as a file imports the declarations of
-      -- another module as types and schemas and never their constructors.
-      unless (environment.getModuleIdxFor? structureName).map (·.toNat) ==
-          (environment.getModuleIdxFor? name).map (·.toNat) do
-        throw (.foreignStructureValue name structureName)
       return .structure (Source.referenceOf environment packageNamespace structureName) fields
     | .app (.app (.const product _) firstType) secondType, _ =>
       -- A pair takes the values of its two components, which the projections of its structure
@@ -295,5 +290,25 @@ def valueOf (environment : Lean.Environment) (packageNamespace name : Lean.Name)
       type.hasMVar then
     throw (.openValue name expression)
   else literalOf environment packageNamespace name fuel type expression
+
+/-- Gives a structure that a value holds and that lies in another module than a module, where the
+value holds one, as the file of a module imports the declarations of another module as types and
+schemas and never their constructors, so a value of the module takes structures of the module
+alone, while a test imports every module of its package. -/
+def foreignStructureOf? (module : Lean.Name) : Core.Value → Option Lean.Name
+  | .structure declaration fields =>
+    if declaration.module != module then some declaration.declaration else fieldsOf fields
+  | .pair first second => foreignStructureOf? module first <|> foreignStructureOf? module second
+  | .array elements => elementsOf elements
+  | .rational .. | .boolean _ | .natural _ | .character _ | .string _ => none
+where
+  /-- Gives a structure in another module that the value of a field holds. -/
+  fieldsOf : List (String × Core.Value) → Option Lean.Name
+    | [] => none
+    | (_, value) :: rest => foreignStructureOf? module value <|> fieldsOf rest
+  /-- Gives a structure in another module that an element holds. -/
+  elementsOf : List Core.Value → Option Lean.Name
+    | [] => none
+    | value :: rest => foreignStructureOf? module value <|> elementsOf rest
 
 end Translator.Lean.Evaluate

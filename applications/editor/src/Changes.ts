@@ -1,0 +1,205 @@
+import { UiStruct } from '@effect/ui';
+import { HtmlCommand } from '@effect/ui/html';
+import { Array, Option } from 'effect';
+
+import { canvas } from '#src/CanvasView';
+import * as Design from '#src/Design';
+import {
+  EditorMessage,
+  type EditorModel,
+  type Entity,
+  type Toast,
+  type View,
+  boundsOf,
+  boundsOfBox,
+  problemsOf,
+  selectedBoxesOf,
+} from '#src/EditorDefinition';
+import * as Geometry from '#src/Geometry';
+import type * as Palette from '#src/Palette';
+
+/** The Command that fits the view to boxes of the design: it measures the canvas panel as the browser lays it out now, so that a fit right after the palette or the inspector folds, or the window is resized, takes the panel as it is, not as the browser last told of it, which it does only after the layout. */
+export const fitting = (ids: ReadonlyArray<string>) =>
+  HtmlCommand.measure(canvas, (rect) =>
+    EditorMessage.CompletedMeasureFit({
+      ids,
+      panel: Option.match(rect, {
+        onNone: () => null,
+        onSome: (rect) => ({ x: rect.x, y: rect.y, width: rect.width, height: rect.height }),
+      }),
+    }),
+  );
+
+/** How many designs the history keeps before the one on the canvas, the oldest given up first, so that a long session keeps its model small. */
+export const historyDepth = 100;
+
+/** What recording a change of the design changes, of a kind or of none: the design as it stands joins the designs undo goes back to, and redo has nothing to go forward to; but a change of the same kind as the one just before it joins that one, so that a parameter written letter by letter, or a box moved key by key, is undone in one step. */
+export const recorded = (model: EditorModel, kind: string | null) =>
+  ({
+    history:
+      kind !== null && kind === model.edit
+        ? model.history
+        : { past: [...model.history.past, model.design].slice(-historyDepth), future: [] },
+    edit: kind,
+  }) satisfies UiStruct.EvolveFields<EditorModel>;
+
+/** How long a notification of a success stays before it goes by itself, in milliseconds, while the pointer does not rest on it. */
+export const toastDuration = 4000;
+
+/** What showing a notification changes: it joins the others, numbered after every one shown before, and one that says the same goes, so that a step repeated shows its outcome once. */
+export const withToast = (
+  model: EditorModel,
+  kind: Toast['kind'],
+  text: string,
+  action: Toast['action'] = null,
+) =>
+  ({
+    toasts: [
+      ...model.toasts.filter((toast) => toast.text !== text),
+      {
+        id: model.toastCount + 1,
+        kind,
+        text,
+        action,
+        paused: false,
+        remaining: toastDuration,
+        shownAt: null,
+      },
+    ],
+    toastCount: model.toastCount + 1,
+  }) satisfies UiStruct.EvolveFields<EditorModel>;
+
+/** What selecting a box or a wire alone changes, or nothing: no other box stays selected with it. */
+export const selecting = (entity: Entity | null) =>
+  ({ selected: entity, also: [] }) satisfies UiStruct.EvolveFields<EditorModel>;
+
+/** What a step to a view the person asked for changes: the view, which the canvas glides to. */
+export const gliding = (view: View) =>
+  ({ view, gliding: true }) satisfies UiStruct.EvolveFields<EditorModel>;
+
+/** What placing a box of a primitive at a place of the canvas changes, after a count of boxes placed before it: the design gains the box, numbered after every box placed before it so that no id is given twice, at the place, with every parameter of the primitive empty; the box is selected alone, so that the inspector shows it at once and the arrow keys move it; and the canvas highlights it as it appears, so that the eye finds it. */
+export const withBox = (placed: number, primitive: Palette.Primitive, place: Design.Position) =>
+  ({
+    design: Design.add({
+      id: `box-${placed + 1}`,
+      primitive: primitive.name,
+      position: place,
+      parameters: Object.fromEntries(primitive.parameters.map(({ name }) => [name, ''])),
+    }),
+    placed: placed + 1,
+    ...selecting({ _tag: 'Box', id: `box-${placed + 1}` }),
+    inserted: `box-${placed + 1}`,
+  }) satisfies UiStruct.EvolveFields<EditorModel>;
+
+/** What deleting every selected box changes, in one step of the history: the design loses them and their wires, and nothing the person was doing keeps naming any of them. */
+export const withoutSelection = (model: EditorModel) =>
+  selectedBoxesOf(model).reduce<EditorModel>(
+    (current, id) => UiStruct.evolve(current, withoutBox(id, current.design)),
+    { ...model, ...recorded(model, null), also: [] },
+  );
+
+/** The boxes of ids with the wires between them, which a copy keeps. */
+export const copyOf = (design: Design.Design, ids: ReadonlyArray<string>) => ({
+  boxes: design.boxes.filter((box) => ids.includes(box.id)),
+  wires: design.wires.filter((wire) => ids.includes(wire.from.box) && ids.includes(wire.to.box)),
+});
+
+/** What placing copied boxes again changes, in one step of the history: every box is placed anew, numbered after every box placed before, with its wires between the copies, its top left corner at a place drawn to the grid, or, where no place is given, the copy offset from where the boxes were copied; the copies are selected together. */
+export const withCopy = (
+  model: EditorModel,
+  copy: NonNullable<EditorModel['clipboard']>,
+  place: Design.Position | null,
+) => {
+  const corner = Geometry.union(copy.boxes.map(boundsOfBox));
+  if (corner === undefined) return model;
+  const offset =
+    place === null
+      ? { x: Geometry.copyOffset, y: Geometry.copyOffset }
+      : {
+          x: Geometry.snap(place).x - corner.x,
+          y: Geometry.snap(place).y - corner.y,
+        };
+  const ids = Object.fromEntries(
+    copy.boxes.map((box, index) => [box.id, `box-${model.placed + index + 1}`]),
+  );
+  const boxes = copy.boxes.map((box) => ({
+    ...box,
+    id: ids[box.id] ?? box.id,
+    position: { x: box.position.x + offset.x, y: box.position.y + offset.y },
+  }));
+  return UiStruct.evolve(model, {
+    ...recorded(model, null),
+    design: (design) => ({
+      boxes: [...design.boxes, ...boxes],
+      wires: [
+        ...design.wires,
+        ...copy.wires.map((wire) => ({
+          from: { box: ids[wire.from.box] ?? wire.from.box, port: wire.from.port },
+          to: { box: ids[wire.to.box] ?? wire.to.box, port: wire.to.port },
+        })),
+      ],
+    }),
+    placed: model.placed + boxes.length,
+    selected: Option.getOrNull(
+      Option.map(Array.head(boxes), (box): Entity => ({ _tag: 'Box', id: box.id })),
+    ),
+    also: boxes.slice(1).map((box) => box.id),
+  });
+};
+
+/** What stepping to a problem of the last check changes: the next after the one stepped to last, going round to the first; its box selected, or the wire into its port where one enters it, and the view gliding to it, no smaller than its own size, as large as the panel shows it whole; or, for a problem of the design as a whole, which no box names, a notification of it. */
+export const withProblem = (model: EditorModel) => {
+  const problems = problemsOf(model);
+  if (problems.length === 0) return model;
+  const index = ((model.problem ?? -1) + 1) % problems.length;
+  const problem = problems[index];
+  if (problem === undefined) return model;
+  if (problem.box === undefined)
+    return UiStruct.evolve(model, {
+      problem: index,
+      ...withToast(model, 'error', problem.message),
+    });
+  const entity: Entity = model.design.wires.some(
+    (wire) => wire.to.box === problem.box && wire.to.port === problem.port,
+  )
+    ? { _tag: 'Wire', to: { box: problem.box, port: problem.port ?? '' } }
+    : { _tag: 'Box', id: problem.box };
+  return UiStruct.evolve(model, {
+    problem: index,
+    ...selecting(entity),
+    ...Option.match(
+      Option.map(
+        Option.all([Option.fromNullishOr(model.panel), boundsOf(model.design, entity)]),
+        ([panel, bounds]) => Geometry.fit(bounds, panel, Math.max(model.view.zoom, 1)),
+      ),
+      { onNone: () => ({}), onSome: gliding },
+    ),
+  });
+};
+
+/** What deleting the box of an id from a design changes: the design loses the box and its wires, and nothing the person was doing keeps naming either, the selection neither the box nor a wire of it, and no refusal a wire into or out of it. */
+export const withoutBox = (id: string, design: Design.Design) =>
+  ({
+    design: Design.remove(id),
+    selected: (selected) =>
+      selected === null ||
+      (selected._tag === 'Box'
+        ? selected.id === id
+        : selected.to.box === id ||
+          design.wires.some(
+            (wire) =>
+              wire.from.box === id &&
+              wire.to.box === selected.to.box &&
+              wire.to.port === selected.to.port,
+          ))
+        ? null
+        : selected,
+    also: (also) => also.filter((other) => other !== id),
+    connecting: (connecting) => (connecting?.box === id ? null : connecting),
+    dragging: (dragging) => (dragging?.box === id ? null : dragging),
+    drawing: (drawing) => (drawing?.from.box === id ? null : drawing),
+    renaming: (renaming) => (renaming?.box === id ? null : renaming),
+    hoveredWire: null,
+    refused: (refused) =>
+      refused?.wire.from.box === id || refused?.wire.to.box === id ? null : refused,
+  }) satisfies UiStruct.EvolveFields<EditorModel>;

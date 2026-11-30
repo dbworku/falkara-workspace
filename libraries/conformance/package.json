@@ -1,0 +1,14 @@
+{
+  "name": "@falkara/conformance",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The conformance suite of the binding of Falkara to Effect: the tests of the vectors of its rules and the register of its assumptions, which the translator writes and every package of Falkara rests on without importing.",
+  "license": "MIT",
+  "author": "Filip Falcon",
+  "type": "module",
+  "devDependencies": {
+    "@effect/vitest": "4.1.6",
+    "effect": "4.1.6",
+    "vitest": "5.1.1"
+  }
+}

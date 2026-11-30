@@ -110,10 +110,6 @@ inductive Structural where
   | functorObject
   /-- The morphism of a functor at a morphism. -/
   | functorMap
-  /-- The prefunctor that a functor extends. -/
-  | toPrefunctor
-  /-- The object of a prefunctor at an object. -/
-  | prefunctorObject
   /-- The class of the categories. -/
   | category
   /-- The category of types. -/
@@ -165,18 +161,16 @@ inductive Structural where
 
 /-- Every structural part, in the order of its declaration. -/
 def Structural.all : List Structural :=
-  [.functor, .functorObject, .functorMap, .toPrefunctor, .prefunctorObject, .category, .types,
-    .typeFunctor, .identityFunctor, .identityMorphism, .composition, .hom, .typeHom, .opposite,
-    .toOpposite, .fromOpposite, .pair, .first, .second, .coercion, .head, .morphism,
-    .resumptionPrefix, .characterLiteral, .naturalLiteral, .arrayCons, .arrayNil, .unitValue]
+  [.functor, .functorObject, .functorMap, .category, .types, .typeFunctor, .identityFunctor,
+    .identityMorphism, .composition, .hom, .typeHom, .opposite, .toOpposite, .fromOpposite, .pair,
+    .first, .second, .coercion, .head, .morphism, .resumptionPrefix, .characterLiteral,
+    .naturalLiteral, .arrayCons, .arrayNil, .unitValue]
 
 /-- Gives the word that names a structural part in a rule. -/
 def Structural.word : Structural → String
   | .functor => "functor"
   | .functorObject => "functorObject"
   | .functorMap => "functorMap"
-  | .toPrefunctor => "toPrefunctor"
-  | .prefunctorObject => "prefunctorObject"
   | .category => "category"
   | .types => "types"
   | .typeFunctor => "typeFunctor"

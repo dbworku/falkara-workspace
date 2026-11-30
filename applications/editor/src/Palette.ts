@@ -132,7 +132,7 @@ export type Primitive = typeof Primitive.Type;
 /**
  * The primitives the palette offers, in the order of their declarations in the theory: the Mealy machines of Simulation, their behavior, their steps, and the machines that a machine maps into or that two machines compose into, as `theory/Falkara/Simulation` states them and `@falkara/simulation` exports them. Every type is stated at the identity monad, the state space of a machine a type parameter of its own, as `MealyMachine<Input, Output, State>` of the package keeps it.
  *
- * The translator writes them from the theory, `lake exe translator palette Simulation Falkara.Simulation.Coalgebra.MealyMachine ../applications/editor/src/Palette.theory.ts` from `theory`: every primitive is a declaration of the theory, its input ports the arguments of a bundled kind, its parameters the other explicit arguments, and nothing else in the editor names a primitive.
+ * The program `palette` writes them from the theory, `lake exe palette Simulation ../applications/editor/src/Palette.theory.ts ../applications/checker/assets/Simulation.export Falkara.Simulation.Coalgebra.MealyMachine` from `theory`, with the image of the checker: every primitive is a declaration of the theory, its input ports the arguments of a bundled kind, its parameters the other explicit arguments, and nothing else in the editor names a primitive.
  */
 export { primitives } from '#src/Palette.theory';
 
@@ -141,10 +141,10 @@ export { primitives } from '#src/Palette.theory';
  */
 export { plumbing } from '#src/Palette.theory';
 
-/** The identity of the image of the theory that the checker of production holds, the hash of its bytes, as the translator wrote the palette from it, which the checker gives at `/design/capabilities`: a checker of another image checks the designs against another theory. */
+/** The identity of the image of the theory that the checker of production holds, the hash of its bytes, as the program `palette` wrote the palette with it, which the checker gives at `/design/capabilities`: a checker of another image checks the designs against another theory. */
 export { image } from '#src/Palette.theory';
 
-/** The names of every way that Lean refuses a design, as the translator wrote the palette, which the schema of a refusal reads. */
+/** The names of every way that Lean refuses a design, as the program `palette` wrote the palette, which the schema of a refusal of `Diagnostics.theory.ts` reads. */
 export { refusalKinds } from '#src/Palette.theory';
 
 /** Finds the primitive of a name, if the palette or the plumbing offers it. */
@@ -154,7 +154,7 @@ export const find = (name: string): Option.Option<Primitive> =>
     (primitive) => primitive.name === name,
   );
 
-/** The primitives the palette offers, by whether the checker elaborates the texts of Lean: every primitive and the plumbing where it does, as the translator does in development, and otherwise the plumbing and only the primitives the checker of production takes, whose every parameter is a value. */
+/** The primitives the palette offers, by whether the checker elaborates the texts of Lean: every primitive and the plumbing where it does, as the program `design` does in development, and otherwise the plumbing and only the primitives the checker of production takes, whose every parameter is a value. */
 export const offered = (expert: boolean): ReadonlyArray<Primitive> => [
   ...Theory.primitives.filter((primitive) => expert || primitive.leaf),
   ...Theory.plumbing,

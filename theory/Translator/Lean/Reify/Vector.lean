@@ -5,7 +5,6 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.Translation
 public import Lean.Meta.Basic
 public import Translator.Lean.Tree.Term
 
@@ -16,14 +15,15 @@ import Translator.Lean.Reify.Term
 /-!
 # Vector
 
-The module defines the reading of a vector of a primitive: the tree of the term that its closed
-declaration gives, and the value that the kernel of Lean computes for it, the values of its first
-three elements where it is a stream or a sequence, its result where it is a computation of the
-model of Effect, and the results of its prefixes of every count up to four where it is a stream in
-that model, as a vector of such a stream gives its elements and then fails within four elements, so
-that the results tell the order of the effects and the element at which the stream fails, and the
-prefixes of every count of steps up to four where it is a resumption or a resumption in that
-model, so that they tell the step at which the resumption gives its result or fails.
+The module defines the reading of a vector of a primitive or of a function: the tree of the term
+that its closed declaration gives, and the value that the kernel of Lean computes for it, the
+values of its first three elements where it is a stream or a sequence, its result where it is a
+computation of the model of Effect, and the results of its prefixes of every count up to four where
+it is a stream in that model, as a vector of such a stream gives its elements and then fails within
+four elements, so that the results tell the order of the effects and the element at which the
+stream fails, and the prefixes of every count of steps up to four where it is a resumption or a
+resumption in that model, so that they tell the step at which the resumption gives its result or
+fails.
 
 ## Implementation Notes
 
@@ -36,52 +36,53 @@ public section
 namespace Translator.Lean
 
 /-- Gives the tree of the term that the declaration of a vector gives and the value that the kernel
-of Lean computes for it, or refuses with the reason where the declaration has no value or the
-kernel computes none. -/
-def reifyVector (vector : Falkara.Translation.Vector) :
+of Lean computes for it, given the namespace of the theory of the package whose functions the term
+applies, or the anonymous name for a vector of a primitive, which applies none, and the declaration,
+or refuses with the reason where the declaration has no value or the kernel computes none. -/
+def reifyVector (packageNamespace declaration : Lean.Name) :
     Lean.MetaM (TermTree × Core.Expected) := do
   let rules ← rulesOf
   let environment ← Lean.getEnv
-  let information ← Lean.getConstInfo vector.declaration
+  let information ← Lean.getConstInfo declaration
   let some value := information.value?
-    | Lean.throwError (Refusal.render (.noValue vector.declaration information.type))
-  let tree ← reifyTerm rules .anonymous (fuelOf value) (some information.type) value
-  let expression := Lean.mkConst vector.declaration
+    | Lean.throwError (Refusal.render (.noValue declaration information.type))
+  let tree ← reifyTerm rules packageNamespace (fuelOf value) (some information.type) value
+  let expression := Lean.mkConst declaration
   let expected ← match information.type with
     | .app (.app (.const former _) _) _ =>
       -- A stream in the model of Effect gives the results of its prefixes up to four elements,
       -- and a resumption its prefixes up to four steps.
       match Falkara.Translation.formerOf? rules former with
       | some .monadicStream =>
-        pure (Evaluate.prefixResultsOf environment .anonymous vector.declaration unfoldingDepth
+        pure (Evaluate.prefixResultsOf environment packageNamespace declaration unfoldingDepth
           information.type expression 4 |>.map Core.Expected.prefixes)
       | some .resumption =>
-        pure (Evaluate.resumptionPrefixesOf environment .anonymous vector.declaration
+        pure (Evaluate.resumptionPrefixesOf environment packageNamespace declaration
           unfoldingDepth information.type expression 4 |>.map Core.Expected.resumptionPrefixes)
-      | _ => pure (Evaluate.valueOf environment .anonymous vector.declaration unfoldingDepth
+      | _ => pure (Evaluate.valueOf environment packageNamespace declaration unfoldingDepth
         information.type expression |>.map Core.Expected.value)
     | .app (.app (.app (.const former _) _) _) _ =>
       -- A computation of the model of Effect gives its result, and a resumption in the model the
       -- results of its prefixes up to four steps.
       match Falkara.Translation.formerOf? rules former with
       | some .reader =>
-        pure (Evaluate.resultOf environment .anonymous vector.declaration unfoldingDepth
+        pure (Evaluate.resultOf environment packageNamespace declaration unfoldingDepth
           information.type expression
-          (Evaluate.literalOf environment .anonymous vector.declaration unfoldingDepth) |>.map
+          (Evaluate.literalOf environment packageNamespace declaration unfoldingDepth) |>.map
             Core.Expected.result)
       | some .monadicResumption =>
-        pure (Evaluate.resumptionPrefixesOf environment .anonymous vector.declaration
+        pure (Evaluate.resumptionPrefixesOf environment packageNamespace declaration
           unfoldingDepth information.type expression 4 |>.map Core.Expected.resumptionPrefixes)
-      | _ => pure (Evaluate.valueOf environment .anonymous vector.declaration unfoldingDepth
+      | _ => pure (Evaluate.valueOf environment packageNamespace declaration unfoldingDepth
         information.type expression |>.map Core.Expected.value)
     | .app (.const former _) _ =>
       if Falkara.Translation.formerOf? rules former == some .stream ||
           Falkara.Translation.formerOf? rules former == some .sequence then
-        pure (Evaluate.prefixOf environment .anonymous vector.declaration unfoldingDepth
+        pure (Evaluate.prefixOf environment packageNamespace declaration unfoldingDepth
           information.type expression 3 |>.map Core.Expected.prefix)
-      else pure (Evaluate.valueOf environment .anonymous vector.declaration unfoldingDepth
+      else pure (Evaluate.valueOf environment packageNamespace declaration unfoldingDepth
         information.type expression |>.map Core.Expected.value)
-    | type => pure (Evaluate.valueOf environment .anonymous vector.declaration unfoldingDepth
+    | type => pure (Evaluate.valueOf environment packageNamespace declaration unfoldingDepth
         type expression |>.map Core.Expected.value)
   match expected with
   | .ok expected => return (tree, expected)

@@ -6,7 +6,7 @@ Authors: Filip Falcon
 module
 
 public import Core.Type
-public import Falkara.Translation
+public import Translation.Rule
 public import Translator.Lean.Tree
 public import Translator.Refusal
 
@@ -25,7 +25,7 @@ the reason.
 
 ## Implementation Notes
 
-The translation names no constant of Lean, as the rules of `Falkara.Translation`, which resolve
+The translation names no constant of Lean, as the rules of `Translation.Rule`, which resolve
 every constant when the theory compiles, give it the former of every constant. A former gives a
 schema where it is a type of data: the rational numbers, the strings, the booleans, and the options
 and the arrays of a type of data.
@@ -53,7 +53,7 @@ public section
 namespace Translator.Lean
 
 /-- What a translation of a tree knows beyond the tree: the rules of the translator, as the record
-of `Falkara.Translation` gives them, and the declaration that labels the identity functor, the
+of `Translation.Rule` gives them, and the declaration that labels the identity functor, the
 functor of the identity monad, where the theory gives one a counterpart. -/
 structure Elaborate.Context where
   /-- The rules of the translator. -/

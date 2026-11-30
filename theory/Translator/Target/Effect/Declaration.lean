@@ -138,18 +138,23 @@ def kindOf (functor : String) (object : TypeScript.TypeExpression) : TypeScript.
 
 /-- Gives the expression of TypeScript that writes a value of the core, a rational number by
 `Rational.fromBigInt` or `Rational.makeUnsafe`, a structure by its constructor with a value for
-every field, a pair as a tuple, a list as an array, a boolean and a natural number as their
-literals, and a character and a string as a string. -/
-def initializerOf : Core.Value → TypeScript.Expression
+every field, the constructor of the module being written unless a constructor is given, as a test
+names it in the module of the package, a pair as a tuple, a list as an array, a boolean and a
+natural number as their literals, and a character and a string as a string. -/
+def initializerOf (value : Core.Value)
+    (constructorOf : Core.Reference → TypeScript.Expression :=
+      fun declaration ↦ .identifier (constructorNameOf declaration)) :
+    TypeScript.Expression :=
+  match value with
   | .rational numerator 1 =>
     .call (.symbol (.effect "Rational" "fromBigInt")) [.literal (.bigInt numerator)]
   | .rational numerator denominator =>
     .call (.symbol (.effect "Rational" "makeUnsafe"))
       [.literal (.bigInt numerator), .literal (.bigInt denominator)]
   | .structure declaration fields =>
-    .call (.identifier (constructorNameOf declaration))
-      [.object (initializersOf fields)]
-  | .pair first second => .array [initializerOf first, initializerOf second]
+    .call (constructorOf declaration) [.object (initializersOf fields)]
+  | .pair first second =>
+    .array [initializerOf first constructorOf, initializerOf second constructorOf]
   | .array elements => .array (elementsOf elements)
   | .boolean value => .literal (.boolean value)
   | .natural value => .literal (.number value)
@@ -159,11 +164,12 @@ where
   /-- Gives a property of the object of a structure for every field. -/
   initializersOf : List (String × Core.Value) → List TypeScript.Property
     | [] => []
-    | (name, value) :: rest => .mk none name (initializerOf value) :: initializersOf rest
+    | (name, value) :: rest =>
+      .mk none name (initializerOf value constructorOf) :: initializersOf rest
   /-- Gives the expression of every element of a list, in order. -/
   elementsOf : List Core.Value → List TypeScript.Expression
     | [] => []
-    | value :: rest => initializerOf value :: elementsOf rest
+    | value :: rest => initializerOf value constructorOf :: elementsOf rest
 
 /-- Gives the expression of TypeScript that a morphism of a law takes: a variable by its name, an
 identity as `Function.identity`, a composite as `Function.flow`, and the action of the functor on a

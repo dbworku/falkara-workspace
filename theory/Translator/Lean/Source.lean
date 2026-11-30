@@ -23,7 +23,10 @@ cites, which the attribute `counterpart` records: the page
 of the item where the work has a page for every item, and the DOI of the work followed by the label
 of the item otherwise, such as `https://doi.org/10.1017/CBO9781316823187 Definition 1.4.5`, as the
 DOI leads to the work alone. The module defines as well the text of the definition of a declaration
-as the file of its module writes it, from the ranges that Lean holds of the declaration.
+as the file of its module writes it, from the ranges that Lean holds of the declaration, the modules
+of the theory of a package and of its binding, by their files, and the initializers of the imported
+modules, which every program of the translator, the palette, and the design runs before it imports
+the theory.
 
 ## Implementation Notes
 
@@ -44,6 +47,10 @@ A declaration lies in the module of the theory that declares it, and a declarati
 the binding declares, such as the model of Effect, in the module of the binding that exports it, as
 the binding states the model itself and places it in a package by the module that exports it, such
 as `Binding.Effect.Simulation.Functor.EffectFunctor` for the effect functor.
+
+The initializers are enabled by the one `unsafe` declaration of the theory, which `opaque`
+implements, as Lean runs the initializers of the modules that a program imports only where the
+program enables them.
 -/
 
 public section
@@ -186,5 +193,30 @@ def definitionOf (ranges : Lean.DeclarationRanges) (text : String) : String :=
     (ranges.range.endPos.line + 1 - ranges.selectionRange.pos.line)
   "\n".intercalate (lines.dropLast ++
     lines.getLast?.toList.map fun line ↦ (line.take ranges.range.endPos.column).copy)
+
+/-- Gives every module of the theory of a package, of its binding, and of the vectors of its
+functions, the files of Lean under the directory of the theory, such as `Falkara/Presentation`,
+then under the directory of the theory in the binding, such as `Binding/Effect/Presentation`, and
+then under the directory of the theory in the vectors, such as
+`Translation/Vectors/Presentation`. -/
+def modulesOf (directoryOfTheory : String) : IO (List Lean.Name) := do
+  let paths ← [System.FilePath.mk "Falkara" / directoryOfTheory,
+    System.FilePath.mk "Binding" / "Effect" / directoryOfTheory,
+    System.FilePath.mk "Translation" / "Vectors" / directoryOfTheory].flatMapM fun root ↦ do
+      return (← root.walkDir).toList
+  return paths.filterMap fun path ↦
+    if path.extension == some "lean" then
+      some ((path.withExtension "").components.foldl Lean.Name.mkStr .anonymous)
+    else none
+
+/-- Enables the initializers of the imported modules, as `enableInitializers` does. -/
+unsafe def enableInitializersUnsafe : IO Unit := Lean.enableInitializersExecution
+
+/-- Enables the initializers of the imported modules before a program imports the theory and its
+binding, which the extensions of the environment, the instances of the monads, the information of
+the matchers, and the notations of the theory and of Mathlib that the parser of a term of Lean
+takes are loaded by. -/
+@[implemented_by enableInitializersUnsafe]
+opaque enableInitializers : IO Unit
 
 end Translator.Lean.Source

@@ -71,7 +71,7 @@ export const Entity = Schema.Union([
 /** What can be selected in the design: a box or a wire. */
 export type Entity = typeof Entity.Type;
 
-/** A schema of the last check of the design by Lean, which a run of the design makes too: running, done with the diagnostics the translator wrote and the outputs of a run, or failed before the translator answered; each with the design it checks, which tells whether the design changed since. */
+/** A schema of the last check of the design by Lean, which a run of the design makes too: running, done with the diagnostics the checker wrote and the outputs of a run, or failed before the checker answered; each with the design it checks, which tells whether the design changed since. */
 export const Check = Schema.Union([
   Schema.TaggedStruct('Checking', {
     /** The design being checked. */
@@ -82,7 +82,7 @@ export const Check = Schema.Union([
   Schema.TaggedStruct('Checked', {
     /** The design that was checked. */
     design: Design,
-    /** What the translator wrote of the design. */
+    /** What the checker wrote of the design. */
     diagnostics: Diagnostics.Diagnostics,
     /** The first elements of every stream the program gave, if the design was run. */
     outputs: Schema.NullOr(Diagnostics.Outputs),
@@ -387,10 +387,10 @@ export const invalidOf = (key: string, value: string): Option.Option<string> =>
         ? Option.some('Write a positive integer, such as 2.')
         : Option.none();
 
-/** Whether the checker beside the editor elaborates the texts of Lean, as the translator does in development, so that the palette offers every primitive and a parameter may be written in Lean. */
+/** Whether the checker beside the editor elaborates the texts of Lean, as the program `design` does in development, so that the palette offers every primitive and a parameter may be written in Lean. */
 export const isExpert = (model: EditorModel): boolean => model.capabilities?.expert === true;
 
-/** Whether the editor offers Run: where the checker says it runs designs, the development server by the program the translator writes, and the checker of production by the run it gives of a diagram of signals, whose term the editor runs by Falkara Simulation and checks against the first values that the kernel of Lean computed. */
+/** Whether the editor offers Run: where the checker says it runs designs, the development server by the program of the design that the program `design` writes, and the checker of production by the run it gives of a diagram of signals, whose term the editor runs by Falkara Simulation and checks against the first values that the kernel of Lean computed. */
 export const isRunOffered = (model: EditorModel): boolean => model.capabilities?.run === true;
 
 /** The type a parameter of a box of a design takes, as the wires of the design solve it, in the type parameters of the box, if the design has the box and the palette its primitive and the parameter; as its primitive states it where the types of the design do not unify. */
@@ -1044,7 +1044,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ClickedCheck: {},
   /** The run button was clicked. */
   ClickedRun: {},
-  /** The translator checked the design being checked and wrote its diagnostics, with the first elements of every stream of its program where the design was run. */
+  /** The checker checked the design being checked and wrote its diagnostics, with the first elements of every stream of its program where the design was run. */
   SucceededCheckDesign: {
     diagnostics: Diagnostics.Diagnostics,
     outputs: Schema.NullOr(Diagnostics.Outputs),

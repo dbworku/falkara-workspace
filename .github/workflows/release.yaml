@@ -8,7 +8,13 @@ concurrency:
   cancel-in-progress: false
 permissions: {}
 jobs:
+  Conformance:
+    # The suite runs at the floor and the latest effect of every peer range on the commit itself, so nothing is versioned or published that fails it, even when pushed to main without a pull request.
+    uses: ./.github/workflows/conformance.yaml
+    permissions:
+      contents: read
   Release:
+    needs: Conformance
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

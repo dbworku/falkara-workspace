@@ -219,7 +219,7 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 
 - **Tried:** a copy button for the design file, from the framework or the kit.
 - **Happened:** neither has one. The Commands of `HtmlCommand` focus, blur, scroll, measure, select, submit, open a picker and wait for a paint or an animation; the only mention of a clipboard is the text a `paste` event carries. The kit has no copy button.
-- **Workaround:** `CopyDesign` in `src/Editor.ts`, a `Command.Service` over the `Clipboard` service of `@effect/platform-browser`, which the editor provides itself and a test replaces; the outcome is a message and the inspector says it. The package and the Command took the chunk from 255.18 kB to 266.54 kB, 87.88 kB to 91.90 kB gzipped.
+- **Workaround:** `CopyDesign` in `src/FileUpdate.ts`, a `Command.Service` over the `Clipboard` service of `@effect/platform-browser`, which the editor provides itself and a test replaces; the outcome is a message and the inspector says it. The package and the Command took the chunk from 255.18 kB to 266.54 kB, 87.88 kB to 91.90 kB gzipped.
 - **Source:** `packages/ui/src/html/HtmlCommand.ts:102-634` (the Commands there are), `packages/ui/src/html/Html.ts:438` (`PastePayload`), `packages/ui-kit/README.md:30-76`.
 
 ## Devtools

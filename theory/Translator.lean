@@ -1,9 +1,7 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
-public import Translator.Core.Design
 public import Translator.Lean.Body
-public import Translator.Lean.Design
-public import Translator.Lean.Design.Wiring
+public import Translator.Lean.Coverage
 public import Translator.Lean.Elaborate.Declaration
 public import Translator.Lean.Elaborate.Term
 public import Translator.Lean.Elaborate.Theorem
@@ -23,9 +21,8 @@ public import Translator.Refusal
 public import Translator.Target
 public import Translator.Target.Effect.Body
 public import Translator.Target.Effect.Declaration
-public import Translator.Target.Effect.Design
 public import Translator.Target.Effect.Module
-public import Translator.Target.Effect.Rules
+public import Translator.Target.Effect.Register
 public import Translator.Target.Effect.Schema
 public import Translator.Target.Effect.Shape
 public import Translator.Target.Effect.Term
@@ -33,6 +30,4 @@ public import Translator.Target.Effect.Test
 public import Translator.Target.Effect.Type
 public import Translator.Target.Effect.Vector
 public import Translator.Target.Lean.Print
-public import Translator.Target.Palette.Module
-public import Translator.Target.Palette.Primitive
-public import Translator.Target.Palette.Type
+public import Translator.Translate

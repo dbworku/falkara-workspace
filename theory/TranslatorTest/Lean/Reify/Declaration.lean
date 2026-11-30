@@ -1,7 +1,7 @@
 module
 
 meta import Translator.Lean.Reify.Declaration
-import Falkara.Translation.Rules
+import Translation.Rules
 import all TranslatorTest.Fixture.Clock
 import all TranslatorTest.Fixture.Coordinate
 

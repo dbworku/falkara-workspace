@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Falkara.Translation
+public import Translation.Rule
 public import Translator.Lean.Tree.Term
 
 /-!

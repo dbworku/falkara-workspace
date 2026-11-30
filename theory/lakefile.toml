@@ -1,7 +1,15 @@
 name = "falkara"
 license = "MIT AND CC-BY-SA-4.0"
 reservoir = false
-defaultTargets = ["Citation", "Core", "Falkara", "Binding"]
+defaultTargets = [
+  "Citation",
+  "Core",
+  "Falkara",
+  "Translation",
+  "TypeScript",
+  "Binding",
+  "Semantics",
+]
 testDriver = "FalkaraTest"
 lintDriver = "batteries/runLinter"
 requiresModuleSystem = true
@@ -29,14 +37,20 @@ name = "Core"
 name = "Falkara"
 
 [[lean_lib]]
+name = "Translation"
+
+[[lean_lib]]
+name = "TypeScript"
+
+[[lean_lib]]
 name = "Binding"
+
+[[lean_lib]]
+name = "Semantics"
 
 [[lean_lib]]
 name = "FalkaraTest"
 globs = ["FalkaraTest.+"]
-
-[[lean_lib]]
-name = "TypeScript"
 
 [[lean_lib]]
 name = "Checker"
@@ -45,12 +59,28 @@ name = "Checker"
 name = "Translator"
 
 [[lean_lib]]
+name = "Palette"
+
+[[lean_lib]]
+name = "Design"
+
+[[lean_lib]]
 name = "TranslatorTest"
 globs = ["TranslatorTest.+"]
 
 [[lean_exe]]
 name = "translator"
 root = "Translator.Main"
+supportInterpreter = true
+
+[[lean_exe]]
+name = "palette"
+root = "Palette.Main"
+supportInterpreter = true
+
+[[lean_exe]]
+name = "design"
+root = "Design.Main"
 supportInterpreter = true
 
 [[lean_exe]]
