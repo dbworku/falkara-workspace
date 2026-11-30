@@ -2,11 +2,19 @@
   <img alt="Falkara Workspace" src=".github/assets/falkara-workspace.jpg" width="560">
 </p>
 
+<h3 align="center">Right by design. Correct by proof.</h3>
+
+<p align="center">Build software from proven pieces, whether you write no code or all of it.</p>
+
 <p align="center">
-  <strong>Build software from proven pieces, whether you write no code or all of it.</strong>
+  <a href="https://discord.gg/U6z6eNRdWb"><img src=".github/assets/badges/discord.svg" alt="Discord: Falkara"></a> <a href="https://x.com/theFalkara"><img src=".github/assets/badges/x.svg" alt="X: @theFalkara"></a>
 </p>
 
-A platform that lets virtually anyone build digital experiences without the slop, with an extra focus on correctness and developer experience.
+---
+
+Falkara Workspace is a platform for building software from pieces of established mathematics. Each piece is defined in Lean on top of Mathlib, follows a published work, and cites it, so nothing is improvised and nothing is a workaround. The code you run is generated from that definition.
+
+Agents write code faster than anyone can review it, and tests catch only what someone thought to test. In Falkara, agents compose software from proven pieces and write the missing ones in Lean. Lean's kernel checks every proof, and a proof never expires: once a piece is in, everything built on it can rely on it.
 
 ## Proof and Bridge
 
