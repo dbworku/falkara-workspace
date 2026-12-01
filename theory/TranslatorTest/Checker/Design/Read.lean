@@ -9,7 +9,8 @@ The module defines the checks of the reading of a design from the JSON text of i
 design `Twice` of the editor gives its five boxes, each with its primitive and the texts of its
 parameters, and its four wires, while a text that is no JSON, a box without a position, two boxes
 of one id, a wire to a box that the design lacks, and two wires into one input port refuse with the
-reason. The values of a box read from their JSON, a rational number, a pair, and a stream, while a
+reason, the last three with the message of the invariant of a design that each breaks, which the
+schema of a design of the editor gives as well. The values of a box read from their JSON, a rational number, a pair, and a stream, while a
 value of no such form and a denominator of zero refuse with the reason. In the order of the boxes,
 a box follows every box wired into it and keeps the order of the
 design otherwise, the boxes on a cycle of wires and after one take no place, and a box placed before

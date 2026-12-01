@@ -33,3 +33,11 @@ describe('exports', () => {
     );
   });
 });
+
+describe('brand', () => {
+  it('names a system after the name of the package, which the translator does not know', () => {
+    expect(
+      Entrypoint.Coalgebra.isCoalgebra({ [`~${packageJson.name}/Coalgebra`]: undefined }),
+    ).toBe(true);
+  });
+});

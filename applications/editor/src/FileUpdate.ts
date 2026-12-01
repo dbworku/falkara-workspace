@@ -5,7 +5,7 @@ import { Array, Effect, Exit, Option, Result, Schema } from 'effect';
 
 import { recorded, selecting, withToast } from '#src/Changes';
 import * as Design from '#src/Design';
-import { EditorDef, EditorMessage, type EditorModel, fitOf } from '#src/EditorDefinition';
+import { EditorDef, EditorMessage, type EditorModel, fitOf, isExpert } from '#src/EditorDefinition';
 import { fileItem } from '#src/MenuView';
 import * as Typing from '#src/Typing';
 
@@ -28,11 +28,11 @@ export class CopyDesign extends Command.Service<CopyDesign>()('editor/CopyDesign
   );
 }
 
-/** The Command that reads a design file the person chose and says whether it holds a design the editor could have made: a text the schema of the design file decodes, whose wires unify and close no loop through no delay, as the editor draws them. A diagram of signals, `*.wiring.json`, is one such file. A file read anew interrupts the read before it, so that the last file chosen is the one opened. */
+/** The Command that reads a design file the person chose and says whether it holds a design the editor could have made: a text the schema of the design file decodes, whose wires unify and close no loop through no delay, as the editor draws them by whether the checker elaborates the texts of Lean. A diagram of signals, `*.wiring.json`, is one such file. A file read anew interrupts the read before it, so that the last file chosen is the one opened. */
 export const OpenDesign = Command.make(
   'editor/OpenDesign',
-  { args: { file: Schema.instanceOf(File) }, mode: 'switch' },
-  ({ file }) =>
+  { args: { file: Schema.instanceOf(File), expert: Schema.Boolean }, mode: 'switch' },
+  ({ file, expert }) =>
     HtmlFiles.readAsText(file).pipe(
       Effect.flatMap(Schema.decodeEffect(Design.DesignJson)),
       Effect.match({
@@ -45,7 +45,7 @@ export const OpenDesign = Command.make(
                 : `The file holds no design: ${error.message}`,
           }),
         onSuccess: (design) =>
-          Result.match(Typing.solve(design), {
+          Result.match(Typing.solve(design, expert), {
             onSuccess: () => EditorMessage.OpenedDesign({ name: file.name, design }),
             onFailure: (refusal) =>
               EditorMessage.RefusedDesign({
@@ -124,7 +124,7 @@ export const fileUpdate = {
   DroppedFiles: EditorDef.update('DroppedFiles', ($, { files }) =>
     Option.match(Array.head(files), {
       onNone: () => $.model,
-      onSome: (file) => $.run(OpenDesign.make({ file })),
+      onSome: (file) => $.run(OpenDesign.make({ file, expert: isExpert($.model) })),
     }),
   ),
   ClosedDialog: EditorDef.update('ClosedDialog', ($) => $.evolve({ dialog: null })),
@@ -162,7 +162,7 @@ export const fileUpdate = {
   PickedDesignFile: EditorDef.update('PickedDesignFile', ($, { files }) =>
     Option.match(Array.head(files), {
       onNone: () => $.model,
-      onSome: (file) => $.run(OpenDesign.make({ file })),
+      onSome: (file) => $.run(OpenDesign.make({ file, expert: isExpert($.model) })),
     }),
   ),
   // The design of the file takes the place of the one on the canvas, the view fitted to its boxes but never larger than their own size, or from the origin at its own size while the browser has not given the size of the panel; nothing the person was doing to the design before stays, nor anything said of it. A box placed next is numbered after the highest number the file gives a box, so that no id is given twice.

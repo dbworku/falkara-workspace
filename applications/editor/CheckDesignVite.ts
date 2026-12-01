@@ -85,10 +85,10 @@ const answer = (root: string, run: boolean) =>
       ),
       () => designName,
     );
-    // The kind of the design file, as the program `design` reads it by its extension: a diagram of signals, which holds a box of the plumbing, or a design of machines; a text that holds no design is left to the program to refuse.
+    // The kind of the design file, as the program `design` reads it by its extension: a diagram of signals, which holds a box of the plumbing, or a design of machines, as the development server elaborates the texts of Lean; a text that holds no design is left to the program to refuse.
     const kind = Exit.match(Design.fromJson(text), {
       onFailure: () => 'design',
-      onSuccess: (decoded) => (Palette.isSignals(decoded.boxes) ? 'wiring' : 'design'),
+      onSuccess: (decoded) => (Palette.isSignals(true, decoded.boxes) ? 'wiring' : 'design'),
     });
     // The design file, named as the program `design` reads a design.
     const design = path.join(directory, `${name}.${kind}.json`);

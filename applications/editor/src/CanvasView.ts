@@ -13,6 +13,7 @@ import {
   aimedOf,
   boundsOfBox,
   isDirty,
+  isExpert,
   isRunOffered,
   marqueedOf,
   placementOf,
@@ -635,9 +636,9 @@ const styles = stylex.create({
   },
 });
 
-/** Says why a wire was refused, by the ports it would join of the boxes of a design, and the two types that do not unify or the loop through no delay it would close, as the canvas announces it, a notification shows it and the inspector says it. */
-export const refusalOf = (design: Design.Design, refusal: Typing.Refusal) =>
-  `Refused the wire from ${refusal.wire.from.port} of ${nameOf(design.boxes.map(placedOf(design)), refusal.wire.from.box)} into ${refusal.wire.to.port} of ${nameOf(design.boxes.map(placedOf(design)), refusal.wire.to.box)}: ${refusal._tag === 'Mismatch' ? `the output gives ${Typing.format(refusal.from)}, and the input takes ${Typing.format(refusal.to)}.` : 'it closes a loop through no delay, where a value would wait on itself.'}`;
+/** Says why a wire was refused, by the ports it would join of the boxes of a design, as the design places them by whether the checker elaborates the texts of Lean, and the two types that do not unify or the loop through no delay it would close, as the canvas announces it, a notification shows it and the inspector says it. */
+export const refusalOf = (design: Design.Design, expert: boolean, refusal: Typing.Refusal) =>
+  `Refused the wire from ${refusal.wire.from.port} of ${nameOf(design.boxes.map(placedOf(design, expert)), refusal.wire.from.box)} into ${refusal.wire.to.port} of ${nameOf(design.boxes.map(placedOf(design, expert)), refusal.wire.to.box)}: ${refusal._tag === 'Mismatch' ? `the output gives ${Typing.format(refusal.from)}, and the input takes ${Typing.format(refusal.to)}.` : 'it closes a loop through no delay, where a value would wait on itself.'}`;
 
 /** A press of a pointer on the canvas as the message that pans or drags a marquee, from what the browser says of the press. */
 const pressOf = ({
@@ -678,14 +679,14 @@ const portRow = EditorDef.fragment((h, name: string, labelled: boolean) => [
  * The panel takes focus, so that the arrow keys pan the view and Tab steps through the boxes, and holds the pointer that presses it where no box lies, so that a marquee or a pan follows the pointer wherever it goes; a double click there opens the quick search, and a right click the context menu. Every cluster and every card over the canvas hears its own presses, clicks and keys, so that none of them reaches the canvas.
  */
 export const stage = EditorDef.fragment((h, model: EditorModel) => {
-  const placed = model.design.boxes.map(placedOf(model.design));
+  const placed = model.design.boxes.map(placedOf(model.design, isExpert(model)));
   // The place of every box, which every wire goes around.
   const obstacles = model.design.boxes.map(boundsOfBox);
   const source = sourceOf(model);
   const aimed = aimedOf(model);
   const rejected = rejectedOf(model);
   // The types of the design as its wires solve them; a design whose types do not unify, as one read from a file may be, solves none, and its ports show their own types.
-  const substitution = Result.getOrElse(Typing.solve(model.design), () =>
+  const substitution = Result.getOrElse(Typing.solve(model.design, isExpert(model)), () =>
     HashMap.empty<string, Palette.Type>(),
   );
   // What Lean refuses of the design as it stands; none while it was never checked or changed since.
@@ -698,7 +699,9 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
       ? []
       : placed.flatMap(({ box, primitive }) =>
           primitive.inputs
-            .filter((port) => takes(model.design, source, { box: box.id, port: port.name }))
+            .filter((port) =>
+              takes(model.design, isExpert(model), source, { box: box.id, port: port.name }),
+            )
             .map((port) => `${box.id}:${port.name}`),
         );
   // Where a point of the canvas lies in the panel, through the view.
@@ -810,7 +813,7 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
           source !== null
             ? `Drawing a wire from ${source.port} of ${nameOf(placed, source.box)}. Choose an input port of another box, or press Escape.`
             : model.refused !== null
-              ? refusalOf(model.design, model.refused)
+              ? refusalOf(model.design, isExpert(model), model.refused)
               : Option.getOrElse(checkStatusOf(model), () => ''),
         ),
         styled(

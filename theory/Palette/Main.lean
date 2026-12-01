@@ -23,8 +23,10 @@ Lean of every leaf of the palettes of the modules, of the definitions of the gra
 of machines, and of every constant that they name, proofs included, and then the palette into its
 file: a primitive for every declaration of the modules that lowers into the primitives of the
 palette, each with its definition as the file of its module writes it, beside the plumbing of a
-diagram of signals, the identity of the image that the program wrote, and the kinds of the refusals
-of a design.
+diagram of signals and the identity of the image that the program wrote. The program writes no
+palette over a file by hand, a file whose first line is no header of a program of the theory, and
+fails for every file beside the palette that it wrote and that the run writes no longer, such as a
+palette of an earlier name, until a person deletes it.
 
 ## Implementation Notes
 
@@ -57,5 +59,12 @@ public def main (arguments : List String) : IO Unit := do
   let (imageEnvironment, roots) ← Translator.runIn environment (Translator.imageOf theory modules)
   IO.FS.withFile imageFile .write fun handle ↦
     IO.withStdout (.ofHandle handle) (LeanExport.dumpEnv imageEnvironment roots)
-  IO.FS.writeFile paletteFile (← Translator.runIn environment (Translator.paletteOf theory theory
-    modules (Translator.Image.identityOf (← IO.FS.readBinFile imageFile))))
+  let paletteFile := System.FilePath.mk paletteFile
+  let directory := paletteFile.parent.getD "."
+  -- Every file beside the palette, by a path of the same form as the path of the palette.
+  let held ← if ← directory.pathExists then do
+      pure ((← directory.readDir).toList.map (paletteFile.withFileName ·.fileName))
+    else pure []
+  Translator.writeOwnFiles "the palette program" held
+    [(paletteFile, ← Translator.runIn environment (Translator.paletteOf theory theory modules
+      (Translator.Image.identityOf (← IO.FS.readBinFile imageFile))))]

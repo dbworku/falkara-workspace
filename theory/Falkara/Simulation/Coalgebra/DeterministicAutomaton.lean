@@ -71,7 +71,7 @@ abbrev DeterministicAutomaton (Input Output : Type u) (m : Type u → Type u := 
 /-- The behavior of a deterministic automaton, which gives from every state upon a stream of inputs
 the stream of the outputs of the state and of every state that the inputs lead to one after
 another. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
+@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1 on streams rather than lists"]
 def DeterministicAutomaton.behavior {Input Output : Type u}
     (automaton : DeterministicAutomaton Input Output) (state : automaton.V)
     (inputs : Stream' Input) : Stream' Output :=
@@ -85,6 +85,7 @@ def DeterministicAutomaton.behavior {Input Output : Type u}
 
 /-- The automaton that maps every output of a deterministic automaton by a function, upon the state
 space of the automaton. -/
+@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def DeterministicAutomaton.mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u}
     [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m)
     (f : (output : Output) → MappedOutput) : DeterministicAutomaton Input MappedOutput m where
@@ -95,6 +96,7 @@ def DeterministicAutomaton.mapOutput {Input Output MappedOutput : Type u} {m : T
 
 /-- The automaton that maps every input by a function before a deterministic automaton takes it,
 upon the state space of the automaton. -/
+@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def DeterministicAutomaton.mapInput {Input MappedInput Output : Type u} {m : Type u → Type u}
     [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m)
     (f : (input : MappedInput) → Input) : DeterministicAutomaton MappedInput Output m where
@@ -106,6 +108,7 @@ def DeterministicAutomaton.mapInput {Input MappedInput Output : Type u} {m : Typ
 /-- The Mealy machine that a deterministic automaton runs as, which gives upon every input the
 output of the state and the state that the input leads to, upon the state space of the automaton.
 -/
+@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def DeterministicAutomaton.toMealyMachine {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m) :
     MealyMachine Input Output m where
@@ -118,7 +121,7 @@ def DeterministicAutomaton.toMealyMachine {Input Output : Type u} {m : Type u �
 /-- The behavior of a deterministic automaton in a monad, which gives from every state upon a
 stream of inputs the stream in the monad of the outputs of the state and of every state that the
 inputs lead to one after another. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
+@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
 def DeterministicAutomaton.behaviorM {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m) (state : automaton.V)
     (inputs : Stream' Input) : MonadicStream m Output :=
@@ -132,6 +135,59 @@ def DeterministicAutomaton.behaviorM {Input Output : Type u} {m : Type u → Typ
       state inputs)
 
 namespace DeterministicAutomaton
+
+/-- The automaton that maps every output of a deterministic automaton by a function is the image of
+the automaton under the functor of coalgebras of the natural transformation that maps every output
+by the function. -/
+@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
+theorem mapOutput_eq_functorOfNatTrans_obj {Input Output MappedOutput : Type u}
+    {m : Type u → Type u} [Monad m] [LawfulMonad m]
+    (automaton : DeterministicAutomaton Input Output m) (f : (output : Output) → MappedOutput) :
+    automaton.mapOutput f = (CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
+      (CategoryTheory.Functor.whiskerLeft
+        (Functor.comp (CategoryTheory.ofTypeFunctor m) (exponentFunctor.obj (Opposite.op Input)))
+        (binaryProductFunctor.map (TypeCat.ofHom f)))).obj automaton :=
+  rfl
+
+/-- The automaton that maps every input by a function before a deterministic automaton takes it is
+the image of the automaton under the functor of coalgebras of the natural transformation that maps
+every input by the function before the transition takes it. -/
+@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
+theorem mapInput_eq_functorOfNatTrans_obj {Input MappedInput Output : Type u}
+    {m : Type u → Type u} [Monad m] [LawfulMonad m]
+    (automaton : DeterministicAutomaton Input Output m) (f : (input : MappedInput) → Input) :
+    automaton.mapInput f = (CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
+      (CategoryTheory.Functor.whiskerRight
+        (CategoryTheory.Functor.whiskerLeft (CategoryTheory.ofTypeFunctor m)
+          (exponentFunctor.map (TypeCat.ofHom f).op))
+        (binaryProductFunctor.obj Output))).obj automaton :=
+  rfl
+
+/-- The Mealy machine of a deterministic automaton is the image of the automaton under the functor
+of coalgebras of the natural transformation that gives upon every input the output of a state
+beside every next state. -/
+@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
+theorem toMealyMachine_eq_functorOfNatTrans_obj {Input Output : Type u} {m : Type u → Type u}
+    [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m) :
+    automaton.toMealyMachine = (CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
+      ({ app := fun State ↦ TypeCat.ofHom fun (step : Output × (Input ⟶ m State)) ↦
+            (TypeCat.ofHom fun input ↦ (fun (next : State) ↦ (step.1, next)) <$> step.2 input :
+              Input ⟶ m (Output × State))
+         naturality := fun State _ g ↦ by
+            ext (step : Output × (Input ⟶ m State))
+            refine CategoryTheory.ConcreteCategory.hom_ext _ _ fun input ↦ ?_
+            -- Both sides map the next state by the morphism and pair it with the output.
+            exact (Functor.map_map _ _ _).trans (Functor.map_map
+              (fun (next : State) ↦ (step.1, next))
+              (fun (pair : Output × State) ↦ (pair.1, g pair.2)) (step.2 input)).symm } :
+        Functor.comp
+            (Functor.comp (CategoryTheory.ofTypeFunctor m)
+              (exponentFunctor.obj (Opposite.op Input)))
+            (binaryProductFunctor.obj Output) ⟶
+          Functor.comp
+            (Functor.comp (binaryProductFunctor.obj Output) (CategoryTheory.ofTypeFunctor m))
+            (exponentFunctor.obj (Opposite.op Input)))).obj automaton :=
+  rfl
 
 /-- In the identity monad, every prefix of the behavior of a deterministic automaton in a monad is
 the prefix of its behavior. -/
@@ -175,6 +231,7 @@ theorem behaviorM_mapInput {Input MappedInput Output : Type u} {m : Type u → T
 /-- The behavior of a deterministic automaton at a state upon a stream of inputs opens with the
 output of the state and goes on with the behavior at the state that the first input leads to upon
 the rest of the inputs. -/
+@[counterpart Jacobs.introductionToCoalgebra "Exercise 2.2.8.1 on streams rather than lists"]
 theorem behavior_eq {Input Output : Type u}
     (automaton : DeterministicAutomaton Input Output) (state : automaton.V)
     (inputs : Stream' Input) :
@@ -269,6 +326,8 @@ theorem behaviorM_toMealyMachine {Input Output : Type u} {m : Type u → Type u}
 
 /-- Upon inputs that open with a list, the behavior of a deterministic automaton opens with one
 output more than the list, the outputs of the state and of every state that the list leads to. -/
+@[counterpart Jacobs.introductionToCoalgebra
+    "(2.23) at every prefix of a list rather than at one list"]
 theorem take_behavior_append {Input Output : Type u}
     (automaton : DeterministicAutomaton Input Output) (state : automaton.V) (inputs : List Input)
     (rest : Stream' Input) :

@@ -45,7 +45,7 @@ const canvasStatus = Locator.inside(
 /** The inspector, which shows what Lean says of the selected box and its texts in Lean and Effect. */
 const inspector = HtmlLocator.role('complementary', { name: 'Inspector' });
 
-/** What the translator writes of a design Lean accepts: a Mealy machine and the machine that maps its outputs, `box-1` and `box-2`, each with its type and its term. */
+/** What the program `design` writes of a design Lean accepts: a Mealy machine and the machine that maps its outputs, `box-1` and `box-2`, each with its type and its term. */
 const accepted: Diagnostics.Diagnostics = {
   design: 'Editor',
   accepted: true,
@@ -67,7 +67,7 @@ const accepted: Diagnostics.Diagnostics = {
   },
 };
 
-/** What the translator writes of two Mealy machines in series, `box-3`, whose second wire carries a machine the port does not take. */
+/** What the program `design` writes of two Mealy machines in series, `box-3`, whose second wire carries a machine the port does not take. */
 const wireMismatch: Diagnostics.Diagnostics = {
   design: 'Editor',
   accepted: false,
@@ -84,7 +84,7 @@ const wireMismatch: Diagnostics.Diagnostics = {
   terms: {},
 };
 
-/** What the translator writes of a Mealy machine, `box-1`, whose structure is no function of a state and an input. */
+/** What the program `design` writes of a Mealy machine, `box-1`, whose structure is no function of a state and an input. */
 const parameterType: Diagnostics.Diagnostics = {
   design: 'Editor',
   accepted: false,
@@ -101,7 +101,7 @@ const parameterType: Diagnostics.Diagnostics = {
   terms: {},
 };
 
-/** What the translator writes of the machine that maps the outputs of a machine, `box-1`, with no machine wired into it. */
+/** What the program `design` writes of the machine that maps the outputs of a machine, `box-1`, with no machine wired into it. */
 const missingInput: Diagnostics.Diagnostics = {
   design: 'Editor',
   accepted: false,
@@ -750,7 +750,7 @@ describe('CheckDesign', () => {
                   Effect.succeed(
                     HttpClientResponse.fromWeb(
                       request,
-                      new Response('Expected the translator to exit with 0', { status: 500 }),
+                      new Response('Expected the program design to exit with 0', { status: 500 }),
                     ),
                   ),
                 ),
@@ -1060,6 +1060,47 @@ describe('color scheme', () => {
             .map((label) => label.textContent)
             .filter((text) => text !== 'Name' && text !== 'X' && text !== 'Y'),
         ).toStrictEqual(labels);
+      }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect.each([
+    { scheme: 'light', offer: production, ports: ['Input input', 'Output output'] },
+    { scheme: 'dark', offer: production, ports: ['Input input', 'Output output'] },
+    { scheme: 'light', offer: development, ports: ['Output machine'] },
+    { scheme: 'dark', offer: development, ports: ['Output machine'] },
+  ] as const)(
+    'gives a box that scales, placed before any box of the plumbing, the ports of a box of signals where every design is a diagram of signals, and its machine where the checker elaborates Lean, in the $scheme scheme: $ports',
+    ({ scheme, offer, ports }) =>
+      Effect.gen(function* () {
+        globalThis.localStorage.setItem(schemeKey, scheme);
+        const rendered = yield* ssr(
+          EditorNoDeps.pipe(
+            Component.provide(
+              Layer.mergeAll(
+                CheckDesign.layerTest(accepted),
+                Capabilities.Capabilities.layerTest(Option.some(offer)),
+                CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
+                localStorage,
+              ),
+            ),
+          ),
+          {},
+          { static: true },
+        );
+        yield* TestHost.settle;
+        [...rendered.container.querySelectorAll<HTMLElement>('button')]
+          .find((button) => button.textContent === 'Scale')
+          ?.click();
+        yield* TestHost.settle;
+        // The ports of the selected box, as the inspector lists them, each by its side and its name.
+        const inspector = rendered.container.querySelector('[aria-label="Inspector"]');
+
+        expect(rendered.document.documentElement.getAttribute('data-scheme')).toBe(scheme);
+        expect(
+          [...(inspector?.querySelectorAll('span') ?? [])]
+            .map((span) => span.textContent)
+            .filter((text) => /^(?:Input|Output) /.test(text)),
+        ).toStrictEqual(ports);
       }).pipe(Effect.provide(TestHost.layer())),
   );
 });

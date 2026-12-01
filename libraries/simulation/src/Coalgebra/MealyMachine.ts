@@ -1,7 +1,7 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the translator runs.
 import { Effect, Function, type HKT, Rational, Stream } from 'effect';
 
-import type * as Coalgebra from '#src/Coalgebra';
+import * as Coalgebra from '#src/Coalgebra';
 import type * as Functor from '#src/Functor';
 import type * as BinaryProductFunctor from '#src/Functor/BinaryProductFunctor';
 import type * as EffectFunctor from '#src/Functor/EffectFunctor';
@@ -37,16 +37,48 @@ export interface MealyMachine<
  *
  * @see https://doi.org/10.1017/CBO9781316823187 Exercise 2.3.2
  */
-export const make = <Input, Output, State>(fields: MealyMachine<Input, Output, State>) => fields;
+export const make = <Input, Output, State>(fields: {
+  /** The function that gives the next step of the system from a state. */
+  readonly structure: (
+    state: State,
+  ) => (
+    input: Input,
+  ) => HKT.Kind<Functor.Id, never, never, never, { readonly output: Output; readonly next: State }>;
+}): MealyMachine<Input, Output, State> => of(fields);
+
+/**
+ * Creates a system from its fields, as every other constructor and every combinator of the system does.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Exercise 2.3.2
+ */
+export const of = <Input, Output, State, Monad extends HKT.TypeLambda = Functor.Id>(fields: {
+  /** The function that gives the next step of the system from a state. */
+  readonly structure: (
+    state: State,
+  ) => (
+    input: Input,
+  ) => HKT.Kind<Monad, never, never, never, { readonly output: Output; readonly next: State }>;
+}): MealyMachine<Input, Output, State, Monad> => Coalgebra.of(fields);
 
 /**
  * Creates a Mealy machine whose every step is an effect from the function that gives from every state upon every input the effect of an output and the next state, taking its types from the annotations of the parameters of the function and from the effects it gives.
  *
  * @see https://doi.org/10.1017/CBO9781316823187 Exercise 2.3.2
  */
-export const makeEffect = <Input, Output, State, E, R>(
-  fields: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
-) => fields;
+export const makeEffect = <Input, Output, State, E, R>(fields: {
+  /** The function that gives the next step of the system from a state. */
+  readonly structure: (
+    state: State,
+  ) => (
+    input: Input,
+  ) => HKT.Kind<
+    EffectFunctor.EffectFunctor<E, R>,
+    never,
+    never,
+    never,
+    { readonly output: Output; readonly next: State }
+  >;
+}): MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>> => of(fields);
 
 /**
  * The behavior of a Mealy machine, which gives from every state upon a stream of inputs the stream of the outputs that the machine gives upon the inputs one after another.
@@ -87,7 +119,7 @@ export function behavior<Input, Output, State, E, R>(
 /**
  * The steps of a Mealy machine, which gives from every state upon a stream of inputs the stream of the steps that the machine takes upon the inputs one after another, each an output with the next state, the behavior of the machine whose output is the whole step.
  *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ * @see https://doi.org/10.1017/CBO9781316823187 generalizes Definition 2.3.1
  */
 export function steps<Input, Output, State, E = never, R = never>(
   machine: MealyMachine<Input, Output, State>,
@@ -124,7 +156,11 @@ export function steps<Input, Output, State, E, R>(
   );
 }
 
-/** The machine that maps every output of a Mealy machine by a function, upon the state space of the machine. */
+/**
+ * The machine that maps every output of a Mealy machine by a function, upon the state space of the machine.
+ *
+ * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
+ */
 export const mapOutput: {
   <Input, Output, MappedOutput, State>(
     machine: MealyMachine<Input, Output, State>,
@@ -140,18 +176,23 @@ export const mapOutput: {
   <Input, Output, MappedOutput, State>(
     machine: MealyMachine<Input, Output, State>,
     f: (output: Output) => MappedOutput,
-  ): MealyMachine<Input, MappedOutput, State> => ({
-    structure: (state: State) => {
-      const step = machine.structure(state);
-      return (input: Input) => {
-        const result = step(input);
-        return { output: f(result.output), next: result.next };
-      };
-    },
-  }),
+  ): MealyMachine<Input, MappedOutput, State> =>
+    of({
+      structure: (state: State) => {
+        const step = machine.structure(state);
+        return (input: Input) => {
+          const result = step(input);
+          return { output: f(result.output), next: result.next };
+        };
+      },
+    }),
 );
 
-/** The machine that maps every output of a Mealy machine whose every step is an effect by a function, upon the state space of the machine. */
+/**
+ * The machine that maps every output of a Mealy machine whose every step is an effect by a function, upon the state space of the machine.
+ *
+ * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
+ */
 export const mapOutputEffect: {
   <Input, Output, MappedOutput, State, E, R>(
     machine: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
@@ -167,16 +208,21 @@ export const mapOutputEffect: {
   <Input, Output, MappedOutput, State, E, R>(
     machine: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
     f: (output: Output) => MappedOutput,
-  ): MealyMachine<Input, MappedOutput, State, EffectFunctor.EffectFunctor<E, R>> => ({
-    structure: (state: State) => {
-      const step = machine.structure(state);
-      return (input: Input) =>
-        Effect.map(step(input), (result) => ({ output: f(result.output), next: result.next }));
-    },
-  }),
+  ): MealyMachine<Input, MappedOutput, State, EffectFunctor.EffectFunctor<E, R>> =>
+    of({
+      structure: (state: State) => {
+        const step = machine.structure(state);
+        return (input: Input) =>
+          Effect.map(step(input), (result) => ({ output: f(result.output), next: result.next }));
+      },
+    }),
 );
 
-/** The machine that maps every input by a function before a Mealy machine takes it, upon the state space of the machine. */
+/**
+ * The machine that maps every input by a function before a Mealy machine takes it, upon the state space of the machine.
+ *
+ * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
+ */
 export const mapInput: {
   <Input, MappedInput, Output, State, Monad extends HKT.TypeLambda>(
     machine: MealyMachine<Input, Output, State, Monad>,
@@ -192,12 +238,13 @@ export const mapInput: {
   <Input, MappedInput, Output, State, Monad extends HKT.TypeLambda>(
     machine: MealyMachine<Input, Output, State, Monad>,
     f: (input: MappedInput) => Input,
-  ): MealyMachine<MappedInput, Output, State, Monad> => ({
-    structure: (state: State) => {
-      const step = machine.structure(state);
-      return (input: MappedInput) => step(f(input));
-    },
-  }),
+  ): MealyMachine<MappedInput, Output, State, Monad> =>
+    of({
+      structure: (state: State) => {
+        const step = machine.structure(state);
+        return (input: MappedInput) => step(f(input));
+      },
+    }),
 );
 
 /**
@@ -220,20 +267,21 @@ export const series: {
   <Input, Middle, Output, FirstState, SecondState>(
     first: MealyMachine<Input, Middle, FirstState>,
     second: MealyMachine<Middle, Output, SecondState>,
-  ): MealyMachine<Input, Output, readonly [FirstState, SecondState]> => ({
-    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-      const firstStep = first.structure(firstState);
-      const secondStep = second.structure(secondState);
-      return (input: Input) => {
-        const firstResult = firstStep(input);
-        const secondResult = secondStep(firstResult.output);
-        return {
-          output: secondResult.output,
-          next: [firstResult.next, secondResult.next] as const,
+  ): MealyMachine<Input, Output, readonly [FirstState, SecondState]> =>
+    of({
+      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+        const firstStep = first.structure(firstState);
+        const secondStep = second.structure(secondState);
+        return (input: Input) => {
+          const firstResult = firstStep(input);
+          const secondResult = secondStep(firstResult.output);
+          return {
+            output: secondResult.output,
+            next: [firstResult.next, secondResult.next] as const,
+          };
         };
-      };
-    },
-  }),
+      },
+    }),
 );
 
 /**
@@ -271,19 +319,20 @@ export const seriesEffect: {
     Output,
     readonly [FirstState, SecondState],
     EffectFunctor.EffectFunctor<E | E2, R | R2>
-  > => ({
-    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-      const firstStep = first.structure(firstState);
-      const secondStep = second.structure(secondState);
-      return (input: Input) =>
-        Effect.flatMap(firstStep(input), (firstResult) =>
-          Effect.map(secondStep(firstResult.output), (secondResult) => ({
-            output: secondResult.output,
-            next: [firstResult.next, secondResult.next] as const,
-          })),
-        );
-    },
-  }),
+  > =>
+    of({
+      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+        const firstStep = first.structure(firstState);
+        const secondStep = second.structure(secondState);
+        return (input: Input) =>
+          Effect.flatMap(firstStep(input), (firstResult) =>
+            Effect.map(secondStep(firstResult.output), (secondResult) => ({
+              output: secondResult.output,
+              next: [firstResult.next, secondResult.next] as const,
+            })),
+          );
+      },
+    }),
 );
 
 /**
@@ -318,20 +367,21 @@ export const parallel: {
     readonly [FirstInput, SecondInput],
     readonly [FirstOutput, SecondOutput],
     readonly [FirstState, SecondState]
-  > => ({
-    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-      const firstStep = first.structure(firstState);
-      const secondStep = second.structure(secondState);
-      return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) => {
-        const firstResult = firstStep(firstInput);
-        const secondResult = secondStep(secondInput);
-        return {
-          output: [firstResult.output, secondResult.output] as const,
-          next: [firstResult.next, secondResult.next] as const,
+  > =>
+    of({
+      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+        const firstStep = first.structure(firstState);
+        const secondStep = second.structure(secondState);
+        return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) => {
+          const firstResult = firstStep(firstInput);
+          const secondResult = secondStep(secondInput);
+          return {
+            output: [firstResult.output, secondResult.output] as const,
+            next: [firstResult.next, secondResult.next] as const,
+          };
         };
-      };
-    },
-  }),
+      },
+    }),
 );
 
 /**
@@ -384,21 +434,22 @@ export const parallelEffect: {
     readonly [FirstOutput, SecondOutput],
     readonly [FirstState, SecondState],
     EffectFunctor.EffectFunctor<E | E2, R | R2>
-  > => ({
-    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-      const firstStep = first.structure(firstState);
-      const secondStep = second.structure(secondState);
-      return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) =>
-        Effect.zipWith(
-          firstStep(firstInput),
-          secondStep(secondInput),
-          (firstResult, secondResult) => ({
-            output: [firstResult.output, secondResult.output] as const,
-            next: [firstResult.next, secondResult.next] as const,
-          }),
-        );
-    },
-  }),
+  > =>
+    of({
+      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+        const firstStep = first.structure(firstState);
+        const secondStep = second.structure(secondState);
+        return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) =>
+          Effect.zipWith(
+            firstStep(firstInput),
+            secondStep(secondInput),
+            (firstResult, secondResult) => ({
+              output: [firstResult.output, secondResult.output] as const,
+              next: [firstResult.next, secondResult.next] as const,
+            }),
+          );
+      },
+    }),
 );
 
 /**
@@ -408,9 +459,8 @@ export const parallelEffect: {
  */
 export const ofFunction = <Input, Output>(
   f: (input: Input) => Output,
-): MealyMachine<Input, Output, void> => ({
-  structure: (state: void) => (input: Input) => ({ output: f(input), next: state }),
-});
+): MealyMachine<Input, Output, void> =>
+  of({ structure: (state: void) => (input: Input) => ({ output: f(input), next: state }) });
 
 /**
  * The machine whose every step is an effect that gives upon every input the value of a function at the input and fails with nothing, upon a state that holds nothing.
@@ -419,9 +469,10 @@ export const ofFunction = <Input, Output>(
  */
 export const ofFunctionEffect = <Input, Output, E = never, R = never>(
   f: (input: Input) => Output,
-): MealyMachine<Input, Output, void, EffectFunctor.EffectFunctor<E, R>> => ({
-  structure: (state: void) => (input: Input) => Effect.succeed({ output: f(input), next: state }),
-});
+): MealyMachine<Input, Output, void, EffectFunctor.EffectFunctor<E, R>> =>
+  of({
+    structure: (state: void) => (input: Input) => Effect.succeed({ output: f(input), next: state }),
+  });
 
 /**
  * The machine that gives every input as its output, upon a state that holds nothing.
@@ -477,15 +528,16 @@ export const scaleEffect = <E = never, R = never>(
  */
 export const feedback = <Input, Output, Loop, State>(
   machine: MealyMachine<readonly [Input, Loop], readonly [Output, Loop], State>,
-): MealyMachine<Input, Output, readonly [State, Loop]> => ({
-  structure: ([state, loop]: readonly [State, Loop]) => {
-    const step = machine.structure(state);
-    return (input: Input) => {
-      const result = step([input, loop] as const);
-      return { output: result.output[0], next: [result.next, result.output[1]] as const };
-    };
-  },
-});
+): MealyMachine<Input, Output, readonly [State, Loop]> =>
+  of({
+    structure: ([state, loop]: readonly [State, Loop]) => {
+      const step = machine.structure(state);
+      return (input: Input) => {
+        const result = step([input, loop] as const);
+        return { output: result.output[0], next: [result.next, result.output[1]] as const };
+      };
+    },
+  });
 
 /**
  * The machine that feeds the second part of every output of a Mealy machine whose every step is an effect back as the second part of its next input, upon the pairs of a state of the machine and the value fed back, so the first value fed back is a part of the state that it starts from.
@@ -499,21 +551,22 @@ export const feedbackEffect = <Input, Output, Loop, State, E, R>(
     State,
     EffectFunctor.EffectFunctor<E, R>
   >,
-): MealyMachine<Input, Output, readonly [State, Loop], EffectFunctor.EffectFunctor<E, R>> => ({
-  structure: ([state, loop]: readonly [State, Loop]) => {
-    const step = machine.structure(state);
-    return (input: Input) =>
-      Effect.map(step([input, loop] as const), (result) => ({
-        output: result.output[0],
-        next: [result.next, result.output[1]] as const,
-      }));
-  },
-});
+): MealyMachine<Input, Output, readonly [State, Loop], EffectFunctor.EffectFunctor<E, R>> =>
+  of({
+    structure: ([state, loop]: readonly [State, Loop]) => {
+      const step = machine.structure(state);
+      return (input: Input) =>
+        Effect.map(step([input, loop] as const), (result) => ({
+          output: result.output[0],
+          next: [result.next, result.output[1]] as const,
+        }));
+    },
+  });
 
 /**
  * The behavior of a Mealy machine whose every step is an effect, which gives from every state upon a stream of inputs the stream of the outputs that the machine gives upon the inputs one after another, and fails where a step or the inputs fail.
  *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ * @see https://doi.org/10.1017/CBO9781316823187 generalizes Definition 2.3.1
  */
 export function behaviorEffect<Input, Output, State, E, R, E2 = never, R2 = never>(
   machine: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
@@ -550,7 +603,7 @@ export function behaviorEffect<Input, Output, State, E, R, E2, R2>(
 /**
  * The steps of a Mealy machine whose every step is an effect, which gives from every state upon a stream of inputs the stream of the steps that the machine takes upon the inputs one after another, each an output with the next state, and fails where a step or the inputs fail.
  *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ * @see https://doi.org/10.1017/CBO9781316823187 generalizes Definition 2.3.1
  */
 export function stepsEffect<Input, Output, State, E, R, E2 = never, R2 = never>(
   machine: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,

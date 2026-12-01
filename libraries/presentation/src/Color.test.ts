@@ -1331,6 +1331,7 @@ describe('shade', () => {
     ).toEqual(Exit.succeed('oklch(0.0869 0.03524 0)'));
   });
 
+  // The timeout is ten times the 2.1 seconds the test took at most alone, as every other test file runs beside it.
   it('rests on a largest chroma within sRGB that rises with lightness to one peak and falls after it', () => {
     const isInSrgb = (lightness: number, chroma: number, hue: number): boolean =>
       transform(
@@ -1364,7 +1365,7 @@ describe('shade', () => {
       expect(chromas.slice(0, peak + 1)).toEqual(chromas.slice(0, peak + 1).sort((a, b) => a - b));
       expect(chromas.slice(peak)).toEqual(chromas.slice(peak).sort((a, b) => b - a));
     }
-  });
+  }, 20_000);
 
   it('reaches a stricter contrast the project asks for', () => {
     const exit = Color.shade({

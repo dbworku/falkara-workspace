@@ -133,7 +133,11 @@ describe('Coalgebra/DeterministicAutomaton', () => {
     },
   );
 
-  /** Running a deterministic automaton upon inputs gives first the output of its state and then what running it from the state that the first input leads to gives upon the rest of the inputs. */
+  /**
+   * Running a deterministic automaton upon inputs gives first the output of its state and then what running it from the state that the first input leads to gives upon the rest of the inputs.
+   *
+   * @see https://doi.org/10.1017/CBO9781316823187 Exercise 2.2.8.1 on streams rather than lists
+   */
   it.prop(
     'DeterministicAutomaton.behavior_eq',
     {

@@ -67,10 +67,6 @@ export const common = stylex.create({
       ':hover': stylex.env.color.accent,
     },
   },
-  heading: {
-    marginBlock: 0,
-    fontSize: stylex.env.fontSize.heading,
-  },
   // A section of a panel is named by a quiet label in capitals, as a group of the palette is, so that the panels read alike.
   subheading: {
     marginBlockStart: stylex.env.space.three,
@@ -86,21 +82,6 @@ export const common = stylex.create({
     marginBlock: 0,
     fontSize: stylex.env.fontSize.heading,
     fontWeight: 700,
-  },
-  // Where a box comes from and where it lies, quiet and in the type of code, as the design file writes them.
-  meta: {
-    marginBlockStart: stylex.env.space.one,
-    marginBlockEnd: 0,
-    color: stylex.env.color.mutedText,
-    fontFamily: 'ui-monospace, monospace',
-    fontSize: stylex.env.fontSize.small,
-  },
-  // A port of the inspected box: its name, quiet, above its type.
-  portType: {
-    display: 'grid',
-    gap: 2,
-    marginBlockStart: stylex.env.space.oneAndHalf,
-    marginBlockEnd: 0,
   },
   // What is read aloud and not seen, as the label of the search, which its glyph and its placeholder show.
   unseen: {
@@ -438,13 +419,13 @@ export const marked = EditorDef.fragment((h, title: string, search: string) => {
 /** A box of a design with the primitive it is of. */
 export type Placed = { readonly box: Design.Box; readonly primitive: Palette.Primitive };
 
-/** A box of a design with the primitive it is of, with the ports and the parameters the design places it with, `Palette.ofBox`; a box whose primitive the palette does not offer, as in a design file written for a later theory, is shown by the name of the primitive, with no ports. */
+/** A box of a design with the primitive it is of, with the ports and the parameters the design places it with by whether the checker elaborates the texts of Lean, `Palette.ofBox`; a box whose primitive the palette does not offer, as in a design file written for a later theory, is shown by the name of the primitive, with no ports. */
 export const placedOf =
-  (design: Design.Design) =>
+  (design: Design.Design, expert: boolean) =>
   (box: Design.Box): Placed => ({
     box,
     primitive: Option.getOrElse(
-      Palette.ofBox(design.boxes, box.primitive),
+      Palette.ofBox(expert, design.boxes, box.primitive),
       (): Palette.Primitive => ({
         name: box.primitive,
         declaration: box.primitive,
@@ -455,6 +436,7 @@ export const placedOf =
         outputs: [],
         parameters: [],
         leaf: false,
+        delay: false,
         source: { lean: '', effect: '' },
       }),
     ),

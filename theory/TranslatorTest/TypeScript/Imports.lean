@@ -9,10 +9,12 @@ meta import TypeScript.Print
 The module defines the checks of the modules of Effect that a file imports: a symbol in an
 expression names its module as a value and a symbol among the type arguments, the parameters, or
 the result of an expression as a type alone, every symbol of an interface names its module as a
-type alone, a module names its symbols in the order of its statements, a file imports every module
-once, sorted by name, as a value where one symbol names it as a value, and a syntax without symbols
-imports nothing. The checks compare as well the imports of a file: the modules of Effect by name,
-and the modules of the package sorted by their paths, a module of the theory by its path as a
+type alone, a symbol of an intersection, of a property whose key is a constant, of a type
+predicate, and of a spread names its module as its place does, a module names its symbols in the
+order of its statements, a file imports every module once, sorted by name, as a value where one
+symbol names it as a value, and a syntax without symbols imports nothing. The checks compare as
+well the imports of a file: the modules of Effect by name, and the modules of the package sorted by
+their paths, a module of the theory by its path as a
 namespace, as a value where one symbol names it as a value, once, and every other module of the
 package whose member a symbol names as the namespace of the symbol, as a type alone where every
 symbol of it stands in a type.
@@ -56,6 +58,23 @@ info: [(Translator.TypeScript.Symbol.effect "HKT" "TypeLambda", Translator.TypeS
     (some (.reference (.symbol (.effect "HKT" "TypeClass"))
       [.reference (.identifier "Endofunctor") []]))
     [.property none "scale" (.reference (.symbol (.effect "Rational" "Rational")) [])])
+
+/--
+info: [(Translator.TypeScript.Symbol.effect "Pipeable" "Pipeable", Translator.TypeScript.Usage.type),
+ (Translator.TypeScript.Symbol.effect "Brand" "Brand", Translator.TypeScript.Usage.type),
+ (Translator.TypeScript.Symbol.effect "Option" "Option", Translator.TypeScript.Usage.type),
+ (Translator.TypeScript.Symbol.effect "Pipeable" "Prototype", Translator.TypeScript.Usage.value),
+ (Translator.TypeScript.Symbol.effect "Equal" "symbol", Translator.TypeScript.Usage.value)]
+-/
+#guard_msgs in
+#eval Statement.symbols
+  (.constant none false "Prototype"
+    (some (.intersection [.reference (.symbol (.effect "Pipeable" "Pipeable")) [],
+      .object [.computed "TypeId" (.reference (.symbol (.effect "Brand" "Brand")) [])]]))
+    (.arrow [] [] .inline
+      (some (.predicate "u" (.reference (.symbol (.effect "Option" "Option")) [])))
+      (.expression (.object [.spread (.symbol (.effect "Pipeable" "Prototype")),
+        .computed "TypeId" (.symbol (.effect "Equal" "symbol"))]))))
 
 /--
 info: [("Brand", Translator.TypeScript.Usage.value),

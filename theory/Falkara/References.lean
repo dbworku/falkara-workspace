@@ -144,15 +144,6 @@ def Microsoft.namingFiles : Citation.Work where
   year := 2024
   itemAddress := some "https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#"
 
-/-- The paper of Piróg and Gibbons on the coinductive resumption monad, whose resumptions are the
-final coalgebras of the functors that either end with a result or go on in a functor. -/
-def Pirog.coinductiveResumptionMonad : Citation.Work where
-  author := "Maciej Piróg and Jeremy Gibbons"
-  title := "The Coinductive Resumption Monad"
-  year := 2014
-  publisher := some "Elsevier, Amsterdam, NL"
-  doi := some "10.1016/j.entcs.2014.10.015"
-
 /-- The module of CSS that defines the colors of the web and their color spaces, with the white
 point of D65 by its chromaticity coordinates. -/
 def W3C.cssColor : Citation.Work where

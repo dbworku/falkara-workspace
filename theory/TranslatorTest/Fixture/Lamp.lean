@@ -8,7 +8,8 @@ import Binding.Effect.ExportTypeScript
 The module defines a bundled structure, a lamp, and the lantern, which labels the lamp and which the
 checks of the translator write from another module, with the clauses of the command
 `export_typescript` that give the type of lights of the lamp the type parameter `Shade` and its light the field `beam`
-with a comment of its own.
+with a comment of its own, and the comments of the primitive constructor and of the guard of the
+lantern, which no other declaration labels the lamp beside.
 -/
 
 @[expose] public section
@@ -32,5 +33,9 @@ export_typescript Lantern
     r"The beam that the lamp casts.")
   constructor
     r"Creates a lantern from the beam that it casts."
+  primitiveConstructor
+    r"Creates a lantern from its fields, as every other constructor of a lantern does."
+  guard
+    r"Tells whether a value is a lantern."
 
 end Geometry

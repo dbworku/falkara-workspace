@@ -94,34 +94,52 @@ describe('offered', () => {
 
 describe('ofBox', () => {
   it('places a box of a machine as a box of signals in a diagram of signals, with the state of its machine where it holds more than nothing', () => {
-    const ports = (boxes: ReadonlyArray<{ readonly primitive: string }>, name: string) =>
-      Option.map(Palette.ofBox(boxes, name), (primitive) => ({
+    const ports = (
+      expert: boolean,
+      boxes: ReadonlyArray<{ readonly primitive: string }>,
+      name: string,
+    ) =>
+      Option.map(Palette.ofBox(expert, boxes, name), (primitive) => ({
         inputs: primitive.inputs.map((port) => port.name),
         outputs: primitive.outputs.map((port) => port.name),
         parameters: primitive.parameters.map((port) => port.name),
       }));
     const signals = [{ primitive: 'Wiring.input' }];
 
-    expect(ports([], 'MealyMachine.scale')).toStrictEqual(
+    expect(ports(true, [], 'MealyMachine.scale')).toStrictEqual(
       Option.some({ inputs: [], outputs: ['machine'], parameters: ['factor'] }),
     );
-    expect(ports(signals, 'MealyMachine.scale')).toStrictEqual(
+    expect(ports(true, signals, 'MealyMachine.scale')).toStrictEqual(
       Option.some({ inputs: ['input'], outputs: ['output'], parameters: ['factor'] }),
     );
-    expect(ports(signals, 'MealyMachine.make')).toStrictEqual(
+    expect(ports(true, signals, 'MealyMachine.make')).toStrictEqual(
       Option.some({ inputs: ['input'], outputs: ['output'], parameters: ['structure', 'state'] }),
     );
-    expect(ports(signals, 'MealyMachine.series')).toStrictEqual(
+    expect(ports(true, signals, 'MealyMachine.series')).toStrictEqual(
       Option.some({ inputs: ['first', 'second'], outputs: ['machine'], parameters: [] }),
     );
   });
+
+  it('places a leaf as a box of signals in production before any box of the plumbing is placed, as every design is a diagram of signals there', () => {
+    expect(
+      Option.map(
+        Palette.ofBox(false, [{ primitive: 'MealyMachine.scale' }], 'MealyMachine.scale'),
+        (primitive) => ({
+          inputs: primitive.inputs.map((port) => port.name),
+          outputs: primitive.outputs.map((port) => port.name),
+        }),
+      ),
+    ).toStrictEqual(Option.some({ inputs: ['input'], outputs: ['output'] }));
+    expect(Palette.isSignals(false, [])).toBe(true);
+    expect(Palette.isSignals(true, [])).toBe(false);
+  });
 });
 
-describe('isDelay', () => {
-  it('tells the delay apart from every other primitive and box of the plumbing', () => {
+describe('delay', () => {
+  it('marks the delay apart from every other primitive and box of the plumbing', () => {
     expect(
       [...Palette.primitives, ...Palette.plumbing]
-        .filter(Palette.isDelay)
+        .filter((primitive) => primitive.delay)
         .map((primitive) => primitive.title),
     ).toStrictEqual(['Delay']);
   });

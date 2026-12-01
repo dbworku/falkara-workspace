@@ -75,7 +75,7 @@ const second = first;
 return second;
 }
 (() => {
-const value = 1n;
+const value = 1;
 return value;
 })()
 -/
@@ -105,7 +105,7 @@ return value;
       .lambda ⟨.unit, none⟩ (.bound "value"),
       .lambda ⟨.name "value", none⟩
         (.bind "first" (.bound "value") (.bind "second" (.bound "first") (.bound "second"))),
-      .bind "value" (.natural 1) (.bound "value")]
+      .bind "value" (.number 1) (.bound "value")]
   match terms.mapM (lowerTerm context) with
   | .ok lowered => IO.print ("\n".intercalate (lowered.map (·.print)))
   | .error refusal => Lean.throwError refusal.render

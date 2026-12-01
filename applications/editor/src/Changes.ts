@@ -12,6 +12,7 @@ import {
   type View,
   boundsOf,
   boundsOfBox,
+  isExpert,
   problemsOf,
   selectedBoxesOf,
 } from '#src/EditorDefinition';
@@ -169,7 +170,10 @@ export const withProblem = (model: EditorModel) => {
     ...selecting(entity),
     ...Option.match(
       Option.map(
-        Option.all([Option.fromNullishOr(model.panel), boundsOf(model.design, entity)]),
+        Option.all([
+          Option.fromNullishOr(model.panel),
+          boundsOf(model.design, isExpert(model), entity),
+        ]),
         ([panel, bounds]) => Geometry.fit(bounds, panel, Math.max(model.view.zoom, 1)),
       ),
       { onNone: () => ({}), onSome: gliding },

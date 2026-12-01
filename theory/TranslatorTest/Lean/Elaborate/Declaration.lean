@@ -57,13 +57,15 @@ info: Except.ok (Translator.Core.Declaration.alias
   (Declaration.toCore { rules := formers, identity := none }
     (.bundle
       { declaration := `Shelf, module := `Shelf, words := ["Shelf"], takesModuleName := true }
-      { text := "A shelf.", addresses := [] } { text := "Creates a shelf.", addresses := [] } []
+      { text := "A shelf.", addresses := [] } { text := "Creates a shelf.", addresses := [] }
+      (.own { text := "Creates a shelf from its fields.", addresses := [] }
+        { text := "Tells whether a value is a shelf.", addresses := [] }) []
       (some (.constant `Nat [] (.const `Nat [])))
       [{ name := "item"
          documentation := { text := "The item.", addresses := [] }
          type := .constant `Rat [] (.const `Rat []) }])).map
     (fun
-      | .bundle _ _ _ _ extended _ => extended
+      | .bundle _ _ _ _ _ extended _ => extended
       | _ => none) |>.mapError (fun _ ↦ "refused")
 
 /--

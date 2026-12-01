@@ -29,7 +29,9 @@ fixes the category.
 
 A bundled structure that applies a structure that the theory labels extends the label at its
 functors where every functor has a type lambda, so the reading of the extension is an attempt,
-which a failure leaves out rather than refuses.
+which a failure leaves out rather than refuses. Its root is the label itself, which needs no type
+lambda, and a bundled structure whose structure no other declaration labels is its own root, which
+takes the comments of a primitive constructor and of a guard.
 
 A value is reduced by the kernel of Lean rather than computed by the compiler, so the reading holds
 the value that the kernel checks every theorem of the value against. A value that the rules give an
@@ -181,6 +183,16 @@ def labelOf? (name structureName : Lean.Name) : Lean.MetaM (Option Lean.Name) :=
   let environment ← Lean.getEnv
   return ((ExportTypeScript.exportsOf environment).map (·.declaration)).find? fun declaration ↦
     declaration != name && ExportTypeScript.labels environment declaration structureName
+
+/-- Gives the root of a bundled structure, whose primitive constructor builds every value of it: the
+declaration that labels the structure that its value applies, other than the bundled structure
+itself, such as `Coalgebra` for a Mealy machine, and the bundled structure itself where no other
+declaration labels the structure. -/
+def rootOf (name : Lean.Name) : Lean.MetaM Lean.Name := do
+  parametersOf (← rulesOf) (← Lean.getConstInfo name) fun _ _ value ↦ do
+    let some value := value | return name
+    let some structureName ← bundledOf value | return name
+    return (← labelOf? name structureName).getD name
 
 /-- Gives the class of functors, the declaration whose value is the type of the functors on types,
 where the theory gives one a counterpart. -/
@@ -651,9 +663,22 @@ def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool :
         if ordered.any (fun parameter ↦ parameter.kind == .functor && parameter.default.isNone) &&
             (← functorClassOf).isNone then
           Lean.throwError (Refusal.render (.noConstructorClass name))
+        -- The root builds every value of the structure: the declaration that labels the structure,
+        -- where another declaration labels it, whose primitive constructor lends the structure its
+        -- comment with the citation of the structure, and the structure itself otherwise, which
+        -- takes the primitive constructor and the guard.
+        let label? ← labelOf? name structureName
+        let root ← match label? with
+          | some label => do
+            let primitive ← documentationOf
+              (Source.derivedCommentOf environment label .primitiveConstructor)
+            pure (Core.Root.label (← declarationReferenceOf packageNamespace label)
+              { primitive with addresses := (← comment ()).addresses })
+          | none => pure (.own (← derived .primitiveConstructor) (← derived .guard))
+        let fields ← fieldsOf structureName fields
         -- A functor that a target names nowhere, such as the identity functor, leaves the fields
         -- of the structure unfolded, so the extension is an attempt, which a failure leaves out.
-        let extended ← match ← labelOf? name structureName with
+        let extended ← match label? with
           | some label => try
               let arguments ←
                 (← typeArgumentsOf rules value.getAppFn value.getAppArgs.toList).mapM
@@ -672,18 +697,18 @@ def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool :
             catch _ => pure none
           | none => pure none
         -- A kind of system whose monad is a type parameter takes its constructor at the monad of
-        -- Effect as well, with every type parameter but the monad.
+        -- Effect as well, with every type parameter but the monad, the monad, and the fields.
         let computationConstructor ←
-          match ordered.any (fun parameter ↦
+          match ordered.find? (fun parameter ↦
               parameter.kind == .constructor && parameter.default.isSome),
             ← effectLabelOf? rules with
-          | true, some effect =>
+          | some monad, some effect =>
             pure [Core.Declaration.computationConstructor reference (← derived .effectConstructor)
-              (ordered.filter (·.default.isNone))
-              (← declarationReferenceOf packageNamespace effect)]
+              (ordered.filter (·.default.isNone)) monad.name
+              (← declarationReferenceOf packageNamespace effect) fields]
           | _, _ => pure []
-        return [.bundle reference (← comment ()) (← derived .constructor) ordered extended
-          (← fieldsOf structureName fields)] ++ computationConstructor
+        return [.bundle reference (← comment ()) (← derived .constructor) root ordered extended
+          fields] ++ computationConstructor
     | .functor =>
       let some value := value? | Lean.throwError (Refusal.render (.valuelessFunctor name))
       lambdaObjectOf rules value rest fun target object ↦ do

@@ -174,13 +174,21 @@ inductive TypeExpression where
       (result : TypeExpression)
   /-- A union of types, such as `0 | 1 | 2`. -/
   | union (members : List TypeExpression)
+  /-- An intersection of types, such as `Fields & typeof Prototype`. -/
+  | intersection (members : List TypeExpression)
   /-- The type of a value, such as `typeof Point.Type`. -/
   | query (name : TypeName)
+  /-- The result of a function that tells whether its parameter of a name is of a type, such as
+  `u is Coalgebra<HKT.TypeLambda, unknown>`. -/
+  | predicate (parameter : String) (type : TypeExpression)
 
 /-- A member of an interface or of a type of objects. -/
 inductive Member where
   /-- A read-only property with its documentation comment. -/
   | property (documentation : Option Documentation) (name : String) (type : TypeExpression)
+  /-- A read-only property whose key is the value of a constant of a name, such as
+  `readonly [TypeId]: typeof TypeId`. -/
+  | computed (key : String) (type : TypeExpression)
   /-- A call signature, with its type parameters. -/
   | call (typeParameters : List TypeParameter) (parameters : List Parameter)
       (result : TypeExpression)
@@ -241,6 +249,10 @@ inductive Expression where
 inductive Property where
   /-- A property by its documentation comment, its name, and its value. -/
   | mk (documentation : Option Documentation) (name : String) (value : Expression)
+  /-- A property whose key is the value of a constant of a name, such as `[TypeId]: TypeId`. -/
+  | computed (key : String) (value : Expression)
+  /-- Every own property of the value of an expression, such as `...fields`. -/
+  | spread (expression : Expression)
 
 /-- The body of an arrow function. -/
 inductive Body where

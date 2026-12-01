@@ -8,6 +8,7 @@ module
 public meta import Citation.Citation
 
 import Citation.Citation
+import Citation.Linter -- shake: keep
 import Lean.Message
 
 /-!
@@ -30,14 +31,18 @@ label of the item as the work writes it, a string, or the name of the declaratio
 one, such as an item of Mathlib, then a clause `(<field> := <label>)` for every field with the
 item that it states, of the work of the declaration unless the clause names another before the
 label. A declaration whose fields cite nothing takes the item alone, as
-`@[counterpart Jacobs.introductionToCoalgebra "(2.22)"]`. In short, the attribute takes the form
+`@[counterpart Jacobs.introductionToCoalgebra "(2.22)"]`. A declaration that states no item of a
+work takes `none` in place of the work and the reason it states none in place of the label, as
+`@[counterpart none "a candidate for a contribution to Mathlib"]`, and its fields state no item
+either unless a clause names the work of its item. In short, the attribute takes the form
 
 ```
-counterpart [<work> <label>]
+counterpart [<work> <label> | none <reason>]
   (<field> := [<work>] <label>)*
 ```
 
-with brackets around what a declaration may leave out and `*` after what it may repeat.
+with brackets around what a declaration may leave out, `|` between two forms of which it takes one,
+and `*` after what it may repeat.
 
 ## Implementation Notes
 
@@ -49,9 +54,17 @@ A field takes no attribute of its own in Lean, so its structure gives the item t
 states in a clause, which the attribute records for the projection of the field, such as
 `Chromaticity.x`. A clause of a field takes `:=` for its item, as Mathlib gives a value.
 
+The reason that a declaration states no item lies in a record of its own, beside the record of the
+citations, so a reader of the citations, such as the translator, finds an item for every citation
+it reads. The work `none` is no work of the module `Falkara.References`, so it never names one.
+
 The attribute runs while a module compiles, so it lies in a meta section, and it writes into the
 record of `Citation.Citation`, which it imports at both phases, as its functions name the item of a
 work.
+
+The module imports the linter of `Citation.Linter`, which uses nothing of it, so that every module
+that gives a declaration its counterpart brings the linter into the environment that the lint
+driver checks.
 -/
 
 public meta section
@@ -105,18 +118,20 @@ of the declaration unless the clause names another before the label. -/
 syntax citationClause := "(" ident " := " fieldItem ")"
 
 /-- The syntax of the attribute that gives a declaration its counterpart outside Lean: the item of a
-work that it states and the items that its fields state. -/
+work that it states, or `none` and the reason it states none, and the items that its fields
+state. -/
 syntax (name := counterpart) "counterpart" (ppSpace ident ppSpace counterpartLabel)?
   (ppSpace citationClause)* : attr
 
-/-- The attribute that gives a declaration its counterpart outside Lean, refusing a declaration of
-another module that it cites, a declaration or a field that cites an item already, a field that the
-declaration does not have, a second clause of one field, and a name that is no declaration of a
-work. -/
+/-- The attribute that gives a declaration its counterpart outside Lean or the reason it states no
+item of a work, refusing a declaration of another module that it cites, a declaration that cites an
+item or states none already, a reason that is no string or is empty, a field that cites an item
+already, a field that the declaration does not have, a second clause of one field, and a name that
+is no declaration of a work. -/
 initialize Lean.registerBuiltinAttribute {
   name := `counterpart
-  descr := "give a declaration the item of a work that it states and the items that its fields \
-    state"
+  descr := "give a declaration the item of a work that it states, or the reason it states none, \
+    and the items that its fields state"
   add := fun declaration attributeSyntax kind ↦ do
     unless kind == .global do
       Lean.throwError "A counterpart is global, as the record of the citations is."
@@ -128,13 +143,28 @@ initialize Lean.registerBuiltinAttribute {
     let fields := if Lean.isStructure environment declaration then
       (Lean.getStructureFields environment declaration).toList
     else []
-    let item? ← match label?, work? with
-      | some label, some work => do
-        if another then
-          Lean.throwError m!"`{declaration}` lies in another module, which alone cites it."
-        if (Citation.citationOf? environment declaration).isSome then
-          Lean.throwError m!"`{declaration}` cites an item already."
-        some <$> itemOf label work
+    -- The work `none` marks a declaration that states no item of a work, with the reason as its
+    -- label, so the declaration gives its clauses no work.
+    let none? := work?.any (·.getId == `none)
+    let declarationWork? := if none? then none else work?
+    if work?.isSome then
+      if another then
+        Lean.throwError m!"`{declaration}` lies in another module, which alone cites it."
+      if (Citation.citationOf? environment declaration).isSome then
+        Lean.throwError m!"`{declaration}` cites an item already."
+      if (Citation.noCounterpartReasonOf? environment declaration).isSome then
+        Lean.throwError m!"`{declaration}` states no item already."
+    let reason? ← match label?, none? with
+      | some label, true => match label with
+        | `(counterpartLabel| $reason:str) =>
+          if reason.getString.isEmpty then
+            Lean.throwError "A declaration that states no item takes the reason it states none."
+          else pure (some reason.getString)
+        | _ => Lean.throwError "A declaration that states no item takes the reason it states \
+            none, a string."
+      | _, _ => pure none
+    let item? ← match label?, declarationWork? with
+      | some label, some work => some <$> itemOf label work
       | _, _ => pure none
     let fieldCitations ← citationClauses.toList.mapM
       fun (clause : Lean.TSyntax ``citationClause) ↦ do
@@ -154,17 +184,20 @@ initialize Lean.registerBuiltinAttribute {
           Lean.throwErrorAt field m!"`{projection}` lies in another module, which alone cites it."
         if (Citation.citationOf? environment projection).isSome then
           Lean.throwErrorAt field m!"`{projection}` cites an item already."
-        let some fieldWork := fieldWork <|> work?
+        let some fieldWork := fieldWork <|> declarationWork?
           | Lean.throwErrorAt clause m!"The clause of `{field.getId}` takes the work of its item, \
               as the declaration cites none."
         return (projection, ← itemOf fieldLabel fieldWork)
     let cited := fieldCitations.map (·.1)
     if cited.eraseDups.length != cited.length then
       Lean.throwError "A field takes one clause alone."
-    if item?.isNone && fieldCitations.isEmpty then
+    if item?.isNone && reason?.isNone && fieldCitations.isEmpty then
       Lean.throwError "A counterpart takes at least one of the item of a work that the declaration \
         states and the items that its fields state."
     Lean.modifyEnv fun environment ↦
+      let environment := match reason? with
+        | some reason => Citation.noCounterpartExtension.insert environment declaration reason
+        | none => environment
       ((item?.map (declaration, ·)).toList ++ fieldCitations).foldl
         (fun environment (name, item) ↦ Citation.citationExtension.insert environment name item)
         environment

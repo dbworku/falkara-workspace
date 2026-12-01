@@ -2,8 +2,11 @@ import { Effect, Schema } from 'effect';
 
 import * as Theory from '#src/Diagnostics.theory';
 
+/** The names of every way that Lean refuses a design, `DesignRefusal.kinds` of the theory, which the schema of a refusal reads, so that the editor and the theory never drift. */
+export { refusalKinds } from '#src/Diagnostics.theory';
+
 /**
- * A schema of a refusal of a design by Lean: the way it refuses, one of the kinds the palette lists, the box, the port and the parameter it names where it names them, and what it says.
+ * A schema of a refusal of a design by Lean: the way it refuses, one of `refusalKinds`, the box, the port and the parameter it names where it names them, and what it says.
  *
  * The theory states the diagnostics once, in `theory/Design/Schema.lean`, and the program `design` writes their schemas into `Diagnostics.theory.ts`, `lake exe design schemas ../applications/editor/src` from `theory`, so that the editor reads what Lean writes and no other.
  */
@@ -27,7 +30,7 @@ export { Run } from '#src/Diagnostics.theory';
 /**
  * A schema of the diagnostics of a design, the file `<Name>.design.diagnostics.json` or `<Name>.wiring.diagnostics.json` that the program `design` writes, which the checker of production answers alike, as the theory states them.
  *
- * A file without `terms`, as the translator wrote before it wrote terms, reads as one that gives no term.
+ * A file without `terms`, as the program `design` wrote before it wrote terms, reads as one that gives no term.
  */
 export const Diagnostics = Schema.Struct({
   ...Theory.Diagnostics.fields,

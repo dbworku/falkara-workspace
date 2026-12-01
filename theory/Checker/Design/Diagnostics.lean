@@ -37,8 +37,8 @@ public section
 
 namespace Translator
 
-/-- What the diagnostics of a design say of a box that the kernel of Lean checks and the translator
-translates. -/
+/-- What the diagnostics of a design say of a box that the kernel of Lean checks and the program
+`design` translates into Effect. -/
 structure Design.Term where
   /-- The term of the box in Lean. -/
   lean : String
@@ -71,13 +71,14 @@ def Design.Run.toJson (run : Design.Run) : Lean.Json :=
 structure Design.Diagnostics where
   /-- The name of the design. -/
   design : String
-  /-- The refusals of the design, in the order that the translator meets them. -/
+  /-- The refusals of the design, in the order that the program `design` or the checker meets
+  them. -/
   refusals : List DesignRefusal
   /-- The type in Lean of the term of every box that the kernel of Lean checks, by the id of the
   box. -/
   types : List (String × String)
-  /-- What the diagnostics say of every box that the kernel of Lean checks and the translator
-  translates, by the id of the box. -/
+  /-- What the diagnostics say of every box that the kernel of Lean checks and the program `design`
+  translates into Effect, by the id of the box. -/
   terms : List (String × Design.Term)
   /-- The run of a diagram of signals that Lean accepts, none for a design and for a refused
   diagram. -/

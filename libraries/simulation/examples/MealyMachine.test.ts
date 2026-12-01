@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from '@effect/vitest';
 import { assertEquals } from '@effect/vitest/utils';
 import { type EffectFunctor, MealyMachine } from '@falkara/simulation';
-import { Effect, HashSet, pipe, Stream } from 'effect';
+import { Effect, HashSet, Stream } from 'effect';
 
 import { type Board, generation } from './GameOfLife';
 
@@ -55,8 +55,7 @@ describe('MealyMachine', () => {
           next: Math.max(highest, count),
         }),
       });
-      const record = pipe(
-        player,
+      const record = player.pipe(
         MealyMachine.series(peak),
         MealyMachine.mapOutput((highest) => `at most ${highest} cells`),
       );
@@ -129,7 +128,7 @@ describe('MealyMachine', () => {
           : Effect.succeed({ output: `${input}`, next: count + 1 }),
     });
 
-    expectTypeOf(pipe(total, MealyMachine.seriesEffect(label))).toEqualTypeOf<
+    expectTypeOf(total.pipe(MealyMachine.seriesEffect(label))).toEqualTypeOf<
       MealyMachine.MealyMachine<
         number,
         string,
@@ -137,7 +136,7 @@ describe('MealyMachine', () => {
         EffectFunctor.EffectFunctor<'Negative' | 'Overflow', never>
       >
     >();
-    expectTypeOf(pipe(total, MealyMachine.parallelEffect(label))).toEqualTypeOf<
+    expectTypeOf(total.pipe(MealyMachine.parallelEffect(label))).toEqualTypeOf<
       MealyMachine.MealyMachine<
         readonly [number, number],
         readonly [number, string],
@@ -152,10 +151,7 @@ describe('MealyMachine', () => {
       structure: (sum: number) => (input: number) =>
         Effect.succeed({ output: sum + input, next: sum + input }),
     });
-    const mapped = pipe(
-      system,
-      MealyMachine.mapInput((text: string) => text.length),
-    );
+    const mapped = system.pipe(MealyMachine.mapInput((text: string) => text.length));
 
     expectTypeOf(mapped).toEqualTypeOf<
       MealyMachine.MealyMachine<string, number, number, EffectFunctor.EffectFunctor<never, never>>

@@ -1,4 +1,4 @@
-// Written by the translator from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the translator runs.
+// Written by the palette program from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the palette program runs.
 import type * as Palette from '#src/Palette';
 
 /** The primitives of the theory that `Falkara.Simulation.Coalgebra.MealyMachine` declares, in the order of their declarations. */
@@ -47,13 +47,43 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       },
     ],
     leaf: false,
+    delay: false,
+    signals: {
+      inputs: [{ name: 'input', type: { _tag: 'Variable', name: 'Input' } }],
+      outputs: [{ name: 'output', type: { _tag: 'Variable', name: 'Output' } }],
+      parameters: [
+        {
+          name: 'structure',
+          type: {
+            _tag: 'Function',
+            parameters: [{ _tag: 'Variable', name: 'State' }],
+            result: {
+              _tag: 'Function',
+              parameters: [{ _tag: 'Variable', name: 'Input' }],
+              result: {
+                _tag: 'Record',
+                name: 'BinaryProductFunctor',
+                fields: [
+                  { name: 'output', type: { _tag: 'Variable', name: 'Output' } },
+                  { name: 'next', type: { _tag: 'Variable', name: 'State' } },
+                ],
+              },
+            },
+          },
+        },
+        { name: 'state', type: { _tag: 'Variable', name: 'State' } },
+      ],
+    },
     source: {
       lean: `abbrev MealyMachine (Input Output : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
     (Functor.comp (Functor.comp (binaryProductFunctor.obj Output)
       (CategoryTheory.ofTypeFunctor m)) (exponentFunctor.obj (Opposite.op Input)))`,
-      effect: `export const make = <Input, Output, State>(fields: MealyMachine<Input, Output, State>) => fields;`,
+      effect: `export const make = <Input, Output, State>(fields: {
+/** The function that gives the next step of the system from a state. */
+readonly structure: (state: State) => (input: Input) => HKT.Kind<Functor.Id, never, never, never, { readonly output: Output; readonly next: State }>;
+}): MealyMachine<Input, Output, State> => of(fields);`,
     },
   },
   {
@@ -85,6 +115,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       { name: 'inputs', type: { _tag: 'Stream', element: { _tag: 'Variable', name: 'Input' } } },
     ],
     leaf: false,
+    delay: false,
     source: {
       lean: `def MealyMachine.behavior {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) : Stream' Output :=
@@ -142,6 +173,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       { name: 'inputs', type: { _tag: 'Stream', element: { _tag: 'Variable', name: 'Input' } } },
     ],
     leaf: false,
+    delay: false,
     source: {
       lean: `def MealyMachine.steps {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) :
@@ -204,6 +236,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       },
     ],
     leaf: false,
+    delay: false,
     source: {
       lean: `def MealyMachine.mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (f : (output : Output) → MappedOutput) :
@@ -266,6 +299,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       },
     ],
     leaf: false,
+    delay: false,
     source: {
       lean: `def MealyMachine.mapInput {Input MappedInput Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (f : (input : MappedInput) → Input) :
@@ -333,6 +367,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
     ],
     parameters: [],
     leaf: false,
+    delay: false,
     source: {
       lean: `def MealyMachine.series {Input Middle Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (first : MealyMachine Input Middle m) (second : MealyMachine Middle Output m) :
@@ -420,6 +455,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
     ],
     parameters: [],
     leaf: false,
+    delay: false,
     source: {
       lean: `def MealyMachine.parallel {FirstInput FirstOutput SecondInput SecondOutput : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m]
@@ -475,6 +511,21 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
       },
     ],
     leaf: false,
+    delay: false,
+    signals: {
+      inputs: [{ name: 'input', type: { _tag: 'Variable', name: 'Input' } }],
+      outputs: [{ name: 'output', type: { _tag: 'Variable', name: 'Output' } }],
+      parameters: [
+        {
+          name: 'f',
+          type: {
+            _tag: 'Function',
+            parameters: [{ _tag: 'Variable', name: 'Input' }],
+            result: { _tag: 'Variable', name: 'Output' },
+          },
+        },
+      ],
+    },
     source: {
       lean: `def MealyMachine.ofFunction {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (f : (input : Input) → Output) : MealyMachine Input Output m where
@@ -508,6 +559,17 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
     ],
     parameters: [],
     leaf: true,
+    delay: false,
+    signals: {
+      inputs: [
+        {
+          name: 'input',
+          type: { _tag: 'Product', first: { _tag: 'Rational' }, second: { _tag: 'Rational' } },
+        },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Rational' } }],
+      parameters: [],
+    },
     source: {
       lean: `def MealyMachine.add {m : Type → Type} [Monad m] [LawfulMonad m] :
     MealyMachine (Rat × Rat) Rat m :=
@@ -535,6 +597,12 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
     ],
     parameters: [{ name: 'factor', type: { _tag: 'Rational' } }],
     leaf: true,
+    delay: false,
+    signals: {
+      inputs: [{ name: 'input', type: { _tag: 'Rational' } }],
+      outputs: [{ name: 'output', type: { _tag: 'Rational' } }],
+      parameters: [{ name: 'factor', type: { _tag: 'Rational' } }],
+    },
     source: {
       lean: `def MealyMachine.scale {m : Type → Type} [Monad m] [LawfulMonad m] (factor : Rat) :
     MealyMachine Rat Rat m :=
@@ -591,6 +659,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
     ],
     parameters: [],
     leaf: false,
+    delay: false,
     source: {
       lean: `def MealyMachine.feedback {Input Output Loop : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine (Input × Loop) (Output × Loop) m) :
@@ -607,7 +676,7 @@ export const primitives: ReadonlyArray<Palette.Primitive> = [
   },
 ];
 
-/** The plumbing of a diagram of signals, each with the ports that the compiler of the checker gives its kind. */
+/** The plumbing of a diagram of signals, each with the ports and the parameters that the compiler of the checker gives its kind. */
 export const plumbing: ReadonlyArray<Palette.Primitive> = [
   {
     name: 'Wiring.input',
@@ -621,6 +690,7 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
       { name: 'inputs', type: { _tag: 'Stream', element: { _tag: 'Variable', name: 'Value' } } },
     ],
     leaf: false,
+    delay: false,
     source: { lean: ``, effect: `` },
   },
   {
@@ -633,6 +703,7 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
     outputs: [],
     parameters: [],
     leaf: false,
+    delay: false,
     source: { lean: ``, effect: `` },
   },
   {
@@ -646,6 +717,7 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
     outputs: [{ name: 'output', type: { _tag: 'Variable', name: 'Value' } }],
     parameters: [{ name: 'initial', type: { _tag: 'Variable', name: 'Value' } }],
     leaf: false,
+    delay: true,
     source: { lean: ``, effect: `` },
   },
   {
@@ -670,6 +742,7 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
     ],
     parameters: [],
     leaf: false,
+    delay: false,
     source: { lean: ``, effect: `` },
   },
   {
@@ -691,6 +764,7 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
     outputs: [{ name: 'value', type: { _tag: 'Variable', name: 'First' } }],
     parameters: [],
     leaf: false,
+    delay: false,
     source: { lean: ``, effect: `` },
   },
   {
@@ -712,31 +786,10 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
     outputs: [{ name: 'value', type: { _tag: 'Variable', name: 'Second' } }],
     parameters: [],
     leaf: false,
+    delay: false,
     source: { lean: ``, effect: `` },
   },
 ];
 
 /** The identity of the image of the checker that the primitives go with, which the checker gives on `/design/capabilities`. */
 export const image = '307771979b096fed';
-
-/** The names of every way that Lean refuses a design. */
-export const refusalKinds = [
-  'designJson',
-  'unknownPrimitive',
-  'unknownPort',
-  'missingInput',
-  'missingParameter',
-  'cyclicDesign',
-  'parameterSyntax',
-  'parameterType',
-  'wireMismatch',
-  'undeterminedType',
-  'kernelRefusal',
-  'untranslatable',
-  'designConstructor',
-  'loopWithoutDelay',
-  'notAPair',
-  'noInput',
-  'noOutput',
-  'elaborationUnavailable',
-] as const;

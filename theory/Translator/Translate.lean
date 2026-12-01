@@ -53,7 +53,9 @@ into a test of Effect, and the laws of the class of functors at every instance o
 tests of the same file, such as `Functor.test.ts`, and so does every vector of a function of the
 module, which checks the function that the translator writes at the value that the kernel of Lean
 computes for the vector. A path that holds a file by hand, a file whose
-first line is no header of the translator, takes no file. Before it gives a file, the translation
+first line is no header of a program of the theory, takes no file, and a file that the translator
+wrote and that the run gives no longer, a stale file, fails the run, as nothing else deletes it.
+Before it gives a file, the translation
 fails with a reason for every comment that the command `export_typescript` gives a declaration
 under a role whose function the translator never derives from it, such as `constructor` on a
 function, and it fails at a declaration that lacks the comment of a function the translator derives
@@ -70,17 +72,19 @@ binding exports, which refuses an assumption and a function that no vector check
 
 Every function here computes a value of an environment and reads and writes no file, so a check
 reaches it, and the program `translator` reads the files, calls the functions, and writes what they
-give.
+give, but `writeOwnFiles`, by which the translator, the palette program, and the design program
+write their files, and whose refusals `writingRefusalsOf` computes, so a check reaches them.
 
 The translation writes a file for every module of the theory rather than for every module of the
 package, as Effect keeps a module for every data type.
 
 A module of the theory is the module of the package, and a module of the package by hand at its
 path fails the program rather than takes the declarations of the theory beside it, and the program
-deletes nothing itself. The header and the file `.gitattributes` mark every file that the program
-writes as generated, and the header names the translator and the module of the theory that the
-file comes from, or the module of the binding where the binding declares the declarations of the
-file, such as the effect functor.
+deletes nothing itself, so a file that it wrote and writes no longer, such as that of a module
+deleted from the theory, fails it until a person deletes the file. The header and the file
+`.gitattributes` mark every file that the program writes as generated, and the header names the
+translator and the module of the theory that the file comes from, or the module of the binding
+where the binding declares the declarations of the file, such as the effect functor.
 
 The imports of a file follow from the names that its declarations name alone, so a file imports
 exactly what it names.
@@ -160,8 +164,9 @@ def schemaOf (packageNamespace : Lean.Name) (type : Lean.Expr) : Lean.MetaM Stri
 the order of `ExportTypeScript.Derived.order`: the schema and the constructor of a structure of
 data, the constructor of any other structure and of a bundled structure, the schema of a
 refinement, the constructor and the axioms of a class of functors, and the instance of a functor, a
-curried functor, and a type constructor, beside the function at the monad of Effect that a function
-in a monad takes, which its definition tells. -/
+curried functor, and a type constructor, beside the primitive constructor and the guard of a bundled
+structure that is its own root and the function at the monad of Effect that a function in a monad
+takes, which its definition tells. -/
 def derivedOf : DeclarationKind → List Falkara.ExportTypeScript.Derived
   | .dataStructure => [.schema, .constructor]
   | .structure | .bundled => [.constructor]
@@ -193,8 +198,10 @@ def surplusOf (name : Lean.Name) : Lean.MetaM (List Refusal) := do
               (← defaultOf? parameter).isSome
           return inMonad && (← effectLabelOf? (← rulesOf)).isSome
       else pure false
-    pure (derivedOf kind ++ (if effectConstructor then [.effectConstructor] else []) ++
-      if effect then [.effect] else [])
+    -- A bundled structure that is its own root takes the primitive constructor and the guard.
+    let ownRoot ← if kind matches .bundled then pure ((← rootOf name) == name) else pure false
+    pure (derivedOf kind ++ (if ownRoot then [.primitiveConstructor, .guard] else []) ++
+      (if effectConstructor then [.effectConstructor] else []) ++ if effect then [.effect] else [])
   return (Falkara.ExportTypeScript.Derived.order.filter fun role ↦ !derived.contains role &&
     (Falkara.ExportTypeScript.derivedCommentOf? environment name role).isSome).map
       (.surplusComment name)
@@ -365,11 +372,42 @@ def testFileOf (theory module : Lean.Name) (packageNamespace : Lean.Name)
     (fun path ↦ (moduleNames.findIdx? (pathOf theory · == path)).getD moduleNames.length)
     (tests ++ laws ++ vectors))
 
-/-- Tells whether the text of a file is written by hand, a text whose first line is no header of
-the translator, a comment of TypeScript or of Markdown that opens with
-`Written by the translator from`. -/
-def isHandwritten (text : String) : Bool :=
-  !(["// ", "<!-- "].any fun opening ↦ text.startsWith s!"{opening}Written by the translator from")
+/-- Gives the program of the theory that wrote the text of a file, `the translator`,
+`the palette program`, or `the design program`, whose header is the first line of the text, a
+comment of TypeScript or of Markdown that opens with `Written by`, the program, and `from`, or none
+where the text is written by hand. -/
+def writerOf? (text : String) : Option String :=
+  ["the translator", "the palette program", "the design program"].find? fun program ↦
+    ["// ", "<!-- "].any fun opening ↦ text.startsWith s!"{opening}Written by {program} from"
+
+/-- Gives the refusals of a run of a program of the theory, such as `the translator`, that writes
+files at paths, given the files that the run looks after, each by its path and its text: every path
+that the run writes and that holds a file by hand, and every file that the program wrote and that
+the run writes no longer, a stale file, which would stay behind, as a program writes over no file
+by hand and leaves no file of its own that the theory no longer gives. -/
+def writingRefusalsOf (program : String) (held : List (System.FilePath × String))
+    (written : List System.FilePath) : List Refusal :=
+  held.filterMap fun (path, text) ↦
+    if written.contains path then
+      if (writerOf? text).isNone then some (.handwrittenFile path.toString) else none
+    else if writerOf? text == some program then some (.staleFile path.toString program)
+    else none
+
+/-- Writes the files that a run of a program of the theory, such as `the translator`, gives, each by
+its path and its text, with the directories of their paths, given the paths of the files that the
+run looks after, or writes nothing and fails with every refusal that `writingRefusalsOf` gives of
+them and of the paths that the run writes. A file that is no text of UTF-8 is written by hand. -/
+def writeOwnFiles (program : String) (held : List System.FilePath)
+    (files : List (System.FilePath × String)) : IO Unit := do
+  let texts ← (held ++ files.map (·.1)).eraseDups.filterMapM fun path ↦ do
+    if !(← path.pathExists) || (← path.isDir) then return none
+    return some (path, (String.fromUTF8? (← IO.FS.readBinFile path)).getD "")
+  let refusals := writingRefusalsOf program texts (files.map (·.1))
+  unless refusals.isEmpty do
+    throw (IO.userError ("\n\n".intercalate (← refusals.mapM (·.render.toString))))
+  files.forM fun (path, text) ↦ do
+    if let some parent := path.parent then IO.FS.createDirAll parent
+    IO.FS.writeFile path text
 
 /-- Gives every file that the theory of a package takes in the directory of the source of the
 package, each by its path and its text, in the order that the program writes them: the file of
@@ -398,7 +436,7 @@ def packageFilesOf (theory : Lean.Name) (sources : List Lean.Source.Module)
     | .function reference _ _ _ monad _ (some _) =>
       some (module, Effect.valueNameOf (Effect.functionReferenceOf monad reference))
     | _ => none
-  -- The body of a function builds a bundled structure of any module as the object of its fields.
+  -- The body of a function builds a bundled structure of any module by its primitive constructor.
   let bundles ← sources.flatMapM fun source ↦ source.declarations.filterMapM fun name ↦ do
     if (← kindOf name) matches .bundled then
       return some (← declarationReferenceOf theory name)
@@ -414,7 +452,8 @@ def packageFilesOf (theory : Lean.Name) (sources : List Lean.Source.Module)
   let ownModules := held.all fun file ↦
     file == entrypointPath || file.toString.endsWith ".test.ts" || file.extension != some "ts" ||
       written.any fun path ↦ (directory / path).addExtension "ts" == file
-  let entrypointFile := if !cores.isEmpty && ownModules && !entrypoint.any isHandwritten then
+  let entrypointFile := if !cores.isEmpty && ownModules &&
+      entrypoint.all (writerOf? · == some "the translator") then
       [(entrypointPath, TypeScript.Module.print {
         header := s!"Written by the translator from the modules of `{theory}`, so every change by \
           hand is lost when the translator runs."
@@ -488,7 +527,9 @@ def mathlibOf? (manifest : String) : Option (String × String) := do
 
 /-- Gives the register of the assumptions of the binding of Effect, given the tag and the commit of
 Mathlib, with the model of an effect that the theory gives a counterpart, as its declaration applied
-to its parameters, its value, and its comment joined into one paragraph. -/
+to its parameters, its value, and its comment joined into one paragraph, and every function that
+the binding exports and whose constant the statement of no theorem that the binding exports names.
+-/
 def registerFileOf (mathlib : String × String) : Lean.MetaM String := do
   let environment ← Lean.getEnv
   let rules ← rulesOf
@@ -501,8 +542,13 @@ def registerFileOf (mathlib : String × String) : Lean.MetaM String := do
         return some (" ".intercalate (name.toString :: (← binders.toList.mapM binderNameOf)),
           toString (← Lean.Meta.ppExpr body),
           " ".intercalate ((comment.trimAscii.copy.splitOn "\n").map (·.trimAscii.copy)))
+  -- Every constant that the statement of a theorem that the binding exports names.
+  let stated := (Falkara.ExportTypeScript.exportsOf environment).flatMap fun exported ↦
+    match environment.find? exported.declaration with
+    | some (.thmInfo theorem_) => theorem_.type.getUsedConstants.toList
+    | _ => []
   return Effect.registerOf rules
     (fun primitive ↦ (Falkara.Translation.vectorsOf environment primitive).map (·.declaration))
-    model Lean.versionString mathlib
+    model ((← exportedFunctionsOf).filter (!stated.contains ·)) Lean.versionString mathlib
 
 end Translator

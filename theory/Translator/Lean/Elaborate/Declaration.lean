@@ -82,9 +82,9 @@ def Declaration.toCore (context : Elaborate.Context) :
     return .structure reference documentation constructor
       (← typeParameters.mapM (TypeParameter.toCore context))
       (← fields.mapM (Field.toCore (·.toType context)))
-  | .bundle reference documentation constructor typeParameters extended fields => do
+  | .bundle reference documentation constructor root typeParameters extended fields => do
     -- The extension is an attempt, which a type without a translation leaves out.
-    return .bundle reference documentation constructor
+    return .bundle reference documentation constructor root
       (← typeParameters.mapM (TypeParameter.toCore context))
       (extended.bind fun extended ↦ (extended.toType context).toOption)
       (← fields.mapM (Field.toCore (·.toType context)))
@@ -110,9 +110,10 @@ def Declaration.toCore (context : Elaborate.Context) :
   | .instance reference documentation typeParameters body => do
     return .instance reference documentation (← typeParameters.mapM (TypeParameter.toCore context))
       body
-  | .computationConstructor reference documentation typeParameters computation => do
+  | .computationConstructor reference documentation typeParameters monad computation fields => do
     return .computationConstructor reference documentation
-      (← typeParameters.mapM (TypeParameter.toCore context)) computation
+      (← typeParameters.mapM (TypeParameter.toCore context)) monad computation
+      (← fields.mapM (Field.toCore (·.toType context)))
 
 /-- Gives the module of the core that the trees of a module take, or refuses with the reason of the
 first declaration without a translation. -/

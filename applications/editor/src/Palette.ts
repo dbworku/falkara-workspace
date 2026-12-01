@@ -117,6 +117,19 @@ export const Primitive = Schema.Struct({
   parameters: Schema.Array(Port),
   /** Whether a box of the primitive is one the checker of production takes: one with no type parameter and no input, which gives a machine at its one output, `machine`, and whose every parameter takes a value, so that the kernel of Lean checks it without elaborating a text. */
   leaf: Schema.Boolean,
+  /** Whether the primitive is the delay of a diagram of signals, which gives at every step what its input took at the step before, so that a loop of wires through it closes over a step rather than within one. */
+  delay: Schema.Boolean,
+  /** The ports and the parameters of a box of the primitive in a diagram of signals, as the compiler of the checker takes it as a leaf, where they differ from those of the primitive: for a primitive that takes no input and gives a machine alone, the inputs of the machine at `input`, its outputs at `output`, and beside its parameters the state its machine starts from, `state`, where that state holds more than nothing. */
+  signals: Schema.optionalKey(
+    Schema.Struct({
+      /** The input ports, each of which takes the wire of one signal. */
+      inputs: Schema.Array(Port),
+      /** The output ports, each of which gives one signal. */
+      outputs: Schema.Array(Port),
+      /** The parameters, those of the primitive and those the checker reads besides. */
+      parameters: Schema.Array(Port),
+    }),
+  ),
   /** The texts that declare the primitive. */
   source: Schema.Struct({
     /** The text of the definition in Lean. */
@@ -137,15 +150,12 @@ export type Primitive = typeof Primitive.Type;
 export { primitives } from '#src/Palette.theory';
 
 /**
- * The plumbing of a diagram of signals: its inputs and its outputs, the delay, and the pair of two signals and its components, each with the ports that the compiler of the checker gives its kind. A diagram of signals wires them with the boxes of machines that a machine of a box takes its inputs from and gives its outputs to, and the checker compiles it into one machine, `theory/Checker/Design/Wiring.lean`; no declaration of the theory states them, so they have no text in Lean or Effect.
+ * The plumbing of a diagram of signals: its inputs and its outputs, the delay, marked as such, and the pair of two signals and its components, each with the ports and the parameters that the compiler of the checker gives its kind. A diagram of signals wires them with the boxes of machines that a machine of a box takes its inputs from and gives its outputs to, and the checker compiles it into one machine, `theory/Checker/Design/Wiring.lean`; no declaration of the theory states them, so they have no text in Lean or Effect.
  */
 export { plumbing } from '#src/Palette.theory';
 
 /** The identity of the image of the theory that the checker of production holds, the hash of its bytes, as the program `palette` wrote the palette with it, which the checker gives at `/design/capabilities`: a checker of another image checks the designs against another theory. */
 export { image } from '#src/Palette.theory';
-
-/** The names of every way that Lean refuses a design, as the program `palette` wrote the palette, which the schema of a refusal of `Diagnostics.theory.ts` reads. */
-export { refusalKinds } from '#src/Palette.theory';
 
 /** Finds the primitive of a name, if the palette or the plumbing offers it. */
 export const find = (name: string): Option.Option<Primitive> =>
@@ -160,50 +170,33 @@ export const offered = (expert: boolean): ReadonlyArray<Primitive> => [
   ...Theory.plumbing,
 ];
 
-/** Tells whether boxes, by the names of their primitives, make a diagram of signals: whether one of them is of the plumbing, as only a diagram of signals has any. Its wires then carry signals, and a box of a machine takes and gives the signals of its machine, as `ofBox` gives it. */
-export const isSignals = (boxes: ReadonlyArray<{ readonly primitive: string }>): boolean =>
+/** Tells whether boxes, by the names of their primitives, make a diagram of signals, by whether the checker elaborates the texts of Lean: always where it does not, as in production, where every design is a diagram of signals, even before a box of the plumbing is placed; and where it does, as the program `design` does in development, whether one of them is of the plumbing, as only a diagram of signals has any. Its wires then carry signals, and a box of a machine takes and gives the signals of its machine, as `ofBox` gives it. */
+export const isSignals = (
+  expert: boolean,
+  boxes: ReadonlyArray<{ readonly primitive: string }>,
+): boolean =>
+  !expert ||
   boxes.some((box) => Theory.plumbing.some((primitive) => primitive.name === box.primitive));
 
 /**
- * The primitive of a box among boxes, by its name, as the boxes place it, if the palette or the plumbing offers it.
+ * The primitive of a box among boxes, by its name, as the boxes place it, by whether the checker elaborates the texts of Lean, if the palette or the plumbing offers it.
  *
- * In a diagram of signals a box of a primitive that takes no input and gives a machine alone, at its one output `machine`, is a box of signals, as the compiler of the checker takes it: it takes the inputs of its machine at the input `input` and gives its outputs at the output `output`, and takes besides its parameters the state its machine starts from, `state`, where that state holds more than nothing. Every other box, and every box of a design of machines, takes and gives what its primitive does.
+ * In a diagram of signals, `isSignals`, a box of a primitive that gives the ports of a box of signals, `signals`, takes and gives those, as the program `palette` writes them from the compiler of the checker. Every other box, and every box of a design of machines, takes and gives what its primitive does.
  */
 export const ofBox = (
+  expert: boolean,
   boxes: ReadonlyArray<{ readonly primitive: string }>,
   name: string,
 ): Option.Option<Primitive> =>
-  Option.map(find(name), (primitive) => {
-    const [output] = primitive.outputs;
-    const [input, given, state] = output?.type._tag === 'Named' ? output.type.arguments : [];
-    return !isSignals(boxes) ||
-      primitive.inputs.length !== 0 ||
-      primitive.outputs.length !== 1 ||
-      output?.name !== 'machine' ||
-      input === undefined ||
-      given === undefined ||
-      state === undefined
+  Option.map(find(name), (primitive) =>
+    primitive.signals === undefined || !isSignals(expert, boxes)
       ? primitive
       : {
           ...primitive,
-          inputs: [{ name: 'input', type: input }],
-          outputs: [{ name: 'output', type: given }],
-          parameters: [
-            ...primitive.parameters,
-            ...(state._tag === 'Unit' ? [] : [{ name: 'state', type: state }]),
-          ],
-        };
-  });
-
-/** Tells whether a primitive is a delay: one of the plumbing that takes an input and gives at its output what a parameter of the same type gives it first, and its input at the step before thereafter, so that a loop of wires through it closes over a step rather than within one. */
-export const isDelay = (primitive: Primitive): boolean =>
-  Theory.plumbing.some((plumbing) => plumbing.name === primitive.name) &&
-  primitive.inputs.length === 1 &&
-  primitive.outputs.length === 1 &&
-  primitive.outputs.some((output) =>
-    primitive.parameters.some((parameter) =>
-      Schema.toEquivalence(Type)(parameter.type, output.type),
-    ),
+          inputs: primitive.signals.inputs,
+          outputs: primitive.signals.outputs,
+          parameters: primitive.signals.parameters,
+        },
   );
 
 /** A schema of the categories the palette groups the primitives in, in the order a design flows: the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, and the plumbing of the signals of a diagram. */

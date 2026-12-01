@@ -7,6 +7,7 @@ import {
   EditorMessage,
   type EditorModel,
   isDirty,
+  isExpert,
   selectedBoxesOf,
 } from '#src/EditorDefinition';
 import { fileMenuButton } from '#src/FileView';
@@ -115,7 +116,7 @@ const fileHeader = EditorDef.fragment((h, model: EditorModel) =>
 
 /** The inspector: the header of the design file, and under it the outline while nothing is selected, or the purpose of the selection, the properties of a box, of a wire, or the actions of several boxes, which slides in over the outline as it is chosen and back out as Escape or the back control goes back; the outline stays laid out under it, hidden, so that it keeps where it was scrolled to. Its edge on its left side widens and narrows it, and it folds to a rail by its button or Shift-Command-B, as the palette does by Command-B. */
 export const inspector = EditorDef.fragment((h, model: EditorModel) => {
-  const placed = model.design.boxes.map(placedOf(model.design));
+  const placed = model.design.boxes.map(placedOf(model.design, isExpert(model)));
   const selected = model.selected;
   const boxes = selectedBoxesOf(model);
   if (model.inspectorFolded)

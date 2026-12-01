@@ -54,16 +54,18 @@ def TypeExpression.symbols : TypeExpression → List (Symbol × Usage)
   | .keyword _ | .literal _ | .this => []
   | .reference name arguments => name.symbols ++ arguments.flatMap TypeExpression.symbols
   | .indexed whole index => whole.symbols ++ index.symbols
-  | .tuple elements | .union elements => elements.flatMap TypeExpression.symbols
+  | .tuple elements | .union elements | .intersection elements =>
+    elements.flatMap TypeExpression.symbols
   | .object members => members.flatMap Member.symbols
   | .function typeParameters parameters result =>
     typeParameters.flatMap TypeParameter.symbols ++ parameters.flatMap Parameter.symbols ++
       result.symbols
   | .query name => name.symbols
+  | .predicate _ type => type.symbols
 
 /-- Gives the symbols of a member of an interface or of a type of objects in order. -/
 def Member.symbols : Member → List (Symbol × Usage)
-  | .property _ _ type => type.symbols
+  | .property _ _ type | .computed _ type => type.symbols
   | .call typeParameters parameters result =>
     typeParameters.flatMap TypeParameter.symbols ++ parameters.flatMap Parameter.symbols ++
       result.symbols
@@ -111,7 +113,7 @@ def Expression.symbols : Expression → List (Symbol × Usage)
 
 /-- Gives the symbols of the value of a property. -/
 def Property.symbols : Property → List (Symbol × Usage)
-  | .mk _ _ value => value.symbols
+  | .mk _ _ value | .computed _ value | .spread value => value.symbols
 
 /-- Gives the symbols of the body of an arrow function in order. -/
 def Body.symbols : Body → List (Symbol × Usage)

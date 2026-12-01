@@ -10,7 +10,8 @@ The module defines the checks of the implementation that a function with a body 
 function whose last parameter is a stream takes an overloaded declaration, the signature with the
 stream and the signature that waits for it, each with the channels `E` and `R` that pass from the
 stream it takes to the stream it gives, and an implementation that gives a function that waits for
-the stream where the stream is missing; and such a function refuses a parameter that the
+the stream where the stream is missing; and a function refuses a parameter named `undefined`, which
+would capture the one value of the type of one value, and such a function a parameter that the
 implementation takes the name of for its own.
 
 ## Implementation Notes
@@ -44,6 +45,20 @@ return inputs;
   match implementationOf context [] [] reference
       { text := "Gives the inputs that a count lets through.", addresses := [] } [] none signature
       { parameters := ["count", "inputs"], term := .bound "inputs" } with
+  | .ok statement => IO.print (TypeScript.Statement.printBlock [statement])
+  | .error refusal => Lean.logError refusal.render
+
+/-- error: A function or a binding binds the name `undefined`, which the one value of the type of one value takes in TypeScript, so the name would capture the value. -/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  let context : Context := { theory := `Fixture, mainModule := `Fixture.Chime, channels := false }
+  let reference : Core.Reference :=
+    { declaration := `Chime.echo, module := `Fixture.Chime, words := ["Echo"] }
+  let signature := Core.TypeTerm.function []
+    [.mk "undefined" .unit, .mk "inputs" (.stream .rational)] (.stream .rational)
+  match implementationOf context [] [] reference
+      { text := "Gives the inputs that a count lets through.", addresses := [] } [] none signature
+      { parameters := ["undefined", "inputs"], term := .bound "inputs" } with
   | .ok statement => IO.print (TypeScript.Statement.printBlock [statement])
   | .error refusal => Lean.logError refusal.render
 

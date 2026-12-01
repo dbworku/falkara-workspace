@@ -1,5 +1,3 @@
-import { pipe } from 'effect';
-
 const player = MealyMachine.make({
   structure: (board: Board) => (cell: string) => {
     const next = generation(HashSet.add(board, cell));
@@ -14,8 +12,7 @@ const peak = MealyMachine.make({
   }),
 });
 
-const record = pipe(
-  player,
+const record = player.pipe(
   MealyMachine.series(peak),
   MealyMachine.mapOutput((highest) => `at most ${highest} cells`),
 );

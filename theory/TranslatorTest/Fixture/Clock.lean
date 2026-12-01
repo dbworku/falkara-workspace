@@ -14,16 +14,17 @@ space, and a field whose value is a morphism of the category of types into the o
 its transition, and a chiming clock, which is a coalgebra of the functor $X \mapsto B \times X$, a
 transition into a pair, with a type parameter of its own, its chimes. The module defines as well a
 clockwork, the coalgebra of Mathlib as it stands, with its category and its functor as parameters,
-the functor of the chimes, a functor on types that the checks write as a type lambda of Effect, and
-the curried functor of the chimes, the product functor of Mathlib as it stands, which the checks
-write as a type lambda with a type parameter for the type of chimes, the curried functor of the
-dials, the coyoneda embedding of Mathlib as it stands, which maps the opposite of the types and
-which the checks write as a type lambda with a type parameter for the type of settings, named
-`Setting` by a clause of the command `export_typescript`, a gear, the functor of Mathlib as it
-stands, which the checks write as a type class of Effect with its action on types named `Motion` by
-a clause of the command, and a gear train, the composite of Mathlib as it stands, which the checks
-write as a type lambda with a type parameter for each of its functors, named `Driver` and
-`Follower` by the command.
+which labels the coalgebra of Mathlib and so is the root of every clock, with the comments of its
+primitive constructor and of its guard, the functor of the chimes, a functor on types that the
+checks write as a type lambda of Effect, and the curried functor of the chimes, the product functor
+of Mathlib as it stands, which the checks write as a type lambda with a type parameter for the type
+of chimes, the curried functor of the dials, the coyoneda embedding of Mathlib as it stands, which
+maps the opposite of the types and which the checks write as a type lambda with a type parameter
+for the type of settings, named `Setting` by a clause of the command `export_typescript`, a gear,
+the functor of Mathlib as it stands, which the checks write as a type class of Effect with its
+action on types named `Motion` by a clause of the command, and a gear train, the composite of
+Mathlib as it stands, which the checks write as a type lambda with a type parameter for each of its
+functors, named `Driver` and `Follower` by the command.
 -/
 
 @[expose] public section
@@ -79,6 +80,10 @@ export_typescript Clockwork
     r"structure morphism of the coalgebra")
   constructor
     r"Creates a clockwork from the function that moves a state by its functor."
+  primitiveConstructor
+    r"Creates a clockwork from its fields, as every other constructor of a clockwork does."
+  guard
+    r"Tells whether a value is a clockwork."
 
 export_typescript ChimeFunctor
   r"The functor of the chimes, which gives a chime and the next state."

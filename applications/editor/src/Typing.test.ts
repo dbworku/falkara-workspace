@@ -132,7 +132,7 @@ describe('unify', () => {
 
 describe('solve', () => {
   it('accepts the sample design Twice, its behavior a stream of the doubled outputs upon the pair of the two states', () => {
-    const solved = Typing.solve(twice);
+    const solved = Typing.solve(twice, true);
 
     expect(
       Result.map(solved, (substitution) =>
@@ -151,18 +151,21 @@ describe('solve', () => {
       to: { box: 'box-6', port: 'machine' },
     };
 
-    const solved = Typing.solve({
-      boxes: [
-        ...twice.boxes,
-        {
-          id: 'box-6',
-          primitive: 'MealyMachine.mapOutput',
-          position: { x: 960, y: 80 },
-          parameters: { f: 'fun total => total + 1' },
-        },
-      ],
-      wires: [...twice.wires, wire],
-    });
+    const solved = Typing.solve(
+      {
+        boxes: [
+          ...twice.boxes,
+          {
+            id: 'box-6',
+            primitive: 'MealyMachine.mapOutput',
+            position: { x: 960, y: 80 },
+            parameters: { f: 'fun total => total + 1' },
+          },
+        ],
+        wires: [...twice.wires, wire],
+      },
+      true,
+    );
 
     expect(
       Result.match(solved, {
@@ -184,26 +187,29 @@ describe('solve', () => {
   });
 
   it('refuses a cycle of two machines in series, as a design of machines has no delay', () => {
-    const solved = Typing.solve({
-      boxes: [
-        {
-          id: 'box-1',
-          primitive: 'MealyMachine.series',
-          position: { x: 0, y: 0 },
-          parameters: {},
-        },
-        {
-          id: 'box-2',
-          primitive: 'MealyMachine.series',
-          position: { x: 240, y: 0 },
-          parameters: {},
-        },
-      ],
-      wires: [
-        { from: { box: 'box-1', port: 'machine' }, to: { box: 'box-2', port: 'first' } },
-        { from: { box: 'box-2', port: 'machine' }, to: { box: 'box-1', port: 'first' } },
-      ],
-    });
+    const solved = Typing.solve(
+      {
+        boxes: [
+          {
+            id: 'box-1',
+            primitive: 'MealyMachine.series',
+            position: { x: 0, y: 0 },
+            parameters: {},
+          },
+          {
+            id: 'box-2',
+            primitive: 'MealyMachine.series',
+            position: { x: 240, y: 0 },
+            parameters: {},
+          },
+        ],
+        wires: [
+          { from: { box: 'box-1', port: 'machine' }, to: { box: 'box-2', port: 'first' } },
+          { from: { box: 'box-2', port: 'machine' }, to: { box: 'box-1', port: 'first' } },
+        ],
+      },
+      true,
+    );
 
     expect(
       Result.match(solved, { onSuccess: () => null, onFailure: (refusal) => refusal._tag }),
@@ -211,7 +217,7 @@ describe('solve', () => {
   });
 
   it('types the diagram of signals Accumulator, a loop through a delay, its signals rational numbers', () => {
-    const solved = Typing.solve(accumulator);
+    const solved = Typing.solve(accumulator, true);
 
     expect(
       Result.map(solved, (substitution) =>
@@ -225,15 +231,18 @@ describe('solve', () => {
   it('refuses a wire that closes a loop of signals through no delay', () => {
     const wire = { from: { box: 'box-4', port: 'output' }, to: { box: 'box-3', port: 'second' } };
 
-    const solved = Typing.solve({
-      boxes: accumulator.boxes,
-      wires: [
-        ...accumulator.wires.filter(
-          (drawn) => drawn.to.box !== 'box-3' || drawn.to.port !== 'second',
-        ),
-        wire,
-      ],
-    });
+    const solved = Typing.solve(
+      {
+        boxes: accumulator.boxes,
+        wires: [
+          ...accumulator.wires.filter(
+            (drawn) => drawn.to.box !== 'box-3' || drawn.to.port !== 'second',
+          ),
+          wire,
+        ],
+      },
+      true,
+    );
 
     expect(
       Result.match(solved, { onSuccess: () => null, onFailure: (refusal) => refusal }),
@@ -243,10 +252,13 @@ describe('solve', () => {
   it('refuses a pair of signals wired into a delay of rational numbers, and takes the loop it closes through the delay', () => {
     const wire = { from: { box: 'box-3', port: 'pair' }, to: { box: 'box-2', port: 'input' } };
 
-    const solved = Typing.solve({
-      boxes: accumulator.boxes,
-      wires: [...accumulator.wires.slice(0, 3), wire],
-    });
+    const solved = Typing.solve(
+      {
+        boxes: accumulator.boxes,
+        wires: [...accumulator.wires.slice(0, 3), wire],
+      },
+      true,
+    );
 
     expect(
       Result.match(solved, {
@@ -260,23 +272,26 @@ describe('solve', () => {
   });
 
   it('binds nothing for a wire of a primitive the palette does not offer', () => {
-    const solved = Typing.solve({
-      boxes: [
-        {
-          id: 'box-1',
-          primitive: 'MealyMachine.later',
-          position: { x: 0, y: 0 },
-          parameters: {},
-        },
-        {
-          id: 'box-2',
-          primitive: 'MealyMachine.mapOutput',
-          position: { x: 240, y: 0 },
-          parameters: {},
-        },
-      ],
-      wires: [{ from: { box: 'box-1', port: 'machine' }, to: { box: 'box-2', port: 'machine' } }],
-    });
+    const solved = Typing.solve(
+      {
+        boxes: [
+          {
+            id: 'box-1',
+            primitive: 'MealyMachine.later',
+            position: { x: 0, y: 0 },
+            parameters: {},
+          },
+          {
+            id: 'box-2',
+            primitive: 'MealyMachine.mapOutput',
+            position: { x: 240, y: 0 },
+            parameters: {},
+          },
+        ],
+        wires: [{ from: { box: 'box-1', port: 'machine' }, to: { box: 'box-2', port: 'machine' } }],
+      },
+      true,
+    );
 
     expect(Result.map(solved, HashMap.size)).toStrictEqual(Result.succeed(0));
   });

@@ -11,6 +11,10 @@ updates:
       prefix: 'chore'
     labels:
       - 'Dependencies | Queued'
+    ignore:
+      # @types/node follows the oldest LTS line of Node.js that engines.node names, so its major moves by hand with that line.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:

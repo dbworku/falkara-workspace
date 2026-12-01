@@ -1,4 +1,4 @@
-// Written by the translator from the design `Accumulator`, so every change by hand is lost when the translator runs.
+// Written by the design program from the design `Accumulator`, so every change by hand is lost when the design program runs.
 import { describe, expect, it } from '@effect/vitest';
 import { Effect, Rational, Stream } from 'effect';
 

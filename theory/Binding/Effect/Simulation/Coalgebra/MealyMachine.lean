@@ -154,6 +154,16 @@ export_typescript Falkara.Simulation.MealyMachine.behaviorM_mapInput
   r"Running a Mealy machine whose every step is an effect with mapped inputs gives what running
   it upon the mapped inputs gives, and the same failure."
 
+export_typescript Falkara.Simulation.MealyMachine.behaviorM_ofFunction_series
+  r"Running the machine of a function in series with a Mealy machine whose every step is an
+  effect gives what running the machine with inputs mapped by the function gives, and the same
+  failure."
+
+export_typescript Falkara.Simulation.MealyMachine.behaviorM_series_ofFunction
+  r"Running a Mealy machine whose every step is an effect in series with the machine of a
+  function gives what running the machine with outputs mapped by the function gives, and the same
+  failure."
+
 export_typescript Falkara.Simulation.MealyMachine.behaviorM_identity_series
   r"Running the identity machine in series with a Mealy machine whose every step is an effect
   gives what running the machine gives, and the same failure."
@@ -211,6 +221,14 @@ export_typescript Falkara.Simulation.MealyMachine.behavior_identity_series
 export_typescript Falkara.Simulation.MealyMachine.behavior_series_identity
   r"Running a Mealy machine in series with the identity machine gives what running the machine
   gives."
+
+export_typescript Falkara.Simulation.MealyMachine.behavior_ofFunction_series
+  r"Running the machine of a function in series with a Mealy machine gives what running the
+  machine with inputs mapped by the function gives."
+
+export_typescript Falkara.Simulation.MealyMachine.behavior_series_ofFunction
+  r"Running a Mealy machine in series with the machine of a function gives what running the
+  machine with outputs mapped by the function gives."
 
 export_typescript Falkara.Simulation.MealyMachine.behavior_series_assoc
   r"Running three Mealy machines in series gives the same outputs whichever two of them are put

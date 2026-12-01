@@ -16,11 +16,11 @@ import TranslatorTest.Fixture.Instances
 
 The module defines the checks of the bodies of the functions of the theory. The organ that
 transposes the tones of an organ takes its body from its definition: the structure of the organ
-that the module declares as the object of its fields, its step as a constant, and the pair of the
-tone and the next state as the record that the functor of the tones names, inside `Function.dual`,
-as its first parameter is an organ, of the type of its two signatures. The coordinate shifted by an
-offset builds a structure of data, which takes the constructor that its module declares, as the
-constructor of a structure of data brands the value.
+that the module declares by the primitive constructor of the organ, its step as a constant, and the
+pair of the tone and the next state as the record that the functor of the tones names, inside
+`Function.dual`, as its first parameter is an organ, of the type of its two signatures. The
+coordinate shifted by an offset builds a structure of data, which takes the constructor that its
+module declares, as the constructor of a structure of data brands the value.
 
 ## Implementation Notes
 
@@ -37,13 +37,22 @@ readonly str: (v: V) => (key: Key) => { readonly tone: Tone; readonly next: V };
 }
 
 /** Creates an organ from the function that gives its tone and its next state upon a key. */
-export const make = <Key, Tone, V>(fields: Organ<Key, Tone, V>) => fields;
+export const make = <Key, Tone, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => (key: Key) => { readonly tone: Tone; readonly next: V };
+}): Organ<Key, Tone, V> => of(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const of = <Key, Tone, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => (key: Key) => { readonly tone: Tone; readonly next: V };
+}): Organ<Key, Tone, V> => Clock.clockworkOf(fields);
 
 /** The organ that transposes every tone of an organ by an interval, upon the state space of the organ. */
 export const transpose: { <Key, Tone, Transposed, V>(organ: Organ<Key, Tone, V>, interval: (tone: Tone) => Transposed): Organ<Key, Transposed, V>; <Tone, Transposed>(interval: (tone: Tone) => Transposed): <Key, V>(organ: Organ<Key, Tone, V>) => Organ<Key, Transposed, V> } = Function.dual(2, <Key, Tone, Transposed, V>(
 organ: Organ<Key, Tone, V>,
 interval: (tone: Tone) => Transposed,
-): Organ<Key, Transposed, V> => ({ str: (state: V) => {
+): Organ<Key, Transposed, V> => of({ str: (state: V) => {
 const step = organ.str(state);
 return (key: Key) => ({ tone: interval(step(key).tone), next: step(key).next });
 } }));
@@ -55,7 +64,16 @@ readonly str: (v: V) => { readonly tone: Tone; readonly next: (key: Key) => V };
 }
 
 /** Creates a music box from the function that gives its tone and its next state upon a key. */
-export const musicBox = <Key, Tone, V>(fields: MusicBox<Key, Tone, V>) => fields;
+export const musicBox = <Key, Tone, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => { readonly tone: Tone; readonly next: (key: Key) => V };
+}): MusicBox<Key, Tone, V> => musicBoxOf(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const musicBoxOf = <Key, Tone, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => { readonly tone: Tone; readonly next: (key: Key) => V };
+}): MusicBox<Key, Tone, V> => Clock.clockworkOf(fields);
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do

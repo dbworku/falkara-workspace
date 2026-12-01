@@ -31,9 +31,9 @@ The arrow function annotates every parameter and its result, as its signature gi
 function inside the body, such as the structure of a coalgebra, takes the types of its parameters
 from the result.
 
-A bundled structure that the module declares is the object of its fields, as its constructor gives
-that object, and every other structure and every function that the body names lies in the module
-of its declaration.
+A bundled structure is the call of the primitive constructor of its module on the object of its
+fields, which takes the types of the fields from the result, and every other structure and every
+function that the body names lies in the module of its declaration.
 
 A function whose last parameter is a stream takes the channels `E` and `R` of the stream, which
 the theory does not state, and passes them on to the stream it gives, as its signature does. A
@@ -52,8 +52,8 @@ namespace Translator.Effect
 /-- Gives the implementation of a function of the core with a body, which carries its signature
 itself, given the bundled structures of its module and the functions that the modules of the
 package declare, by their modules and their names, or refuses where the body names fewer
-parameters than the signature, the last parameter is a stream, or the lowering of the body
-refuses. -/
+parameters than the signature, a parameter takes the name `undefined` or a name that the
+implementation takes for its own, or the lowering of the body refuses. -/
 def implementationOf (context : Context) (bundles : List Core.Reference)
     (functions : List (Lean.Name × String)) (reference : Core.Reference)
     (documentation : Core.Documentation) (typeParameters : List String)
@@ -63,6 +63,9 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   let (parameters, result) := signature.parametersAndResult
   unless parameters.length == body.parameters.length do
     throw (.bodyParameters reference.declaration)
+  -- The one value of the type of one value is the name `undefined`, which a parameter of that name
+  -- would capture.
+  if body.parameters.contains "undefined" then throw .undefinedBinder
   let form := formOf parameters result
   -- The parameters take the names of the body, and every type parameter and channel of the
   -- signature, without its default where overloads give the defaults, and with it in a plain
@@ -85,9 +88,7 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   let termContext : TermContext :=
     { theory := context.theory, readers := [], module := some context.mainModule, bundles,
       functions, monad }
-  let loweredBody ← match ← lowerBody termContext body.term with
-    | .expression (.object properties) => pure (.expression (.parenthesized (.object properties)))
-    | loweredBody => pure loweredBody
+  let loweredBody := arrowBodyOf (← lowerBody termContext body.term)
   let resultType := lowered.result
   -- The signatures of the interface of the function, the one with the stream and the one that waits
   -- for it, or the one with the value and the one that a pipe applies.

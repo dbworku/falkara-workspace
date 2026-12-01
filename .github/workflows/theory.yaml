@@ -105,7 +105,7 @@ jobs:
         working-directory: theory
         run: lake exe translator conformance ../libraries/conformance
       - name: Write the palette of the editor and the image of the checker
-        # The image is the export of Lean of every leaf of the palette, of the definitions of the grammar of the wiring of machines, and of every constant that they name, proofs included, which the checker replays through the kernel of Lean as it starts. The editor offers the declarations of the module of Mealy machines as boxes, each with the types and the definition that the theory gives it, the plumbing of a diagram of signals, the identity of the image that the program writes in the same run, and the kinds of the refusals.
+        # The image is the export of Lean of every leaf of the palette, of the definitions of the grammar of the wiring of machines, and of every constant that they name, proofs included, which the checker replays through the kernel of Lean as it starts. The editor offers the declarations of the module of Mealy machines as boxes, each with the types and the definition that the theory gives it, the plumbing of a diagram of signals, the delay among the plumbing, the ports of the signals of every leaf, and the identity of the image that the program writes in the same run.
         working-directory: theory
         run: lake exe palette Simulation ../applications/editor/src/Palette.theory.ts ../applications/checker/assets/Simulation.export Falkara.Simulation.Coalgebra.MealyMachine
       - name: Check the image by three kernels
@@ -116,8 +116,8 @@ jobs:
           "$bin/leanchecker" --from-export ../applications/checker/assets/Simulation.export
           "$bin/nanoda_bin" ../applications/checker/nanoda.json < ../applications/checker/assets/Simulation.export
           lake exe checker init ../applications/checker/assets/Simulation.export
-      - name: Write the schemas of a design file and of its diagnostics
-        # The editor reads and writes a design file and reads its diagnostics by the schemas of Effect that the theory states once, which the reading of a design and the diagnostics of Lean are checked against by the checks of the design.
+      - name: Write the schemas of a design file, of a value of a parameter, and of the diagnostics
+        # The editor reads and writes a design file and the values of its parameters and reads its diagnostics by the schemas of Effect that the theory states once, with the invariants of a design and the kinds of the refusals, which the reading of a design and the diagnostics of Lean are checked against by the checks of the design.
         working-directory: theory
         run: lake exe design schemas ../applications/editor/src
       - name: Check the sample design
@@ -144,7 +144,7 @@ jobs:
         run: npm ci
       - name: Format the generated files
         # The translator, the palette, and the design write the files unformatted and leave their layout to oxfmt, as the repository formats every other file. They write every file of the source of Simulation, the modules of Colorimetry of Presentation, the tests of the vectors and the register of the assumptions of the conformance suite, the palette and the schemas of the editor, and the files of the sample designs beside them.
-        run: npx vp fmt libraries/simulation/src libraries/presentation/src/Colorimetry libraries/conformance/Translation.test.ts libraries/conformance/ASSUMPTIONS.md applications/editor/src/Palette.theory.ts applications/editor/src/Design.theory.ts applications/editor/src/Diagnostics.theory.ts applications/editor/designs
+        run: npx vp fmt libraries/simulation/src libraries/presentation/src/Colorimetry libraries/conformance/Translation.test.ts libraries/conformance/ASSUMPTIONS.md applications/editor/src/Palette.theory.ts applications/editor/src/Design.theory.ts applications/editor/src/Diagnostics.theory.ts applications/editor/src/Value.theory.ts applications/editor/designs
       - name: Check that the generated files match the theory
         # A file that the translator, the palette, or the design changes or writes anew means the theory changed without its files.
         run: |

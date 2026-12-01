@@ -236,6 +236,7 @@ def substitute (name : String) (replacement : TypeScript.TypeExpression) :
       .object (members.map fun member ↦ match member with
         | .property documentation memberName memberType =>
           .property documentation memberName (replace memberType)
+        | .computed key memberType => .computed key (replace memberType)
         | .call typeParameters parameters result =>
           .call typeParameters (parameters.map fun parameter ↦ match parameter with
             | .mk binding parameterType => .mk binding (parameterType.map replace))
@@ -244,6 +245,8 @@ def substitute (name : String) (replacement : TypeScript.TypeExpression) :
       .function typeParameters (parameters.map fun parameter ↦ match parameter with
         | .mk binding parameterType => .mk binding (parameterType.map replace)) (replace result)
     | .union members => .union (members.map replace)
+    | .intersection members => .intersection (members.map replace)
+    | .predicate parameter predicated => .predicate parameter (replace predicated)
     | .keyword _ | .literal _ | .this | .query _ => type
 
 /-- Tells whether a type of TypeScript names a type parameter of a name, within the depth that the

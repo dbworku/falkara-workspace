@@ -5,6 +5,8 @@ Authors: Filip Falcon
 -/
 module
 
+import Citation.Counterpart
+
 /-!
 # Rational
 
@@ -26,6 +28,7 @@ as its own, so a module that imports it brings no notation of Mathlib with it.
 namespace Rat
 
 /-- The quotient of two rational numbers, and none where the divisor is 0. -/
+@[counterpart none "a candidate for a contribution to Mathlib"]
 def div? (dividend divisor : Rat) : Option Rat :=
   if divisor = 0 then none else some (dividend / divisor)
 

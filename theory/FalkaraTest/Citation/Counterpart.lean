@@ -12,11 +12,13 @@ The module defines the checks of the attribute `counterpart`. The attribute reco
 work that a declaration states, looking the work up in the namespace `Falkara.References` and
 keeping the label of the item as the citation writes it or, where the label names a declaration of
 Lean, as its full name, and the item that a field states, of the work of the declaration unless
-the clause of the field names another. It refuses a name that names no declaration, as the label
-or as the work, a declaration that is no work, a second citation of one declaration, a declaration
-of another module, an attribute that cites nothing, a clause of no field, a clause of a field that
-names no work where the declaration cites none, and two clauses of one field. The checks cite works
-of their own, so they hold for the works of every theory.
+the clause of the field names another. It records the reason that a declaration states no item
+where the attribute takes `none` in place of the work, apart from the citations. It refuses a name
+that names no declaration, as the label or as the work, a declaration that is no work, a second
+citation of one declaration, a citation of a declaration that states no item, a declaration of
+another module, an attribute that cites nothing, a reason that is no string or is empty, a clause of
+no field, a clause of a field that names no work where the declaration cites none, and two clauses
+of one field. The checks cite works of their own, so they hold for the works of every theory.
 -/
 
 public section
@@ -150,3 +152,52 @@ structure Named where
 #guard_msgs in
 #eval show Lean.CoreM (Option Citation.Item) from do
   return Citation.citationOf? (← Lean.getEnv) ``Named.value
+
+/-- The declaration that the checks give the reason it states no item of a work. -/
+@[counterpart none "a construction of the checks"]
+def ownDeclaration : ℕ := 0
+
+/-- info: (none, some "a construction of the checks") -/
+#guard_msgs in
+#eval show Lean.CoreM (Option Citation.Item × Option String) from do
+  let environment ← Lean.getEnv
+  return (Citation.citationOf? environment ``ownDeclaration,
+    Citation.noCounterpartReasonOf? environment ``ownDeclaration)
+
+/-- error: `ownDeclaration` states no item already. -/
+#guard_msgs in
+attribute [counterpart Checks.work "Section 1"] ownDeclaration
+
+/-- error: `citedDeclaration` cites an item already. -/
+#guard_msgs in
+attribute [counterpart none "a construction of the checks"] citedDeclaration
+
+/-- error: A declaration that states no item takes the reason it states none, a string. -/
+#guard_msgs in
+attribute [counterpart none Nat.succ] declarationCitingANumber
+
+/-- error: A declaration that states no item takes the reason it states none. -/
+#guard_msgs in
+attribute [counterpart none ""] declarationCitingANumber
+
+/-- The structure that the checks give the reason it states no item of a work, with a field that
+cites an item of a work that the clause of the field names. -/
+@[counterpart none "a construction of the checks"
+  (value := Checks.work "Section 6")]
+structure Own where
+  /-- The value of the structure. -/
+  value : ℕ
+
+/-- info: some { label := "Section 6", work := `Falkara.References.Checks.work } -/
+#guard_msgs in
+#eval show Lean.CoreM (Option Citation.Item) from do
+  return Citation.citationOf? (← Lean.getEnv) ``Own.value
+
+/-- The structure whose clause the checks refuse, as it names no work of its item. -/
+structure OwnSingle where
+  /-- The value of the structure. -/
+  value : ℕ
+
+/-- error: The clause of `value` takes the work of its item, as the declaration cites none. -/
+#guard_msgs in
+attribute [counterpart none "a construction of the checks" (value := "Section 7")] OwnSingle

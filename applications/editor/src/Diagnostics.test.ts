@@ -2,7 +2,6 @@ import { describe, expect, it } from '@effect/vitest';
 import { Exit, Rational } from 'effect';
 
 import * as Diagnostics from '#src/Diagnostics';
-import * as Palette from '#src/Palette';
 
 describe('fromJson', () => {
   it('reads diagnostics written without terms as giving none, as the sample of the design does', () => {
@@ -53,9 +52,9 @@ describe('fromJson', () => {
     );
   });
 
-  it('reads a refusal of every kind the palette names, as the translator wrote it from the theory', () => {
+  it('reads a refusal of every kind the schema of the diagnostics names, as the program `design` wrote it from the theory', () => {
     expect(
-      Palette.refusalKinds.map((kind) =>
+      Diagnostics.refusalKinds.map((kind) =>
         Exit.map(
           Diagnostics.fromJson(
             JSON.stringify({
@@ -68,7 +67,7 @@ describe('fromJson', () => {
           (diagnostics) => diagnostics.refusals.map((refusal) => refusal.kind),
         ),
       ),
-    ).toStrictEqual(Palette.refusalKinds.map((kind) => Exit.succeed([kind])));
+    ).toStrictEqual(Diagnostics.refusalKinds.map((kind) => Exit.succeed([kind])));
   });
 
   it('reads the run of a diagram of signals, its term, its state and the values the kernel computed', () => {
@@ -178,7 +177,7 @@ describe('fromJson', () => {
     expect(Exit.isFailure(Diagnostics.fromJson('{"design":'))).toBe(true);
   });
 
-  it('refuses a refusal of a kind the translator does not name', () => {
+  it('refuses a refusal of a kind the theory does not name', () => {
     expect(
       Exit.isFailure(
         Diagnostics.fromJson(

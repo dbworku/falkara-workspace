@@ -31,7 +31,14 @@ value in the same form, where a target writes the instance.
 A bundled structure whose monad is a type parameter, such as a kind of system, takes as well its
 constructor at the monad of the computations, as a declaration of its own, as a target may infer
 no type through the type lambda of a monad that the constructor at the identity monad leaves at its
-default.
+default. That constructor holds the monad and the fields of the structure, as it takes the fields
+that a caller writes at the monad of the computations.
+
+A bundled structure holds its root, the declaration that labels the structure that it applies, such
+as `Coalgebra` for a Mealy machine, whose primitive constructor builds every value of it, or, where
+no other declaration labels the structure, the documentation of its own primitive constructor and
+of its guard, as a target may write the values of every bundled structure that applies one
+structure as values of one type of its own, which one constructor builds and one guard tells.
 
 A function whose definition takes a monad as a type parameter holds the monad that it is written
 at: the type parameter where it applies no operation of the monad, so that a target takes it for
@@ -178,6 +185,21 @@ structure Record (τ : Type) where
   arguments : List τ
   deriving Repr, BEq
 
+/-- The root of a bundled structure, whose primitive constructor builds every value of it: the
+structure itself, with the documentation of its primitive constructor and of its guard, where no
+other declaration labels the structure that it applies, and the declaration that labels the
+structure otherwise, with the documentation of its primitive constructor, which the primitive
+constructor of the bundled structure at every monad takes. -/
+inductive Root where
+  /-- The bundled structure itself, with the documentation of its primitive constructor, which
+  builds every value of it and of every bundled structure that applies its structure, and of its
+  guard, which tells such a value. -/
+  | own (primitive guard : Documentation)
+  /-- The declaration that labels the structure that the bundled structure applies, with the
+  documentation of its primitive constructor. -/
+  | label (reference : Reference) (primitive : Documentation)
+  deriving Repr, DecidableEq
+
 /-- A declaration of the core, with its types, the arguments of its type constructors, and its
 schemas. -/
 inductive Declaration (τ κ σ : Type) where
@@ -192,10 +214,10 @@ inductive Declaration (τ κ σ : Type) where
   documentation of its constructor. -/
   | structure (reference : Reference) (documentation constructor : Documentation)
       (typeParameters : List (TypeParameter κ)) (fields : List (Field τ))
-  /-- A bundled structure, with the documentation of its constructor, its type parameters in the
-  order of a target, the declaration that labels its structure at its functors, where a target
-  names them, and its fields. -/
-  | bundle (reference : Reference) (documentation constructor : Documentation)
+  /-- A bundled structure, with the documentation of its constructor, its root, its type parameters
+  in the order of a target, the declaration that labels its structure at its functors, where a
+  target names them, and its fields. -/
+  | bundle (reference : Reference) (documentation constructor : Documentation) (root : Root)
       (typeParameters : List (TypeParameter κ)) (extended : Option τ) (fields : List (Field τ))
   /-- A functor on types or a type constructor, as a type lambda by its object. -/
   | lambda (reference : Reference) (documentation : Documentation)
@@ -227,10 +249,11 @@ inductive Declaration (τ κ σ : Type) where
   | «instance» (reference : Reference) (documentation : Documentation)
       (typeParameters : List (TypeParameter κ)) (body : Option Body)
   /-- The constructor of a bundled structure whose monad is a type parameter at the monad of the
-  computations, by the type parameters of the structure but its monad, and the declaration that
-  states the monad of the computations. -/
+  computations, by the type parameters of the structure but its monad, the name of its monad, the
+  declaration that states the monad of the computations, and the fields of the structure. -/
   | computationConstructor (reference : Reference) (documentation : Documentation)
-      (typeParameters : List (TypeParameter κ)) (computation : Reference)
+      (typeParameters : List (TypeParameter κ)) (monad : String) (computation : Reference)
+      (fields : List (Field τ))
   deriving Repr, BEq
 
 /-- A module of the core, the declarations of a module of the theory in the order of their lines,

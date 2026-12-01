@@ -97,7 +97,11 @@ describe('Coalgebra/SequenceCoalgebra', () => {
     },
   );
 
-  /** Running a sequence coalgebra gives nothing where its structure gives nothing, and otherwise the output of its structure and then what running it from the next state gives. */
+  /**
+   * Running a sequence coalgebra gives nothing where its structure gives nothing, and otherwise the output of its structure and then what running it from the next state gives.
+   *
+   * @see https://doi.org/10.1017/CBO9781316823187 Proposition 1.2.1
+   */
   it.prop(
     'SequenceCoalgebra.behavior_eq',
     {

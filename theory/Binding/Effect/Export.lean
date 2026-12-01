@@ -49,6 +49,12 @@ inductive Derived where
   | schema
   /-- The constructor of a structure or of a class of functors. -/
   | constructor
+  /-- The primitive constructor of a bundled structure that no other declaration labels, which
+  builds every value of the structure and of every bundled structure that applies it. -/
+  | primitiveConstructor
+  /-- The guard of a bundled structure that no other declaration labels, which tells whether a
+  value is one that its primitive constructor builds. -/
+  | guard
   /-- The constructor of a kind of system in a monad at the monad of Effect. -/
   | effectConstructor
   /-- The predicates of the axioms of a class of functors. -/
@@ -62,12 +68,15 @@ inductive Derived where
 /-- The roles in the order that the translator writes their functions in, which their comments
 take. -/
 def Derived.order : List Derived :=
-  [.schema, .constructor, .effectConstructor, .axioms, .instance, .effect]
+  [.schema, .constructor, .primitiveConstructor, .guard, .effectConstructor, .axioms, .instance,
+    .effect]
 
 /-- Gives the word that names a role in the command `export_typescript`. -/
 def Derived.word : Derived → String
   | .schema => "schema"
   | .constructor => "constructor"
+  | .primitiveConstructor => "primitiveConstructor"
+  | .guard => "guard"
   | .effectConstructor => "effectConstructor"
   | .axioms => "axioms"
   | .instance => "instance"

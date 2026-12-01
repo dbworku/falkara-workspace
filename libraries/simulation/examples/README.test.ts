@@ -13,7 +13,6 @@ describe('README', () => {
       const codes = yield* Effect.forEach(
         [
           'Spotlight',
-          'InPlace',
           'SequenceCoalgebra',
           'MealyMachine',
           'DeterministicAutomaton',

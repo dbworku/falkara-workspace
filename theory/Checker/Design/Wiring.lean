@@ -33,10 +33,10 @@ state without their types, which the editor runs.
 ## Implementation Notes
 
 The compiler and the term of Lean are functions of data alone, which neither elaborate nor reduce:
-the elaboration of the leaves gives their types, the grammar gives the constants of the combinators
-by the rules of the translator, and every type is a closed term of Lean, which the compiler compares
-by syntactic equality. The kernel of Lean checks the term of Lean, so a term that the kernel refuses
-is a fault of the compiler rather than of the diagram.
+the elaboration of the leaves gives their types, the grammar gives the constants of the combinators,
+which the program `palette` finds by the rules of the translator, and every type is a closed term
+of Lean, which the compiler compares by syntactic equality. The kernel of Lean checks the term of
+Lean, so a term that the kernel refuses is a fault of the compiler rather than of the diagram.
 
 The term takes the shortest total form: every plumbing of the environment is a function of one
 selection of it, so the fan-out, the dropping, the crossing, and the grouping of the signals take no
@@ -104,7 +104,7 @@ structure Leaf where
   output : Lean.Expr
   /-- The type of the states of the machine. -/
   state : Lean.Expr
-  deriving Repr, BEq
+  deriving Repr, BEq, Inhabited
 
 /-- What the elaboration of the boxes of a diagram gives the compiler: the types of the machine of
 every leaf box and the type of the elements of the stream of every input box, by the ids of the
@@ -296,6 +296,15 @@ def Kind.outputs : Kind → List String
   | .delay | .leaf _ => ["output"]
   | .pair => ["pair"]
   | .first | .second => ["value"]
+
+/-- Gives the parameters that the checker reads of a box of a kind, beside those of the primitive of
+a leaf: the stream of an input, the initial value of a delay, and the state that the machine of a
+leaf starts from. -/
+def Kind.parameters : Kind → List String
+  | .input => ["inputs"]
+  | .delay => ["initial"]
+  | .leaf _ => ["state"]
+  | .output | .pair | .first | .second => []
 
 /-- Gives the two components of a product type, where the type is one. -/
 def Grammar.componentsOf (grammar : Grammar) : Lean.Expr → Option (Lean.Expr × Lean.Expr)

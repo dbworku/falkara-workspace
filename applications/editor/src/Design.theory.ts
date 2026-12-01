@@ -1,4 +1,4 @@
-// Written by the translator from `Translator.Schema.design`, so every change by hand is lost when the translator runs.
+// Written by the design program from `Translator.Schema.design`, so every change by hand is lost when the design program runs.
 import { Schema } from 'effect';
 
 import * as Value from '#src/Value';
@@ -61,7 +61,39 @@ export const Design = Schema.Struct({
   boxes: Schema.Array(Box),
   /** The wires, in the order that the design draws them. */
   wires: Schema.Array(Wire),
-});
+}).pipe(
+  Schema.check(
+    Schema.makeFilter((value) =>
+      value.boxes.every(
+        (element, index) => value.boxes.findIndex((other) => other.id === element.id) === index,
+      )
+        ? true
+        : { path: ['boxes'], issue: 'Two boxes share an id, while a wire names its boxes by id' },
+    ),
+    Schema.makeFilter((value) =>
+      value.wires.every(
+        (element) =>
+          value.boxes.some((other) => other.id === element.from.box) &&
+          value.boxes.some((other) => other.id === element.to.box),
+      )
+        ? true
+        : { path: ['wires'], issue: 'A wire joins a box that the design lacks' },
+    ),
+    Schema.makeFilter((value) =>
+      value.wires.every(
+        (element, index) =>
+          value.wires.findIndex(
+            (other) => other.to.box === element.to.box && other.to.port === element.to.port,
+          ) === index,
+      )
+        ? true
+        : {
+            path: ['wires'],
+            issue: 'Two wires enter one input port, while an input takes one value',
+          },
+    ),
+  ),
+);
 
 /** A design: the boxes of an application and the wires between them, which the name of its file names. */
 export type Design = typeof Design.Type;

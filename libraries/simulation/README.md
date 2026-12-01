@@ -74,15 +74,7 @@ Every example on this page runs as a test in [`examples`](examples), one file fo
 
 ## Behavior
 
-Every kind of system says what its [structure](https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra) gives, and each comes with its [behavior](https://doi.org/10.1017/CBO9781316823187) (Jacobs, Definition 2.3.1), which applies the structure from state to state and returns a `Stream` of Effect. A behavior also takes a system written in place and infers its states from the state it starts from, so the Game of Life above runs without `make` and without naming the board:
-
-```ts
-await StreamCoalgebra.behavior(
-  { structure: (board) => ({ output: board, next: generation(board) }) },
-  blinker,
-).pipe(Stream.take(3), Stream.runCollect, Effect.runPromise);
-// The same three generations.
-```
+Every kind of system says what its [structure](https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra) gives, and each comes with its [behavior](https://doi.org/10.1017/CBO9781316823187) (Jacobs, Definition 2.3.1), which applies the structure from state to state and returns a `Stream` of Effect. A system is a value of Effect that a constructor of its kind builds, such as `make`, never an object written in place, so TypeScript refuses `{ structure }` where it expects a system, and every system pipes, as `system.pipe(f)` gives `f(system)`.
 
 - A **[stream coalgebra](https://doi.org/10.1017/CBO9781316823187)** (Jacobs, Corollary 2.3.6.1) gives from every state an output and the next state. Its behavior never ends. The Game of Life above is one.
 - A **[sequence coalgebra](https://doi.org/10.1017/CBO9781316823187)** (Jacobs, Section 2.2.1) gives from every state either nothing or an output and the next state. Its behavior ends where the coalgebra gives nothing. A board that dies out ends its game:
@@ -199,8 +191,6 @@ A system whose steps are effects is a system of the same kind in the monad `Effe
 A system takes one step whenever its `structure` is called, and `steps` gives every step of a run with the state that it leads to, so a run goes on from any of them as a new run from that state. Mealy machines compose into Mealy machines: `series` feeds every output of a machine into another, `parallel` runs two side by side, and `mapInput` and `mapOutput` change what a machine reads and gives, while `toMealyMachine` brings a stream coalgebra or a deterministic automaton among them. Every one of them also takes its machine last, so a machine pipes into it:
 
 ```ts
-import { pipe } from 'effect';
-
 const player = MealyMachine.make({
   structure: (board: Board) => (cell: string) => {
     const next = generation(HashSet.add(board, cell));
@@ -215,8 +205,7 @@ const peak = MealyMachine.make({
   }),
 });
 
-const record = pipe(
-  player,
+const record = player.pipe(
   MealyMachine.series(peak),
   MealyMachine.mapOutput((highest) => `at most ${highest} cells`),
 );
@@ -232,7 +221,7 @@ await Stream.make('1,1', '5,5').pipe(
 // ]
 ```
 
-A composed machine keeps the states of its machines as a pair, and the machines whose steps are effects compose by the twins `seriesEffect` and `parallelEffect`, which run the effect of the first machine before the effect of the second.
+A composed machine keeps the states of its machines as a pair, and the machines whose steps are effects compose by the twins `seriesEffect` and `parallelEffect`, which run the effect of the first machine before the effect of the second. The combinators are the operations of the category of circuits of [Katis, Sabadini, and Walters](https://doi.org/10.1051/ita:2002009): `series` composes, `identity` is its unit, `ofFunction` lifts a function, `parallel` takes products, and `feedback` closes a loop through a delay, while `mapOutput(f)` is `series` with `ofFunction(f)` after the machine and `mapInput(f)` the same before it. Their laws are theorems of the theory, at the identity monad and in every lawful monad, which the tests of the package check, and the library declares no classes of them, such as `Category`, `Profunctor`, or `Arrow` of Haskell, as Mathlib has none to instantiate.
 
 ## Coalgebra
 
@@ -267,6 +256,8 @@ system.structure(blinker);
 ```
 
 Every kind above is a coalgebra of an endofunctor that the module `Functor` and its folder build: a product of an output and the next state (`BinaryProductFunctor`, whose values are `Product`s with the fields `output` and `next`), a result or a value (`BinaryCoproductFunctor`), a function of an input (`ExponentFunctor`), an effect (`EffectFunctor`), a constant (`Functor.Const`), the identity (`Functor.Id`), and two endofunctors one after the other (`Functor.Comp`). Each endofunctor comes with its [`Functor`](https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Functor) instance, such as `BinaryProductFunctor.functor` and `Functor.comp`, and `Functor.axioms` gives the [axioms](https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Functor) of every instance as predicates to test an instance of a new endofunctor, as [`Functor.test.ts`](examples/Functor.test.ts) does for steps that count the cells they bring to life. The `map` of an instance changes what a value of the endofunctor holds and keeps the form of the value, so a product stays a product.
+
+Every system of every kind is a value of the same type of Effect: `Coalgebra.of` builds it from its fields, as every constructor and every combinator does, which gives it `pipe` and the brand of the package, and `Coalgebra.isCoalgebra` tells by the brand whether a value is a system, as `Schedule.isSchedule` tells a schedule.
 
 ## Theory
 

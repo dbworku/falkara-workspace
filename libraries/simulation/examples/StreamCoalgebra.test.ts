@@ -41,24 +41,6 @@ describe('StreamCoalgebra', () => {
     }),
   );
 
-  it.effect('runs a stream coalgebra written in place, whose boards it infers', () =>
-    Effect.gen(function* () {
-      const blinker = HashSet.make('0,1', '1,1', '2,1');
-
-      const outputs = yield* Stream.runCollect(
-        Stream.take(
-          StreamCoalgebra.behavior(
-            { structure: (board) => ({ output: board, next: generation(board) }) },
-            blinker,
-          ),
-          2,
-        ),
-      );
-
-      assertEquals(outputs, [blinker, HashSet.make('1,0', '1,1', '1,2')]);
-    }),
-  );
-
   it.effect('grows a board by a random cell before every generation, the same for one seed', () =>
     Effect.gen(function* () {
       const system = StreamCoalgebra.makeEffect({

@@ -79,7 +79,7 @@ info: {
   },
   "run": {"inputs":["box-1"],"outputs":[{"denominator":"1","numerator":"1"},{"denominator":"1","numerator":"3"},{"denominator":"1","numerator":"5"},{"denominator":"1","numerator":"7"},{"denominator":"1","numerator":"9"}],"state":{"_tag":"Pair","first":{"_tag":"Pair","first":{"_tag":"Pair","first":{"_tag":"Unit"},"second":{"_tag":"Pair","first":{"_tag":"Unit"},"second":{"_tag":"Box","id":"box-4"}}},"second":{"_tag":"Unit"}},"second":{"_tag":"Delay","id":"box-2"}},"term":{"_tag":"Feedback","body":{"_tag":"Series","first":{"_tag":"Series","first":{"_tag":"OfFunction","selection":{"_tag":"Pair","first":{"_tag":"Whole"},"second":{"_tag":"Pair","first":{"_tag":"First","of":{"_tag":"Whole"}},"second":{"_tag":"Second","of":{"_tag":"Whole"}}}}},"second":{"_tag":"Parallel","first":{"_tag":"Identity"},"second":{"_tag":"Box","id":"box-4"}}},"second":{"_tag":"OfFunction","selection":{"_tag":"Pair","first":{"_tag":"Second","of":{"_tag":"Whole"}},"second":{"_tag":"Second","of":{"_tag":"Whole"}}}}}}}
 }
-// Written by the translator from the design `Accumulator`, so every change by hand is lost when the translator runs.
+// Written by the design program from the design `Accumulator`, so every change by hand is lost when the design program runs.
 import { MealyMachine } from '@falkara/simulation';
 import { Rational, Stream } from 'effect';
 
@@ -97,7 +97,7 @@ export const inputs = Stream.prepend(Stream.forever(Stream.succeed(Rational.from
 
 /** The term of the box `outputs` of the design, which the kernel of Lean checks. */
 export const outputs = MealyMachine.behavior(machine, state, inputs);
-// Written by the translator from the design `Accumulator`, so every change by hand is lost when the translator runs.
+// Written by the design program from the design `Accumulator`, so every change by hand is lost when the design program runs.
 import { describe, expect, it } from '@effect/vitest';
 import { Effect, Rational, Stream } from 'effect';
 

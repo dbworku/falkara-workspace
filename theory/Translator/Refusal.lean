@@ -14,9 +14,10 @@ public import Mathlib.Init -- shake: keep
 
 The module defines the refusals of the translator, a failure for every declaration, type, value,
 and theorem of the theory that has no counterpart in TypeScript, for a path that holds a file by
-hand, and for a call of the program with other arguments than it takes, each with the message that
-it renders. The refusals of a design of the editor lie in `Checker/Refusal`, as the checker links
-them, and those of the palette in `Palette/Refusal`, as the translator writes no palette.
+hand, for a file that a program wrote and its run no longer writes, and for a call of the program
+with other arguments than it takes, each with the message that it renders. The refusals of a design
+of the editor lie in `Checker/Refusal`, as the checker links them, and those of the palette in
+`Palette/Refusal`, as the translator writes no palette.
 
 ## Implementation Notes
 
@@ -207,6 +208,9 @@ inductive Refusal where
   | unreadCarrier (expression : Lean.Expr)
   /-- A pattern takes the one value of the type of one value apart as a component of a pair. -/
   | unitComponent
+  /-- A function or a binding of a term binds the name `undefined`, which the one value of the type
+  of one value takes in TypeScript. -/
+  | undefinedBinder
   /-- A test draws data that hold a function. -/
   | drawnFunctionInData (type : Lean.Expr)
   /-- A test draws a function from another type than a type variable. -/
@@ -242,8 +246,11 @@ inductive Refusal where
   /-- The program takes other arguments than the directory of a theory and of a source, the word
   `rules` and the directories of theories, or the word `conformance` and a directory. -/
   | arguments
-  /-- A path that the program writes holds a file that the translator did not write. -/
+  /-- A path that a program writes holds a file that no program of the theory wrote. -/
   | handwrittenFile (path : String)
+  /-- A file that a program wrote, among the files that its run looks after, is no file that the
+  run writes. -/
+  | staleFile (path program : String)
   /-- The manifest of Lake names no tag and no commit of Mathlib, which the register of the
   assumptions names. -/
   | noMathlib
@@ -403,6 +410,8 @@ def Refusal.render : Refusal → Lean.MessageData
       is no carrier of a structure that a local binds."
   | .unitComponent => m!"A pattern has no parameter in TypeScript, as it takes the one value of \
       the type of one value as a component of a pair, which a parameter binds to no name."
+  | .undefinedBinder => m!"A function or a binding binds the name `undefined`, which the one value \
+      of the type of one value takes in TypeScript, so the name would capture the value."
   | .drawnFunctionInData type => m!"`{type}` has no schema that a test can draw from, as it holds \
       a function where a test draws data alone."
   | .drawnFunction type => m!"`{type}` has no schema that a test can draw from, as a test draws a \
@@ -433,7 +442,11 @@ def Refusal.render : Refusal → Lean.MessageData
       every rule is to meet, or `conformance` and the directory of the conformance suite to write \
       the tests of the vectors and the register of the assumptions into."
   | .handwrittenFile path => m!"`{path}` is written by hand, as its first line is no header of the \
-      translator, so the translator leaves it as it is and writes nothing."
+      translator, of the palette program, or of the design program, so the program leaves it as \
+      it is and writes nothing."
+  | .staleFile path program => m!"`{path}` is written by {program}, as its first line is its \
+      header, and the run writes it no longer, so {program} writes nothing until the file is \
+      deleted."
   | .noMathlib => m!"`lake-manifest.json` names no tag and no commit of Mathlib, which the \
       register of the assumptions names."
   | .fuel expression => m!"`{expression}` has no translation, as reading it takes more steps than \

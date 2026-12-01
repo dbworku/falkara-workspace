@@ -188,16 +188,17 @@ export const unify = (
     substitution,
   );
 
-/** Finds the type of a port of a box of a design, its type parameters renamed by the id of the box, if the design has the box, the palette or the plumbing has its primitive, and the primitive, as the design places it, has the port on that side. */
+/** Finds the type of a port of a box of a design, its type parameters renamed by the id of the box, if the design has the box, the palette or the plumbing has its primitive, and the primitive, as the design places it by whether the checker elaborates the texts of Lean, has the port on that side. */
 const typeOf = (
   design: Design.Design,
+  expert: boolean,
   port: Design.Port,
   side: 'inputs' | 'outputs',
 ): Option.Option<Palette.Type> =>
   Option.flatMap(
     Array.findFirst(design.boxes, (box) => box.id === port.box),
     (box) =>
-      Option.flatMap(Palette.ofBox(design.boxes, box.primitive), (primitive) =>
+      Option.flatMap(Palette.ofBox(expert, design.boxes, box.primitive), (primitive) =>
         Option.map(
           Array.findFirst(primitive[side], (candidate) => candidate.name === port.port),
           (found) => rename(box.id, primitive, found.type),
@@ -215,11 +216,14 @@ const reaches = (wires: ReadonlyArray<Design.Wire>, from: string, to: string): b
   ).includes(to);
 
 /**
- * Solves the types of a design: unifies, wire by wire in the order they were drawn, the type the output port of each gives with the type its input port takes, every type parameter renamed by the id of its box, the boxes of a diagram of signals placed as `Palette.ofBox` places them. Gives the substitution that makes the types of every wire one; or the first wire whose types do not unify, with both types after the substitution of the wires before it; or the first wire that closes a loop of the wires before it through no delay, as a delay alone gives a value its input took at the step before rather than within the step, and a design of machines has none.
+ * Solves the types of a design, by whether the checker elaborates the texts of Lean: unifies, wire by wire in the order they were drawn, the type the output port of each gives with the type its input port takes, every type parameter renamed by the id of its box, the boxes of a diagram of signals placed as `Palette.ofBox` places them. Gives the substitution that makes the types of every wire one; or the first wire whose types do not unify, with both types after the substitution of the wires before it; or the first wire that closes a loop of the wires before it through no delay, as a delay alone gives a value its input took at the step before rather than within the step, and a design of machines has none.
  *
  * A wire into or out of a box whose primitive or port the palette lacks, as in a design file written for a later theory, binds nothing, as the editor knows no type of it. Lean decides whether a design is typed, so a design this accepts and Lean refuses is refused.
  */
-export const solve = (design: Design.Design): Result.Result<Substitution, Refusal> =>
+export const solve = (
+  design: Design.Design,
+  expert: boolean,
+): Result.Result<Substitution, Refusal> =>
   Array.reduce<readonly [number, Design.Wire], Result.Result<Substitution, Refusal>>(
     Array.map(design.wires, (wire, index) => [index, wire] as const),
     Result.succeed(HashMap.empty()),
@@ -233,15 +237,18 @@ export const solve = (design: Design.Design): Result.Result<Substitution, Refusa
               !design.boxes.some(
                 (box) =>
                   box.id === drawn.from.box &&
-                  Option.exists(Palette.ofBox(design.boxes, box.primitive), Palette.isDelay),
+                  Option.exists(
+                    Palette.ofBox(expert, design.boxes, box.primitive),
+                    (primitive) => primitive.delay,
+                  ),
               ),
           );
         return within.includes(wire) && reaches(within, wire.to.box, wire.from.box)
           ? Result.fail({ _tag: 'Loop', wire })
           : Option.match(
               Option.all({
-                from: typeOf(design, wire.from, 'outputs'),
-                to: typeOf(design, wire.to, 'inputs'),
+                from: typeOf(design, expert, wire.from, 'outputs'),
+                to: typeOf(design, expert, wire.to, 'inputs'),
               }),
               {
                 onNone: () => Result.succeed(substitution),

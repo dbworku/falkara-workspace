@@ -8,6 +8,8 @@ module
 public import Falkara.Simulation.MonadicStream
 public import Falkara.Simulation.Resumption
 
+import Citation.Counterpart
+
 /-!
 # Monadic Resumption
 
@@ -40,6 +42,7 @@ universe u
 
 /-- A resumption in a monad, by the computations that give its prefixes: at every count of steps
 the first outputs, at most as many as the count, and the result where it is reached. -/
+@[counterpart none "Mathlib states no resumption in a monad that its lemmas reach"]
 def MonadicResumption (m : Type u → Type u) (α β : Type u) : Type u := ℕ → m (List α × Option β)
 
 namespace MonadicResumption
@@ -48,6 +51,7 @@ variable {m : Type u → Type u} [Monad m] [LawfulMonad m] {α β σ : Type u}
 
 /-- The resumption in a monad of the outputs that a step gives from a seed on, each from the state
 that the step before gives, which ends with the result that a step gives. -/
+@[counterpart none "generalizes the unfold of a resumption to a monad"]
 def unfold (step : σ → m (β ⊕ (α × σ))) : σ → MonadicResumption m α β
   | _, 0 => pure ([], none)
   | state, count + 1 =>
@@ -72,6 +76,7 @@ theorem unfold_id (step : σ → β ⊕ (α × σ)) (state : σ) (count : ℕ) :
       exact congrArg (fun rest ↦ (output :: rest.1, rest.2)) (ih next)
 
 /-- The outputs of a resumption in a monad, the stream in the monad that forgets its result. -/
+@[counterpart none "generalizes the outputs of a resumption to a monad"]
 def outputs (resumption : MonadicResumption m α β) : MonadicStream m α :=
   fun count ↦ (fun (result : List α × Option β) ↦ result.1) <$> resumption count
 

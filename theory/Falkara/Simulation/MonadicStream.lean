@@ -10,6 +10,7 @@ public import Falkara.Mathlib.Stream
 public import Mathlib.Control.Basic
 public import Mathlib.Data.Seq.Defs
 
+import Citation.Counterpart
 import Mathlib.Data.Seq.Basic
 
 /-!
@@ -59,6 +60,7 @@ universe u
 
 /-- A stream in a monad, by the computations that give its prefixes: the first elements of the
 stream at every count, as many as the count. -/
+@[counterpart none "Mathlib states no stream in a monad that its lemmas reach"]
 def MonadicStream (m : Type u → Type u) (α : Type u) : Type u := ℕ → m (List α)
 
 namespace MonadicStream
@@ -67,6 +69,7 @@ variable {m : Type u → Type u} [Monad m] [LawfulMonad m]
 
 /-- The stream in a monad of the first components of the pairs that a step gives from a seed on,
 each from the second component of the pair before. -/
+@[counterpart none "generalizes Stream'.corec' of Mathlib to a monad"]
 def unfold {σ β : Type u} (step : σ → m (β × σ)) : σ → MonadicStream m β
   | _, 0 => pure []
   | state, count + 1 =>
@@ -74,6 +77,7 @@ def unfold {σ β : Type u} (step : σ → m (β × σ)) : σ → MonadicStream 
 
 /-- The stream in a monad of the first components of the pairs that a step gives from a seed on,
 each from the second component of the pair before, until the step gives none. -/
+@[counterpart none "generalizes Stream'.Seq.corec of Mathlib to a monad"]
 def unfoldOption {σ β : Type u} (step : σ → m (Option (β × σ))) : σ → MonadicStream m β
   | _, 0 => pure []
   | state, count + 1 =>
@@ -83,6 +87,7 @@ def unfoldOption {σ β : Type u} (step : σ → m (Option (β × σ))) : σ →
 
 /-- The stream in a monad of the outputs that a step gives from a state upon the elements of a
 stream one after another, each from the state that the step before gives. -/
+@[counterpart none "generalizes the accumulating map of a stream to a monad"]
 def mapAccum {σ α β : Type u} (step : σ → α → m (β × σ)) (state : σ) (inputs : Stream' α) :
     MonadicStream m β :=
   unfold (fun (current, rest) ↦
@@ -91,6 +96,7 @@ def mapAccum {σ α β : Type u} (step : σ → α → m (β × σ)) (state : σ
 
 /-- The stream in a monad of a state and of every state that a step gives upon the elements of a
 stream one after another, the state before any computation of the step. -/
+@[counterpart none "generalizes the scan of a stream to a monad"]
 def scan {σ α : Type u} (step : σ → α → m σ) : σ → Stream' α → MonadicStream m σ
   | _, _, 0 => pure []
   | state, _, 1 => pure [state]
@@ -100,6 +106,7 @@ def scan {σ α : Type u} (step : σ → α → m σ) : σ → Stream' α → Mo
 
 /-- The stream in a monad of the values that a function gives at the elements of a stream in the
 monad. -/
+@[counterpart none "generalizes Stream'.map of Mathlib to a monad"]
 def map {α β : Type u} (f : α → β) (stream : MonadicStream m α) : MonadicStream m β :=
   fun count ↦ List.map f <$> stream count
 

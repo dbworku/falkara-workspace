@@ -29,10 +29,14 @@ or a function writes them as interfaces, imports the structure of another module
 names as a type, and imports nothing from Effect where its declarations name no module of Effect,
 and a function that a field gives takes its arguments at once. A module with functors gives every
 functor the instance of its class of functors, a function of an instance of every functor among
-its type parameters. A module whose bundled structure applies a
-functor of another module to a structure that the theory labels extends the label at the functor
-and imports both as types from their module, and its function of a bundled structure and a state
-takes a type parameter for the state space and a stream of Effect for a stream of Mathlib. A module
+its type parameters, and its root, the clockwork, the brand, the prototype, the primitive
+constructor, and the guard, with `Pipeable` and `Predicate` of Effect as values, and every clock a
+primitive constructor that calls that of the clockwork. A module whose bundled structure applies a
+functor of another module to a structure that the theory labels extends the label at the functor,
+imports both from their module, the module of the label as a value for its primitive constructor,
+and builds the structure by a primitive constructor of its own, and its function of a bundled
+structure and a state takes a type parameter for the state space and a stream of Effect for a
+stream of Mathlib. A module
 whose bundled structure takes a type constructor as a parameter with a default value writes the
 parameter as a type lambda after the state space, with the type lambda of the identity functor for
 the identity monad as its default, and a constructor at the default, and writes a type constructor
@@ -150,7 +154,7 @@ export const course = (fields: Course) => fields;
 
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Clock`, so every change by hand is lost when the translator runs.
-import { Function, type HKT } from 'effect';
+import { Function, type HKT, Pipeable, Predicate } from 'effect';
 
 /** A clock that ticks from every state to its next state. */
 export interface Clock<in out V> {
@@ -159,7 +163,16 @@ readonly str: (v: V) => V;
 }
 
 /** Creates a clock from the function that gives its next state. */
-export const make = <V>(fields: Clock<V>) => fields;
+export const make = <V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => V;
+}): Clock<V> => of(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const of = <V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => V;
+}): Clock<V> => clockworkOf(fields);
 
 /** A clock that chimes and ticks from every state to its next state. */
 export interface ChimingClock<out B, in out V> {
@@ -168,16 +181,37 @@ readonly str: (v: V) => readonly [B, V];
 }
 
 /** Creates a chiming clock from the function that gives its chime and its next state. */
-export const chimingClock = <B, V>(fields: ChimingClock<B, V>) => fields;
+export const chimingClock = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}): ChimingClock<B, V> => chimingClockOf(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const chimingClockOf = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}): ChimingClock<B, V> => clockworkOf(fields);
+const ClockworkTypeId = '~@translatortest/Clockwork';
+const ClockworkPrototype: Pipeable.Pipeable & { readonly [ClockworkTypeId]: typeof ClockworkTypeId } = { ...Pipeable.Prototype, [ClockworkTypeId]: ClockworkTypeId };
 
 /** A clockwork that moves every state by a functor. */
-export interface Clockwork<out F extends HKT.TypeLambda, in out V> {
+export interface Clockwork<out F extends HKT.TypeLambda, in out V> extends Pipeable.Pipeable {
+readonly [ClockworkTypeId]: typeof ClockworkTypeId;
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
 }
 
 /** Creates a clockwork from the function that moves a state by its functor. */
-export const clockwork = <F extends HKT.TypeLambda>(_f: Gear<F>) => <V>(fields: Clockwork<F, V>) => fields;
+export const clockwork = <F extends HKT.TypeLambda>(_f: Gear<F>) => <V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
+}): Clockwork<F, V> => clockworkOf(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const clockworkOf = <Fields extends { readonly str: (v: never) => unknown }>(fields: Fields): Fields & typeof ClockworkPrototype => ({ ...ClockworkPrototype, ...fields });
+
+/** Tells whether a value is a clockwork. */
+export const isClockwork = (u: unknown): u is Clockwork<HKT.TypeLambda, unknown> => Predicate.hasProperty(u, ClockworkTypeId);
 
 /** The functor of the chimes, which gives a chime and the next state. */
 export interface ChimeFunctor<out B> extends HKT.TypeLambda {
@@ -239,7 +273,7 @@ export const gearTrain = <Driver extends HKT.TypeLambda, Follower extends HKT.Ty
 info: // Written by the translator from `TranslatorTest.Fixture.Bell`, so every change by hand is lost when the translator runs.
 import { Effect, Function, Stream } from 'effect';
 
-import type * as Clock from '#src/Fixture/Clock';
+import * as Clock from '#src/Fixture/Clock';
 
 /** A bell that rings a chime and moves to its next state. */
 export interface Bell<out B, in out V> extends Clock.Clockwork<Clock.ChimesFunctor<B>, V> {
@@ -248,7 +282,16 @@ readonly str: (v: V) => readonly [B, V];
 }
 
 /** Creates a bell from the function that gives its chime and its next state. */
-export const make = <B, V>(fields: Bell<B, V>) => fields;
+export const make = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}): Bell<B, V> => of(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const of = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}): Bell<B, V> => Clock.clockworkOf(fields);
 
 /** The peal of a bell, the stream of the chimes that it rings from a state on. */
 export const peal = <B, V>(
@@ -301,10 +344,22 @@ readonly str: (v: V) => HKT.Kind<m, never, never, never, readonly [B, V]>;
 }
 
 /** Creates a carillon that rings at once from the function that gives its chime and its next state. */
-export const make = <B, V>(fields: Carillon<B, V>) => fields;
+export const make = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<RestingFunctor, never, never, never, readonly [B, V]>;
+}): Carillon<B, V> => of(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const of = <B, V, m extends HKT.TypeLambda = RestingFunctor>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<m, never, never, never, readonly [B, V]>;
+}): Carillon<B, V, m> => Clock.clockworkOf(fields);
 
 /** Creates a carillon that rings in a peal from the function that gives the peal of its chime and its next state. */
-export const makeEffect = <B, V, E, R>(fields: Carillon<B, V, Belfry<E, R>>) => fields;
+export const makeEffect = <B, V, E, R>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<Belfry<E, R>, never, never, never, readonly [B, V]>;
+}): Carillon<B, V, Belfry<E, R>> => of(fields);
 
 /** The rounds of a carillon, every chime that it rings with the next state. */
 export const rounds = <B, V>(
@@ -320,7 +375,7 @@ export const pair: { <B, FirstV, SecondV>(first: Carillon<B, FirstV>, second: Ca
 first: Carillon<B, FirstV>,
 second: Carillon<B, SecondV>,
 choice: (chime: B) => B,
-): Carillon<B, readonly [FirstV, SecondV]> => ({ str: ([firstState, secondState]: readonly [FirstV, SecondV]) => {
+): Carillon<B, readonly [FirstV, SecondV]> => of({ str: ([firstState, secondState]: readonly [FirstV, SecondV]) => {
 const firstStep = first.str(firstState);
 const secondStep = second.str(secondState);
 return [choice(firstStep[0]), [firstStep[1], secondStep[1]] as const] as const;

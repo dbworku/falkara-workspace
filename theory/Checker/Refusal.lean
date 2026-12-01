@@ -58,7 +58,7 @@ inductive DesignRefusal where
   | undeterminedType (box term : String)
   /-- The kernel of Lean refuses the term of a box. -/
   | kernelRefusal (box message : String)
-  /-- The term of a box has no program, for the reason of the translator. -/
+  /-- The term of a box has no program, for the reason that the program `design` gives. -/
   | untranslatable (box message : String)
   /-- The constructor of a bundled structure has no box, as a field of the structure is no function
   of nested parameters into a pair. -/
@@ -161,6 +161,6 @@ def DesignRefusal.render : DesignRefusal → String
   | .noInput => "The diagram has no input, so it gives no machine of its signals."
   | .noOutput => "The diagram has no output, so it gives no machine of its signals."
   | .elaborationUnavailable box parameter => s!"The parameter `{parameter}` of `{box}` is a text \
-      of Lean, which only the translator elaborates; the checker takes a value."
+      of Lean, which only the program `design` elaborates; the checker takes a value."
 
 end Translator

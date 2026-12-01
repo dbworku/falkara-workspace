@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public import Checker.Design.Read
 public import TypeScript.Syntax
 
 import TypeScript.Imports
@@ -14,37 +15,46 @@ import TypeScript.Imports
 
 The module defines the forms of JSON that the editor and Lean exchange, each stated once: the design
 file, `<Name>.design.json` or `<Name>.wiring.json`, which the editor writes and the reading of
-`Checker/Design/Read` reads, and its diagnostics, `<Name>.design.diagnostics.json` or
-`<Name>.wiring.diagnostics.json`, which `Checker/Design/Diagnostics` writes and the editor reads.
-Every form is a list of definitions, each an object of fields or a union of objects that name their
-case by `_tag`, and every field holds a string, a boolean, a finite number, a value of a parameter
-as `Checker/Value` reads and writes it, a kind of a refusal of a design, an array, an object from
-names to values, or a value of another definition. The module defines as well the module of
-TypeScript that a form takes, `Design.theory.ts` and `Diagnostics.theory.ts` in the source of the
+`Checker/Design/Read` reads, its diagnostics, `<Name>.design.diagnostics.json` or
+`<Name>.wiring.diagnostics.json`, which `Checker/Design/Diagnostics` writes and the editor reads,
+and a value of a parameter or of an output, which `Checker/Value` reads and writes. Every form is a
+list of definitions, each an object of fields with the invariants that it holds, a union of objects
+that name their case by `_tag`, a union of a rational number and of objects that the fields they
+hold tell apart, or a list of names, and every field holds a string, a boolean, a finite number, a
+value of a parameter, one of the names of a list, an array, an object from names to values, or a
+value of another definition. The module defines as well the module of TypeScript that a form
+takes, `Design.theory.ts`, `Diagnostics.theory.ts`, and `Value.theory.ts` in the source of the
 editor, the schema of Effect of every definition with its type, which the editor reads and writes
 the files by.
 
 ## Implementation Notes
 
 A form states what the editor and Lean read and write, and the checks of `TranslatorTest/Design`
-hold the reading of a design and the diagnostics that Lean writes to it: every sample design file of
-the editor takes the form, a design file without a field that the form requires refuses, one without
-an optional field reads, and the diagnostics take the form, with no field that the form lacks. So a
-field added to the reading, the diagnostics, or the form alone fails a check, and the editor never
-states a form of its own.
+hold the reading of a design, the diagnostics that Lean writes to it, and the reading and the
+writing of a value to it: every sample design file of the editor takes the form, a design file
+without a field that the form requires refuses, one without an optional field reads, the
+diagnostics take the form, with no field that the form lacks, and so do the values that Lean writes,
+and a value without a field refuses. So a field added to the reading, the diagnostics, the value, or
+the form alone fails a check, and the editor never states a form of its own.
 
 A design file holds fields that Lean reads and keeps none of, the position of a box and the name
-that the person gave it, as the editor writes them into the same file.
+that the person gave it, as the editor writes them into the same file. The design holds the
+invariants of `Design.invariants`, which the reading of a design holds a file to, and which the
+schema of a design checks with the message of the refusal of each, so the editor and Lean refuse the
+same files alike.
 
-A value of a parameter is a rational number, which the editor holds as a rational number of Effect
-rather than as the text of its numerator and its denominator, so its schema is the one of the module
-`Value` of the editor, which the form names rather than states, and a kind of refusal is one of the
-kinds that the palette lists, `refusalKinds` of `Palette.theory.ts`, which the program `palette`
-writes from `DesignRefusal.kinds`.
+A value of a parameter is a rational number, which the editor holds as a rational number of Effect,
+in lowest terms, rather than as the text of its numerator and its denominator, so the schema of a
+rational number decodes its JSON into one, after it checks that the denominator is positive, and a
+field of another form names the schema of a value of the module `Value` of the editor, which gives
+the one that the program writes. A kind of refusal is one of the names of `DesignRefusal.kinds`,
+which the form of the diagnostics lists.
 
 A definition of a union names its type before its schema, as a schema of a recursive union infers no
 type, and a field of a union that names a definition after it or the union itself takes the schema
-of the definition by `Schema.suspend`, as the definition is not yet bound where the field is read.
+of the definition by `Schema.suspend`, as the definition is not yet bound where the field is read. A
+union that holds a rational number names the type of its JSON as well, as its JSON is not the value
+that the editor holds.
 -/
 
 public section
@@ -60,10 +70,10 @@ inductive Shape where
   /-- A finite number. -/
   | number
   /-- A value of a parameter or of an output, a rational number, a pair, or a stream, as
-  `Checker/Value` reads and writes it. -/
+  `Checker/Value` reads and writes it and the form `value` states it. -/
   | value
-  /-- The name of a kind of a refusal of a design, one of `DesignRefusal.kinds`. -/
-  | refusalKind
+  /-- One of the names that a list of names of the same form holds, by the name of the list. -/
+  | literal (name : String)
   /-- An array of values of a shape. -/
   | array (element : Shape)
   /-- An object from names to values of a shape. -/
@@ -96,18 +106,37 @@ structure Case where
   fields : List Field
   deriving Repr, BEq
 
+/-- A case of a union of a form of JSON that names no case, which the fields that it holds tell
+apart from the other cases. -/
+inductive Variant where
+  /-- A rational number, an object of its numerator, an integer, and its denominator, a positive
+  integer, each a string of decimal digits after its sign, as a number of JavaScript holds an
+  integer exactly only up to `2 ^ 53`, which the editor holds as a rational number of Effect. -/
+  | rational
+  /-- An object of fields, none of which it leaves out. -/
+  | object (fields : List Field)
+  deriving Repr, BEq
+
 /-- A definition of a form of JSON. -/
 inductive Definition where
-  /-- An object of fields, by its name and its documentation. -/
+  /-- An object of fields, by its name and its documentation, with the invariants of a design that
+  it holds beside its fields. -/
   | object (name documentation : String) (fields : List ObjectField)
+    (invariants : List Design.Invariant := [])
   /-- A union of objects, each of which names its case by `_tag`, by its name and its
   documentation. -/
   | union (name documentation : String) (cases : List Case)
+  /-- A union of cases that name no case, each told apart from the others by the fields that it
+  holds, by its name and its documentation. -/
+  | variants (name documentation : String) (cases : List Variant)
+  /-- A list of names, by its name and its documentation, which a field of a shape `literal` holds
+  one of. -/
+  | literals (name documentation : String) (values : List String)
   deriving Repr, BEq
 
 /-- Gives the name of a definition. -/
 def Definition.name : Definition → String
-  | .object name .. | .union name .. => name
+  | .object name .. | .union name .. | .variants name .. | .literals name .. => name
 
 /-- A form of JSON, the definitions of a file of the editor, each after the definitions that it
 names but itself and those of a union. -/
@@ -166,17 +195,20 @@ def design : Form where
       [{ name := "boxes", documentation := "The boxes, in the order that the design places them.",
           shape := .array (.named "Box") },
         { name := "wires", documentation := "The wires, in the order that the design draws them.",
-          shape := .array (.named "Wire") }]]
+          shape := .array (.named "Wire") }]
+      Design.invariants]
 
 /-- The form of the diagnostics of a design, `<Name>.design.diagnostics.json` or
 `<Name>.wiring.diagnostics.json`, which Lean writes and the editor reads. -/
 def diagnostics : Form where
   name := "Diagnostics"
   definitions := [
+    .literals "refusalKinds" "The names of every way that Lean refuses a design."
+      DesignRefusal.kinds,
     .object "Refusal" "A refusal of a design: the way that Lean refuses it, the box, the port, and \
         the parameter that it names where it names them, and its message."
       [{ name := "kind", documentation := "The way that Lean refuses the design.",
-          shape := .refusalKind },
+          shape := .literal "refusalKinds" },
         { name := "box", documentation := "The id of the box that the refusal names, where it \
             names one.", shape := .string, optional := true },
         { name := "port", documentation := "The name of the port of the box that the refusal \
@@ -279,83 +311,205 @@ def diagnostics : Form where
             for a design and for a refused diagram.", shape := .named "Run",
           optional := true }]]
 
+/-- The form of a value of a parameter of a box or of an output of a diagram of signals, which the
+editor writes into a design file and reads from the diagnostics, and `Checker/Value` reads and
+writes. -/
+def value : Form where
+  name := "Value"
+  definitions := [
+    .variants "Value" "A value of a parameter of a box or of an output of a diagram of signals: a \
+        rational number, a pair of two values, or a stream, which opens with values and goes on \
+        with one value forever."
+      [.rational,
+        .object [
+          { name := "first", documentation := "The first component of the pair.",
+            shape := .named "Value" },
+          { name := "second", documentation := "The second component of the pair.",
+            shape := .named "Value" }],
+        .object [
+          { name := "opening", documentation := "The values that the stream opens with, in their \
+              order.", shape := .array (.named "Value") },
+          { name := "rest", documentation := "The value that the stream goes on with forever after \
+              its opening.", shape := .named "Value" }]]]
+
 /-- Gives the expression of TypeScript of a member of the module `Schema` of Effect. -/
 def schemaMember (member : String) : TypeScript.Expression :=
   .symbol (.effect "Schema" member)
 
-/-- Gives the type of TypeScript of the schema of a definition, `Schema.Codec<Name>`. -/
-def codecOf (name : String) : TypeScript.TypeExpression :=
-  .reference (.symbol (.effect "Schema" "Codec")) [.reference (.identifier name) []]
+/-- Tells whether a definition of a form is a union of variants, whose JSON is not the value that
+the editor holds. -/
+def Form.isVariants (form : Form) (name : String) : Bool :=
+  form.definitions.any fun
+    | .variants other .. => other == name
+    | _ => false
 
-/-- Gives the expression of the schema of a shape, given whether a definition that it names takes
-its schema by `Schema.suspend`. -/
-def Shape.schemaOf (suspended : String → Bool) : Shape → TypeScript.Expression
+/-- Gives the type of TypeScript of the schema of a definition of a form, `Schema.Codec<Name>`, or
+`Schema.Codec<Name, NameEncoded>` for a union of variants. -/
+def Form.codecOf (form : Form) (name : String) : TypeScript.TypeExpression :=
+  .reference (.symbol (.effect "Schema" "Codec")) (.reference (.identifier name) [] ::
+    if form.isVariants name then [.reference (.identifier s!"{name}Encoded") []] else [])
+
+/-- Gives the expression of the schema of a shape, given the type of the schema of a definition and
+whether a definition that it names takes its schema by `Schema.suspend`. -/
+def Shape.schemaOf (codecOf : String → TypeScript.TypeExpression) (suspended : String → Bool) :
+    Shape → TypeScript.Expression
   | .string => schemaMember "String"
   | .boolean => schemaMember "Boolean"
   | .number => schemaMember "Finite"
   | .value => .symbol (.package "Value" "Value" "Value")
-  | .refusalKind =>
-    .call (schemaMember "Literals") [.symbol (.package "Palette" "Palette.theory" "refusalKinds")]
-  | .array element => .call (schemaMember "Array") [element.schemaOf suspended]
-  | .record entry => .call (schemaMember "Record") [schemaMember "String", entry.schemaOf suspended]
+  | .literal name => .call (schemaMember "Literals") [.identifier name]
+  | .array element => .call (schemaMember "Array") [element.schemaOf codecOf suspended]
+  | .record entry =>
+    .call (schemaMember "Record") [schemaMember "String", entry.schemaOf codecOf suspended]
   | .named name =>
     if suspended name then
       .call (schemaMember "suspend") [.arrow [] [] .inline (some (codecOf name))
         (.expression (.identifier name))]
     else .identifier name
 
-/-- Gives the type of TypeScript of the values of a shape. -/
-def Shape.typeOf : Shape → TypeScript.TypeExpression
+/-- Gives the type of TypeScript of the values of a shape, or of their JSON, given whether a
+definition is a union of variants, whose JSON is a type of its own. The JSON of a value of a
+parameter is of no type that the form states, as another form states it. -/
+def Shape.typeOf (encoded : Bool) (isVariants : String → Bool) :
+    Shape → TypeScript.TypeExpression
   | .string => .keyword .string
   | .boolean => .keyword .boolean
   | .number => .keyword .number
-  | .value => .reference (.symbol (.package "Value" "Value" "Value")) []
-  | .refusalKind =>
-    .indexed (.query (.symbol (.package "Palette" "Palette.theory" "refusalKinds")))
-      (.keyword .number)
-  | .array element => .reference (.identifier "ReadonlyArray") [element.typeOf]
+  | .value => if encoded then .keyword .unknown
+    else .reference (.symbol (.package "Value" "Value" "Value")) []
+  | .literal name => .indexed (.query (.identifier name)) (.keyword .number)
+  | .array element => .reference (.identifier "ReadonlyArray") [element.typeOf encoded isVariants]
   | .record entry =>
     .reference (.identifier "Readonly") [.reference (.identifier "Record") [.keyword .string,
-      entry.typeOf]]
-  | .named name => .reference (.identifier name) []
+      entry.typeOf encoded isVariants]]
+  | .named name =>
+    .reference (.identifier (if encoded && isVariants name then s!"{name}Encoded" else name)) []
 
 /-- Gives the documentation comment of a text, which cites no address. -/
 def documentationOf (text : String) : Option TypeScript.Documentation :=
   some { text, addresses := [] }
 
-/-- Gives the statements of a definition, given the names of the definitions before it: the schema
-of an object, every field by its documentation and every optional one by `Schema.optionalKey`, and
-its type, `typeof <Name>.Type`, or the type of a union, every case an object type that names it by
-`_tag` with the documentation of every field, and its schema, `Schema.Union` of a
-`Schema.TaggedStruct` for every case. A field that names a definition after it or the definition
-itself takes its schema by `Schema.suspend`. -/
-def Definition.statementsOf (before : List String) : Definition → List TypeScript.Statement
-  | .object name documentation fields => [
-      .constant (documentationOf documentation) true name none
-        (.call (schemaMember "Struct") [.object (fields.map fun field ↦
-          let schema := field.shape.schemaOf (!before.contains ·)
-          .mk (documentationOf field.documentation) field.name
-            (if field.optional then .call (schemaMember "optionalKey") [schema] else schema))]),
+/-- Gives the check of Effect that an invariant of a design takes, a filter of the value of the
+definition that holds it, `value`, which refuses at the field of the invariant with the message of
+the invariant, its first letter capitalized: the filter tells whether every element of the array
+at the field is the first that agrees with it at every path of the key, or whether every path of
+every element of the array at the field gives the value that the key of an element of the array at
+the target field gives, every value compared by `===`, as the values of the invariants are
+strings. -/
+def invariantFilterOf (invariant : Design.Invariant) : TypeScript.Expression :=
+  let pathOf := fun (root : String) (path : List String) ↦
+    path.foldl TypeScript.Expression.member (.identifier root)
+  let allOf := fun (conditions : List TypeScript.Expression) ↦ match conditions with
+    | [] => .literal (.boolean true)
+    | first :: rest => rest.foldl (.binary .and) first
+  -- A method of the array at a field of the value with an arrow function of parameters.
+  let methodOf := fun (field method : String) (parameters : List String)
+      (body : TypeScript.Expression) ↦
+    TypeScript.Expression.call (.member (.member (.identifier "value") field) method)
+      [.arrow [] (parameters.map fun parameter ↦ .mk (.identifier parameter) none) .inline none
+        (.expression body)]
+  let (field, holds) := match invariant with
+    | .distinct field key _ => (field, methodOf field "every" ["element", "index"]
+      (.binary .strictEquals (methodOf field "findIndex" ["other"] (allOf (key.map fun path ↦
+        .binary .strictEquals (pathOf "other" path) (pathOf "element" path))))
+        (.identifier "index")))
+    | .joins field paths target key _ => (field, methodOf field "every" ["element"]
+      (allOf (paths.map fun path ↦ methodOf target "some" ["other"]
+        (.binary .strictEquals (pathOf "other" key) (pathOf "element" path)))))
+  .call (schemaMember "makeFilter") [.arrow [] [.mk (.identifier "value") none] .inline none
+    (.expression (.conditional holds (.literal (.boolean true)) (.object [
+      .mk none "path" (.array [.literal (.string field)]),
+      .mk none "issue" (.literal (.string invariant.message.capitalize))])))]
+
+/-- Gives the schema of a rational number, the object of its numerator and its denominator, each a
+string of decimal digits after its sign, the denominator positive, decoded into a rational number of
+Effect in lowest terms and encoded back from its numerator and its denominator. The decoding takes
+the rational number of a positive denominator alone, which the schema checks before, so
+`Rational.makeUnsafe` meets no denominator of zero. -/
+def rationalSchema : TypeScript.Expression :=
+  let digits := schemaMember "BigIntFromString"
+  let rational := TypeScript.Expression.identifier "rational"
+  .call (.member (.call (schemaMember "Struct") [.object [
+      .mk (documentationOf "The numerator, an integer.") "numerator" digits,
+      .mk (documentationOf "The denominator, a positive integer.") "denominator"
+        (.call (.member digits "check") [.call (schemaMember "isGreaterThanBigInt")
+          [.literal (.bigInt 0)]])]]) "pipe")
+    [.call (schemaMember "decodeTo") [schemaMember "Rational",
+      .call (.symbol (.effect "SchemaTransformation" "transform")) [.object [
+        .mk none "decode" (.arrow [] [.mk (.object [("numerator", .identifier "numerator"),
+            ("denominator", .identifier "denominator")]) none] .inline none
+          (.expression (.call (.symbol (.effect "Rational" "makeUnsafe"))
+            [.identifier "numerator", .identifier "denominator"]))),
+        .mk none "encode" (.arrow [] [.mk (.identifier "rational") none] .inline none
+          (.expression (.parenthesized (.object [
+            .mk none "numerator" (.member rational "numerator"),
+            .mk none "denominator" (.member rational "denominator")]))))]]]]
+
+/-- Gives the statements of a definition of a form, given the names of the definitions before it:
+the schema of an object, every field by its documentation and every optional one by
+`Schema.optionalKey`, checked by the filter of every invariant that it holds, and its type,
+`typeof <Name>.Type`; the type of a union, every case an object type that names it by `_tag` with
+the documentation of every field, and its schema, `Schema.Union` of a `Schema.TaggedStruct` for
+every case; the type of a union of variants, every case a rational number of Effect or an object
+type with the documentation of every field, the type of its JSON, and its schema, `Schema.Union` of
+the schema of a rational number and of a `Schema.Struct` for every other case; or the list of names
+as a constant array. A field that names a definition after it or the definition itself takes its
+schema by `Schema.suspend`. -/
+def Definition.statementsOf (form : Form) (before : List String) :
+    Definition → List TypeScript.Statement
+  | .object name documentation fields invariants =>
+    let schema := TypeScript.Expression.call (schemaMember "Struct")
+      [.object (fields.map fun field ↦
+        let schema := field.shape.schemaOf form.codecOf (!before.contains ·)
+        .mk (documentationOf field.documentation) field.name
+          (if field.optional then .call (schemaMember "optionalKey") [schema] else schema))]
+    [ .constant (documentationOf documentation) true name none
+        (if invariants.isEmpty then schema else .call (.member schema "pipe")
+          [.call (schemaMember "check") (invariants.map invariantFilterOf)]),
       .typeAlias (documentationOf documentation) true name [] (.query (.qualified name "Type"))]
   | .union name documentation cases => [
       .typeAlias (documentationOf documentation) true name []
         (.union (cases.map fun case ↦ .object
           (.property none "_tag" (.literal (.string case.tag)) :: case.fields.map fun field ↦
-            .property (documentationOf field.documentation) field.name field.shape.typeOf))),
-      .constant (documentationOf documentation) true name (some (codecOf name))
+            .property (documentationOf field.documentation) field.name
+              (field.shape.typeOf false form.isVariants)))),
+      .constant (documentationOf documentation) true name (some (form.codecOf name))
         (.call (schemaMember "Union") [.array (cases.map fun case ↦
           .call (schemaMember "TaggedStruct") [.literal (.string case.tag),
             .object (case.fields.map fun field ↦
-              .mk none field.name (field.shape.schemaOf (!before.contains ·)))])])]
+              .mk none field.name (field.shape.schemaOf form.codecOf (!before.contains ·)))])])]
+  | .variants name documentation cases =>
+    let typeOf := fun (encoded : Bool) ↦ TypeScript.TypeExpression.union (cases.map fun
+      | .rational =>
+        if encoded then .object [
+          .property (documentationOf "The numerator, an integer, in decimal digits after its \
+            sign.") "numerator" (.keyword .string),
+          .property (documentationOf "The denominator, a positive integer, in decimal digits.")
+            "denominator" (.keyword .string)]
+        else .reference (.symbol (.effect "Rational" "Rational")) []
+      | .object fields => .object (fields.map fun field ↦
+        .property (documentationOf field.documentation) field.name
+          (field.shape.typeOf encoded form.isVariants)))
+    [ .typeAlias (documentationOf documentation) true name [] (typeOf false),
+      .typeAlias (documentationOf s!"The JSON of a value of `{name}`, which its schema decodes.")
+        true s!"{name}Encoded" [] (typeOf true),
+      .constant (documentationOf documentation) true name (some (form.codecOf name))
+        (.call (schemaMember "Union") [.array (cases.map fun
+          | .rational => rationalSchema
+          | .object fields => .call (schemaMember "Struct") [.object (fields.map fun field ↦
+            .mk none field.name (field.shape.schemaOf form.codecOf (!before.contains ·)))])])]
+  | .literals name documentation values => [
+      .constant (documentationOf documentation) true name none
+        (.asConst (.array (values.map (.literal <| .string ·))))]
 
 /-- Gives the module of TypeScript of a form, the statements of its definitions in their order,
 named after the declaration that states the form. -/
 def Form.moduleOf (form : Form) (declaration : Lean.Name) : TypeScript.Module :=
   let statements := form.definitions.zipIdx.flatMap fun (definition, index) ↦
-    definition.statementsOf ((form.definitions.take index).map (·.name))
+    definition.statementsOf form ((form.definitions.take index).map (·.name))
   {
-    header := s!"Written by the translator from `{declaration}`, so every change by hand is lost \
-      when the translator runs."
+    header := s!"Written by the design program from `{declaration}`, so every change by hand is \
+      lost when the design program runs."
     imports := TypeScript.importsOf (statements.flatMap TypeScript.Statement.symbols)
     statements }
 

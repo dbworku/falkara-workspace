@@ -101,8 +101,11 @@ def Declaration.references : Declaration TypeTerm Argument Schema → List Refer
   | .refinement _ _ _ base condition => base.references ++ [condition]
   | .structure _ _ _ typeParameters fields =>
     typeParameters.flatMap TypeParameter.references ++ fields.flatMap (·.type.references)
-  | .bundle _ _ _ typeParameters extended fields =>
-    typeParameters.flatMap TypeParameter.references ++
+  | .bundle _ _ _ root typeParameters extended fields =>
+    (match root with
+      | .own .. => []
+      | .label label _ => [label]) ++
+      typeParameters.flatMap TypeParameter.references ++
       extended.toList.flatMap TypeTerm.references ++ fields.flatMap (·.type.references)
   | .lambda _ _ typeParameters object =>
     typeParameters.flatMap TypeParameter.references ++ object.references
@@ -119,8 +122,9 @@ def Declaration.references : Declaration TypeTerm Argument Schema → List Refer
   | .function _ _ _ _ _ signature _ => signature.references
   | .value _ _ type contents => type.references ++ contents.references
   | .instance _ _ typeParameters _ => typeParameters.flatMap TypeParameter.references
-  | .computationConstructor _ _ typeParameters computation =>
-    typeParameters.flatMap TypeParameter.references ++ [computation]
+  | .computationConstructor _ _ typeParameters _ computation fields =>
+    typeParameters.flatMap TypeParameter.references ++ [computation] ++
+      fields.flatMap (·.type.references)
 
 /-- Gives the declarations that a module names, each once, in the order in which it first names
 them. -/

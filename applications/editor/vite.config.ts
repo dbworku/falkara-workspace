@@ -21,7 +21,7 @@ export default defineConfig({
     DevToolsVite.plugin({ port: 4778, dispatch: true }),
     // The document of the editor rendered ahead of the browser: on every request of the development server, and once by the build, which writes it as `index.html` for the browser entry to hydrate.
     HtmlServerVite.plugin({ entry: '/src/Prerender.ts' }),
-    // The check of a design by the translator, which the development server alone answers, at `/design/check`.
+    // The check of a design by the program `design`, which the development server alone answers, at `/design/check`.
     CheckDesignVite.plugin(),
   ],
   optimizeDeps: {
@@ -29,7 +29,7 @@ export default defineConfig({
   },
   test: {
     name: 'editor',
-    // The tests of the editor, and the tests that the program `design` writes beside the sample designs, which run the program of a design by the packages of the editor, as the development server runs it.
-    include: ['src/**/*.test.ts', 'designs/**/*.test.ts'],
+    // The tests of the editor, the test of the provenance of its files, and the tests that the program `design` writes beside the sample designs, which run the program of a design by the packages of the editor, as the development server runs it.
+    include: ['*.test.ts', 'src/**/*.test.ts', 'designs/**/*.test.ts'],
   },
 });

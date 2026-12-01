@@ -20,8 +20,9 @@ that the translator writes into the conformance suite beside the tests of the ve
 of Lean and of Mathlib by which the kernel computes the value of every vector, the model of an
 effect, every primitive of the core by the trust of its rule, each with the constants of Lean that
 read as the primitive, the template by which Effect writes it, the statement that it assumes, and
-the vectors that check it, the reason of every primitive that Effect does not implement, and the
-harness of a test.
+the vectors that check it, the reason of every primitive that Effect does not implement, every
+function that the binding exports and no theorem that it exports states, which its vectors alone
+check, and the harness of a test.
 
 ## Implementation Notes
 
@@ -68,11 +69,12 @@ def holedOf : TypeScript.Template → TypeScript.Expression
 
 /-- Gives the register of the assumptions of the binding of Effect as Markdown, given the rules of
 the translator, the vectors of every primitive, the model of an effect, as its declaration applied
-to its parameters, its value, and its comment, where the binding gives one, the version of Lean,
-and the tag and the commit of Mathlib. -/
+to its parameters, its value, and its comment, where the binding gives one, the functions that the
+binding exports and no theorem that it exports states, the version of Lean, and the tag and the
+commit of Mathlib. -/
 def registerOf (rules : List Falkara.Translation.Rule) (vectors : Core.Primitive → List Lean.Name)
-    (model : Option (String × String × String)) (lean : String) (mathlib : String × String) :
-    String :=
+    (model : Option (String × String × String)) (unstated : List Lean.Name) (lean : String)
+    (mathlib : String × String) : String :=
   -- The constants of Lean that read as a primitive, each with where its rule holds.
   let readingOf := fun (primitive : Core.Primitive) ↦ ", ".intercalate
     ((rules.filter (·.action == .primitive primitive)).map fun rule ↦
@@ -155,6 +157,12 @@ def registerOf (rules : List Falkara.Translation.Rule) (vectors : Core.Primitive
         | .unavailable reason =>
           some (primitive, [s!"Read from: {readingOf primitive}", s!"Reason: {reason}"])
         | .implemented .. => none),
+    "## Exported functions without a theorem\n",
+    "A function that the binding exports and that no theorem that it exports states is checked by \
+      its vectors alone, at their own values, as no test of a theorem draws data for it.\n",
+    match unstated with
+      | [] => "None.\n"
+      | names => "\n".intercalate (names.map fun name ↦ s!"- `{name}`") ++ "\n",
     "## Harness\n",
     "A test trusts, beyond the rules, the functions of Effect below, which draw, read, run, and \
       compare its values, as it measures with them and no rule states them.\n",

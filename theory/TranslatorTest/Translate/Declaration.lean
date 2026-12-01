@@ -22,20 +22,25 @@ constant that holds the value, a rational number as an integer or a quotient and
 constructor, from the right side of its equation where the rules give it one, all named without
 the namespace of their module and with their documentation comments. A bundled structure of
 Mathlib, the clock of the fixture `Clock`, takes an interface with a type parameter in place of its
-state space and a function in place of its transition, and the
-chiming clock of the fixture takes its chimes as a type parameter before the state space, which
-TypeScript reads as covariant, and a pair as a tuple that TypeScript keeps read-only. The clockwork
+state space and a function in place of its transition, a constructor of the fields that a caller
+writes, and a primitive constructor at every monad that passes them to the primitive constructor of
+the clockwork, its root, and the chiming clock of the fixture takes its chimes as a type parameter
+before the state space, which TypeScript reads as covariant, and a pair as a tuple that TypeScript
+keeps read-only. The clockwork
 of the fixture, the coalgebra of Mathlib with its category and its functor as parameters, takes its
 category as the category of types and its functor as a type parameter
 constrained to a type lambda of Effect, which `HKT.Kind` applies to the state space and which the
-first of the two calls of its constructor takes, and the functor
+first of the two calls of its constructor takes, and, as the root of every clock, a brand named
+after the theory and the clockwork, a prototype, an interface that extends `Pipeable` and holds the
+brand, a primitive constructor of the fields of any clock, and a guard, and the functor
 of the chimes takes an interface that extends the type lambda, with the pair of a chime and the
 object of the lambda, `this['Target']`, as its type. The curried functor of the dials, which maps
 the opposite of the types, takes a type parameter for a type of settings, which TypeScript reads as
 contravariant, and the gear train, a composite of two functors, takes a type parameter for each of
 them, which `HKT.Kind` applies one inside the other. The lantern of the fixture `Lamp` takes its
 type of lights as the type parameter and its light as the field, with its comment, that the clauses
-of the command `export_typescript` of the lantern give in another module. A function value takes the
+of the command `export_typescript` of the lantern give in another module, and is a root of its own.
+A function value takes the
 name of its type where its type is a type parameter, such as `state` for `State`, and `value`
 otherwise. A value of a type with no value in TypeScript, a value of a structure of another module,
 and a declaration that the theory never gives a counterpart in TypeScript take none.
@@ -207,7 +212,16 @@ readonly str: (v: V) => V;
 }
 
 /** Creates a clock from the function that gives its next state. */
-export const make = <V>(fields: Clock<V>) => fields;
+export const make = <V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => V;
+}): Clock<V> => of(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const of = <V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => V;
+}): Clock<V> => Clock.clockworkOf(fields);
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -221,21 +235,43 @@ readonly str: (v: V) => readonly [B, V];
 }
 
 /** Creates a chiming clock from the function that gives its chime and its next state. */
-export const chimingClock = <B, V>(fields: ChimingClock<B, V>) => fields;
+export const chimingClock = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}): ChimingClock<B, V> => chimingClockOf(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const chimingClockOf = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}): ChimingClock<B, V> => Clock.clockworkOf(fields);
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   IO.print (← Translator.declarationOf `Geometry ``Geometry.ChimingClock)
 
 /--
-info: /** A clockwork that moves every state by a functor. */
-export interface Clockwork<out F extends HKT.TypeLambda, in out V> {
+info: const ClockworkTypeId = '~@geometry/Clockwork';
+const ClockworkPrototype: Pipeable.Pipeable & { readonly [ClockworkTypeId]: typeof ClockworkTypeId } = { ...Pipeable.Prototype, [ClockworkTypeId]: ClockworkTypeId };
+
+/** A clockwork that moves every state by a functor. */
+export interface Clockwork<out F extends HKT.TypeLambda, in out V> extends Pipeable.Pipeable {
+readonly [ClockworkTypeId]: typeof ClockworkTypeId;
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
 }
 
 /** Creates a clockwork from the function that moves a state by its functor. */
-export const clockwork = <F extends HKT.TypeLambda>(_f: Clock.Gear<F>) => <V>(fields: Clockwork<F, V>) => fields;
+export const clockwork = <F extends HKT.TypeLambda>(_f: Clock.Gear<F>) => <V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
+}): Clockwork<F, V> => clockworkOf(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const clockworkOf = <Fields extends { readonly str: (v: never) => unknown }>(fields: Fields): Fields & typeof ClockworkPrototype => ({ ...ClockworkPrototype, ...fields });
+
+/** Tells whether a value is a clockwork. */
+export const isClockwork = (u: unknown): u is Clockwork<HKT.TypeLambda, unknown> => Predicate.hasProperty(u, ClockworkTypeId);
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -307,14 +343,27 @@ readonly type: HKT.Kind<Follower, never, never, never, HKT.Kind<Driver, never, n
   IO.print (← Translator.declarationOf `Geometry ``Geometry.GearTrain)
 
 /--
-info: /** A lantern, a lamp that shows a light. */
-export interface Lantern<out Shade> {
+info: const LanternTypeId = '~@geometry/Lantern';
+const LanternPrototype: Pipeable.Pipeable & { readonly [LanternTypeId]: typeof LanternTypeId } = { ...Pipeable.Prototype, [LanternTypeId]: LanternTypeId };
+
+/** A lantern, a lamp that shows a light. */
+export interface Lantern<out Shade> extends Pipeable.Pipeable {
+readonly [LanternTypeId]: typeof LanternTypeId;
 /** The beam that the lamp casts. */
 readonly beam: Shade;
 }
 
 /** Creates a lantern from the beam that it casts. */
-export const lantern = <Shade>(fields: Lantern<Shade>) => fields;
+export const lantern = <Shade>(fields: {
+/** The beam that the lamp casts. */
+readonly beam: Shade;
+}): Lantern<Shade> => lanternOf(fields);
+
+/** Creates a lantern from its fields, as every other constructor of a lantern does. */
+export const lanternOf = <Fields extends { readonly beam: unknown }>(fields: Fields): Fields & typeof LanternPrototype => ({ ...LanternPrototype, ...fields });
+
+/** Tells whether a value is a lantern. */
+export const isLantern = (u: unknown): u is Lantern<unknown> => Predicate.hasProperty(u, LanternTypeId);
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do

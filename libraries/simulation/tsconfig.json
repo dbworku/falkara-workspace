@@ -1,13 +1,8 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "lib": ["es2022"], // Built-in API checked against the default build target of Vite.
-    "module": "preserve", // Imports resolved by Rolldown instead.
-    "paths": {
-      "@falkara/simulation": ["./src/Entrypoint.ts"],
-      "@falkara/simulation/*": ["./src/*.ts"]
-    }, // Public paths of the examples resolved to the source of the package.
-    "types": ["vite-plus/client"] // Host API of the tests checked against the client of Vite+.
-  },
-  "include": ["**/*.ts"]
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.test.json" }
+  ]
 }

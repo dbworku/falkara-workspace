@@ -21,15 +21,21 @@ reading of a design from the JSON text of its file, `<Name>.design.json`, as the
 an object of the boxes, each with its id, its primitive, its position, its parameters, and the
 values of its parameters where it has any, and of the wires, each from an output port to an input
 port, each port by its box and its name. The reading refuses a text
-that is no JSON or no design, and a design that the editor never makes: one where two boxes share an
-id, a wire joins a box that the design lacks, or two wires enter one input port. A diagram of
-signals, `<Name>.wiring.json`, takes the same form. The module defines as well the order of the
-boxes of a design where every box follows the boxes wired into it.
+that is no JSON or no design, and a design that the editor never makes, one that breaks an
+invariant of a design: two boxes share an id, a wire joins a box that the design lacks, or two
+wires enter one input port. A diagram of signals, `<Name>.wiring.json`, takes the same form. The
+module defines as well the order of the boxes of a design where every box follows the boxes wired
+into it.
 
 ## Implementation Notes
 
 A box keeps no position, as Lean reads none, while the reading still requires one of numbers, so
 that it reads the designs that the schema `Design` of the editor reads and no other.
+
+The invariants of a design are data, stated once here: the reading holds the JSON of a file to
+them by `Design.Invariant.holds`, and the program `design` writes from them the checks of the
+schema `Design` of the editor, each with the message of its refusal, so the editor and Lean refuse
+the same files for the same reasons.
 
 The order places the boxes round after round, every box whose wires leave placed boxes alone, in the
 order of the file within a round, from the boxes placed before the first round, which a diagram of
@@ -125,22 +131,57 @@ def Design.ofJson (name text : String) : Except String Design := do
   let wires ← wires.toList.mapM Design.wireOf
   return { name, boxes, wires }
 
+/-- An invariant of a design that the form of its file states nothing of, by the message of the
+refusal of a file that breaks it: the elements of the array at a field of the design are distinct
+at the paths of a key, or the value at every path of every element of the array at a field is the
+value at the path of a key of an element of the array at another field. A path names the fields
+from an element down to a value. -/
+inductive Design.Invariant where
+  /-- No two elements of the array at a field agree at every path of a key. -/
+  | distinct (field : String) (key : List (List String)) (message : String)
+  /-- The value at every path of every element of the array at a field is the value at the path of
+  a key of an element of the array at the target field. -/
+  | joins (field : String) (paths : List (List String)) (target : String) (key : List String)
+    (message : String)
+  deriving Repr, BEq
+
+/-- Gives the message of the refusal of a file that breaks an invariant. -/
+def Design.Invariant.message : Design.Invariant → String
+  | .distinct _ _ message | .joins _ _ _ _ message => message
+
+/-- The invariants of a design, in the order that the reading holds a file to them: no two boxes
+share an id, every wire joins boxes of the design, and no two wires enter one input port. -/
+def Design.invariants : List Design.Invariant := [
+  .distinct "boxes" [["id"]] "two boxes share an id, while a wire names its boxes by id",
+  .joins "wires" [["from", "box"], ["to", "box"]] "boxes" ["id"]
+    "a wire joins a box that the design lacks",
+  .distinct "wires" [["to", "box"], ["to", "port"]]
+    "two wires enter one input port, while an input takes one value"]
+
+/-- Tells whether an object of JSON holds an invariant, its arrays read as empty where it holds
+none, and a path of an element read as none where the element holds no value there. -/
+def Design.Invariant.holds (json : Lean.Json) (invariant : Design.Invariant) : Bool :=
+  let elementsOf := fun (field : String) ↦
+    ((json.getObjVal? field >>= Lean.Json.getArr?).toOption.getD #[]).toList
+  let valueAt := fun (element : Lean.Json) (path : List String) ↦
+    path.foldlM (fun value field ↦ (value.getObjVal? field).toOption) element
+  match invariant with
+  | .distinct field key _ =>
+    let keys := (elementsOf field).map fun element ↦ key.map (valueAt element)
+    keys.eraseDups.length == keys.length
+  | .joins field paths target key _ =>
+    let targets := (elementsOf target).map (valueAt · key)
+    (elementsOf field).all fun element ↦
+      paths.all fun path ↦ targets.contains (valueAt element path)
+
 /-- Gives the design of a name that the JSON text of its file holds, or refuses with the reason
-where the text is no JSON or no design, or where two boxes share an id, a wire joins a box that the
-design lacks, or two wires enter one input port. -/
+where the text is no JSON or no design, or where it breaks an invariant of a design. -/
 def Design.read (name text : String) : Except DesignRefusal Design :=
-  match Design.ofJson name text with
-  | .error reason => throw (.designJson s!"{reason}.")
-  | .ok design =>
-    let ids := design.boxes.map (·.id)
-    let inputs := design.wires.map fun wire ↦ (wire.to.box, wire.to.port)
-    if ids.eraseDups.length != ids.length then
-      throw (.designJson "two boxes share an id, while a wire names its boxes by id.")
-    else if !design.wires.all fun wire ↦ ids.contains wire.from.box && ids.contains wire.to.box
-    then throw (.designJson "a wire joins a box that the design lacks.")
-    else if inputs.eraseDups.length != inputs.length then
-      throw (.designJson "two wires enter one input port, while an input takes one value.")
-    else pure design
+  match Design.ofJson name text, Lean.Json.parse text with
+  | .error reason, _ | .ok _, .error reason => throw (.designJson s!"{reason}.")
+  | .ok design, .ok json => match Design.invariants.find? (!·.holds json) with
+    | some invariant => throw (.designJson s!"{invariant.message}.")
+    | none => pure design
 
 /-- Gives the boxes of a design in an order where every box follows the boxes wired into it, after
 the boxes placed before it, and the boxes that lie on a cycle of wires or follow one, which no such

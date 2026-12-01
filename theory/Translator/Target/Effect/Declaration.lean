@@ -24,16 +24,21 @@ of the same name for what the schema decodes, and a constructor, which brands a 
 the function of the theory, and the brand of its name, and a type of the same name. A structure
 with type parameters takes an interface with a field for every field and a constructor that gives a
 value as a caller writes it. A bundled structure takes the same interface, extending the label of
-its structure where it has one,
-and a constructor that takes an instance of the class of functors for every functor among its type
-parameters before its fields. A functor and a type constructor take an interface that extends the
-type lambda of Effect, with their object at the object of the lambda as its type, and a curried
-functor the same with a type parameter for the type it maps, after an interface of the structure
-that its object gives where its declaration names the fields of the structure. A class of functors
-takes an interface that extends the type class of Effect, a constructor, and the predicates of its
-axioms, a function of an instance and of an equivalence of the values of the functor. A type alias
-takes a type alias, a function the declaration of its signature, and a value a constant of its
-type. Every declaration and every field takes its documentation comment.
+its structure where it has one, and a constructor that takes an instance of the class of functors
+for every functor among its type parameters before its fields, which it passes to its primitive
+constructor, a constructor at every monad that passes them on to the primitive constructor of its
+root. A root takes as well a brand, a constant that names the root after the
+package, as `'~@falkara/simulation/Coalgebra'`, its interface extends `Pipeable` of Effect and
+holds the brand, a prototype holds `pipe` and the brand, its primitive constructor gives the object
+of the prototype and of the fields, and its guard tells a value by the brand, as Effect writes a
+value that holds functions, such as a schedule. A functor and a type constructor take an interface
+that extends the type lambda of Effect, with their object at the object of the lambda as its type,
+and a curried functor the same with a type parameter for the type it maps, after an interface of the
+structure that its object gives where its declaration names the fields of the structure. A class of
+functors takes an interface that extends the type class of Effect, a constructor, and the
+predicates of its axioms, a function of an instance and of an equivalence of the values of the
+functor. A type alias takes a type alias, a function the declaration of its signature, and a value
+a constant of its type. Every declaration and every field takes its documentation comment.
 
 ## Implementation Notes
 
@@ -55,6 +60,28 @@ nothing, as the schemas hold no checks.
 
 A refinement takes no constructor, as its value takes the brand only through the filter, which the
 schema runs on decoding.
+
+A bundled structure takes its brand and `pipe` from the primitive constructor of its root, which
+every constructor and every function that builds one calls, at every monad, so a value that a
+caller writes as an object of its fields alone is none in TypeScript. The primitive constructor
+spreads the prototype and the fields into a new object rather than creating an object of the
+prototype and assigning the fields, as a value of the theory holds every field as a property of its
+own and no expression that the translator writes changes an object. The parameter of a constructor
+is the object of the fields that a caller writes, with every parameter with a default value at its
+default, as the interface holds the brand and `pipe` beside the fields.
+
+The primitive constructor of the root takes the fields of any structure that applies it and gives
+them with the prototype, and every other bundled structure takes a primitive constructor of its own
+at every monad, which a function of the theory calls, as TypeScript infers its type parameters from
+the type of the place of the call, which types a function among the fields whose parameters the
+theory leaves unannotated, while it infers the fields of the primitive constructor of the root from
+the fields alone, which leaves such a parameter untyped.
+
+The brand, the prototype, and the primitive constructor take names without the name of the
+structure where the structure takes the name of its module, `TypeId`, `Prototype`, and `of`, as
+Effect names them, and the guard is `is` followed by the name of the root, as `isCoalgebra`. The
+guard reads no type but the brand, so it names every type lambda among the type parameters of the
+root as a type lambda and every other type as `unknown`.
 
 A rational number takes `Rational.makeUnsafe` of Effect, which throws only on a denominator of 0, as
 a rational number of Lean has a positive denominator.
@@ -118,6 +145,24 @@ def instanceSignatureOf (context : Context) (functorClass : Option Core.Referenc
 and its words in camel case otherwise. -/
 def constructorNameOf (reference : Core.Reference) : String :=
   if reference.takesModuleName then "make" else valueNameOf reference
+
+/-- Gives the name of the primitive constructor of a bundled structure: `of` where it takes the name
+of its module, and its words in camel case followed by `Of` otherwise. -/
+def primitiveNameOf (reference : Core.Reference) : String :=
+  if reference.takesModuleName then "of" else s!"{valueNameOf reference}Of"
+
+/-- Gives the name of a constant that the module of a root keeps to itself, such as its brand: the
+name alone where the root takes the name of its module, and after the name of the root otherwise. -/
+def privateNameOf (reference : Core.Reference) (name : String) : String :=
+  if reference.takesModuleName then name else s!"{typeNameOf reference}{name}"
+
+/-- Gives the type of TypeScript that holds every value of a type of a field: a function type of a
+function of the same parameters at `never` into `unknown`, and `unknown` for every other type. -/
+def broadestOf : TypeScript.TypeExpression → TypeScript.TypeExpression
+  | .function _ parameters _ =>
+    .function [] (parameters.map fun | .mk binding _ => .mk binding (some (.keyword .never)))
+      (.keyword .unknown)
+  | _ => .keyword .unknown
 
 /-- Gives the expression of a member of the module that holds a declaration, in a module: the name
 alone where the module is the same, and the symbol of the module of the declaration otherwise,
@@ -261,7 +306,7 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
         (.arrow (typeParameters.map fun parameter ↦ .mk .inferred parameter.name none none)
           [.mk (.identifier "fields") (some (.reference (.identifier typeName) arguments))] .inline
           none (.expression (.identifier "fields")))]
-  | .bundle reference documentation constructor typeParameters extended fields =>
+  | .bundle reference documentation constructor root typeParameters extended fields =>
     let typeName := typeNameOf reference
     -- The constructor leaves every parameter with a default value at its default, such as the
     -- identity monad of a kind of system, as TypeScript infers no type through a type lambda that
@@ -270,29 +315,80 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
     let (functors, others) := constructed.partition (·.kind == .functor)
     let generics := fun (all : List (Core.TypeParameter Core.Argument)) ↦
       all.map (typeParameterOf context .inferred)
-    let fieldsFunction := TypeScript.Expression.arrow (generics others)
-      [.mk (.identifier "fields") (some (.reference (.identifier typeName)
-        (constructed.map fun parameter ↦ .reference (.identifier parameter.name) [])))]
-      .inline none (.expression (.identifier "fields"))
+    -- The constructor takes the fields that a caller writes, at the defaults, and gives the
+    -- structure that the primitive constructor builds from them.
+    let written := typeParameters.foldl (fun written parameter ↦ match parameter.default with
+        | some default => substitute parameter.name (lowerArgument context default) 256 written
+        | none => written)
+      (TypeScript.TypeExpression.object (membersOf context fields))
+    let fieldsFunction := fun (all : List (Core.TypeParameter Core.Argument)) ↦
+      TypeScript.Expression.arrow (generics all) [.mk (.identifier "fields") (some written)]
+        .inline
+        (some (.reference (.identifier typeName)
+          (constructed.map fun parameter ↦ .reference (.identifier parameter.name) [])))
+        (.expression (.call (.identifier (primitiveNameOf reference)) [.identifier "fields"]))
     -- A functor among the parameters takes an instance of the class of functors in a call of its
     -- own before the fields, so TypeScript infers the other parameters from the fields, and the
     -- constructor leaves every instance unused, named as its functor after an underscore.
-    let constructorValue := if functors.isEmpty then
-        TypeScript.Expression.arrow (generics constructed)
-          [.mk (.identifier "fields") (some (.reference (.identifier typeName)
-            (constructed.map fun parameter ↦ .reference (.identifier parameter.name) [])))]
-          .inline none (.expression (.identifier "fields"))
+    let constructorValue := if functors.isEmpty then fieldsFunction constructed
       else
         .arrow (generics functors)
           (functors.map fun parameter ↦ .mk (.identifier s!"_{parameter.name.decapitalize}")
             (some (.reference ((functorClass.map (nameOf context)).getD (.identifier ""))
               [.reference (.identifier parameter.name) []])))
-          .inline none (.expression fieldsFunction)
-    [.interface (some (documentationOf documentation)) true typeName
-        (typeParametersOf context (fields.map (·.type)) typeParameters)
-        (extended.map (lowerType context)) (membersOf context fields),
-      .constant (some (documentationOf constructor)) true (constructorNameOf reference) none
-        constructorValue]
+          .inline none (.expression (fieldsFunction others))
+    let interfaceOf := fun (extension : Option TypeScript.TypeExpression)
+        (brand : List TypeScript.Member) ↦
+      TypeScript.Statement.interface (some (documentationOf documentation)) true typeName
+        (typeParametersOf context (fields.map (·.type)) typeParameters) extension
+        (brand ++ membersOf context fields)
+    let made := TypeScript.Statement.constant (some (documentationOf constructor)) true
+      (constructorNameOf reference) none constructorValue
+    match root with
+    -- A bundled structure that applies the structure of a root takes a primitive constructor at
+    -- every monad, which a function of the theory calls at the monad of its result, and which
+    -- passes the fields to the primitive constructor of the root.
+    | .label label primitive =>
+      [interfaceOf (extended.map (lowerType context)) [], made,
+        .constant (some (documentationOf primitive)) true (primitiveNameOf reference) none
+          (.arrow (generics typeParameters)
+            [.mk (.identifier "fields") (some (.object (membersOf context fields)))] .inline
+            (some (.reference (.identifier typeName)
+              (typeParameters.map fun parameter ↦ .reference (.identifier parameter.name) [])))
+            (.expression (.call
+              (theoryMemberOf context.theory context.mainModule label (primitiveNameOf label))
+              [.identifier "fields"])))]
+    | .own primitive guard =>
+      let typeId := privateNameOf reference "TypeId"
+      let prototype := privateNameOf reference "Prototype"
+      let pipeable :=
+        TypeScript.TypeExpression.reference (.symbol (.effect "Pipeable" "Pipeable")) []
+      let brand := TypeScript.Member.computed typeId (.query (.identifier typeId))
+      let fieldsType := TypeScript.TypeExpression.reference (.identifier "Fields") []
+      [.constant none false typeId none (.literal (.string
+          s!"~@{context.theory.toString.toLower.replace "." "/"}/{typeName}")),
+        .constant none false prototype (some (.intersection [pipeable, .object [brand]]))
+          (.object [.spread (.symbol (.effect "Pipeable" "Prototype")),
+            .computed typeId (.identifier typeId)]),
+        interfaceOf (some pipeable) [brand],
+        made,
+        .constant (some (documentationOf primitive)) true (primitiveNameOf reference) none
+          (.arrow
+            [.mk .inferred "Fields"
+              (some (.object ((membersOf context fields).map fun
+                | .property _ name type => .property none name (broadestOf type)
+                | member => member))) none]
+            [.mk (.identifier "fields") (some fieldsType)] .inline
+            (some (.intersection [fieldsType, .query (.identifier prototype)]))
+            (.expression (.parenthesized
+              (.object [.spread (.identifier prototype), .spread (.identifier "fields")])))),
+        .constant (some (documentationOf guard)) true s!"is{typeName}" none
+          (.arrow [] [.mk (.identifier "u") (some (.keyword .unknown))] .inline
+            (some (.predicate "u" (.reference (.identifier typeName)
+              (typeParameters.map fun parameter ↦ if parameter.kind == .type then .keyword .unknown
+                else .reference (.symbol (.effect "HKT" "TypeLambda")) []))))
+            (.expression (.call (.symbol (.effect "Predicate" "hasProperty"))
+              [.identifier "u", .identifier typeId])))]
   | .lambda reference documentation typeParameters object =>
     [.interface (some (documentationOf documentation)) true (typeNameOf reference)
       (typeParametersOf context [object] typeParameters)
@@ -355,17 +451,21 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
     [.constant (some (documentationOf documentation)) true (valueNameOf reference)
       (some (lowerType context type)) (initializerOf value)]
   | .instance .. => []
-  | .computationConstructor reference documentation typeParameters computation =>
+  | .computationConstructor reference documentation typeParameters monad computation fields =>
     -- The constructor takes the failures and the requirements of Effect after the type parameters
     -- of the structure, and the structure takes the monad of Effect at them in place of its monad.
     let channels := ["E", "R"].map fun name ↦ TypeScript.TypeParameter.mk .inferred name none none
+    let effect := TypeScript.TypeExpression.reference (nameOf context computation)
+      [.reference (.identifier "E") [], .reference (.identifier "R") []]
     [.constant (some (documentationOf documentation)) true
       (s!"{constructorNameOf reference}Effect") none
       (.arrow ((typeParameters.map (typeParameterOf context .inferred)) ++ channels)
-        [.mk (.identifier "fields") (some (.reference (.identifier (typeNameOf reference))
+        [.mk (.identifier "fields")
+          (some (substitute monad effect 256 (.object (membersOf context fields))))]
+        .inline
+        (some (.reference (.identifier (typeNameOf reference))
           (typeParameters.map (fun parameter ↦ .reference (.identifier parameter.name) []) ++
-            [.reference (nameOf context computation)
-              [.reference (.identifier "E") [], .reference (.identifier "R") []]])))]
-        .inline none (.expression (.identifier "fields")))]
+            [effect])))
+        (.expression (.call (.identifier (primitiveNameOf reference)) [.identifier "fields"])))]
 
 end Translator.Effect

@@ -176,58 +176,6 @@ const styles = stylex.create({
     gap: stylex.env.space.half,
     marginBlockStart: stylex.env.space.oneAndHalf,
   },
-  // The deletion of the selected box or wire stands apart from what is above it.
-  action: {
-    marginBlockStart: stylex.env.space.oneAndHalf,
-  },
-  // The lists of every box and every wire, an item to a line, close together.
-  entities: {
-    display: 'grid',
-    gap: 2,
-    marginBlockStart: stylex.env.space.one,
-    marginBlockEnd: 0,
-    padding: 0,
-    listStyleType: 'none',
-  },
-  // An item of a list is a button the width of the panel with rounded corners, flat on the panel and washed under the pointer, its name read from the start, a line of it the height WCAG 2.2 Target Size (Minimum) asks of a target at the least.
-  entity: {
-    boxSizing: 'border-box',
-    width: '100%',
-    minHeight: 24,
-    paddingBlock: stylex.env.space.half,
-    paddingInline: stylex.env.space.one,
-    borderWidth: 0,
-    borderRadius: stylex.env.space.one,
-    backgroundColor: { default: 'transparent', ':hover': stylex.env.color.wash },
-    boxShadow: 'none',
-    color: stylex.env.color.text,
-    fontFamily: 'inherit',
-    fontSize: stylex.env.fontSize.small,
-    lineHeight: 'inherit',
-    textAlign: 'start',
-    cursor: 'pointer',
-    outlineColor: stylex.env.color.accent,
-    outlineOffset: -2,
-    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
-    outlineWidth: 2,
-  },
-  // The item of what is selected: on the tint, bold, and marked by a bar of the accent at its start, as the canvas edges what is selected in the accent.
-  currentEntity: {
-    backgroundColor: { default: stylex.env.color.tint, ':hover': stylex.env.color.tint },
-    boxShadow: `inset 3px 0 0 ${stylex.env.color.accent}`,
-    fontWeight: 600,
-  },
-  file: {
-    marginBlockStart: stylex.env.space.three,
-  },
-  copy: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: stylex.env.space.one,
-    alignItems: 'center',
-    marginBlockStart: stylex.env.space.one,
-    fontSize: stylex.env.fontSize.small,
-  },
   // The texts of Lean and Effect stand apart from the fields above them.
   source: {
     marginBlockStart: stylex.env.space.two,
@@ -497,9 +445,9 @@ const partsOf = (
 /** The properties of the selected box: the back control, its chip and its name to write, the primitive it is in quieter text with what it makes, what Lean refuses of it in full, its settings, the parameters of its primitive, each in the fields of its type, and where it lies, each a field of its own, its ports, each with its type and what it is wired to, which a click selects, its texts in Lean and Effect, and its actions. */
 export const boxProperties = EditorDef.fragment((h, model: EditorModel, found: Placed) => {
   const { box, primitive } = found;
-  const placed = model.design.boxes.map(placedOf(model.design));
+  const placed = model.design.boxes.map(placedOf(model.design, isExpert(model)));
   const name = nameOf(placed, box.id);
-  const substitution = Result.getOrElse(Typing.solve(model.design), () =>
+  const substitution = Result.getOrElse(Typing.solve(model.design, isExpert(model)), () =>
     HashMap.empty<string, Palette.Type>(),
   );
   const refusals = problemsOf(model).filter((refusal) => refusal.box === box.id);
@@ -666,8 +614,8 @@ export const boxProperties = EditorDef.fragment((h, model: EditorModel, found: P
 
 /** The properties of the selected wire: the back control, what it carries, its two ends, each a row that selects its box, what Lean refuses of the input it enters, and its deletion. */
 export const wireProperties = EditorDef.fragment((h, model: EditorModel, wire: Design.Wire) => {
-  const placed = model.design.boxes.map(placedOf(model.design));
-  const substitution = Result.getOrElse(Typing.solve(model.design), () =>
+  const placed = model.design.boxes.map(placedOf(model.design, isExpert(model)));
+  const substitution = Result.getOrElse(Typing.solve(model.design, isExpert(model)), () =>
     HashMap.empty<string, Palette.Type>(),
   );
   const carried = Option.getOrElse(

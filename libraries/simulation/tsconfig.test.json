@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024"], // Built-in API checked against Node.js 22.
+    "module": "preserve", // Imports resolved by Vitest instead.
+    "paths": {
+      "@falkara/simulation": ["./src/Entrypoint.ts"],
+      "@falkara/simulation/*": ["./src/*.ts"]
+    }, // Public paths of the examples resolved to the source of the package.
+    "types": ["node", "vite-plus/client"] // Host API checked against Node.js 22 and the client of Vite+.
+  },
+  "include": ["src/**/*.test.ts", "*.test.ts", "examples/**/*.ts"]
+}

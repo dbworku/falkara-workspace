@@ -182,6 +182,134 @@ describe('Coalgebra/MealyMachine', () => {
     },
   );
 
+  /** Running the machine of a function in series with a Mealy machine whose every step is an effect gives what running the machine with inputs mapped by the function gives, and the same failure. */
+  it.prop(
+    'MealyMachine.behaviorM_ofFunction_series',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Result(
+            Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+            Schema.Literals([0, 1, 2]),
+          ),
+        ),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      functionState: Schema.Void,
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Literals([0, 1, 2])),
+      count: Schema.Literals([0, 1, 2, 3, 4]),
+    },
+    ({ machineTable, f, functionState, state, inputs, count }) => {
+      const machine = MealyMachine.makeEffect({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) =>
+          Effect.fromResult(machineTable[state][input]),
+      });
+      const actual = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(
+                MealyMachine.behaviorEffect(
+                  MealyMachine.seriesEffect(
+                    MealyMachine.ofFunctionEffect((input: 0 | 1 | 2) => f[input]),
+                    machine,
+                  ),
+                  [functionState, state] as const,
+                  Stream.fromIterable(inputs),
+                ),
+                count,
+              ),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(
+                MealyMachine.behaviorEffect(
+                  MealyMachine.mapInput(machine, (input: 0 | 1 | 2) => f[input]),
+                  state,
+                  Stream.fromIterable(inputs),
+                ),
+                count,
+              ),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running a Mealy machine whose every step is an effect in series with the machine of a function gives what running the machine with outputs mapped by the function gives, and the same failure. */
+  it.prop(
+    'MealyMachine.behaviorM_series_ofFunction',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Result(
+            Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+            Schema.Literals([0, 1, 2]),
+          ),
+        ),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      state: Schema.Literals([0, 1, 2]),
+      functionState: Schema.Void,
+      inputs: Schema.Array(Schema.Literals([0, 1, 2])),
+      count: Schema.Literals([0, 1, 2, 3, 4]),
+    },
+    ({ machineTable, f, state, functionState, inputs, count }) => {
+      const machine = MealyMachine.makeEffect({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) =>
+          Effect.fromResult(machineTable[state][input]),
+      });
+      const actual = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(
+                MealyMachine.behaviorEffect(
+                  MealyMachine.seriesEffect(
+                    machine,
+                    MealyMachine.ofFunctionEffect((output: 0 | 1 | 2) => f[output]),
+                  ),
+                  [state, functionState] as const,
+                  Stream.fromIterable(inputs),
+                ),
+                count,
+              ),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Effect.result(
+          Stream.runCollect(
+            Stream.take(
+              Stream.take(
+                MealyMachine.behaviorEffect(
+                  MealyMachine.mapOutputEffect(machine, (output: 0 | 1 | 2) => f[output]),
+                  state,
+                  Stream.fromIterable(inputs),
+                ),
+                count,
+              ),
+              inputs.length,
+            ),
+          ),
+        ),
+      );
+      expect(actual).toEqual(expected);
+    },
+  );
+
   /** Running the identity machine in series with a Mealy machine whose every step is an effect gives what running the machine gives, and the same failure. */
   it.prop(
     'MealyMachine.behaviorM_identity_series',
@@ -388,7 +516,11 @@ describe('Coalgebra/MealyMachine', () => {
     },
   );
 
-  /** Running a Mealy machine upon inputs gives first its output upon the first input and then what running it from the next state gives upon the rest of the inputs. */
+  /**
+   * Running a Mealy machine upon inputs gives first its output upon the first input and then what running it from the next state gives upon the rest of the inputs.
+   *
+   * @see https://doi.org/10.1017/CBO9781316823187 Exercise 2.3.2.3
+   */
   it.prop(
     'MealyMachine.behavior_eq',
     {
@@ -832,7 +964,11 @@ describe('Coalgebra/MealyMachine', () => {
     },
   );
 
-  /** Running the identity machine in series with a Mealy machine gives what running the machine gives. */
+  /**
+   * Running the identity machine in series with a Mealy machine gives what running the machine gives.
+   *
+   * @see https://doi.org/10.1051/ita:2002009 Definition 2.4 for behaviors rather than up to an isomorphism of the state spaces
+   */
   it.prop(
     'MealyMachine.behavior_identity_series',
     {
@@ -874,7 +1010,11 @@ describe('Coalgebra/MealyMachine', () => {
     },
   );
 
-  /** Running a Mealy machine in series with the identity machine gives what running the machine gives. */
+  /**
+   * Running a Mealy machine in series with the identity machine gives what running the machine gives.
+   *
+   * @see https://doi.org/10.1051/ita:2002009 Definition 2.4 for behaviors rather than up to an isomorphism of the state spaces
+   */
   it.prop(
     'MealyMachine.behavior_series_identity',
     {
@@ -916,7 +1056,111 @@ describe('Coalgebra/MealyMachine', () => {
     },
   );
 
-  /** Running three Mealy machines in series gives the same outputs whichever two of them are put in series first. */
+  /** Running the machine of a function in series with a Mealy machine gives what running the machine with inputs mapped by the function gives. */
+  it.prop(
+    'MealyMachine.behavior_ofFunction_series',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      functionState: Schema.Void,
+      state: Schema.Literals([0, 1, 2]),
+      inputs: Schema.Array(Schema.Literals([0, 1, 2])),
+    },
+    ({ machineTable, f, functionState, state, inputs }) => {
+      const machine = MealyMachine.make({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) => machineTable[state][input],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(
+              MealyMachine.series(
+                MealyMachine.ofFunction((input: 0 | 1 | 2) => f[input]),
+                machine,
+              ),
+              [functionState, state] as const,
+              Stream.fromIterable(inputs),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(
+              MealyMachine.mapInput(machine, (input: 0 | 1 | 2) => f[input]),
+              state,
+              Stream.fromIterable(inputs),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(inputs.length);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /** Running a Mealy machine in series with the machine of a function gives what running the machine with outputs mapped by the function gives. */
+  it.prop(
+    'MealyMachine.behavior_series_ofFunction',
+    {
+      machineTable: tableOf(
+        tableOf(
+          Schema.Struct({ output: Schema.Literals([0, 1, 2]), next: Schema.Literals([0, 1, 2]) }),
+        ),
+      ),
+      f: tableOf(Schema.Literals([0, 1, 2])),
+      state: Schema.Literals([0, 1, 2]),
+      functionState: Schema.Void,
+      inputs: Schema.Array(Schema.Literals([0, 1, 2])),
+    },
+    ({ machineTable, f, state, functionState, inputs }) => {
+      const machine = MealyMachine.make({
+        structure: (state: 0 | 1 | 2) => (input: 0 | 1 | 2) => machineTable[state][input],
+      });
+      const actual = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(
+              MealyMachine.series(
+                machine,
+                MealyMachine.ofFunction((output: 0 | 1 | 2) => f[output]),
+              ),
+              [state, functionState] as const,
+              Stream.fromIterable(inputs),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      const expected = Effect.runSync(
+        Stream.runCollect(
+          Stream.take(
+            MealyMachine.behavior(
+              MealyMachine.mapOutput(machine, (output: 0 | 1 | 2) => f[output]),
+              state,
+              Stream.fromIterable(inputs),
+            ),
+            inputs.length,
+          ),
+        ),
+      );
+      expect(actual).toHaveLength(inputs.length);
+      expect(actual).toEqual(expected);
+    },
+  );
+
+  /**
+   * Running three Mealy machines in series gives the same outputs whichever two of them are put in series first.
+   *
+   * @see https://doi.org/10.48550/arXiv.2010.10069 Proposition 3.10 for behaviors rather than up to an isomorphism of the state spaces
+   */
   it.prop(
     'MealyMachine.behavior_series_assoc',
     {

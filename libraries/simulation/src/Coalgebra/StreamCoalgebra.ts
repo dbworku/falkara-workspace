@@ -1,8 +1,8 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.StreamCoalgebra`, so every change by hand is lost when the translator runs.
 import { Effect, Function, type HKT, Stream } from 'effect';
 
-import type * as Coalgebra from '#src/Coalgebra';
-import type * as MealyMachine from '#src/Coalgebra/MealyMachine';
+import * as Coalgebra from '#src/Coalgebra';
+import * as MealyMachine from '#src/Coalgebra/MealyMachine';
 import type * as Functor from '#src/Functor';
 import type * as BinaryProductFunctor from '#src/Functor/BinaryProductFunctor';
 import type * as EffectFunctor from '#src/Functor/EffectFunctor';
@@ -31,16 +31,42 @@ export interface StreamCoalgebra<
  *
  * @see https://doi.org/10.1017/CBO9781316823187 Corollary 2.3.6.1
  */
-export const make = <Output, State>(fields: StreamCoalgebra<Output, State>) => fields;
+export const make = <Output, State>(fields: {
+  /** The function that gives the next step of the system from a state. */
+  readonly structure: (
+    state: State,
+  ) => HKT.Kind<Functor.Id, never, never, never, { readonly output: Output; readonly next: State }>;
+}): StreamCoalgebra<Output, State> => of(fields);
+
+/**
+ * Creates a system from its fields, as every other constructor and every combinator of the system does.
+ *
+ * @see https://doi.org/10.1017/CBO9781316823187 Corollary 2.3.6.1
+ */
+export const of = <Output, State, Monad extends HKT.TypeLambda = Functor.Id>(fields: {
+  /** The function that gives the next step of the system from a state. */
+  readonly structure: (
+    state: State,
+  ) => HKT.Kind<Monad, never, never, never, { readonly output: Output; readonly next: State }>;
+}): StreamCoalgebra<Output, State, Monad> => Coalgebra.of(fields);
 
 /**
  * Creates a stream coalgebra whose every step is an effect from the function that gives from every state the effect of an output and the next state, taking its types from the annotations of the parameters of the function and from the effects it gives.
  *
  * @see https://doi.org/10.1017/CBO9781316823187 Corollary 2.3.6.1
  */
-export const makeEffect = <Output, State, E, R>(
-  fields: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
-) => fields;
+export const makeEffect = <Output, State, E, R>(fields: {
+  /** The function that gives the next step of the system from a state. */
+  readonly structure: (
+    state: State,
+  ) => HKT.Kind<
+    EffectFunctor.EffectFunctor<E, R>,
+    never,
+    never,
+    never,
+    { readonly output: Output; readonly next: State }
+  >;
+}): StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>> => of(fields);
 
 /**
  * The behavior of a stream coalgebra, which gives from every state the stream of the outputs that the coalgebra gives from the state on.
@@ -62,7 +88,7 @@ export const behavior = <Output, State>(
 /**
  * The steps of a stream coalgebra, which gives from every state the stream of the steps that the coalgebra takes from the state on, each an output with the next state, the behavior of the coalgebra whose output is the whole step.
  *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ * @see https://doi.org/10.1017/CBO9781316823187 generalizes Definition 2.3.1
  */
 export const steps = <Output, State>(
   coalgebra: StreamCoalgebra<Output, State>,
@@ -76,7 +102,11 @@ export const steps = <Output, State>(
     }, Effect.succeed),
   );
 
-/** The coalgebra that maps every output of a stream coalgebra by a function, upon the state space of the coalgebra. */
+/**
+ * The coalgebra that maps every output of a stream coalgebra by a function, upon the state space of the coalgebra.
+ *
+ * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
+ */
 export const mapOutput: {
   <Output, MappedOutput, State>(
     coalgebra: StreamCoalgebra<Output, State>,
@@ -90,15 +120,20 @@ export const mapOutput: {
   <Output, MappedOutput, State>(
     coalgebra: StreamCoalgebra<Output, State>,
     f: (output: Output) => MappedOutput,
-  ): StreamCoalgebra<MappedOutput, State> => ({
-    structure: (state: State) => {
-      const step = coalgebra.structure(state);
-      return { output: f(step.output), next: step.next };
-    },
-  }),
+  ): StreamCoalgebra<MappedOutput, State> =>
+    of({
+      structure: (state: State) => {
+        const step = coalgebra.structure(state);
+        return { output: f(step.output), next: step.next };
+      },
+    }),
 );
 
-/** The coalgebra that maps every output of a stream coalgebra whose every step is an effect by a function, upon the state space of the coalgebra. */
+/**
+ * The coalgebra that maps every output of a stream coalgebra whose every step is an effect by a function, upon the state space of the coalgebra.
+ *
+ * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
+ */
 export const mapOutputEffect: {
   <Output, MappedOutput, State, E, R>(
     coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
@@ -114,26 +149,30 @@ export const mapOutputEffect: {
   <Output, MappedOutput, State, E, R>(
     coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
     f: (output: Output) => MappedOutput,
-  ): StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>> => ({
-    structure: (state: State) =>
-      Effect.map(coalgebra.structure(state), (step) => ({
-        output: f(step.output),
-        next: step.next,
-      })),
-  }),
+  ): StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>> =>
+    of({
+      structure: (state: State) =>
+        Effect.map(coalgebra.structure(state), (step) => ({
+          output: f(step.output),
+          next: step.next,
+        })),
+    }),
 );
 
-/** The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra. */
+/**
+ * The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra.
+ *
+ * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
+ */
 export const toMealyMachine = <Output, State, Monad extends HKT.TypeLambda>(
   coalgebra: StreamCoalgebra<Output, State, Monad>,
-): MealyMachine.MealyMachine<void, Output, State, Monad> => ({
-  structure: (state: State) => () => coalgebra.structure(state),
-});
+): MealyMachine.MealyMachine<void, Output, State, Monad> =>
+  MealyMachine.of({ structure: (state: State) => () => coalgebra.structure(state) });
 
 /**
  * The behavior of a stream coalgebra whose every step is an effect, which gives from every state the stream of the outputs that the coalgebra gives from the state on, and fails where a step fails.
  *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ * @see https://doi.org/10.1017/CBO9781316823187 generalizes Definition 2.3.1
  */
 export const behaviorEffect = <Output, State, E, R>(
   coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
@@ -146,7 +185,7 @@ export const behaviorEffect = <Output, State, E, R>(
 /**
  * The steps of a stream coalgebra whose every step is an effect, which gives from every state the stream of the steps that the coalgebra takes from the state on, each an output with the next state, and fails where a step fails.
  *
- * @see https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1
+ * @see https://doi.org/10.1017/CBO9781316823187 generalizes Definition 2.3.1
  */
 export const stepsEffect = <Output, State, E, R>(
   coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,

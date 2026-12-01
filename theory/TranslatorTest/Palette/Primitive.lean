@@ -12,7 +12,11 @@ without the monad among its type parameters, whose output port takes the last wo
 whose source of TypeScript is its constructor, and a function of a walker takes the walker as its
 input port, its other parameter as a parameter, and an output port of the walker it gives, while a
 function whose type parameter occurs in the type of no parameter and a declaration without a
-definition refuse.
+definition refuse. In a diagram of signals, a primitive that takes no input and gives a machine
+alone takes the inputs of the machine at `input`, gives its outputs at `output`, and takes its
+state as the parameter `state` where the state holds more than the one value of the type of one
+value, while a primitive with an input takes no ports of signals, and of the plumbing the delay
+alone is marked as the delay.
 
 ## Implementation Notes
 
@@ -35,7 +39,7 @@ info: [("Walker.make",
   [],
   ["walker"],
   ["structure"],
-  "export const make = <Input, State>(fields: Walker<Input, State>) => fields;"),
+  "export const make = <Input, State>(fields: {\n/** The step. */\nreadonly structure: (state: State) => (input: Input) => HKT.Kind<Geometry.Id, never, never, never, State>;\n}): Walker<Input, State> => of(fields);"),
  ("Walker.retrace",
   ["Input", "State"],
   ["walker"],
@@ -55,6 +59,7 @@ info: [("Walker.make",
     functorClass := none
     declarations := [
       .bundle walker ⟨"A walker.", []⟩ ⟨"Creates a walker.", []⟩
+        (.own ⟨"Creates a walker from its fields.", []⟩ ⟨"Tells whether a value is a walker.", []⟩)
         [⟨"Input", .type, none⟩, ⟨"State", .type, none⟩,
           ⟨"Monad", .constructor,
             some (.constructor (.identity
@@ -92,6 +97,25 @@ info: [("Walker.make",
           ⟨"The trace of a state.", []⟩ ["State", "Trace"] [] none
           (.function [] [.mk "state" (.parameter "State")] (.parameter "Trace")) none] }
   then Lean.throwError refusal.render
+
+/--
+info: ([some (["input"], ["output"], ["factor"]), some (["input"], ["output"], ["factor", "state"]), none], ["Wiring.delay"])
+-/
+#guard_msgs in
+#eval
+  let machine := fun (state : Palette.TypeTerm) ↦
+    ({ name := "machine", type := .named "MealyMachine" [.rational, .rational, state] } :
+      Palette.Port)
+  let primitiveOf := fun (inputs : List Palette.Port) (state : Palette.TypeTerm) ↦
+    ({  name := "MealyMachine.scale", declaration := .anonymous, title := "Scale"
+        description := "", typeParameters := [], inputs, outputs := [machine state]
+        parameters := [{ name := "factor", type := .rational }]
+        source := { lean := "", effect := "" } } : Palette.Primitive)
+  let namesOf := fun (signals : Palette.Signals) ↦
+    (signals.inputs.map (·.name), signals.outputs.map (·.name), signals.parameters.map (·.name))
+  ([(primitiveOf [] .unit).signals?.map namesOf, (primitiveOf [] .rational).signals?.map namesOf,
+    (primitiveOf [machine .unit] .unit).signals?.map namesOf],
+    (Palette.plumbing.filter (·.delay)).map (·.name))
 
 /-- error: `Geometry.Walker.drift` has no primitive in the palette, as Lean holds no range of its source. -/
 #guard_msgs in

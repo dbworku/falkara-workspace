@@ -13,7 +13,10 @@ with variances, constraints, default types, an extended interface, call signatur
 of a type lambda, constants of literals, unions, tuples, keywords, and elements, and an arrow
 function whose parameter takes an object apart, a property by its name alone and a property
 renamed to a pattern of an array, and whose block binds a constant and returns an object, and a
-union of types of objects, one of which sets its documented property on a line. A string
+union of types of objects, one of which sets its documented property on a line, and the prototype,
+the primitive constructor, and the guard of a root: an intersection, which takes a function type
+and a union between parentheses, a property whose key is a constant, a spread, and a type
+predicate. A string
 escapes its backslashes, its quotes, and its line breaks, and a string of lines keeps its line
 breaks and escapes its backslashes, its backticks, and the openings of substitutions.
 
@@ -388,3 +391,29 @@ readonly of: Selection;
     .object [.property none "_tag" (.literal (.string "First")),
       .property (some ⟨"The selection whose first component the value is.", []⟩) "of"
         (.reference (.identifier "Selection") [])]]))
+
+/--
+info: const Prototype: Pipeable.Pipeable & { readonly [TypeId]: typeof TypeId } = { ...Pipeable.Prototype, [TypeId]: TypeId };
+export const of = <Fields>(fields: Fields): Fields & ((value: never) => unknown) & (0 | 1) => ({ ...Prototype, ...fields });
+export const isWalker = (u: unknown): u is Walker => Predicate.hasProperty(u, TypeId);
+-/
+#guard_msgs in
+#eval IO.print (Statement.printBlock
+  [.constant none false "Prototype"
+      (some (.intersection [.reference (.symbol (.effect "Pipeable" "Pipeable")) [],
+        .object [.computed "TypeId" (.query (.identifier "TypeId"))]]))
+      (.object [.spread (.symbol (.effect "Pipeable" "Prototype")),
+        .computed "TypeId" (.identifier "TypeId")]),
+    .constant none true "of" none
+      (.arrow [.mk .inferred "Fields" none none]
+        [.mk (.identifier "fields") (some (.reference (.identifier "Fields") []))] .inline
+        (some (.intersection [.reference (.identifier "Fields") [],
+          .function [] [.mk (.identifier "value") (some (.keyword .never))] (.keyword .unknown),
+          .union [.literal (.number 0), .literal (.number 1)]]))
+        (.expression (.parenthesized
+          (.object [.spread (.identifier "Prototype"), .spread (.identifier "fields")])))),
+    .constant none true "isWalker" none
+      (.arrow [] [.mk (.identifier "u") (some (.keyword .unknown))] .inline
+        (some (.predicate "u" (.reference (.identifier "Walker") [])))
+        (.expression (.call (.symbol (.effect "Predicate" "hasProperty"))
+          [.identifier "u", .identifier "TypeId"])))])

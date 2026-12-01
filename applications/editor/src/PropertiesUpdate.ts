@@ -9,6 +9,7 @@ import {
   EditorDef,
   boxName,
   invalidOf,
+  isExpert,
   parameterTypeOf,
   selectedBoxesOf,
 } from '#src/EditorDefinition';
@@ -41,7 +42,10 @@ export const propertiesUpdate = {
             ? Option.match(
                 Option.flatMap(
                   Option.orElse(Option.fromNullishOr(box.values?.[name]), () =>
-                    Option.flatMap(parameterTypeOf($.model.design, id, name), Value.initialOf),
+                    Option.flatMap(
+                      parameterTypeOf($.model.design, isExpert($.model), id, name),
+                      Value.initialOf,
+                    ),
                   ),
                   (value) => Value.write(value, path.split('.'), draft.value),
                 ),
@@ -110,7 +114,7 @@ export const propertiesUpdate = {
   // A value joins the opening of the stream, the value its elements start from, in one step of the history; a stream not yet given a value starts as its type gives it.
   ClickedAddValue: EditorDef.update('ClickedAddValue', ($, { box, parameter }) =>
     Option.match(
-      Option.flatMap(parameterTypeOf($.model.design, box, parameter), (type) =>
+      Option.flatMap(parameterTypeOf($.model.design, isExpert($.model), box, parameter), (type) =>
         type._tag !== 'Stream'
           ? Option.none()
           : Option.flatMap(Value.initialOf(type.element), (element) =>

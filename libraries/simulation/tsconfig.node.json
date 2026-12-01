@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024"], // Built-in API checked against Node.js 22.
+    "module": "preserve", // Imports resolved by Rolldown instead.
+    "types": ["node"] // Host API checked against Node.js 22.
+  },
+  "include": ["*.ts"],
+  "exclude": ["*.test.ts"]
+}

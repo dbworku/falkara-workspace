@@ -121,7 +121,9 @@ def TypeExpression.print : TypeExpression → String
   | .indexed whole index => s!"{whole.print}[{index.print}]"
   | .tuple elements => s!"readonly [{", ".intercalate (elements.map TypeExpression.print)}]"
   | .object members =>
-    if members.any fun | .property documentation .. => documentation.isSome | .call .. => false then
+    if members.any fun
+        | .property documentation .. => documentation.isSome
+        | .computed .. | .call .. => false then
       s!"\{\n{String.join (members.map fun member ↦ s!"{member.print};\n")}}"
     else s!"\{ {"; ".intercalate (members.map Member.print)} }"
   | .function [] parameters result =>
@@ -133,13 +135,20 @@ def TypeExpression.print : TypeExpression → String
   | .union members => " | ".intercalate (members.map fun member ↦ match member with
     | .function .. => s!"({member.print})"
     | _ => member.print)
+  -- A function type and a union bind looser than an intersection, so they take parentheses as a
+  -- member of one.
+  | .intersection members => " & ".intercalate (members.map fun member ↦ match member with
+    | .function .. | .union .. => s!"({member.print})"
+    | _ => member.print)
   | .query name => s!"typeof {name.print}"
+  | .predicate parameter type => s!"{parameter} is {type.print}"
 
 /-- Gives the text of a member of an interface or of a type of objects, its documentation comment
 included. -/
 def Member.print : Member → String
   | .property documentation name type =>
     s!"{(documentation.map (·.print)).getD ""}readonly {name}: {type.print}"
+  | .computed key type => s!"readonly [{key}]: {type.print}"
   | .call [] parameters result =>
     s!"({", ".intercalate (parameters.map Parameter.print)}): {result.print}"
   | .call typeParameters parameters result =>
@@ -207,7 +216,9 @@ def Expression.print : Expression → String
       | none => ""
     s!"{generics}{written}{annotated} => {body.print}"
   | .object properties =>
-    if properties.any fun | .mk documentation _ _ => documentation.isSome then
+    if properties.any fun
+        | .mk documentation _ _ => documentation.isSome
+        | .computed .. | .spread _ => false then
       s!"\{\n{String.join (properties.map fun property ↦ s!"{property.print},\n")}}"
     else s!"\{ {", ".intercalate (properties.map Property.print)} }"
   | .array elements => s!"[{", ".intercalate (elements.map Expression.print)}]"
@@ -251,6 +262,8 @@ def Expression.print : Expression → String
 def Property.print : Property → String
   | .mk documentation name value =>
     s!"{(documentation.map (·.print)).getD ""}{name}: {value.print}"
+  | .computed key value => s!"[{key}]: {value.print}"
+  | .spread inner => s!"...{inner.print}"
 
 /-- Gives the text of the body of an arrow function, a block between braces on lines of its own. -/
 def Body.print : Body → String

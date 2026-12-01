@@ -15,20 +15,33 @@ public import TypeScript.Syntax
 The module defines the values that the expressions of the TypeScript that the translator writes
 take when JavaScript runs them, the environment of the names that an expression reads, the host,
 which gives every value that the model does not make itself, the binding of the parameters of a
-function to its arguments, and the evaluation of an expression, of the body of a function, and of
-the call of a function, as a relation between an environment, an expression, and its value.
+function to its arguments, and the evaluation of an expression, of the body of a function, of the
+call of a function, and of a declaration of a module, as a relation between an environment, an
+expression, and its value.
 
 ## Implementation Notes
 
 The model is an assumption: that JavaScript evaluates every expression of the fragment to the value
 that the relation gives it, wherever the relation gives it one. It is the evaluation of JavaScript
-read off its specification for the fifteen expressions of the syntax and the two statements that a
-body of a function holds, a constant and a return, and nothing else, so the types and the
-parentheses of TypeScript leave the value as it is, and the relation gives no value where JavaScript
-would throw. The relation gives fewer values than JavaScript in places, which keeps it an
-underestimate: a property that a literal object lacks, a pattern of an array that takes apart a
-value of the host, an operator of comparison at two values of different kinds, and a constant that
+read off its specification for the fifteen expressions of the syntax, the three statements that a
+body of a function holds, a constant, a return, and a return where a condition holds, and the two
+declarations of a module that give a value, a constant and a function, and nothing else, so the
+types and the parentheses of TypeScript leave the value as it is, and the relation gives no value
+where JavaScript would throw. The relation gives fewer values than JavaScript in places, which keeps
+it an underestimate: a property that a literal object lacks, a pattern of an array that takes apart
+a value of the host, an operator of comparison at two values of different kinds but for the strict
+equality of `undefined` and a value of the host, a condition that is no boolean, and a constant that
 a function reads before its block binds it, have no value in the model.
+
+The name `undefined` is the value `undefined` where no binding of the program shadows it, as the
+global object of JavaScript holds it as a property that no program changes. A value of the host is
+never `undefined`, which the model holds as a value of its own, so the two are not strictly equal.
+
+A declaration of a module gives its name the value of the expression of a constant, or the closure
+of the parameters and the statements of a function over the environment of the module, as an arrow
+function is, since the translator writes neither `this` nor `arguments` in a function. The
+environment of the module is the one the model is given, so a function that reads its own name
+reads what the environment binds it to.
 
 A value that the model does not make itself, such as a rational number of Effect or a function of a
 module, is a value of the host, and the host gives the value of every name that a file imports, the
@@ -113,19 +126,22 @@ def codeUnitsOf (string : String) : List ℕ :=
     else [0xD800 + (character.toNat - 0x10000) / 0x400,
       0xDC00 + (character.toNat - 0x10000) % 0x400]
 
-/-- Gives whether two values of one primitive kind are strictly equal, or none for two values of
-different kinds or for a value that is no primitive. -/
+/-- Gives whether two values of one primitive kind are strictly equal, false for `undefined` and a
+value of the host, or none for two other values of different kinds or for a value that is no
+primitive. -/
 def strictlyEqual? : Value → Value → Option Bool
   | .undefined, .undefined => some true
   | .boolean left, .boolean right => some (left == right)
   | .number left, .number right => some (left == right)
   | .bigInt left, .bigInt right => some (left == right)
   | .string left, .string right => some (left == right)
+  | .undefined, .host _ | .host _, .undefined => some false
   | _, _ => none
 
 /-- Gives the boolean that an operator of comparison gives at two values, or none where the model
 gives it none: the order of two numbers and of two strings by their code units, and the strict
-equality and inequality of two values of one primitive kind. -/
+equality and inequality of two values of one primitive kind and of `undefined` and a value of the
+host. -/
 def compare? : BinaryOperator → Value → Value → Option Bool
   | .lessEqual, .number left, .number right => some (decide (left ≤ right))
   | .lessEqual, .string left, .string right => some (decide (codeUnitsOf left ≤ codeUnitsOf right))
@@ -179,6 +195,10 @@ inductive Evaluates (host : Host) : Environment → Expression → Value → Pro
   /-- A name the value that the environment binds it to. -/
   | identifier {environment : Environment} {name : String} {value : Value} :
     environment.lookup name = some value → Evaluates host environment (.identifier name) value
+  /-- The name `undefined`, which the environment binds to no value, the value `undefined`. -/
+  | undefined {environment : Environment} :
+    environment.lookup "undefined" = none →
+    Evaluates host environment (.identifier "undefined") .undefined
   /-- A name that a file imports the value that the host gives it. -/
   | symbol {environment : Environment} {symbol : Symbol} :
     Evaluates host environment (.symbol symbol) (host.symbol symbol)
@@ -337,7 +357,38 @@ inductive EvaluatesStatements (host : Host) : Environment → List Statement →
     {value : Value} :
     Evaluates host environment expression value →
     EvaluatesStatements host environment (.return expression :: rest) value
+  /-- A return where a condition holds returns its value. -/
+  | returnWhenTrue {environment : Environment} {condition expression : Expression}
+    {rest : List Statement} {value : Value} :
+    Evaluates host environment condition (.boolean true) →
+    Evaluates host environment expression value →
+    EvaluatesStatements host environment (.returnWhen condition expression :: rest) value
+  /-- A return where a condition does not hold returns what the statements after it return. -/
+  | returnWhenFalse {environment : Environment} {condition expression : Expression}
+    {rest : List Statement} {value : Value} :
+    Evaluates host environment condition (.boolean false) →
+    EvaluatesStatements host environment rest value →
+    EvaluatesStatements host environment (.returnWhen condition expression :: rest) value
 
 end
+
+/-- The value that a declaration of a module gives its name in the environment of the module: a
+constant the value of its expression, and a function the closure of its parameters and its
+statements over the environment. -/
+inductive Declares (host : Host) (environment : Environment) : Statement → Value → Prop
+  /-- A constant the value of its expression. -/
+  | constant {documentation : Option Documentation} {exported : Bool} {name : String}
+    {type : Option TypeExpression} {expression : Expression} {value : Value} :
+    Evaluates host environment expression value →
+    Declares host environment (.constant documentation exported name type expression) value
+  /-- A function the closure of its parameters and its statements over the environment. -/
+  | function {documentation : Option Documentation} {exported : Bool} {name : String}
+    {overloads : List Member} {typeParameters : List TypeParameter}
+    {parameters : List Parameter} {optional : Bool} {result : TypeExpression}
+    {statements : List Statement} :
+    Declares host environment
+      (.function documentation exported name overloads typeParameters parameters optional result
+        statements)
+      (.closure environment parameters (.block statements))
 
 end Translator.JavaScript

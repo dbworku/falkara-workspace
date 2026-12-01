@@ -1,13 +1,34 @@
-// Written by the translator from `Translator.Schema.diagnostics`, so every change by hand is lost when the translator runs.
+// Written by the design program from `Translator.Schema.diagnostics`, so every change by hand is lost when the design program runs.
 import { Schema } from 'effect';
 
-import * as Palette from '#src/Palette.theory';
 import * as Value from '#src/Value';
+
+/** The names of every way that Lean refuses a design. */
+export const refusalKinds = [
+  'designJson',
+  'unknownPrimitive',
+  'unknownPort',
+  'missingInput',
+  'missingParameter',
+  'cyclicDesign',
+  'parameterSyntax',
+  'parameterType',
+  'wireMismatch',
+  'undeterminedType',
+  'kernelRefusal',
+  'untranslatable',
+  'designConstructor',
+  'loopWithoutDelay',
+  'notAPair',
+  'noInput',
+  'noOutput',
+  'elaborationUnavailable',
+] as const;
 
 /** A refusal of a design: the way that Lean refuses it, the box, the port, and the parameter that it names where it names them, and its message. */
 export const Refusal = Schema.Struct({
   /** The way that Lean refuses the design. */
-  kind: Schema.Literals(Palette.refusalKinds),
+  kind: Schema.Literals(refusalKinds),
   /** The id of the box that the refusal names, where it names one. */
   box: Schema.optionalKey(Schema.String),
   /** The name of the port of the box that the refusal names, the input port where it names a wire into it, where it names one. */

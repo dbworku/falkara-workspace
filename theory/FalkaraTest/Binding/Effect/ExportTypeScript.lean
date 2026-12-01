@@ -19,7 +19,8 @@ it, and keeps the citation of a declaration beside its export. It refuses a name
 declaration, a name that is neither a binder nor a field of the declaration, a clause with neither
 a name nor a comment, two clauses of one field, and a second counterpart in TypeScript. The command
 records the comment that a function the translator derives from the declaration takes under each
-of the roles `schema`, `constructor`, `axioms`, and `instance`, and none where the command gives
+of the roles `schema`, `constructor`, `primitiveConstructor`, `guard`, `axioms`, and `instance`,
+and none where the command gives
 none, still takes a clause for a field named as a role, and refuses a second comment of one role
 and a comment out of the order of the roles.
 -/
@@ -188,6 +189,10 @@ export_typescript Form
     r"A schema of a form, which decodes the schema that the form follows."
   constructor
     r"Creates a form from its schema $\bar{s}$, which keeps every backslash as written."
+  primitiveConstructor
+    r"Creates a form of any kind from its fields."
+  guard
+    r"Tells whether a value is a form."
   axioms
     r"Gives the axioms of a form as predicates."
   instance
@@ -196,15 +201,18 @@ export_typescript Form
 /--
 info: (some "The schema that the form follows.", some "A schema of a form, which decodes the schema that the form follows.",
   some "Creates a form from its schema $\\bar{s}$, which keeps every backslash as written.",
+  some "Creates a form of any kind from its fields.", some "Tells whether a value is a form.",
   some "Gives the axioms of a form as predicates.", some "Gives the instance of a form.", none)
 -/
 #guard_msgs in
 #eval show Lean.CoreM (Option String × Option String × Option String × Option String ×
-    Option String × Option String) from do
+    Option String × Option String × Option String × Option String) from do
   let environment ← Lean.getEnv
   return ((ExportTypeScript.fieldClauseOf? environment ``Form `schema).bind (·.comment),
     ExportTypeScript.derivedCommentOf? environment ``Form .schema,
     ExportTypeScript.derivedCommentOf? environment ``Form .constructor,
+    ExportTypeScript.derivedCommentOf? environment ``Form .primitiveConstructor,
+    ExportTypeScript.derivedCommentOf? environment ``Form .guard,
     ExportTypeScript.derivedCommentOf? environment ``Form .axioms,
     ExportTypeScript.derivedCommentOf? environment ``Form .instance,
     ExportTypeScript.derivedCommentOf? environment ``Point .constructor)
@@ -218,7 +226,7 @@ export_typescript unmarkedDeclaration
   constructor
     r"Creates the declaration once more."
 
-/-- error: `schema` stands before `constructor`, as the comments take the order `schema`, `constructor`, `effectConstructor`, `axioms`, `instance`, and `effect`. -/
+/-- error: `schema` stands before `constructor`, as the comments take the order `schema`, `constructor`, `primitiveConstructor`, `guard`, `effectConstructor`, `axioms`, `instance`, and `effect`. -/
 #guard_msgs in
 export_typescript unmarkedDeclaration
   r"The declaration that the checks leave unmarked."

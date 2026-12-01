@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from '@effect/vitest';
 import { DeterministicAutomaton, type EffectFunctor } from '@falkara/simulation';
-import { Effect, HashSet, pipe, Stream } from 'effect';
+import { Effect, HashSet, Stream } from 'effect';
 
 import { type Board, generation } from './GameOfLife';
 
@@ -81,8 +81,7 @@ describe('DeterministicAutomaton', () => {
         next: (bit: 0 | 1) => Effect.succeed(bit === 1 ? !even : even),
       }),
     });
-    const mapped = pipe(
-      system,
+    const mapped = system.pipe(
       DeterministicAutomaton.mapInput((flip: boolean) => (flip ? 1 : 0)),
       DeterministicAutomaton.mapOutput((even) => (even ? 'even' : 'odd')),
     );

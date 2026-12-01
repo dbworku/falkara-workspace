@@ -20,9 +20,9 @@ one after another, each a word and a file:
   and prints `{"image": <identity>, "constants": <count>}`, or prints `{"refused": <reason>}` and
   exits with `1` where the kernel refuses the image;
 - `check <diagram>` checks a diagram of signals, such as `Accumulator.wiring.json`, against the
-  image held, and prints its diagnostics, a refusal of the diagram a value of them, as the mode
-  `design` of the translator writes them, without the texts of Lean and Effect, which only the
-  translator gives.
+  image held, and prints its diagnostics, a refusal of the diagram a value of them, as the program
+  `design` writes them, without the texts of Lean and Effect, which only the program `design`
+  gives.
 
 ## Implementation Notes
 

@@ -393,21 +393,24 @@ export const isExpert = (model: EditorModel): boolean => model.capabilities?.exp
 /** Whether the editor offers Run: where the checker says it runs designs, the development server by the program of the design that the program `design` writes, and the checker of production by the run it gives of a diagram of signals, whose term the editor runs by Falkara Simulation and checks against the first values that the kernel of Lean computed. */
 export const isRunOffered = (model: EditorModel): boolean => model.capabilities?.run === true;
 
-/** The type a parameter of a box of a design takes, as the wires of the design solve it, in the type parameters of the box, if the design has the box and the palette its primitive and the parameter; as its primitive states it where the types of the design do not unify. */
+/** The type a parameter of a box of a design takes, as the wires of the design solve it by whether the checker elaborates the texts of Lean, in the type parameters of the box, if the design has the box and the palette its primitive and the parameter; as its primitive states it where the types of the design do not unify. */
 export const parameterTypeOf = (
   design: Design,
+  expert: boolean,
   id: string,
   parameter: string,
 ): Option.Option<Palette.Type> =>
   Option.flatMap(
     Array.findFirst(design.boxes, (box) => box.id === id),
     (box) =>
-      Option.flatMap(Palette.ofBox(design.boxes, box.primitive), (primitive) =>
+      Option.flatMap(Palette.ofBox(expert, design.boxes, box.primitive), (primitive) =>
         Option.map(
           Array.findFirst(primitive.parameters, (candidate) => candidate.name === parameter),
           (found) =>
             Typing.apply(
-              Result.getOrElse(Typing.solve(design), () => HashMap.empty<string, Palette.Type>()),
+              Result.getOrElse(Typing.solve(design, expert), () =>
+                HashMap.empty<string, Palette.Type>(),
+              ),
               Typing.rename(box.id, primitive, found.type),
             ),
         ),
@@ -521,14 +524,14 @@ export const pointerOf = (model: EditorModel): Option.Option<Position> =>
         y: (model.drawing.pointer.y - model.drawing.origin.y - model.view.y) / model.view.zoom,
       });
 
-/** Whether a wire from an output port can enter an input port of the design: the input lies on another box than the output, as no composition of the theory wires a box to itself, and the types of the design with the wire unify. */
-export const takes = (design: Design, from: Port, to: Port): boolean =>
-  from.box !== to.box && Result.isSuccess(Typing.solve(connect({ from, to })(design)));
+/** Whether a wire from an output port can enter an input port of the design: the input lies on another box than the output, as no composition of the theory wires a box to itself, and the types of the design with the wire unify, by whether the checker elaborates the texts of Lean. */
+export const takes = (design: Design, expert: boolean, from: Port, to: Port): boolean =>
+  from.box !== to.box && Result.isSuccess(Typing.solve(connect({ from, to })(design), expert));
 
-/** Every input port of the design with where a wire enters it on the canvas, of the boxes whose primitive the palette offers, as the design places them. */
-const inputsOf = (design: Design) =>
+/** Every input port of the design with where a wire enters it on the canvas, of the boxes whose primitive the palette offers, as the design places them by whether the checker elaborates the texts of Lean. */
+const inputsOf = (design: Design, expert: boolean) =>
   design.boxes.flatMap((box) =>
-    Option.match(Palette.ofBox(design.boxes, box.primitive), {
+    Option.match(Palette.ofBox(expert, design.boxes, box.primitive), {
       onNone: () => [],
       onSome: (primitive) =>
         primitive.inputs.map((port, index) => ({
@@ -544,7 +547,7 @@ const inputsOf = (design: Design) =>
 const overOf = (model: EditorModel): Option.Option<Port> =>
   Option.flatMap(pointerOf(model), (pointer) =>
     Option.map(
-      Array.findLast(inputsOf(model.design), ({ box, index }) =>
+      Array.findLast(inputsOf(model.design, isExpert(model)), ({ box, index }) =>
         Geometry.isOverInput(pointer, box.position, index),
       ),
       ({ to }) => to,
@@ -557,12 +560,13 @@ export const aimedOf = (model: EditorModel): Option.Option<Port> =>
     Option.all([pointerOf(model), Option.fromNullishOr(model.drawing)]),
     ([pointer, drawing]) =>
       Option.match(overOf(model), {
-        onSome: (to) => (takes(model.design, drawing.from, to) ? Option.some(to) : Option.none()),
+        onSome: (to) =>
+          takes(model.design, isExpert(model), drawing.from, to) ? Option.some(to) : Option.none(),
         onNone: () =>
           Option.map(
             Array.head(
-              inputsOf(model.design)
-                .filter(({ to }) => takes(model.design, drawing.from, to))
+              inputsOf(model.design, isExpert(model))
+                .filter(({ to }) => takes(model.design, isExpert(model), drawing.from, to))
                 .map((input) => ({
                   ...input,
                   distance: Math.hypot(pointer.x - input.anchor.x, pointer.y - input.anchor.y),
@@ -689,20 +693,23 @@ export const quickOptionsOf = (
               position: model.quickAdd?.at ?? { x: 0, y: 0 },
               parameters: Object.fromEntries(primitive.parameters.map(({ name }) => [name, ''])),
             })(model.design);
-            return Option.match(Palette.ofBox(design.boxes, primitive.name), {
+            return Option.match(Palette.ofBox(isExpert(model), design.boxes, primitive.name), {
               onNone: () => [],
               onSome: (placed) =>
                 placed.inputs
-                  .filter((port) => takes(design, from, { box: id, port: port.name }))
+                  .filter((port) =>
+                    takes(design, isExpert(model), from, { box: id, port: port.name }),
+                  )
                   .slice(0, 1)
                   .map((port) => ({ primitive, port: port.name })),
             });
           },
         );
 
-/** The rectangle of the canvas a box or a wire of a design takes, if the design has it: a box from its corner, as wide as a box and as high as its header and the rows of the side with more ports; a wire between the ports it joins. A box whose primitive the palette does not offer has its header alone, and a wire into or out of it ends at the first row, as the view draws them. */
+/** The rectangle of the canvas a box or a wire of a design takes, if the design has it: a box from its corner, as wide as a box and as high as its header and the rows of the side with more ports; a wire between the ports it joins, as the design places them by whether the checker elaborates the texts of Lean. A box whose primitive the palette does not offer has its header alone, and a wire into or out of it ends at the first row, as the view draws them. */
 export const boundsOf = (
   design: Design,
+  expert: boolean,
   entity: Entity,
 ): Option.Option<{ x: number; y: number; width: number; height: number }> =>
   entity._tag === 'Box'
@@ -724,7 +731,7 @@ export const boundsOf = (
             ([from, to]) => {
               const start = Geometry.outputAnchor(
                 from.position,
-                Option.match(Palette.ofBox(design.boxes, from.primitive), {
+                Option.match(Palette.ofBox(expert, design.boxes, from.primitive), {
                   onNone: () => 0,
                   onSome: (primitive) =>
                     Math.max(
@@ -735,7 +742,7 @@ export const boundsOf = (
               );
               const end = Geometry.inputAnchor(
                 to.position,
-                Option.match(Palette.ofBox(design.boxes, to.primitive), {
+                Option.match(Palette.ofBox(expert, design.boxes, to.primitive), {
                   onNone: () => 0,
                   onSome: (primitive) =>
                     Math.max(

@@ -64,6 +64,11 @@ jobs:
           npm pkg set "devDependencies.effect=$VERSION" "devDependencies[@effect/vitest]=$VERSION" --workspace @falkara/conformance
       - name: Install the dependencies
         run: npm install
+      - name: Pack the libraries that the editor imports
+        # The editor imports Presentation and Simulation as they ship, from their dist, which the type check of the editor reads and its Vite config loads, as Vitest loads the config of every project for a run of any one.
+        run: |
+          npx vp -C libraries/presentation pack
+          npx vp -C libraries/simulation pack
       - name: Check that the suite resolves effect at the version
         env:
           VERSION: ${{ steps.effect.outputs.version }}

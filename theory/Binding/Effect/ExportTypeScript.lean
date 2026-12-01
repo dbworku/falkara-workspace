@@ -35,10 +35,13 @@ with the declaration, the documentation comment that it takes in TypeScript as a
 a clause for every binder or field with the name that it takes there, as `(V → "State")`, where it
 is another than its own, and its documentation comment, then, for every function that the
 translator derives from the declaration, the word of its role, `schema`, `constructor`,
-`effectConstructor`, `axioms`, `instance`, or `effect`, in that order, and the documentation
-comment that the function takes in TypeScript, where `effectConstructor` is the constructor of a
-kind of system in a monad at the monad of Effect and `effect` a function in a monad at the monad of
-Effect. In short, the command takes the form
+`primitiveConstructor`, `guard`, `effectConstructor`, `axioms`, `instance`, or `effect`, in that
+order, and the documentation comment that the function takes in TypeScript, where
+`primitiveConstructor` is the constructor that builds every value of a bundled structure that no
+other declaration labels and of every bundled structure that applies it, `guard` the function that
+tells such a value, `effectConstructor` the constructor of a kind of system in a monad at the monad
+of Effect, and `effect` a function in a monad at the monad of Effect. In short, the command takes
+the form
 
 ```
 export_typescript <declaration> <comment>
@@ -48,7 +51,8 @@ export_typescript <declaration> <comment>
 
 with brackets around what a declaration may leave out and `*` after what it may repeat, `<comment>`
 a raw string literal, `<name>` a string, and `<role>` one of `schema`, `constructor`,
-`effectConstructor`, `axioms`, `instance`, and `effect`, in that order.
+`primitiveConstructor`, `guard`, `effectConstructor`, `axioms`, `instance`, and `effect`, in that
+order.
 
 ## Implementation Notes
 
@@ -90,6 +94,12 @@ last clause without parentheses.
 The clauses of a structure of Mathlib lie on the declaration of the theory that labels it, such as
 `Coalgebra` for `CategoryTheory.Endofunctor.Coalgebra`, as the label is what the theory writes as
 TypeScript, so the translator finds the clauses of a field by the label of its structure.
+
+A label that no other declaration labels the structure of, such as `Coalgebra`, takes the comments
+of a primitive constructor and of a guard, as Effect writes a value that holds functions, such as a
+schedule, by one constructor that gives it a brand and `pipe`, which every other constructor calls,
+and tells it by the brand alone; every bundled structure that applies the label, such as a Mealy
+machine, is built by the primitive constructor of the label, so it takes neither.
 
 The command runs while a module compiles, so it lies in a meta section, and it writes into the
 record of `Binding.Effect.Export`, which it imports at both phases.
@@ -176,8 +186,8 @@ syntax typeScriptClause := "(" ident (" → " str)? (ppSpace typeScriptComment)?
 
 /-- The syntax of the word that names the role of a function that the translator derives from a
 declaration, such as its constructor. -/
-syntax derivedRole := &"schema" <|> &"constructor" <|> &"effectConstructor" <|> &"axioms" <|>
-  "instance" <|> &"effect"
+syntax derivedRole := &"schema" <|> &"constructor" <|> &"primitiveConstructor" <|> &"guard" <|>
+  &"effectConstructor" <|> &"axioms" <|> "instance" <|> &"effect"
 
 /-- The syntax of the documentation comment in TypeScript of a function that the translator derives
 from a declaration, after the word of its role. -/
@@ -231,8 +241,9 @@ def elaborateExport : Lean.Elab.Command.CommandElab := fun command ↦ do
           takes the word of its role and its text."
     -- The syntax of a role holds its word in a node of the word alone.
     let some role := Derived.order.find? (·.word == word.raw[0][0].getAtomVal)
-      | Lean.throwErrorAt word "A role is one of `schema`, `constructor`, `effectConstructor`, \
-          `axioms`, `instance`, and `effect`."
+      | Lean.throwErrorAt word "A role is one of `schema`, `constructor`, \
+          `primitiveConstructor`, `guard`, `effectConstructor`, `axioms`, `instance`, and \
+          `effect`."
     return (word, role, textOf text)
   -- The comments take the order that the translator writes their functions in, so every
   -- declaration lists them alike.
@@ -243,8 +254,8 @@ def elaborateExport : Lean.Elab.Command.CommandElab := fun command ↦ do
     let position := Derived.order.idxOf
     if let some later := earlier.find? (position · > position role) then
       Lean.throwErrorAt word m!"`{role.word}` stands before `{later.word}`, as the comments take \
-        the order `schema`, `constructor`, `effectConstructor`, `axioms`, `instance`, and \
-        `effect`."
+        the order `schema`, `constructor`, `primitiveConstructor`, `guard`, \
+        `effectConstructor`, `axioms`, `instance`, and `effect`."
   let named := clauses.map (·.binder)
   if named.eraseDups.length != named.length then
     Lean.throwError "A binder or a field takes one clause alone."

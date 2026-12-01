@@ -143,7 +143,11 @@ describe('Coalgebra/StreamCoalgebra', () => {
     },
   );
 
-  /** Running a stream coalgebra from a state gives first the output of the state and then what running it from the next state gives. */
+  /**
+   * Running a stream coalgebra from a state gives first the output of the state and then what running it from the next state gives.
+   *
+   * @see https://doi.org/10.1017/CBO9781316823187 Corollary 2.3.6.1
+   */
   it.prop(
     'StreamCoalgebra.behavior_eq',
     {

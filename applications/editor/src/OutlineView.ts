@@ -6,6 +6,7 @@ import {
   EditorDef,
   EditorMessage,
   type EditorModel,
+  isExpert,
   outlineActiveOf,
   outlineRowsOf,
   problemsOf,
@@ -92,7 +93,7 @@ const styles = stylex.create({
 
 /** The outline, while nothing is selected: one line that sums the design up, what Lean refuses of the design as a whole, a filter where the design holds more boxes than a glance takes, and one tree of the boxes, each a row with its chip, its name and a warning where Lean refuses it, unfolding to the wires it sends and takes. The tree is one stop of the order of focus, its rows moved between by the keys `PressedOutlineKey` hears. The pointer resting on a row highlights what it shows on the canvas, a click selects it, and a double click on a box, or F2, writes its name in place. */
 export const outline = EditorDef.fragment((h, model: EditorModel) => {
-  const placed = model.design.boxes.map(placedOf(model.design));
+  const placed = model.design.boxes.map(placedOf(model.design, isExpert(model)));
   const refusals = problemsOf(model);
   const rows = outlineRowsOf(model);
   const active = outlineActiveOf(model);

@@ -7,6 +7,7 @@ module
 
 public import Mathlib.Data.Stream.Defs
 
+import Citation.Counterpart
 import Mathlib.Data.Stream.Init
 
 /-!
@@ -43,6 +44,7 @@ universe u
 
 /-- The stream of the outputs that a step gives from a state upon the elements of a stream one after
 another, each from the state that the step before gives. -/
+@[counterpart none "a candidate for a contribution to Mathlib"]
 def mapAccum {σ α β : Type u} (step : σ → α → β × σ) (state : σ) (inputs : Stream' α) :
     Stream' β :=
   corec' (fun (current, rest) ↦ ((step current rest.head).1, (step current rest.head).2, rest.tail))
@@ -57,6 +59,7 @@ theorem mapAccum_eq {σ α β : Type u} (step : σ → α → β × σ) (state :
 
 /-- The stream of a state and of every state that a step gives upon the elements of a stream one
 after another. -/
+@[counterpart none "a candidate for a contribution to Mathlib"]
 def scanl {σ α : Type u} (step : σ → α → σ) (state : σ) (inputs : Stream' α) : Stream' σ :=
   corec' (fun (current, rest) ↦ (current, step current rest.head, rest.tail)) (state, inputs)
 

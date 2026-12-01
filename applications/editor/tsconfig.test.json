@@ -19,7 +19,8 @@
         // The packages marked experimental that the tests of the editor rest on by choice: Effect UI, its kit and their test harnesses, every API of which is experimental.
         "allowedExperimentalApis": ["@effect/ui", "@effect/ui-kit"]
       }
-    ] // Effect rules checked by the Effect language service on top of TypeScript.
+    ], // Effect rules checked by the Effect language service on top of TypeScript.
+    "types": ["vite-plus/client"] // Host API of the tests checked against the client of Vite+.
   },
-  "include": ["src/**/*.test.ts", "src/**/*.d.ts", "designs/**/*.ts"]
+  "include": ["*.test.ts", "src/**/*.test.ts", "src/**/*.d.ts", "designs/**/*.ts"]
 }

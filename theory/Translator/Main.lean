@@ -20,7 +20,9 @@ source of the package, and writes every file
 that the theory takes into the directory, such as `Coalgebra/MealyMachine.ts` for
 `Falkara/Simulation/Coalgebra/MealyMachine.lean`, with the entry point `Entrypoint.ts` and the files
 of tests. The program writes no path that holds a file by hand, which a file whose first line is no
-header of the translator is, and fails there.
+header of a program of the theory is, and fails there, and it fails as well for every file of the
+directory that the translator wrote and that the run writes no longer, such as the file of a module
+deleted from the theory, and writes nothing, until a person deletes the file.
 
 Given the word `rules` and the directories of the theories of packages, such as `Presentation`,
 `Simulation`, and `Cli`, the program writes nothing and fails with a reason for every rule of the
@@ -54,16 +56,6 @@ The rules of the translator lie in a module of their own, `Translation.Rules`, w
 the theory imports, so the program imports it beside the theory.
 -/
 
-/-- Writes a text into the file at a path, with the directories of the path, where the path is free
-or holds a file that the translator wrote, and fails otherwise, as the translator writes over no
-file by hand. -/
-def Translator.writeOwnFile (path : System.FilePath) (text : String) : IO Unit := do
-  if ← path.pathExists then
-    if Translator.isHandwritten (← IO.FS.readFile path) then
-      throw (IO.userError (← (Translator.Refusal.handwrittenFile path.toString).render.toString))
-  if let some parent := path.parent then IO.FS.createDirAll parent
-  IO.FS.writeFile path text
-
 /-- Writes a file of TypeScript for every module of the theory of a package into the directory of
 the source of the package, writes the conformance suite into a directory, or fails for every rule of
 the translator that the theories of packages leave unread and for every refusal of the audit. -/
@@ -95,10 +87,14 @@ public def main (arguments : List String) : IO Unit := do
       (loadExts := true)
     let some mathlib := Translator.mathlibOf? (← IO.FS.readFile "lake-manifest.json")
       | throw (IO.userError (← (Translator.Refusal.render .noMathlib).toString))
-    Translator.writeOwnFile (System.FilePath.mk directory / "Translation.test.ts")
-      (← Translator.runIn environment Translator.vectorFileOf)
-    Translator.writeOwnFile (System.FilePath.mk directory / "ASSUMPTIONS.md")
-      (← Translator.runIn environment (Translator.registerFileOf mathlib))
+    let directory := System.FilePath.mk directory
+    -- The suite lies at the top of its directory, beside the files of its package.
+    let held ← if ← directory.pathExists then do pure ((← directory.readDir).toList.map (·.path))
+      else pure []
+    Translator.writeOwnFiles "the translator" held
+      [(directory / "Translation.test.ts", ← Translator.runIn environment Translator.vectorFileOf),
+        (directory / "ASSUMPTIONS.md",
+          ← Translator.runIn environment (Translator.registerFileOf mathlib))]
     return
   let [directoryOfTheory, directory] := arguments
     | throw (IO.userError (← (Translator.Refusal.render .arguments).toString))
@@ -122,4 +118,4 @@ public def main (arguments : List String) : IO Unit := do
   let files ← Translator.runIn environment (Translator.packageFilesOf
     (Lean.Name.mkStr `Falkara directoryOfTheory)
     (modules.map (Translator.Lean.Source.moduleOf environment)) directory held text)
-  files.forM fun (path, text) ↦ Translator.writeOwnFile path text
+  Translator.writeOwnFiles "the translator" held files

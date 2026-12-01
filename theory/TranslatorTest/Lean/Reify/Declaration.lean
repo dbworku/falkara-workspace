@@ -63,7 +63,7 @@ info: [("Clock", "bundle", ["V"]), ("ChimingClock", "bundle", ["B", "V"]), ("Clo
     let (reference, kind, parameters) : Core.Reference × String × List String :=
       match declaration with
       | .structure reference _ _ typeParameters _ => (reference, "structure", names typeParameters)
-      | .bundle reference _ _ typeParameters .. => (reference, "bundle", names typeParameters)
+      | .bundle reference _ _ _ typeParameters .. => (reference, "bundle", names typeParameters)
       | .lambda reference _ typeParameters _ => (reference, "lambda", names typeParameters)
       | .curried reference _ typeParameters parameter .. =>
         (reference, "curried", names typeParameters ++ [parameter])

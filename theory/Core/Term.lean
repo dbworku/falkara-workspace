@@ -77,7 +77,8 @@ inductive Term where
   | bound (name : String)
   /-- The data that a test draws for a variable, by the name of the variable. -/
   | sample (name : String)
-  /-- An integer of arbitrary size, the natural number of a rational literal. -/
+  /-- An integer of arbitrary size, the natural number of a rational literal, which a term holds as
+  the argument of the primitive `rationalLiteral` alone and which means nothing elsewhere. -/
   | natural (value : Nat)
   /-- A natural number of the type of the natural numbers. -/
   | number (value : Nat)

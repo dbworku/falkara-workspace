@@ -16,10 +16,11 @@ import all TypeScript.Template
 /-!
 # Assumption
 
-The module defines what a value of JavaScript represents: the value of Lean of a simple type that
-it stands for, the data of Effect and the structures of the theory by a representation that the
-assumptions constrain and the rest by their values in JavaScript, and, for every primitive of the
-simple fragment, the assumption of its rule of Effect as a proposition: that the expression that
+The module defines what a value of JavaScript represents: the value of Lean of a semantic type of
+the covered fragment that it stands for, the data of Effect and the structures of the theory by a
+representation that the assumptions constrain and the rest by their values in JavaScript, and, for
+every primitive of the covered fragment, the assumption of its rule of Effect as a proposition:
+that the expression that
 its template takes at the expressions of the arguments evaluates to a value that represents the
 meaning of the primitive at the values that those expressions represent. The module proves the
 assumption of every rule whose template is an operator or a literal of JavaScript from the model
@@ -29,10 +30,21 @@ alone.
 
 A rational number, an option, a sum, and a structure are values of the host, as Effect makes them
 and the model never looks into them, so what they represent is a relation that the representation
-gives, the option and the sum by the values that they hold, and every other simple type is
-represented by the values of JavaScript that the translator writes for it: a boolean, a natural
-number as a number, a string, a character as the string of its code point, the one value of the
-type of one value as `undefined`, a list as an array, and a pair as an array of two elements.
+gives, the option and the sum by the values that they hold, and every other type of the covered
+fragment is represented by the values of JavaScript that the translator writes for it: a boolean, a
+natural number as a number, a string, a character as the string of its code point, the one value
+of the type of one value as `undefined`, a list as an array, and a pair without names as an array
+of two elements. A pair that names its fields and a record are represented by every value whose
+properties of those names represent the fields, whatever else it holds, as the lowering writes them
+as objects and a constructor of a kind of system may give a value of its own. A type parameter and a
+computation are represented as the representation gives, a computation by a relation that lifts
+what represents its values, as the model of JavaScript holds no runtime of Effect. A stream, a
+sequence, a resumption, and a stream or a resumption in a monad are values of the host that the
+host observes by their prefixes alone: every prefix that the host takes of the value, or that a
+computation of the host collects, represents the prefix of the meaning, as a value of the host is
+observed and never compared whole. What represents a stream and a sequence is a value of the host by
+the relation as well, as a function that a stream pipes into tells the stream apart from
+`undefined`.
 
 A function is represented by every value whose call, with any value of `this` and any further
 arguments after its first, gives a value that represents the value of the function at a value that
@@ -45,10 +57,13 @@ An assumption speaks of the expressions of the arguments rather than of their va
 template of a rule may merge an argument that is an arrow function into a function of two
 parameters, a change of the syntax of the argument rather than of its value. An assumption speaks
 of the meaning of a primitive that `Primitive.denote` gives, so it states the sentence of its rule
-in the terms of the meaning of the core, and holds of every simple type that the primitive takes.
+in the terms of the meaning of the core, and holds of every semantic type that the primitive takes.
+An assumption of an operation of a monad, and of a stream or a resumption in a monad, speaks of the
+monad of the interpretation and its instance, whichever they are, so what a computation of Effect
+is lies in the representation alone, which lifts what represents the values of a computation.
 
-A primitive outside the simple fragment has no assumption that would hold, as no term that names it
-has a meaning, so its assumption is the proposition that is false.
+A primitive outside the covered fragment has no assumption that would hold, as no value represents
+its meaning, so its assumption is the proposition that is false.
 -/
 
 @[expose] public section
@@ -58,7 +73,8 @@ namespace Translator.Certificate
 open Core hiding Value
 open JavaScript
 
-/-- The values of the host that represent the data of Effect and the structures of the theory. -/
+/-- The values of the host that represent the data of Effect, the structures of the theory, the type
+parameters, and the computations, and what the host observes of a stream and of a resumption. -/
 structure Representation (interpretation : Interpretation) where
   /-- The rational number of Lean that a value represents. -/
   rational : Value → ℚ → Prop
@@ -67,13 +83,26 @@ structure Representation (interpretation : Interpretation) where
   /-- The sum of values that a value holds, the failure of a result as the left summand. -/
   result : Value → Value ⊕ Value → Prop
   /-- The structure of the theory that a value represents. -/
-  structures : (reference : Reference) → Value → interpretation.types reference → Prop
+  structures : (reference : Reference) → Value → interpretation.types.named reference → Prop
+  /-- The value of a type parameter that a value represents, by the name of the parameter. -/
+  parameters : (name : String) → Value → interpretation.types.parameters name → Prop
+  /-- The computation that a value represents, given what represents the values that it gives. -/
+  monadic : {α : Type} → (Value → α → Prop) → Value → interpretation.types.monad α → Prop
+  /-- The values that the first elements of a stream that a value is are, or that a value collects
+  of one, by their count. -/
+  takes : Value → ℕ → List Value → Prop
+  /-- The computation that collects the first elements of a stream in a monad that a value is, by
+  their count. -/
+  collects : Value → ℕ → Value → Prop
+  /-- The outputs, and the result where it is reached, of the first steps of a resumption that a
+  value is or that a value collects, by their count. -/
+  steps : Value → ℕ → List Value → Option Value → Prop
 
 variable {interpretation : Interpretation} (host : Host)
   (representation : Representation interpretation)
 
-/-- Tells whether a value of JavaScript represents a value of Lean of a simple type. -/
-def Represents : (type : SimpleType) → Value → type.Denotation interpretation.types → Prop
+/-- Tells whether a value of JavaScript represents a value of Lean of a semantic type. -/
+def Represents : (type : SemanticType) → Value → type.Denotation interpretation.types → Prop
   | .rational, value, x => representation.rational value x
   | .string, value, x => value = .string x
   | .boolean, value, x => value = .boolean x
@@ -85,7 +114,7 @@ def Represents : (type : SimpleType) → Value → type.Denotation interpretatio
     ∃ inner, representation.option value inner ∧ Option.Rel (Represents item) inner x
   | .array item, value, x =>
     ∃ elements, value = .array elements ∧ List.Forall₂ (Represents item) elements x
-  | .product first second, value, x =>
+  | .product none first second, value, x =>
     ∃ firstValue secondValue, value = .array [firstValue, secondValue] ∧
       Represents first firstValue x.1 ∧ Represents second secondValue x.2
   | .sum left right, value, x =>
@@ -94,10 +123,45 @@ def Represents : (type : SimpleType) → Value → type.Denotation interpretatio
   | .function domain codomain, value, f =>
     ∀ this argument x rest, Represents domain argument x →
       ∃ result, Calls host value this (argument :: rest) result ∧ Represents codomain result (f x)
+  | .parameter name, value, x => representation.parameters name value x
+  | .stream item, value, x => (∃ identity, value = .host identity) ∧ ∀ count, ∃ elements,
+    representation.takes value count elements ∧
+      List.Forall₂ (Represents item) elements (Stream'.take count x)
+  | .sequence item, value, x => (∃ identity, value = .host identity) ∧ ∀ count, ∃ elements,
+    representation.takes value count elements ∧
+      List.Forall₂ (Represents item) elements (Stream'.Seq.take count x)
+  | .resumption item result, value, x => ∀ count, ∃ outputs ending,
+    representation.steps value count outputs ending ∧
+      List.Forall₂ (Represents item) outputs (x.take count).1 ∧
+      Option.Rel (Represents result) ending (x.take count).2
+  | .product (some (firstName, secondName)) first second, value, x =>
+    ∃ firstValue secondValue, host.Property value firstName firstValue ∧
+      host.Property value secondName secondValue ∧
+      Represents first firstValue x.1 ∧ Represents second secondValue x.2
+  | .morphism domain codomain, value, f =>
+    ∀ this argument x rest, Represents domain argument x →
+      ∃ result, Calls host value this (argument :: rest) result ∧
+        Represents codomain result (CategoryTheory.ConcreteCategory.hom f x)
+  | .monadic item, value, x => representation.monadic (Represents item) value x
+  | .monadicStream item, value, x => ∀ count, ∃ effect,
+    representation.collects value count effect ∧
+      representation.monadic (fun outcome collected ↦ ∃ elements,
+        representation.takes outcome count elements ∧
+          List.Forall₂ (Represents item) elements collected) effect (x count)
+  | .monadicResumption item result, value, x => ∀ count, ∃ effect,
+    representation.collects value count effect ∧
+      representation.monadic (fun outcome collected ↦ ∃ outputs ending,
+        representation.steps outcome count outputs ending ∧
+          List.Forall₂ (Represents item) outputs collected.1 ∧
+          Option.Rel (Represents result) ending collected.2) effect (x count)
+  | .recordNil, _, _ => True
+  | .recordCons name type rest, value, x =>
+    (∃ field, host.Property value name field ∧ Represents type field x.1) ∧
+      Represents rest value x.2
 
 /-- Tells whether an expression evaluates in an environment to a value that represents a value of
-Lean of a simple type. -/
-def Computes (environment : Environment) (expression : TypeScript.Expression) (type : SimpleType)
+Lean of a semantic type. -/
+def Computes (environment : Environment) (expression : TypeScript.Expression) (type : SemanticType)
     (x : type.Denotation interpretation.types) : Prop :=
   ∃ value, Evaluates host environment expression value ∧ Represents host representation type value x
 
@@ -123,7 +187,7 @@ def RepresentsFields : List (String × Value) → (fields : Context) →
 any value of `this`, gives a value that represents the value of a function of Lean at the values
 that the further arguments represent. -/
 def RepresentsCall (function : Value) (arguments : List Value) :
-    ℕ → (type : SimpleType) → type.Denotation interpretation.types → Prop
+    ℕ → (type : SemanticType) → type.Denotation interpretation.types → Prop
   | 0, type, x => ∀ this, ∃ result, Calls host function this arguments result ∧
     Represents host representation type result x
   | arity + 1, .function domain codomain, f => ∀ argument x,
@@ -140,7 +204,7 @@ def Writes (primitive : Primitive) (arguments : List TypeScript.Expression)
 
 /-- The assumption of the rule of Effect of a primitive: the expression that it writes evaluates to
 a value that represents the meaning of the primitive at the values that the expressions of its
-arguments represent, at every simple type that it takes. -/
+arguments represent, at every semantic type that it takes. -/
 def Assumption : Primitive → Prop
   | .rationalLiteral => ∀ environment (n : ℕ) expression,
     Writes .rationalLiteral [.literal (.bigInt n)] expression →
@@ -325,12 +389,132 @@ def Assumption : Primitive → Prop
     Writes .arrayMap [function, list] expression →
     Computes host representation environment expression (.array codomain)
       (Primitive.denote.{0} .arrayMap _ _ f xs)
-  | .streamMap | .sequenceMap | .streamZip | .streamCons | .streamTail | .sequenceDestruct
-  | .streamConst | .sequenceNil | .sequenceCons | .streamUnfold | .sequenceUnfold
-  | .streamMapAccum | .streamScan | .monadPure | .monadMap | .monadBind | .computationFail
-  | .monadicStreamUnfold | .monadicStreamUnfoldOption | .monadicStreamMapAccum
-  | .monadicStreamScan | .monadicStreamMap | .resumptionUnfold | .monadicResumptionUnfold
-  | .monadMap₂ | .resumptionOutputs | .monadicResumptionOutputs => False
+  | .streamMap => ∀ domain codomain environment function stream f s expression,
+    Computes host representation environment function (.function domain codomain) f →
+    Computes host representation environment stream (.stream domain) s →
+    Writes .streamMap [function, stream] expression →
+    Computes host representation environment expression (.stream codomain)
+      (Primitive.denote.{0} .streamMap _ _ f s)
+  | .streamMapAccum => ∀ stateType input output environment step state inputs f s xs expression,
+    Computes host representation environment step
+      (.function stateType (.function input (.product none output stateType))) f →
+    Computes host representation environment state stateType s →
+    Computes host representation environment inputs (.stream input) xs →
+    Writes .streamMapAccum [step, state, inputs] expression →
+    Computes host representation environment expression (.stream output)
+      (Primitive.denote.{0} .streamMapAccum _ _ _ f s xs)
+  | .streamScan => ∀ stateType input environment step state inputs f s xs expression,
+    Computes host representation environment step
+      (.function stateType (.function input stateType)) f →
+    Computes host representation environment state stateType s →
+    Computes host representation environment inputs (.stream input) xs →
+    Writes .streamScan [step, state, inputs] expression →
+    Computes host representation environment expression (.stream stateType)
+      (Primitive.denote.{0} .streamScan _ _ f s xs)
+  | .streamUnfold => ∀ stateType output environment step state f s expression,
+    Computes host representation environment step
+      (.function stateType (.product none output stateType)) f →
+    Computes host representation environment state stateType s →
+    Writes .streamUnfold [step, state] expression →
+    Computes host representation environment expression (.stream output)
+      (Primitive.denote.{0} .streamUnfold _ _ f s)
+  | .sequenceUnfold => ∀ stateType output environment step state f s expression,
+    Computes host representation environment step
+      (.function stateType (.option (.product none output stateType))) f →
+    Computes host representation environment state stateType s →
+    Writes .sequenceUnfold [step, state] expression →
+    Computes host representation environment expression (.sequence output)
+      (Primitive.denote.{0} .sequenceUnfold _ _ f s)
+  | .resumptionUnfold => ∀ stateType output result environment step state f s expression,
+    Computes host representation environment step
+      (.function stateType (.sum result (.product none output stateType))) f →
+    Computes host representation environment state stateType s →
+    Writes .resumptionUnfold [step, state] expression →
+    Computes host representation environment expression (.resumption output result)
+      (Primitive.denote.{0} .resumptionUnfold _ _ _ f s)
+  | .monadPure => ∀ item environment value x expression,
+    Computes host representation environment value item x →
+    Writes .monadPure [value] expression →
+    Computes host representation environment expression (.monadic item)
+      (letI := interpretation.monadInstance;
+        Primitive.denote.{0} .monadPure interpretation.types.monad _ x)
+  | .monadMap => ∀ domain codomain environment function computation f c expression,
+    Computes host representation environment function (.function domain codomain) f →
+    Computes host representation environment computation (.monadic domain) c →
+    Writes .monadMap [function, computation] expression →
+    Computes host representation environment expression (.monadic codomain)
+      (letI := interpretation.monadInstance;
+        Primitive.denote.{0} .monadMap interpretation.types.monad _ _ f c)
+  | .monadBind => ∀ domain codomain environment computation function c f expression,
+    Computes host representation environment computation (.monadic domain) c →
+    Computes host representation environment function (.function domain (.monadic codomain)) f →
+    Writes .monadBind [computation, function] expression →
+    Computes host representation environment expression (.monadic codomain)
+      (letI := interpretation.monadInstance;
+        Primitive.denote.{0} .monadBind interpretation.types.monad _ _ c f)
+  | .monadMap₂ => ∀ first second codomain environment function left right f x y expression,
+    Computes host representation environment function
+      (.function first (.function second codomain)) f →
+    Computes host representation environment left (.monadic first) x →
+    Computes host representation environment right (.monadic second) y →
+    Writes .monadMap₂ [function, left, right] expression →
+    Computes host representation environment expression (.monadic codomain)
+      (letI := interpretation.monadInstance;
+        Primitive.denote.{0} .monadMap₂ interpretation.types.monad _ _ _ f x y)
+  | .monadicStreamUnfold => ∀ stateType output environment step state f s expression,
+    Computes host representation environment step
+      (.function stateType (.monadic (.product none output stateType))) f →
+    Computes host representation environment state stateType s →
+    Writes .monadicStreamUnfold [step, state] expression →
+    Computes host representation environment expression (.monadicStream output)
+      (letI := interpretation.monadInstance;
+        Primitive.denote.{0} .monadicStreamUnfold interpretation.types.monad _ _ f s)
+  | .monadicStreamUnfoldOption => ∀ stateType output environment step state f s expression,
+    Computes host representation environment step
+      (.function stateType (.monadic (.option (.product none output stateType)))) f →
+    Computes host representation environment state stateType s →
+    Writes .monadicStreamUnfoldOption [step, state] expression →
+    Computes host representation environment expression (.monadicStream output)
+      (letI := interpretation.monadInstance;
+        Primitive.denote.{0} .monadicStreamUnfoldOption interpretation.types.monad _ _ f s)
+  | .monadicStreamMapAccum =>
+    ∀ stateType input output environment step state inputs f s xs expression,
+    Computes host representation environment step
+      (.function stateType (.function input (.monadic (.product none output stateType)))) f →
+    Computes host representation environment state stateType s →
+    Computes host representation environment inputs (.stream input) xs →
+    Writes .monadicStreamMapAccum [step, state, inputs] expression →
+    Computes host representation environment expression (.monadicStream output)
+      (letI := interpretation.monadInstance;
+        Primitive.denote.{0} .monadicStreamMapAccum interpretation.types.monad _ _ _ f s xs)
+  | .monadicStreamScan => ∀ stateType input environment step state inputs f s xs expression,
+    Computes host representation environment step
+      (.function stateType (.function input (.monadic stateType))) f →
+    Computes host representation environment state stateType s →
+    Computes host representation environment inputs (.stream input) xs →
+    Writes .monadicStreamScan [step, state, inputs] expression →
+    Computes host representation environment expression (.monadicStream stateType)
+      (letI := interpretation.monadInstance;
+        Primitive.denote.{0} .monadicStreamScan interpretation.types.monad _ _ f s xs)
+  | .monadicStreamMap => ∀ domain codomain environment function stream f s expression,
+    Computes host representation environment function (.function domain codomain) f →
+    Computes host representation environment stream (.monadicStream domain) s →
+    Writes .monadicStreamMap [function, stream] expression →
+    Computes host representation environment expression (.monadicStream codomain)
+      (letI := interpretation.monadInstance;
+        Primitive.denote.{0} .monadicStreamMap interpretation.types.monad _ _ f s)
+  | .monadicResumptionUnfold =>
+    ∀ stateType output result environment step state f s expression,
+    Computes host representation environment step
+      (.function stateType (.monadic (.sum result (.product none output stateType)))) f →
+    Computes host representation environment state stateType s →
+    Writes .monadicResumptionUnfold [step, state] expression →
+    Computes host representation environment expression (.monadicResumption output result)
+      (letI := interpretation.monadInstance;
+        Primitive.denote.{0} .monadicResumptionUnfold interpretation.types.monad _ _ _ f s)
+  | .sequenceMap | .streamZip | .streamCons | .streamTail | .sequenceDestruct | .streamConst
+  | .sequenceNil | .sequenceCons | .computationFail | .resumptionOutputs
+  | .monadicResumptionOutputs => False
 
 /-- The rule of the boolean that holds writes the literal `true`, so its assumption holds in the
 model. -/

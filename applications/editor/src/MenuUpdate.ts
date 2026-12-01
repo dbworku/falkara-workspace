@@ -17,6 +17,7 @@ import {
   EditorDef,
   type EditorModel,
   boundsOf,
+  isExpert,
   quickOptionsOf,
   selectedBoxesOf,
   toCanvas,
@@ -34,6 +35,7 @@ const withQuickBox = (
   // The row of the input port the wire enters, among the inputs of the box as the design with it places it.
   const index = Option.match(
     Palette.ofBox(
+      isExpert(model),
       [...model.design.boxes, { primitive: option.primitive.name }],
       option.primitive.name,
     ),
@@ -157,7 +159,7 @@ export const menuUpdate = {
         at: Option.getOrElse(
           Option.map(
             Option.flatMap(Option.fromNullishOr($.model.selected), (selected) =>
-              boundsOf($.model.design, selected),
+              boundsOf($.model.design, isExpert($.model), selected),
             ),
             (bounds) => ({ x: bounds.x + bounds.width, y: bounds.y }),
           ),

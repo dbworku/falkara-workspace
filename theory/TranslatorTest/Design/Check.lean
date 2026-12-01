@@ -73,7 +73,7 @@ info: {
     }
   }
 }
-// Written by the translator from the design `Twice`, so every change by hand is lost when the translator runs.
+// Written by the design program from the design `Twice`, so every change by hand is lost when the design program runs.
 import { MealyMachine } from '@falkara/simulation';
 import { Rational, Stream } from 'effect';
 
@@ -91,7 +91,7 @@ export const box4 = MealyMachine.series(box1, box3);
 
 /** The term of the box `box-5` of the design, which the kernel of Lean checks. */
 export const box5 = MealyMachine.behavior(box4, [Rational.fromBigInt(0n), Rational.fromBigInt(0n)] as const, Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(2n))), [Rational.fromBigInt(1n)]));
-// Written by the translator from the design `Twice`, so every change by hand is lost when the translator runs.
+// Written by the design program from the design `Twice`, so every change by hand is lost when the design program runs.
 import { describe, expect, it } from '@effect/vitest';
 import { Effect, Rational, Stream } from 'effect';
 

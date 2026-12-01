@@ -106,8 +106,8 @@ def designFilesOf (theory : Lean.Name) (package extension name : String)
     terms := outcome.terms.filterMap fun (box, lean) ↦
       (effects.lookup box).map fun (binding, effect) ↦ (box, { lean, effect, binding })
     run := if refusals.isEmpty then outcome.run else none }
-  let header := s!"Written by the translator from the design `{name}`, so every change by hand is \
-    lost when the translator runs."
+  let header := s!"Written by the design program from the design `{name}`, so every change by \
+    hand is lost when the design program runs."
   if !refusals.isEmpty then return (diagnostics.render, none)
   match Effect.designModuleOf theory package header outcome.design with
   | .ok program =>

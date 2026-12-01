@@ -13,6 +13,19 @@ jobs:
       available: ${{ steps.discovery.outputs.is-update-available }}
       tags: ${{ steps.discovery.outputs.new-tags }}
     steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Lean
+        # Installs elan and Lean at the version that lean-toolchain pins, and nothing else.
+        uses: leanprover/lean-action@fe408643ea7367d8c0404a8be3975bb145f5fb64 # v1.7.0
+        with:
+          lake-package-directory: theory
+          auto-config: false
+          use-mathlib-cache: false
+          use-github-cache: false
+      - name: Make the Lean of the theory the default of elan
+        # The action sets up Lean in the root of the repository, which holds no lean-toolchain, so elan runs its default there; the action passes it no `lake_package_directory` until leanprover-community/mathlib-update-action#13 is merged.
+        run: elan default "$(cat theory/lean-toolchain)"
       - name: Find the releases of Mathlib newer than the one the theory requires
         id: discovery
         uses: leanprover-community/mathlib-update-action@f8e3259913597ef668a7b360aa97eb3ebdfbc4c9 # main, 2026-10-02
@@ -34,6 +47,19 @@ jobs:
       matrix:
         tag: ${{ fromJSON(needs.Discovery.outputs.tags) }}
     steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Lean
+        # Installs elan and Lean at the version that lean-toolchain pins, and nothing else.
+        uses: leanprover/lean-action@fe408643ea7367d8c0404a8be3975bb145f5fb64 # v1.7.0
+        with:
+          lake-package-directory: theory
+          auto-config: false
+          use-mathlib-cache: false
+          use-github-cache: false
+      - name: Make the Lean of the theory the default of elan
+        # As for the discovery: the action sets up Lean in the root of the repository, which holds no lean-toolchain.
+        run: elan default "$(cat theory/lean-toolchain)"
       - name: Move the theory to the release and open a pull request, or an issue where the theory fails to build
         uses: leanprover-community/mathlib-update-action/do-update@f8e3259913597ef668a7b360aa97eb3ebdfbc4c9 # main, 2026-10-02
         with:

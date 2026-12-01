@@ -449,6 +449,18 @@ A primitive that Effect does not implement fails the translation of every defini
 - Read from: `Stream'.Seq.destruct`
 - Reason: a stream of Effect gives its first element and the rest only by an effect, which the translator does not write yet
 
+## Exported functions without a theorem
+
+A function that the binding exports and that no theorem that it exports states is checked by its vectors alone, at their own values, as no test of a theorem draws data for it.
+
+- `Falkara.Cli.isPortableFilenameCharacter`
+- `Falkara.Cli.isPortableFilename`
+- `Falkara.Cli.hasTrailingPeriod`
+- `Falkara.Presentation.Chromaticity.z`
+- `Falkara.Simulation.MealyMachine.feedback`
+- `Falkara.Simulation.ResumptionCoalgebra.toSequenceCoalgebra`
+- `Falkara.Simulation.ResumptionCoalgebra.stepsM`
+
 ## Harness
 
 A test trusts, beyond the rules, the functions of Effect below, which draw, read, run, and compare its values, as it measures with them and no rule states them.

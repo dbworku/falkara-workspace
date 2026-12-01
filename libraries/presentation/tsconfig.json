@@ -1,9 +1,8 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "lib": ["es2022"], // Built-in API checked against the default build target of Vite.
-    "module": "preserve", // Imports resolved by Rolldown instead.
-    "types": ["vite-plus/client"] // Host API of the tests checked against the client of Vite+.
-  },
-  "include": ["**/*.ts"]
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.test.json" }
+  ]
 }

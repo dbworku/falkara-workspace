@@ -62,7 +62,7 @@ def StreamCoalgebra.behavior {Output : Type u} (coalgebra : StreamCoalgebra Outp
 /-- The steps of a stream coalgebra, which gives from every state the stream of the steps that the
 coalgebra takes from the state on, each an output with the next state, the behavior of the
 coalgebra whose output is the whole step. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
+@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
 def StreamCoalgebra.steps {Output : Type u} (coalgebra : StreamCoalgebra Output)
     (state : coalgebra.V) : Stream' ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
   Stream'.corec' (fun current ↦
@@ -71,6 +71,7 @@ def StreamCoalgebra.steps {Output : Type u} (coalgebra : StreamCoalgebra Output)
 
 /-- The coalgebra that maps every output of a stream coalgebra by a function, upon the state space
 of the coalgebra. -/
+@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def StreamCoalgebra.mapOutput {Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : StreamCoalgebra Output m)
     (f : (output : Output) → MappedOutput) : StreamCoalgebra MappedOutput m where
@@ -81,6 +82,7 @@ def StreamCoalgebra.mapOutput {Output MappedOutput : Type u} {m : Type u → Typ
 
 /-- The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and
 gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra. -/
+@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def StreamCoalgebra.toMealyMachine {Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : StreamCoalgebra Output m) : MealyMachine PUnit Output m where
   V := coalgebra.V
@@ -90,7 +92,7 @@ def StreamCoalgebra.toMealyMachine {Output : Type u} {m : Type u → Type u} [Mo
 
 /-- The behavior of a stream coalgebra in a monad, which gives from every state the stream in the
 monad of the outputs that the coalgebra gives from the state on. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
+@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
 def StreamCoalgebra.behaviorM {Output : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (coalgebra : StreamCoalgebra Output m) (state : coalgebra.V) : MonadicStream m Output :=
   MonadicStream.unfold (fun current ↦
@@ -99,7 +101,7 @@ def StreamCoalgebra.behaviorM {Output : Type u} {m : Type u → Type u} [Monad m
 
 /-- The steps of a stream coalgebra in a monad, which gives from every state the stream in the monad
 of the steps that the coalgebra takes from the state on, each an output with the next state. -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
+@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
 def StreamCoalgebra.stepsM {Output : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (coalgebra : StreamCoalgebra Output m) (state : coalgebra.V) :
     MonadicStream m ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
@@ -108,6 +110,29 @@ def StreamCoalgebra.stepsM {Output : Type u} {m : Type u → Type u} [Monad m] [
       (coalgebra.str current : m (Output × coalgebra.V))) state
 
 namespace StreamCoalgebra
+
+/-- The coalgebra that maps every output of a stream coalgebra by a function is the image of the
+coalgebra under the functor of coalgebras of the natural transformation that maps every output by
+the function. -/
+@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
+theorem mapOutput_eq_functorOfNatTrans_obj {Output MappedOutput : Type u} {m : Type u → Type u}
+    [Monad m] [LawfulMonad m] (coalgebra : StreamCoalgebra Output m)
+    (f : (output : Output) → MappedOutput) :
+    coalgebra.mapOutput f = (CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
+      (CategoryTheory.Functor.whiskerRight (binaryProductFunctor.map (TypeCat.ofHom f))
+        (CategoryTheory.ofTypeFunctor m))).obj coalgebra :=
+  rfl
+
+/-- The Mealy machine of a stream coalgebra is the image of the coalgebra under the functor of
+coalgebras of the natural transformation into the functions from the type with one value. -/
+@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
+theorem toMealyMachine_eq_functorOfNatTrans_obj {Output : Type u} {m : Type u → Type u}
+    [Monad m] [LawfulMonad m] (coalgebra : StreamCoalgebra Output m) :
+    coalgebra.toMealyMachine = (CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
+      (CategoryTheory.CategoryStruct.comp (CategoryTheory.Functor.rightUnitor _).inv
+        (CategoryTheory.Functor.whiskerLeft _ CategoryTheory.Coyoneda.punitIso.inv))).obj
+      coalgebra :=
+  rfl
 
 /-- In the identity monad, every prefix of the behavior of a stream coalgebra in a monad is the
 prefix of its behavior. -/
@@ -168,6 +193,7 @@ theorem behaviorM_toMealyMachine {Output : Type u} {m : Type u → Type u} [Mona
 
 /-- The behavior of a stream coalgebra at a state opens with the output that the coalgebra gives
 from the state and goes on with the behavior at the next state. -/
+@[counterpart Jacobs.introductionToCoalgebra "Corollary 2.3.6.1"]
 theorem behavior_eq {Output : Type u} (coalgebra : StreamCoalgebra Output)
     (state : coalgebra.V) :
     coalgebra.behavior state =

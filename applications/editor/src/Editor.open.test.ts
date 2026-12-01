@@ -54,7 +54,7 @@ const unsaved = HtmlLocator.role('img', { name: 'Unsaved changes' });
 describe('OpenDesign', () => {
   it.effect('opens a file that holds a design whose wires unify', () =>
     Effect.gen(function* () {
-      const message = yield* OpenDesign.make({ file: wiredFile }).effect;
+      const message = yield* OpenDesign.make({ file: wiredFile, expert: true }).effect;
 
       expect(message).toStrictEqual(
         EditorMessage.OpenedDesign({ name: 'Wired.design.json', design: wired }),
@@ -66,7 +66,7 @@ describe('OpenDesign', () => {
     Effect.gen(function* () {
       const file = new File(['{"boxes":'], 'Broken.design.json');
 
-      const message = yield* OpenDesign.make({ file }).effect;
+      const message = yield* OpenDesign.make({ file, expert: true }).effect;
 
       expect(message).toStrictEqual(
         EditorMessage.RefusedDesign({
@@ -84,13 +84,13 @@ describe('OpenDesign', () => {
         'Unjoined.design.json',
       );
 
-      const message = yield* OpenDesign.make({ file }).effect;
+      const message = yield* OpenDesign.make({ file, expert: true }).effect;
 
       expect(message).toStrictEqual(
         EditorMessage.RefusedDesign({
           name: 'Unjoined.design.json',
           reason:
-            'The file holds no design: Expected every wire to join two boxes of the design\n  at ["wires"]',
+            'The file holds no design: A wire joins a box that the design lacks\n  at ["wires"]',
         }),
       );
     }),
@@ -118,7 +118,7 @@ describe('OpenDesign', () => {
         'Mismatched.design.json',
       );
 
-      const message = yield* OpenDesign.make({ file }).effect;
+      const message = yield* OpenDesign.make({ file, expert: true }).effect;
 
       expect(message).toStrictEqual(
         EditorMessage.RefusedDesign({
@@ -134,13 +134,14 @@ describe('OpenDesign', () => {
     { name: 'Accumulator.wiring.json', json: accumulatorFile },
     { name: 'Twice.wiring.json', json: twiceFile },
   ])(
-    'opens the diagram of signals $name of the translator, with the values of its parameters',
+    'opens the diagram of signals $name of the program `design`, with the values of its parameters',
     ({ name, json }) =>
       Effect.gen(function* () {
         const design = Schema.decodeExit(Design.Design)(json);
 
         const message = yield* OpenDesign.make({
           file: new File([JSON.stringify(json)], name, { type: 'application/json' }),
+          expert: true,
         }).effect;
 
         expect(
@@ -167,7 +168,7 @@ describe('OpenDesign', () => {
         'Looped.wiring.json',
       );
 
-      const message = yield* OpenDesign.make({ file }).effect;
+      const message = yield* OpenDesign.make({ file, expert: true }).effect;
 
       expect(message).toStrictEqual(
         EditorMessage.RefusedDesign({
@@ -186,7 +187,7 @@ describe('update', () => {
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
-        const opened = yield* OpenDesign.make({ file: wiredFile }).effect;
+        const opened = yield* OpenDesign.make({ file: wiredFile, expert: true }).effect;
         story
           .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
           .send(EditorMessage.PressedCanvasArrow({ key: 'ArrowLeft' }));
@@ -258,7 +259,7 @@ describe('view', () => {
     () =>
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(Editor, {});
-        const opened = yield* OpenDesign.make({ file: wiredFile }).effect;
+        const opened = yield* OpenDesign.make({ file: wiredFile, expert: true }).effect;
 
         scene
           .subscription(

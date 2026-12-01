@@ -143,7 +143,9 @@ def isClosed (bound : List String) : Nat → Expression → Bool
       isClosed (bound ++ parameters.flatMap fun | .mk binding _ => bindingNamesOf fuel binding)
         fuel body
     | .arrow _ _ _ _ (.block _) => false
-    | .object properties => properties.all fun | .mk _ _ value => isClosed bound fuel value
+    | .object properties => properties.all fun
+      | .mk _ _ value | .spread value => isClosed bound fuel value
+      | .computed key value => bound.contains key && isClosed bound fuel value
     | .array elements => elements.all (isClosed bound fuel)
 
 /-- Gives the expressions that a template holds as they stand, the expressions that name no

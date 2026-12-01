@@ -11,6 +11,7 @@ import {
   type EditorModel,
   aimedOf,
   boxAt,
+  isExpert,
   pointerOf,
   rejectedOf,
 } from '#src/EditorDefinition';
@@ -20,7 +21,7 @@ import * as Typing from '#src/Typing';
 
 /** What drawing a wire into the design of the editor changes, when the types of the design with the wire unify and the wire closes no loop through no delay: the design gains the wire, in one step of the history, and the wire is selected, so that the inspector shows it at once, and no refusal stands. Otherwise the design stays as it is and keeps the refusal of the wire, which the canvas announces and the inspector shows. */
 const withWire = (model: EditorModel, wire: Design.Wire) =>
-  Result.match(Typing.solve(Design.connect(wire)(model.design)), {
+  Result.match(Typing.solve(Design.connect(wire)(model.design), isExpert(model)), {
     onSuccess: () =>
       ({
         ...recorded(model, null),
@@ -31,7 +32,7 @@ const withWire = (model: EditorModel, wire: Design.Wire) =>
     onFailure: (refusal) =>
       ({
         refused: refusal,
-        ...withToast(model, 'error', refusalOf(model.design, refusal)),
+        ...withToast(model, 'error', refusalOf(model.design, isExpert(model), refusal)),
       }) satisfies UiStruct.EvolveFields<EditorModel>,
   });
 

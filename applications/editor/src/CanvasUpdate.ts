@@ -13,6 +13,7 @@ import {
   type Pointer,
   type View,
   boundsOf,
+  isExpert,
   marqueedOf,
   selectedBoxesOf,
   toCanvas,
@@ -272,7 +273,7 @@ export const canvasUpdate = {
       Option.all([
         Option.fromNullishOr(size),
         Option.flatMap(Option.fromNullishOr($.model.selected), (entity) =>
-          boundsOf($.model.design, entity),
+          boundsOf($.model.design, isExpert($.model), entity),
         ),
       ]),
       {

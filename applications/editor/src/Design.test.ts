@@ -49,7 +49,7 @@ describe('fromJson', () => {
     );
   });
 
-  it('reads the sample design of the translator, `designs/Twice.design.json`', () => {
+  it('reads the sample design of the program `design`, `designs/Twice.design.json`', () => {
     const design = Schema.decodeExit(Design.Design)(twice);
 
     expect(Exit.map(design, (design) => design.boxes.map((box) => box.primitive))).toStrictEqual(

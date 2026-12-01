@@ -51,7 +51,10 @@ A primitive is a leaf of the checker where it takes no type parameter and no inp
 machine, and takes a value for every parameter, a rational number or a pair of such, as the
 checker reads values alone and no text of Lean. The palette offers as well the plumbing of a
 diagram of signals, the inputs, the outputs, the delays, and the pairs and their components, each
-with the ports that the compiler of `Checker.Design.Wiring` gives its kind.
+with the ports and the parameters that the compiler of `Checker.Design.Wiring` gives its kind, the
+delay marked as such, and gives every primitive that takes no input and gives a machine alone the
+ports and the parameters of its box in a diagram of signals, those of a leaf of the compiler, so the
+editor names no port of the compiler and tells no delay by its shape.
 -/
 
 public section
@@ -94,6 +97,19 @@ structure Primitive where
   parameters : List Port
   /-- The texts that declare the primitive. -/
   source : Source
+  /-- Whether the primitive is the delay of a diagram of signals, which gives at every step what
+  its input took at the step before, so that a loop of wires through it closes over a step. -/
+  delay : Bool := false
+  deriving Repr, BEq
+
+/-- The ports and the parameters that a box of a primitive takes in a diagram of signals. -/
+structure Signals where
+  /-- The input ports, each of which takes the wire of one signal. -/
+  inputs : List Port
+  /-- The output ports, each of which gives one signal. -/
+  outputs : List Port
+  /-- The parameters, the parameters of the primitive and those that the checker reads besides. -/
+  parameters : List Port
   deriving Repr, BEq
 
 /-- Gives the words of a name in camel case or in Pascal case, each opening at a capital letter but
@@ -126,28 +142,50 @@ def Primitive.isLeaf (primitive : Primitive) : Bool :=
   primitive.typeParameters.isEmpty && primitive.inputs.isEmpty &&
     primitive.outputs.map (·.name) == ["machine"] && primitive.parameters.all (·.type.isValue)
 
-/-- The plumbing of a diagram of signals, each with the ports that the compiler gives its kind, the
-type of every port and every value of it a type parameter or a pair of type parameters: the input
-with the stream of its values, the output, the delay with its initial value, the pair, and its
-first and its second component. -/
+/-- Gives the ports and the parameters of a box of a primitive in a diagram of signals, where the
+primitive takes no input and gives a machine alone, at its one output `machine`, as the compiler of
+the checker takes it as a leaf: the inputs of the machine at the input of a leaf, its outputs at the
+output of a leaf, and beside the parameters of the primitive the state that the machine starts
+from, where the state holds more than the one value of the type of one value; or none for every
+other primitive, whose box takes and gives what the primitive does. -/
+def Primitive.signals? (primitive : Primitive) : Option Signals :=
+  match primitive.inputs, primitive.outputs with
+  | [], [{ name := "machine", type := .named _ [input, output, state] }] =>
+    -- The ports of a leaf are those of its kind, whatever the types of its machine.
+    let kind := Wiring.Kind.leaf default
+    let portsOf := fun (names : List String) (type : TypeTerm) ↦
+      names.map fun name ↦ ({ name, type } : Port)
+    some {
+      inputs := portsOf kind.inputs input
+      outputs := portsOf kind.outputs output
+      parameters := primitive.parameters ++ if state == .unit then [] else
+        portsOf kind.parameters state }
+  | _, _ => none
+
+/-- The plumbing of a diagram of signals, each with the ports and the parameters that the compiler
+gives its kind, the type of every port and every value of it a type parameter or a pair of type
+parameters: the input with the stream of its values, the output, the delay with its initial value,
+which is marked as the delay, the pair, and its first and its second component. -/
 def plumbing : List Primitive :=
   let value := TypeTerm.variable "Value"
   let first := TypeTerm.variable "First"
   let second := TypeTerm.variable "Second"
   let pair := TypeTerm.product first second
   let primitiveOf := fun (name description : String) (kind : Wiring.Kind)
-      (typeParameters : List String) (inputs outputs : List TypeTerm) (parameters : List Port) ↦
+      (typeParameters : List String) (inputs outputs parameters : List TypeTerm) ↦
     ({ name := s!"Wiring.{name}", declaration := .anonymous, title := titleOf name, description
-       typeParameters, parameters, source := { lean := "", effect := "" }
+       typeParameters, source := { lean := "", effect := "" }, delay := kind == .delay
        inputs := (kind.inputs.zip inputs).map fun (name, type) ↦ { name, type }
-       outputs := (kind.outputs.zip outputs).map fun (name, type) ↦ { name, type } } : Primitive)
+       outputs := (kind.outputs.zip outputs).map fun (name, type) ↦ { name, type }
+       parameters := (kind.parameters.zip parameters).map fun (name, type) ↦ { name, type } } :
+      Primitive)
   [primitiveOf "input" "An input of the diagram, the signal of a stream of values." .input
-      ["Value"] [] [value] [{ name := "inputs", type := .stream value }],
+      ["Value"] [] [value] [.stream value],
     primitiveOf "output" "An output of the diagram, the signal that it gives." .output ["Value"]
       [value] [] [],
     primitiveOf "delay"
       "A delay, which gives at every step the value that its input took at the step before." .delay
-      ["Value"] [value] [value] [{ name := "initial", type := value }],
+      ["Value"] [value] [value] [value],
     primitiveOf "pair" "The pair of two signals." .pair ["First", "Second"] [first, second] [pair]
       [],
     primitiveOf "first" "The first component of a signal that is a pair." .first
@@ -189,7 +227,7 @@ def primitivesOf (theory packageNamespace : Lean.Name) (definitions : List (Lean
     | some parameter => throw (PaletteRefusal.undeterminedImplicit name parameter)
     | none => pure ()
   module.declarations.filterMapM fun declaration ↦ match declaration with
-    | .bundle reference documentation _ typeParameters _ fields => do
+    | .bundle reference documentation _ _ typeParameters _ fields => do
       let name := reference.declaration
       let identities := typeParameters.filterMap fun parameter ↦ match parameter.default with
         | some (.constructor (.identity _)) => some parameter.name

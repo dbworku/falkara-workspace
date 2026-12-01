@@ -11,9 +11,11 @@ public import Mathlib.Data.Nat.Notation
 /-!
 # Citation
 
-The module defines a work that the theory cites, a file of a data set, an item of a work, and the
+The module defines a work that the theory cites, a file of a data set, an item of a work, the
 record of the item that every declaration of the theory states, which the attribute `counterpart`
-of `Citation.Counterpart` fills while a module compiles and the translator reads when it runs.
+of `Citation.Counterpart` fills while a module compiles and the translator reads when it runs, and
+the record of the reason that a declaration states no item, which the attribute fills as well and
+the linter of `Citation.Linter` reads.
 
 ## Implementation Notes
 
@@ -69,5 +71,15 @@ initialize citationExtension : Lean.MapDeclarationExtension Item ← Lean.mkMapD
 /-- Gives the item of a work that a declaration states, where the theory cites one. -/
 def citationOf? (environment : Lean.Environment) (declaration : Lean.Name) : Option Item :=
   citationExtension.find? environment declaration
+
+/-- The record of the reason that every declaration of the theory that states no item of a work
+states none, such as a construction of the theory itself. -/
+initialize noCounterpartExtension : Lean.MapDeclarationExtension String ←
+  Lean.mkMapDeclarationExtension
+
+/-- Gives the reason that a declaration states no item of a work, where the theory records one. -/
+def noCounterpartReasonOf? (environment : Lean.Environment) (declaration : Lean.Name) :
+    Option String :=
+  noCounterpartExtension.find? environment declaration
 
 end Falkara.Citation

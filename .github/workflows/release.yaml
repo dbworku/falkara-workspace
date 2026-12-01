@@ -37,6 +37,11 @@ jobs:
         run: npm install --global npm@12
       - name: Install the dependencies
         run: npm ci
+      - name: Pack the libraries that the editor imports
+        # The editor imports Presentation and Simulation as they ship, from their dist, which the type check of the editor reads and its Vite config loads, as Vitest loads the config of every project for a run of any one.
+        run: |
+          npx vp -C libraries/presentation pack
+          npx vp -C libraries/simulation pack
       - name: Format, lint and type check
         # Nothing is versioned or published that fails the checks, even when pushed to main without a pull request.
         run: npm run check
