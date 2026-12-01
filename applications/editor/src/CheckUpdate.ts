@@ -38,38 +38,31 @@ export class CheckDesign extends Command.Service<CheckDesign>()('editor/CheckDes
             ),
           ),
           Effect.flatMap(HttpClientResponse.schemaBodyJson(Diagnostics.Answered)),
+          Effect.map((answer) =>
+            'diagnostics' in answer ? answer : { diagnostics: answer, outputs: null },
+          ),
           Effect.matchEffect({
-            onSuccess: (answer) =>
-              'diagnostics' in answer
-                ? Effect.succeed(EditorMessage.SucceededCheckDesign(answer))
-                : // The checker of production gives the run of a diagram it accepts, which the editor runs where the design is to run, and checks against the kernel of Lean.
-                  Option.match(
-                    Option.filter(Option.fromNullishOr(answer.run), () => run),
-                    {
-                      onNone: () =>
-                        Effect.succeed(
+            // Both checkers give the run of a diagram that Lean accepts, which the editor runs where the design is to run, checks against the kernel of Lean, and adds the outputs of its output boxes to those of the program, which gives a box of a diagram no stream.
+            onSuccess: ({ diagnostics, outputs }) =>
+              Option.match(
+                Option.filter(Option.fromNullishOr(diagnostics.run), () => run),
+                {
+                  onNone: () =>
+                    Effect.succeed(EditorMessage.SucceededCheckDesign({ diagnostics, outputs })),
+                  onSome: (given) =>
+                    Run.run(design, given).pipe(
+                      Effect.match({
+                        onSuccess: (ran) =>
                           EditorMessage.SucceededCheckDesign({
-                            diagnostics: answer,
-                            outputs: null,
+                            diagnostics,
+                            outputs: { ...outputs, ...Run.outputsOf(design, ran) },
                           }),
-                        ),
-                      onSome: (given) =>
-                        Run.run(design, given).pipe(
-                          Effect.match({
-                            onSuccess: (outputs) =>
-                              EditorMessage.SucceededCheckDesign({
-                                diagnostics: answer,
-                                outputs: Run.outputsOf(design, outputs),
-                              }),
-                            onFailure: (fault) =>
-                              EditorMessage.FaultedRunDesign({
-                                diagnostics: answer,
-                                fault: fault.reason,
-                              }),
-                          }),
-                        ),
-                    },
-                  ),
+                        onFailure: (fault) =>
+                          EditorMessage.FaultedRunDesign({ diagnostics, fault: fault.reason }),
+                      }),
+                    ),
+                },
+              ),
             onFailure: (error) =>
               Effect.succeed(EditorMessage.FailedCheckDesign({ reason: error.message })),
           }),

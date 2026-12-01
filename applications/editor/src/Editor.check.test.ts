@@ -265,8 +265,8 @@ describe('signals', () => {
   );
 });
 
-describe('run of production', () => {
-  // Runs the diagram `Accumulator` as the checker of production answers it, with the diagnostics given, whose run holds the outputs of the kernel of Lean or others.
+describe('run of a diagram', () => {
+  // Runs the diagram `Accumulator` as a checker answers it, with the answer given, whose run holds the outputs of the kernel of Lean or others.
   const runWith = (answer: unknown) =>
     Effect.gen(function* () {
       const design = yield* Schema.decodeEffect(Design.Design)(accumulatorFile);
@@ -315,6 +315,27 @@ describe('run of production', () => {
       }),
   );
 
+  it.effect(
+    'runs the term that the development server gives as well and adds the outputs of the output boxes to those of the program',
+    () =>
+      Effect.gen(function* () {
+        const message = yield* runWith({
+          diagnostics: accumulatorDiagnostics,
+          outputs: { 'box-4': ['0'] },
+        });
+        const diagnostics = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(
+          accumulatorDiagnostics,
+        );
+
+        expect(message).toStrictEqual(
+          EditorMessage.SucceededCheckDesign({
+            diagnostics,
+            outputs: { 'box-4': ['0'], 'box-5': ['1', '3', '5', '7', '9'] },
+          }),
+        );
+      }),
+  );
+
   it.effect('says the program is at fault where its outputs differ from those of the kernel', () =>
     Effect.gen(function* () {
       const message = yield* runWith({
@@ -351,7 +372,49 @@ describe('view', () => {
           .expect(HtmlLocator.role('group', { name: 'Signature of Series in Effect' }))
           .toHaveText(/^export interface Series \{/)
           .expect(Locator.inside(inspector, Locator.text('Not checked yet.')))
-          .toHaveCount(2);
+          .toHaveCount(1);
+      }),
+  );
+
+  it.effect(
+    'shows what an output box gave in a run of production without texts of Lean or Effect, and says why a leaf has no term',
+    () =>
+      Effect.gen(function* () {
+        const scene = yield* HtmlScene.make(Editor, {});
+        const diagnostics = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(
+          accumulatorDiagnostics,
+        );
+        const message = yield* CheckDesign.make({
+          design: Design.empty,
+          run: true,
+          file: null,
+        }).effect.pipe(
+          Effect.provide(
+            CheckDesign.layerTest({ ...diagnostics, terms: {} }, { 'box-1': ['1', '3', '5'] }),
+          ),
+        );
+
+        scene
+          .subscription('capabilities', answered(production))
+          .click(HtmlLocator.role('button', { name: 'Output' }))
+          .click(HtmlLocator.role('button', { name: 'Add' }))
+          .click(HtmlLocator.role('button', { name: 'Run' }))
+          .resolve(CheckDesign, message)
+          .click(HtmlLocator.role('group', { name: 'Output 1' }))
+          .expect(HtmlLocator.role('group', { name: 'Outputs of Output 1 in Effect' }))
+          .toHaveText('1, 3, 5')
+          .expect(Locator.inside(inspector, Locator.text('Lean and Effect')))
+          .toHaveCount(0)
+          .click(HtmlLocator.role('group', { name: 'Add 2' }))
+          .expect(
+            Locator.inside(
+              inspector,
+              Locator.text(
+                'Lean checked the diagram as one machine, which gives this box no term of its own.',
+              ),
+            ),
+          )
+          .toHaveCount(1);
       }),
   );
 
@@ -472,7 +535,7 @@ describe('view', () => {
           .expect(canvasStatus)
           .toHaveText('Changed since the last check.')
           .expect(Locator.inside(inspector, Locator.text('Changed since the last check.')))
-          .toHaveCount(2)
+          .toHaveCount(1)
           .expect(HtmlLocator.role('group', { name: 'Checked term of Mealy machine 1 in Lean' }))
           .toBeAbsent();
       }),

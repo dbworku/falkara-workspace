@@ -1,6 +1,6 @@
 import { Button, Field, Input } from '@effect/ui-kit';
 import * as stylex from '@stylexjs/stylex';
-import { Array, HashMap, Option, Rational, Record, Result } from 'effect';
+import { Array, Function, HashMap, Option, Rational, Record, Result } from 'effect';
 
 import type * as Design from '#src/Design';
 import type * as Diagnostics from '#src/Diagnostics';
@@ -16,7 +16,7 @@ import {
 } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 import * as Glyph from '#src/Glyph';
-import type * as Palette from '#src/Palette';
+import * as Palette from '#src/Palette';
 import { type Style, styled } from '#src/Styled';
 import * as Typing from '#src/Typing';
 import * as Value from '#src/Value';
@@ -195,7 +195,7 @@ const styles = stylex.create({
   },
 });
 
-/** The term of a box as the last check of the design gave it; or why there is none to show: the design was never checked, is being checked, changed since, or its check failed, or Lean gave the box no term. */
+/** The term of a box as the last check of the design gave it; or why there is none to show: the design was never checked, is being checked, changed since, or its check failed, Lean checked a diagram of signals as one machine, as the checker of production does, or Lean gave the box no term. */
 const checkedTermOf = (model: EditorModel, id: string): Result.Result<Diagnostics.Term, string> =>
   model.check === null
     ? Result.fail('Not checked yet.')
@@ -207,7 +207,11 @@ const checkedTermOf = (model: EditorModel, id: string): Result.Result<Diagnostic
           ? Result.fail('The last check failed.')
           : Result.fromOption(
               Record.get(model.check.diagnostics.terms, id),
-              () => 'Lean gave this box no term.',
+              Function.constant(
+                model.check.diagnostics.run === undefined
+                  ? 'Lean gave this box no term.'
+                  : 'Lean checked the diagram as one machine, which gives this box no term of its own.',
+              ),
             );
 
 /** The first elements the stream of a box gave as the last run of the design took them, if the design was run and has not changed since in a way Lean reads, and the box is a stream. */
@@ -224,7 +228,16 @@ const codeBlock = EditorDef.fragment((h, key: string, label: string, text: strin
   ).children(text),
 );
 
-/** The texts of the primitive of a box in Lean and in Effect: the definition and the signature the primitive is declared by, always, the term the kernel of Lean checked for the box and the expression the program `design` writes for it, after a check of the design as it stands, else why there are none, and the first elements the expression gave, after a run of a box that is a stream. The editor writes no term and computes no element itself, as the checker and the program of the design are the ones that give them. */
+/** The first elements that a box gave in the last run of the design, under a heading of their own, as the run is what the person looks for after Run. */
+const runPanel = EditorDef.fragment((h, name: string, outputs: ReadonlyArray<string>) => [
+  styled(h.h3.key('run'), common.subheading).children('Run'),
+  styled(h.p.key('outputs-note'), styles.description).children(
+    `The first ${outputs.length} elements that the last run gave:`,
+  ),
+  codeBlock(h, 'outputs', `Outputs of ${name} in Effect`, outputs.join(', ')),
+]);
+
+/** The texts of the primitive of a box in Lean and in Effect: the definition and the signature the primitive is declared by, always, and the term the kernel of Lean checked for the box and the expression the program `design` writes for it, after a check of the design as it stands, else one note of why there are none. The editor writes no term itself, as the checker and the program of the design are the ones that give them. */
 const sourcePanel = EditorDef.fragment(
   (
     h,
@@ -232,14 +245,13 @@ const sourcePanel = EditorDef.fragment(
     primitive: Palette.Primitive,
     checked: Result.Result<Diagnostics.Term, string>,
     type: Option.Option<string>,
-    outputs: Option.Option<ReadonlyArray<string>>,
   ) =>
     styled(h.details.key('lean'), styles.source).children(
-      styled(h.summary, styles.fold).children('Lean'),
+      styled(h.summary, styles.fold).children('Lean and Effect'),
       styled(h.h4, common.subheading).children('Lean'),
       codeBlock(h, 'definition', `Definition of ${primitive.title} in Lean`, primitive.source.lean),
       Result.match(checked, {
-        onFailure: (note) => [styled(h.p.key('term-note'), styles.description).children(note)],
+        onFailure: () => [],
         onSuccess: (term) => [
           ...Option.toArray(
             Option.map(type, (type) =>
@@ -257,17 +269,9 @@ const sourcePanel = EditorDef.fragment(
         primitive.source.effect,
       ),
       Result.match(checked, {
-        onFailure: (note) => styled(h.p.key('expression-note'), styles.description).children(note),
-        onSuccess: (term) =>
+        onFailure: (note) => [styled(h.p.key('term-note'), styles.description).children(note)],
+        onSuccess: (term) => [
           codeBlock(h, 'expression', `Expression of ${name} in Effect`, term.effect),
-      }),
-      Option.match(outputs, {
-        onNone: () => [],
-        onSome: (outputs) => [
-          styled(h.p.key('outputs-note'), styles.description).children(
-            `The first ${outputs.length} elements the program gave:`,
-          ),
-          codeBlock(h, 'outputs', `Outputs of ${name} in Effect`, outputs.join(', ')),
         ],
       }),
     ),
@@ -600,14 +604,22 @@ export const boxProperties = EditorDef.fragment((h, model: EditorModel, found: P
           : wires.map((wire) => wireButton(wire, side === 'Output')),
       );
     }),
-    sourcePanel(
-      h,
-      name,
-      primitive,
-      checkedTermOf(model, box.id),
-      Option.flatMap(diagnostics, (diagnostics) => Record.get(diagnostics.types, box.id)),
-      outputsOf(model, box.id),
-    ),
+    ...Option.match(outputsOf(model, box.id), {
+      onNone: () => [],
+      onSome: (outputs) => runPanel(h, name, outputs),
+    }),
+    // A box of the plumbing has no text in Lean or Effect, as no declaration of the theory states it.
+    ...(Palette.categoryOf(primitive) === 'signals'
+      ? []
+      : [
+          sourcePanel(
+            h,
+            name,
+            primitive,
+            checkedTermOf(model, box.id),
+            Option.flatMap(diagnostics, (diagnostics) => Record.get(diagnostics.types, box.id)),
+          ),
+        ]),
     boxActions(h, 1),
   ];
 });
