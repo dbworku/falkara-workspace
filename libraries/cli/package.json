@@ -1,0 +1,20 @@
+{
+  "name": "@falkara/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#src/*": "./src/*.ts"
+  },
+  "exports": {
+    "./Filename": "./src/Filename.ts"
+  },
+  "dependencies": {
+    "effect": "4.1.6"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.1.6",
+    "vitest": "5.1.1"
+  }
+}
