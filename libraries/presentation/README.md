@@ -67,6 +67,37 @@ Schema.decodeUnknownExit(Schema.toCodecJson(Typography.ScaleOptions))(
 
 Every schema the modules export, such as `Typography.ScaleOptions`, works with validators outside Effect too once it passes through `Schema.toStandardSchemaV1`.
 
+## Color
+
+Colors start from light instead of a hex code. Each one comes down to a hue and a rule and every medium from sRGB to HDR writes it in a form of its own.
+
+```ts
+import * as Colorimetry from '@falkara/presentation/Colorimetry';
+import { Effect, Rational } from 'effect';
+
+Effect.gen(function* () {
+  // Hue: the light of 518 nm that mixes with the pink back to white, as one row of the CIE 1931 table gives it.
+  const hue = yield* Colorimetry.complementaryWavelength({
+    wavelength: 518,
+    xBar: Rational.makeUnsafe(4798504n, 100000000n),
+    yBar: Rational.makeUnsafe(6708752n, 10000000n),
+    zBar: Rational.makeUnsafe(8998272n, 100000000n),
+  });
+
+  // Rule: the purest color of that hue each medium shows.
+  return yield* Colorimetry.writeMedia(Colorimetry.purest({ hue }));
+});
+// Success: {
+//   srgb: 'color(srgb 1 0 0.79008)',
+//   displayP3: 'color(display-p3 1 0 0.83057)',
+//   rec2020: 'color(rec2020 1 0 0.91518)',
+//   rec2100Pq: 'color(rec2100-pq 0.58069 0 0.55857)',
+//   rec2100Hlg: 'color(rec2100-hlg 0.74999 0 0.70773)',
+// }
+```
+
+Light means what CIE colorimetry says it means. CIE 1931 lends the observer and the spectrum of D65 lends the white. Hue comes as a dominant or a complementary wavelength as CIE S 017 defines them and each medium comes from its own standard: sRGB and Display P3 from CSS Color 4 and Rec. 2020 and BT.2100 from the ITU. Every number stays exact and every color proves it fits the gamut of its medium before any CSS gets written.
+
 ## Modules
 
 - **Typography** turns three choices into a fluid type scale where every step stays resizable.
