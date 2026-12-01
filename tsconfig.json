@@ -1,30 +1,9 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "plugins": [
-      {
-        // Diagnostics stay on in the editor as well as in `vp check`: nothing else surfaces Oxlint results in the IDE, so there is no double reporting to avoid.
-        "name": "@effect/language-service",
-        // The modules Effect still marks unstable that this repository builds on by choice: the Node runtime every binary runs on.
-        "allowedUnstableApis": ["@effect/platform-node"]
-      }
-    ],
-    "target": "esnext",
-    "lib": ["esnext"],
-    "module": "preserve",
-    "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "isolatedModules": true,
-    "verbatimModuleSyntax": true,
-    "erasableSyntaxOnly": true,
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "noImplicitOverride": true,
-    "noImplicitReturns": true,
-    "noFallthroughCasesInSwitch": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true
-  }
+    "lib": ["es2024"], // Built-in API checked against Node.js 22.
+    "module": "preserve", // Imports resolved by Rolldown instead.
+    "types": ["node"] // Host API checked against Node.js 22.
+  },
+  "include": ["*.ts"]
 }
