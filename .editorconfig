@@ -1,0 +1,7 @@
+# Every file ends its last line with a newline, as POSIX defines a line. Oxfmt
+# keeps it in the files it formats, and the editor in every other file, such as
+# the modules of the theory.
+root = true
+
+[*]
+insert_final_newline = true
