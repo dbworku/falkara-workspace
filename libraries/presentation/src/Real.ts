@@ -1,4 +1,4 @@
-import { BigDecimal, Rational } from 'effect';
+import { BigDecimal, BigInt as Integer, Option, Rational } from 'effect';
 
 /** The bounds of a real number at a precision, a number of bits: two whole numbers over 2 to the precision, the lower at most the number and the upper at least it. */
 export interface Bounds {
@@ -33,35 +33,14 @@ const ceilDivide = (dividend: bigint, divisor: bigint): bigint => -floorDivide(-
 const bitLength = (value: bigint): number =>
   value === 0n ? 0 : value.toString(2).length - (value < 0n ? 1 : 0);
 
-/** The floor of the n-th root of a whole number that is not negative, by Newton's method on whole numbers, which decreases from above to the floor and stops there. */
-const rootFloor = (value: bigint, n: number): bigint => {
-  if (value < 2n) {
-    return value;
-  }
-  const degree = BigInt(n);
-  // A start above the root: 2 to the number of bits over n, rounded up.
-  let estimate = 1n << BigInt(Math.ceil(bitLength(value) / n));
-  for (;;) {
-    const next = ((degree - 1n) * estimate + value / estimate ** (degree - 1n)) / degree;
-    if (next >= estimate) {
-      return estimate;
-    }
-    estimate = next;
-  }
-};
+/** The floor of the n-th root of a whole number that is not negative, as Effect works it out. Every caller gives a whole number that is not negative and a degree from 2, so the root always exists and the call cannot fail. */
+const rootFloor = (value: bigint, n: number): bigint => Integer.nthRootUnsafe(value, n);
 
-/** The ceiling of the n-th root of a whole number that is not negative. */
+/** The ceiling of the n-th root of a whole number that is not negative: the floor, or the next whole number when the floor to the n-th falls short of the number. */
 const rootCeil = (value: bigint, n: number): bigint => {
   const floor = rootFloor(value, n);
   return floor ** BigInt(n) === value ? floor : floor + 1n;
 };
-
-/** Whether a rational number that is not negative is the n-th power of a rational number, and which: in lowest terms, it is exactly when its numerator and its denominator are each the n-th power of a whole number. */
-const rationalRoot = (value: Rational.Rational, n: number): Rational.Rational | undefined =>
-  rootFloor(value.numerator, n) ** BigInt(n) === value.numerator &&
-  rootFloor(value.denominator, n) ** BigInt(n) === value.denominator
-    ? Rational.makeUnsafe(rootFloor(value.numerator, n), rootFloor(value.denominator, n))
-    : undefined;
 
 /** A real number that computes its bounds once for each precision it is asked at, as the same number is often read many times within one expression. */
 const make = (
@@ -229,7 +208,8 @@ export const divide = (dividend: Real, divisor: Real): Real =>
 
 /** The n-th root of a real number that is not negative, n a whole number from 2: the root is increasing, so the floor of the root of the lower bound is at most it and the ceiling of the root of the upper bound at least it, each found exactly on whole numbers. A lower bound below 0, which rounding may give a number at 0, counts as 0. A root of 2 to a power is taken as that many square roots in turn, which keeps the numbers small. Rational when the number is the n-th power of a rational number; irrational when it is rational and is not. */
 export const root = (value: Real, n: number): Real => {
-  const exact = value.rational && rationalRoot(value.rational, n);
+  // The degree is a whole number from 2, so taking the root cannot fail; it is none when the number is not the n-th power of a rational number.
+  const exact = value.rational && Option.getOrUndefined(Rational.nthRoot(value.rational, n));
   if (n % 2 === 0 && n > 2) {
     // The roots taken in turn cannot tell what the root is, so it is decided at once.
     return {
