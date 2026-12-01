@@ -11,6 +11,17 @@ updates:
       prefix: 'chore'
     labels:
       - 'Dependencies | Queued'
+    groups:
+      # Effect and its packages require each other at the same version, so they move in one pull request.
+      effect:
+        patterns:
+          - 'effect'
+          - '@effect/*'
+      # Vitest and its packages require each other at the same version, so they move in one pull request.
+      vitest:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
     ignore:
       # @types/node follows the oldest LTS line of Node.js that engines.node names, so its major moves by hand with that line.
       - dependency-name: '@types/node'
