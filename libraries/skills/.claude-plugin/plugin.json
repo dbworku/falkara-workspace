@@ -1,0 +1,5 @@
+{
+  "name": "falkara-skills",
+  "description": "Skills for building with the Falkara libraries, starting with colors in @falkara/presentation.",
+  "skills": ["./skills/presentation-colors/"]
+}

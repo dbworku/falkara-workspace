@@ -1,0 +1,17 @@
+{
+  "name": "@falkara/skills",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Agent skills for building with the Falkara libraries, starting with colors in @falkara/presentation.",
+  "license": "MIT",
+  "author": "Filip Falcon",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/falkara/workspace.git",
+    "directory": "libraries/skills"
+  },
+  "files": [
+    ".claude-plugin",
+    "skills"
+  ]
+}
