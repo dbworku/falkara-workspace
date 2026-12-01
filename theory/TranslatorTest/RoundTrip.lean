@@ -1,9 +1,12 @@
 module
 
 meta import Binding.Effect.Rules
+meta import Lean.Elab.Deriving.ToExpr
 meta import Lean.Elab.Tactic
 meta import Lean.Elab.Term
 meta import Lean.Parser.Term
+public meta import Lean.ToExpr
+public meta import Semantics.Term
 meta import Translator.Lean.Body
 meta import Translator.Translate
 meta import Translator.Target.Lean.Print
@@ -51,14 +54,21 @@ structure, a class of functors, and a function have no term of Lean that the cor
 its reason.
 
 The body of every function of Falkara Simulation, Falkara Presentation, and Falkara Cli that the
-reading reads, the checked quotients and the binary map of two options of the chromaticity and the
-conditions of a filename among them, where Lean decides again every proposition that stands for a
-boolean, is printed
-back into Lean as a function of its parameters and closed against the definition it was read from,
-a structure of data by its fields alone, by `rfl` or else by the congruence
-of the unfold that both apply, at steps that differ by an option mapped by the pair of the
-components of every pair, the identity by the eta rule of pairs, which `Option.map_id'` closes.
-Every body that the reading reads closes by `rfl` but the behavior of a sequence coalgebra, which
+reading reads closes against the definition it was read from by its denotation where the
+denotation covers it, the function without type parameters whose signature is a simple type and
+whose body lies in the simple fragment: the kernel of Lean checks the theorem that the body means
+the definition at the simple type of the function, under the interpretation of the declarations of
+its package that the definition uses, by `rfl`. Every function of Falkara Presentation and Falkara
+Cli that the reading reads closes by its denotation, the checked quotients and the binary map of two
+options of the chromaticity and the conditions of a filename among them, where Lean decides again
+every proposition that stands for a boolean, and every function of Falkara Simulation by the
+printer, with the reason why the denotation does not cover it.
+
+The printer prints a body back into Lean as a function of its parameters and closes it against the
+definition it was read from, a structure of data by its fields alone, by `rfl` or else by the
+congruence of the unfold that both apply, at steps that differ by an option mapped by the pair of
+the components of every pair, the identity by the eta rule of pairs, which `Option.map_id'` closes.
+Every body that the printer meets closes by `rfl` but the behavior of a sequence coalgebra, which
 closes by the congruence, as its step gives a record within an option, which the translation maps
 to a pair. The body of a function in a monad that applies an operation of the monad closes as it
 stands, every operation at the monad of the function, and at the identity monad as well, as the
@@ -74,6 +84,14 @@ The check closes a printed object against the object that the reading takes it f
 the functor at a local type, by the definitional equality that `rfl` decides, which unfolds the
 declarations of the theory and of Mathlib.
 
+The interpretation under which a body means its definition gives every structure of the package
+that the definition uses its type, its fields with the simple types that the reading gives them,
+its constructor, and its projections, and every other definition of the package that it uses its
+value with its simple type, so a declaration of the theory means the declaration itself. The kernel
+checks the theorem as a declaration that the check never adds to the environment, so a wrong
+denotation fails as a type error of the kernel, and the kernel tells a body that the denotation
+covers from one it does not as well, as it reduces the denotation to an option.
+
 A bundled structure and a class of functors are declarations of fields rather than terms, and the
 signature of a function takes a type parameter for every field whose value is a type of a bundled
 structure that it takes, a form that no type of Lean has, so neither has a term to close.
@@ -83,6 +101,136 @@ emits no message on success, which the linter `linter.hashCommand` of Mathlib re
 -/
 
 open Translator Translator.Lean
+
+meta section
+
+deriving instance Lean.ToExpr for Core.Reference
+deriving instance Lean.ToExpr for Core.Primitive
+deriving instance Lean.ToExpr for Core.TypeTerm, Core.Constructor, Core.Argument, Core.NamedType
+deriving instance Lean.ToExpr for Core.Pattern
+deriving instance Lean.ToExpr for Core.Binder
+deriving instance Lean.ToExpr for Core.Term
+deriving instance Lean.ToExpr for Core.Body
+deriving instance Lean.ToExpr for Core.SimpleType
+
+-- The instances take the names that Lean gives an instance of a type of another library.
+attribute [nolint defsWithUnderscore] instToExprReference_translatorTest
+  instToExprReference_translatorTest.toExpr instToExprPrimitive_translatorTest
+  instToExprPrimitive_translatorTest.toExpr instToExprTypeTerm_translatorTest
+  instToExprConstructor_translatorTest instToExprArgument_translatorTest
+  instToExprNamedType_translatorTest instToExprPattern_translatorTest
+  instToExprPattern_translatorTest.toExpr instToExprBinder_translatorTest
+  instToExprBinder_translatorTest.toExpr instToExprTerm_translatorTest
+  instToExprBody_translatorTest instToExprBody_translatorTest.toExpr
+  instToExprSimpleType_translatorTest instToExprSimpleType_translatorTest.toExpr
+
+/-- Gives the interpretation, as an expression of Lean, of the declarations of a package that a
+definition uses, each whose every type is simple: a structure by its type, its fields with their
+simple types, its constructor, and its projections, and every other definition by its value with
+its simple type. -/
+def interpretationOf (package : Lean.Name) (value : Lean.Expr) : Lean.MetaM Lean.Expr := do
+  let environment ← Lean.getEnv
+  let context ← contextOf package
+  let used := value.getUsedConstants.toList.filter package.isPrefixOf
+  let reference := Lean.mkConst ``Core.Reference
+  let simpleType := Lean.mkConst ``Core.SimpleType
+  -- The simple type that a closed type of Lean takes, as the reading gives its type of the core.
+  let simpleOf := fun (type : Lean.Expr) ↦ do
+    return (← coreTypeOf context package type).bind Core.TypeTerm.simple?
+  let structures ← used.filterMapM fun name ↦ do
+    unless Lean.isStructure environment name do return none
+    let fields ← (Lean.getStructureFields environment name).toList.mapM fun field ↦ do
+      let projection ← Lean.Meta.inferType (Lean.mkConst (name ++ field))
+      let type ← Lean.Meta.forallTelescope projection fun _ result ↦ pure result
+      return (← simpleOf type).map (field.toString, ·)
+    let some fields := fields.mapM id | return none
+    return some (name, ← declarationReferenceOf package name, fields)
+  -- A structure stands for its type, decided by the equality of references that the kernel
+  -- reduces, and every other reference for the empty type.
+  let types ← Lean.Meta.withLocalDeclD `reference reference fun bound ↦ do
+    let type ← structures.foldrM (init := Lean.mkConst ``PEmpty [.one])
+      fun (name, core, _) rest ↦ do
+        return Lean.mkApp5 (Lean.mkConst ``ite [.succ .one]) (Lean.mkSort .one)
+          (← Lean.Meta.mkEq bound (Lean.toExpr core))
+          (Lean.mkApp2 (Lean.mkConst ``Core.Reference.decEq) bound (Lean.toExpr core))
+          (Lean.mkConst name) rest
+    Lean.Meta.mkLambdaFVars #[bound] type
+  let structureFamily ← Lean.Meta.withLocalDeclD `reference reference fun bound ↦
+    Lean.Meta.mkLambdaFVars #[bound]
+      (Lean.mkApp2 (Lean.mkConst ``Core.StructureInterpretation) types bound)
+  let structureEntries ← structures.mapM fun (name, core, fields) ↦ do
+    let fieldTypes := Lean.toExpr fields
+    let values := Lean.mkApp2 (Lean.mkConst ``Core.Context.Denotation) types fieldTypes
+    -- The structure of the values of the fields, each the first component of the rest before it.
+    let make ← Lean.Meta.withLocalDeclD `values values fun bound ↦ do
+      let (arguments, _) ← fields.foldlM (init := (#[], bound)) fun (arguments, rest) _ ↦ do
+        return (arguments.push (← Lean.Meta.mkAppM ``Prod.fst #[rest]),
+          ← Lean.Meta.mkAppM ``Prod.snd #[rest])
+      Lean.Meta.mkLambdaFVars #[bound]
+        (Lean.mkAppN (Lean.mkConst (Lean.getStructureCtor environment name).name) arguments)
+    let project ← Lean.Meta.withLocalDeclD `whole (Lean.mkConst name) fun bound ↦ do
+      let tuple ← fields.foldrM (init := Lean.mkConst ``Unit.unit) fun (field, _) rest ↦
+        Lean.Meta.mkAppM ``Prod.mk #[Lean.mkApp (Lean.mkConst (name.str field)) bound, rest]
+      Lean.Meta.mkLambdaFVars #[bound] tuple
+    return Lean.mkApp4 (Lean.mkConst ``Sigma.mk [.zero, .zero]) reference structureFamily
+      (Lean.toExpr core) (Lean.mkAppN (Lean.mkConst ``Core.StructureInterpretation.mk)
+        #[types, Lean.toExpr core, fieldTypes, make, project])
+  let valueFamily ← Lean.Meta.withLocalDeclD `type simpleType fun bound ↦
+    Lean.Meta.mkLambdaFVars #[bound]
+      (Lean.mkApp2 (Lean.mkConst ``Core.SimpleType.Denotation) types bound)
+  let valueType := Lean.mkApp2 (Lean.mkConst ``Sigma [.zero, .zero]) simpleType valueFamily
+  let globals ← used.filterMapM fun name ↦ do
+    let some (.defnInfo information) := environment.find? name | return none
+    if ← Lean.isProjectionFn name then return none
+    let some type ← simpleOf information.type | return none
+    return some (Lean.mkApp4 (Lean.mkConst ``Prod.mk [.zero, .zero]) reference valueType
+      (Lean.toExpr (← declarationReferenceOf package name))
+      (Lean.mkApp4 (Lean.mkConst ``Sigma.mk [.zero, .zero]) simpleType valueFamily
+        (Lean.toExpr type) (Lean.mkConst name)))
+  return Lean.mkApp3 (Lean.mkConst ``Core.Interpretation.mk) types
+    (← Lean.Meta.mkListLit
+      (Lean.mkApp2 (Lean.mkConst ``Sigma [.zero, .zero]) reference structureFamily)
+      structureEntries)
+    (← Lean.Meta.mkListLit (Lean.mkApp2 (Lean.mkConst ``Prod [.zero, .zero]) reference valueType)
+      globals)
+
+/-- Gives how the body of a function of a package closes against its definition by the denotation
+of the body, `rfl` where the kernel of Lean accepts that the body means the definition at the simple
+type of the function and the reason otherwise, or the reason why the denotation does not cover the
+body. -/
+def denotationOf (package name : Lean.Name) (body : Core.Body) :
+    Lean.MetaM (Except String String) := do
+  let some (typeParameters, signature) := (← declarationsOf package name).findSome? fun
+      | .function _ _ typeParameters _ _ signature _ => some (typeParameters, signature)
+      | _ => none
+    | return .error "the declaration is no function"
+  unless typeParameters.isEmpty do return .error "the function takes type parameters"
+  let some type := signature.simple? | return .error "the signature has no simple type"
+  let some value := (← Lean.getConstInfo name).value? | return .error "the function has no value"
+  let interpretation ← interpretationOf package value
+  let denotation := Lean.mkApp3 (Lean.mkConst ``Core.Body.denote) interpretation
+    (Lean.toExpr body) (Lean.toExpr type)
+  let environment ← Lean.getEnv
+  let .ok reduced := Lean.Kernel.whnf environment {} denotation
+    | return .error "the body does not reduce"
+  unless reduced.isAppOfArity ``Option.some 2 do
+    return .error "the body lies outside the fragment"
+  -- The theorem that the body means the definition, which the kernel checks by definition alone.
+  let statement ← Lean.Meta.mkEq denotation
+    (Lean.mkApp2 (Lean.mkConst ``Option.some [.zero])
+      (Lean.mkApp2 (Lean.mkConst ``Core.SimpleType.Denotation)
+        (Lean.mkApp (Lean.mkConst ``Core.Interpretation.types) interpretation) (Lean.toExpr type))
+      (Lean.mkConst name))
+  let declaration := Lean.Declaration.thmDecl
+    { name := `denotation, levelParams := [], type := statement,
+      value := ← Lean.Meta.mkEqRefl denotation }
+  let options ← Lean.getOptions
+  return .ok <| match environment.addDeclCore (Lean.Core.getMaxHeartbeats options).toUSize
+      (Lean.maxRecDepth.get options).toUSize declaration none with
+    | .ok _ => "rfl by the denotation"
+    | .error _ => "the denotation differs"
+
+end
 
 /--
 info: [("Falkara.Simulation.EffectFunctor", "rfl"),
@@ -186,47 +334,78 @@ info: [("Falkara.Simulation.EffectFunctor", "rfl"),
 -- The list is printed in full, past the depth at which the printer elides a term by default.
 set_option pp.deepTerms true in
 /--
-info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation.MealyMachine.steps", "rfl"),
-  ("Falkara.Simulation.MealyMachine.mapOutput", "rfl"),
-  ("Falkara.Simulation.MealyMachine.mapOutput at the identity monad", "rfl"),
-  ("Falkara.Simulation.MealyMachine.mapInput", "rfl"), ("Falkara.Simulation.MealyMachine.series", "rfl"),
-  ("Falkara.Simulation.MealyMachine.series at the identity monad", "rfl"),
-  ("Falkara.Simulation.MealyMachine.parallel", "rfl"),
-  ("Falkara.Simulation.MealyMachine.parallel at the identity monad", "rfl"),
-  ("Falkara.Simulation.MealyMachine.ofFunction", "rfl"),
-  ("Falkara.Simulation.MealyMachine.ofFunction at the identity monad", "rfl"),
-  ("Falkara.Simulation.MealyMachine.identity", "rfl"),
-  ("Falkara.Simulation.MealyMachine.identity at the identity monad", "rfl"),
-  ("Falkara.Simulation.MealyMachine.add", "rfl"), ("Falkara.Simulation.MealyMachine.add at the identity monad", "rfl"),
-  ("Falkara.Simulation.MealyMachine.scale", "rfl"),
-  ("Falkara.Simulation.MealyMachine.scale at the identity monad", "rfl"),
-  ("Falkara.Simulation.MealyMachine.feedback", "rfl"),
-  ("Falkara.Simulation.MealyMachine.feedback at the identity monad", "rfl"),
-  ("Falkara.Simulation.MealyMachine.behaviorM", "rfl"), ("Falkara.Simulation.MealyMachine.stepsM", "rfl"),
-  ("Falkara.Simulation.DeterministicAutomaton.behavior", "rfl"),
-  ("Falkara.Simulation.DeterministicAutomaton.mapOutput", "rfl"),
-  ("Falkara.Simulation.DeterministicAutomaton.mapInput", "rfl"),
-  ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine", "rfl"),
-  ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine at the identity monad", "rfl"),
-  ("Falkara.Simulation.DeterministicAutomaton.behaviorM", "rfl"),
-  ("Falkara.Simulation.SequenceCoalgebra.behavior", "a congruence"),
-  ("Falkara.Simulation.SequenceCoalgebra.steps", "rfl"), ("Falkara.Simulation.SequenceCoalgebra.mapOutput", "rfl"),
-  ("Falkara.Simulation.SequenceCoalgebra.mapOutput at the identity monad", "rfl"),
-  ("Falkara.Simulation.SequenceCoalgebra.behaviorM", "rfl"), ("Falkara.Simulation.SequenceCoalgebra.stepsM", "rfl"),
-  ("Falkara.Simulation.ResumptionCoalgebra.toSequenceCoalgebra", "rfl"),
-  ("Falkara.Simulation.ResumptionCoalgebra.toSequenceCoalgebra at the identity monad", "rfl"),
-  ("Falkara.Simulation.ResumptionCoalgebra.behavior", "rfl"), ("Falkara.Simulation.ResumptionCoalgebra.steps", "rfl"),
-  ("Falkara.Simulation.ResumptionCoalgebra.behaviorM", "rfl"), ("Falkara.Simulation.ResumptionCoalgebra.stepsM", "rfl"),
-  ("Falkara.Simulation.ResumptionCoalgebra.channel", "rfl"), ("Falkara.Simulation.ResumptionCoalgebra.channelM", "rfl"),
-  ("Falkara.Simulation.StreamCoalgebra.behavior", "rfl"), ("Falkara.Simulation.StreamCoalgebra.steps", "rfl"),
-  ("Falkara.Simulation.StreamCoalgebra.mapOutput", "rfl"),
-  ("Falkara.Simulation.StreamCoalgebra.mapOutput at the identity monad", "rfl"),
-  ("Falkara.Simulation.StreamCoalgebra.toMealyMachine", "rfl"), ("Falkara.Simulation.StreamCoalgebra.behaviorM", "rfl"),
-  ("Falkara.Simulation.StreamCoalgebra.stepsM", "rfl"), ("Falkara.Presentation.Tristimulus.add", "rfl"),
-  ("Falkara.Presentation.Tristimulus.scale", "rfl"), ("Falkara.Presentation.Chromaticity.z", "rfl"),
-  ("Falkara.Presentation.Chromaticity.ofTristimulus", "rfl"), ("Falkara.Cli.isPortableFilenameCharacter", "rfl"),
-  ("Falkara.Cli.isPortableFilename", "rfl"), ("Falkara.Cli.hasLeadingHyphenMinus", "rfl"),
-  ("Falkara.Cli.hasTrailingPeriod", "rfl"), ("Falkara.Cli.isReservedName", "rfl"), ("Falkara.Cli.isFilename", "rfl")]
+info: [("Falkara.Simulation.MealyMachine.behavior", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.steps", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.mapOutput", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.mapOutput at the identity monad",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.mapInput", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.series", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.series at the identity monad",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.parallel", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.parallel at the identity monad",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.ofFunction", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.ofFunction at the identity monad",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.identity", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.identity at the identity monad",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.add", "rfl by the printer, as the signature has no simple type"),
+  ("Falkara.Simulation.MealyMachine.add at the identity monad",
+    "rfl by the printer, as the signature has no simple type"),
+  ("Falkara.Simulation.MealyMachine.scale", "rfl by the printer, as the signature has no simple type"),
+  ("Falkara.Simulation.MealyMachine.scale at the identity monad",
+    "rfl by the printer, as the signature has no simple type"),
+  ("Falkara.Simulation.MealyMachine.feedback", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.feedback at the identity monad",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.behaviorM", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.MealyMachine.stepsM", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.DeterministicAutomaton.behavior", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.DeterministicAutomaton.mapOutput", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.DeterministicAutomaton.mapInput", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine at the identity monad",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.DeterministicAutomaton.behaviorM", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.SequenceCoalgebra.behavior",
+    "a congruence by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.SequenceCoalgebra.steps", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.SequenceCoalgebra.mapOutput", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.SequenceCoalgebra.mapOutput at the identity monad",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.SequenceCoalgebra.behaviorM", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.SequenceCoalgebra.stepsM", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.ResumptionCoalgebra.toSequenceCoalgebra",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.ResumptionCoalgebra.toSequenceCoalgebra at the identity monad",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.ResumptionCoalgebra.behavior", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.ResumptionCoalgebra.steps", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.ResumptionCoalgebra.behaviorM", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.ResumptionCoalgebra.stepsM", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.ResumptionCoalgebra.channel", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.ResumptionCoalgebra.channelM", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.StreamCoalgebra.behavior", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.StreamCoalgebra.steps", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.StreamCoalgebra.mapOutput", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.StreamCoalgebra.mapOutput at the identity monad",
+    "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.StreamCoalgebra.toMealyMachine", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.StreamCoalgebra.behaviorM", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Simulation.StreamCoalgebra.stepsM", "rfl by the printer, as the function takes type parameters"),
+  ("Falkara.Presentation.Tristimulus.add", "rfl by the denotation"),
+  ("Falkara.Presentation.Tristimulus.scale", "rfl by the denotation"),
+  ("Falkara.Presentation.Chromaticity.z", "rfl by the denotation"),
+  ("Falkara.Presentation.Chromaticity.ofTristimulus", "rfl by the denotation"),
+  ("Falkara.Cli.isPortableFilenameCharacter", "rfl by the denotation"),
+  ("Falkara.Cli.isPortableFilename", "rfl by the denotation"),
+  ("Falkara.Cli.hasLeadingHyphenMinus", "rfl by the denotation"),
+  ("Falkara.Cli.hasTrailingPeriod", "rfl by the denotation"), ("Falkara.Cli.isReservedName", "rfl by the denotation"),
+  ("Falkara.Cli.isFilename", "rfl by the denotation")]
 -/
 #guard_msgs in
 #eval show Lean.Elab.TermElabM (List (String × String)) from do
@@ -301,17 +480,23 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl"), ("Falkara.Simulation
     match ← bodyOf context package name with
     | .error _ => return [(name.toString, "the body has no term of the core")]
     | .ok body =>
-      let generic ← close (← Lean.getConstInfo name) body.term
-      -- A function in a monad that applies an operation of the monad closes as well at the
-      -- identity monad, by the body whose operations the identity erases.
-      match ← functionMonadsOf rules (← Lean.getConstInfo name) with
-      | some readings =>
-        match readings.find? (·.2 == .identity), Core.Term.atIdentity name 4096 body.term with
-        | some (identity, _), .ok erased =>
-          return [(name.toString, generic),
-            (s!"{name} at the identity monad", ← close identity erased)]
-        | _, _ => return [(name.toString, generic)]
-      | none => return [(name.toString, generic)]
+      -- A body that the denotation covers closes by its denotation alone, and every other body by
+      -- the printer, with the reason why the denotation does not cover it.
+      match ← denotationOf package name body with
+      | .ok result => return [(name.toString, result)]
+      | .error reason =>
+        let generic ← close (← Lean.getConstInfo name) body.term
+        -- A function in a monad that applies an operation of the monad closes as well at the
+        -- identity monad, by the body whose operations the identity erases.
+        match ← functionMonadsOf rules (← Lean.getConstInfo name) with
+        | some readings =>
+          match readings.find? (·.2 == .identity), Core.Term.atIdentity name 4096 body.term with
+          | some (identity, _), .ok erased =>
+            return [(name.toString, s!"{generic} by the printer, as {reason}"),
+              (s!"{name} at the identity monad",
+                s!"{← close identity erased} by the printer, as {reason}")]
+          | _, _ => return [(name.toString, s!"{generic} by the printer, as {reason}")]
+        | none => return [(name.toString, s!"{generic} by the printer, as {reason}")]
 
 /--
 info: [("Falkara.Simulation.EffectFunctor", "rfl"), ("Falkara.Simulation.Functor.id", "rfl"),

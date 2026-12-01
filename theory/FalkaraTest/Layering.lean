@@ -3,6 +3,7 @@ module
 public import Lean.Environment
 
 import Binding
+import Certificate
 import Checker.Image
 import Citation
 import Core
@@ -21,8 +22,8 @@ import TypeScript
 
 The module defines the checks of the layers of the citations, the core, the theory, the
 translation, the binding, the syntax of TypeScript, the checker, the translator, the palette, the
-design, and the semantics that the linter `linter.directoryDependency` of Mathlib leaves out. The
-linter forbids,
+design, the semantics, and the certificate that the linter `linter.directoryDependency` of Mathlib
+leaves out. The linter forbids,
 as Lean compiles every module, the imports between layers that `scripts/forbiddenDirs.json` lists,
 such as the mathematics of the systems, of the colorimetry, and of the command line importing each
 other, the theory importing the translation or the binding, the translation importing the binding,
@@ -31,10 +32,11 @@ other library of the package, the model and the exports of the binding importing
 TypeScript, the translator, the palette, or the design importing a mathematical module or a list of
 the translation, the checker importing the translator, the palette, or the design, the translator
 importing the checker, the palette, or the design, the palette importing the design, the semantics
-importing the translation or any library above it, and every other library importing the
-semantics. The checks here hold what the linter cannot state: every module of `Citation`, `Core`,
-`Falkara`, `Translation`, `Binding`, `TypeScript`, `Checker`, `Translator`, `Palette`, `Design`, and
-`Semantics` lies in a
+importing the translation or any library above it, every other library importing the semantics,
+the certificate importing the checker, the palette, or the design, and every other library
+importing the certificate. The checks here hold what the linter cannot state: every module of
+`Citation`, `Core`, `Falkara`, `Translation`, `Binding`, `TypeScript`, `Checker`, `Translator`,
+`Palette`, `Design`, `Semantics`, and `Certificate` lies in a
 layer, which its longest prefix in the table of the layers names, so that the linter has an entry
 for it; a module imports the whole of a module, its private declarations and proofs included, by
 `import all`, within its own layer alone or along an edge that the table allows for it; and every
@@ -48,8 +50,8 @@ restructuring itself.
 The checks read the imports that Lean records of every module in the header of the environment,
 rather than the text of the files, so they see every import of every kind, `public`, `meta`, and
 `all`, as the compiler resolves it. The root modules `Citation`, `Core`, `Falkara`, `Translation`,
-`Binding`, `TypeScript`, `Checker`, `Translator`, `Palette`, `Design`, and `Semantics` import every
-module of
+`Binding`, `TypeScript`, `Checker`, `Translator`, `Palette`, `Design`, `Semantics`, and
+`Certificate` import every module of
 their library and lie in no layer, so no module may import them. The programs of the checker, the
 translator, the palette, and the design each declare a `main`, which one environment holds once, so
 the checks import the translator by its root module and every other library by the modules that
@@ -73,8 +75,8 @@ open Lean
 
 /-- The layers of the citations, the core, the theory, the translation, the binding, the syntax of
 TypeScript, the checker, the translator, the palette, and the design, from the bottom up, and the
-semantics beside them, each by its name and the prefixes of the names of its modules. A module lies
-in the layer of its longest prefix. -/
+semantics and the certificate beside them, each by its name and the prefixes of the names of its
+modules. A module lies in the layer of its longest prefix. -/
 def layers : List (String × List Name) := [
   ("Citation", [`Citation]),
   ("Core", [`Core]),
@@ -94,27 +96,33 @@ def layers : List (String × List Name) := [
   ("Program", [`Translator.Translate, `Translator.Main]),
   ("Palette", [`Palette]),
   ("Design", [`Design]),
-  ("Semantics", [`Semantics])]
+  ("Semantics", [`Semantics]),
+  ("Certificate", [`Certificate])]
 
 /-- The edges along which a layer may import the whole of a module of another layer, its proofs
 included, each with its reason. -/
 def wholeImports : List ((String × String) × String) := [
   (("Translation", "Presentation"), "The values of the translation take the equations of the \
     whites with their proofs, as a theorem imported without its proof is an axiom, which the \
-    command `translation_value` refuses.")]
+    command `translation_value` refuses."),
+  (("Certificate", "Effect"), "The certificate proves a theorem of the lowering of a term, which \
+    unfolds its definition."),
+  (("Certificate", "Binding"), "The certificate proves the assumptions of the rules whose \
+    templates are operators or literals, which unfolds the rules."),
+  (("Certificate", "TypeScript"), "The certificate proves the assumptions of the rules whose \
+    templates are operators or literals, which unfolds the instantiation of a template.")]
 
 /-- The imports that the layers forbid and the restructuring of the layers has yet to remove, which
 the list of the linter leaves out, each as an edge between two layers with its reason. -/
 def exceptions : List ((String × String) × String) := []
 
 /-- Gives every module of the citations, the core, the theory, the translation, the binding, the
-syntax of TypeScript, the checker, the translator, the palette, the design, or the semantics in no
-layer, every
-import of the whole of a module across layers along no edge of the table, and every exception that
-no import needs, each as a sentence. -/
+syntax of TypeScript, the checker, the translator, the palette, the design, the semantics, or the
+certificate in no layer, every import of the whole of a module across layers along no edge of the
+table, and every exception that no import needs, each as a sentence. -/
 def violationsOf (header : EnvironmentHeader) : List String :=
   let roots := [`Citation, `Core, `Falkara, `Translation, `Binding, `TypeScript, `Checker,
-    `Translator, `Palette, `Design, `Semantics]
+    `Translator, `Palette, `Design, `Semantics, `Certificate]
   let ours := fun (module : Name) ↦ roots.any (·.isPrefixOf module)
   -- The root modules import every module of their library and lie in no layer.
   let layerOf? := fun (module : Name) ↦ if roots.contains module then none else

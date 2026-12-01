@@ -65,6 +65,9 @@ name = "Palette"
 name = "Design"
 
 [[lean_lib]]
+name = "Certificate"
+
+[[lean_lib]]
 name = "TranslatorTest"
 globs = ["TranslatorTest.+"]
 
