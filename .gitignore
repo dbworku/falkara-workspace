@@ -3,10 +3,18 @@
 
 # Dependencies
 node_modules
+deno.lock
 
 # Build
 dist
 .lake
 
 # Agents
-.claude
+.claude/worktrees
+
+# Infrastructure: the logs and the version check of Alchemy
+.alchemy
+
+# Generated at packaging
+/applications/*/THIRD-PARTY-NOTICES
+.vitest/
