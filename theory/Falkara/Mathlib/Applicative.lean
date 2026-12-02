@@ -19,8 +19,8 @@ states that in a lawful monad it binds the first computation and maps the second
 
 Mathlib states the binary map of the options, `Option.map₂`, and none of an applicative functor,
 and neither do Batteries and the core of Lean, so the module states it in the namespace
-`Applicative`, as Mathlib would take it, by `<$>` and `<*>`, the `liftA2` of Haskell. In the
-identity monad it is the application of the function to the two values.
+{name}`Applicative`, as Mathlib would take it, by `<$>` and `<*>`, the {lit}`liftA2` of Haskell. In
+the identity monad it is the application of the function to the two values.
 
 The binary map states a computation whose second part reads nothing of the value of the first, as
 two Mealy machines side by side take, while a bind states a computation whose second part reads

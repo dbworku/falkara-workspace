@@ -25,15 +25,15 @@ computes the condition. The condition joins four conditions, each of which state
 single work, so a theorem of a filename rests on the condition it needs alone.
 
 The conditions read a name as a list of characters, as the kernel of Lean reduces a list and gets
-stuck on the functions of a string that walk its bytes, such as `String.all`. The portable filename
-character set is the list of its characters, as the standard lists it.
+stuck on the functions of a string that walk its bytes, such as {name}`String.all`. The portable
+filename character set is the list of its characters, as the standard lists it.
 
 A portable filename counts its length in characters, which equals its length in bytes, as every
 portable filename character takes one byte in UTF-8.
 
 A filename starts with no hyphen-minus, which the definition of a portable filename recommends in a
 note alone, as a filename that the library writes is passed as an argument to programs on the
-command line, which take it as an option, such as `-rf`.
+command line, which take it as an option, such as {lit}`-rf`.
 
 A filename excludes dot and dot-dot by the period they end with, so the theorems that a filename is
 neither follow from the condition as the kernel of Lean computes it at the two names.
@@ -64,8 +64,9 @@ def reservedNames : List String :=
     "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
     "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"]
 
-/-- The portable filename character set, as the standard lists it: the letters from `A` to `Z` and
-from `a` to `z`, the digits from `0` to `9`, `.`, `_`, and `-`. -/
+/-- The portable filename character set, as the standard lists it: the letters from {lit}`A` to
+{lit}`Z` and from {lit}`a` to {lit}`z`, the digits from {lit}`0` to {lit}`9`, {lit}`.`, {lit}`_`,
+and {lit}`-`. -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.265"]
 def portableFilenameCharacters : List Char :=
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-".toList
@@ -115,11 +116,11 @@ def isFilename (name : String) : Bool :=
 @[counterpart IEEE.portableOperatingSystemInterface "3.146"]
 abbrev Filename := { name : String // isFilename name = true }
 
-/-- A name $n$ is a filename exactly when it is a portable filename that starts with no
+/-- A name $`n` is a filename exactly when it is a portable filename that starts with no
 hyphen-minus, ends with no period, and is no name that Windows reserves,
-$\mathrm{isFilename}(n) \iff \mathrm{isPortableFilename}(n) \land
+$`\mathrm{isFilename}(n) \iff \mathrm{isPortableFilename}(n) \land
 \neg\,\mathrm{hasLeadingHyphenMinus}(n) \land \neg\,\mathrm{hasTrailingPeriod}(n) \land
-\neg\,\mathrm{isReservedName}(n)$. -/
+\neg\,\mathrm{isReservedName}(n)`. -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.146"]
 theorem isFilename_iff (name : String) :
     isFilename name = true ↔
@@ -157,28 +158,28 @@ theorem isFilename_portable : isFilename "README.md" = true := by decide +kernel
 
 namespace Filename
 
-/-- A filename $f$ is a portable filename, $\mathrm{isPortableFilename}(f)$. -/
+/-- A filename $`f` is a portable filename, $`\mathrm{isPortableFilename}(f)`. -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.264"]
 theorem isPortableFilename_val (filename : Filename) : isPortableFilename filename.val = true :=
   ((isFilename_iff filename.val).mp filename.property).1
 
-/-- A filename $f$ never starts with a hyphen-minus, $\neg\,\mathrm{hasLeadingHyphenMinus}(f)$. -/
+/-- A filename $`f` never starts with a hyphen-minus, $`\neg\,\mathrm{hasLeadingHyphenMinus}(f)`. -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.264"]
 theorem hasLeadingHyphenMinus_val (filename : Filename) :
     hasLeadingHyphenMinus filename.val = false :=
   ((isFilename_iff filename.val).mp filename.property).2.1
 
-/-- A filename $f$ never ends with a period, $\neg\,\mathrm{hasTrailingPeriod}(f)$. -/
+/-- A filename $`f` never ends with a period, $`\neg\,\mathrm{hasTrailingPeriod}(f)`. -/
 @[counterpart Microsoft.namingFiles "naming-conventions"]
 theorem hasTrailingPeriod_val (filename : Filename) : hasTrailingPeriod filename.val = false :=
   ((isFilename_iff filename.val).mp filename.property).2.2.1
 
-/-- A filename $f$ is never a name that Windows reserves, $\neg\,\mathrm{isReservedName}(f)$. -/
+/-- A filename $`f` is never a name that Windows reserves, $`\neg\,\mathrm{isReservedName}(f)`. -/
 @[counterpart Microsoft.namingFiles "naming-conventions"]
 theorem isReservedName_val (filename : Filename) : isReservedName filename.val = false :=
   ((isFilename_iff filename.val).mp filename.property).2.2.2
 
-/-- A filename $f$ is never dot, $f \neq \mathtt{.}$. -/
+/-- A filename $`f` is never dot, $`f \neq \mathtt{.}`. -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.110"]
 theorem val_ne_dot (filename : Filename) : filename.val ≠ "." := by
   intro equal
@@ -186,7 +187,7 @@ theorem val_ne_dot (filename : Filename) : filename.val ≠ "." := by
   rw [equal, isFilename_dot] at condition
   exact Bool.false_ne_true condition
 
-/-- A filename $f$ is never dot-dot, $f \neq \mathtt{..}$. -/
+/-- A filename $`f` is never dot-dot, $`f \neq \mathtt{..}`. -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.111"]
 theorem val_ne_dotDot (filename : Filename) : filename.val ≠ ".." := by
   intro equal

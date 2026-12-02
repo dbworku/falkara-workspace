@@ -15,20 +15,20 @@ import Falkara.References
 /-!
 # Chromaticity
 
-The module defines the chromaticity of a color stimulus by the chromaticity coordinates $x$, $y$,
-and $z$, the quotients of the tristimulus values $X$, $Y$, and $Z$ and their sum $X + Y + Z$. The
-three coordinates sum to 1, so the coordinates $x$ and $y$ define the chromaticity.
+The module defines the chromaticity of a color stimulus by the chromaticity coordinates $`x`, $`y`,
+and $`z`, the quotients of the tristimulus values $`X`, $`Y`, and $`Z` and their sum $`X + Y + Z`.
+The three coordinates sum to 1, so the coordinates $`x` and $`y` define the chromaticity.
 
 ## Implementation Notes
 
-The chromaticity holds the coordinates $x$ and $y$ alone and gives $z$ as $1 - x - y$, so every
+The chromaticity holds the coordinates $`x` and $`y` alone and gives $`z` as $`1 - x - y`, so every
 pair of rational numbers is a chromaticity, and the three coordinates of every chromaticity sum
 to 1.
 
-The chromaticity of tristimulus values that sum to 0 is `none`, as a quotient by 0 is undefined.
-The quotient that gives none there is `Rat.div?`, and the chromaticity of both quotients is their
-binary map, `Option.map₂`, so the chromaticity holds no condition, and a theorem states it as the
-condition on the sum.
+The chromaticity of tristimulus values that sum to 0 is {name}`none`, as a quotient by 0 is
+undefined. The quotient that gives none there is {name}`Rat.div?`, and the chromaticity of both
+quotients is their binary map, {name}`Option.map₂`, so the chromaticity holds no condition, and a
+theorem states it as the condition on the sum.
 
 The chromaticity coordinates of the white in lowest terms are a theorem that the kernel of Lean
 checks once, as the theory builds, as the tristimulus values of the white take the kernel seconds
@@ -41,31 +41,31 @@ namespace Falkara.Presentation
 
 open Falkara.References
 
-/-- A property of a color stimulus that its chromaticity coordinates $x$ and $y$ define. -/
+/-- A property of a color stimulus that its chromaticity coordinates $`x` and $`y` define. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-052"
   (x := "17-23-053")
   (y := "17-23-053")]
 structure Chromaticity where
-  /-- The quotient of the tristimulus value $X$ and the sum $X + Y + Z$. -/
+  /-- The quotient of the tristimulus value $`X` and the sum $`X + Y + Z`. -/
   x : ℚ
-  /-- The quotient of the tristimulus value $Y$ and the sum $X + Y + Z$. -/
+  /-- The quotient of the tristimulus value $`Y` and the sum $`X + Y + Z`. -/
   y : ℚ
   deriving DecidableEq
 
-/-- Gives the chromaticity coordinate $z$ of the chromaticity, $z = 1 - x - y$. -/
+/-- Gives the chromaticity coordinate $`z` of the chromaticity, $`z = 1 - x - y`. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 def Chromaticity.z (chromaticity : Chromaticity) : ℚ :=
   1 - chromaticity.x - chromaticity.y
 
-/-- Gives `none` where $X + Y + Z = 0$ and otherwise the chromaticity of the tristimulus values,
-$x = X / (X + Y + Z)$ and $y = Y / (X + Y + Z)$. -/
+/-- Gives {name}`none` where $`X + Y + Z = 0` and otherwise the chromaticity of the tristimulus
+values, $`x = X / (X + Y + Z)` and $`y = Y / (X + Y + Z)`. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 def Chromaticity.ofTristimulus (tristimulus : Tristimulus) : Option Chromaticity :=
   Option.map₂ (fun x y ↦ ⟨x, y⟩)
     (Rat.div? tristimulus.X (tristimulus.X + tristimulus.Y + tristimulus.Z))
     (Rat.div? tristimulus.Y (tristimulus.X + tristimulus.Y + tristimulus.Z))
 
-/-- The chromaticity coordinates of the white, the quotients of its tristimulus values $X$ and $Y$
+/-- The chromaticity coordinates of the white, the quotients of its tristimulus values $`X` and $`Y`
 and their sum. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 def Chromaticity.white : Chromaticity :=
@@ -75,7 +75,7 @@ def Chromaticity.white : Chromaticity :=
 namespace Chromaticity
 
 /-- The chromaticity of tristimulus values is none where they sum to 0, and otherwise the quotients
-of $X$ and of $Y$ and the sum. -/
+of $`X` and of $`Y` and the sum. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 theorem ofTristimulus_eq (tristimulus : Tristimulus) :
     Chromaticity.ofTristimulus tristimulus =
@@ -99,9 +99,9 @@ theorem ofTristimulus_white :
   rw [Chromaticity.white_eq, Tristimulus.white_eq]
   decide +kernel
 
-/-- The chromaticity of a factor $c \neq 0$ of units of a color stimulus is the chromaticity of the
+/-- The chromaticity of a factor $`c \neq 0` of units of a color stimulus is the chromaticity of the
 stimulus, as the chromaticity coordinates are quotients of the tristimulus values and their sum,
-$c\,X / (c\,X + c\,Y + c\,Z) = X / (X + Y + Z)$ and likewise for $y$. -/
+$`c\,X / (c\,X + c\,Y + c\,Z) = X / (X + Y + Z)` and likewise for $`y`. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 theorem ofTristimulus_scale (tristimulus : Tristimulus) (factor : ℚ)
     (nonzero : factor ≠ 0) :

@@ -25,24 +25,24 @@ machine, and the machine that feeds a part of every output of a machine back int
 
 ## Implementation Notes
 
-The product takes the output before the state, as `StreamCoalgebra` does, whereas the exercise that
-names the Mealy machines takes the state first. The two products are isomorphic.
+The product takes the output before the state, as {lit}`StreamCoalgebra` does, whereas the exercise
+that names the Mealy machines takes the state first. The two products are isomorphic.
 
 The behavior takes its name from the behavior map of Jacobs, as that of a stream coalgebra does,
 and gives a function from the streams of inputs to the streams of outputs, which is causal, as the
 exercise describes the final Mealy machine: the output at every position depends on the inputs up
-to that position alone, which `take_behavior_append` states upon every stream that opens with a
-list. The behavior and the steps are the accumulating map of the step of the machine,
-`Stream'.mapAccum`.
+to that position alone, which {lit}`take_behavior_append` states upon every stream that opens with
+a list. The behavior and the steps are the accumulating map of the step of the machine,
+{name}`Stream'.mapAccum`.
 
-The behavior and the steps in a monad, `behaviorM` and `stepsM`, are the accumulating map of the
-step of the machine in the monad, a stream in the monad by its prefixes, which in the identity
-monad are the prefixes of the behavior and of the steps. The laws of the maps of the outputs and of
-the inputs hold in every lawful monad as well.
+The behavior and the steps in a monad, {lit}`behaviorM` and {lit}`stepsM`, are the accumulating map
+of the step of the machine in the monad, a stream in the monad by its prefixes, which in the
+identity monad are the prefixes of the behavior and of the steps. The laws of the maps of the
+outputs and of the inputs hold in every lawful monad as well.
 
-The machine gives its step upon an input in a lawful monad, the identity monad `Id` unless a monad
-is given, as `StreamCoalgebra` does, so that a step may take an effect, and the machines in the
-identity monad are those of the exercise.
+The machine gives its step upon an input in a lawful monad, the identity monad {name}`Id` unless a
+monad is given, as {lit}`StreamCoalgebra` does, so that a step may take an effect, and the machines
+in the identity monad are those of the exercise.
 
 The machines that a machine maps into and that two machines compose into keep the state spaces of
 their machines, a pair of them where two machines compose, so that a step of a composed machine is
@@ -50,17 +50,18 @@ taken on demand as one of any other. The names of the two compositions are those
 a machine in series feeds and a machine in parallel runs beside another.
 
 The machines that a machine maps into and that two machines compose into are stated for every
-lawful monad, by `pure`, `<$>`, `>>=`, and the binary map `Applicative.map₂` alone, and those in the
-identity monad are the machines of the exercise, as the operations of the identity monad are the
-value, the application, the binding, and the application to two values. The composed machines run
-the step of the first machine before the step of the second, so the effects of the steps run in the
-order of the machines. Two machines in series bind the step of the second to the output of the
-first, which it reads, and two machines side by side take the binary map of their steps, as neither
-reads the other. The behavior of two machines in series or side by side is the composite of their
-behaviors in every commutative lawful monad, of which the identity monad is one, while in another
-monad the composed machine runs the effects of the two machines input by input and the composite of
-their behaviors runs every effect of the first machine before those of the second, so the two fail
-with different failures in the monad of the results that may fail, which is not commutative.
+lawful monad, by {name}`pure`, `<$>`, `>>=`, and the binary map {name}`Applicative.map₂` alone, and
+those in the identity monad are the machines of the exercise, as the operations of the identity
+monad are the value, the application, the binding, and the application to two values. The composed
+machines run the step of the first machine before the step of the second, so the effects of the
+steps run in the order of the machines. Two machines in series bind the step of the second to the
+output of the first, which it reads, and two machines side by side take the binary map of their
+steps, as neither reads the other. The behavior of two machines in series or side by side is the
+composite of their behaviors in every commutative lawful monad, of which the identity monad is one,
+while in another monad the composed machine runs the effects of the two machines input by input and
+the composite of their behaviors runs every effect of the first machine before those of the second,
+so the two fail with different failures in the monad of the results that may fail, which is not
+commutative.
 
 The machine of a function, the identity machine, the two compositions, and the feedback are the
 operations of the category of the circuits of Katis, Sabadini, and Walters, whose arrows over the
@@ -72,15 +73,16 @@ what a user of a machine observes. The machine of a function keeps the one state
 than the unit, and the identity machine is the machine of the identity function.
 
 The operations are those that the classes of Haskell name: the map of the outputs and the map of
-the inputs are `rmap` and `lmap` of a profunctor, the machines in series and the identity machine
-the composition and the identity of a category, the machine of a function `arr` of an arrow, the
-machines side by side `***`, and the feedback `loop` through a delay, while `first` and `second` are
-a machine side by side with the identity machine. Their laws are the theorems below, among them that
-the map of the outputs is the series with the machine of the function after the machine and the map
-of the inputs the series with it before, at the identity monad and in every lawful monad. Mathlib
-has no class of a profunctor, a strong profunctor, an arrow, or a category of such a form, as its
-profunctors are functors on a category and its categories hold their laws as equations of
-morphisms, so the theory declares no instance and states the laws of the operations themselves.
+the inputs are {lit}`rmap` and {lit}`lmap` of a profunctor, the machines in series and the identity
+machine the composition and the identity of a category, the machine of a function {lit}`arr` of an
+arrow, the machines side by side `***`, and the feedback {lit}`loop` through a delay, while
+{lit}`first` and {lit}`second` are a machine side by side with the identity machine. Their laws are
+the theorems below, among them that the map of the outputs is the series with the machine of the
+function after the machine and the map of the inputs the series with it before, at the identity
+monad and in every lawful monad. Mathlib has no class of a profunctor, a strong profunctor, an
+arrow, or a category of such a form, as its profunctors are functors on a category and its
+categories hold their laws as equations of morphisms, so the theory declares no instance and states
+the laws of the operations themselves.
 
 The machines of the sum of a pair of rational numbers and of the product with a factor are machines
 of functions as well, the leaves that a diagram of signals takes without a text of Lean, as every

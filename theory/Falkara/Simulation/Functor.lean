@@ -31,12 +31,12 @@ abbrev Functor := @CategoryTheory.Functor
 @[counterpart Mathlib.library CategoryTheory.Functor.id]
 abbrev Functor.id := @CategoryTheory.Functor.id
 
-/-- The composite of two functors, which applies the functor $F$ and then the functor $G$. -/
+/-- The composite of two functors, which applies the functor $`F` and then the functor $`G`. -/
 @[counterpart Mathlib.library CategoryTheory.Functor.comp]
 abbrev Functor.comp := @CategoryTheory.Functor.comp
 
-/-- The curried functor of constant functors, which maps every type $X$ to the functor
-$Y \mapsto X$. -/
+/-- The curried functor of constant functors, which maps every type $`X` to the functor
+$`Y \mapsto X`. -/
 @[counterpart Mathlib.library CategoryTheory.Functor.const]
 abbrev Functor.const := @CategoryTheory.Functor.const
 

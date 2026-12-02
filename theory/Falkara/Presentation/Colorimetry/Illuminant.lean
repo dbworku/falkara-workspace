@@ -599,13 +599,13 @@ def illuminant : List MonochromaticComponent := [
   ⟨830, 60.3125⟩]
 
 /-- The illuminant holds a row for each wavelength from 300 nm to 830 nm in steps of 1 nm,
-$(830 - 300) / 1 + 1 = 531$. -/
+$`(830 - 300) / 1 + 1 = 531`. -/
 @[counterpart CIE.standardIlluminantD65 "CIE_std_illum_D65.csv"]
 theorem length_illuminant : illuminant.length = 531 := by
   decide +kernel
 
-/-- Gives the relative spectral distribution of the illuminant at a wavelength $\lambda$,
-$S(\lambda)$. -/
+/-- Gives the relative spectral distribution of the illuminant at a wavelength $`\lambda`,
+$`S(\lambda)`. -/
 @[counterpart CIE.standardIlluminantD65 "S_D65(lambda)"]
 def relativeSpectralPowerAt (wavelength : Wavelength) : ℚ :=
   (illuminant[wavelength.val - 300]'(by

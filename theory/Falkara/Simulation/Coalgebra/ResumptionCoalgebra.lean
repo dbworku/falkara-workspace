@@ -25,22 +25,23 @@ behavior, and so they are in every lawful monad.
 ## Implementation Notes
 
 Jacobs gives the functor no name. The coalgebra cites the section of the sequence coalgebras, whose
-functor $1 + (A \times X)$ is the case of the type with one value as the type of results, as
-Section 2.2.2 replaces that type by another type $B$ only for trees, whose behavior trees end in
-values of $B$. The module names the coalgebras after the resumptions, `Resumption`, the final
-coalgebras of the functors $X \mapsto B + F X$, of which the functor of the binary products with the
-outputs gives the finite and the infinite sequences of outputs that end in a result where they end.
+functor $`1 + (A \times X)` is the case of the type with one value as the type of results, as
+Section 2.2.2 replaces that type by another type $`B` only for trees, whose behavior trees end in
+values of $`B`. The module names the coalgebras after the resumptions, {lit}`Resumption`, the final
+coalgebras of the functors $`X \mapsto B + F X`, of which the functor of the binary products with
+the outputs gives the finite and the infinite sequences of outputs that end in a result where
+they end.
 
 The channel is the map into the final coalgebra of the functor, the resumptions. The behavior and
 the steps leave the result out, as most users take the outputs alone, and are those of the sequence
 coalgebra that the transformation of the coproducts into the options gives, which keeps every value
 that goes on and forgets every result.
 
-The coalgebra gives its step in a lawful monad, the identity monad `Id` unless a monad is given, as
-`StreamCoalgebra` does, so that a step may take an effect. The sequence coalgebra that a coalgebra
-runs as is stated for every lawful monad, and so are the behavior and the steps in a monad,
-`behaviorM` and `stepsM`, those of the sequence coalgebra, and the channel in a monad, `channelM`, a
-resumption in the monad.
+The coalgebra gives its step in a lawful monad, the identity monad {name}`Id` unless a monad is
+given, as {lit}`StreamCoalgebra` does, so that a step may take an effect. The sequence coalgebra
+that a coalgebra runs as is stated for every lawful monad, and so are the behavior and the steps in
+a monad, {lit}`behaviorM` and {lit}`stepsM`, those of the sequence coalgebra, and the channel in a
+monad, {lit}`channelM`, a resumption in the monad.
 -/
 
 @[expose] public section

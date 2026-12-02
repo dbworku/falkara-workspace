@@ -22,16 +22,16 @@ the stream in the monad that the step gives once it forgets its result.
 
 ## Implementation Notes
 
-The module states a resumption in a monad as `Falkara.Simulation.MonadicStream` states a stream in a
-monad, by the computations of its prefixes, the finite traces that Jacobs gives a coalgebra of a
-functor in a monad. The count is a count of steps rather than of outputs, as the step that gives
-the result gives no output. Only the unfold of the module makes a resumption in a monad, and it
-gives at a larger count a prefix that extends the prefix at a smaller one and keeps a result once
-given, which a function of the counts need not. The outputs map every prefix to its outputs, so
-they keep that coherence, as `Falkara.Simulation.MonadicStream.map` does.
+The module states a resumption in a monad as {name}`Falkara.Simulation.MonadicStream` states a
+stream in a monad, by the computations of its prefixes, the finite traces that Jacobs gives a
+coalgebra of a functor in a monad. The count is a count of steps rather than of outputs, as the step
+that gives the result gives no output. Only the unfold of the module makes a resumption in a monad,
+and it gives at a larger count a prefix that extends the prefix at a smaller one and keeps a result
+once given, which a function of the counts need not. The outputs map every prefix to its outputs,
+so they keep that coherence, as {name}`Falkara.Simulation.MonadicStream.map` does.
 
-The unfold takes the form of `Falkara.Simulation.Resumption.corec`, the result before the output and
-the next state.
+The unfold takes the form of {name}`Falkara.Simulation.Resumption.corec`, the result before the
+output and the next state.
 -/
 
 @[expose] public section

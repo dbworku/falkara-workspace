@@ -20,37 +20,38 @@ maps into, and the Mealy machine that an automaton runs as.
 
 ## Implementation Notes
 
-The product takes the output before the transition, as `StreamCoalgebra` does, whereas the section
-that names the deterministic automata takes the transition first. The two products are isomorphic.
+The product takes the output before the transition, as {lit}`StreamCoalgebra` does, whereas the
+section that names the deterministic automata takes the transition first. The two products are
+isomorphic.
 
 The behavior takes its name from the behavior map of Jacobs, as that of a stream coalgebra does.
 It gives the output of every state that the inputs lead through, the output of the state itself
 first, as the automaton gives an output from a state before any input, whereas the behavior map
 of the section gives the output after a finite sequence of inputs alone.
 
-The behavior is the output of every state of the scan of the transitions, `Stream'.scanl`, the
+The behavior is the output of every state of the scan of the transitions, {name}`Stream'.scanl`, the
 state itself first. The behavior is stated on infinite streams, and what it gives upon inputs that
-end is stated by its prefix upon every stream that opens with them, `take_behavior_append`: the
+end is stated by its prefix upon every stream that opens with them, {lit}`take_behavior_append`: the
 output of the state and of every state that the inputs lead to, one output more than the inputs,
 as the automaton gives an output from every state it reaches. At every prefix of the inputs it is
 the behavior map of Jacobs, (2.23) of Section 2.2.3, the output of the state that the iterated
 transition gives.
 
-The automaton gives the next state upon an input in a lawful monad, the identity monad `Id` unless
-a monad is given, and its output without one, so that a transition may take an effect, whereas the
-output of a state stays a value that observing the state never runs twice. The automata in the
-identity monad are those of the section. The behavior in a monad, `behaviorM`, is the map of the
-scan of the transitions in the monad, so it gives the output of a state before the transition from
-the state runs, and the output of the state whose transition fails before the failure. The laws of
-the maps of the outputs and of the inputs hold in every lawful monad as well, and so does the law
-of the Mealy machine of an automaton: every prefix of its behavior is the prefix of the behavior of
-the automaton that is one longer, without its last output, as the machine gives the output of a
-state after its transition runs.
+The automaton gives the next state upon an input in a lawful monad, the identity monad {name}`Id`
+unless a monad is given, and its output without one, so that a transition may take an effect,
+whereas the output of a state stays a value that observing the state never runs twice. The automata
+in the identity monad are those of the section. The behavior in a monad, {lit}`behaviorM`, is the
+map of the scan of the transitions in the monad, so it gives the output of a state before the
+transition from the state runs, and the output of the state whose transition fails before the
+failure. The laws of the maps of the outputs and of the inputs hold in every lawful monad as well,
+and so does the law of the Mealy machine of an automaton: every prefix of its behavior is the prefix
+of the behavior of the automaton that is one longer, without its last output, as the machine gives
+the output of a state after its transition runs.
 
 The Mealy machine of an automaton gives upon every input the output of its state, so that it gives
 on infinite streams the behavior of the automaton, and its steps and its compositions are those of
-the module `MealyMachine`. On a stream of inputs that ends, it leaves out the output of the state
-that the last input leads to, which no input asks for.
+the module {lit}`MealyMachine`. On a stream of inputs that ends, it leaves out the output of the
+state that the last input leads to, which no input asks for.
 -/
 
 @[expose] public section

@@ -22,8 +22,8 @@ namespace Falkara.Simulation
 
 open Falkara.References
 
-/-- The curried functor of binary products, which maps every type $X$ to the functor
-$Y \mapsto X \times Y$. -/
+/-- The curried functor of binary products, which maps every type $`X` to the functor
+$`Y \mapsto X \times Y`. -/
 @[counterpart Mathlib.library CategoryTheory.Limits.Types.binaryProductFunctor]
 abbrev binaryProductFunctor := @CategoryTheory.Limits.Types.binaryProductFunctor
 

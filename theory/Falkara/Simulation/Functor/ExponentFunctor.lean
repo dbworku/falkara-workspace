@@ -13,8 +13,8 @@ import Falkara.References
 /-!
 # Exponent Functor
 
-The module defines the exponent functor, which maps every type $k$ to the functor
-$Y \mapsto (k \to Y)$, the exponent $Y^k$.
+The module defines the exponent functor, which maps every type $`k` to the functor
+$`Y \mapsto (k \to Y)`, the exponent $`Y^k`.
 -/
 
 public section
@@ -23,7 +23,7 @@ namespace Falkara.Simulation
 
 open Falkara.References
 
-/-- The exponent functor, which maps every type $k$ to the functor $Y \mapsto (k \to Y)$. -/
+/-- The exponent functor, which maps every type $`k` to the functor $`Y \mapsto (k \to Y)`. -/
 @[counterpart Mathlib.library CategoryTheory.coyoneda]
 abbrev exponentFunctor := @CategoryTheory.coyoneda
 

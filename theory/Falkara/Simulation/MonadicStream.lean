@@ -35,21 +35,21 @@ side by side pairs their accumulating maps.
 
 A computation of a monad gives its value only after the computations before it, so a stream in a
 monad is no stream of values, and Mathlib states no stream in a monad that its lemmas reach, as
-`Stream'.WSeq` and `Computation` model partiality alone. The module states a stream in a monad by
-the computations of its prefixes, the finite traces that Jacobs gives a coalgebra of a functor in a
-monad, as a function of the count of the elements. Only the combinators of the module make a
+`Stream'.WSeq` and {name}`Computation` model partiality alone. The module states a stream in a monad
+by the computations of its prefixes, the finite traces that Jacobs gives a coalgebra of a functor in
+a monad, as a function of the count of the elements. Only the combinators of the module make a
 stream in a monad, and each gives at a larger count a prefix that extends the prefix at a smaller
 one, which a function of the counts need not.
 
-The combinators take the forms of `Stream'.corec'`, `Stream'.Seq.corec`, `Stream'.mapAccum`, and
-`Stream'.scanl`, the state before the next element, and the runs of the systems in a monad are
-stated by them.
+The combinators take the forms of {name}`Stream'.corec'`, {name}`Stream'.Seq.corec`,
+{name}`Stream'.mapAccum`, and {name}`Stream'.scanl`, the state before the next element, and the runs
+of the systems in a monad are stated by them.
 
-A commutative monad is the class `CommApplicative` of Mathlib, whose law runs two computations in
-either order to the same pairs, as Definition 5.2.9 of Jacobs states it by the double strength. The
-identity monad is one, while the monad of the results that may fail is none, as two failures fail
-with the first. The laws of two steps in series and side by side bind the law to the rest of each
-law, so that the step of the second and the rest of the first run in either order.
+A commutative monad is the class {name}`CommApplicative` of Mathlib, whose law runs two computations
+in either order to the same pairs, as Definition 5.2.9 of Jacobs states it by the double strength.
+The identity monad is one, while the monad of the results that may fail is none, as two failures
+fail with the first. The laws of two steps in series and side by side bind the law to the rest of
+each law, so that the step of the second and the rest of the first run in either order.
 -/
 
 @[expose] public section

@@ -20,24 +20,25 @@ output, and the Mealy machine that a coalgebra runs as, which takes inputs that 
 
 ## Implementation Notes
 
-The product takes the output before the state, as `binaryProductFunctor` of Mathlib and the head
-and the tail of a stream in Jacobs take it, whereas the corollary that names the stream coalgebras
-takes the state first. The two products are isomorphic.
+The product takes the output before the state, as
+{name}`CategoryTheory.Limits.Types.binaryProductFunctor` of Mathlib and the head and the tail of a
+stream in Jacobs take it, whereas the corollary that names the stream coalgebras takes the state
+first. The two products are isomorphic.
 
-The coalgebra gives its step in a lawful monad, the identity monad `Id` unless a monad is given, as
-a coalgebra of the functor composed with the functor of the monad, so that a step may take an
-effect. The coalgebras in the identity monad are those of the corollary. The coalgebra that maps
-every output and the Mealy machine of a coalgebra are stated for every lawful monad, and the
-behavior and the steps in a monad, `behaviorM` and `stepsM`, are the unfold of the step in the
-monad, a stream in the monad by its prefixes, which in the identity monad are the prefixes of the
-behavior and of the steps. Their laws hold in every lawful monad as well.
+The coalgebra gives its step in a lawful monad, the identity monad {name}`Id` unless a monad is
+given, as a coalgebra of the functor composed with the functor of the monad, so that a step may
+take an effect. The coalgebras in the identity monad are those of the corollary. The coalgebra that
+maps every output and the Mealy machine of a coalgebra are stated for every lawful monad, and the
+behavior and the steps in a monad, {lit}`behaviorM` and {lit}`stepsM`, are the unfold of the step in
+the monad, a stream in the monad by its prefixes, which in the identity monad are the prefixes of
+the behavior and of the steps. Their laws hold in every lawful monad as well.
 
 The behavior takes its name from the behavior map of Jacobs, which some works call an unfold, and
-its stream from `Stream'.corec'` of Mathlib, whose step gives the output and the next state
+its stream from {name}`Stream'.corec'` of Mathlib, whose step gives the output and the next state
 together, as the coalgebra structure does.
 
 The Mealy machine of a coalgebra takes inputs of the type with one value, so that a coalgebra
-composes with a machine as the module `MealyMachine` composes machines.
+composes with a machine as the module {lit}`MealyMachine` composes machines.
 -/
 
 @[expose] public section

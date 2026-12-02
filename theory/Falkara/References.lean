@@ -11,14 +11,15 @@ public import Citation.Citation
 # References
 
 The module defines every work that the theory cites, each as a declaration that the attribute
-`counterpart` and the comments of the modules name.
+{lit}`counterpart` and the comments of the modules name.
 
 ## Implementation Notes
 
 Every work lies in the namespace of its author, in upper camel case with an acronym as a group,
-such as `CIE` or `Jacobs`, the first author where the work has several, and is named after the
-words of its title that tell the work apart, in lower camel case, as a value of Lean is, such as
-`CIE.colorMatchingFunctions`. The name is a name of Lean that the attribute `counterpart` resolves
+such as {lit}`CIE` or {lit}`Jacobs`, the first author where the work has several, and is named after
+the words of its title that tell the work apart, in lower camel case, as a value of Lean is, such as
+`CIE.colorMatchingFunctions`. The name is a name of Lean that the attribute {lit}`counterpart`
+resolves
 rather than a citation key of a bibliography, so it follows the naming of Mathlib, and leaves the
 year to the record of the work.
 -/

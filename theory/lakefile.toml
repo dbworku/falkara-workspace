@@ -35,6 +35,7 @@ name = "Core"
 
 [[lean_lib]]
 name = "Falkara"
+leanOptions = { doc.verso = true }
 
 [[lean_lib]]
 name = "Translation"

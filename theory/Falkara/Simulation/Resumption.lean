@@ -26,16 +26,17 @@ unfolds are the sequence that the step unfolds once it forgets its result.
 
 Jacobs proves that every finite Kripke polynomial functor has a final coalgebra and gives this one
 no description of its own. Mathlib constructs the final coalgebra of every polynomial functor as
-`PFunctor.M`, whose shapes are here the results and the outputs, with no position at a result and
-one at an output, and states no face of it that a step of the functor reaches, as it states
-`Stream'.Seq` for the sequences. The module states that face, the corecursor and the step of the
-functor, on which the other modules rely, so that only the module names `PFunctor.M`.
+{name}`PFunctor.M`, whose shapes are here the results and the outputs, with no position at a result
+and one at an output, and states no face of it that a step of the functor reaches, as it states
+{name}`Stream'.Seq` for the sequences. The module states that face, the corecursor and the step of
+the functor, on which the other modules rely, so that only the module names {name}`PFunctor.M`.
 
 The result comes first in the sum, as the functor of the binary coproducts takes it, and the output
 before the state, as the functor of the binary products takes it.
 
-The outputs are the sequence of Mathlib, `Stream'.Seq`, that the right summand of every step gives
-as an option, `Sum.getRight?`, which ends where the resumption ends and forgets its result.
+The outputs are the sequence of Mathlib, {name}`Stream'.Seq`, that the right summand of every step
+gives as an option, {name}`Sum.getRight?`, which ends where the resumption ends and forgets its
+result.
 -/
 
 @[expose] public section

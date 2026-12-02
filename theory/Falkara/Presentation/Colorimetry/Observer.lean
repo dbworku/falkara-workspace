@@ -16,7 +16,7 @@ set_option linter.style.header false
 # Observer
 
 The module defines the observer as the CIE 1931 standard colorimetric observer by its
-color-matching functions $\bar{x}$, $\bar{y}$, and $\bar{z}$ at wavelengths from 360 nm to 830 nm
+color-matching functions $`\bar{x}`, $`\bar{y}`, and $`\bar{z}` at wavelengths from 360 nm to 830 nm
 in steps of 1 nm.
 
 ## Implementation Notes
@@ -41,8 +41,8 @@ namespace Falkara.Presentation
 
 open Falkara.References
 
-/-- A triple of the values of the CIE color-matching functions $\bar{x}$, $\bar{y}$, and $\bar{z}$
-at a given wavelength, with the wavelength. -/
+/-- A triple of the values of the CIE color-matching functions $`\bar{x}`, $`\bar{y}`, and
+$`\bar{z}` at a given wavelength, with the wavelength. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-032"
   (wavelength := CIE.colorMatchingFunctions "lambda")
   (xBar := CIE.colorMatchingFunctions "x_bar(lambda)")
@@ -51,11 +51,11 @@ at a given wavelength, with the wavelength. -/
 structure ColorMatchingCoefficients where
   /-- The wavelength, in nanometers. -/
   wavelength : ℕ
-  /-- The dimensionless value of the color-matching function $\bar{x}$ at the wavelength. -/
+  /-- The dimensionless value of the color-matching function $`\bar{x}` at the wavelength. -/
   xBar : ℚ
-  /-- The dimensionless value of the color-matching function $\bar{y}$ at the wavelength. -/
+  /-- The dimensionless value of the color-matching function $`\bar{y}` at the wavelength. -/
   yBar : ℚ
-  /-- The dimensionless value of the color-matching function $\bar{z}$ at the wavelength. -/
+  /-- The dimensionless value of the color-matching function $`\bar{z}` at the wavelength. -/
   zBar : ℚ
   deriving DecidableEq
 

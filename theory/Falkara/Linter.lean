@@ -12,16 +12,16 @@ import Citation.Counterpart
 /-!
 # Linter
 
-The module declares the linter `counterpart` of the theory, which refuses every definition of the
-theory that neither cites the item of a work that it states nor gives the reason it states none, as
-the linter of `Citation.Linter` gives it for the scope of the theory, every module whose name starts
-with `Falkara`.
+The module declares the linter {lit}`counterpart` of the theory, which refuses every definition of
+the theory that neither cites the item of a work that it states nor gives the reason it states none,
+as the linter of {module}`Citation.Linter` gives it for the scope of the theory, every module whose
+name starts with {lit}`Falkara`.
 
 ## Implementation Notes
 
-The lint driver `runLinter` runs every linter in the environment of the root module of a library,
-which imports every module of the library, so the linter lies in a module of its own, which no
-other module imports.
+The lint driver {lit}`runLinter` runs every linter in the environment of the root module of a
+library, which imports every module of the library, so the linter lies in a module of its own,
+which no other module imports.
 -/
 
 public meta section

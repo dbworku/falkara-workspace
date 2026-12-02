@@ -25,14 +25,14 @@ maps every output.
 ## Implementation Notes
 
 The behavior takes its name from the behavior map of Jacobs, as that of a stream coalgebra does,
-and its sequence from `Stream'.Seq.corec` of Mathlib, whose step gives either nothing or the output
-and the next state, as the coalgebra structure does.
+and its sequence from {name}`Stream'.Seq.corec` of Mathlib, whose step gives either nothing or the
+output and the next state, as the coalgebra structure does.
 
-The coalgebra gives its step in a lawful monad, the identity monad `Id` unless a monad is given, as
-`StreamCoalgebra` does, so that a step may take an effect, and the coalgebras in the identity monad
-are those of the section. The coalgebra that maps every output is
-stated for every lawful monad, and the behavior and the steps in a monad, `behaviorM` and `stepsM`,
-are the unfold of the step in the monad until it gives nothing, a stream in the monad by its
+The coalgebra gives its step in a lawful monad, the identity monad {name}`Id` unless a monad is
+given, as {lit}`StreamCoalgebra` does, so that a step may take an effect, and the coalgebras in the
+identity monad are those of the section. The coalgebra that maps every output is stated for every
+lawful monad, and the behavior and the steps in a monad, {lit}`behaviorM` and {lit}`stepsM`, are
+the unfold of the step in the monad until it gives nothing, a stream in the monad by its
 prefixes, which in the identity monad are the prefixes of the behavior and of the steps. Their
 laws hold in every lawful monad as well.
 -/
