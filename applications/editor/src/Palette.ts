@@ -1,4 +1,4 @@
-import { Array, Option, Schema } from 'effect';
+import { Array, Option, type Rational, Schema } from 'effect';
 
 import * as Theory from '#src/Palette.theory';
 
@@ -142,6 +142,14 @@ export const Primitive = Schema.Struct({
 /** A primitive of the theory as the editor offers it. */
 export type Primitive = typeof Primitive.Type;
 
+/** An operation of the field of the rational numbers as the editor offers it: its primitive, a box that takes the two operands at `first` and `second` and gives the value at `output`, and the function that computes it, as the target Effect writes it. */
+export type Operation = {
+  /** The primitive of the operation. */
+  readonly primitive: Primitive;
+  /** The value of the operation at its two operands. */
+  readonly operate: (first: Rational.Rational, second: Rational.Rational) => Rational.Rational;
+};
+
 /**
  * The primitives the palette offers, in the order of their declarations in the theory: the Mealy machines of Simulation, their behavior, their steps, and the machines that a machine maps into or that two machines compose into, as `theory/Falkara/Simulation` states them and `@falkara/simulation` exports them. Every type is stated at the identity monad, the state space of a machine a type parameter of its own, as `MealyMachine<Input, Output, State>` of the package keeps it.
  *
@@ -154,29 +162,43 @@ export { primitives } from '#src/Palette.theory';
  */
 export { plumbing } from '#src/Palette.theory';
 
+/**
+ * The operations of the field of the rational numbers: the addition, the subtraction, the multiplication and the division, each the function of Mathlib at the rational numbers, the division 0 where the divisor is 0, as Mathlib states it. A box of an operation takes its two operands at `first` and `second` and gives the value at `output`, and the checker compiles it into the machine of the function that applies the operation to them, `theory/Checker/Design/Wiring.lean`; its text in Lean is the operation at the operands, and its text in Effect the function that the target Effect writes for it, which a run computes it by.
+ */
+export { operations } from '#src/Palette.theory';
+
 /** The identity of the image of the theory that the checker of production holds, the hash of its bytes, as the program `palette` wrote the palette with it, which the checker gives at `/design/capabilities`: a checker of another image checks the designs against another theory. */
 export { image } from '#src/Palette.theory';
 
-/** Finds the primitive of a name, if the palette or the plumbing offers it. */
+/** Finds the primitive of a name, if the palette, the plumbing or the operations offer it. */
 export const find = (name: string): Option.Option<Primitive> =>
   Array.findFirst(
-    [...Theory.primitives, ...Theory.plumbing],
+    [
+      ...Theory.primitives,
+      ...Theory.plumbing,
+      ...Theory.operations.map((operation) => operation.primitive),
+    ],
     (primitive) => primitive.name === name,
   );
 
-/** The primitives the palette offers, by whether the checker elaborates the texts of Lean: every primitive and the plumbing where it does, as the program `design` does in development, and otherwise the plumbing and only the primitives the checker of production takes, whose every parameter is a value. */
+/** The primitives the palette offers, by whether the checker elaborates the texts of Lean: every primitive, the operations and the plumbing where it does, as the program `design` does in development, and otherwise only the primitives the checker of production takes, whose every parameter is a value, the operations and the plumbing. */
 export const offered = (expert: boolean): ReadonlyArray<Primitive> => [
   ...Theory.primitives.filter((primitive) => expert || primitive.leaf),
+  ...Theory.operations.map((operation) => operation.primitive),
   ...Theory.plumbing,
 ];
 
-/** Tells whether boxes, by the names of their primitives, make a diagram of signals, by whether the checker elaborates the texts of Lean: always where it does not, as in production, where every design is a diagram of signals, even before a box of the plumbing is placed; and where it does, as the program `design` does in development, whether one of them is of the plumbing, as only a diagram of signals has any. Its wires then carry signals, and a box of a machine takes and gives the signals of its machine, as `ofBox` gives it. */
+/** Tells whether boxes, by the names of their primitives, make a diagram of signals, by whether the checker elaborates the texts of Lean: always where it does not, as in production, where every design is a diagram of signals, even before a box of the plumbing is placed; and where it does, as the program `design` does in development, whether one of them is of the plumbing or an operation, as only a diagram of signals has any. Its wires then carry signals, and a box of a machine takes and gives the signals of its machine, as `ofBox` gives it. */
 export const isSignals = (
   expert: boolean,
   boxes: ReadonlyArray<{ readonly primitive: string }>,
 ): boolean =>
   !expert ||
-  boxes.some((box) => Theory.plumbing.some((primitive) => primitive.name === box.primitive));
+  boxes.some((box) =>
+    [...Theory.plumbing, ...Theory.operations.map((operation) => operation.primitive)].some(
+      (primitive) => primitive.name === box.primitive,
+    ),
+  );
 
 /**
  * The primitive of a box among boxes, by its name, as the boxes place it, by whether the checker elaborates the texts of Lean, if the palette or the plumbing offers it.
@@ -199,12 +221,13 @@ export const ofBox = (
         },
   );
 
-/** A schema of the categories the palette groups the primitives in, in the order a design flows: the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, and the plumbing of the signals of a diagram. */
+/** A schema of the categories the palette groups the primitives in, in the order a design flows: the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, the operations of the field of the rational numbers upon the signals of a diagram, and the plumbing of the signals of a diagram. */
 export const Category = Schema.Literals([
   'machines',
   'transformations',
   'compositions',
   'runs',
+  'operations',
   'signals',
 ]);
 
@@ -217,6 +240,7 @@ export const categories: ReadonlyArray<{ readonly category: Category; readonly t
   { category: 'transformations', title: 'Transformations' },
   { category: 'compositions', title: 'Compositions' },
   { category: 'runs', title: 'Runs' },
+  { category: 'operations', title: 'Operations' },
   { category: 'signals', title: 'Signals' },
 ];
 
@@ -227,17 +251,19 @@ export const matches = (primitive: Primitive, search: string): boolean =>
     categories.find(({ category }) => category === categoryOf(primitive))?.title ?? '',
   ].some((text) => text.toLowerCase().includes(search.trim().toLowerCase()));
 
-/** The category of a primitive, read from the types of its ports as the theory states them, whatever ports a diagram of signals gives a box of it, so that no file of the editor names a primitive: the signals where it is of the plumbing, else a run where an output is a stream, else by how many inputs it takes, a machine where none, a transformation where one, and a composition where more. */
+/** The category of a primitive, read from the types of its ports as the theory states them, whatever ports a diagram of signals gives a box of it, so that no file of the editor names a primitive: the signals where it is of the plumbing, an operation where it is one, else a run where an output is a stream, else by how many inputs it takes, a machine where none, a transformation where one, and a composition where more. */
 export const categoryOf = (primitive: Primitive): Category => {
   // The primitive as the theory states it, a primitive the palette lacks as it is.
   const stated = Option.getOrElse(find(primitive.name), () => primitive);
   return Theory.plumbing.some((plumbing) => plumbing.name === stated.name)
     ? 'signals'
-    : stated.outputs.some((port) => port.type._tag === 'Stream')
-      ? 'runs'
-      : stated.inputs.length === 0
-        ? 'machines'
-        : stated.inputs.length === 1
-          ? 'transformations'
-          : 'compositions';
+    : Theory.operations.some((operation) => operation.primitive.name === stated.name)
+      ? 'operations'
+      : stated.outputs.some((port) => port.type._tag === 'Stream')
+        ? 'runs'
+        : stated.inputs.length === 0
+          ? 'machines'
+          : stated.inputs.length === 1
+            ? 'transformations'
+            : 'compositions';
 };

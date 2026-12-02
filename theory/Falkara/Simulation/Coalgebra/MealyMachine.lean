@@ -11,8 +11,6 @@ public import Falkara.Simulation.Functor.ExponentFunctor
 public import Falkara.Simulation.MonadicStream
 public import Mathlib.CategoryTheory.Endofunctor.Algebra
 
-import Falkara.Linter
-
 /-!
 # Mealy Machine
 
@@ -82,10 +80,6 @@ monad and in every lawful monad. Mathlib has no class of a profunctor, a strong 
 arrow, or a category of such a form, as its profunctors are functors on a category and its
 categories hold their laws as equations of morphisms, so the theory declares no instance and states
 the laws of the operations themselves.
-
-The machines of the sum of a pair of rational numbers and of the product with a factor are machines
-of functions as well, the leaves that a diagram of signals takes without a text of Lean, as every
-parameter of theirs is a value.
 
 The feedback takes a machine whose inputs and outputs are pairs, with the value fed back second,
 and keeps the value fed back in its state, beside the state of the machine, whereas Katis, Sabadini,
@@ -228,19 +222,6 @@ function.
 def MealyMachine.identity {Value : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m] :
     MealyMachine Value Value m :=
   MealyMachine.ofFunction fun value ↦ value
-
-/-- The machine that adds the two components of every input, the machine of the sum. -/
-@[nolint sourced] -- A machine of a function that a diagram of signals takes as a leaf.
-def MealyMachine.add {m : Type → Type} [Monad m] [LawfulMonad m] :
-    MealyMachine (Rat × Rat) Rat m :=
-  MealyMachine.ofFunction fun pair ↦ pair.1 + pair.2
-
-/-- The machine that multiplies every input by a factor, the machine of the product with the
-factor. -/
-@[nolint sourced] -- A machine of a function that a diagram of signals takes as a leaf.
-def MealyMachine.scale {m : Type → Type} [Monad m] [LawfulMonad m] (factor : Rat) :
-    MealyMachine Rat Rat m :=
-  MealyMachine.ofFunction fun value ↦ value * factor
 
 /-- The machine that feeds the second part of every output of a Mealy machine back as the second
 part of its next input, upon the pairs of a state of the machine and the value fed back.
@@ -624,18 +605,6 @@ theorem behavior_ofFunction {Input Output : Type u} (f : (input : Input) → Out
 /-- The behavior of the identity machine gives the inputs as they are. -/
 theorem behavior_identity {Value : Type u} (state : PUnit) (inputs : Stream' Value) :
     (identity : MealyMachine Value Value).behavior state inputs = inputs :=
-  behavior_ofFunction _ state inputs
-
-/-- The behavior of the machine of the sum gives the sum of the two components of every input. -/
-theorem behavior_add (state : PUnit) (inputs : Stream' (Rat × Rat)) :
-    (add : MealyMachine (Rat × Rat) Rat).behavior state inputs =
-      inputs.map fun pair ↦ pair.1 + pair.2 :=
-  behavior_ofFunction _ state inputs
-
-/-- The behavior of the machine of the product with a factor gives every input times the factor. -/
-theorem behavior_scale (factor : Rat) (state : PUnit) (inputs : Stream' Rat) :
-    (scale factor : MealyMachine Rat Rat).behavior state inputs =
-      inputs.map fun value ↦ value * factor :=
   behavior_ofFunction _ state inputs
 
 /-- The behavior of the identity machine in series with a Mealy machine is the behavior of the

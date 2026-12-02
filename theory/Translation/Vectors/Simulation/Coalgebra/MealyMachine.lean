@@ -121,17 +121,6 @@ def identity : Stream' Rat :=
   Falkara.Simulation.MealyMachine.behavior Falkara.Simulation.MealyMachine.identity PUnit.unit
     (Stream'.cons 1 (Stream'.cons 2 (Stream'.const 3)))
 
-/-- The outputs of the machine of the sum upon the pairs of 1, 2, and then 3 without end, and of
-5. -/
-def add : Stream' Rat :=
-  Falkara.Simulation.MealyMachine.behavior Falkara.Simulation.MealyMachine.add PUnit.unit
-    (Stream'.zip Prod.mk (Stream'.cons 1 (Stream'.cons 2 (Stream'.const 3))) (Stream'.const 5))
-
-/-- The outputs of the machine of the product with -3 upon 1, 2, and then 3 without end. -/
-def scale : Stream' Rat :=
-  Falkara.Simulation.MealyMachine.behavior (Falkara.Simulation.MealyMachine.scale (-3))
-    PUnit.unit (Stream'.cons 1 (Stream'.cons 2 (Stream'.const 3)))
-
 /-- The outputs of the machine that feeds back the sum of its state and its input, starting from 0
 with 1 fed back, upon 1, 2, and then 3 without end. -/
 def feedback : Stream' Rat :=
@@ -243,20 +232,6 @@ def identityEffect : MonadicStream (ReaderT PUnit (Except Rat)) Rat :=
     (Falkara.Simulation.MealyMachine.identity (m := ReaderT PUnit (Except Rat))) PUnit.unit
     (Stream'.cons 1 (Stream'.cons 2 (Stream'.const 3)))
 
-/-- The outputs of the machine of the sum whose every step is a computation upon the pairs of 1, 2,
-and then 3 without end, and of 5. -/
-def addEffect : MonadicStream (ReaderT PUnit (Except Rat)) Rat :=
-  Falkara.Simulation.MealyMachine.behaviorM
-    (Falkara.Simulation.MealyMachine.add (m := ReaderT PUnit (Except Rat))) PUnit.unit
-    (Stream'.zip Prod.mk (Stream'.cons 1 (Stream'.cons 2 (Stream'.const 3))) (Stream'.const 5))
-
-/-- The outputs of the machine of the product with -3 whose every step is a computation upon 1, 2,
-and then 3 without end. -/
-def scaleEffect : MonadicStream (ReaderT PUnit (Except Rat)) Rat :=
-  Falkara.Simulation.MealyMachine.behaviorM
-    (Falkara.Simulation.MealyMachine.scale (m := ReaderT PUnit (Except Rat)) (-3)) PUnit.unit
-    (Stream'.cons 1 (Stream'.cons 2 (Stream'.const 3)))
-
 /-- The outputs of the machine whose every step is a computation that feeds back the sum of its
 state and its input, starting from 0 with 1 fed back, upon 1, 2, and then none, which fails
 with its state upon none. -/
@@ -300,14 +275,6 @@ translation_vector Falkara.Simulation.MealyMachine.identity
   Falkara.Translation.Vectors.Simulation.MealyMachine.identity
 translation_vector Falkara.Simulation.MealyMachine.identity
   Falkara.Translation.Vectors.Simulation.MealyMachine.identityEffect
-translation_vector Falkara.Simulation.MealyMachine.add
-  Falkara.Translation.Vectors.Simulation.MealyMachine.add
-translation_vector Falkara.Simulation.MealyMachine.add
-  Falkara.Translation.Vectors.Simulation.MealyMachine.addEffect
-translation_vector Falkara.Simulation.MealyMachine.scale
-  Falkara.Translation.Vectors.Simulation.MealyMachine.scale
-translation_vector Falkara.Simulation.MealyMachine.scale
-  Falkara.Translation.Vectors.Simulation.MealyMachine.scaleEffect
 translation_vector Falkara.Simulation.MealyMachine.feedback
   Falkara.Translation.Vectors.Simulation.MealyMachine.feedback
 translation_vector Falkara.Simulation.MealyMachine.feedback

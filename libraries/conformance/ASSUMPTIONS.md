@@ -248,6 +248,13 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Assumes: `Rational.divide(x, y)` holds `x / y`, and none where `y` is 0
 - Vectors: `Falkara.Translation.Vectors.rationalDivide`, `Falkara.Translation.Vectors.rationalDivideZero`
 
+### `rationalQuotient`
+
+- Read from: `HDiv.hDiv` at `Rat`
+- Written as: `Option.getOrElse(Rational.divide($0, $1), Function.constant(Rational.fromBigInt(0n)))`
+- Assumes: `Option.getOrElse(Rational.divide(x, y), Function.constant(Rational.fromBigInt(0n)))` is `x / y`, and 0 where `y` is 0
+- Vectors: `Falkara.Translation.Vectors.rationalQuotient`, `Falkara.Translation.Vectors.rationalQuotientZero`
+
 ### `optionMap₂`
 
 - Read from: `Option.map₂`

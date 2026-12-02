@@ -1026,6 +1026,26 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that `Option.getOrElse(Rational.divide(x, y), Function.constant(Rational.fromBigInt(0n)))` is `x / y`, and 0 where `y` is 0. */
+  it('rationalQuotient', () => {
+    const actual = Option.getOrElse(
+      Rational.divide(Rational.fromBigInt(4n), Rational.negate(Rational.fromBigInt(6n))),
+      Function.constant(Rational.fromBigInt(0n)),
+    );
+    const expected = Rational.makeUnsafe(-2n, 3n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Option.getOrElse(Rational.divide(x, y), Function.constant(Rational.fromBigInt(0n)))` is `x / y`, and 0 where `y` is 0. */
+  it('rationalQuotient', () => {
+    const actual = Option.getOrElse(
+      Rational.divide(Rational.fromBigInt(4n), Rational.fromBigInt(0n)),
+      Function.constant(Rational.fromBigInt(0n)),
+    );
+    const expected = Rational.fromBigInt(0n);
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that `Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none where either holds none. */
   it('optionMap₂', () => {
     const actual = Option.getOrElse(

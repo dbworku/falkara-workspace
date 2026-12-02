@@ -20,12 +20,15 @@ The module defines the image of the checker and the check of a diagram of signal
 image is the export of Lean, the format of `lean4export` that `leanexport` writes, of every
 constant that a diagram may name and of every constant that they name in turn, their proofs
 included, beside the definitions `Checker.Image.<field>`, each a field of the grammar of the wiring
-of machines as its value, and `Checker.Image.package`, the namespace of the boxes of the palette.
+of machines as its value, `Checker.Image.Operation.<name>`, each an operation of the palette as its
+value, and `Checker.Image.package`, the namespace of the boxes of the palette.
 The load of an image parses the export and replays every constant through the kernel of Lean, as
 `leanchecker --from-export` does, so the checker trusts no constant of the image but the kernel.
 
 The check of a diagram takes every leaf box as a definition of the image under the namespace of the
-boxes, applied to the term of the value of every parameter, and the input boxes and the delay boxes
+boxes, applied to the term of the value of every parameter, every box of an operation as the machine
+of the function that applies the value of its definition to the two components of its input, and
+the input boxes and the delay boxes
 as the terms of their values, compiles the diagram by `Translator.Wiring.compile`, has the kernel of
 Lean check the machine, its state, its inputs, and its outputs, and reads the first values of the
 outputs that the kernel computes, a refusal of the diagram a value of its diagnostics.
@@ -174,15 +177,27 @@ def Image.valueOf (image : Image) : Nat → Lean.Expr → Lean.Expr → Except S
       | .error error => throw (Image.describe error)
     | _, _, _ => throw "the type has no value"
 
-/-- Gives the term of a leaf box, the types of its machine, and its state: the definition of the
-image that its primitive names under the namespace of the boxes, applied to the term of the value
-of every parameter, its state the one value of the type of one value or the value of its parameter
-`state`, or refuses with the reason. -/
+/-- Gives the term of a leaf box, the types of its machine, and its state: the machine of the
+operation that its primitive names, upon the one value of the type of one value, or else the
+definition of the image that its primitive names under the namespace of the boxes, applied to the
+term of the value of every parameter, its state the one value of the type of one value or the value
+of its parameter `state`, or refuses with the reason. -/
 def Image.leafOf (image : Image) (box : Design.Box) :
     Except DesignRefusal (Lean.Expr × Wiring.Leaf × Lean.Expr) := do
   let grammar := image.grammar
   if let some (parameter, _) := box.parameters.find? (!·.2.toList.all Char.isWhitespace) then
     throw (.elaborationUnavailable box.id parameter)
+  -- An operation is the definition of the image that holds it, whose machine applies it to the
+  -- two components of its input, upon a state that holds nothing.
+  if let some operation := Wiring.operationOf? box.primitive then
+    let some (.defnInfo information) :=
+        image.environment.find? (Wiring.operationImageName operation)
+      | throw (.unknownPrimitive box.id box.primitive)
+    let some (first, second, value) := Wiring.operandsOf information.type
+      | throw (.untranslatable box.id s!"`{box.primitive}` is no operation of two operands.")
+    return (grammar.operationOf information.value first second value,
+      { input := Lean.mkApp2 grammar.product first second, output := value, state := grammar.unit },
+      grammar.unitValue)
   let name := image.package ++ box.primitive.toName
   let some information := image.environment.find? name
     | throw (.unknownPrimitive box.id box.primitive)
@@ -287,7 +302,8 @@ def Image.run (image : Image) (design : Design) :
   let inputs := inputs.filterMap fun (id, result) ↦ result.toOption.map (id, ·)
   let types : Wiring.Leaves := {
     machines := leaves.map fun (id, _, leaf, _) ↦ (id, leaf)
-    inputs := inputs.map fun (id, _, element) ↦ (id, element) }
+    inputs := inputs.map fun (id, _, element) ↦ (id, element)
+    operations := (design.boxes.filter (Wiring.operationOf? ·.primitive |>.isSome)).map (·.id) }
   let compiled ← (Wiring.compile grammar types design).mapError fun
     | .design refusal => [refusal]
     | .wireMismatch box port actual expected =>

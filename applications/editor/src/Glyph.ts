@@ -23,12 +23,13 @@ export const controls = {
   fit: ['M2.5 6V2.5H6', 'M10 2.5h3.5V6', 'M13.5 10v3.5H10', 'M6 13.5H2.5V10', 'M5.5 5.5h5v5h-5z'],
 } satisfies Record<string, ReadonlyArray<string>>;
 
-/** The glyph of every category, which a primitive with no glyph of its own takes: a square that holds its state, the arrow that maps a value to another, two squares joined, values that flow on, and two wires that cross. */
+/** The glyph of every category, which a primitive with no glyph of its own takes: a square that holds its state, the arrow that maps a value to another, two squares joined, values that flow on, the dot in a circle of an operation, and two wires that cross. */
 const categories: Record<Palette.Category, ReadonlyArray<string>> = {
   machines: ['M2.5 2.5h11v11h-11z', 'M8 7v2', 'M7 8h2'],
   transformations: ['M2.5 5v6', 'M2.5 8h10', 'M10 5.5l2.5 2.5-2.5 2.5'],
   compositions: ['M1.5 5h5v6h-5z', 'M9.5 5h5v6h-5z', 'M6.5 8h3'],
   runs: ['M2 8h.01', 'M5.5 8h.01', 'M9 8h4.5', 'M11.5 6l2 2-2 2'],
+  operations: ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M8 8h.01'],
   signals: ['M1.5 4.5h3l7 7h3', 'M1.5 11.5h3l7-7h3'],
 };
 
@@ -57,14 +58,18 @@ const primitives: Record<string, ReadonlyArray<string>> = {
     'M11.5 4.5h3',
     'M11.5 11.5h3',
   ],
-  // The machine that adds the two components of every input: the plus in a circle, as the sum of two signals is drawn.
-  'MealyMachine.add': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M8 6v4', 'M6 8h4'],
-  // The machine that multiplies every input by a factor: the cross in a circle, as a product of signals is drawn.
-  'MealyMachine.scale': [
+  // The addition: the plus in a circle, as the sum of two signals is drawn.
+  'Operation.add': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M8 6v4', 'M6 8h4'],
+  // The subtraction: the minus in a circle, beside the plus of the addition.
+  'Operation.subtract': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 8h4'],
+  // The multiplication: the cross in a circle, as a product of signals is drawn.
+  'Operation.multiply': [
     'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',
     'M6.5 6.5l3 3',
     'M9.5 6.5l-3 3',
   ],
+  // The division: the slash in a circle, as a quotient of signals is drawn.
+  'Operation.divide': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M9.75 6.25l-3.5 3.5'],
   // An input of a diagram: a source, a ring the signal leaves to the right.
   'Wiring.input': ['M4 6a2 2 0 1 0 0 4a2 2 0 1 0 0-4', 'M6 8h7.5', 'M11.5 6l2 2-2 2'],
   // An output of a diagram: a sink, the signal arriving at a filled ring.

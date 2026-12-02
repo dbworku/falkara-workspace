@@ -239,6 +239,12 @@ def Assumption : Primitive → Prop
     Writes .rationalDivide [left, right] expression →
     Computes host representation environment expression (.option .rational)
       ((Primitive.denote.{0} .rationalDivide).down x y)
+  | .rationalQuotient => ∀ environment left right x y expression,
+    Computes host representation environment left .rational x →
+    Computes host representation environment right .rational y →
+    Writes .rationalQuotient [left, right] expression →
+    Computes host representation environment expression .rational
+      ((Primitive.denote.{0} .rationalQuotient).down x y)
   | .optionSome => ∀ item environment value x expression,
     Computes host representation environment value item x →
     Writes .optionSome [value] expression →

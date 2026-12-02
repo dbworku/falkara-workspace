@@ -319,26 +319,26 @@ describe('signals', () => {
       const story = yield* Story.make(Editor, {});
 
       story
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.scale', pointer: false }))
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'Operation.add', pointer: false }))
         .send(EditorMessage.ClickedPrimitive({ primitive: 'Wiring.delay', pointer: false }))
-        .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.scale', pointer: false }))
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'Operation.add', pointer: false }))
         .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'output', pointer: false }))
         .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'input' }))
         .send(EditorMessage.ClickedOutput({ box: 'box-2', port: 'output', pointer: false }))
-        .send(EditorMessage.ClickedInput({ box: 'box-1', port: 'input' }));
+        .send(EditorMessage.ClickedInput({ box: 'box-1', port: 'first' }));
 
       expect(story.model.design.wires).toHaveLength(2);
       expect(story.model.refused).toBeNull();
 
       story
         .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'output', pointer: false }))
-        .send(EditorMessage.ClickedInput({ box: 'box-3', port: 'input' }));
+        .send(EditorMessage.ClickedInput({ box: 'box-3', port: 'first' }));
 
       expect(story.model.refused).toBeNull();
 
       story
         .send(EditorMessage.ClickedOutput({ box: 'box-3', port: 'output', pointer: false }))
-        .send(EditorMessage.ClickedInput({ box: 'box-1', port: 'input' }));
+        .send(EditorMessage.ClickedInput({ box: 'box-1', port: 'second' }));
 
       expect(story.model.refused?._tag).toBe('Loop');
       expect(story.model.design.wires).toHaveLength(3);

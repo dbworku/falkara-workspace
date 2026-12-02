@@ -93,9 +93,9 @@ describe('signals', () => {
 
         story
           .send(EditorMessage.ClickedPrimitive({ primitive: 'Wiring.input', pointer: false }))
-          .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.scale', pointer: false }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'Operation.add', pointer: false }))
           .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'signal', pointer: false }))
-          .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'input' }))
+          .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'first' }))
           .send(EditorMessage.ClickedAddValue({ box: 'box-1', parameter: 'inputs' }))
           .send(EditorMessage.ClickedAddValue({ box: 'box-1', parameter: 'inputs' }))
           .send(
@@ -195,8 +195,14 @@ describe('view', () => {
         const denominator = HtmlLocator.role('textbox', { name: 'Denominator' });
 
         scene
-          .click(HtmlLocator.role('button', { name: 'Scale' }))
-          .expect(HtmlLocator.role('textbox', { name: 'factor in Lean' }))
+          .click(HtmlLocator.role('button', { name: 'Delay' }))
+          .click(HtmlLocator.role('button', { name: 'Add' }))
+          .click(HtmlLocator.role('button', { name: 'Output output of Delay 1' }))
+          .click(HtmlLocator.role('button', { name: 'Input first of Add 2' }))
+          .fireDocument('keydown', { key: 'Escape' })
+          .click(Locator.inside(inspector, HtmlLocator.role('treeitem', { name: /^Delay 1/ })))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
+          .expect(HtmlLocator.role('textbox', { name: 'initial in Lean' }))
           .toHaveCount(0)
           .expect(numerator)
           .toHaveValue('')

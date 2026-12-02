@@ -81,14 +81,23 @@ describe('plumbing', () => {
 });
 
 describe('offered', () => {
-  it('offers the plumbing and the boxes the checker of production takes where no checker elaborates Lean, and every primitive where one does', () => {
+  it('offers the operations, the plumbing and the boxes the checker of production takes where no checker elaborates Lean, and every primitive where one does', () => {
     expect(Palette.offered(false).map((primitive) => primitive.name)).toStrictEqual([
       ...Palette.primitives
         .filter((primitive) => primitive.leaf)
         .map((primitive) => primitive.name),
+      'Operation.add',
+      'Operation.subtract',
+      'Operation.multiply',
+      'Operation.divide',
       ...Palette.plumbing.map((primitive) => primitive.name),
     ]);
-    expect(Palette.offered(true)).toHaveLength(Palette.primitives.length + Palette.plumbing.length);
+    expect(Palette.offered(true)).toHaveLength(
+      Palette.primitives.length + Palette.operations.length + Palette.plumbing.length,
+    );
+    expect(
+      Option.map(Palette.find('Operation.add'), (primitive) => Palette.categoryOf(primitive)),
+    ).toStrictEqual(Option.some('operations'));
   });
 });
 
@@ -106,11 +115,11 @@ describe('ofBox', () => {
       }));
     const signals = [{ primitive: 'Wiring.input' }];
 
-    expect(ports(true, [], 'MealyMachine.scale')).toStrictEqual(
-      Option.some({ inputs: [], outputs: ['machine'], parameters: ['factor'] }),
+    expect(ports(true, [], 'MealyMachine.ofFunction')).toStrictEqual(
+      Option.some({ inputs: [], outputs: ['machine'], parameters: ['f'] }),
     );
-    expect(ports(true, signals, 'MealyMachine.scale')).toStrictEqual(
-      Option.some({ inputs: ['input'], outputs: ['output'], parameters: ['factor'] }),
+    expect(ports(true, signals, 'MealyMachine.ofFunction')).toStrictEqual(
+      Option.some({ inputs: ['input'], outputs: ['output'], parameters: ['f'] }),
     );
     expect(ports(true, signals, 'MealyMachine.make')).toStrictEqual(
       Option.some({ inputs: ['input'], outputs: ['output'], parameters: ['structure', 'state'] }),
@@ -120,10 +129,10 @@ describe('ofBox', () => {
     );
   });
 
-  it('places a leaf as a box of signals in production before any box of the plumbing is placed, as every design is a diagram of signals there', () => {
+  it('places a box of a machine as a box of signals in production before any box of the plumbing is placed, as every design is a diagram of signals there, and an operation makes a diagram of signals where the checker elaborates Lean', () => {
     expect(
       Option.map(
-        Palette.ofBox(false, [{ primitive: 'MealyMachine.scale' }], 'MealyMachine.scale'),
+        Palette.ofBox(false, [{ primitive: 'MealyMachine.ofFunction' }], 'MealyMachine.ofFunction'),
         (primitive) => ({
           inputs: primitive.inputs.map((port) => port.name),
           outputs: primitive.outputs.map((port) => port.name),
@@ -132,6 +141,7 @@ describe('ofBox', () => {
     ).toStrictEqual(Option.some({ inputs: ['input'], outputs: ['output'] }));
     expect(Palette.isSignals(false, [])).toBe(true);
     expect(Palette.isSignals(true, [])).toBe(false);
+    expect(Palette.isSignals(true, [{ primitive: 'Operation.add' }])).toBe(true);
   });
 });
 

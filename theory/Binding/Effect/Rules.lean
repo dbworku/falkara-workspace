@@ -50,7 +50,9 @@ The first element and the rest of a sequence have no rule, as a stream of Effect
 an effect, and the equation of a sequence takes the default of the option of its step instead.
 
 The checked quotient of two rational numbers is `Rational.divide`, which gives an option, and the
-binary map of two options is `Option.zipWith`, which takes the two options first and a function of
+quotient of Mathlib, which is 0 where the divisor is 0, is the value of that option or else 0, by
+`Option.getOrElse` with `Function.constant`, as Effect has no constant of 0. The binary map of two
+options is `Option.zipWith`, which takes the two options first and a function of
 both values at once, which the template merges from the function of the theory.
 
 The operations of a monad are those of `Effect`, `Effect.succeed`, `Effect.map`, and
@@ -298,6 +300,14 @@ def rule : Core.Primitive → Target.Rule
   | .rationalDivide =>
     .implemented (.call (.symbol (.effect "Rational" "divide")) [.argument 0, .argument 1])
       (.assumption "`Rational.divide(x, y)` holds `x / y`, and none where `y` is 0")
+  | .rationalQuotient =>
+    .implemented
+      (.call (.symbol (.effect "Option" "getOrElse"))
+        [.call (.symbol (.effect "Rational" "divide")) [.argument 0, .argument 1],
+          .call (.symbol (.effect "Function" "constant"))
+            [.call (.symbol (.effect "Rational" "fromBigInt")) [.literal (.bigInt 0)]]])
+      (.assumption "`Option.getOrElse(Rational.divide(x, y), Function.constant(\
+        Rational.fromBigInt(0n)))` is `x / y`, and 0 where `y` is 0")
   | .optionMap₂ =>
     .implemented
       (.call (.symbol (.effect "Option" "zipWith")) [.argument 1, .argument 2, .uncurried 0])

@@ -12,6 +12,7 @@ import Checker.Image
 import Lean.AddDecl
 import Palette.Grammar
 import Palette.Module
+import Palette.Operation
 import Translator.Translate
 import TypeScript.Print
 
@@ -21,10 +22,12 @@ import TypeScript.Print
 The module defines what modules of the theory give the editor and its checker: the primitives of
 the palette that a module takes, as the translator reads the module into the core at the identity
 monad, each with the definition of its declaration as the file of the module writes it, the file of
-TypeScript of the palette of the editor, such as `applications/editor/src/Palette.theory.ts`, and
-the image of the checker, such as `applications/checker/assets/Simulation.export`: the environment
-with the definitions `Checker.Image.<field>`, each a field of the grammar of the wiring of machines,
-and `Checker.Image.package`, and the constants that the image exports, every leaf of the palettes
+TypeScript of the palette of the editor with the operations of the palette, such as
+`applications/editor/src/Palette.theory.ts`, and the image of the checker, such as
+`applications/checker/assets/Simulation.export`: the environment with the definitions
+`Checker.Image.<field>`, each a field of the grammar of the wiring of machines,
+`Checker.Image.Operation.<name>`, each an operation of the palette at the rational numbers, and
+`Checker.Image.package`, and the constants that the image exports, every leaf of the palettes
 of the modules and the definitions, which `LeanExport.dumpEnv` writes with every constant that they
 name, their proofs included.
 
@@ -62,8 +65,14 @@ module, and the identity of the image of the checker, or fails with the reason o
 declaration without a primitive. -/
 def paletteOf (theory packageNamespace : Lean.Name) (modules : List (Lean.Name × String))
     (image : String) : Lean.MetaM String := do
+  let rules ← rulesOf
+  -- The operations are those of the rational numbers that the rules of the translator give.
+  let rationals :=
+    ((Falkara.Translation.constantsOf rules (.type .rational)).take 1).map (Lean.mkConst ·)
   return (Palette.moduleOf (modules.map (·.1)) image (← modules.flatMapM fun (module, text) ↦
-    modulePrimitivesOf theory packageNamespace module text)).print
+      modulePrimitivesOf theory packageNamespace module text)
+    (← rationals.flatMapM fun rational ↦
+      Palette.operations.mapM (·.primitiveOf rules rational))).print
 
 /-- Gives the environment with the definitions of the image of the checker, every field of the
 grammar of the wiring of machines at the identity monad and the namespace of the boxes, and the
@@ -78,6 +87,8 @@ def imageOf (theory : Lean.Name) (modules : List (Lean.Name × String)) :
     | Lean.throwError PaletteRefusal.noGrammar.render
   let definitions := grammar.entries.map (fun (field, value) ↦
       (Wiring.Grammar.imageName field, value)) ++
+    (← Palette.operations.mapM fun operation ↦
+      return (Wiring.operationImageName operation.name, ← operation.termOf grammar.rational)) ++
     [(Image.packageName, Lean.mkStrLit theory.toString)]
   for (name, value) in definitions do
     Lean.addDecl (.defnDecl (Lean.mkDefinitionValEx name [] (← Lean.Meta.inferType value) value

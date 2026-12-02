@@ -219,9 +219,7 @@ describe('update', () => {
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
-        story.send(
-          EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.add', pointer: false }),
-        );
+        story.send(EditorMessage.ClickedPrimitive({ primitive: 'Operation.add', pointer: false }));
         const design = story.model.design;
 
         story
@@ -309,7 +307,7 @@ describe('run of a diagram', () => {
         expect(message).toStrictEqual(
           EditorMessage.SucceededCheckDesign({
             diagnostics,
-            outputs: { 'box-5': ['1', '3', '5', '7', '9'] },
+            outputs: { 'box-4': ['1', '3', '5', '7', '9'] },
           }),
         );
       }),
@@ -321,7 +319,7 @@ describe('run of a diagram', () => {
       Effect.gen(function* () {
         const message = yield* runWith({
           diagnostics: accumulatorDiagnostics,
-          outputs: { 'box-4': ['0'] },
+          outputs: { 'box-3': ['0'] },
         });
         const diagnostics = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(
           accumulatorDiagnostics,
@@ -330,7 +328,7 @@ describe('run of a diagram', () => {
         expect(message).toStrictEqual(
           EditorMessage.SucceededCheckDesign({
             diagnostics,
-            outputs: { 'box-4': ['0'], 'box-5': ['1', '3', '5', '7', '9'] },
+            outputs: { 'box-3': ['0'], 'box-4': ['1', '3', '5', '7', '9'] },
           }),
         );
       }),
@@ -1087,10 +1085,14 @@ describe('color scheme', () => {
   it.effect.each([
     { scheme: 'light', offer: production, labels: ['Numerator', 'Denominator'] },
     { scheme: 'dark', offer: production, labels: ['Numerator', 'Denominator'] },
-    { scheme: 'light', offer: development, labels: ['Numerator', 'Denominator', 'factor in Lean'] },
-    { scheme: 'dark', offer: development, labels: ['Numerator', 'Denominator', 'factor in Lean'] },
+    {
+      scheme: 'light',
+      offer: development,
+      labels: ['Numerator', 'Denominator', 'initial in Lean'],
+    },
+    { scheme: 'dark', offer: development, labels: ['Numerator', 'Denominator', 'initial in Lean'] },
   ] as const)(
-    'writes the factor of a box that scales in the fields of a rational number, in the $scheme scheme, a text of Lean beside them only where the checker elaborates one: $labels',
+    'writes the initial value of a delay in the fields of a rational number, in the $scheme scheme, a text of Lean beside them only where the checker elaborates one: $labels',
     ({ scheme, offer, labels }) =>
       Effect.gen(function* () {
         globalThis.localStorage.setItem(schemeKey, scheme);
@@ -1109,15 +1111,30 @@ describe('color scheme', () => {
           { static: true },
         );
         yield* TestHost.settle;
-        [...rendered.container.querySelectorAll<HTMLElement>('button')]
-          .find((button) => button.textContent === 'Scale')
+        ['Delay', 'Add'].forEach((title) =>
+          [...rendered.container.querySelectorAll<HTMLElement>('button')]
+            .find((button) => button.textContent === title)
+            ?.click(),
+        );
+        yield* TestHost.settle;
+        // The wire from the delay into the sum gives the delay its type, and the delay is selected again.
+        rendered.container
+          .querySelector<HTMLElement>('[aria-label="Output output of Delay 1"]')
+          ?.click();
+        yield* TestHost.settle;
+        rendered.container
+          .querySelector<HTMLElement>('[aria-label="Input first of Add 2"]')
+          ?.click();
+        yield* TestHost.settle;
+        [...rendered.container.querySelectorAll<HTMLElement>('[role="treeitem"]')]
+          .find((item) => item.textContent?.startsWith('Delay 1'))
           ?.click();
         yield* TestHost.settle;
         // The settings of the box, from the name of the parameter to the coordinates.
         const inspector = rendered.container.querySelector('[aria-label="Inspector"]');
 
         expect(rendered.document.documentElement.getAttribute('data-scheme')).toBe(scheme);
-        expect(inspector?.querySelector('fieldset legend')?.textContent).toBe('factor');
+        expect(inspector?.querySelector('fieldset legend')?.textContent).toBe('initial');
         expect(
           [...(inspector?.querySelectorAll('label') ?? [])]
             .map((label) => label.textContent)
@@ -1127,13 +1144,23 @@ describe('color scheme', () => {
   );
 
   it.effect.each([
-    { scheme: 'light', offer: production, ports: ['Input input', 'Output output'] },
-    { scheme: 'dark', offer: production, ports: ['Input input', 'Output output'] },
-    { scheme: 'light', offer: development, ports: ['Output machine'] },
-    { scheme: 'dark', offer: development, ports: ['Output machine'] },
+    {
+      scheme: 'light',
+      offer: production,
+      title: 'Add',
+      ports: ['Input first', 'Input second', 'Output output'],
+    },
+    {
+      scheme: 'dark',
+      offer: production,
+      title: 'Add',
+      ports: ['Input first', 'Input second', 'Output output'],
+    },
+    { scheme: 'light', offer: development, title: 'Of function', ports: ['Output machine'] },
+    { scheme: 'dark', offer: development, title: 'Of function', ports: ['Output machine'] },
   ] as const)(
-    'gives a box that scales, placed before any box of the plumbing, the ports of a box of signals where every design is a diagram of signals, and its machine where the checker elaborates Lean, in the $scheme scheme: $ports',
-    ({ scheme, offer, ports }) =>
+    'gives a box placed before any box of the plumbing the ports of a box of signals where every design is a diagram of signals, and a box of a machine its machine where the checker elaborates Lean, in the $scheme scheme: $title, $ports',
+    ({ scheme, offer, title, ports }) =>
       Effect.gen(function* () {
         globalThis.localStorage.setItem(schemeKey, scheme);
         const rendered = yield* ssr(
@@ -1152,7 +1179,7 @@ describe('color scheme', () => {
         );
         yield* TestHost.settle;
         [...rendered.container.querySelectorAll<HTMLElement>('button')]
-          .find((button) => button.textContent === 'Scale')
+          .find((button) => button.textContent === title)
           ?.click();
         yield* TestHost.settle;
         // The ports of the selected box, as the inspector lists them, each by its side and its name.

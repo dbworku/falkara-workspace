@@ -10,6 +10,7 @@ public import Design.Elaborate
 import Binding.Effect.Rules
 import Design.Elaborate.Wiring
 import Design.Program
+import Palette.Operation
 import Palette.Theory
 import Translator.Translate
 import TypeScript.Print
@@ -78,7 +79,14 @@ def designPrimitivesOf (theory : Lean.Name) (sources : List (Lean.Name × String
         | return (module, .error s!"`{module}` has no source.")
       tryCatch (return (module, .ok (← modulePrimitivesOf theory theory module text)))
         fun error ↦ return (module, .error (← error.toMessageData.toString))
-  return names.filterMap fun name ↦ do
+  -- An operation takes its primitive from the operations of the palette.
+  let rules ← Lean.rulesOf
+  let operations ← ((Falkara.Translation.constantsOf rules (.type .rational)).take 1).flatMapM
+    fun rational ↦ Palette.operations.mapM fun operation ↦ do
+      return (s!"Operation.{operation.name}",
+        ← tryCatch (return Except.ok (← operation.primitiveOf rules (Lean.mkConst rational)).1)
+          fun error ↦ return .error (← error.toMessageData.toString))
+  return names.filterMap fun name ↦ (operations.lookup name).map (name, ·) <|> do
     match ← palettes.lookup (← moduleOf? name) with
     | .ok primitives => return (name, Except.ok (← primitives.find? (·.name == name)))
     | .error reason => return (name, Except.error reason)

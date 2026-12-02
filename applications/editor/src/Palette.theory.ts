@@ -1,4 +1,6 @@
 // Written by the palette program from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the palette program runs.
+import { Function, Option, Rational } from 'effect';
+
 import type * as Palette from '#src/Palette';
 
 /** The primitives of the theory that `Falkara.Simulation.Coalgebra.MealyMachine` declares, in the order of their declarations. */
@@ -536,81 +538,6 @@ readonly structure: (state: State) => (input: Input) => HKT.Kind<Functor.Id, nev
     },
   },
   {
-    name: 'MealyMachine.add',
-    declaration: 'Falkara.Simulation.MealyMachine.add',
-    title: 'Add',
-    description:
-      'The machine that adds the two components of every input, upon a state that holds nothing.',
-    typeParameters: [],
-    inputs: [],
-    outputs: [
-      {
-        name: 'machine',
-        type: {
-          _tag: 'Named',
-          name: 'MealyMachine',
-          arguments: [
-            { _tag: 'Product', first: { _tag: 'Rational' }, second: { _tag: 'Rational' } },
-            { _tag: 'Rational' },
-            { _tag: 'Unit' },
-          ],
-        },
-      },
-    ],
-    parameters: [],
-    leaf: true,
-    delay: false,
-    signals: {
-      inputs: [
-        {
-          name: 'input',
-          type: { _tag: 'Product', first: { _tag: 'Rational' }, second: { _tag: 'Rational' } },
-        },
-      ],
-      outputs: [{ name: 'output', type: { _tag: 'Rational' } }],
-      parameters: [],
-    },
-    source: {
-      lean: `def MealyMachine.add {m : Type → Type} [Monad m] [LawfulMonad m] :
-    MealyMachine (Rat × Rat) Rat m :=
-  MealyMachine.ofFunction fun pair ↦ pair.1 + pair.2`,
-      effect: `export type Add = () => MealyMachine<readonly [Rational.Rational, Rational.Rational], Rational.Rational, void>;`,
-    },
-  },
-  {
-    name: 'MealyMachine.scale',
-    declaration: 'Falkara.Simulation.MealyMachine.scale',
-    title: 'Scale',
-    description:
-      'The machine that multiplies every input by a factor, upon a state that holds nothing.',
-    typeParameters: [],
-    inputs: [],
-    outputs: [
-      {
-        name: 'machine',
-        type: {
-          _tag: 'Named',
-          name: 'MealyMachine',
-          arguments: [{ _tag: 'Rational' }, { _tag: 'Rational' }, { _tag: 'Unit' }],
-        },
-      },
-    ],
-    parameters: [{ name: 'factor', type: { _tag: 'Rational' } }],
-    leaf: true,
-    delay: false,
-    signals: {
-      inputs: [{ name: 'input', type: { _tag: 'Rational' } }],
-      outputs: [{ name: 'output', type: { _tag: 'Rational' } }],
-      parameters: [{ name: 'factor', type: { _tag: 'Rational' } }],
-    },
-    source: {
-      lean: `def MealyMachine.scale {m : Type → Type} [Monad m] [LawfulMonad m] (factor : Rat) :
-    MealyMachine Rat Rat m :=
-  MealyMachine.ofFunction fun value ↦ value * factor`,
-      effect: `export type Scale = (factor: Rational.Rational) => MealyMachine<Rational.Rational, Rational.Rational, void>;`,
-    },
-  },
-  {
     name: 'MealyMachine.feedback',
     declaration: 'Falkara.Simulation.MealyMachine.feedback',
     title: 'Feedback',
@@ -791,5 +718,90 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
   },
 ];
 
+/** The operations of the field of the rational numbers, each its primitive with the function that computes it, as the target Effect writes it. */
+export const operations: ReadonlyArray<Palette.Operation> = [
+  {
+    primitive: {
+      name: 'Operation.add',
+      declaration: 'HAdd.hAdd',
+      title: 'Add',
+      description: 'The sum of two rational numbers, the addition of their field.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Rational' } },
+        { name: 'second', type: { _tag: 'Rational' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Rational' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `first + second`, effect: `Rational.sum(first, second)` },
+    },
+    operate: (first, second) => Rational.sum(first, second),
+  },
+  {
+    primitive: {
+      name: 'Operation.subtract',
+      declaration: 'HSub.hSub',
+      title: 'Subtract',
+      description: 'The difference of two rational numbers, the subtraction of their field.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Rational' } },
+        { name: 'second', type: { _tag: 'Rational' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Rational' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `first - second`, effect: `Rational.subtract(first, second)` },
+    },
+    operate: (first, second) => Rational.subtract(first, second),
+  },
+  {
+    primitive: {
+      name: 'Operation.multiply',
+      declaration: 'HMul.hMul',
+      title: 'Multiply',
+      description: 'The product of two rational numbers, the multiplication of their field.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Rational' } },
+        { name: 'second', type: { _tag: 'Rational' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Rational' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `first * second`, effect: `Rational.multiply(first, second)` },
+    },
+    operate: (first, second) => Rational.multiply(first, second),
+  },
+  {
+    primitive: {
+      name: 'Operation.divide',
+      declaration: 'HDiv.hDiv',
+      title: 'Divide',
+      description:
+        'The quotient of two rational numbers, the division of their field, which is 0 where the divisor is 0.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Rational' } },
+        { name: 'second', type: { _tag: 'Rational' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Rational' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: {
+        lean: `first / second`,
+        effect: `Option.getOrElse(Rational.divide(first, second), Function.constant(Rational.fromBigInt(0n)))`,
+      },
+    },
+    operate: (first, second) =>
+      Option.getOrElse(Rational.divide(first, second), Function.constant(Rational.fromBigInt(0n))),
+  },
+];
+
 /** The identity of the image of the checker that the primitives go with, which the checker gives on `/design/capabilities`. */
-export const image = '307771979b096fed';
+export const image = 'd540f977d8d63fe7';

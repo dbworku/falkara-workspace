@@ -64,7 +64,7 @@ describe('run', () => {
       }),
   );
 
-  it.effect('fails with a fault where a leaf of the term has no value of its parameter', () =>
+  it.effect('fails with a fault where a delay of the term has no value of its parameter', () =>
     Effect.gen(function* () {
       const design = yield* Schema.decodeEffect(Design.Design)(twiceFile);
       const { run } = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(twiceDiagnostics);
@@ -73,12 +73,14 @@ describe('run', () => {
         Run.run(
           {
             ...design,
-            boxes: design.boxes.map((box) => (box.id === 'box-8' ? { ...box, values: {} } : box)),
+            boxes: design.boxes.map((box) => (box.id === 'box-4' ? { ...box, values: {} } : box)),
           },
           given,
         ),
       );
-      expect(Exit.isFailure(exit)).toBe(true);
+      expect(exit).toEqual(
+        Exit.fail(new Run.Fault({ reason: 'A box of the run takes no value of its parameter.' })),
+      );
     }),
   );
 });

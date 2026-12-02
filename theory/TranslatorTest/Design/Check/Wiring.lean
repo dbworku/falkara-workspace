@@ -18,16 +18,16 @@ import all Falkara.Simulation.Coalgebra.MealyMachine
 
 The module defines the checks of the program `design` on the diagrams of signals in
 `applications/editor/designs`, which take values and no text of Lean. Lean accepts the running sum
-by a feedback, `Accumulator`, gives the type and the term of its leaf, the machine of the sum, and
-of the machine, the state, the inputs, and the outputs of the diagram, and its run, and the program
+by a feedback, `Accumulator`, gives the type and the term of its operation, the addition, and of
+the machine, the state, the inputs, and the outputs of the diagram, and its run, and the program
 `design` writes the program of the diagram, which binds every term, and its test, which checks the
 first five inputs and outputs against the values that the kernel of Lean computes, the running sum
-`1, 3, 5, 7, 9`. The diagram `Twice` of the two running sums in a row and the product with `2`
-gives the outputs of the box `box-5` of the design `Twice`, `2, 8, 18, 32, 50`. The checker gives
-the run of both diagrams that the program `design` gives, against the image of the checker, refuses
-a text of Lean, and refuses an image whose last definition takes its type as its value, which the
-kernel refuses as it replays the image. Lean refuses a delay
-without an initial value, a text of a leaf that does not elaborate, a wire of a type that its leaf
+`1, 3, 5, 7, 9`. The diagram `Twice` of the two running sums in a row and the sum of the second
+with itself gives the outputs of the box `box-5` of the design `Twice`, `2, 8, 18, 32, 50`. The
+checker gives the run of both diagrams that the program `design` gives, against the image of the
+checker, refuses a text of Lean, and refuses an image whose last definition takes its type as its
+value, which the kernel refuses as it replays the image. Lean refuses a delay without an initial
+value, a text of a leaf that does not elaborate, a wire of a type that its leaf
 does not take, and a loop through no delay, each with its kind, its box, its port or its
 parameter, and its message.
 
@@ -43,21 +43,21 @@ info: {
   "accepted": true,
   "refusals": [],
   "types": {
-    "box-4": "MealyMachine (Rat × Rat) Rat Id",
+    "box-3": "MealyMachine (Rat × Rat) Rat Id",
     "machine": "MealyMachine Rat Rat Id",
     "state": "((PUnit.{1} × PUnit.{1} × PUnit.{1}) × PUnit.{1}) × Rat",
     "inputs": "Stream' Rat",
     "outputs": "Stream' Rat"
   },
   "terms": {
-    "box-4": {
-      "lean": "MealyMachine.add",
-      "effect": "MealyMachine.add()",
-      "binding": "box4"
+    "box-3": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 + operands.2",
+      "effect": "MealyMachine.ofFunction((operands: readonly [Rational.Rational, Rational.Rational]) => Rational.sum(operands[0], operands[1]))",
+      "binding": "box3"
     },
     "machine": {
-      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1, value.2))\n      (MealyMachine.parallel MealyMachine.identity box4))\n    (MealyMachine.ofFunction fun value ↦ (value.2, value.2)))",
-      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value, [value[0], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box4)), MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) => [value[1], value[1]] as const)))",
+      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1, value.2))\n      (MealyMachine.parallel MealyMachine.identity box3))\n    (MealyMachine.ofFunction fun value ↦ (value.2, value.2)))",
+      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value, [value[0], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box3)), MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) => [value[1], value[1]] as const)))",
       "binding": "machine"
     },
     "state": {
@@ -76,17 +76,17 @@ info: {
       "binding": "outputs"
     }
   },
-  "run": {"inputs":["box-1"],"outputs":[{"denominator":"1","numerator":"1"},{"denominator":"1","numerator":"3"},{"denominator":"1","numerator":"5"},{"denominator":"1","numerator":"7"},{"denominator":"1","numerator":"9"}],"state":{"_tag":"Pair","first":{"_tag":"Pair","first":{"_tag":"Pair","first":{"_tag":"Unit"},"second":{"_tag":"Pair","first":{"_tag":"Unit"},"second":{"_tag":"Box","id":"box-4"}}},"second":{"_tag":"Unit"}},"second":{"_tag":"Delay","id":"box-2"}},"term":{"_tag":"Feedback","body":{"_tag":"Series","first":{"_tag":"Series","first":{"_tag":"OfFunction","selection":{"_tag":"Pair","first":{"_tag":"Whole"},"second":{"_tag":"Pair","first":{"_tag":"First","of":{"_tag":"Whole"}},"second":{"_tag":"Second","of":{"_tag":"Whole"}}}}},"second":{"_tag":"Parallel","first":{"_tag":"Identity"},"second":{"_tag":"Box","id":"box-4"}}},"second":{"_tag":"OfFunction","selection":{"_tag":"Pair","first":{"_tag":"Second","of":{"_tag":"Whole"}},"second":{"_tag":"Second","of":{"_tag":"Whole"}}}}}}}
+  "run": {"inputs":["box-1"],"outputs":[{"denominator":"1","numerator":"1"},{"denominator":"1","numerator":"3"},{"denominator":"1","numerator":"5"},{"denominator":"1","numerator":"7"},{"denominator":"1","numerator":"9"}],"state":{"_tag":"Pair","first":{"_tag":"Pair","first":{"_tag":"Pair","first":{"_tag":"Unit"},"second":{"_tag":"Pair","first":{"_tag":"Unit"},"second":{"_tag":"Box","id":"box-3"}}},"second":{"_tag":"Unit"}},"second":{"_tag":"Delay","id":"box-2"}},"term":{"_tag":"Feedback","body":{"_tag":"Series","first":{"_tag":"Series","first":{"_tag":"OfFunction","selection":{"_tag":"Pair","first":{"_tag":"Whole"},"second":{"_tag":"Pair","first":{"_tag":"First","of":{"_tag":"Whole"}},"second":{"_tag":"Second","of":{"_tag":"Whole"}}}}},"second":{"_tag":"Parallel","first":{"_tag":"Identity"},"second":{"_tag":"Box","id":"box-3"}}},"second":{"_tag":"OfFunction","selection":{"_tag":"Pair","first":{"_tag":"Second","of":{"_tag":"Whole"}},"second":{"_tag":"Second","of":{"_tag":"Whole"}}}}}}}
 }
 // Written by the design program from the design `Accumulator`, so every change by hand is lost when the design program runs.
 import { MealyMachine } from '@falkara/simulation';
 import { Rational, Stream } from 'effect';
 
-/** The term of the box `box-4` of the design, which the kernel of Lean checks. */
-export const box4 = MealyMachine.add();
+/** The term of the box `box-3` of the design, which the kernel of Lean checks. */
+export const box3 = MealyMachine.ofFunction((operands: readonly [Rational.Rational, Rational.Rational]) => Rational.sum(operands[0], operands[1]));
 
 /** The term of the box `machine` of the design, which the kernel of Lean checks. */
-export const machine = MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value, [value[0], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box4)), MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) => [value[1], value[1]] as const)));
+export const machine = MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value, [value[0], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box3)), MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) => [value[1], value[1]] as const)));
 
 /** The term of the box `state` of the design, which the kernel of Lean checks. */
 export const state = [[[undefined, [undefined, undefined] as const] as const, undefined] as const, Rational.fromBigInt(0n)] as const;
@@ -267,9 +267,9 @@ Corrupted: refused
   -- A leaf with a text of Lean, which the checker does not elaborate.
   let text :=
     (include_str "../../../../applications/editor/designs/Accumulator.wiring.json").replace
-    "\"primitive\": \"MealyMachine.add\",\n      \"position\": {\n        \"x\": 608,\n        \
+    "\"primitive\": \"Operation.add\",\n      \"position\": {\n        \"x\": 320,\n        \
       \"y\": 128\n      },\n      \"parameters\": {}"
-    "\"primitive\": \"MealyMachine.add\",\n      \"position\": {\n        \"x\": 608,\n        \
+    "\"primitive\": \"Operation.add\",\n      \"position\": {\n        \"x\": 320,\n        \
       \"y\": 128\n      },\n      \"parameters\": {\"f\": \"fun pair => pair.1\"}"
   IO.println s!"Text: {((image.check "Text" text).refusals.map (·.kind)).headD "accepted"}"
   -- An image whose last definition takes its type as its value, which the kernel refuses.

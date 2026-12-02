@@ -3,21 +3,21 @@
   "accepted": true,
   "refusals": [],
   "types": {
-    "box-4": "MealyMachine (Rat × Rat) Rat Id",
+    "box-3": "MealyMachine (Rat × Rat) Rat Id",
     "machine": "MealyMachine Rat Rat Id",
     "state": "((PUnit.{1} × PUnit.{1} × PUnit.{1}) × PUnit.{1}) × Rat",
     "inputs": "Stream' Rat",
     "outputs": "Stream' Rat"
   },
   "terms": {
-    "box-4": {
-      "lean": "MealyMachine.add",
-      "effect": "MealyMachine.add()",
-      "binding": "box4"
+    "box-3": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 + operands.2",
+      "effect": "MealyMachine.ofFunction((operands: readonly [Rational.Rational, Rational.Rational]) => Rational.sum(operands[0], operands[1]))",
+      "binding": "box3"
     },
     "machine": {
-      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1, value.2))\n      (MealyMachine.parallel MealyMachine.identity box4))\n    (MealyMachine.ofFunction fun value ↦ (value.2, value.2)))",
-      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value, [value[0], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box4)), MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) => [value[1], value[1]] as const)))",
+      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1, value.2))\n      (MealyMachine.parallel MealyMachine.identity box3))\n    (MealyMachine.ofFunction fun value ↦ (value.2, value.2)))",
+      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value, [value[0], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box3)), MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) => [value[1], value[1]] as const)))",
       "binding": "machine"
     },
     "state": {
@@ -55,7 +55,7 @@
           "second": {
             "_tag": "Pair",
             "first": { "_tag": "Unit" },
-            "second": { "_tag": "Box", "id": "box-4" }
+            "second": { "_tag": "Box", "id": "box-3" }
           }
         },
         "second": { "_tag": "Unit" }
@@ -83,7 +83,7 @@
           "second": {
             "_tag": "Parallel",
             "first": { "_tag": "Identity" },
-            "second": { "_tag": "Box", "id": "box-4" }
+            "second": { "_tag": "Box", "id": "box-3" }
           }
         },
         "second": {

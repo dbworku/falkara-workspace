@@ -16,7 +16,9 @@ meta import Mathlib.Init -- shake: keep
 The module defines the compiler of a diagram of signals into a term of the grammar of the wiring of
 machines, and the term of Lean that a term of the grammar takes. A diagram of signals is a design,
 `<Name>.wiring.json`, whose wires carry the signals of its boxes: every input of the diagram, every
-machine of a box, a leaf, and the plumbing of pairs, each a step of the signals, and every delay,
+machine of a box, a leaf, every operation of a box, the machine of the function that applies the
+operation to the two operands at its input ports, and the plumbing of pairs, each a step of the
+signals, and every delay,
 which gives at every step the value that its input took at the step before, from an initial value.
 The term of a diagram is the feedback of all its delays around the machine of one step, which runs
 the leaves one after another, every leaf beside the environment of the signals before it, the
@@ -114,6 +116,9 @@ structure Leaves where
   machines : List (String × Leaf)
   /-- The type of the elements of the stream of every input box. -/
   inputs : List (String × Lean.Expr)
+  /-- The ids of the leaf boxes of operations, whose machine takes the two operands of its
+  operation at the two input ports of its box. -/
+  operations : List String := []
   deriving Repr, BEq
 
 /-- The constants of the grammar, each a closed term of Lean: the type of one value and its value,
@@ -232,6 +237,35 @@ def Grammar.valueOf (grammar : Grammar) : Value → Except String (Lean.Expr × 
     return (values.foldr (Lean.mkApp3 grammar.cons element) (Lean.mkApp2 grammar.constant element
       restValue), (Lean.mkApp grammar.stream element).headBeta)
 
+/-- Gives the name of the operation that a primitive names, the name after `Operation.`, such as
+`add` for `Operation.add`, or none where the primitive names no operation. -/
+def operationOf? (primitive : String) : Option String :=
+  if primitive.startsWith "Operation." then some (primitive.drop "Operation.".length).copy
+  else none
+
+/-- Gives the name of the definition of the image of the checker that holds an operation by its
+name, such as `Checker.Image.Operation.add` for `add`. -/
+def operationImageName (operation : String) : Lean.Name :=
+  .str `Checker.Image.Operation operation
+
+/-- Gives the types of the two operands and of the value of an operation of a type, a function of
+two arguments that names neither, or none where the type is no such function. -/
+def operandsOf : Lean.Expr → Option (Lean.Expr × Lean.Expr × Lean.Expr)
+  | .forallE _ first (.forallE _ second value _) _ =>
+    if first.hasLooseBVars || second.hasLooseBVars || value.hasLooseBVars then none
+    else some (first, second, value)
+  | _ => none
+
+/-- Gives the term of the machine of an operation box, the machine of the function that applies an
+operation to the two components of its input, given the term of the operation and the types of its
+operands and of its value. -/
+def Grammar.operationOf (grammar : Grammar) (operation first second value : Lean.Expr) :
+    Lean.Expr :=
+  let input := Lean.mkApp2 grammar.product first second
+  (Lean.mkApp3 grammar.ofFunction input value (.lam `operands input
+    (Lean.mkApp2 operation (Lean.mkApp3 grammar.first first second (.bvar 0))
+      (Lean.mkApp3 grammar.second first second (.bvar 0))) .default)).headBeta
+
 /-- A diagram that the compiler compiles: its term, the types of its inputs and its outputs, the
 state that the term starts from, the input boxes in the order of the product of its inputs, and the
 delay boxes with their types in the order of the values that its feedback keeps. -/
@@ -263,7 +297,8 @@ inductive Refusal where
   deriving Repr, BEq
 
 /-- The kind of a box of a diagram: an input, an output, a delay, the pair of two values, the first
-or the second component of a pair, or a leaf with the types of its machine. -/
+or the second component of a pair, a leaf with the types of its machine, or an operation with the
+types of its machine. -/
 inductive Kind where
   /-- An input of the diagram, a source of a signal. -/
   | input
@@ -279,6 +314,9 @@ inductive Kind where
   | second
   /-- A leaf, the machine of a box. -/
   | leaf (leaf : Leaf)
+  /-- An operation, the machine of the function that applies an operation to the two operands at
+  the input ports of its box. -/
+  | operation (leaf : Leaf)
   deriving Repr, BEq
 
 /-- Gives the input ports of a kind of box. -/
@@ -286,14 +324,14 @@ def Kind.inputs : Kind → List String
   | .input => []
   | .output => ["signal"]
   | .delay | .leaf _ => ["input"]
-  | .pair => ["first", "second"]
+  | .pair | .operation _ => ["first", "second"]
   | .first | .second => ["pair"]
 
 /-- Gives the output ports of a kind of box. -/
 def Kind.outputs : Kind → List String
   | .input => ["signal"]
   | .output => []
-  | .delay | .leaf _ => ["output"]
+  | .delay | .leaf _ | .operation _ => ["output"]
   | .pair => ["pair"]
   | .first | .second => ["value"]
 
@@ -304,7 +342,7 @@ def Kind.parameters : Kind → List String
   | .input => ["inputs"]
   | .delay => ["initial"]
   | .leaf _ => ["state"]
-  | .output | .pair | .first | .second => []
+  | .output | .pair | .first | .second | .operation _ => []
 
 /-- Gives the two components of a product type, where the type is one. -/
 def Grammar.componentsOf (grammar : Grammar) : Lean.Expr → Option (Lean.Expr × Lean.Expr)
@@ -425,11 +463,12 @@ def Term.stateOf (loops : State) : Term → State
     .pair (Term.stateOf loops first) (Term.stateOf loops second)
   | .feedback body => .pair (Term.stateOf loops body) loops
 
-/-- Gives the kind of a box of a diagram, a leaf where the leaves give it types and the plumbing of
-its primitive otherwise, or refuses where its primitive is neither. -/
+/-- Gives the kind of a box of a diagram, an operation or a leaf where the leaves give it types and
+the plumbing of its primitive otherwise, or refuses where its primitive is neither. -/
 def kindOf (leaves : Leaves) (box : Design.Box) : Except Refusal Kind :=
   match leaves.machines.lookup box.id, box.primitive with
-  | some leaf, _ => pure (.leaf leaf)
+  | some leaf, _ =>
+    pure (if leaves.operations.contains box.id then .operation leaf else .leaf leaf)
   | none, "Wiring.input" => pure .input
   | none, "Wiring.output" => pure .output
   | none, "Wiring.delay" => pure .delay
@@ -457,7 +496,7 @@ def typesOf (grammar : Grammar) (leaves : Leaves) (design : Design)
       if (known.lookup (box.id, port)).isSome then return none
       let type ← match kind with
         | .input => pure (leaves.inputs.lookup box.id)
-        | .leaf leaf => pure (some leaf.output)
+        | .leaf leaf | .operation leaf => pure (some leaf.output)
         | .output => pure none
         | .delay => pure (typeAt box.id "input")
         | .pair =>
@@ -537,12 +576,21 @@ def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Ref
         | some selection => pure selection
         | none => throw (.design (.undeterminedType box.id port)) : Except Refusal Selection)
       match kinds.lookup box.id with
-      | some (.leaf leaf) => do
-        let source ← sourceOf box "input"
-        let some actual := types.lookup source
-          | throw (Refusal.design (.undeterminedType box.id "input"))
-        unless actual == leaf.input do throw (.wireMismatch box.id "input" actual leaf.input)
-        let selection ← selectionAt "input"
+      | some (.leaf leaf) | some (.operation leaf) => do
+        -- Every input port of the box with the type that it takes: the input of the machine of a
+        -- leaf, and each component of the input of the machine of an operation.
+        let ports ← if kinds.lookup box.id matches some (.operation _) then
+            match grammar.componentsOf leaf.input with
+            | some (first, second) => pure [("first", first), ("second", second)]
+            | none => throw (Refusal.notAPair box.id "input" leaf.input)
+          else pure [("input", leaf.input)]
+        for (port, expected) in ports do
+          let source ← sourceOf box port
+          let some actual := types.lookup source
+            | throw (Refusal.design (.undeterminedType box.id port))
+          unless actual == expected do throw (.wireMismatch box.id port actual expected)
+        let some selection := Selection.pairOf (← ports.mapM (selectionAt ·.1))
+          | throw (Refusal.design (.missingInput box.id "input"))
         let step := Term.series (.ofFunction environment (.pair .whole selection))
           (.parallel (.identity environment) (.box box.id))
         return (Lean.mkApp2 grammar.product environment leaf.output,

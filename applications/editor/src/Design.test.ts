@@ -74,7 +74,6 @@ describe('fromJson', () => {
         { initial: Rational.fromBigInt(0n) },
         null,
         null,
-        null,
       ]),
     );
     expect(
@@ -89,11 +88,11 @@ describe('fromJson', () => {
     expect(
       Exit.map(
         Design.fromJson(
-          '{"boxes":[{"id":"a","primitive":"MealyMachine.scale","position":{"x":0,"y":0},"parameters":{},"values":{"factor":{"numerator":"6","denominator":"4"}}}],"wires":[]}',
+          '{"boxes":[{"id":"a","primitive":"Wiring.delay","position":{"x":0,"y":0},"parameters":{},"values":{"initial":{"numerator":"6","denominator":"4"}}}],"wires":[]}',
         ),
         (design) => design.boxes[0]?.values,
       ),
-    ).toStrictEqual(Exit.succeed({ factor: Rational.makeUnsafe(3n, 2n) }));
+    ).toStrictEqual(Exit.succeed({ initial: Rational.makeUnsafe(3n, 2n) }));
   });
 
   it.each([
@@ -105,7 +104,7 @@ describe('fromJson', () => {
     expect(
       Exit.isFailure(
         Design.fromJson(
-          `{"boxes":[{"id":"a","primitive":"MealyMachine.scale","position":{"x":0,"y":0},"parameters":{},"values":{"factor":${value}}}],"wires":[]}`,
+          `{"boxes":[{"id":"a","primitive":"Wiring.delay","position":{"x":0,"y":0},"parameters":{},"values":{"initial":${value}}}],"wires":[]}`,
         ),
       ),
     ).toBe(true);

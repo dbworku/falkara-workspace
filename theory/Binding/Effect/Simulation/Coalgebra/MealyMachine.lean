@@ -101,18 +101,6 @@ export_typescript Falkara.Simulation.MealyMachine.identity
     r"The machine whose every step is an effect that gives every input as its output and fails
     with nothing, upon a state that holds nothing."
 
-export_typescript Falkara.Simulation.MealyMachine.add
-  r"The machine that adds the two components of every input, upon a state that holds nothing."
-  effect
-    r"The machine whose every step is an effect that adds the two components of every input and
-    fails with nothing, upon a state that holds nothing."
-
-export_typescript Falkara.Simulation.MealyMachine.scale
-  r"The machine that multiplies every input by a factor, upon a state that holds nothing."
-  effect
-    r"The machine whose every step is an effect that multiplies every input by a factor and fails
-    with nothing, upon a state that holds nothing."
-
 export_typescript Falkara.Simulation.MealyMachine.feedback
   r"The machine that feeds the second part of every output of a Mealy machine back as the second
   part of its next input, upon the pairs of a state of the machine and the value fed back, so the
@@ -207,12 +195,6 @@ export_typescript Falkara.Simulation.MealyMachine.behavior_ofFunction
 
 export_typescript Falkara.Simulation.MealyMachine.behavior_identity
   r"Running the identity machine gives the inputs as they are."
-
-export_typescript Falkara.Simulation.MealyMachine.behavior_add
-  r"Running the machine of the sum gives the sum of the two components of every input."
-
-export_typescript Falkara.Simulation.MealyMachine.behavior_scale
-  r"Running the machine of the product with a factor gives every input times the factor."
 
 export_typescript Falkara.Simulation.MealyMachine.behavior_identity_series
   r"Running the identity machine in series with a Mealy machine gives what running the machine

@@ -29,7 +29,7 @@
     },
     {
       "id": "box-3",
-      "primitive": "Wiring.pair",
+      "primitive": "Operation.add",
       "position": {
         "x": 320,
         "y": 224
@@ -38,18 +38,9 @@
     },
     {
       "id": "box-4",
-      "primitive": "MealyMachine.add",
-      "position": {
-        "x": 608,
-        "y": 224
-      },
-      "parameters": {}
-    },
-    {
-      "id": "box-5",
       "primitive": "Wiring.delay",
       "position": {
-        "x": 608,
+        "x": 320,
         "y": 416
       },
       "parameters": {},
@@ -58,8 +49,17 @@
       }
     },
     {
+      "id": "box-5",
+      "primitive": "Operation.add",
+      "position": {
+        "x": 608,
+        "y": 320
+      },
+      "parameters": {}
+    },
+    {
       "id": "box-6",
-      "primitive": "Wiring.pair",
+      "primitive": "Operation.add",
       "position": {
         "x": 896,
         "y": 320
@@ -68,30 +68,9 @@
     },
     {
       "id": "box-7",
-      "primitive": "MealyMachine.add",
-      "position": {
-        "x": 1184,
-        "y": 320
-      },
-      "parameters": {}
-    },
-    {
-      "id": "box-8",
-      "primitive": "MealyMachine.scale",
-      "position": {
-        "x": 1472,
-        "y": 320
-      },
-      "parameters": {},
-      "values": {
-        "factor": { "numerator": "2", "denominator": "1" }
-      }
-    },
-    {
-      "id": "box-9",
       "primitive": "Wiring.output",
       "position": {
-        "x": 1760,
+        "x": 1184,
         "y": 320
       },
       "parameters": {}
@@ -100,13 +79,12 @@
   "wires": [
     { "from": { "box": "box-1", "port": "signal" }, "to": { "box": "box-3", "port": "first" } },
     { "from": { "box": "box-2", "port": "output" }, "to": { "box": "box-3", "port": "second" } },
-    { "from": { "box": "box-3", "port": "pair" }, "to": { "box": "box-4", "port": "input" } },
-    { "from": { "box": "box-4", "port": "output" }, "to": { "box": "box-2", "port": "input" } },
-    { "from": { "box": "box-4", "port": "output" }, "to": { "box": "box-6", "port": "first" } },
+    { "from": { "box": "box-3", "port": "output" }, "to": { "box": "box-2", "port": "input" } },
+    { "from": { "box": "box-3", "port": "output" }, "to": { "box": "box-5", "port": "first" } },
+    { "from": { "box": "box-4", "port": "output" }, "to": { "box": "box-5", "port": "second" } },
+    { "from": { "box": "box-5", "port": "output" }, "to": { "box": "box-4", "port": "input" } },
+    { "from": { "box": "box-5", "port": "output" }, "to": { "box": "box-6", "port": "first" } },
     { "from": { "box": "box-5", "port": "output" }, "to": { "box": "box-6", "port": "second" } },
-    { "from": { "box": "box-6", "port": "pair" }, "to": { "box": "box-7", "port": "input" } },
-    { "from": { "box": "box-7", "port": "output" }, "to": { "box": "box-5", "port": "input" } },
-    { "from": { "box": "box-7", "port": "output" }, "to": { "box": "box-8", "port": "input" } },
-    { "from": { "box": "box-8", "port": "output" }, "to": { "box": "box-9", "port": "signal" } }
+    { "from": { "box": "box-6", "port": "output" }, "to": { "box": "box-7", "port": "signal" } }
   ]
 }

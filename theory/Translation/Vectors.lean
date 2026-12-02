@@ -219,6 +219,13 @@ def optionGetD : Rat := (some (1 : Rat)).getD 2
 /-- The default of an option that holds none. -/
 def optionGetDNone : Rat := (none : Option Rat).getD 2
 
+/-- The quotient of two rational numbers by the division of Mathlib, in lowest terms with its sign
+in the numerator. -/
+def rationalQuotient : Rat := 4 / -6
+
+/-- The quotient by 0 by the division of Mathlib, which is 0. -/
+def rationalQuotientZero : Rat := 4 / 0
+
 /-- The quotient of two rational numbers, in lowest terms with its sign in the numerator. -/
 def rationalDivide : Rat := (Rat.div? 4 (-6)).getD 7
 
@@ -474,6 +481,8 @@ translation_vector monadicResumptionUnfold
   Falkara.Translation.Vectors.monadicResumptionUnfoldFails
 translation_vector rationalDivide Falkara.Translation.Vectors.rationalDivide
 translation_vector rationalDivide Falkara.Translation.Vectors.rationalDivideZero
+translation_vector rationalQuotient Falkara.Translation.Vectors.rationalQuotient
+translation_vector rationalQuotient Falkara.Translation.Vectors.rationalQuotientZero
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂First
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂Second

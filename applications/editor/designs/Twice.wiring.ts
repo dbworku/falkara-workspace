@@ -2,14 +2,23 @@
 import { MealyMachine } from '@falkara/simulation';
 import { Rational, Stream } from 'effect';
 
-/** The term of the box `box-4` of the design, which the kernel of Lean checks. */
-export const box4 = MealyMachine.add();
+/** The term of the box `box-3` of the design, which the kernel of Lean checks. */
+export const box3 = MealyMachine.ofFunction(
+  (operands: readonly [Rational.Rational, Rational.Rational]) =>
+    Rational.sum(operands[0], operands[1]),
+);
 
-/** The term of the box `box-7` of the design, which the kernel of Lean checks. */
-export const box7 = MealyMachine.add();
+/** The term of the box `box-5` of the design, which the kernel of Lean checks. */
+export const box5 = MealyMachine.ofFunction(
+  (operands: readonly [Rational.Rational, Rational.Rational]) =>
+    Rational.sum(operands[0], operands[1]),
+);
 
-/** The term of the box `box-8` of the design, which the kernel of Lean checks. */
-export const box8 = MealyMachine.scale(Rational.fromBigInt(2n));
+/** The term of the box `box-6` of the design, which the kernel of Lean checks. */
+export const box6 = MealyMachine.ofFunction(
+  (operands: readonly [Rational.Rational, Rational.Rational]) =>
+    Rational.sum(operands[0], operands[1]),
+);
 
 /** The term of the box `machine` of the design, which the kernel of Lean checks. */
 export const machine = MealyMachine.feedback(
@@ -19,7 +28,7 @@ export const machine = MealyMachine.feedback(
         (value: readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]]) =>
           [value, [value[0], value[1][0]] as const] as const,
       ),
-      MealyMachine.parallel(MealyMachine.identity(), box4),
+      MealyMachine.parallel(MealyMachine.identity(), box3),
     ),
     MealyMachine.series(
       MealyMachine.series(
@@ -31,7 +40,7 @@ export const machine = MealyMachine.feedback(
             ],
           ) => [value, [value[1], value[0][1][1]] as const] as const,
         ),
-        MealyMachine.parallel(MealyMachine.identity(), box7),
+        MealyMachine.parallel(MealyMachine.identity(), box5),
       ),
       MealyMachine.series(
         MealyMachine.series(
@@ -44,9 +53,9 @@ export const machine = MealyMachine.feedback(
                 ],
                 Rational.Rational,
               ],
-            ) => [value, value[1]] as const,
+            ) => [value, [value[1], value[1]] as const] as const,
           ),
-          MealyMachine.parallel(MealyMachine.identity(), box8),
+          MealyMachine.parallel(MealyMachine.identity(), box6),
         ),
         MealyMachine.ofFunction(
           (

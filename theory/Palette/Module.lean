@@ -20,8 +20,9 @@ checker and whether it is the delay, with the ports and the parameters of its bo
 signals where they differ from its own, every type of a port or a parameter as an object that names
 its case by `_tag`, as a tagged union of Effect does, and every text of a source as a string of
 lines, the constant `plumbing`, the plumbing of a diagram of signals as primitives of the same
-type, and the constant `image`, the identity of the image of the checker that the palette goes
-with.
+type, the constant `operations`, the operations of the type `Operation` of the module `Palette`,
+each its primitive with the function that computes it, and the constant `image`, the identity of
+the image of the checker that the palette goes with.
 
 ## Implementation Notes
 
@@ -118,10 +119,11 @@ def primitiveExpressionOf (primitive : Primitive) : TypeScript.Expression :=
 
 /-- Gives the module of TypeScript that holds the primitives of modules of the theory, the constant
 `primitives` of the type that the module `Palette` of the editor gives, which the module imports as
-a type alone, the plumbing of a diagram of signals of the same type, and the identity of the image
-of the checker. -/
-def moduleOf (modules : List Lean.Name) (image : String) (primitives : List Primitive) :
-    TypeScript.Module :=
+a type alone, the plumbing of a diagram of signals of the same type, the operations, each its
+primitive with the function of TypeScript that computes it, and the identity of the image of the
+checker. -/
+def moduleOf (modules : List Lean.Name) (image : String) (primitives : List Primitive)
+    (operations : List (Primitive × TypeScript.Expression)) : TypeScript.Module :=
   let named := ", ".intercalate (modules.map (s!"`{·}`"))
   let primitiveArray := some (.reference (.identifier "ReadonlyArray")
     [.reference (.symbol (.package "Palette" "Palette" "Primitive")) []])
@@ -135,6 +137,15 @@ def moduleOf (modules : List Lean.Name) (image : String) (primitives : List Prim
       (some { text := "The plumbing of a diagram of signals, each with the ports and the \
         parameters that the compiler of the checker gives its kind.", addresses := [] })
       true "plumbing" primitiveArray (.array (plumbing.map primitiveExpressionOf)),
+    .constant
+      (some { text := "The operations of the field of the rational numbers, each its primitive \
+        with the function that computes it, as the target Effect writes it.", addresses := [] })
+      true "operations"
+      (some (.reference (.identifier "ReadonlyArray")
+        [.reference (.symbol (.package "Palette" "Palette" "Operation")) []]))
+      (.array (operations.map fun (primitive, operate) ↦
+        .object [.mk none "primitive" (primitiveExpressionOf primitive),
+          .mk none "operate" operate])),
     .constant
       (some { text := "The identity of the image of the checker that the primitives go with, \
         which the checker gives on `/design/capabilities`.", addresses := [] })

@@ -384,6 +384,11 @@ export const groupColors = stylex.create({
     [category.tint]: stylex.env.color.runsTint,
     [category.ink]: stylex.env.color.runsInk,
   },
+  operations: {
+    [category.surface]: stylex.env.color.operationsSurface,
+    [category.tint]: stylex.env.color.operationsTint,
+    [category.ink]: stylex.env.color.operationsInk,
+  },
   signals: {
     [category.surface]: stylex.env.color.signalsSurface,
     [category.tint]: stylex.env.color.signalsTint,

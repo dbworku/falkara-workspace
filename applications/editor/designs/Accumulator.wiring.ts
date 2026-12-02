@@ -2,8 +2,11 @@
 import { MealyMachine } from '@falkara/simulation';
 import { Rational, Stream } from 'effect';
 
-/** The term of the box `box-4` of the design, which the kernel of Lean checks. */
-export const box4 = MealyMachine.add();
+/** The term of the box `box-3` of the design, which the kernel of Lean checks. */
+export const box3 = MealyMachine.ofFunction(
+  (operands: readonly [Rational.Rational, Rational.Rational]) =>
+    Rational.sum(operands[0], operands[1]),
+);
 
 /** The term of the box `machine` of the design, which the kernel of Lean checks. */
 export const machine = MealyMachine.feedback(
@@ -13,7 +16,7 @@ export const machine = MealyMachine.feedback(
         (value: readonly [Rational.Rational, Rational.Rational]) =>
           [value, [value[0], value[1]] as const] as const,
       ),
-      MealyMachine.parallel(MealyMachine.identity(), box4),
+      MealyMachine.parallel(MealyMachine.identity(), box3),
     ),
     MealyMachine.ofFunction(
       (value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) =>

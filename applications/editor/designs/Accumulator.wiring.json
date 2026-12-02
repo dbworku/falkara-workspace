@@ -29,7 +29,7 @@
     },
     {
       "id": "box-3",
-      "primitive": "Wiring.pair",
+      "primitive": "Operation.add",
       "position": {
         "x": 320,
         "y": 128
@@ -38,18 +38,9 @@
     },
     {
       "id": "box-4",
-      "primitive": "MealyMachine.add",
-      "position": {
-        "x": 608,
-        "y": 128
-      },
-      "parameters": {}
-    },
-    {
-      "id": "box-5",
       "primitive": "Wiring.output",
       "position": {
-        "x": 896,
+        "x": 608,
         "y": 128
       },
       "parameters": {}
@@ -79,26 +70,16 @@
     {
       "from": {
         "box": "box-3",
-        "port": "pair"
-      },
-      "to": {
-        "box": "box-4",
-        "port": "input"
-      }
-    },
-    {
-      "from": {
-        "box": "box-4",
         "port": "output"
       },
       "to": {
-        "box": "box-5",
+        "box": "box-4",
         "port": "signal"
       }
     },
     {
       "from": {
-        "box": "box-4",
+        "box": "box-3",
         "port": "output"
       },
       "to": {

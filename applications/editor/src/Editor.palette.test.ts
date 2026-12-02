@@ -440,15 +440,15 @@ describe('view', () => {
         press('Home');
         expect(story.model.active).toBe('group:machines');
         press('s');
-        expect(story.model.active).toBe('row:machines:MealyMachine.scale');
-        press('s');
         expect(story.model.active).toBe('row:compositions:MealyMachine.series');
         press('s');
         expect(story.model.active).toBe('row:runs:MealyMachine.steps');
+        press('s');
+        expect(story.model.active).toBe('row:operations:Operation.subtract');
         press('p');
-        expect(story.model.pinned).toStrictEqual(['MealyMachine.steps']);
+        expect(story.model.pinned).toStrictEqual(['Operation.subtract']);
         // The pinned group comes first now, and the row keeps its place in its category.
-        expect(story.model.active).toBe('row:runs:MealyMachine.steps');
+        expect(story.model.active).toBe('row:operations:Operation.subtract');
         press('Home');
         expect(story.model.active).toBe('group:pinned');
       }),

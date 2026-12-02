@@ -7,7 +7,7 @@ import * as Typing from '#src/Typing';
 
 import accumulatorFile from '../designs/Accumulator.wiring.json';
 
-/** The diagram of signals `Accumulator`, without the values of its parameters, which the types do not read: the input `box-1` and the delay `box-2` paired by `box-3` into the sum `box-4`, which goes to the output `box-5` and back into the delay. */
+/** The diagram of signals `Accumulator`, without the values of its parameters, which the types do not read: the input `box-1` and the delay `box-2` added by `box-3` at its operands `first` and `second` into its `output`, which goes to the output `box-4` and back into the delay. */
 const accumulator: Design.Design = {
   boxes: accumulatorFile.boxes.map(Struct.omit(['values'])),
   wires: accumulatorFile.wires,
@@ -221,15 +221,15 @@ describe('solve', () => {
 
     expect(
       Result.map(solved, (substitution) =>
-        ['box-1.Value', 'box-2.Value', 'box-3.First', 'box-3.Second'].map((name) =>
+        ['box-1.Value', 'box-2.Value', 'box-4.Value'].map((name) =>
           Typing.format(Typing.apply(substitution, { _tag: 'Variable', name })),
         ),
       ),
-    ).toStrictEqual(Result.succeed(['Rational', 'Rational', 'Rational', 'Rational']));
+    ).toStrictEqual(Result.succeed(['Rational', 'Rational', 'Rational']));
   });
 
   it('refuses a wire that closes a loop of signals through no delay', () => {
-    const wire = { from: { box: 'box-4', port: 'output' }, to: { box: 'box-3', port: 'second' } };
+    const wire = { from: { box: 'box-3', port: 'output' }, to: { box: 'box-3', port: 'second' } };
 
     const solved = Typing.solve(
       {
@@ -250,12 +250,20 @@ describe('solve', () => {
   });
 
   it('refuses a pair of signals wired into a delay of rational numbers, and takes the loop it closes through the delay', () => {
-    const wire = { from: { box: 'box-3', port: 'pair' }, to: { box: 'box-2', port: 'input' } };
+    const wire = { from: { box: 'box-5', port: 'pair' }, to: { box: 'box-2', port: 'input' } };
 
     const solved = Typing.solve(
       {
-        boxes: accumulator.boxes,
-        wires: [...accumulator.wires.slice(0, 3), wire],
+        boxes: [
+          ...accumulator.boxes,
+          { id: 'box-5', primitive: 'Wiring.pair', position: { x: 320, y: 320 }, parameters: {} },
+        ],
+        wires: [
+          ...accumulator.wires.slice(0, 3),
+          { from: { box: 'box-1', port: 'signal' }, to: { box: 'box-5', port: 'first' } },
+          { from: { box: 'box-3', port: 'output' }, to: { box: 'box-5', port: 'second' } },
+          wire,
+        ],
       },
       true,
     );

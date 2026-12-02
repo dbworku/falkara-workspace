@@ -101,7 +101,7 @@ const pairOf = (signal: Signal): Option.Option<readonly [Signal, Signal]> =>
 const unitOf = (signal: Signal): Option.Option<void> =>
   signal === undefined ? Option.some(undefined) : Option.none();
 
-/** The machine of a leaf box: the function of Falkara Simulation that the name of its primitive names, `MealyMachine.add` for `MealyMachine.add`, applied to the signal of the value of every parameter in the order the palette gives them, every step checked to give signals. Where the function is missing, a parameter has no value, or a step throws or gives something else, the run fails with a fault. */
+/** The machine of a leaf box: the function of Falkara Simulation that the name of its primitive names, `MealyMachine.ofFunction` for `MealyMachine.ofFunction`, applied to the signal of the value of every parameter in the order the palette gives them, every step checked to give signals. Where the function is missing, a parameter has no value, or a step throws or gives something else, the run fails with a fault. */
 const leafOf = (box: Design.Box): Effect.Effect<Machine, Fault> =>
   Effect.gen(function* () {
     const missing = new Fault({ reason: `Falkara Simulation has no machine for \`${box.id}\`.` });
@@ -150,7 +150,16 @@ const leafOf = (box: Design.Box): Effect.Effect<Machine, Fault> =>
     });
   });
 
-/** The machine of a term of the wiring, by the combinators of Falkara Simulation at the monad of Effect, every leaf by its box in the design. */
+/** The machine of a box of an operation: every step gives the value of the function that the palette gives the operation at the two rational numbers of its input, upon the one value of the unit, and fails with a fault upon a signal of another shape. */
+const operationOf = (operation: Palette.Operation): Machine =>
+  MealyMachine.makeEffect<Signal, Signal, Signal, Fault, never>({
+    structure: () => (input: Signal) =>
+      isPair(input) && Rational.isRational(input[0]) && Rational.isRational(input[1])
+        ? Effect.succeed({ output: operation.operate(input[0], input[1]), next: undefined })
+        : Effect.fail(shapeFault),
+  });
+
+/** The machine of a term of the wiring, by the combinators of Falkara Simulation at the monad of Effect, every leaf by its box in the design, an operation by its function. */
 const machineOf = (
   design: Design.Design,
   term: Diagnostics.Wiring,
@@ -160,7 +169,17 @@ const machineOf = (
         Effect.fromOption(Array.findFirst(design.boxes, (box) => box.id === term.id)).pipe(
           Effect.mapError(() => new Fault({ reason: `The design has no box \`${term.id}\`.` })),
         ),
-        leafOf,
+        (box) =>
+          Option.match(
+            Array.findFirst(
+              Palette.operations,
+              (operation) => operation.primitive.name === box.primitive,
+            ),
+            {
+              onNone: () => leafOf(box),
+              onSome: (operation) => Effect.succeed(operationOf(operation)),
+            },
+          ),
       )
     : term._tag === 'Identity'
       ? Effect.succeed(

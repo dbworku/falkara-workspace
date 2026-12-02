@@ -283,7 +283,7 @@ info: {
     {
       "kind": "untranslatable",
       "box": "box-2",
-      "message": "The term of `box-2` has no program: `x / 2` has no expression in a test of TypeScript."
+      "message": "The term of `box-2` has no program: `x⁻¹` has no expression in a test of TypeScript."
     }
   ],
   "types": {
@@ -323,7 +323,7 @@ info: {
     designOf [("box-1", "MealyMachine.series", []), ("box-2", "MealyMachine.series", [])]
       [("box-1", "box-2", "first"), ("box-2", "box-1", "first")],
     designOf [("box-1", "MealyMachine.make", [("structure", "fun state =>")])] [],
-    designOf [("box-1", counter), ("box-2", "MealyMachine.mapOutput", [("f", "fun x => x / 2")])]
+    designOf [("box-1", counter), ("box-2", "MealyMachine.mapOutput", [("f", "fun x => x⁻¹")])]
       [("box-1", "box-2", "machine")]]
   designs.forM fun text ↦ do
     let (diagnostics, _) ← Translator.designOf `Falkara.Simulation "@falkara/simulation"

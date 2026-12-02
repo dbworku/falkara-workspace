@@ -860,6 +860,13 @@ theorem keeps_primitive {environment : Environment} {context : Context}
     obtain ⟨secondMeaning, secondDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     cases denoted
     exact assumed environment _ _ _ _ _ (first _ _ firstDenoted) (second _ _ secondDenoted) writes
+  case rationalQuotient =>
+    rcases keeps with _ | ⟨first, _ | ⟨second, _ | ⟨_, _⟩⟩⟩ <;> try cases denoted
+    cases type <;> try cases denoted
+    obtain ⟨firstMeaning, firstDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+    obtain ⟨secondMeaning, secondDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+    cases denoted
+    exact assumed environment _ _ _ _ _ (first _ _ firstDenoted) (second _ _ secondDenoted) writes
   case optionSome =>
     rcases keeps with _ | ⟨first, _ | ⟨_, _⟩⟩ <;> try cases denoted
     cases type <;> try cases denoted

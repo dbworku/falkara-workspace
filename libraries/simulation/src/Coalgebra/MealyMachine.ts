@@ -1,5 +1,5 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the translator runs.
-import { Effect, Function, type HKT, Rational, Stream } from 'effect';
+import { Effect, Function, type HKT, Stream } from 'effect';
 
 import * as Coalgebra from '#src/Coalgebra';
 import type * as Functor from '#src/Functor';
@@ -493,33 +493,6 @@ export const identityEffect = <Value, E = never, R = never>(): MealyMachine<
   void,
   EffectFunctor.EffectFunctor<E, R>
 > => ofFunctionEffect((value: Value) => value);
-
-/** The machine that adds the two components of every input, upon a state that holds nothing. */
-export const add = (): MealyMachine<
-  readonly [Rational.Rational, Rational.Rational],
-  Rational.Rational,
-  void
-> => ofFunction((pair) => Rational.sum(pair[0], pair[1]));
-
-/** The machine whose every step is an effect that adds the two components of every input and fails with nothing, upon a state that holds nothing. */
-export const addEffect = <E = never, R = never>(): MealyMachine<
-  readonly [Rational.Rational, Rational.Rational],
-  Rational.Rational,
-  void,
-  EffectFunctor.EffectFunctor<E, R>
-> => ofFunctionEffect((pair) => Rational.sum(pair[0], pair[1]));
-
-/** The machine that multiplies every input by a factor, upon a state that holds nothing. */
-export const scale = (
-  factor: Rational.Rational,
-): MealyMachine<Rational.Rational, Rational.Rational, void> =>
-  ofFunction((value) => Rational.multiply(value, factor));
-
-/** The machine whose every step is an effect that multiplies every input by a factor and fails with nothing, upon a state that holds nothing. */
-export const scaleEffect = <E = never, R = never>(
-  factor: Rational.Rational,
-): MealyMachine<Rational.Rational, Rational.Rational, void, EffectFunctor.EffectFunctor<E, R>> =>
-  ofFunctionEffect((value) => Rational.multiply(value, factor));
 
 /**
  * The machine that feeds the second part of every output of a Mealy machine back as the second part of its next input, upon the pairs of a state of the machine and the value fed back, so the first value fed back is a part of the state that it starts from.

@@ -44,17 +44,17 @@ const sameRun = Schema.toEquivalence(
 /** The text of a design file, as the editor posts it. */
 const fileOf = (design: unknown) => new TextEncoder().encode(JSON.stringify(design));
 
-/** Twice with the factor of `box-8`, a `MealyMachine.scale` that takes a `Rat`, given as a pair of them, which Lean refuses. */
-const pairFactor = {
+/** Twice with the initial value of `box-2`, a delay of a `Rat`, given as a pair of them, which Lean refuses. */
+const pairInitial = {
   ...twice,
   boxes: twice.boxes.map((box) =>
-    box.id === 'box-8'
+    box.id === 'box-2'
       ? {
           ...box,
           values: {
-            factor: {
-              first: { numerator: '2', denominator: '1' },
-              second: { numerator: '2', denominator: '1' },
+            initial: {
+              first: { numerator: '0', denominator: '1' },
+              second: { numerator: '0', denominator: '1' },
             },
           },
         }
@@ -62,11 +62,11 @@ const pairFactor = {
   ),
 };
 
-/** Twice with the factor of `box-8` given as a text of Lean, which only the program `design` elaborates. */
-const textFactor = {
+/** Twice with the initial value of `box-2` given as a text of Lean, which only the program `design` elaborates. */
+const textInitial = {
   ...twice,
   boxes: twice.boxes.map((box) =>
-    box.id === 'box-8' ? { ...box, values: {}, parameters: { factor: '2' } } : box,
+    box.id === 'box-2' ? { ...box, values: {}, parameters: { initial: '0' } } : box,
   ),
 };
 
@@ -116,8 +116,8 @@ const checks = Effect.gen(function* () {
   );
   yield* Effect.forEach(
     [
-      { name: 'PairFactor', design: pairFactor, kind: 'parameterType' },
-      { name: 'TextFactor', design: textFactor, kind: 'elaborationUnavailable' },
+      { name: 'PairInitial', design: pairInitial, kind: 'parameterType' },
+      { name: 'TextInitial', design: textInitial, kind: 'elaborationUnavailable' },
     ],
     ({ name, design, kind }) =>
       Effect.gen(function* () {
@@ -126,10 +126,10 @@ const checks = Effect.gen(function* () {
         );
         if (
           answer.accepted ||
-          !answer.refusals.some((refusal) => refusal.kind === kind && refusal.box === 'box-8')
+          !answer.refusals.some((refusal) => refusal.kind === kind && refusal.box === 'box-2')
         )
           return yield* new Failed({
-            message: `Expected ${name} refused by ${kind} at box-8, and the checker answers ${JSON.stringify(answer)}`,
+            message: `Expected ${name} refused by ${kind} at box-2, and the checker answers ${JSON.stringify(answer)}`,
           });
         return yield* Effect.log(`${name} refused`, answer.refusals);
       }),
@@ -224,7 +224,7 @@ export default {
       Effect.forEach(
         [
           { fetcher: env.checker, checks },
-          { fetcher: env.corruptedValue, checks: refuses('Falkara.Simulation.MealyMachine.scale') },
+          { fetcher: env.corruptedValue, checks: refuses('Checker.Image.Operation.add') },
           {
             fetcher: env.corruptedProof,
             checks: refuses('Falkara.Simulation.MealyMachine._proof_1'),

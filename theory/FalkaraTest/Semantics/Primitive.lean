@@ -204,6 +204,11 @@ theorem denote_optionGetD (α : Type u) : denote .optionGetD α = fun o a ↦ Op
 theorem denote_rationalDivide : (denote.{u} .rationalDivide).down = fun x y ↦ Rat.div? x y :=
   rfl
 
+/-- The quotient of two rational numbers is the division of Mathlib, $x / y$, which is 0 where $y$
+is 0. -/
+theorem denote_rationalQuotient : (denote.{u} .rationalQuotient).down = fun x y : Rat ↦ x / y :=
+  rfl
+
 /-- The binary map of two options is the binary map of the options of Mathlib. -/
 theorem denote_optionMap₂ (α β γ : Type u) :
     denote .optionMap₂ α β γ = fun f a b ↦ Option.map₂ f a b :=

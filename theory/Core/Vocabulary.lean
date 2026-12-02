@@ -286,6 +286,8 @@ inductive Primitive where
   | monadicResumptionUnfold
   /-- The quotient of two rational numbers, and none where the divisor is 0. -/
   | rationalDivide
+  /-- The quotient of two rational numbers, and 0 where the divisor is 0. -/
+  | rationalQuotient
   /-- The option of the value that a function gives at the values of two options, and none where
   either holds none. -/
   | optionMap₂
@@ -343,7 +345,8 @@ def Primitive.all : List Primitive :=
     .sequenceUnfold, .sumGetRight, .sumRight, .streamMapAccum, .streamScan, .monadPure, .monadMap,
     .monadBind, .computationFail, .monadicStreamUnfold, .monadicStreamUnfoldOption,
     .monadicStreamMapAccum, .monadicStreamScan, .monadicStreamMap, .optionGetD, .sumMap, .sumLeft,
-    .resumptionUnfold, .monadicResumptionUnfold, .rationalDivide, .optionMap₂, .monadMap₂,
+    .resumptionUnfold, .monadicResumptionUnfold, .rationalDivide, .rationalQuotient, .optionMap₂,
+    .monadMap₂,
     .resumptionOutputs, .monadicResumptionOutputs, .booleanTrue, .booleanFalse,
     .stringCharacters, .stringOfCharacters, .arrayLength, .naturalLessEqual, .booleanAnd,
     .booleanNot, .arrayEvery, .arrayContains, .arrayHead, .arrayLast, .optionAny, .arrayTakeWhile,
@@ -389,6 +392,7 @@ def Primitive.word : Primitive → String
   | .resumptionUnfold => "resumptionUnfold"
   | .monadicResumptionUnfold => "monadicResumptionUnfold"
   | .rationalDivide => "rationalDivide"
+  | .rationalQuotient => "rationalQuotient"
   | .optionMap₂ => "optionMap₂"
   | .monadMap₂ => "monadMap₂"
   | .resumptionOutputs => "resumptionOutputs"
