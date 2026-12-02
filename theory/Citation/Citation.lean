@@ -10,22 +10,22 @@ public import Lean.EnvExtension
 /-!
 # Citation
 
-The module defines a work that the theory cites, a file of a data set, an item of a work, the
-record of the item that every declaration of the theory states, which the attribute `counterpart`
-of `Citation.Counterpart` fills while a module compiles and the translator reads when it runs, and
-the record of the reason that a declaration states no item, which the attribute fills as well and
-the linter of `Citation.Linter` reads.
+The module defines a work that a project cites, a file of a data set, an item of a work, the record
+of the item that a declaration states, which the attribute `counterpart` of `Citation.Counterpart`
+fills while a module compiles and a program of the project may read when it runs, and the record of
+the reason that a declaration states no item, which the attribute fills as well and the linter of
+`Citation.Linter` reads.
 
 ## Implementation Notes
 
-The record lies apart from the attribute, as the translator reads it when it runs and the attribute
+The record lies apart from the attribute, as a program reads it when it runs and the attribute
 fills it while a module compiles, so the record is ordinary code and the attribute a metaprogram,
 which imports this module at both phases.
 -/
 
 public section
 
-namespace Falkara.Citation
+namespace Citation
 
 /-- A file of a data set, with the address the file is published at and the SHA-256 of the file. -/
 structure File where
@@ -36,7 +36,7 @@ structure File where
   /-- The SHA-256 of the file, in hexadecimal digits. -/
   sha256 : String
 
-/-- A work that the theory cites, with the fields a bibliography gives it. -/
+/-- A work that a project cites, with the fields a bibliography gives it. -/
 structure Work where
   /-- The author of the work, a person or an organization. -/
   author : String
@@ -53,7 +53,7 @@ structure Work where
   itemAddress : Option String := none
   /-- The license of the work, where the work names one. -/
   license : Option String := none
-  /-- The files of the work that the theory formalizes, where the work is a data set. -/
+  /-- The files of the work that a project formalizes, where the work is a data set. -/
   files : List File := []
 
 /-- An item of a work, such as a section, an equation, or a column of a data table. -/
@@ -64,21 +64,21 @@ structure Item where
   work : Lean.Name
   deriving Inhabited, Repr
 
-/-- The record of the item of a work that every declaration of the theory states. -/
+/-- The record of the item of a work that a declaration states. -/
 initialize citationExtension : Lean.MapDeclarationExtension Item ← Lean.mkMapDeclarationExtension
 
-/-- Gives the item of a work that a declaration states, where the theory cites one. -/
+/-- Gives the item of a work that a declaration states, where it cites one. -/
 def citationOf? (environment : Lean.Environment) (declaration : Lean.Name) : Option Item :=
   citationExtension.find? environment declaration
 
-/-- The record of the reason that every declaration of the theory that states no item of a work
-states none, such as a construction of the theory itself. -/
+/-- The record of the reason that a declaration that states no item of a work states none, such as
+a construction of the project itself. -/
 initialize noCounterpartExtension : Lean.MapDeclarationExtension String ←
   Lean.mkMapDeclarationExtension
 
-/-- Gives the reason that a declaration states no item of a work, where the theory records one. -/
+/-- Gives the reason that a declaration states no item of a work, where it records one. -/
 def noCounterpartReasonOf? (environment : Lean.Environment) (declaration : Lean.Name) :
     Option String :=
   noCounterpartExtension.find? environment declaration
 
-end Falkara.Citation
+end Citation

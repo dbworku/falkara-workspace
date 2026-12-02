@@ -17,8 +17,8 @@ import Lean.Message
 /-!
 # Counterpart
 
-The module defines the attribute `counterpart`, which gives a declaration of the theory its
-counterpart outside Lean, the item of a work that the declaration states, and the items that its
+The module defines the attribute `counterpart`, which gives a declaration its counterpart outside
+Lean, the item of a work that the declaration states, and the items that its
 fields state. A declaration takes the attribute above it, as
 
 ```
@@ -51,15 +51,14 @@ and `*` after what it may repeat.
 
 The attribute looks a work up in the module `Falkara.References`, which holds every work, so a
 citation names the work without the namespace of the module. It refuses every name that is no
-declaration of a work, so a citation of a work the theory never declares fails to elaborate.
+declaration of a work, so a citation of a work the project never declares fails to elaborate.
 
 A field takes no attribute of its own in Lean, so its structure gives the item that the field
 states in a clause, which the attribute records for the projection of the field, such as
 `Chromaticity.x`. A clause of a field takes `:=` for its item, as Mathlib gives a value.
 
 The reason that a declaration states no item lies in a record of its own, beside the record of the
-citations, so a reader of the citations, such as the translator, finds an item for every citation
-it reads. The work `none` is no work of the module `Falkara.References`, so it never names one.
+citations, so a program that reads the citations finds an item for every citation it reads. The work `none` is no work of the module `Falkara.References`, so it never names one.
 
 The attribute runs while a module compiles, so it lies in a meta section, and it writes into the
 record of `Citation.Citation`, which it imports at both phases, as its functions name the item of a
@@ -72,7 +71,7 @@ driver checks.
 
 public meta section
 
-namespace Falkara.Counterpart
+namespace Citation.Counterpart
 
 /-- The syntax of the label of an item, a string as the work writes it, or the name of a declaration
 of Lean where the item is one, such as an item of Mathlib. -/
@@ -206,4 +205,4 @@ initialize Lean.registerBuiltinAttribute {
         environment
 }
 
-end Falkara.Counterpart
+end Citation.Counterpart

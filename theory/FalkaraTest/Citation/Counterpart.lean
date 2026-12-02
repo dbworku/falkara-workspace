@@ -23,8 +23,6 @@ of one field. The checks cite works of their own, so they hold for the works of 
 
 public section
 
-open Falkara
-
 namespace Falkara.References
 
 /-- The work that the checks cite. -/

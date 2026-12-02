@@ -44,13 +44,13 @@ info: [some
   Lean.withEnv (environment.setMainModule `Falkara.Checks) do
     [``uncitedDefinition, ``ownDefinition, ``OwnStructure, ``OwnStructure.value,
         ``uncitedTheorem].mapM fun declaration ↦ do
-      match ← Falkara.Linter.counterpart.test declaration with
+      match ← Citation.Linter.counterpart.test declaration with
       | some message => return some (← message.toString)
       | none => return none
 
 /-- info: none -/
 #guard_msgs in
 #eval show Lean.MetaM (Option String) from do
-  match ← Falkara.Linter.counterpart.test ``uncitedDefinition with
+  match ← Citation.Linter.counterpart.test ``uncitedDefinition with
   | some message => return some (← message.toString)
   | none => return none
