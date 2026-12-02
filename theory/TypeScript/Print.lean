@@ -56,6 +56,7 @@ def Literal.print : Literal → String
 /-- Gives the text of an operator of two operands. -/
 def BinaryOperator.print : BinaryOperator → String
   | .and => "&&"
+  | .or => "||"
   | .lessEqual => "<="
   | .strictEquals => "==="
   | .strictNotEquals => "!=="
@@ -66,6 +67,7 @@ JavaScript ranks it, where an operator of a greater precedence binds tighter.
 See https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Operator_precedence
 -/
 def BinaryOperator.precedence : BinaryOperator → Nat
+  | .or => 3
   | .and => 4
   | .strictEquals | .strictNotEquals => 8
   | .lessEqual => 9

@@ -1,11 +1,11 @@
 import { describe, expect, it } from '@effect/vitest';
-import { Option, Rational } from 'effect';
+import { Effect, Option, Rational, Schema } from 'effect';
 
 import type * as Palette from '#src/Palette';
 import * as Value from '#src/Value';
 
 describe('isValueType', () => {
-  it('takes a rational number, a pair of values, and a stream of values, and nothing else', () => {
+  it('takes a rational number, a boolean, a pair of values, and a stream of values, and nothing else', () => {
     const rational: Palette.Type = { _tag: 'Rational' };
     const pair: Palette.Type = { _tag: 'Product', first: rational, second: rational };
     const types: ReadonlyArray<Palette.Type> = [
@@ -26,10 +26,23 @@ describe('isValueType', () => {
       false,
       false,
       false,
-      false,
+      true,
       false,
     ]);
   });
+});
+
+describe('Value', () => {
+  it.effect('reads a boolean of a design file as itself and writes it back as JSON writes it', () =>
+    Effect.gen(function* () {
+      const value = { first: true, second: { numerator: '-3', denominator: '2' } };
+
+      const decoded = yield* Schema.decodeEffect(Value.Value)(value);
+
+      expect(decoded).toStrictEqual({ first: true, second: Rational.makeUnsafe(-3n, 2n) });
+      expect(yield* Schema.encodeEffect(Value.Value)(decoded)).toStrictEqual(value);
+    }),
+  );
 });
 
 describe('initialOf', () => {
@@ -71,6 +84,15 @@ describe('write', () => {
         rest: stream.rest,
       }),
     );
+  });
+
+  it('writes a boolean at its path as JSON writes it, and nothing for any other text', () => {
+    const booleans: Value.Value = { opening: [false], rest: false };
+
+    expect(Value.write(booleans, ['opening', '0'], 'true')).toStrictEqual(
+      Option.some({ opening: [true], rest: false }),
+    );
+    expect(Value.write(booleans, ['rest'], 'yes')).toStrictEqual(Option.none());
   });
 
   it.each([

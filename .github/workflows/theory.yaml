@@ -130,6 +130,7 @@ jobs:
         run: |
           lake exe design Simulation ../applications/editor/designs/Accumulator.wiring.json ../applications/editor/designs
           lake exe design Simulation ../applications/editor/designs/Twice.wiring.json ../applications/editor/designs
+          lake exe design Simulation ../applications/editor/designs/Threshold.wiring.json ../applications/editor/designs
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:

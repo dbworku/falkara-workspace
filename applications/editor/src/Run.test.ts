@@ -7,6 +7,8 @@ import * as Run from '#src/Run';
 
 import accumulatorDiagnostics from '../designs/Accumulator.wiring.diagnostics.json';
 import accumulatorFile from '../designs/Accumulator.wiring.json';
+import thresholdDiagnostics from '../designs/Threshold.wiring.diagnostics.json';
+import thresholdFile from '../designs/Threshold.wiring.json';
 import twiceDiagnostics from '../designs/Twice.wiring.diagnostics.json';
 import twiceFile from '../designs/Twice.wiring.json';
 
@@ -23,6 +25,12 @@ describe('run', () => {
       file: twiceFile,
       diagnostics: twiceDiagnostics,
       expected: ['2', '8', '18', '32', '50'],
+    },
+    {
+      name: 'Threshold',
+      file: thresholdFile,
+      diagnostics: thresholdDiagnostics,
+      expected: ['1', '3', '5', '0', '2'],
     },
   ])(
     'runs the term of $name by Falkara Simulation and gives the outputs the kernel of Lean gives, by its output box',
@@ -58,6 +66,32 @@ describe('run', () => {
             new Run.Fault({
               reason:
                 'The program gives another value than the kernel of Lean at output 3, so the editor shows none of its outputs.',
+            }),
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    'fails with a fault where the kernel of Lean gives a boolean and the program a rational number',
+    () =>
+      Effect.gen(function* () {
+        const design = yield* Schema.decodeEffect(Design.Design)(thresholdFile);
+        const { run } = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(
+          thresholdDiagnostics,
+        );
+        const given = yield* Effect.fromOption(Option.fromNullishOr(run));
+        const exit = yield* Effect.exit(
+          Run.run(design, {
+            ...given,
+            outputs: given.outputs.map((value, index) => (index === 3 ? false : value)),
+          }),
+        );
+        expect(exit).toEqual(
+          Exit.fail(
+            new Run.Fault({
+              reason:
+                'The program gives another value than the kernel of Lean at output 4, so the editor shows none of its outputs.',
             }),
           ),
         );

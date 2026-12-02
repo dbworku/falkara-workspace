@@ -292,6 +292,16 @@ inductive Primitive where
   | rationalMinimum
   /-- The greater of two rational numbers. -/
   | rationalMaximum
+  /-- Whether a rational number is less than another. -/
+  | rationalLessThan
+  /-- Whether a rational number is at most another. -/
+  | rationalLessEqual
+  /-- Whether two rational numbers are equal. -/
+  | rationalEquals
+  /-- The disjunction of two booleans. -/
+  | booleanOr
+  /-- The first of two values where a boolean holds, and the second where it does not. -/
+  | booleanCond
   /-- The option of the value that a function gives at the values of two options, and none where
   either holds none. -/
   | optionMap₂
@@ -350,7 +360,8 @@ def Primitive.all : List Primitive :=
     .monadBind, .computationFail, .monadicStreamUnfold, .monadicStreamUnfoldOption,
     .monadicStreamMapAccum, .monadicStreamScan, .monadicStreamMap, .optionGetD, .sumMap, .sumLeft,
     .resumptionUnfold, .monadicResumptionUnfold, .rationalDivide, .rationalQuotient,
-    .rationalMinimum, .rationalMaximum, .optionMap₂, .monadMap₂,
+    .rationalMinimum, .rationalMaximum, .rationalLessThan, .rationalLessEqual, .rationalEquals,
+    .booleanOr, .booleanCond, .optionMap₂, .monadMap₂,
     .resumptionOutputs, .monadicResumptionOutputs, .booleanTrue, .booleanFalse,
     .stringCharacters, .stringOfCharacters, .arrayLength, .naturalLessEqual, .booleanAnd,
     .booleanNot, .arrayEvery, .arrayContains, .arrayHead, .arrayLast, .optionAny, .arrayTakeWhile,
@@ -399,6 +410,11 @@ def Primitive.word : Primitive → String
   | .rationalQuotient => "rationalQuotient"
   | .rationalMinimum => "rationalMinimum"
   | .rationalMaximum => "rationalMaximum"
+  | .rationalLessThan => "rationalLessThan"
+  | .rationalLessEqual => "rationalLessEqual"
+  | .rationalEquals => "rationalEquals"
+  | .booleanOr => "booleanOr"
+  | .booleanCond => "booleanCond"
   | .optionMap₂ => "optionMap₂"
   | .monadMap₂ => "monadMap₂"
   | .resumptionOutputs => "resumptionOutputs"

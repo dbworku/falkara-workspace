@@ -22,9 +22,11 @@ by a feedback, `Accumulator`, gives the type and the term of its operation, the 
 the machine, the state, the inputs, and the outputs of the diagram, and its run, and the program
 `design` writes the program of the diagram, which binds every term, and its test, which checks the
 first five inputs and outputs against the values that the kernel of Lean computes, the running sum
-`1, 3, 5, 7, 9`. The diagram `Twice` of the two running sums in a row and the sum of the second
-with itself gives the outputs of the box `box-5` of the design `Twice`, `2, 8, 18, 32, 50`. The
-checker gives the run of both diagrams that the program `design` gives, against the image of the
+`1, 3, 5, 7, 9`. The diagram `Twice` of the two running sums in a row and the product of the
+second with a constant 2 gives the outputs of the box `box-5` of the design `Twice`,
+`2, 8, 18, 32, 50`, and the diagram `Threshold` of a running sum that falls back to 0 once it
+exceeds a constant 5, by a comparison and a choice, gives `1, 3, 5, 0, 2`. The checker gives the
+run of the three diagrams that the program `design` gives, against the image of the
 checker, refuses a text of Lean, and refuses an image whose last definition takes its type as its
 value, which the kernel refuses as it replays the image. Lean refuses a delay without an initial
 value, a text of a leaf that does not elaborate, a wire of a type that its leaf
@@ -244,6 +246,7 @@ info: {
 /--
 info: Accumulator: accepted by both, the same run: true
 Twice: accepted by both, the same run: true
+Threshold: accepted by both, the same run: true
 Text: elaborationUnavailable
 Corrupted: refused
 -/
@@ -257,7 +260,8 @@ Corrupted: refused
   let runOf := fun (text : String) ↦ (Lean.Json.parse text).toOption.bind
     fun json ↦ (json.getObjVal? "run").toOption
   [("Accumulator", include_str "../../../../applications/editor/designs/Accumulator.wiring.json"),
-    ("Twice", include_str "../../../../applications/editor/designs/Twice.wiring.json")].forM
+    ("Twice", include_str "../../../../applications/editor/designs/Twice.wiring.json"),
+    ("Threshold", include_str "../../../../applications/editor/designs/Threshold.wiring.json")].forM
     fun (name, text) ↦ do
       let (local_, _) ← Translator.wiringOf `Falkara.Simulation "@falkara/simulation" sources
         name text

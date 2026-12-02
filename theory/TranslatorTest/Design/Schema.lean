@@ -75,7 +75,7 @@ open Translator Translator.Schema
             (numerator.bind String.toInt?).isSome && (denominator.bind String.toNat?).any (0 < ·)
           let isObject := cases.any fun case ↦ match case with
             | .object fields => (fieldsOf (fields.map ({ toField := · })) keys).isEmpty
-            | .rational => false
+            | .rational | .boolean => false
           if cases.contains .rational && isRational || isObject then []
           else [s!"`{json.compress}` is no case of `{name}`"]
         | some (.union _ _ cases) => match json.getObjVal? "_tag" with
@@ -85,6 +85,11 @@ open Translator Translator.Schema
             | none => [s!"`{tag}` is no case of `{name}`"]
           | _ => [s!"a value of `{name}` names no case"]
         | some (.literals ..) | none => [s!"`{name}` is no definition of a value"]
+      -- A boolean is a case of variants that hold the booleans.
+      | .named name, .bool _ => match form.definitions.find? (·.name == name) with
+        | some (.variants _ _ cases) =>
+          if cases.contains .boolean then [] else [s!"`{json.compress}` is no case of `{name}`"]
+        | _ => [s!"`{json.compress}` is no value of its shape"]
       | _, _ => [s!"`{json.compress}` is no value of its shape"]
   -- Every object that a value of JSON of a shape holds, each by the path to it, a field or an index
   -- of an array for every step, the definition that it takes, and the fields of the definition that

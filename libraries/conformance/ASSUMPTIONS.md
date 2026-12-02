@@ -269,6 +269,41 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Assumes: `Rational.max(x, y)` is the greater of `x` and `y`
 - Vectors: `Falkara.Translation.Vectors.rationalMaximum`, `Falkara.Translation.Vectors.rationalMaximumSecond`
 
+### `rationalLessThan`
+
+- Read from: `LT.lt` at `Rat`
+- Written as: `Rational.isLessThan($0, $1)`
+- Assumes: `Rational.isLessThan(x, y)` holds where `x` is less than `y`
+- Vectors: `Falkara.Translation.Vectors.rationalLessThan`
+
+### `rationalLessEqual`
+
+- Read from: `LE.le` at `Rat`
+- Written as: `Rational.isLessThanOrEqualTo($0, $1)`
+- Assumes: `Rational.isLessThanOrEqualTo(x, y)` holds where `x` is at most `y`
+- Vectors: `Falkara.Translation.Vectors.rationalLessEqual`
+
+### `rationalEquals`
+
+- Read from: `Eq` at `Rat`
+- Written as: `Rational.equals($0, $1)`
+- Assumes: `Rational.equals(x, y)` holds where `x` and `y` are equal
+- Vectors: `Falkara.Translation.Vectors.rationalEquals`
+
+### `booleanOr`
+
+- Read from: `Bool.or`
+- Written as: `$0 || $1`
+- Assumes: `a || b` holds where either holds
+- Vectors: `Falkara.Translation.Vectors.booleanOr`
+
+### `booleanCond`
+
+- Read from: `cond`
+- Written as: `$0 ? $1 : $2`
+- Assumes: `c ? a : b` is `a` where `c` holds and `b` where it does not
+- Vectors: `Falkara.Translation.Vectors.booleanCond`
+
 ### `optionMap₂`
 
 - Read from: `Option.map₂`

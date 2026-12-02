@@ -74,6 +74,29 @@ const primitives: Record<string, ReadonlyArray<string>> = {
   'Operation.minimum': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 10V6.25h4V10'],
   // The maximum: the join in a circle, as Mathlib writes the maximum of an order, `⊔`.
   'Operation.maximum': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 6v3.75h4V6'],
+  // Less than: the less-than sign in a circle, as the order of two signals is written, `<`.
+  'Operation.lessThan': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M9.5 6l-3 2 3 2'],
+  // At most: the less-than sign over a bar in a circle, as Mathlib writes the order, `≤`.
+  'Operation.atMost': [
+    'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',
+    'M9.5 5.5l-3 1.75 3 1.75',
+    'M6.5 10.5h3',
+  ],
+  // Equal: the two bars of the equality in a circle, `=`.
+  'Operation.equal': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 7h4', 'M6 9h4'],
+  // And: the wedge of the conjunction in a circle, as logic writes it, `∧`.
+  'Operation.and': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 10l2-4 2 4'],
+  // Or: the vee of the disjunction in a circle, as logic writes it, `∨`.
+  'Operation.or': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 6l2 4 2-4'],
+  // Not: the hook of the negation in a circle, as logic writes it, `¬`.
+  'Operation.not': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 7h4v2'],
+  // If: a fork in a circle, one line splitting in two, as the condition chooses one of two values.
+  'Operation.if': [
+    'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',
+    'M5.5 8h2',
+    'M7.5 8l2.5-2',
+    'M7.5 8l2.5 2',
+  ],
   // An input of a diagram: a source, a ring the signal leaves to the right.
   'Wiring.input': ['M4 6a2 2 0 1 0 0 4a2 2 0 1 0 0-4', 'M6 8h7.5', 'M11.5 6l2 2-2 2'],
   // A constant: a level line, one value held at every step, leaving to the right.

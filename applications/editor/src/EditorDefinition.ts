@@ -1066,6 +1066,13 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ClickedAddValue: { box: Schema.String, parameter: Schema.String },
   /** The button that removes the value at an index of the opening of the stream of a parameter of a box was clicked. */
   ClickedRemoveValue: { box: Schema.String, parameter: Schema.String, index: Schema.Int },
+  /** The checkbox of a boolean of the value of a parameter of a box was ticked or unticked, by the path of the boolean in the value. */
+  ToggledValue: {
+    box: Schema.String,
+    parameter: Schema.String,
+    path: Schema.Array(Schema.String),
+    checked: Schema.Boolean,
+  },
 });
 
 /** What happens in the editor. */

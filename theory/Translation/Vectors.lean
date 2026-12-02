@@ -238,6 +238,22 @@ def rationalMaximum : Rat := max 2 (-3)
 /-- The greater of two rational numbers, the second. -/
 def rationalMaximumSecond : Rat := max (1 / 2) (2 / 3)
 
+/-- Whether 1, 2, and 3 are each less than 2. -/
+def rationalLessThan : List Bool := [(1 : Rat), 2, 3].map fun x ↦ decide (x < 2)
+
+/-- Whether 1, 2, and 3 are each at most 2. -/
+def rationalLessEqual : List Bool := [(1 : Rat), 2, 3].map fun x ↦ decide (x ≤ 2)
+
+/-- Whether 1, 2, and 3 are each equal to 2. -/
+def rationalEquals : List Bool := [(1 : Rat), 2, 3].map fun x ↦ decide (x = 2)
+
+/-- The disjunction of every pair of booleans. -/
+def booleanOr : List Bool :=
+  [(false, false), (false, true), (true, false), (true, true)].map fun (a, b) ↦ a || b
+
+/-- The first of 1 and 2 where a boolean holds, and the second where it does not. -/
+def booleanCond : List Rat := [true, false].map fun c ↦ cond c 1 2
+
 /-- The quotient of two rational numbers, in lowest terms with its sign in the numerator. -/
 def rationalDivide : Rat := (Rat.div? 4 (-6)).getD 7
 
@@ -499,6 +515,11 @@ translation_vector rationalMinimum Falkara.Translation.Vectors.rationalMinimum
 translation_vector rationalMinimum Falkara.Translation.Vectors.rationalMinimumFirst
 translation_vector rationalMaximum Falkara.Translation.Vectors.rationalMaximum
 translation_vector rationalMaximum Falkara.Translation.Vectors.rationalMaximumSecond
+translation_vector rationalLessThan Falkara.Translation.Vectors.rationalLessThan
+translation_vector rationalLessEqual Falkara.Translation.Vectors.rationalLessEqual
+translation_vector rationalEquals Falkara.Translation.Vectors.rationalEquals
+translation_vector booleanOr Falkara.Translation.Vectors.booleanOr
+translation_vector booleanCond Falkara.Translation.Vectors.booleanCond
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂First
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂Second

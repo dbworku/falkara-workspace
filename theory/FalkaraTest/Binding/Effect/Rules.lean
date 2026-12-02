@@ -68,6 +68,11 @@ rationalDivide: Rational.divide(a, b) (assumption)
 rationalQuotient: Option.getOrElse(Rational.divide(a, b), Function.constant(Rational.fromBigInt(0n))) (assumption)
 rationalMinimum: Rational.min(a, b) (assumption)
 rationalMaximum: Rational.max(a, b) (assumption)
+rationalLessThan: Rational.isLessThan(a, b) (assumption)
+rationalLessEqual: Rational.isLessThanOrEqualTo(a, b) (assumption)
+rationalEquals: Rational.equals(a, b) (assumption)
+booleanOr: a || b (assumption)
+booleanCond: a ? b : c (assumption)
 optionMap₂: Option.zipWith(b, c, (current, input) => step) (assumption)
 monadMap₂: Effect.zipWith(b, c, (current, input) => step) (assumption)
 resumptionOutputs: Stream.fromChannel(a) (assumption)
@@ -103,6 +108,7 @@ characterNotEquals: a !== b (assumption)
           (.expression (.arrow [] [.mk (.identifier "input") none] .inline none
             (.expression (.identifier "step")))),
         .identifier "b", .identifier "c"]
+    | .booleanCond => [.identifier "a", .identifier "b", .identifier "c"]
     | _ => [.identifier "a", .identifier "b"]
   let written := match Effect.rule primitive with
     | .implemented template trust =>

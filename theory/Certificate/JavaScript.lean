@@ -274,6 +274,14 @@ inductive Evaluates (host : Host) : Environment → Expression → Value → Pro
   | andTrue {environment : Environment} {left right : Expression} {value : Value} :
     Evaluates host environment left (.boolean true) → Evaluates host environment right value →
     Evaluates host environment (.binary .and left right) value
+  /-- The disjunction of a boolean that holds and any operand, which it never evaluates. -/
+  | orTrue {environment : Environment} {left right : Expression} :
+    Evaluates host environment left (.boolean true) →
+    Evaluates host environment (.binary .or left right) (.boolean true)
+  /-- The disjunction of a boolean that does not hold and an operand, the value of the operand. -/
+  | orFalse {environment : Environment} {left right : Expression} {value : Value} :
+    Evaluates host environment left (.boolean false) → Evaluates host environment right value →
+    Evaluates host environment (.binary .or left right) value
   /-- An operator of comparison the boolean that it gives at the values of its operands. -/
   | compare {environment : Environment} {operator : BinaryOperator} {left right : Expression}
     {leftValue rightValue : Value} {result : Bool} :

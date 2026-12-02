@@ -87,6 +87,8 @@ inductive Literal where
 inductive BinaryOperator where
   /-- The conjunction of two booleans, `&&`. -/
   | and
+  /-- The disjunction of two booleans, `||`. -/
+  | or
   /-- The order of two values, `<=`. -/
   | lessEqual
   /-- The strict equality of two values, `===`. -/

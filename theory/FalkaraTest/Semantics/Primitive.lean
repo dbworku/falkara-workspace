@@ -217,6 +217,26 @@ theorem denote_rationalMinimum : (denote.{u} .rationalMinimum).down = fun x y : 
 theorem denote_rationalMaximum : (denote.{u} .rationalMaximum).down = fun x y : Rat ↦ max x y :=
   rfl
 
+/-- Whether a rational number is less than another is the order of Lean, $x < y$. -/
+theorem denote_rationalLessThan : (denote.{u} .rationalLessThan).down = fun x y : Rat ↦ x < y :=
+  rfl
+
+/-- Whether a rational number is at most another is the order of Lean, $x ≤ y$. -/
+theorem denote_rationalLessEqual : (denote.{u} .rationalLessEqual).down = fun x y : Rat ↦ x ≤ y :=
+  rfl
+
+/-- Whether two rational numbers are equal is their equality, $x = y$. -/
+theorem denote_rationalEquals : (denote.{u} .rationalEquals).down = fun x y : Rat ↦ x = y :=
+  rfl
+
+/-- The disjunction of two booleans is the disjunction of Lean. -/
+theorem denote_booleanOr : (denote.{u} .booleanOr).down = fun a b ↦ a || b :=
+  rfl
+
+/-- The choice of two values by a boolean is `cond` of Lean. -/
+theorem denote_booleanCond (α : Type u) : denote .booleanCond α = fun c x y ↦ cond c x y :=
+  rfl
+
 /-- The binary map of two options is the binary map of the options of Mathlib. -/
 theorem denote_optionMap₂ (α β γ : Type u) :
     denote .optionMap₂ α β γ = fun f a b ↦ Option.map₂ f a b :=

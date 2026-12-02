@@ -1092,6 +1092,60 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that `Rational.isLessThan(x, y)` holds where `x` is less than `y`. */
+  it('rationalLessThan', () => {
+    const actual = Array.map(
+      [Rational.fromBigInt(1n), Rational.fromBigInt(2n), Rational.fromBigInt(3n)],
+      (x: Rational.Rational) => Rational.isLessThan(x, Rational.fromBigInt(2n)),
+    );
+    const expected = [true, false, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Rational.isLessThanOrEqualTo(x, y)` holds where `x` is at most `y`. */
+  it('rationalLessEqual', () => {
+    const actual = Array.map(
+      [Rational.fromBigInt(1n), Rational.fromBigInt(2n), Rational.fromBigInt(3n)],
+      (x: Rational.Rational) => Rational.isLessThanOrEqualTo(x, Rational.fromBigInt(2n)),
+    );
+    const expected = [true, true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Rational.equals(x, y)` holds where `x` and `y` are equal. */
+  it('rationalEquals', () => {
+    const actual = Array.map(
+      [Rational.fromBigInt(1n), Rational.fromBigInt(2n), Rational.fromBigInt(3n)],
+      (x: Rational.Rational) => Rational.equals(x, Rational.fromBigInt(2n)),
+    );
+    const expected = [false, true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a || b` holds where either holds. */
+  it('booleanOr', () => {
+    const actual = Array.map(
+      [
+        [false, false] as const,
+        [false, true] as const,
+        [true, false] as const,
+        [true, true] as const,
+      ],
+      ([a, b]: readonly [boolean, boolean]) => a || b,
+    );
+    const expected = [false, true, true, true];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `c ? a : b` is `a` where `c` holds and `b` where it does not. */
+  it('booleanCond', () => {
+    const actual = Array.map([true, false], (c: boolean) =>
+      c ? Rational.fromBigInt(1n) : Rational.fromBigInt(2n),
+    );
+    const expected = [Rational.fromBigInt(1n), Rational.fromBigInt(2n)];
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that `Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none where either holds none. */
   it('optionMap₂', () => {
     const actual = Option.getOrElse(

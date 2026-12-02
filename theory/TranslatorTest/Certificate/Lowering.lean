@@ -106,7 +106,7 @@ public meta section
 /-- Gives the primitives whose assumptions the certificate proves in the model of JavaScript. -/
 def provedPrimitives : List Core.Primitive :=
   [.booleanTrue, .booleanFalse, .booleanAnd, .booleanNot, .naturalLessEqual, .characterEquals,
-    .characterNotEquals]
+    .characterNotEquals, .booleanOr, .booleanCond]
 
 /-- Gives the primitives whose assumption the certificate does not state yet, the proposition that
 is false. -/
@@ -234,14 +234,16 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
             (fun primitive member ↦ by
               by_cases isProved : primitive ∈ proved
               · simp only [proved, List.mem_cons, List.not_mem_nil, or_false] at isProved
-                rcases isProved with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+                rcases isProved with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
                 exacts [Certificate.assumption_booleanTrue host representation,
                   Certificate.assumption_booleanFalse host representation,
                   Certificate.assumption_booleanAnd host representation,
                   Certificate.assumption_booleanNot host representation,
                   Certificate.assumption_naturalLessEqual host representation,
                   Certificate.assumption_characterEquals host representation,
-                  Certificate.assumption_characterNotEquals host representation]
+                  Certificate.assumption_characterNotEquals host representation,
+                  Certificate.assumption_booleanOr host representation,
+                  Certificate.assumption_booleanCond host representation]
               · exact assumed primitive member isProved)
             named structured bundled unbound $dual $streams rfl denoted)
       let proof ← if form == .dual then

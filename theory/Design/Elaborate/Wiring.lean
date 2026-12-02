@@ -89,24 +89,25 @@ def leafOf (rules : List Translation.Rule) (grammar : Wiring.Grammar)
     (primitives : List (String × Except String Palette.Primitive)) (box : Design.Box) :
     ExceptT DesignRefusal Lean.Elab.TermElabM (Checked × Wiring.Leaf × Lean.Expr) := do
   let noMachine := DesignRefusal.untranslatable box.id s!"`{box.id}` gives no Mealy machine."
-  -- An operation is the machine of the function that applies its function of Mathlib to the two
-  -- components of its input, upon a state that holds nothing.
+  -- An operation is the machine of the function that applies its term to the components of its
+  -- input, the right-nested pair of its operands, upon a state that holds nothing, as the checker
+  -- builds it.
   if let some name := Wiring.operationOf? box.primitive then
     let some operation := Palette.operations.find? (·.name == name)
       | throwThe DesignRefusal (.unknownPrimitive box.id box.primitive)
-    let term ← operation.termOf grammar.rational
-    let some (first, second, value) := Wiring.operandsOf (← Lean.Meta.inferType term)
+    let term ← operation.termOf grammar.rational grammar.boolean
+    let some (ports, value) := Wiring.operandsOf term (← Lean.Meta.inferType term)
       | throwThe DesignRefusal noMachine
     let some bindingName := nameOf? box.id
       | throwThe DesignRefusal
           (.untranslatable box.id s!"`{box.id}` gives no name of TypeScript.")
-    let machine := grammar.operationOf term first second value
+    let (some input, some machine) := (grammar.productOf (ports.map (·.2)),
+        grammar.operationOf term (ports.map (·.2)) value)
+      | throwThe DesignRefusal noMachine
     let checked : Checked := {
       box := box.id, name := bindingName, outputs := ["output"], function := machine,
       arguments := [], type := ← Lean.Meta.inferType machine, value := machine }
-    return (checked,
-      { input := Lean.mkApp2 grammar.product first second, output := value, state := grammar.unit },
-      grammar.unitValue)
+    return (checked, { input, output := value, state := grammar.unit }, grammar.unitValue)
   -- The box alone, as a leaf takes no wire into a port of its primitive.
   let some checked ← checkedOf rules primitives { name := "", boxes := [box], wires := [] } [] box
       grammar.valueOf
@@ -222,7 +223,13 @@ def bindingsOf (rules : List Translation.Rule)
   let types : Wiring.Leaves := {
     machines := leaves.map fun (id, _, leaf, _) ↦ (id, leaf)
     inputs := inputs.map fun (id, _, element) ↦ (id, element)
-    operations := (design.boxes.filter (Wiring.operationOf? ·.primitive |>.isSome)).map (·.id)
+    -- The ports of every operation, each with the type of its operand, as the operation states
+    -- them.
+    operations := design.boxes.filterMap fun box ↦ do
+      let name ← Wiring.operationOf? box.primitive
+      let operation ← Palette.operations.find? (·.name == name)
+      return (box.id, operation.ports.map fun (port, operand) ↦
+        (port, operand.typeOf grammar.rational grammar.boolean))
     constants := constants.filterMap fun (id, result) ↦ result.toOption.map (id, ·) }
   let compiled ← match Wiring.compile grammar types design with
     | .ok compiled => pure compiled

@@ -1,6 +1,6 @@
 import { Command } from '@effect/ui';
 import { HtmlCommand } from '@effect/ui/html';
-import { Array, Option, Schema, Struct } from 'effect';
+import { Array, Option, Predicate, Schema, Struct } from 'effect';
 
 import { canvas } from '#src/CanvasView';
 import { copyOf, recorded, selecting, withCopy, withoutSelection } from '#src/Changes';
@@ -66,6 +66,32 @@ export const propertiesUpdate = {
     });
   }),
   RevertedDraft: EditorDef.update('RevertedDraft', ($) => $.evolve({ draft: null })),
+  // A boolean of the value of a parameter is ticked or unticked at once, in one step of the history, taking the rest of the value it had, or of the value its type starts from.
+  ToggledValue: EditorDef.update('ToggledValue', ($, { box, parameter, path, checked }) =>
+    Option.match(
+      Option.flatMap(
+        Option.orElse(
+          Option.fromNullishOr(
+            $.model.design.boxes.find((each) => each.id === box)?.values?.[parameter],
+          ),
+          () =>
+            Option.flatMap(
+              parameterTypeOf($.model.design, isExpert($.model), box, parameter),
+              Value.initialOf,
+            ),
+        ),
+        (value) => Value.write(value, path, `${checked}`),
+      ),
+      {
+        onNone: () => $.model,
+        onSome: (value) =>
+          $.evolve({
+            ...recorded($.model, null),
+            design: Design.setValue(box, parameter, value),
+          }),
+      },
+    ),
+  ),
   // An arrow key steps a coordinate of a box by the distance, from the value its field holds, and the design takes it at once, the steps of one coordinate key after key one step of the history.
   SteppedDraft: EditorDef.update('SteppedDraft', ($, { key, delta }) => {
     const [kind, id = ''] = key.split(':');
@@ -126,7 +152,7 @@ export const propertiesUpdate = {
                   () => Value.initialOf(type),
                 ),
                 (stream) =>
-                  'opening' in stream
+                  !Predicate.isBoolean(stream) && 'opening' in stream
                     ? { opening: [...stream.opening, element], rest: stream.rest }
                     : stream,
               ),
@@ -151,7 +177,7 @@ export const propertiesUpdate = {
       {
         onNone: () => $.model,
         onSome: (stream) =>
-          'opening' in stream
+          !Predicate.isBoolean(stream) && 'opening' in stream
             ? $.evolve({
                 ...recorded($.model, null),
                 design: Design.setValue(box, parameter, {

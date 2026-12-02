@@ -1,3 +1,4 @@
+import { Checkbox, CheckboxEvents } from '@effect/ui-kit';
 import { HtmlCommand } from '@effect/ui/html';
 import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing';
 import { Locator, Story } from '@effect/ui/testing';
@@ -126,6 +127,43 @@ describe('signals', () => {
         });
       }),
   );
+
+  it.effect(
+    'writes a boolean of a stream of inputs at its path, each tick one step of the history',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+
+        story
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'Wiring.input', pointer: false }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'Operation.not', pointer: false }))
+          .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'signal', pointer: false }))
+          .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'value' }))
+          .send(EditorMessage.ClickedAddValue({ box: 'box-1', parameter: 'inputs' }))
+          .send(
+            EditorMessage.ToggledValue({
+              box: 'box-1',
+              parameter: 'inputs',
+              path: ['opening', '0'],
+              checked: true,
+            }),
+          );
+        const steps = story.model.history.past.length;
+        story.send(
+          EditorMessage.ToggledValue({
+            box: 'box-1',
+            parameter: 'inputs',
+            path: ['rest'],
+            checked: true,
+          }),
+        );
+
+        expect(story.model.design.boxes[0]?.values).toStrictEqual({
+          inputs: { opening: [true], rest: true },
+        });
+        expect(story.model.history.past.length).toBe(steps + 1);
+      }),
+  );
 });
 
 describe('view', () => {
@@ -231,6 +269,42 @@ describe('view', () => {
           .click(HtmlLocator.role('menuitem', { name: 'View JSON' }))
           .expect(HtmlLocator.role('group', { name: 'Design file' }))
           .toHaveText(/"numerator": "3",\d+ "denominator": "2"/);
+      }),
+  );
+
+  it.effect(
+    'writes a boolean of a parameter with a checkbox, ticked or unticked at once, and shows it in the text of the design file',
+    () =>
+      Effect.gen(function* () {
+        const scene = (yield* HtmlScene.make(Editor, {})).subscription(
+          'capabilities',
+          EditorMessage.AnsweredCapabilities({
+            offer: { check: true, run: true, expert: false, image: Palette.image },
+          }),
+        );
+        const initial = HtmlLocator.role('checkbox', { name: 'Initial' });
+
+        scene
+          .click(HtmlLocator.role('button', { name: 'Delay' }))
+          .click(HtmlLocator.role('button', { name: 'Not' }))
+          .click(HtmlLocator.role('button', { name: 'Output output of Delay 1' }))
+          .click(HtmlLocator.role('button', { name: 'Input value of Not 2' }))
+          .fireDocument('keydown', { key: 'Escape' })
+          .click(Locator.inside(inspector, HtmlLocator.role('treeitem', { name: /^Delay 1/ })))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
+          .expect(initial)
+          .toHaveAttribute('aria-checked', 'false')
+          .childEmit(Checkbox, CheckboxEvents.Toggled({ checked: true }))
+          .expect(initial)
+          .toHaveAttribute('aria-checked', 'true')
+          .childEmit(Checkbox, CheckboxEvents.Toggled({ checked: false }))
+          .expect(initial)
+          .toHaveAttribute('aria-checked', 'false')
+          .click(HtmlLocator.role('button', { name: 'File' }))
+          .resolve(HtmlCommand.Focus, { found: true })
+          .click(HtmlLocator.role('menuitem', { name: 'View JSON' }))
+          .expect(HtmlLocator.role('group', { name: 'Design file' }))
+          .toHaveText(/"initial": false/);
       }),
   );
 

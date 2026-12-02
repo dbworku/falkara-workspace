@@ -202,6 +202,11 @@ translation_rule List.length 2 primitive arrayLength
 translation_rule LE.le 4 at Nat primitive naturalLessEqual
 translation_rule Bool.and 2 primitive booleanAnd
 translation_rule Bool.not 1 primitive booleanNot
+translation_rule Bool.or 2 primitive booleanOr
+translation_rule cond 4 primitive booleanCond
+translation_rule LT.lt 4 at Rat primitive rationalLessThan
+translation_rule LE.le 4 at Rat primitive rationalLessEqual
+translation_rule Eq 3 at Rat primitive rationalEquals
 translation_rule List.all 3 primitive arrayEvery
 translation_rule List.contains 4 at String primitive arrayContains
 translation_rule List.contains 4 at Char primitive arrayContains

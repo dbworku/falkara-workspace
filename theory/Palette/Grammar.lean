@@ -91,6 +91,10 @@ def grammarOf (rules : List Translation.Rule) (behavior : Lean.Name) :
         constantOf (.primitive .streamCons), constantOf (.primitive .streamConst),
         environment.find? behavior)
     | return none
+  let (some boolean, some booleanTrue, some booleanFalse) :=
+      (constantOf (.type .boolean), constantOf (.primitive .booleanTrue),
+        constantOf (.primitive .booleanFalse))
+    | return none
   let natural := Lean.mkConst ``Nat
   -- The numeral and the negation take the instances that Lean synthesizes at the rational numbers.
   let numeral ← Lean.Meta.withLocalDeclD `value natural fun value ↦ do
@@ -126,6 +130,9 @@ def grammarOf (rules : List Translation.Rule) (behavior : Lean.Name) :
     fraction
     stream
     cons
-    constant }
+    constant
+    boolean
+    booleanTrue
+    booleanFalse }
 
 end Translator.Palette

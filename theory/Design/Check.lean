@@ -81,10 +81,12 @@ def designPrimitivesOf (theory : Lean.Name) (sources : List (Lean.Name × String
         fun error ↦ return (module, .error (← error.toMessageData.toString))
   -- An operation takes its primitive from the operations of the palette.
   let rules ← Lean.rulesOf
-  let operations ← ((Falkara.Translation.constantsOf rules (.type .rational)).take 1).flatMapM
-    fun rational ↦ Palette.operations.mapM fun operation ↦ do
+  let typeOf := fun (former : Translator.Core.Former) ↦
+    ((Falkara.Translation.constantsOf rules (.type former)).take 1).map (Lean.mkConst ·)
+  let operations ← ((typeOf .rational).zip (typeOf .boolean)).flatMapM
+    fun (rational, boolean) ↦ Palette.operations.mapM fun operation ↦ do
       return (s!"Operation.{operation.name}",
-        ← tryCatch (return Except.ok (← operation.primitiveOf rules (Lean.mkConst rational)).1)
+        ← tryCatch (return Except.ok (← operation.primitiveOf rules rational boolean).1)
           fun error ↦ return .error (← error.toMessageData.toString))
   return names.filterMap fun name ↦ (operations.lookup name).map (name, ·) <|> do
     match ← palettes.lookup (← moduleOf? name) with

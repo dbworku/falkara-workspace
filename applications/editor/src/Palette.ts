@@ -142,12 +142,12 @@ export const Primitive = Schema.Struct({
 /** A primitive of the theory as the editor offers it. */
 export type Primitive = typeof Primitive.Type;
 
-/** An operation of the field of the rational numbers or of their order as the editor offers it: its primitive, a box that takes the two operands at `first` and `second` and gives the value at `output`, and the function that computes it, as the target Effect writes it. */
+/** An operation upon signals as the editor offers it: its primitive, a box that takes its operands at its input ports and gives the value at `output`, and the function that computes it, as the target Effect writes it. */
 export type Operation = {
   /** The primitive of the operation. */
   readonly primitive: Primitive;
-  /** The value of the operation at its two operands. */
-  readonly operate: (first: Rational.Rational, second: Rational.Rational) => Rational.Rational;
+  /** The value of the operation at its operands, one to each input port of its primitive, in their order, each of the type of its port; the type takes every function the program `palette` writes, so a caller checks the operands against the ports. */
+  readonly operate: (...operands: never) => Rational.Rational | boolean;
 };
 
 /**
@@ -163,7 +163,7 @@ export { primitives } from '#src/Palette.theory';
 export { plumbing } from '#src/Palette.theory';
 
 /**
- * The operations of the field of the rational numbers: the addition, the subtraction, the multiplication and the division, and of their order, the minimum and the maximum, each the function of Mathlib at the rational numbers, the division 0 where the divisor is 0, as Mathlib states it. A box of an operation takes its two operands at `first` and `second` and gives the value at `output`, and the checker compiles it into the machine of the function that applies the operation to them, `theory/Checker/Design/Wiring.lean`; its text in Lean is the operation at the operands, and its text in Effect the function that the target Effect writes for it, which a run computes it by.
+ * The operations upon signals: of the field of the rational numbers, the addition, the subtraction, the multiplication and the division, and of their order, the minimum and the maximum, each the function of Mathlib at the rational numbers, the division 0 where the divisor is 0, as Mathlib states it; the comparisons of two rational numbers, less than, at most and equal, each a boolean; the conjunction, the disjunction and the negation of booleans; and If, which gives the first of two rational numbers where a boolean holds and the second where it does not. A box of an operation takes its operands at its input ports, `first` and `second` for two, and gives the value at `output`, and the checker compiles it into the machine of the function that applies the operation to them, `theory/Checker/Design/Wiring.lean`; its text in Lean is the operation at the operands, and its text in Effect the function that the target Effect writes for it, which a run computes it by.
  */
 export { operations } from '#src/Palette.theory';
 

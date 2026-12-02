@@ -750,7 +750,8 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first + second`, effect: `Rational.sum(first, second)` },
     },
-    operate: (first, second) => Rational.sum(first, second),
+    operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
+      Rational.sum(first, second),
   },
   {
     primitive: {
@@ -769,7 +770,8 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first - second`, effect: `Rational.subtract(first, second)` },
     },
-    operate: (first, second) => Rational.subtract(first, second),
+    operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
+      Rational.subtract(first, second),
   },
   {
     primitive: {
@@ -788,7 +790,8 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first * second`, effect: `Rational.multiply(first, second)` },
     },
-    operate: (first, second) => Rational.multiply(first, second),
+    operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
+      Rational.multiply(first, second),
   },
   {
     primitive: {
@@ -811,7 +814,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
         effect: `Option.getOrElse(Rational.divide(first, second), Function.constant(Rational.fromBigInt(0n)))`,
       },
     },
-    operate: (first, second) =>
+    operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
       Option.getOrElse(Rational.divide(first, second), Function.constant(Rational.fromBigInt(0n))),
   },
   {
@@ -831,7 +834,8 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first ⊓ second`, effect: `Rational.min(first, second)` },
     },
-    operate: (first, second) => Rational.min(first, second),
+    operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
+      Rational.min(first, second),
   },
   {
     primitive: {
@@ -850,9 +854,155 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first ⊔ second`, effect: `Rational.max(first, second)` },
     },
-    operate: (first, second) => Rational.max(first, second),
+    operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
+      Rational.max(first, second),
+  },
+  {
+    primitive: {
+      name: 'Operation.lessThan',
+      declaration: 'LT.lt',
+      title: 'Less than',
+      description: 'Whether the first rational number is less than the second.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Rational' } },
+        { name: 'second', type: { _tag: 'Rational' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `decide (first < second)`, effect: `Rational.isLessThan(first, second)` },
+    },
+    operate: (first: Rational.Rational, second: Rational.Rational): boolean =>
+      Rational.isLessThan(first, second),
+  },
+  {
+    primitive: {
+      name: 'Operation.atMost',
+      declaration: 'LE.le',
+      title: 'At most',
+      description: 'Whether the first rational number is at most the second.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Rational' } },
+        { name: 'second', type: { _tag: 'Rational' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: {
+        lean: `decide (first ≤ second)`,
+        effect: `Rational.isLessThanOrEqualTo(first, second)`,
+      },
+    },
+    operate: (first: Rational.Rational, second: Rational.Rational): boolean =>
+      Rational.isLessThanOrEqualTo(first, second),
+  },
+  {
+    primitive: {
+      name: 'Operation.equal',
+      declaration: 'Eq',
+      title: 'Equal',
+      description: 'Whether two rational numbers are equal.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Rational' } },
+        { name: 'second', type: { _tag: 'Rational' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `decide (first = second)`, effect: `Rational.equals(first, second)` },
+    },
+    operate: (first: Rational.Rational, second: Rational.Rational): boolean =>
+      Rational.equals(first, second),
+  },
+  {
+    primitive: {
+      name: 'Operation.and',
+      declaration: 'Bool.and',
+      title: 'And',
+      description: 'Whether both booleans hold, their conjunction.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Boolean' } },
+        { name: 'second', type: { _tag: 'Boolean' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `first && second`, effect: `first && second` },
+    },
+    operate: (first: boolean, second: boolean): boolean => first && second,
+  },
+  {
+    primitive: {
+      name: 'Operation.or',
+      declaration: 'Bool.or',
+      title: 'Or',
+      description: 'Whether either boolean holds, their disjunction.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Boolean' } },
+        { name: 'second', type: { _tag: 'Boolean' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `first || second`, effect: `first || second` },
+    },
+    operate: (first: boolean, second: boolean): boolean => first || second,
+  },
+  {
+    primitive: {
+      name: 'Operation.not',
+      declaration: 'Bool.not',
+      title: 'Not',
+      description: 'Whether a boolean does not hold, its negation.',
+      typeParameters: [],
+      inputs: [{ name: 'value', type: { _tag: 'Boolean' } }],
+      outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `!value`, effect: `!value` },
+    },
+    operate: (value: boolean): boolean => !value,
+  },
+  {
+    primitive: {
+      name: 'Operation.if',
+      declaration: 'cond',
+      title: 'If',
+      description:
+        'The first of two rational numbers where a condition holds, and the second where it does not.',
+      typeParameters: [],
+      inputs: [
+        { name: 'condition', type: { _tag: 'Boolean' } },
+        { name: 'then', type: { _tag: 'Rational' } },
+        { name: 'otherwise', type: { _tag: 'Rational' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Rational' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: {
+        lean: `bif condition then «then» else otherwise`,
+        effect: `condition ? then : otherwise`,
+      },
+    },
+    operate: (
+      condition: boolean,
+      then: Rational.Rational,
+      otherwise: Rational.Rational,
+    ): Rational.Rational => (condition ? then : otherwise),
   },
 ];
 
 /** The identity of the image of the checker that the primitives go with, which the checker gives on `/design/capabilities`. */
-export const image = 'f111d5d2bd4c30c6';
+export const image = 'f46e553d9aff295e';

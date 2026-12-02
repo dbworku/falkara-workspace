@@ -348,6 +348,22 @@ def rule : Core.Primitive → Target.Rule
       (.assumption "`a && b` holds where both hold")
   | .booleanNot =>
     .implemented (.not (.argument 0)) (.assumption "`!a` holds where `a` does not")
+  | .booleanOr =>
+    .implemented (.binary .or (.argument 0) (.argument 1))
+      (.assumption "`a || b` holds where either holds")
+  | .booleanCond =>
+    .implemented (.conditional (.argument 0) (.argument 1) (.argument 2))
+      (.assumption "`c ? a : b` is `a` where `c` holds and `b` where it does not")
+  | .rationalLessThan =>
+    .implemented (.call (.symbol (.effect "Rational" "isLessThan")) [.argument 0, .argument 1])
+      (.assumption "`Rational.isLessThan(x, y)` holds where `x` is less than `y`")
+  | .rationalLessEqual =>
+    .implemented
+      (.call (.symbol (.effect "Rational" "isLessThanOrEqualTo")) [.argument 0, .argument 1])
+      (.assumption "`Rational.isLessThanOrEqualTo(x, y)` holds where `x` is at most `y`")
+  | .rationalEquals =>
+    .implemented (.call (.symbol (.effect "Rational" "equals")) [.argument 0, .argument 1])
+      (.assumption "`Rational.equals(x, y)` holds where `x` and `y` are equal")
   | .arrayEvery =>
     .implemented (.call (.symbol (.effect "Array" "every")) [.argument 0, .argument 1])
       (.assumption "`Array.every(xs, p)` holds where `p` holds of every element of `xs`")

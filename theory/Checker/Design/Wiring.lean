@@ -17,7 +17,7 @@ The module defines the compiler of a diagram of signals into a term of the gramm
 machines, and the term of Lean that a term of the grammar takes. A diagram of signals is a design,
 `<Name>.wiring.json`, whose wires carry the signals of its boxes: every input of the diagram, every
 machine of a box, a leaf, every operation of a box, the machine of the function that applies the
-operation to the two operands at its input ports, every constant, which gives the value of its
+operation to the operands at its input ports, every constant, which gives the value of its
 parameter at every step, and the plumbing of pairs, each a step of the signals, and every delay,
 which gives at every step the value that its input took at the step before, from an initial value.
 The term of a diagram is the feedback of all its delays around the machine of one step, which runs
@@ -118,9 +118,10 @@ structure Leaves where
   machines : List (String × Leaf)
   /-- The type of the elements of the stream of every input box. -/
   inputs : List (String × Lean.Expr)
-  /-- The ids of the leaf boxes of operations, whose machine takes the two operands of its
-  operation at the two input ports of its box. -/
-  operations : List String := []
+  /-- The leaf boxes of operations by their ids, each with the input ports of its box and the type
+  of the operand that each takes, whose machine takes the operands of its operation, in the order
+  of the ports, as the right-nested pair of their values. -/
+  operations : List (String × List (String × Lean.Expr)) := []
   /-- The term and the type of the value of every constant box. -/
   constants : List (String × Lean.Expr × Lean.Expr) := []
   deriving Repr, BEq
@@ -129,8 +130,8 @@ structure Leaves where
 the product, the pair and its components, the zip of two streams, every combinator at the monad of
 the diagram with its instances, as a function of the type parameters of the combinator in the order
 of its binders, the behavior of a machine, and the constants of the values: the rational numbers,
-the numeral, the negation and the fraction of natural numbers, the streams, and the stream that
-opens with a value and the stream of one value forever. -/
+the numeral, the negation and the fraction of natural numbers, the streams, the stream that opens
+with a value and the stream of one value forever, and the booleans and their two values. -/
 structure Grammar where
   /-- The type of one value. -/
   unit : Lean.Expr
@@ -172,13 +173,19 @@ structure Grammar where
   cons : Lean.Expr
   /-- The stream of one value forever, by the type of the elements. -/
   constant : Lean.Expr
+  /-- The type of the booleans. -/
+  boolean : Lean.Expr
+  /-- The boolean that holds. -/
+  booleanTrue : Lean.Expr
+  /-- The boolean that does not hold. -/
+  booleanFalse : Lean.Expr
   deriving Repr, BEq
 
 /-- The names of the fields of the grammar, in the order of the structure. -/
 def Grammar.fields : List String :=
   ["unit", "unitValue", "product", "pair", "first", "second", "zip", "identity", "ofFunction",
     "series", "parallel", "feedback", "behavior", "rational", "natural", "negate", "fraction",
-    "stream", "cons", "constant"]
+    "stream", "cons", "constant", "boolean", "booleanTrue", "booleanFalse"]
 
 /-- Gives the value of every field of the grammar by its name, in the order of `Grammar.fields`. -/
 def Grammar.entries (grammar : Grammar) : List (String × Lean.Expr) :=
@@ -186,7 +193,7 @@ def Grammar.entries (grammar : Grammar) : List (String × Lean.Expr) :=
     grammar.first, grammar.second, grammar.zip, grammar.identity, grammar.ofFunction,
     grammar.series, grammar.parallel, grammar.feedback, grammar.behavior, grammar.rational,
     grammar.natural, grammar.negate, grammar.fraction, grammar.stream, grammar.cons,
-    grammar.constant]
+    grammar.constant, grammar.boolean, grammar.booleanTrue, grammar.booleanFalse]
 
 /-- Gives the grammar whose every field takes the value that a function gives at its name, or none
 where it gives none for a field. -/
@@ -199,7 +206,8 @@ def Grammar.ofEntries (valueOf : String → Option Lean.Expr) : Option Grammar :
     feedback := ← valueOf "feedback", behavior := ← valueOf "behavior"
     rational := ← valueOf "rational", natural := ← valueOf "natural"
     negate := ← valueOf "negate", fraction := ← valueOf "fraction", stream := ← valueOf "stream"
-    cons := ← valueOf "cons", constant := ← valueOf "constant" }
+    cons := ← valueOf "cons", constant := ← valueOf "constant", boolean := ← valueOf "boolean"
+    booleanTrue := ← valueOf "booleanTrue", booleanFalse := ← valueOf "booleanFalse" }
 
 /-- The grammar that its entries give is the grammar itself, so the image of the checker, which
 holds the entries, holds the whole grammar. -/
@@ -214,7 +222,8 @@ def Grammar.imageName (field : String) : Lean.Name :=
   .str `Checker.Image field
 
 /-- Gives the term of Lean of a value with its type, a rational number as the numeral of a natural
-number or the fraction of two, in lowest terms, negated where it is negative, or refuses with the
+number or the fraction of two, in lowest terms, negated where it is negative, and a boolean as one
+of the two values of the booleans, or refuses with the
 reason where a denominator is zero or the values of a stream take two types. -/
 def Grammar.valueOf (grammar : Grammar) : Value → Except String (Lean.Expr × Lean.Expr)
   | .rational numerator denominator =>
@@ -227,6 +236,8 @@ def Grammar.valueOf (grammar : Grammar) : Value → Except String (Lean.Expr × 
     let signed := if numerator < 0 then Lean.mkApp grammar.negate magnitude.headBeta
       else magnitude
     pure (signed.headBeta, grammar.rational)
+  | .boolean value =>
+    pure (if value then grammar.booleanTrue else grammar.booleanFalse, grammar.boolean)
   | .pair first second => do
     let (firstValue, firstType) ← grammar.valueOf first
     let (secondValue, secondType) ← grammar.valueOf second
@@ -252,23 +263,15 @@ name, such as `Checker.Image.Operation.add` for `add`. -/
 def operationImageName (operation : String) : Lean.Name :=
   .str `Checker.Image.Operation operation
 
-/-- Gives the types of the two operands and of the value of an operation of a type, a function of
-two arguments that names neither, or none where the type is no such function. -/
-def operandsOf : Lean.Expr → Option (Lean.Expr × Lean.Expr × Lean.Expr)
-  | .forallE _ first (.forallE _ second value _) _ =>
-    if first.hasLooseBVars || second.hasLooseBVars || value.hasLooseBVars then none
-    else some (first, second, value)
-  | _ => none
-
-/-- Gives the term of the machine of an operation box, the machine of the function that applies an
-operation to the two components of its input, given the term of the operation and the types of its
-operands and of its value. -/
-def Grammar.operationOf (grammar : Grammar) (operation first second value : Lean.Expr) :
-    Lean.Expr :=
-  let input := Lean.mkApp2 grammar.product first second
-  (Lean.mkApp3 grammar.ofFunction input value (.lam `operands input
-    (Lean.mkApp2 operation (Lean.mkApp3 grammar.first first second (.bvar 0))
-      (Lean.mkApp3 grammar.second first second (.bvar 0))) .default)).headBeta
+/-- Gives the operands of an operation, each by the name and the type of a binder of its term, a
+function of its operands, in order, and the type of its value, given its term and its type, or none
+where a type names an operand. -/
+def operandsOf : Lean.Expr → Lean.Expr → Option (List (String × Lean.Expr) × Lean.Expr)
+  | .lam name domain body _, .forallE _ _ result _ =>
+    if domain.hasLooseBVars || result.hasLooseBVars then none else do
+    let (rest, value) ← operandsOf body result
+    return ((name.toString, domain) :: rest, value)
+  | _, type => if type.hasLooseBVars then none else some ([], type)
 
 /-- A diagram that the compiler compiles: its term, the types of its inputs and its outputs, the
 state that the term starts from, the input boxes in the order of the product of its inputs, and the
@@ -320,9 +323,9 @@ inductive Kind where
   | second
   /-- A leaf, the machine of a box. -/
   | leaf (leaf : Leaf)
-  /-- An operation, the machine of the function that applies an operation to the two operands at
-  the input ports of its box. -/
-  | operation (leaf : Leaf)
+  /-- An operation, the machine of the function that applies an operation to the operands at the
+  input ports of its box, with the types of its machine and the type that every port takes. -/
+  | operation (leaf : Leaf) (ports : List (String × Lean.Expr))
   deriving Repr, BEq
 
 /-- Gives the input ports of a kind of box. -/
@@ -330,14 +333,15 @@ def Kind.inputs : Kind → List String
   | .input | .constant => []
   | .output => ["signal"]
   | .delay | .leaf _ => ["input"]
-  | .pair | .operation _ => ["first", "second"]
+  | .pair => ["first", "second"]
+  | .operation _ ports => ports.map (·.1)
   | .first | .second => ["pair"]
 
 /-- Gives the output ports of a kind of box. -/
 def Kind.outputs : Kind → List String
   | .input => ["signal"]
   | .output => []
-  | .delay | .constant | .leaf _ | .operation _ => ["output"]
+  | .delay | .constant | .leaf _ | .operation _ _ => ["output"]
   | .pair => ["pair"]
   | .first | .second => ["value"]
 
@@ -349,7 +353,7 @@ def Kind.parameters : Kind → List String
   | .delay => ["initial"]
   | .constant => ["value"]
   | .leaf _ => ["state"]
-  | .output | .pair | .first | .second | .operation _ => []
+  | .output | .pair | .first | .second | .operation _ _ => []
 
 /-- Gives the two components of a product type, where the type is one. -/
 def Grammar.componentsOf (grammar : Grammar) : Lean.Expr → Option (Lean.Expr × Lean.Expr)
@@ -405,6 +409,17 @@ def Grammar.selectionOf (grammar : Grammar) (leaves : Leaves) (type value : Lean
     return (Lean.mkApp4 grammar.pair firstType secondType firstValue secondValue,
       Lean.mkApp2 grammar.product firstType secondType)
   | .constant id => leaves.constants.lookup id
+
+/-- Gives the term of the machine of an operation box, the machine of the function that applies an
+operation to the components of its input, the right-nested pair of its operands, given the term of
+the operation and the types of its operands and of its value, or none where it has no operand. -/
+def Grammar.operationOf (grammar : Grammar) (operation : Lean.Expr) (operands : List Lean.Expr)
+    (value : Lean.Expr) : Option Lean.Expr := do
+  let input ← grammar.productOf operands
+  let arguments ← (Selection.componentsOf operands.length .whole).mapM fun selection ↦
+    (grammar.selectionOf { machines := [], inputs := [] } input (.bvar 0) selection).map (·.1)
+  return (Lean.mkApp3 grammar.ofFunction input value
+    (.lam `operands input (operation.beta arguments.toArray) .default)).headBeta
 
 /-- Gives the term of Lean of a term of the grammar with the types of its inputs and its outputs,
 given the term of the machine of every leaf box by its id, or none where a box has no term or no
@@ -478,7 +493,9 @@ the plumbing of its primitive otherwise, or refuses where its primitive is neith
 def kindOf (leaves : Leaves) (box : Design.Box) : Except Refusal Kind :=
   match leaves.machines.lookup box.id, box.primitive with
   | some leaf, _ =>
-    pure (if leaves.operations.contains box.id then .operation leaf else .leaf leaf)
+    pure (match leaves.operations.lookup box.id with
+      | some ports => .operation leaf ports
+      | none => .leaf leaf)
   | none, "Wiring.input" => pure .input
   | none, "Wiring.output" => pure .output
   | none, "Wiring.delay" => pure .delay
@@ -508,7 +525,7 @@ def typesOf (grammar : Grammar) (leaves : Leaves) (design : Design)
       let type ← match kind with
         | .input => pure (leaves.inputs.lookup box.id)
         | .constant => pure ((leaves.constants.lookup box.id).map (·.2))
-        | .leaf leaf | .operation leaf => pure (some leaf.output)
+        | .leaf leaf | .operation leaf _ => pure (some leaf.output)
         | .output => pure none
         | .delay => pure (typeAt box.id "input")
         | .pair =>
@@ -588,14 +605,12 @@ def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Ref
         | some selection => pure selection
         | none => throw (.design (.undeterminedType box.id port)) : Except Refusal Selection)
       match kinds.lookup box.id with
-      | some (.leaf leaf) | some (.operation leaf) => do
+      | some (.leaf leaf) | some (.operation leaf _) => do
         -- Every input port of the box with the type that it takes: the input of the machine of a
-        -- leaf, and each component of the input of the machine of an operation.
-        let ports ← if kinds.lookup box.id matches some (.operation _) then
-            match grammar.componentsOf leaf.input with
-            | some (first, second) => pure [("first", first), ("second", second)]
-            | none => throw (Refusal.notAPair box.id "input" leaf.input)
-          else pure [("input", leaf.input)]
+        -- leaf, and the operand of every port of an operation.
+        let ports := match kinds.lookup box.id with
+          | some (.operation _ ports) => ports
+          | _ => [("input", leaf.input)]
         for (port, expected) in ports do
           let source ← sourceOf box port
           let some actual := types.lookup source

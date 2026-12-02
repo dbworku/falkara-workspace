@@ -327,6 +327,37 @@ def Assumption : Primitive → Prop
     Writes .booleanAnd [left, right] expression →
     Computes host representation environment expression .boolean
       ((Primitive.denote.{0} .booleanAnd).down x y)
+  | .booleanOr => ∀ environment left right x y expression,
+    Computes host representation environment left .boolean x →
+    Computes host representation environment right .boolean y →
+    Writes .booleanOr [left, right] expression →
+    Computes host representation environment expression .boolean
+      ((Primitive.denote.{0} .booleanOr).down x y)
+  | .rationalLessThan => ∀ environment left right x y expression,
+    Computes host representation environment left .rational x →
+    Computes host representation environment right .rational y →
+    Writes .rationalLessThan [left, right] expression →
+    Computes host representation environment expression .boolean
+      (@decide ((Primitive.denote.{0} .rationalLessThan).down x y) (Rat.instDecidableLt x y))
+  | .rationalLessEqual => ∀ environment left right x y expression,
+    Computes host representation environment left .rational x →
+    Computes host representation environment right .rational y →
+    Writes .rationalLessEqual [left, right] expression →
+    Computes host representation environment expression .boolean
+      (@decide ((Primitive.denote.{0} .rationalLessEqual).down x y) (Rat.instDecidableLe x y))
+  | .rationalEquals => ∀ environment left right x y expression,
+    Computes host representation environment left .rational x →
+    Computes host representation environment right .rational y →
+    Writes .rationalEquals [left, right] expression →
+    Computes host representation environment expression .boolean
+      (@decide ((Primitive.denote.{0} .rationalEquals).down x y) (instDecidableEqRat x y))
+  | .booleanCond => ∀ type environment condition whenTrue whenFalse c x y expression,
+    Computes host representation environment condition .boolean c →
+    Computes host representation environment whenTrue type x →
+    Computes host representation environment whenFalse type y →
+    Writes .booleanCond [condition, whenTrue, whenFalse] expression →
+    Computes host representation environment expression type
+      (Primitive.denote.{0} .booleanCond _ c x y)
   | .booleanNot => ∀ environment boolean x expression,
     Computes host representation environment boolean .boolean x →
     Writes .booleanNot [boolean] expression →
@@ -564,6 +595,34 @@ theorem assumption_booleanAnd : Assumption host representation .booleanAnd := by
   cases x
   · exact ⟨_, .andFalse leftEvaluates, rfl⟩
   · exact ⟨_, .andTrue leftEvaluates rightEvaluates, rightRepresents⟩
+
+/-- The rule of the disjunction of two booleans writes `||`, so its assumption holds in the
+model. -/
+theorem assumption_booleanOr : Assumption host representation .booleanOr := by
+  intro environment left right x y expression ⟨leftValue, leftEvaluates, leftRepresents⟩
+    ⟨rightValue, rightEvaluates, rightRepresents⟩ ⟨template, trust, ruled, instantiated⟩
+  simp only [Effect.rule, Target.Rule.implemented.injEq] at ruled
+  obtain ⟨rfl, rfl⟩ := ruled
+  cases instantiated
+  obtain rfl : leftValue = .boolean x := leftRepresents
+  cases x
+  · exact ⟨_, .orFalse leftEvaluates rightEvaluates, rightRepresents⟩
+  · exact ⟨_, .orTrue leftEvaluates, rfl⟩
+
+/-- The rule of the choice of two values by a boolean writes `? :`, so its assumption holds in the
+model. -/
+theorem assumption_booleanCond : Assumption host representation .booleanCond := by
+  intro type environment condition whenTrue whenFalse c x y expression
+    ⟨conditionValue, conditionEvaluates, conditionRepresents⟩
+    ⟨trueValue, trueEvaluates, trueRepresents⟩ ⟨falseValue, falseEvaluates, falseRepresents⟩
+    ⟨template, trust, ruled, instantiated⟩
+  simp only [Effect.rule, Target.Rule.implemented.injEq] at ruled
+  obtain ⟨rfl, rfl⟩ := ruled
+  cases instantiated
+  obtain rfl : conditionValue = .boolean c := conditionRepresents
+  cases c
+  · exact ⟨_, .conditionalFalse conditionEvaluates falseEvaluates, falseRepresents⟩
+  · exact ⟨_, .conditionalTrue conditionEvaluates trueEvaluates, trueRepresents⟩
 
 /-- The rule of the negation of a boolean writes `!`, so its assumption holds in the model. -/
 theorem assumption_booleanNot : Assumption host representation .booleanNot := by

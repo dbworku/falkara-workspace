@@ -155,8 +155,8 @@ def Image.naturalOf (image : Image) : Nat → Lean.Expr → Except String Nat
     | .error error => throw (Image.describe error)
 
 /-- Gives the value that the kernel of Lean reduces an expression of a type to, a rational number
-by its numerator and its denominator and a pair by its components, or refuses where the type is
-neither or the fuel runs out. -/
+by its numerator and its denominator, a boolean by the value of the booleans that it reduces to,
+and a pair by its components, or refuses where the type is none of these or the fuel runs out. -/
 def Image.valueOf (image : Image) : Nat → Lean.Expr → Lean.Expr → Except String Value
   | 0, _, _ => throw "the reduction of a value runs out of fuel"
   | fuel + 1, type, expression =>
@@ -166,7 +166,14 @@ def Image.valueOf (image : Image) : Nat → Lean.Expr → Lean.Expr → Except S
       return .pair (← image.valueOf fuel firstType (.proj product 0 expression))
         (← image.valueOf fuel secondType (.proj product 1 expression))
     | none, some rational, _ =>
-      if type != image.grammar.rational then throw "the type has no value" else do
+      if type == image.grammar.boolean then
+        match Lean.Kernel.whnf image.environment {} expression with
+        | .ok value =>
+          if value == image.grammar.booleanTrue then pure (.boolean true)
+          else if value == image.grammar.booleanFalse then pure (.boolean false)
+          else throw "the boolean reduces to neither value"
+        | .error error => throw (Image.describe error)
+      else if type != image.grammar.rational then throw "the type has no value" else do
       let denominator ← image.naturalOf fuel (.proj rational 1 expression)
       match Lean.Kernel.whnf image.environment {} (.proj rational 0 expression) with
       | .ok (.app (.const ``Int.ofNat _) value) =>
@@ -177,27 +184,37 @@ def Image.valueOf (image : Image) : Nat → Lean.Expr → Lean.Expr → Except S
       | .error error => throw (Image.describe error)
     | _, _, _ => throw "the type has no value"
 
-/-- Gives the term of a leaf box, the types of its machine, and its state: the machine of the
-operation that its primitive names, upon the one value of the type of one value, or else the
-definition of the image that its primitive names under the namespace of the boxes, applied to the
-term of the value of every parameter, its state the one value of the type of one value or the value
-of its parameter `state`, or refuses with the reason. -/
+/-- Gives the term of a box of an operation, the types of its machine, its state, and its input
+ports with the type of the operand of each: the machine of the function that applies the definition
+of the image that holds the operation to the components of its input, the right-nested pair of its
+operands, a port for every binder of the definition by the name of the binder, upon the one value
+of the type of one value, or refuses with the reason. -/
+def Image.operationOf (image : Image) (box : Design.Box) (operation : String) :
+    Except DesignRefusal (Lean.Expr × Wiring.Leaf × Lean.Expr × List (String × Lean.Expr)) := do
+  let grammar := image.grammar
+  if let some (parameter, _) := box.parameters.find? (!·.2.toList.all Char.isWhitespace) then
+    throw (.elaborationUnavailable box.id parameter)
+  let some (.defnInfo information) :=
+      image.environment.find? (Wiring.operationImageName operation)
+    | throw (.unknownPrimitive box.id box.primitive)
+  let noOperation := DesignRefusal.untranslatable box.id
+    s!"`{box.primitive}` is no operation of its operands."
+  let some (ports, value) := Wiring.operandsOf information.value information.type
+    | throw noOperation
+  let (some input, some machine) := (grammar.productOf (ports.map (·.2)),
+      grammar.operationOf information.value (ports.map (·.2)) value)
+    | throw noOperation
+  return (machine, { input, output := value, state := grammar.unit }, grammar.unitValue, ports)
+
+/-- Gives the term of a leaf box, the types of its machine, and its state: the definition of the
+image that its primitive names under the namespace of the boxes, applied to the term of the value
+of every parameter, its state the one value of the type of one value or the value of its parameter
+`state`, or refuses with the reason. -/
 def Image.leafOf (image : Image) (box : Design.Box) :
     Except DesignRefusal (Lean.Expr × Wiring.Leaf × Lean.Expr) := do
   let grammar := image.grammar
   if let some (parameter, _) := box.parameters.find? (!·.2.toList.all Char.isWhitespace) then
     throw (.elaborationUnavailable box.id parameter)
-  -- An operation is the definition of the image that holds it, whose machine applies it to the
-  -- two components of its input, upon a state that holds nothing.
-  if let some operation := Wiring.operationOf? box.primitive then
-    let some (.defnInfo information) :=
-        image.environment.find? (Wiring.operationImageName operation)
-      | throw (.unknownPrimitive box.id box.primitive)
-    let some (first, second, value) := Wiring.operandsOf information.type
-      | throw (.untranslatable box.id s!"`{box.primitive}` is no operation of two operands.")
-    return (grammar.operationOf information.value first second value,
-      { input := Lean.mkApp2 grammar.product first second, output := value, state := grammar.unit },
-      grammar.unitValue)
   let name := image.package ++ box.primitive.toName
   let some information := image.environment.find? name
     | throw (.unknownPrimitive box.id box.primitive)
@@ -284,9 +301,15 @@ def Image.run (image : Image) (design : Design) :
   let fuel := Value.depth
   let plumbing := ["Wiring.input", "Wiring.output", "Wiring.delay", "Wiring.constant",
     "Wiring.pair", "Wiring.first", "Wiring.second"]
-  -- The leaves and the inputs, every refusal of every box before any compilation.
+  -- The leaves, the operations among them with their ports, and the inputs, every refusal of every
+  -- box before any compilation.
   let leaves := (design.boxes.filter (!plumbing.contains ·.primitive)).map fun box ↦
-    (box.id, image.leafOf box)
+    (box.id, (match Wiring.operationOf? box.primitive with
+      | some operation => (image.operationOf box operation).map fun (term, leaf, state, ports) ↦
+        ((term, leaf, state), some ports)
+      | none => (image.leafOf box).map (·, none) :
+        Except DesignRefusal ((Lean.Expr × Wiring.Leaf × Lean.Expr) ×
+          Option (List (String × Lean.Expr)))))
   let inputs := (design.boxes.filter (·.primitive == "Wiring.input")).map fun box ↦
     (box.id, image.parameterOf box "inputs" none >>= fun (stream, type) ↦ match type with
       | .app _ element => pure (stream, element)
@@ -304,12 +327,13 @@ def Image.run (image : Image) (design : Design) :
       | .error refusal => some refusal
       | .ok _ => none
   unless refusals.isEmpty do throw refusals
-  let leaves := leaves.filterMap fun (id, result) ↦ result.toOption.map (id, ·)
+  let operations := leaves.filterMap fun (id, result) ↦ (result.toOption.bind (·.2)).map (id, ·)
+  let leaves := leaves.filterMap fun (id, result) ↦ result.toOption.map ((id, ·.1))
   let inputs := inputs.filterMap fun (id, result) ↦ result.toOption.map (id, ·)
   let types : Wiring.Leaves := {
     machines := leaves.map fun (id, _, leaf, _) ↦ (id, leaf)
     inputs := inputs.map fun (id, _, element) ↦ (id, element)
-    operations := (design.boxes.filter (Wiring.operationOf? ·.primitive |>.isSome)).map (·.id)
+    operations
     constants := constants.filterMap fun (id, result) ↦ result.toOption.map (id, ·) }
   let compiled ← (Wiring.compile grammar types design).mapError fun
     | .design refusal => [refusal]

@@ -7,8 +7,8 @@ import type * as Diagnostics from '#src/Diagnostics';
 import * as Palette from '#src/Palette';
 import type * as Value from '#src/Value';
 
-/** A signal of a diagram as Falkara Simulation holds it: a rational number, a pair of signals as a tuple, or the one value of the unit, `undefined`. */
-export type Signal = Rational.Rational | readonly [Signal, Signal] | undefined;
+/** A signal of a diagram as Falkara Simulation holds it: a rational number, a boolean, a pair of signals as a tuple, or the one value of the unit, `undefined`. */
+export type Signal = Rational.Rational | boolean | readonly [Signal, Signal] | undefined;
 
 /** Why a run of the term of a diagram gives no outputs: a fault of the program, as the checker checked the term with the kernel of Lean, which a run never shows as output. */
 export class Fault extends Data.TaggedError('Fault')<{
@@ -30,6 +30,7 @@ const isPair = (signal: Signal): signal is readonly [Signal, Signal] => Array.is
 /** Whether a value a function of Falkara Simulation gave is a signal. */
 const isSignal = (value: unknown): value is Signal =>
   value === undefined ||
+  Predicate.isBoolean(value) ||
   Rational.isRational(value) ||
   (Array.isArray(value) && value.length === 2 && isSignal(value[0]) && isSignal(value[1]));
 
@@ -39,9 +40,9 @@ const memberOf = (container: unknown, name: string): Option.Option<unknown> =>
     ? Option.some(container[name])
     : Option.none();
 
-/** The signal of a value of a parameter of a box: a rational number, or a pair of signals; a stream is no signal. */
+/** The signal of a value of a parameter of a box: a rational number, a boolean, or a pair of signals; a stream is no signal. */
 const signalOf = (value: Value.Value): Option.Option<Signal> =>
-  Rational.isRational(value)
+  Rational.isRational(value) || Predicate.isBoolean(value)
     ? Option.some(value)
     : 'first' in value
       ? Option.zipWith(
@@ -161,13 +162,41 @@ const leafOf = (box: Design.Box): Effect.Effect<Machine, Fault> =>
     });
   });
 
-/** The machine of a box of an operation: every step gives the value of the function that the palette gives the operation at the two rational numbers of its input, upon the one value of the unit, and fails with a fault upon a signal of another shape. */
+/** The operands in a signal, as many as a count, as the compiler of the checker pairs them to the right: the signal itself for one, else the first component of a pair and the operands of its second for one fewer; or none where the signal is no such pair. */
+const operandsOf = (signal: Signal, count: number): Option.Option<ReadonlyArray<Signal>> =>
+  count <= 1
+    ? Option.some([signal])
+    : isPair(signal)
+      ? Option.map(operandsOf(signal[1], count - 1), (rest) => [signal[0], ...rest])
+      : Option.none();
+
+/** The machine of a box of an operation: every step gives the value of the function that the palette gives the operation at the operands of its input, one to each input port, each of the type of its port, a rational number or a boolean, upon the one value of the unit, and fails with a fault upon a signal of another shape or a value that is no signal. */
 const operationOf = (operation: Palette.Operation): Machine =>
   MealyMachine.makeEffect<Signal, Signal, Signal, Fault, never>({
     structure: () => (input: Signal) =>
-      isPair(input) && Rational.isRational(input[0]) && Rational.isRational(input[1])
-        ? Effect.succeed({ output: operation.operate(input[0], input[1]), next: undefined })
-        : Effect.fail(shapeFault),
+      Option.match(
+        Option.filter(operandsOf(input, operation.primitive.inputs.length), (operands) =>
+          Array.zip(operation.primitive.inputs, operands).every(([port, operand]) =>
+            port.type._tag === 'Rational'
+              ? Rational.isRational(operand)
+              : port.type._tag === 'Boolean' && Predicate.isBoolean(operand),
+          ),
+        ),
+        {
+          onNone: () => Effect.fail(shapeFault),
+          onSome: (operands) =>
+            Option.match(
+              Option.filter(
+                Option.some<unknown>(Reflect.apply(operation.operate, undefined, operands)),
+                isSignal,
+              ),
+              {
+                onNone: () => Effect.fail(shapeFault),
+                onSome: (output) => Effect.succeed({ output, next: undefined }),
+              },
+            ),
+        },
+      ),
   });
 
 /** The machine of a term of the wiring, by the combinators of Falkara Simulation at the monad of Effect, every leaf by its box in the design, an operation by its function. */
@@ -282,7 +311,7 @@ const inputsOf = (
           Array.findFirst(design.boxes, (box) => box.id === id),
           (box) =>
             Option.flatMap(Record.get(box.values ?? {}, 'inputs'), (stream) =>
-              'opening' in stream
+              !Predicate.isBoolean(stream) && 'opening' in stream
                 ? Option.all(
                     Array.makeBy(count, (step) => signalOf(stream.opening[step] ?? stream.rest)),
                   )
@@ -307,13 +336,13 @@ const inputsOf = (
       }),
   );
 
-/** Whether two signals are the same: the same rational number, the same unit, or pairs of the same signals. */
+/** Whether two signals are the same: the same rational number, the same boolean, the same unit, or pairs of the same signals. */
 const isSame = (first: Signal, second: Signal): boolean =>
   Rational.isRational(first) && Rational.isRational(second)
     ? Rational.equals(first, second)
     : isPair(first) && isPair(second)
       ? isSame(first[0], second[0]) && isSame(first[1], second[1])
-      : first === undefined && second === undefined;
+      : (Predicate.isBoolean(first) || first === undefined) && first === second;
 
 /**
  * The first outputs of the run of a diagram that Lean accepts: its term run by the combinators of Falkara Simulation from the state of the run upon as many inputs as the kernel of Lean gave outputs, every leaf the function of Falkara Simulation its primitive names, and checked against the outputs of the kernel in the same answer. The run fails with a fault where it gives no outputs or other outputs than the kernel, as a run that differs from the kernel is a fault of the program, which the editor never shows as output.
@@ -359,15 +388,17 @@ export const run = (
     );
   });
 
-/** The text of a signal as Lean writes a value: a whole number as it is, a fraction by its numerator and its denominator, a pair between parentheses, and the unit as `()`. */
+/** The text of a signal as Lean writes a value: a whole number as it is, a fraction by its numerator and its denominator, a boolean as `true` or `false`, a pair between parentheses, and the unit as `()`. */
 export const textOf = (signal: Signal): string =>
   Rational.isRational(signal)
     ? signal.denominator === 1n
       ? `${signal.numerator}`
       : `${signal.numerator}/${signal.denominator}`
-    : isPair(signal)
-      ? `(${textOf(signal[0])}, ${textOf(signal[1])})`
-      : '()';
+    : Predicate.isBoolean(signal)
+      ? `${signal}`
+      : isPair(signal)
+        ? `(${textOf(signal[0])}, ${textOf(signal[1])})`
+        : '()';
 
 /** The outputs of a run by the output boxes of the diagram, in the order of the design, each the component of every output that the right-nested pair of the outputs gives it, as text. */
 export const outputsOf = (

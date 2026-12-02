@@ -100,6 +100,11 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .rationalQuotient => ULift (Rat → Rat → Rat)
   | .rationalMinimum => ULift (Rat → Rat → Rat)
   | .rationalMaximum => ULift (Rat → Rat → Rat)
+  | .rationalLessThan => ULift (Rat → Rat → Prop)
+  | .rationalLessEqual => ULift (Rat → Rat → Prop)
+  | .rationalEquals => ULift (Rat → Rat → Prop)
+  | .booleanOr => ULift (Bool → Bool → Bool)
+  | .booleanCond => (α : Type u) → Bool → α → α → α
   | .optionMap₂ => (α β γ : Type u) → (α → β → γ) → Option α → Option β → Option γ
   | .monadMap₂ => (m : Type u → Type u) → [Monad m] → (α β γ : Type u) →
     (α → β → γ) → m α → m β → m γ
@@ -168,6 +173,11 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .rationalQuotient => ULift.up fun x y ↦ x / y
   | .rationalMinimum => ULift.up fun x y ↦ min x y
   | .rationalMaximum => ULift.up fun x y ↦ max x y
+  | .rationalLessThan => ULift.up fun x y ↦ x < y
+  | .rationalLessEqual => ULift.up fun x y ↦ x ≤ y
+  | .rationalEquals => ULift.up fun x y ↦ x = y
+  | .booleanOr => ULift.up fun a b ↦ a || b
+  | .booleanCond => @cond
   | .optionMap₂ => @Option.map₂
   | .monadMap₂ => fun _ _ _ _ _ ↦ Applicative.map₂
   | .resumptionOutputs => @Falkara.Simulation.Resumption.outputs

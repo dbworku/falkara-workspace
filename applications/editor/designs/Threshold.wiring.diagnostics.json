@@ -1,0 +1,189 @@
+{
+  "design": "Threshold",
+  "accepted": true,
+  "refusals": [],
+  "types": {
+    "box-3": "MealyMachine (Rat × Rat) Rat Id",
+    "box-5": "MealyMachine (Rat × Rat) Bool Id",
+    "box-7": "MealyMachine (Bool × Rat × Rat) Rat Id",
+    "machine": "MealyMachine Rat Rat Id",
+    "state": "((PUnit.{1} × PUnit.{1} × PUnit.{1}) ×\n    (PUnit.{1} × PUnit.{1} × PUnit.{1}) × (PUnit.{1} × PUnit.{1} × PUnit.{1}) × PUnit.{1}) ×\n  Rat",
+    "inputs": "Stream' Rat",
+    "outputs": "Stream' Rat"
+  },
+  "terms": {
+    "box-3": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 + operands.2",
+      "effect": "MealyMachine.ofFunction((operands: readonly [Rational.Rational, Rational.Rational]) => Rational.sum(operands[0], operands[1]))",
+      "binding": "box3"
+    },
+    "box-5": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ decide (operands.1 < operands.2)",
+      "effect": "MealyMachine.ofFunction((operands: readonly [Rational.Rational, Rational.Rational]) => Rational.isLessThan(operands[0], operands[1]))",
+      "binding": "box5"
+    },
+    "box-7": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ bif operands.1 then operands.2.1 else operands.2.2",
+      "effect": "MealyMachine.ofFunction((operands: readonly [boolean, readonly [Rational.Rational, Rational.Rational]]) => operands[0] ? operands[1][0] : operands[1][1])",
+      "binding": "box7"
+    },
+    "machine": {
+      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1, value.2))\n      (MealyMachine.parallel MealyMachine.identity box3))\n    (MealyMachine.series\n      (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, 5, value.2))\n        (MealyMachine.parallel MealyMachine.identity box5))\n      (MealyMachine.series\n        (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.2, 0, value.1.2))\n          (MealyMachine.parallel MealyMachine.identity box7))\n        (MealyMachine.ofFunction fun value ↦ (value.2, value.2)))))",
+      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value, [value[0], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box3)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) => [value, [Rational.fromBigInt(5n), value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box5)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational], boolean]) => [value, [value[1], [Rational.fromBigInt(0n), value[0][1]] as const] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box7)), MealyMachine.ofFunction((value: readonly [readonly [readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational], boolean], Rational.Rational]) => [value[1], value[1]] as const)))))",
+      "binding": "machine"
+    },
+    "state": {
+      "lean": "(((PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit),\n    PUnit.unit),\n  0)",
+      "effect": "[[[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, undefined] as const] as const] as const, Rational.fromBigInt(0n)] as const",
+      "binding": "state"
+    },
+    "inputs": {
+      "lean": "Stream'.cons 1 (Stream'.const 2)",
+      "effect": "Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(2n))), [Rational.fromBigInt(1n)])",
+      "binding": "inputs"
+    },
+    "outputs": {
+      "lean": "MealyMachine.behavior machine state inputs",
+      "effect": "MealyMachine.behavior(machine, state, inputs)",
+      "binding": "outputs"
+    }
+  },
+  "run": {
+    "inputs": ["box-1"],
+    "outputs": [
+      { "denominator": "1", "numerator": "1" },
+      { "denominator": "1", "numerator": "3" },
+      { "denominator": "1", "numerator": "5" },
+      { "denominator": "1", "numerator": "0" },
+      { "denominator": "1", "numerator": "2" }
+    ],
+    "state": {
+      "_tag": "Pair",
+      "first": {
+        "_tag": "Pair",
+        "first": {
+          "_tag": "Pair",
+          "first": { "_tag": "Unit" },
+          "second": {
+            "_tag": "Pair",
+            "first": { "_tag": "Unit" },
+            "second": { "_tag": "Box", "id": "box-3" }
+          }
+        },
+        "second": {
+          "_tag": "Pair",
+          "first": {
+            "_tag": "Pair",
+            "first": { "_tag": "Unit" },
+            "second": {
+              "_tag": "Pair",
+              "first": { "_tag": "Unit" },
+              "second": { "_tag": "Box", "id": "box-5" }
+            }
+          },
+          "second": {
+            "_tag": "Pair",
+            "first": {
+              "_tag": "Pair",
+              "first": { "_tag": "Unit" },
+              "second": {
+                "_tag": "Pair",
+                "first": { "_tag": "Unit" },
+                "second": { "_tag": "Box", "id": "box-7" }
+              }
+            },
+            "second": { "_tag": "Unit" }
+          }
+        }
+      },
+      "second": { "_tag": "Delay", "id": "box-2" }
+    },
+    "term": {
+      "_tag": "Feedback",
+      "body": {
+        "_tag": "Series",
+        "first": {
+          "_tag": "Series",
+          "first": {
+            "_tag": "OfFunction",
+            "selection": {
+              "_tag": "Pair",
+              "first": { "_tag": "Whole" },
+              "second": {
+                "_tag": "Pair",
+                "first": { "_tag": "First", "of": { "_tag": "Whole" } },
+                "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
+              }
+            }
+          },
+          "second": {
+            "_tag": "Parallel",
+            "first": { "_tag": "Identity" },
+            "second": { "_tag": "Box", "id": "box-3" }
+          }
+        },
+        "second": {
+          "_tag": "Series",
+          "first": {
+            "_tag": "Series",
+            "first": {
+              "_tag": "OfFunction",
+              "selection": {
+                "_tag": "Pair",
+                "first": { "_tag": "Whole" },
+                "second": {
+                  "_tag": "Pair",
+                  "first": { "_tag": "Constant", "id": "box-4" },
+                  "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
+                }
+              }
+            },
+            "second": {
+              "_tag": "Parallel",
+              "first": { "_tag": "Identity" },
+              "second": { "_tag": "Box", "id": "box-5" }
+            }
+          },
+          "second": {
+            "_tag": "Series",
+            "first": {
+              "_tag": "Series",
+              "first": {
+                "_tag": "OfFunction",
+                "selection": {
+                  "_tag": "Pair",
+                  "first": { "_tag": "Whole" },
+                  "second": {
+                    "_tag": "Pair",
+                    "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
+                    "second": {
+                      "_tag": "Pair",
+                      "first": { "_tag": "Constant", "id": "box-6" },
+                      "second": {
+                        "_tag": "Second",
+                        "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                      }
+                    }
+                  }
+                }
+              },
+              "second": {
+                "_tag": "Parallel",
+                "first": { "_tag": "Identity" },
+                "second": { "_tag": "Box", "id": "box-7" }
+              }
+            },
+            "second": {
+              "_tag": "OfFunction",
+              "selection": {
+                "_tag": "Pair",
+                "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
+                "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

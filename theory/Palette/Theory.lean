@@ -66,13 +66,14 @@ declaration without a primitive. -/
 def paletteOf (theory packageNamespace : Lean.Name) (modules : List (Lean.Name × String))
     (image : String) : Lean.MetaM String := do
   let rules ← rulesOf
-  -- The operations are those of the rational numbers that the rules of the translator give.
-  let rationals :=
-    ((Falkara.Translation.constantsOf rules (.type .rational)).take 1).map (Lean.mkConst ·)
+  -- The operations take the rational numbers and the booleans that the rules of the translator
+  -- give.
+  let typeOf := fun (former : Translator.Core.Former) ↦
+    ((Falkara.Translation.constantsOf rules (.type former)).take 1).map (Lean.mkConst ·)
   return (Palette.moduleOf (modules.map (·.1)) image (← modules.flatMapM fun (module, text) ↦
       modulePrimitivesOf theory packageNamespace module text)
-    (← rationals.flatMapM fun rational ↦
-      Palette.operations.mapM (·.primitiveOf rules rational))).print
+    (← ((typeOf .rational).zip (typeOf .boolean)).flatMapM fun (rational, boolean) ↦
+      Palette.operations.mapM (·.primitiveOf rules rational boolean))).print
 
 /-- Gives the environment with the definitions of the image of the checker, every field of the
 grammar of the wiring of machines at the identity monad and the namespace of the boxes, and the
@@ -88,7 +89,8 @@ def imageOf (theory : Lean.Name) (modules : List (Lean.Name × String)) :
   let definitions := grammar.entries.map (fun (field, value) ↦
       (Wiring.Grammar.imageName field, value)) ++
     (← Palette.operations.mapM fun operation ↦
-      return (Wiring.operationImageName operation.name, ← operation.termOf grammar.rational)) ++
+      return (Wiring.operationImageName operation.name,
+        ← operation.termOf grammar.rational grammar.boolean)) ++
     [(Image.packageName, Lean.mkStrLit theory.toString)]
   for (name, value) in definitions do
     Lean.addDecl (.defnDecl (Lean.mkDefinitionValEx name [] (← Lean.Meta.inferType value) value

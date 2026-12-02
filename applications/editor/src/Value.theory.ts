@@ -1,9 +1,10 @@
 // Written by the design program from `Translator.Schema.value`, so every change by hand is lost when the design program runs.
 import { Rational, Schema, SchemaTransformation } from 'effect';
 
-/** A value of a parameter of a box or of an output of a diagram of signals: a rational number, a pair of two values, or a stream, which opens with values and goes on with one value forever. */
+/** A value of a parameter of a box or of an output of a diagram of signals: a rational number, a boolean, a pair of two values, or a stream, which opens with values and goes on with one value forever. */
 export type Value =
   | Rational.Rational
+  | boolean
   | {
       /** The first component of the pair. */
       readonly first: Value;
@@ -25,6 +26,7 @@ export type ValueEncoded =
       /** The denominator, a positive integer, in decimal digits. */
       readonly denominator: string;
     }
+  | boolean
   | {
       /** The first component of the pair. */
       readonly first: ValueEncoded;
@@ -38,7 +40,7 @@ export type ValueEncoded =
       readonly rest: ValueEncoded;
     };
 
-/** A value of a parameter of a box or of an output of a diagram of signals: a rational number, a pair of two values, or a stream, which opens with values and goes on with one value forever. */
+/** A value of a parameter of a box or of an output of a diagram of signals: a rational number, a boolean, a pair of two values, or a stream, which opens with values and goes on with one value forever. */
 export const Value: Schema.Codec<Value, ValueEncoded> = Schema.Union([
   Schema.Struct({
     /** The numerator, an integer. */
@@ -57,6 +59,7 @@ export const Value: Schema.Codec<Value, ValueEncoded> = Schema.Union([
       }),
     ),
   ),
+  Schema.Boolean,
   Schema.Struct({
     first: Schema.suspend((): Schema.Codec<Value, ValueEncoded> => Value),
     second: Schema.suspend((): Schema.Codec<Value, ValueEncoded> => Value),

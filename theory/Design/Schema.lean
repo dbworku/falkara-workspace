@@ -113,6 +113,8 @@ inductive Variant where
   integer, each a string of decimal digits after its sign, as a number of JavaScript holds an
   integer exactly only up to `2 ^ 53`, which the editor holds as a rational number of Effect. -/
   | rational
+  /-- A boolean, `true` or `false` of JSON, which the editor holds as a boolean. -/
+  | boolean
   /-- An object of fields, none of which it leaves out. -/
   | object (fields : List Field)
   deriving Repr, BEq
@@ -322,9 +324,9 @@ def value : Form where
   name := "Value"
   definitions := [
     .variants "Value" "A value of a parameter of a box or of an output of a diagram of signals: a \
-        rational number, a pair of two values, or a stream, which opens with values and goes on \
-        with one value forever."
-      [.rational,
+        rational number, a boolean, a pair of two values, or a stream, which opens with values and \
+        goes on with one value forever."
+      [.rational, .boolean,
         .object [
           { name := "first", documentation := "The first component of the pair.",
             shape := .named "Value" },
@@ -491,6 +493,7 @@ def Definition.statementsOf (form : Form) (before : List String) :
           .property (documentationOf "The denominator, a positive integer, in decimal digits.")
             "denominator" (.keyword .string)]
         else .reference (.symbol (.effect "Rational" "Rational")) []
+      | .boolean => .keyword .boolean
       | .object fields => .object (fields.map fun field ↦
         .property (documentationOf field.documentation) field.name
           (field.shape.typeOf encoded form.isVariants)))
@@ -500,6 +503,7 @@ def Definition.statementsOf (form : Form) (before : List String) :
       .constant (documentationOf documentation) true name (some (form.codecOf name))
         (.call (schemaMember "Union") [.array (cases.map fun
           | .rational => rationalSchema
+          | .boolean => schemaMember "Boolean"
           | .object fields => .call (schemaMember "Struct") [.object (fields.map fun field ↦
             .mk none field.name (field.shape.schemaOf form.codecOf (!before.contains ·)))])])]
   | .literals name documentation values => [

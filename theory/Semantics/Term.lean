@@ -491,7 +491,9 @@ def Term.type? (context : Context) : Term → Option SemanticType
   | .primitive .booleanTrue _ | .primitive .booleanFalse _ | .primitive .booleanAnd _
   | .primitive .booleanNot _ | .primitive .naturalLessEqual _ | .primitive .characterEquals _
   | .primitive .characterNotEquals _ | .primitive .arrayEvery _ | .primitive .arrayContains _
-  | .primitive .optionAny _ => some .boolean
+  | .primitive .optionAny _ | .primitive .rationalLessThan _ | .primitive .rationalLessEqual _
+  | .primitive .rationalEquals _ | .primitive .booleanOr _ => some .boolean
+  | .primitive .booleanCond [_, whenTrue, _] => Term.type? context whenTrue
   | .primitive .stringCharacters _ => some (.array .character)
   | .primitive .stringOfCharacters _ => some .string
   | .primitive .characterToUpper _ => some .character
@@ -729,6 +731,35 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
   | .primitive .booleanNot [boolean], .boolean => do
     let booleanValue ← Term.denote context boolean .boolean
     return fun values ↦ (Primitive.denote.{0} .booleanNot).down (booleanValue values)
+  | .primitive .booleanOr [left, right], .boolean => do
+    let leftValue ← Term.denote context left .boolean
+    let rightValue ← Term.denote context right .boolean
+    return fun values ↦
+      (Primitive.denote.{0} .booleanOr).down (leftValue values) (rightValue values)
+  | .primitive .rationalLessThan [left, right], .boolean => do
+    let leftValue ← Term.denote context left .rational
+    let rightValue ← Term.denote context right .rational
+    return fun values ↦ @decide
+      ((Primitive.denote.{0} .rationalLessThan).down (leftValue values) (rightValue values))
+      (Rat.instDecidableLt (leftValue values) (rightValue values))
+  | .primitive .rationalLessEqual [left, right], .boolean => do
+    let leftValue ← Term.denote context left .rational
+    let rightValue ← Term.denote context right .rational
+    return fun values ↦ @decide
+      ((Primitive.denote.{0} .rationalLessEqual).down (leftValue values) (rightValue values))
+      (Rat.instDecidableLe (leftValue values) (rightValue values))
+  | .primitive .rationalEquals [left, right], .boolean => do
+    let leftValue ← Term.denote context left .rational
+    let rightValue ← Term.denote context right .rational
+    return fun values ↦ @decide
+      ((Primitive.denote.{0} .rationalEquals).down (leftValue values) (rightValue values))
+      (instDecidableEqRat (leftValue values) (rightValue values))
+  | .primitive .booleanCond [condition, whenTrue, whenFalse], type => do
+    let conditionValue ← Term.denote context condition .boolean
+    let whenTrueValue ← Term.denote context whenTrue type
+    let whenFalseValue ← Term.denote context whenFalse type
+    return fun values ↦ Primitive.denote.{0} .booleanCond _ (conditionValue values)
+      (whenTrueValue values) (whenFalseValue values)
   | .primitive .naturalLessEqual [left, right], .boolean => do
     let leftValue ← Term.denote context left .natural
     let rightValue ← Term.denote context right .natural
