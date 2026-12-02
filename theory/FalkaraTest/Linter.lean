@@ -7,11 +7,13 @@ import Falkara.Linter
 # Linter
 
 The module defines the checks of the linter `sourced`. The linter refuses a definition of a
-module in its scope whose documentation names no source in its last paragraph: one with a
+module in its scope that cites a work outside a link or in a link whose address the bibliography
+gives the work no part of, and one whose documentation names no source in its last paragraph: one
+with a
 documentation of Markdown, one whose source stands in a paragraph before the last, one that names a
 declaration of Mathlib or of the core of Lean that neither its code nor a theorem about it takes,
 and one that names a declaration of its own scope. It passes a definition that cites an item of a
-work, one that names a declaration that its code takes, one that names a declaration that a
+work in a link to the DOI of the work or to the page of the item, one that names a declaration that its code takes, one that names a declaration that a
 theorem about it takes, a field of a structure that takes `nolint` for the linter, a theorem, and a
 definition of a module outside its scope. The checks give the linter a scope of their own, every
 module whose name starts with `FalkaraTest`, and the scope of the theory, which their module lies
@@ -24,10 +26,28 @@ set_option doc.verso true
 
 @[expose] public section
 
-/-- The definition that the checks lint, which cites an item of a work.
+/-- The definition that the checks lint, which cites an item of a work in a link to the DOI of the
+work.
+
+[{cite "jacobs2017introduction"}[Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+def citedDefinition : Nat := 0
+
+/-- The definition that the checks lint, which cites an item of a work in a link to the page of the
+item.
+
+[{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
+def pagedDefinition : Nat := 0
+
+/-- The definition that the checks lint, which cites an item of a work outside a link.
 
 {cite "jacobs2017introduction"}[Definition 2.3.1] -/
-def citedDefinition : Nat := 0
+def unlinkedDefinition : Nat := 0
+
+/-- The definition that the checks lint, which cites an item of a work in a link that the
+bibliography gives the work no part of.
+
+[{cite "jacobs2017introduction"}[Definition 2.3.1]](https://example.com/jacobs) -/
+def misaddressedDefinition : Nat := 0
 
 /-- The definition that the checks lint, which names a declaration of the core that its code
 takes.
@@ -58,7 +78,7 @@ def mentionedDefinition : Nat := 0
 def ownDefinition : Nat := 0
 
 /-- The definition that the checks lint, whose source stands in a paragraph before the last,
-{cite "jacobs2017introduction"}[Definition 2.3.1].
+[{cite "jacobs2017introduction"}[Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187).
 
 The paragraph that names no source. -/
 def earlierDefinition : Nat := 0
@@ -75,7 +95,12 @@ structure OwnStructure where
   value : Nat
 
 /--
-info: [none, none, none,
+info: [none, none,
+  some
+    "it cites `jacobs2017introduction` outside a link, while a program reads the address of a citation from its link",
+  some
+    "it links its citation of `jacobs2017introduction` to `https://example.com/jacobs`, which neither the DOI nor the address of the work in `docs/references.bib` begins",
+  none, none,
   some
     "the last paragraph of its documentation names no source: an item of a work by `cite`, or by `name` a declaration of Mathlib that its code or a theorem about it takes",
   some
@@ -86,7 +111,8 @@ info: [none, none, none,
 -/
 #guard_msgs in
 #eval show Lean.MetaM (List (Option String)) from do
-  [``citedDefinition, ``usedDefinition, ``provenDefinition, ``mentionedDefinition,
+  [``citedDefinition, ``pagedDefinition, ``unlinkedDefinition, ``misaddressedDefinition,
+      ``usedDefinition, ``provenDefinition, ``mentionedDefinition,
       ``ownDefinition, ``earlierDefinition, ``markdownDefinition, ``OwnStructure.value,
       ``provenDefinition_eq].mapM fun declaration ↦ do
     match ← (Falkara.Linter.sourcedIn (Lean.Name.isPrefixOf `FalkaraTest)).test declaration with

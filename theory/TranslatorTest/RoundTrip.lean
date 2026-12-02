@@ -31,7 +31,6 @@ import all Binding.Effect.Model
 import all Falkara.Cli.Filename
 import all Falkara.Presentation.Colorimetry.Chromaticity
 import all Falkara.Presentation.Colorimetry.Tristimulus
-import all Falkara.References
 import all Falkara.Simulation.Coalgebra
 import all Falkara.Simulation.Functor
 import all Falkara.Simulation.Coalgebra.DeterministicAutomaton

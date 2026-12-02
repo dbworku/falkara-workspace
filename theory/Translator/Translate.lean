@@ -338,9 +338,9 @@ def functionVectorsOf (packageNamespace function : Lean.Name) :
   let rules ← rulesOf
   (Falkara.Translation.functionVectorsOf environment function).mapM fun vector ↦ do
     let (term, expected) ← vectorTermOf packageNamespace vector.declaration
-    let documentation ← documentationOf (Lean.Source.documentationOf environment
+    let documentation := Lean.Source.documentationOf environment
       s!"Checks the value that the kernel of Lean computes for {
-        ((← Lean.findDocString? environment vector.declaration).getD "").decapitalize}" [])
+        ((← Lean.findDocString? environment vector.declaration).getD "").decapitalize}" none
     let computation := match (← Lean.getConstInfo vector.declaration).type.getAppFn with
       | .const former _ =>
         [some Core.Former.reader, some .monadicStream, some .monadicResumption].contains
@@ -538,7 +538,11 @@ def registerFileOf (mathlib : String × String) : Lean.MetaM String := do
     | some name => do
       let some value := (environment.find? name).bind (·.value?) | pure none
       Lean.Meta.lambdaTelescope value fun binders body ↦ do
+        -- The last paragraph of a documentation that names sources names them alone, so the
+        -- comment leaves it out.
         let comment := (← Lean.findDocString? environment name).getD ""
+        let comment := if (Lean.Source.addressesOf environment name).isEmpty then comment
+          else "\n\n".intercalate (comment.trimAscii.copy.splitOn "\n\n").dropLast
         return some (" ".intercalate (name.toString :: (← binders.toList.mapM binderNameOf)),
           toString (← Lean.Meta.ppExpr body),
           " ".intercalate ((comment.trimAscii.copy.splitOn "\n").map (·.trimAscii.copy)))

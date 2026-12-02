@@ -9,9 +9,6 @@ public import Falkara.Simulation.Coalgebra.SequenceCoalgebra
 public import Falkara.Simulation.Functor.BinaryCoproductFunctor
 public import Falkara.Simulation.MonadicResumption
 
-import Citation.Counterpart
-import Falkara.References
-
 /-!
 # Resumption Coalgebra
 
@@ -48,15 +45,12 @@ monad, {lit}`channelM`, a resumption in the monad.
 
 namespace Falkara.Simulation
 
-open Falkara.References
-
 universe u
 
 /-- A resumption coalgebra, which gives from every state either a result or an output and the next
 state in a monad.
 
-{cite "jacobs2017introduction"}[Section 2.2.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "Section 2.2.1"]
+[{cite "jacobs2017introduction"}[Section 2.2.1]](https://doi.org/10.1017/CBO9781316823187) -/
 abbrev ResumptionCoalgebra (Output Done : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
@@ -67,7 +61,6 @@ abbrev ResumptionCoalgebra (Output Done : Type u) (m : Type u → Type u := Id) 
 nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra.
 
 {name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
-@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def ResumptionCoalgebra.toSequenceCoalgebra {Output Done : Type u} {m : Type u → Type u}
     [Monad m] [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) :
     SequenceCoalgebra Output m where
@@ -80,8 +73,7 @@ def ResumptionCoalgebra.toSequenceCoalgebra {Output Done : Type u} {m : Type u �
 /-- The behavior of a resumption coalgebra, which gives from every state the sequence of the outputs
 that the coalgebra gives from the state on until it gives a result.
 
-{cite "jacobs2017introduction"}[Definition 2.3.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
+[{cite "jacobs2017introduction"}[Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
 def ResumptionCoalgebra.behavior {Output Done : Type u}
     (coalgebra : ResumptionCoalgebra Output Done) (state : coalgebra.V) : Stream'.Seq Output :=
   coalgebra.toSequenceCoalgebra.behavior state
@@ -89,8 +81,7 @@ def ResumptionCoalgebra.behavior {Output Done : Type u}
 /-- The steps of a resumption coalgebra, which gives from every state the sequence of the steps that
 the coalgebra takes from the state on until it gives a result, each an output with the next state.
 
-{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
+[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
 def ResumptionCoalgebra.steps {Output Done : Type u}
     (coalgebra : ResumptionCoalgebra Output Done) (state : coalgebra.V) :
     Stream'.Seq ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
@@ -99,8 +90,7 @@ def ResumptionCoalgebra.steps {Output Done : Type u}
 /-- The behavior of a resumption coalgebra in a monad, which gives from every state the stream in
 the monad of the outputs that the coalgebra gives from the state on until it gives a result.
 
-{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
+[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
 def ResumptionCoalgebra.behaviorM {Output Done : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) :
     MonadicStream m Output :=
@@ -110,8 +100,7 @@ def ResumptionCoalgebra.behaviorM {Output Done : Type u} {m : Type u → Type u}
 monad of the steps that the coalgebra takes from the state on until it gives a result, each an
 output with the next state.
 
-{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
+[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
 def ResumptionCoalgebra.stepsM {Output Done : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) :
     MonadicStream m ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
@@ -120,8 +109,7 @@ def ResumptionCoalgebra.stepsM {Output Done : Type u} {m : Type u → Type u} [M
 /-- The channel of a resumption coalgebra, which gives from every state the resumption of the
 outputs that the coalgebra gives from the state on and of the result that it gives at last.
 
-{cite "jacobs2017introduction"}[Definition 2.3.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
+[{cite "jacobs2017introduction"}[Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
 def ResumptionCoalgebra.channel {Output Done : Type u}
     (coalgebra : ResumptionCoalgebra Output Done) (state : coalgebra.V) : Resumption Output Done :=
   Resumption.corec (fun current ↦
@@ -132,8 +120,7 @@ def ResumptionCoalgebra.channel {Output Done : Type u}
 the monad of the outputs that the coalgebra gives from the state on and of the result that it gives
 at last.
 
-{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
+[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
 def ResumptionCoalgebra.channelM {Output Done : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) :
     MonadicResumption m Output Done :=
@@ -148,7 +135,6 @@ namespace ResumptionCoalgebra
 of coalgebras of the natural transformation that gives nothing in place of a result.
 
 {name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
-@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 theorem toSequenceCoalgebra_eq_functorOfNatTrans_obj {Output Done : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (coalgebra : ResumptionCoalgebra Output Done m) :

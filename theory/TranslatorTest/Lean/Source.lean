@@ -1,10 +1,7 @@
 module
 
-public import Citation.Citation
-
 meta import Translator.Lean.Source
 import Binding.Effect.ExportTypeScript
-import Citation.Counterpart
 import all TranslatorTest.Fixture.Point
 
 /-!
@@ -13,8 +10,11 @@ import all TranslatorTest.Fixture.Point
 The module defines the checks of what the records of the theory and of the binding give a module:
 the declarations and the theorems of a module that the command `export_typescript` exports, each in
 the order of their lines, the documentation of a declaration, of a field, and of a function that a
-target derives from a declaration, a comment whose lines join into one paragraph with the DOI of
-the work that the declaration cites, and a reason where the theory gives no counterpart. The
+target derives from a declaration, a comment whose lines join into one paragraph with the address
+of every source that the last paragraph of the documentation of the declaration names: the DOI of
+a work followed by the label of the citation, the page of an item, and the page of a declaration of
+Mathlib, each once, while a link around no citation and a paragraph before the last name none, and
+a reason where the theory gives no counterpart. The
 checks compare as well the definition of a declaration, from the line that names it to the end of
 its range, without its documentation comment, its attributes, and what follows on its last line.
 
@@ -27,23 +27,21 @@ The checks import the module of the theory with its private records, as the reco
 of its declarations, which order them, and the kinds of its theorems stay private to the module
 otherwise.
 
-The checks cite a work of their own, so they hold for the works of every theory, and take the DOI
-prefix 10.5555, which Crossref reserves for examples.
+The checks cite the works of the bibliography of the theory, as the role `cite` finds every work
+there, and write their documentation in Verso, as the theory does.
 -/
 
 public section
 
-/-- The table that the checks of the records cite, a work with a DOI. -/
-def Records.table : Citation.Work where
-  author := "Falkara"
-  title := "The Table of the Records"
-  year := 2026
-  doi := some "10.5555/records"
+set_option doc.verso true in
+/-- The declaration whose sources the checks read, which names {name}`Nat.succ` in a paragraph
+before the last, and links an address that cites nothing.
 
-/-- The declaration that cites the table of the records over two lines. -/
+[{cite "jacobs2017introduction"}[Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187),
+[{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053), {name}`Nat.zero`,
+[the page of Lean](https://lean-lang.org), and
+[{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) once more -/
 def citedDeclaration : Nat := 0
-
-attribute [counterpart Records.table "firstColumn"] citedDeclaration
 
 export_typescript citedDeclaration
   r"The declaration that cites the table
@@ -66,7 +64,8 @@ info: [{ text := "Gives the point at a coordinate.", addresses := [] },
  { text := "The first coordinate of the point.", addresses := [] },
  { text := "A schema of a point, which decodes its first coordinate.", addresses := [] },
  { text := "The declaration that cites the table of the records over two lines.",
-   addresses := ["https://doi.org/10.5555/records firstColumn"] }]
+   addresses := ["https://doi.org/10.1017/CBO9781316823187 Definition 2.3.1", "https://cie.co.at/eilvterm/17-23-053",
+                 "https://leanprover-community.github.io/mathlib4_docs/find/#doc/Nat.zero"] }]
 -/
 #guard_msgs in
 #eval show Lean.MetaM (List Translator.Core.Documentation) from do

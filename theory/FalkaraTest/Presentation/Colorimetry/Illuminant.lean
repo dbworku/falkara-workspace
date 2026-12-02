@@ -2,9 +2,6 @@ module
 
 public import Falkara.Presentation.Colorimetry.Illuminant
 
-import Citation.Counterpart
-import Falkara.References
-
 /-!
 # Illuminant
 
@@ -29,16 +26,17 @@ asserts the result the compiler computes and lies beyond `propext`, `Classical.c
 `Quot.sound`.
 -/
 
+set_option doc.verso true
+
 public section
 
 namespace Falkara.Presentation
 
-open Falkara.References
-
 /-- The sum of the wavelengths and the sum of the values of the relative spectral distribution equal
-the validation values of the data table, $\sum \lambda = 300\,015$ and
-$\sum S(\lambda) = 40\,852.204$. -/
-@[counterpart CIE.standardIlluminantD65 "sumOfColumns"]
+the validation values of the data table, $`\sum \lambda = 300\,015` and
+$`\sum S(\lambda) = 40\,852.204`.
+
+[{cite "cie2019d65"}[sumOfColumns]](https://doi.org/10.25039/CIE.DS.hjfjmt59) -/
 theorem illuminant_sumOfColumns :
     illuminant.foldl (fun sum component ↦ sum + component.wavelength) 0 = 300015 ∧
       illuminant.foldl (fun sum component ↦ sum + component.relativeSpectralPower) 0 =
@@ -46,29 +44,33 @@ theorem illuminant_sumOfColumns :
   decide +kernel
 
 /-- The value at the sample wavelength equals the validation value of the data table,
-$S(419\,\mathrm{nm}) = 93.237\,2$. -/
-@[counterpart CIE.standardIlluminantD65 "sampleRow"]
+$`S(419\,\mathrm{nm}) = 93.237\,2`.
+
+[{cite "cie2019d65"}[sampleRow]](https://doi.org/10.25039/CIE.DS.hjfjmt59) -/
 theorem illuminant_sampleRow :
     illuminant[119]? = some ⟨419, 93.2372⟩ := by
   decide +kernel
 
 /-- The wavelengths of the illuminant run from 300 nm to 830 nm in steps of 1 nm,
-$\lambda_i = (300 + i)\,\mathrm{nm}$ for $i = 0, \ldots, 530$. -/
-@[counterpart CIE.standardIlluminantD65 "lambda"]
+$`\lambda_i = (300 + i)\,\mathrm{nm}` for $`i = 0, \ldots, 530`.
+
+[{cite "cie2019d65"}[lambda]](https://doi.org/10.25039/CIE.DS.hjfjmt59) -/
 theorem illuminant_wavelengths :
     illuminant.map (·.wavelength) = (List.range 531).map (300 + ·) := by
   decide +kernel
 
 /-- The relative spectral distribution of the illuminant is 100 at 560 nm,
-$S(560\,\mathrm{nm}) = 100$. -/
-@[counterpart CIE.standardIlluminantD65 "S_D65(lambda)"]
+$`S(560\,\mathrm{nm}) = 100`.
+
+[{cite "cie2019d65"}[S\_D65(lambda)]](https://doi.org/10.25039/CIE.DS.hjfjmt59) -/
 theorem illuminant_normalization :
     (illuminant.find? (·.wavelength = 560)).map (·.relativeSpectralPower) = some 100 := by
   decide +kernel
 
 /-- The distribution as a function of the wavelength gives the row of the data table at every
-wavelength from 360 nm to 830 nm, $S(\lambda)$. -/
-@[counterpart CIE.standardIlluminantD65 "S_D65(lambda)"]
+wavelength from 360 nm to 830 nm, $`S(\lambda)`.
+
+[{cite "cie2019d65"}[S\_D65(lambda)]](https://doi.org/10.25039/CIE.DS.hjfjmt59) -/
 theorem relativeSpectralPowerAt_row (wavelength : Wavelength) :
     ∃ component ∈ illuminant, component.wavelength = wavelength.val ∧
       relativeSpectralPowerAt wavelength = component.relativeSpectralPower := by

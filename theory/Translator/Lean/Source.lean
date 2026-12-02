@@ -5,11 +5,11 @@ Authors: Filip Falcon
 -/
 module
 
-public import Citation.Citation
 public import Core.Declaration
+public import Lean.DocString.Extension
 public import Translator.Refusal
 
-import Lean.DeclarationRange
+import Lean.Elab.DocString.Builtin
 
 /-!
 # Source
@@ -18,8 +18,8 @@ The module defines what the records of the theory and of the binding give a modu
 declarations and the theorems that the command `export_typescript` exports, in the order of their
 lines, the reference to a declaration with the words of its name, the name that a field takes in a
 target, and the documentation that the command gives a declaration, a field, or a function that a
-target derives from a declaration, with the address of every item of a work that the declaration
-cites, which the attribute `counterpart` records and `Citation.addressOf?` gives. The module
+target derives from a declaration, with the address of every source that the last paragraph of
+the documentation of the declaration names. The module
 defines as well the text of the definition of a declaration
 as the file of its module writes it, from the ranges that Lean holds of the declaration, the modules
 of the theory of a package and of its binding, by their files, and the initializers of the imported
@@ -30,6 +30,14 @@ the theory.
 
 A comment wraps at 100 columns as the theory writes it, and its lines join into one paragraph, as
 Markdown reads them.
+
+The documentation of a declaration of the theory names its sources in its last paragraph, as the
+linter `sourced` of the theory requires: every citation lies in a link, which takes the address of
+the link, the page of the item, or the DOI of the work followed by the label of the citation, as
+the DOI leads to the work alone, and a declaration that the role `name` names takes its page in the
+documentation of Mathlib. The module reads the address from the link and tells a citation by the
+name of its type alone, as the role `cite` of Mathlib declares the type at the phase of
+metaprograms, where a program never reads it.
 
 The words of a name are told apart from the theory alone, the words of the name of a declaration
 after the namespace of its package and the name of its module, so every target joins the same
@@ -125,44 +133,78 @@ def fieldNameOf (environment : Lean.Environment) (structureName field : Lean.Nam
   ((ExportTypeScript.fieldClauseOf? environment structureName field).map (·.name)).getD
     field.toString
 
+/-- Gives the text of an inline of a documentation, as a reader reads it, a break of a line as a
+space. -/
+partial def textOf : Lean.Doc.Inline Lean.ElabInline → String
+  | .text text | .code text => text
+  | .linebreak _ => " "
+  | .other _ content | .emph content | .bold content | .link content _ | .concat content =>
+    String.join (content.toList.map textOf)
+  | _ => ""
+
+/-- Gives the addresses of the sources that an inline of a documentation names: the address of a
+link around a citation, followed by the label of the citation where the address is a DOI, and the
+page of a declaration that the role `name` names in the documentation of Mathlib. -/
+partial def addressesOfInline : Lean.Doc.Inline Lean.ElabInline → List String
+  | .link content url =>
+    if content.any fun
+        | .other (.custom value) _ => value.typeName == `Mathlib.VersoRoles.Citation
+        | _ => false then
+      if url.startsWith "https://doi.org/" then
+        [s!"{url} {String.join (content.toList.map textOf)}"]
+      else [url]
+    else []
+  | .other (.custom value) _ =>
+    match value.get? Lean.Doc.Data.Const with
+    | some constant =>
+      [s!"https://leanprover-community.github.io/mathlib4_docs/find/#doc/{constant.name}"]
+    | none => []
+  | .emph content | .bold content | .concat content => content.toList.flatMap addressesOfInline
+  | _ => []
+
+/-- Gives the addresses of the sources that the last paragraph of the documentation of a declaration
+names, each once, and none where the declaration has no documentation of Verso. -/
+def addressesOf (environment : Lean.Environment) (name : Lean.Name) : List String :=
+  match Lean.versoDocStringExt.find? (level := .server) environment name with
+  | some documentation =>
+    match documentation.text.back? with
+    | some (.para content) => (content.toList.flatMap addressesOfInline).eraseDups
+    | _ => []
+  | none => []
+
 /-- Gives the documentation of a text, its lines joined into one paragraph, with the address of
-every item that it cites, each once, or refuses where a work has no address. -/
-def documentationOf (environment : Lean.Environment) (text : String)
-    (items : List Citation.Item) : Except Refusal Core.Documentation := do
-  return {
-    text := " ".intercalate ((text.trimAscii.copy.splitOn "\n").map (·.trimAscii.copy))
-    addresses := (← items.mapM fun item ↦
-      match Citation.addressOf? environment item with
-      | some address => pure address
-      | none => throw (.noAddress item.work)).eraseDups }
+every source that the documentation of a declaration names, each once. -/
+def documentationOf (environment : Lean.Environment) (text : String) (source : Option Lean.Name) :
+    Core.Documentation := {
+  text := " ".intercalate ((text.trimAscii.copy.splitOn "\n").map (·.trimAscii.copy))
+  addresses := (source.map (addressesOf environment)).getD [] }
 
 /-- Gives the documentation of a declaration, the comment that the command `export_typescript`
-gives, with the address of the item that the declaration cites, or refuses where the command gives
-none. -/
+gives, with the address of every source that the declaration names, or refuses where the command
+gives none. -/
 def commentOf (environment : Lean.Environment) (name : Lean.Name) :
     Except Refusal Core.Documentation := do
   let some comment := ExportTypeScript.commentOf? environment name | throw (.noComment name)
-  documentationOf environment comment (Citation.citationOf? environment name).toList
+  return documentationOf environment comment name
 
 /-- Gives the documentation of a field of a structure, the comment that the clause of the command
-`export_typescript` of the declaration that labels the structure gives, with the address of the item
-that the field cites, or refuses where no clause gives one. -/
+`export_typescript` of the declaration that labels the structure gives, with the address of every
+source that the field names, or refuses where no clause gives one. -/
 def fieldCommentOf (environment : Lean.Environment) (structureName field : Lean.Name) :
     Except Refusal Core.Documentation := do
   let some comment :=
       (ExportTypeScript.fieldClauseOf? environment structureName field).bind (·.comment)
     | throw (.noFieldComment structureName field)
-  documentationOf environment comment
-    (Citation.citationOf? environment (structureName ++ field)).toList
+  return documentationOf environment comment (structureName ++ field)
 
 /-- Gives the documentation of the function of a role that a target derives from a declaration,
 such as its constructor, the comment that the command `export_typescript` gives under the role, with
-the address of the item that the declaration cites, or refuses where the command gives none. -/
+the address of every source that the declaration names, or refuses where the command gives none. -/
 def derivedCommentOf (environment : Lean.Environment) (name : Lean.Name)
     (role : ExportTypeScript.Derived) : Except Refusal Core.Documentation := do
   let some comment := ExportTypeScript.derivedCommentOf? environment name role
     | throw (.noDerivedComment name role)
-  documentationOf environment comment (Citation.citationOf? environment name).toList
+  return documentationOf environment comment name
 
 /-- Gives the text of the definition of a declaration as the file of its module writes it, from the
 start of the line that names the declaration to the end of the declaration, so that the

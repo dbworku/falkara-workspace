@@ -2,9 +2,6 @@ module
 
 public import Falkara.Presentation.Colorimetry.Chromaticity
 
-import Citation.Counterpart
-import Falkara.References
-
 /-!
 # Chromaticity
 
@@ -22,15 +19,16 @@ an axiom of its own, which asserts the result the compiler computes and lies bey
 `Classical.choice`, and `Quot.sound`.
 -/
 
+set_option doc.verso true
+
 public section
 
 namespace Falkara.Presentation
 
-open Falkara.References
+/-- The coordinate $`z` of the chromaticity of tristimulus values is the quotient of $`Z` and the
+sum of the values, $`z = Z / (X + Y + Z)`.
 
-/-- The coordinate $z$ of the chromaticity of tristimulus values is the quotient of $Z$ and the sum
-of the values, $z = Z / (X + Y + Z)$. -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-053"]
+[{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
 theorem Chromaticity.z_eq_of_ofTristimulus_eq_some {tristimulus : Tristimulus}
     {chromaticity : Chromaticity}
     (ofTristimulus_eq_some : Chromaticity.ofTristimulus tristimulus = some chromaticity) :
@@ -42,18 +40,20 @@ theorem Chromaticity.z_eq_of_ofTristimulus_eq_some {tristimulus : Tristimulus}
     unfold Chromaticity.z
     grind
 
-/-- The chromaticity coordinates of the white round to $x = 0.312\,73$ and $y = 0.329\,02$ at five
-decimal places, where Table 9.1 of CIE 015 gives $x = 0.312\,71$ and $y = 0.329\,03$. -/
-@[counterpart CIE.colorimetry "Table 9.1"]
+/-- The chromaticity coordinates of the white round to $`x = 0.312\,73` and $`y = 0.329\,02` at
+five decimal places, where Table 9.1 of CIE 015 gives $`x = 0.312\,71` and $`y = 0.329\,03`.
+
+[{cite "cie2018colorimetry"}[Table 9.1]](https://doi.org/10.25039/TR.015.2018) -/
 theorem Chromaticity.ofTristimulus_white_rounded :
     (Chromaticity.ofTristimulus Tristimulus.white).map (fun chromaticity ↦
       ((chromaticity.x * 100000 + 1 / 2).floor, (chromaticity.y * 100000 + 1 / 2).floor)) =
       some (31273, 32902) := by
   decide +kernel
 
-/-- The chromaticity coordinates of the white round to $x = 0.3127$ and $y = 0.3290$ at four decimal
-places, the white point of D65 that CSS Color 4 gives. -/
-@[counterpart W3C.cssColor "d65"]
+/-- The chromaticity coordinates of the white round to $`x = 0.3127` and $`y = 0.3290` at four
+decimal places, the white point of D65 that CSS Color 4 gives.
+
+[{cite "w3c2026css"}[d65]](https://www.w3.org/TR/2026/CRD-css-color-4-20261103/#d65) -/
 theorem Chromaticity.white_rounded :
     ((Chromaticity.white.x * 10000 + 1 / 2).floor, (Chromaticity.white.y * 10000 + 1 / 2).floor) =
       (3127, 3290) := by

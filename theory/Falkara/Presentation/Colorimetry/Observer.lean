@@ -7,9 +7,6 @@ module
 
 public import Mathlib.Data.Rat.Init
 
-import Citation.Counterpart
-import Falkara.References
-
 set_option linter.style.header false
 
 /-!
@@ -39,41 +36,33 @@ every index, which takes gigabytes of memory over the rows of a data table.
 
 namespace Falkara.Presentation
 
-open Falkara.References
-
 /-- A triple of the values of the CIE color-matching functions $`\bar{x}`, $`\bar{y}`, and
 $`\bar{z}` at a given wavelength, with the wavelength.
 
 [{cite "cie2020ilv"}[17-23-032]](https://cie.co.at/eilvterm/17-23-032) -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-032"
-  (wavelength := CIE.colorMatchingFunctions "lambda")
-  (xBar := CIE.colorMatchingFunctions "x_bar(lambda)")
-  (yBar := CIE.colorMatchingFunctions "y_bar(lambda)")
-  (zBar := CIE.colorMatchingFunctions "z_bar(lambda)")]
 structure ColorMatchingCoefficients where
   /-- The wavelength, in nanometers.
 
-  {cite "cie2019colour"}[lambda] -/
+  [{cite "cie2019colour"}[lambda]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
   wavelength : ℕ
   /-- The dimensionless value of the color-matching function $`\bar{x}` at the wavelength.
 
-  {cite "cie2019colour"}[x\_bar(lambda)] -/
+  [{cite "cie2019colour"}[x\_bar(lambda)]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
   xBar : ℚ
   /-- The dimensionless value of the color-matching function $`\bar{y}` at the wavelength.
 
-  {cite "cie2019colour"}[y\_bar(lambda)] -/
+  [{cite "cie2019colour"}[y\_bar(lambda)]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
   yBar : ℚ
   /-- The dimensionless value of the color-matching function $`\bar{z}` at the wavelength.
 
-  {cite "cie2019colour"}[z\_bar(lambda)] -/
+  [{cite "cie2019colour"}[z\_bar(lambda)]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
   zBar : ℚ
   deriving DecidableEq
 
 /-- The color-matching coefficients that define the CIE 1931 standard colorimetric observer, at
 wavelengths from 360 nm to 830 nm in steps of 1 nm.
 
-{cite "cie2019colour"}[CIE\_xyz\_1931\_2deg.csv] -/
-@[counterpart CIE.colorMatchingFunctions "CIE_xyz_1931_2deg.csv"]
+[{cite "cie2019colour"}[CIE\_xyz\_1931\_2deg.csv]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
 def observer : List ColorMatchingCoefficients := [
   ⟨360, 0.000129900000, 0.0000039170000, 0.000606100000⟩,
   ⟨361, 0.000145847000, 0.0000043935810, 0.000680879200⟩,

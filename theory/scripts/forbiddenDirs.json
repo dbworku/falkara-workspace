@@ -23,25 +23,8 @@
     "Semantics",
     "Certificate"
   ],
-  "Falkara.References": [
-    "Core",
-    "Falkara.Linter",
-    "Falkara.Mathlib",
-    "Falkara.Simulation",
-    "Falkara.Presentation",
-    "Falkara.Cli",
-    "Translation",
-    "Binding",
-    "TypeScript",
-    "Translator",
-    "Palette",
-    "Design",
-    "Semantics",
-    "Certificate"
-  ],
   "Falkara.Linter": [
     "Core",
-    "Falkara.References",
     "Falkara.Mathlib",
     "Falkara.Simulation",
     "Falkara.Presentation",
@@ -57,7 +40,6 @@
   ],
   "Falkara.Mathlib": [
     "Core",
-    "Falkara.References",
     "Falkara.Simulation",
     "Falkara.Presentation",
     "Falkara.Cli",
@@ -169,7 +151,6 @@
     "Certificate"
   ],
   "Translator.Refusal": [
-    "Falkara.References",
     "Translator.Lean",
     "Translator.Target.Effect",
     "Translator.Target.Lean",
@@ -178,7 +159,6 @@
   ],
   "Translator.Path": [
     "Citation",
-    "Falkara.References",
     "Binding",
     "Translator.Lean",
     "Translator.Target.Effect",

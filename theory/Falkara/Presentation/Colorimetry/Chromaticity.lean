@@ -9,9 +9,6 @@ public import Falkara.Presentation.Colorimetry.Tristimulus
 public import Falkara.Presentation.Rational
 public import Mathlib.Data.Option.NAry
 
-import Citation.Counterpart
-import Falkara.References
-
 /-!
 # Chromaticity
 
@@ -39,14 +36,9 @@ for every field, and the white is the chromaticity of the tristimulus values of 
 
 namespace Falkara.Presentation
 
-open Falkara.References
-
 /-- A property of a color stimulus that its chromaticity coordinates $`x` and $`y` define.
 
 [{cite "cie2020ilv"}[17-23-052]](https://cie.co.at/eilvterm/17-23-052) -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-052"
-  (x := "17-23-053")
-  (y := "17-23-053")]
 structure Chromaticity where
   /-- The quotient of the tristimulus value $`X` and the sum $`X + Y + Z`.
 
@@ -61,7 +53,6 @@ structure Chromaticity where
 /-- Gives the chromaticity coordinate $`z` of the chromaticity, $`z = 1 - x - y`.
 
 [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 def Chromaticity.z (chromaticity : Chromaticity) : ℚ :=
   1 - chromaticity.x - chromaticity.y
 
@@ -69,7 +60,6 @@ def Chromaticity.z (chromaticity : Chromaticity) : ℚ :=
 values, $`x = X / (X + Y + Z)` and $`y = Y / (X + Y + Z)`.
 
 [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 def Chromaticity.ofTristimulus (tristimulus : Tristimulus) : Option Chromaticity :=
   Option.map₂ (fun x y ↦ ⟨x, y⟩)
     (Rat.div? tristimulus.X (tristimulus.X + tristimulus.Y + tristimulus.Z))
@@ -79,7 +69,6 @@ def Chromaticity.ofTristimulus (tristimulus : Tristimulus) : Option Chromaticity
 and their sum.
 
 [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 def Chromaticity.white : Chromaticity :=
   ⟨Tristimulus.white.X / (Tristimulus.white.X + Tristimulus.white.Y + Tristimulus.white.Z),
     Tristimulus.white.Y / (Tristimulus.white.X + Tristimulus.white.Y + Tristimulus.white.Z)⟩
@@ -90,7 +79,6 @@ namespace Chromaticity
 of $`X` and of $`Y` and the sum.
 
 [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 theorem ofTristimulus_eq (tristimulus : Tristimulus) :
     Chromaticity.ofTristimulus tristimulus =
       if tristimulus.X + tristimulus.Y + tristimulus.Z = 0 then none
@@ -102,7 +90,6 @@ theorem ofTristimulus_eq (tristimulus : Tristimulus) :
 /-- The chromaticity coordinates of the white in lowest terms.
 
 [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 theorem white_eq : Chromaticity.white =
     ⟨71740714395483087745 / 229403741865818214921,
       75479154764200873016 / 229403741865818214921⟩ := by
@@ -111,7 +98,6 @@ theorem white_eq : Chromaticity.white =
 /-- The chromaticity of the tristimulus values of the white is the white.
 
 [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 theorem ofTristimulus_white :
     Chromaticity.ofTristimulus Tristimulus.white = some Chromaticity.white := by
   rw [Chromaticity.white_eq, Tristimulus.white_eq]
@@ -122,7 +108,6 @@ stimulus, as the chromaticity coordinates are quotients of the tristimulus value
 $`c\,X / (c\,X + c\,Y + c\,Z) = X / (X + Y + Z)` and likewise for $`y`.
 
 [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
-@[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 theorem ofTristimulus_scale (tristimulus : Tristimulus) (factor : ℚ)
     (nonzero : factor ≠ 0) :
     Chromaticity.ofTristimulus (tristimulus.scale factor) =

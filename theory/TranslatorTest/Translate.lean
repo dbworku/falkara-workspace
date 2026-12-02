@@ -5,7 +5,6 @@ import Binding.Effect.Cli.Filename
 import Translation.Rules
 
 import all Falkara.Cli.Filename
-import all Falkara.References
 import all TranslatorTest.Fixture.Bell
 import all TranslatorTest.Fixture.Carillon
 import all TranslatorTest.Fixture.Clock

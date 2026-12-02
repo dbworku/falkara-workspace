@@ -473,15 +473,13 @@ def curriedRecordOf (context : Reify.Context) (name : Lean.Name) (object : Lean.
   let fields ← record.fields.mapM fun (field, fieldName, fieldType) ↦ do
     let some comment := (ExportTypeScript.clauseOf? environment declaration field).bind (·.comment)
       | Lean.throwError (Refusal.render (.noClauseFieldComment field structureName declaration))
-    let documentation ← documentationOf (Source.documentationOf environment comment
-      (Citation.citationOf? environment (structureName ++ field)).toList)
+    let documentation := Source.documentationOf environment comment (structureName ++ field)
     let parameter := (record.arguments.toList.zip parameterNames).findSome? fun
       (argument, parameterName) ↦ if argument == fieldType then parameterName else none
     return (fieldName, documentation, parameter.getD "")
   let some comment := clause.comment
     | Lean.throwError (Refusal.render (.noClauseComment structureName declaration))
-  let documentation ← documentationOf (Source.documentationOf environment comment
-    (Citation.citationOf? environment structureName).toList)
+  let documentation := Source.documentationOf environment comment structureName
   let arguments ← record.arguments.toList.mapM fun argument ↦
     reify context (fuelOf argument) argument
   return some {

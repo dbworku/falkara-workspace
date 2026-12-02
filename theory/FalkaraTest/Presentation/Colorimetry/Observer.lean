@@ -3,9 +3,6 @@ module
 public import Falkara.Presentation.Colorimetry.Observer
 public import Falkara.Presentation.Colorimetry.Wavelength
 
-import Citation.Counterpart
-import Falkara.References
-
 /-!
 # Observer
 
@@ -25,18 +22,19 @@ asserts the result the compiler computes and lies beyond `propext`, `Classical.c
 `Quot.sound`.
 -/
 
+set_option doc.verso true
+
 public section
 
 namespace Falkara.Presentation
 
-open Falkara.References
-
 /-- The sum of the wavelengths and the sum of the values of each color-matching function equal the
-validation values of the data table, $\sum \lambda = 280\,245\,\mathrm{nm}$,
-$\sum \bar{x}(\lambda) = 106.865\,469\,489\,595$,
-$\sum \bar{y}(\lambda) = 106.856\,917\,101\,171\,9$, and
-$\sum \bar{z}(\lambda) = 106.892\,251\,278\,636$. -/
-@[counterpart CIE.colorMatchingFunctions "sumOfColumns"]
+validation values of the data table, $`\sum \lambda = 280\,245\,\mathrm{nm}`,
+$`\sum \bar{x}(\lambda) = 106.865\,469\,489\,595`,
+$`\sum \bar{y}(\lambda) = 106.856\,917\,101\,171\,9`, and
+$`\sum \bar{z}(\lambda) = 106.892\,251\,278\,636`.
+
+[{cite "cie2019colour"}[sumOfColumns]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
 theorem observer_sumOfColumns :
     observer.foldl (fun sum coefficients ↦ sum + coefficients.wavelength) 0 = 280245 ∧
       observer.foldl (fun sum coefficients ↦ sum + coefficients.xBar) 0 = 106.865469489595 ∧
@@ -45,23 +43,26 @@ theorem observer_sumOfColumns :
   decide +kernel
 
 /-- The values at the sample wavelength equal the validation values of the data table,
-$(\bar{x}, \bar{y}, \bar{z})(479\,\mathrm{nm}) = (0.104\,297\,9, 0.133\,452\,8, 0.856\,619\,3)$. -/
-@[counterpart CIE.colorMatchingFunctions "sampleRow"]
+$`(\bar{x}, \bar{y}, \bar{z})(479\,\mathrm{nm}) = (0.104\,297\,9, 0.133\,452\,8, 0.856\,619\,3)`.
+
+[{cite "cie2019colour"}[sampleRow]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
 theorem observer_sampleRow :
     observer[119]? = some ⟨479, 0.104297900000, 0.1334528000000, 0.856619300000⟩ := by
   decide +kernel
 
 /-- The wavelengths of the observer run from 360 nm to 830 nm in steps of 1 nm,
-$\lambda_i = (360 + i)\,\mathrm{nm}$ for $i = 0, \ldots, 470$. -/
-@[counterpart CIE.colorMatchingFunctions "lambda"]
+$`\lambda_i = (360 + i)\,\mathrm{nm}` for $`i = 0, \ldots, 470`.
+
+[{cite "cie2019colour"}[lambda]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
 theorem observer_wavelengths :
     observer.map (·.wavelength) = (List.range 471).map (360 + ·) := by
   decide +kernel
 
-/-- The wavelengths $w_i$ from 360 nm to 830 nm and the rows of the observer are equal in number,
-and pairing the wavelengths in order with the rows pairs each wavelength with the row at that
-wavelength, $w_i = \lambda_i$ for $i = 0, \ldots, 470$. -/
-@[counterpart CIE.colorMatchingFunctions "lambda"]
+/-- The wavelengths $`w_i` from 360 nm to 830 nm and the rows of the observer are equal in
+number, and pairing the wavelengths in order with the rows pairs each wavelength with the row at
+that wavelength, $`w_i = \lambda_i` for $`i = 0, \ldots, 470`.
+
+[{cite "cie2019colour"}[lambda]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
 theorem wavelengths_zip_observer :
     wavelengths.length = observer.length ∧
       (wavelengths.zip observer).all fun pair ↦ pair.2.wavelength = pair.1.val := by

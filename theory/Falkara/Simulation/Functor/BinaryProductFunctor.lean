@@ -7,9 +7,6 @@ module
 
 public import Mathlib.CategoryTheory.Limits.Types.Products
 
-import Citation.Counterpart
-import Falkara.References
-
 /-!
 # Binary Product Functor
 
@@ -20,13 +17,10 @@ public section
 
 namespace Falkara.Simulation
 
-open Falkara.References
-
 /-- The curried functor of binary products, which maps every type $`X` to the functor
 $`Y \mapsto X \times Y`.
 
 {name}`CategoryTheory.Limits.Types.binaryProductFunctor` -/
-@[counterpart Mathlib.library CategoryTheory.Limits.Types.binaryProductFunctor]
 abbrev binaryProductFunctor := @CategoryTheory.Limits.Types.binaryProductFunctor
 
 end Falkara.Simulation

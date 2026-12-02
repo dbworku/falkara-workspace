@@ -7,8 +7,6 @@ module
 
 public import Mathlib.CategoryTheory.Types.Basic
 
-import Citation.Counterpart
-import Falkara.References
 import Translation.Command
 
 /-!
@@ -43,15 +41,19 @@ public section
 
 namespace Falkara.Simulation
 
-open CategoryTheory Falkara.References
+open CategoryTheory
 
 universe u
 
-/-- The effect functor, the monad of the computations that read requirements of type `R` and either
-fail with a failure of type `E` or give a value, which leaves out what an effect of Effect does
-beyond that: fibers, interruption, concurrency, asynchrony, defects, scopes, schedules, laziness,
-chunking, and the safety of the stack. -/
-@[counterpart Mathlib.library ReaderT]
+-- The documentation names its source in Verso, as the documentation of the theory does, so that
+-- the translator reads it.
+set_option doc.verso true in
+/-- The effect functor, the monad of the computations that read requirements of type {lit}`R` and
+either fail with a failure of type {lit}`E` or give a value, which leaves out what an effect of
+Effect does beyond that: fibers, interruption, concurrency, asynchrony, defects, scopes, schedules,
+laziness, chunking, and the safety of the stack.
+
+{name}`ReaderT` -/
 abbrev EffectFunctor (E R : Type u) : Type u → Type u :=
   ReaderT R (Except E)
 

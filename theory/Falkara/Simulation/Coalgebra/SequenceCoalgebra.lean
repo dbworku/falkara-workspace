@@ -10,8 +10,6 @@ public import Falkara.Simulation.Functor.BinaryProductFunctor
 public import Falkara.Simulation.MonadicStream
 public import Mathlib.CategoryTheory.Endofunctor.Algebra
 
-import Citation.Counterpart
-import Falkara.References
 import Mathlib.Data.Seq.Basic
 
 /-!
@@ -41,15 +39,12 @@ laws hold in every lawful monad as well.
 
 namespace Falkara.Simulation
 
-open Falkara.References
-
 universe u
 
 /-- A sequence coalgebra, which gives from every state either nothing or an output and the next
 state in a monad.
 
-{cite "jacobs2017introduction"}[Section 2.2.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "Section 2.2.1"]
+[{cite "jacobs2017introduction"}[Section 2.2.1]](https://doi.org/10.1017/CBO9781316823187) -/
 abbrev SequenceCoalgebra (Output : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
@@ -59,8 +54,7 @@ abbrev SequenceCoalgebra (Output : Type u) (m : Type u → Type u := Id) [Monad 
 /-- The behavior of a sequence coalgebra, which gives from every state the sequence of the outputs
 that the coalgebra gives from the state on until it gives nothing.
 
-{cite "jacobs2017introduction"}[Definition 2.3.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
+[{cite "jacobs2017introduction"}[Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
 def SequenceCoalgebra.behavior {Output : Type u} (coalgebra : SequenceCoalgebra Output)
     (state : coalgebra.V) : Stream'.Seq Output :=
   Stream'.Seq.corec coalgebra.str state
@@ -69,8 +63,7 @@ def SequenceCoalgebra.behavior {Output : Type u} (coalgebra : SequenceCoalgebra 
 the coalgebra takes from the state on until it gives nothing, each an output with the next state,
 the behavior of the coalgebra whose output is the whole step.
 
-{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
+[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
 def SequenceCoalgebra.steps {Output : Type u} (coalgebra : SequenceCoalgebra Output)
     (state : coalgebra.V) : Stream'.Seq ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
   Stream'.Seq.corec (fun current ↦
@@ -81,7 +74,6 @@ def SequenceCoalgebra.steps {Output : Type u} (coalgebra : SequenceCoalgebra Out
 of the coalgebra.
 
 {name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
-@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def SequenceCoalgebra.mapOutput {Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : SequenceCoalgebra Output m)
     (f : (output : Output) → MappedOutput) : SequenceCoalgebra MappedOutput m where
@@ -94,8 +86,7 @@ def SequenceCoalgebra.mapOutput {Output MappedOutput : Type u} {m : Type u → T
 /-- The behavior of a sequence coalgebra in a monad, which gives from every state the stream in the
 monad of the outputs that the coalgebra gives from the state on until it gives nothing.
 
-{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
+[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
 def SequenceCoalgebra.behaviorM {Output : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (coalgebra : SequenceCoalgebra Output m) (state : coalgebra.V) : MonadicStream m Output :=
   MonadicStream.unfoldOption (fun current ↦
@@ -106,8 +97,7 @@ def SequenceCoalgebra.behaviorM {Output : Type u} {m : Type u → Type u} [Monad
 monad of the steps that the coalgebra takes from the state on until it gives nothing, each an
 output with the next state.
 
-{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
+[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
 def SequenceCoalgebra.stepsM {Output : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (coalgebra : SequenceCoalgebra Output m) (state : coalgebra.V) :
     MonadicStream m ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
@@ -147,7 +137,6 @@ coalgebra under the functor of coalgebras of the natural transformation that map
 the function.
 
 {name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
-@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 theorem mapOutput_eq_functorOfNatTrans_obj {Output MappedOutput : Type u} {m : Type u → Type u}
     [Monad m] [LawfulMonad m] (coalgebra : SequenceCoalgebra Output m)
     (f : (output : Output) → MappedOutput) :
@@ -222,8 +211,7 @@ theorem behaviorM_mapOutput {Output MappedOutput : Type u} {m : Type u → Type 
 state, and otherwise opens with the output that the coalgebra gives and goes on with the behavior at
 the next state.
 
-{cite "jacobs2017introduction"}[Proposition 1.2.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "Proposition 1.2.1"]
+[{cite "jacobs2017introduction"}[Proposition 1.2.1]](https://doi.org/10.1017/CBO9781316823187) -/
 theorem behavior_destruct {Output : Type u}
     (coalgebra : SequenceCoalgebra Output) (state : coalgebra.V) :
     (coalgebra.behavior state).destruct =
@@ -234,8 +222,7 @@ theorem behavior_destruct {Output : Type u}
 otherwise opens with the output that the coalgebra gives and goes on with the behavior at the next
 state.
 
-{cite "jacobs2017introduction"}[Proposition 1.2.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "Proposition 1.2.1"]
+[{cite "jacobs2017introduction"}[Proposition 1.2.1]](https://doi.org/10.1017/CBO9781316823187) -/
 theorem behavior_eq {Output : Type u} (coalgebra : SequenceCoalgebra Output)
     (state : coalgebra.V) :
     let step : Option (Output × coalgebra.V) := coalgebra.str state

@@ -10,7 +10,6 @@ import Binding.Effect.Simulation.Functor.EffectFunctor
 import Binding.Effect.Simulation.Functor.ExponentFunctor
 import Translation.Rules
 import all Binding.Effect.Model
-import all Falkara.References
 import all Falkara.Simulation.Coalgebra
 import all Falkara.Simulation.Coalgebra.MealyMachine
 

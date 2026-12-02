@@ -80,7 +80,6 @@ modules. A module lies in the layer of its longest prefix. -/
 def layers : List (String × List Name) := [
   ("Citation", [`Citation]),
   ("Core", [`Core]),
-  ("References", [`Falkara.References]),
   ("Linter", [`Falkara.Linter]),
   ("Mathlib", [`Falkara.Mathlib]),
   ("Simulation", [`Falkara.Simulation]),

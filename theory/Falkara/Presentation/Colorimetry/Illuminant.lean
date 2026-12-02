@@ -8,9 +8,6 @@ module
 public import Falkara.Presentation.Colorimetry.Wavelength
 public import Mathlib.Data.Rat.Init
 
-import Citation.Counterpart
-import Falkara.References
-
 set_option linter.style.header false
 
 /-!
@@ -47,32 +44,26 @@ reaches the row without comparing the wavelength with every row before it.
 
 namespace Falkara.Presentation
 
-open Falkara.References
-
 /-- A monochromatic component with the value of the relative spectral distribution at its
 wavelength.
 
-{cite "cie2019d65"}[columnHeaders] -/
-@[counterpart CIE.standardIlluminantD65 "columnHeaders"
-  (wavelength := "lambda")
-  (relativeSpectralPower := "S_D65(lambda)")]
+[{cite "cie2019d65"}[columnHeaders]](https://doi.org/10.25039/CIE.DS.hjfjmt59) -/
 structure MonochromaticComponent where
   /-- The wavelength, in nanometers.
 
-  {cite "cie2019d65"}[lambda] -/
+  [{cite "cie2019d65"}[lambda]](https://doi.org/10.25039/CIE.DS.hjfjmt59) -/
   wavelength : ℕ
   /-- The spectral power at the wavelength of the component relative to that at 560 nm, scaled so
   that the value at 560 nm is 100.
 
-  {cite "cie2019d65"}[S\_D65(lambda)] -/
+  [{cite "cie2019d65"}[S\_D65(lambda)]](https://doi.org/10.25039/CIE.DS.hjfjmt59) -/
   relativeSpectralPower : ℚ
   deriving DecidableEq
 
 /-- The monochromatic components that define the illuminant, at wavelengths from 300 nm to 830 nm
 in steps of 1 nm.
 
-{cite "cie2019d65"}[CIE\_std\_illum\_D65.csv] -/
-@[counterpart CIE.standardIlluminantD65 "CIE_std_illum_D65.csv"]
+[{cite "cie2019d65"}[CIE\_std\_illum\_D65.csv]](https://doi.org/10.25039/CIE.DS.hjfjmt59) -/
 def illuminant : List MonochromaticComponent := [
   ⟨300, 0.0341⟩,
   ⟨301, 0.36014⟩,
@@ -609,16 +600,14 @@ def illuminant : List MonochromaticComponent := [
 /-- The illuminant holds a row for each wavelength from 300 nm to 830 nm in steps of 1 nm,
 $`(830 - 300) / 1 + 1 = 531`.
 
-{cite "cie2019d65"}[CIE\_std\_illum\_D65.csv] -/
-@[counterpart CIE.standardIlluminantD65 "CIE_std_illum_D65.csv"]
+[{cite "cie2019d65"}[CIE\_std\_illum\_D65.csv]](https://doi.org/10.25039/CIE.DS.hjfjmt59) -/
 theorem length_illuminant : illuminant.length = 531 := by
   decide +kernel
 
 /-- Gives the relative spectral distribution of the illuminant at a wavelength $`\lambda`,
 $`S(\lambda)`.
 
-{cite "cie2019d65"}[S\_D65(lambda)] -/
-@[counterpart CIE.standardIlluminantD65 "S_D65(lambda)"]
+[{cite "cie2019d65"}[S\_D65(lambda)]](https://doi.org/10.25039/CIE.DS.hjfjmt59) -/
 def relativeSpectralPowerAt (wavelength : Wavelength) : ℚ :=
   (illuminant[wavelength.val - 300]'(by
     have := wavelength.property; rw [length_illuminant]; omega)).relativeSpectralPower

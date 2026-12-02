@@ -7,9 +7,6 @@ module
 
 public import Mathlib.CategoryTheory.Endofunctor.Algebra
 
-import Citation.Counterpart
-import Falkara.References
-
 /-!
 # Coalgebra
 
@@ -20,13 +17,10 @@ public section
 
 namespace Falkara.Simulation
 
-open Falkara.References
-
 /-- A coalgebra of an endofunctor, a carrier with a structure morphism into the object to which the
 endofunctor maps the carrier.
 
 {name}`CategoryTheory.Endofunctor.Coalgebra` -/
-@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra]
 abbrev Coalgebra := @CategoryTheory.Endofunctor.Coalgebra
 
 end Falkara.Simulation

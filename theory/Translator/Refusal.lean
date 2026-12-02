@@ -37,8 +37,6 @@ open Falkara
 
 /-- A reason why the translator writes no TypeScript for the theory or a check fails. -/
 inductive Refusal where
-  /-- A work that a declaration cites has neither a page for every item nor a DOI. -/
-  | noAddress (work : Lean.Name)
   /-- A declaration has no documentation comment, as the theory never gives it a counterpart. -/
   | noComment (name : Lean.Name)
   /-- A field of a structure has no documentation comment, as no clause of the command
@@ -267,7 +265,6 @@ inductive Refusal where
 
 /-- Gives the message of a refusal. -/
 def Refusal.render : Refusal → Lean.MessageData
-  | .noAddress work => m!"`{work}` has neither a page for every item nor a DOI."
   | .noComment name => m!"`{name}` has no documentation comment in TypeScript, as the theory \
       never gives it a counterpart in TypeScript."
   | .noFieldComment structureName field => m!"The field `{field}` of `{structureName}` has no \

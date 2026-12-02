@@ -7,9 +7,6 @@ module
 
 public import Falkara.Simulation.Coalgebra.MealyMachine
 
-import Citation.Counterpart
-import Falkara.References
-
 /-!
 # Deterministic Automaton
 
@@ -58,15 +55,12 @@ state that the last input leads to, which no input asks for.
 
 namespace Falkara.Simulation
 
-open Falkara.References
-
 universe u
 
 /-- A deterministic automaton, which gives from every state an output and the next state upon every
 input in a monad.
 
-{cite "jacobs2017introduction"}[Section 2.2.3] -/
-@[counterpart Jacobs.introductionToCoalgebra "Section 2.2.3"]
+[{cite "jacobs2017introduction"}[Section 2.2.3]](https://doi.org/10.1017/CBO9781316823187) -/
 abbrev DeterministicAutomaton (Input Output : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
@@ -77,8 +71,7 @@ abbrev DeterministicAutomaton (Input Output : Type u) (m : Type u → Type u := 
 the stream of the outputs of the state and of every state that the inputs lead to one after
 another.
 
-{cite "jacobs2017introduction"}[Definition 2.3.1 on streams rather than lists] -/
-@[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1 on streams rather than lists"]
+[{cite "jacobs2017introduction"}[Definition 2.3.1 on streams rather than lists]](https://doi.org/10.1017/CBO9781316823187) -/
 def DeterministicAutomaton.behavior {Input Output : Type u}
     (automaton : DeterministicAutomaton Input Output) (state : automaton.V)
     (inputs : Stream' Input) : Stream' Output :=
@@ -94,7 +87,6 @@ def DeterministicAutomaton.behavior {Input Output : Type u}
 space of the automaton.
 
 {name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
-@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def DeterministicAutomaton.mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u}
     [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m)
     (f : (output : Output) → MappedOutput) : DeterministicAutomaton Input MappedOutput m where
@@ -107,7 +99,6 @@ def DeterministicAutomaton.mapOutput {Input Output MappedOutput : Type u} {m : T
 upon the state space of the automaton.
 
 {name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
-@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def DeterministicAutomaton.mapInput {Input MappedInput Output : Type u} {m : Type u → Type u}
     [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m)
     (f : (input : MappedInput) → Input) : DeterministicAutomaton MappedInput Output m where
@@ -120,7 +111,6 @@ def DeterministicAutomaton.mapInput {Input MappedInput Output : Type u} {m : Typ
 output of the state and the state that the input leads to, upon the state space of the automaton.
 
 {name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
-@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def DeterministicAutomaton.toMealyMachine {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m) :
     MealyMachine Input Output m where
@@ -134,8 +124,7 @@ def DeterministicAutomaton.toMealyMachine {Input Output : Type u} {m : Type u �
 stream of inputs the stream in the monad of the outputs of the state and of every state that the
 inputs lead to one after another.
 
-{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
-@[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
+[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
 def DeterministicAutomaton.behaviorM {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m) (state : automaton.V)
     (inputs : Stream' Input) : MonadicStream m Output :=
@@ -155,7 +144,6 @@ the automaton under the functor of coalgebras of the natural transformation that
 by the function.
 
 {name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
-@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 theorem mapOutput_eq_functorOfNatTrans_obj {Input Output MappedOutput : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (automaton : DeterministicAutomaton Input Output m) (f : (output : Output) → MappedOutput) :
@@ -170,7 +158,6 @@ the image of the automaton under the functor of coalgebras of the natural transf
 every input by the function before the transition takes it.
 
 {name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
-@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 theorem mapInput_eq_functorOfNatTrans_obj {Input MappedInput Output : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (automaton : DeterministicAutomaton Input Output m) (f : (input : MappedInput) → Input) :
@@ -186,7 +173,6 @@ of coalgebras of the natural transformation that gives upon every input the outp
 beside every next state.
 
 {name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
-@[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 theorem toMealyMachine_eq_functorOfNatTrans_obj {Input Output : Type u} {m : Type u → Type u}
     [Monad m] [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m) :
     automaton.toMealyMachine = (CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
@@ -252,8 +238,7 @@ theorem behaviorM_mapInput {Input MappedInput Output : Type u} {m : Type u → T
 output of the state and goes on with the behavior at the state that the first input leads to upon
 the rest of the inputs.
 
-{cite "jacobs2017introduction"}[Exercise 2.2.8.1 on streams rather than lists] -/
-@[counterpart Jacobs.introductionToCoalgebra "Exercise 2.2.8.1 on streams rather than lists"]
+[{cite "jacobs2017introduction"}[Exercise 2.2.8.1 on streams rather than lists]](https://doi.org/10.1017/CBO9781316823187) -/
 theorem behavior_eq {Input Output : Type u}
     (automaton : DeterministicAutomaton Input Output) (state : automaton.V)
     (inputs : Stream' Input) :
@@ -349,9 +334,7 @@ theorem behaviorM_toMealyMachine {Input Output : Type u} {m : Type u → Type u}
 /-- Upon inputs that open with a list, the behavior of a deterministic automaton opens with one
 output more than the list, the outputs of the state and of every state that the list leads to.
 
-{cite "jacobs2017introduction"}[(2.23) at every prefix of a list rather than at one list] -/
-@[counterpart Jacobs.introductionToCoalgebra
-    "(2.23) at every prefix of a list rather than at one list"]
+[{cite "jacobs2017introduction"}[(2.23) at every prefix of a list rather than at one list]](https://doi.org/10.1017/CBO9781316823187) -/
 theorem take_behavior_append {Input Output : Type u}
     (automaton : DeterministicAutomaton Input Output) (state : automaton.V) (inputs : List Input)
     (rest : Stream' Input) :

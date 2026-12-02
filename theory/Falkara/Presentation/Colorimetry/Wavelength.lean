@@ -7,9 +7,6 @@ module
 
 public import Mathlib.Data.Nat.Notation
 
-import Citation.Counterpart
-import Falkara.References
-
 /-!
 # Wavelength
 
@@ -30,19 +27,15 @@ give.
 
 namespace Falkara.Presentation
 
-open Falkara.References
-
 /-- A wavelength at which the theory computes, a whole number of nanometers from 360 nm to
 830 nm.
 
-{cite "cie2019tristimulus"}[Abstract] -/
-@[counterpart CIE.tristimulusValues "Abstract"]
+[{cite "cie2019tristimulus"}[Abstract]](https://doi.org/10.25039/DS11664-3.2019) -/
 abbrev Wavelength := { nanometers : ℕ // 360 ≤ nanometers ∧ nanometers ≤ 830 }
 
 /-- The wavelengths at which the theory computes, from 360 nm to 830 nm in steps of 1 nm.
 
-{cite "cie2019tristimulus"}[Abstract] -/
-@[counterpart CIE.tristimulusValues "Abstract"]
+[{cite "cie2019tristimulus"}[Abstract]](https://doi.org/10.25039/DS11664-3.2019) -/
 def wavelengths : List Wavelength :=
   (List.finRange 471).map fun index ↦ ⟨360 + index.val, by have := index.isLt; omega⟩
 
