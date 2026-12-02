@@ -19,20 +19,14 @@ declarations and the theorems that the command `export_typescript` exports, in t
 lines, the reference to a declaration with the words of its name, the name that a field takes in a
 target, and the documentation that the command gives a declaration, a field, or a function that a
 target derives from a declaration, with the address of every item of a work that the declaration
-cites, which the attribute `counterpart` records: the page
-of the item where the work has a page for every item, and the DOI of the work followed by the label
-of the item otherwise, such as `https://doi.org/10.1017/CBO9781316823187 Definition 1.4.5`, as the
-DOI leads to the work alone. The module defines as well the text of the definition of a declaration
+cites, which the attribute `counterpart` records and `Citation.addressOf?` gives. The module
+defines as well the text of the definition of a declaration
 as the file of its module writes it, from the ranges that Lean holds of the declaration, the modules
 of the theory of a package and of its binding, by their files, and the initializers of the imported
 modules, which every program of the translator, the palette, and the design runs before it imports
 the theory.
 
 ## Implementation Notes
-
-The reading takes the environment alone and no computation of Lean, so it reads the address of an
-item and the DOI of a work by the kernel of Lean, which reduces the field of the declaration of the
-work, as evaluating the declaration takes code that Lean marks `unsafe`.
 
 A comment wraps at 100 columns as the theory writes it, and its lines join into one paragraph, as
 Markdown reads them.
@@ -131,30 +125,16 @@ def fieldNameOf (environment : Lean.Environment) (structureName field : Lean.Nam
   ((ExportTypeScript.fieldClauseOf? environment structureName field).map (·.name)).getD
     field.toString
 
-/-- Gives the text of a string field of a work, such as its DOI, where the field holds some text,
-as the kernel of Lean reduces it. -/
-def textOf (environment : Lean.Environment) (field work : Lean.Name) : Option String :=
-  match Lean.Kernel.whnf environment {} (Lean.mkApp (Lean.mkConst field) (Lean.mkConst work)) with
-  | .ok (.app (.app (.const ``Option.some _) _) (.lit (.strVal text))) => some text
-  | _ => none
-
-/-- Gives the address that a comment cites for an item of a work, the page of the item where the
-work has a page for every item and the DOI of the work followed by the label of the item otherwise,
-or refuses where the work has neither. -/
-def addressOf (environment : Lean.Environment) (item : Citation.Item) : Except Refusal String :=
-  match textOf environment ``Citation.Work.itemAddress item.work,
-      textOf environment ``Citation.Work.doi item.work with
-  | some address, _ => pure s!"{address}{item.label}"
-  | none, some doi => pure s!"https://doi.org/{doi} {item.label}"
-  | none, none => throw (.noAddress item.work)
-
 /-- Gives the documentation of a text, its lines joined into one paragraph, with the address of
 every item that it cites, each once, or refuses where a work has no address. -/
 def documentationOf (environment : Lean.Environment) (text : String)
     (items : List Citation.Item) : Except Refusal Core.Documentation := do
   return {
     text := " ".intercalate ((text.trimAscii.copy.splitOn "\n").map (·.trimAscii.copy))
-    addresses := (← items.mapM (addressOf environment)).eraseDups }
+    addresses := (← items.mapM fun item ↦
+      match Citation.addressOf? environment item with
+      | some address => pure address
+      | none => throw (.noAddress item.work)).eraseDups }
 
 /-- Gives the documentation of a declaration, the comment that the command `export_typescript`
 gives, with the address of the item that the declaration cites, or refuses where the command gives
