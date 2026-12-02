@@ -81,6 +81,7 @@ def layers : List (String × List Name) := [
   ("Citation", [`Citation]),
   ("Core", [`Core]),
   ("References", [`Falkara.References]),
+  ("Linter", [`Falkara.Linter]),
   ("Mathlib", [`Falkara.Mathlib]),
   ("Simulation", [`Falkara.Simulation]),
   ("Presentation", [`Falkara.Presentation]),

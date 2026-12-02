@@ -25,6 +25,23 @@
   ],
   "Falkara.References": [
     "Core",
+    "Falkara.Linter",
+    "Falkara.Mathlib",
+    "Falkara.Simulation",
+    "Falkara.Presentation",
+    "Falkara.Cli",
+    "Translation",
+    "Binding",
+    "TypeScript",
+    "Translator",
+    "Palette",
+    "Design",
+    "Semantics",
+    "Certificate"
+  ],
+  "Falkara.Linter": [
+    "Core",
+    "Falkara.References",
     "Falkara.Mathlib",
     "Falkara.Simulation",
     "Falkara.Presentation",
@@ -41,6 +58,7 @@
   "Falkara.Mathlib": [
     "Core",
     "Falkara.References",
+    "Falkara.Linter",
     "Falkara.Simulation",
     "Falkara.Presentation",
     "Falkara.Cli",
@@ -55,6 +73,7 @@
   ],
   "Falkara.Simulation": [
     "Core",
+    "Falkara.Linter",
     "Falkara.Presentation",
     "Falkara.Cli",
     "Translation",
@@ -68,6 +87,7 @@
   ],
   "Falkara.Presentation": [
     "Core",
+    "Falkara.Linter",
     "Falkara.Simulation",
     "Falkara.Cli",
     "Translation",
@@ -81,6 +101,7 @@
   ],
   "Falkara.Cli": [
     "Core",
+    "Falkara.Linter",
     "Falkara.Simulation",
     "Falkara.Presentation",
     "Translation",

@@ -1,6 +1,7 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
 public import Falkara.Cli.Filename
+public import Falkara.Linter
 public import Falkara.Mathlib.Applicative
 public import Falkara.Mathlib.Stream
 public import Falkara.Presentation.Colorimetry.Chromaticity

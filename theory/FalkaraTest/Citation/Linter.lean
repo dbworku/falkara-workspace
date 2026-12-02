@@ -6,11 +6,12 @@ import Citation.Counterpart
 /-!
 # Linter
 
-The module defines the checks of the linter `counterpart`. The linter refuses a definition of the
-theory that neither cites the item of a work that it states nor gives the reason it states none,
-and passes a definition that gives the reason, a field of a structure that gives it, a theorem, and
-a definition of a module outside the theory. The checks run the linter as if their module were one
-of the theory, as the theory is every module whose name starts with `Falkara`.
+The module defines the checks of the linter `counterpart`. The linter refuses a definition of a
+module in its scope that neither cites the item of a work that it states nor gives the reason it
+states none, and passes a definition that gives the reason, a field of a structure that gives it, a
+theorem, and a definition of a module outside its scope. The checks give the linter a scope of
+their own, every module whose name starts with `FalkaraTest`, and the scope of the theory, which
+their module lies outside.
 -/
 
 public section
@@ -40,17 +41,17 @@ info: [some
 -/
 #guard_msgs in
 #eval show Lean.MetaM (List (Option String)) from do
-  let environment ← Lean.getEnv
-  Lean.withEnv (environment.setMainModule `Falkara.Checks) do
-    [``uncitedDefinition, ``ownDefinition, ``OwnStructure, ``OwnStructure.value,
-        ``uncitedTheorem].mapM fun declaration ↦ do
-      match ← Citation.Linter.counterpart.test declaration with
-      | some message => return some (← message.toString)
-      | none => return none
+  [``uncitedDefinition, ``ownDefinition, ``OwnStructure, ``OwnStructure.value,
+      ``uncitedTheorem].mapM fun declaration ↦ do
+    match ← (Citation.Linter.counterpart (Lean.Name.isPrefixOf `FalkaraTest)).test
+        declaration with
+    | some message => return some (← message.toString)
+    | none => return none
 
 /-- info: none -/
 #guard_msgs in
 #eval show Lean.MetaM (Option String) from do
-  match ← Citation.Linter.counterpart.test ``uncitedDefinition with
+  match ← (Citation.Linter.counterpart (Lean.Name.isPrefixOf `Falkara)).test
+      ``uncitedDefinition with
   | some message => return some (← message.toString)
   | none => return none

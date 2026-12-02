@@ -11,7 +11,6 @@ public meta import Lean.ExtraModUses
 public meta import Lean.Structure -- shake: keep
 
 import Citation.Citation
-import Citation.Linter -- shake: keep
 import Lean.Message
 
 /-!
@@ -65,10 +64,6 @@ attribute reads `none` before it resolves a name, so `none` never names a work.
 The attribute runs while a module compiles, so it lies in a meta section, and it writes into the
 record of `Citation.Citation`, which it imports at both phases, as its functions name the item of a
 work.
-
-The module imports the linter of `Citation.Linter`, which uses nothing of it, so that every module
-that gives a declaration its counterpart brings the linter into the environment that the lint
-driver checks.
 -/
 
 public meta section
