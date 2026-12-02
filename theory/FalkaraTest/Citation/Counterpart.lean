@@ -43,7 +43,7 @@ end Falkara.References
 
 /-- The declaration that the checks cite an item of a work for. -/
 @[counterpart Checks.work "Section 1"]
-def citedDeclaration : ℕ := 0
+def citedDeclaration : Nat := 0
 
 /-- info: some { label := "Section 1", work := `Falkara.References.Checks.work } -/
 #guard_msgs in
@@ -60,7 +60,7 @@ attribute [counterpart Checks.work "Section 1"] Nat.succ
 
 /-- The declaration that the checks cite by the name of a declaration of Lean. -/
 @[counterpart Checks.work Nat.succ]
-def declarationCitingAName : ℕ := 0
+def declarationCitingAName : Nat := 0
 
 /-- info: some { label := "Nat.succ", work := `Falkara.References.Checks.work } -/
 #guard_msgs in
@@ -68,7 +68,7 @@ def declarationCitingAName : ℕ := 0
   return Citation.citationOf? (← Lean.getEnv) ``declarationCitingAName
 
 /-- The declaration that the checks cite a work for that the theory never declares. -/
-def declarationCitingAnUnknownWork : ℕ := 0
+def declarationCitingAnUnknownWork : Nat := 0
 
 /-- error: Unknown constant `Nat.succc` -/
 #guard_msgs in
@@ -81,14 +81,14 @@ attribute [counterpart Checks.wrok "Section 1"] declarationCitingAnUnknownWork
 namespace Falkara.References
 
 /-- The declaration among the works that is no work. -/
-def Checks.number : ℕ := 0
+def Checks.number : Nat := 0
 
 end Falkara.References
 
 /-- The declaration that the checks cite a declaration for that is no work. -/
-def declarationCitingANumber : ℕ := 0
+def declarationCitingANumber : Nat := 0
 
-/-- error: `Falkara.References.Checks.number` is no declaration of a work, as its type is `ℕ` rather than `Citation.Work`. -/
+/-- error: `Falkara.References.Checks.number` is no declaration of a work, as its type is `Nat` rather than `Citation.Work`. -/
 #guard_msgs in
 attribute [counterpart Checks.number "Section 1"] declarationCitingANumber
 
@@ -103,9 +103,9 @@ second of the table. -/
   (second := Checks.table "Column 1")]
 structure Pair where
   /-- The first value of the pair. -/
-  first : ℕ
+  first : Nat
   /-- The second value of the pair. -/
-  second : ℕ
+  second : Nat
 
 /--
 info: (some { label := "Section 2.1", work := `Falkara.References.Checks.work },
@@ -120,7 +120,7 @@ info: (some { label := "Section 2.1", work := `Falkara.References.Checks.work },
 /-- The structure whose clauses the checks refuse. -/
 structure Single where
   /-- The value of the structure. -/
-  value : ℕ
+  value : Nat
 
 /-- error: `other` is no field of `Single`. -/
 #guard_msgs in
@@ -146,7 +146,7 @@ the structure. -/
   (value := Nat.succ)]
 structure Named where
   /-- The value of the structure. -/
-  value : ℕ
+  value : Nat
 
 /-- info: some { label := "Nat.succ", work := `Falkara.References.Checks.work } -/
 #guard_msgs in
@@ -155,7 +155,7 @@ structure Named where
 
 /-- The declaration that the checks give the reason it states no item of a work. -/
 @[counterpart none "a construction of the checks"]
-def ownDeclaration : ℕ := 0
+def ownDeclaration : Nat := 0
 
 /-- info: (none, some "a construction of the checks") -/
 #guard_msgs in
@@ -186,7 +186,7 @@ cites an item of a work that the clause of the field names. -/
   (value := Checks.work "Section 6")]
 structure Own where
   /-- The value of the structure. -/
-  value : ℕ
+  value : Nat
 
 /-- info: some { label := "Section 6", work := `Falkara.References.Checks.work } -/
 #guard_msgs in
@@ -196,7 +196,7 @@ structure Own where
 /-- The structure whose clause the checks refuse, as it names no work of its item. -/
 structure OwnSingle where
   /-- The value of the structure. -/
-  value : ℕ
+  value : Nat
 
 /-- error: The clause of `value` takes the work of its item, as the declaration cites none. -/
 #guard_msgs in

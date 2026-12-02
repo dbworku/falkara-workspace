@@ -6,6 +6,9 @@ Authors: Filip Falcon
 module
 
 public meta import Citation.Citation
+public meta import Lean.Elab.InfoTree.Main
+public meta import Lean.ExtraModUses
+public meta import Lean.Structure -- shake: keep
 
 import Citation.Citation
 import Citation.Linter -- shake: keep

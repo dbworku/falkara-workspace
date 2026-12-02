@@ -7,6 +7,7 @@ module
 
 public import Batteries.Tactic.Lint.Basic
 public meta import Citation.Citation
+public meta import Lean.Meta.Instances
 
 import Citation.Citation
 import Lean.Message

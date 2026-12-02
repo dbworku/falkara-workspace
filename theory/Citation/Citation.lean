@@ -6,7 +6,6 @@ Authors: Filip Falcon
 module
 
 public import Lean.EnvExtension
-public import Mathlib.Data.Nat.Notation
 
 /-!
 # Citation
@@ -44,7 +43,7 @@ structure Work where
   /-- The title of the work as the work writes it. -/
   title : String
   /-- The year in which the work was published. -/
-  year : ℕ
+  year : Nat
   /-- The publisher of the work with its place, where the work names one. -/
   publisher : Option String := none
   /-- The DOI of the work, where the work has one. -/

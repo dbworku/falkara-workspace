@@ -40,13 +40,13 @@ def Checks.work : Citation.Work where
 end Falkara.References
 
 /-- The declaration that the checks give a counterpart in TypeScript. -/
-def markedDeclaration : ℕ := 0
+def markedDeclaration : Nat := 0
 
 export_typescript markedDeclaration
   r"The declaration that the checks mark."
 
 /-- The declaration that the checks leave unmarked. -/
-def unmarkedDeclaration : ℕ := 0
+def unmarkedDeclaration : Nat := 0
 
 export_typescript Nat.succ
   r"The successor of a natural number, which another module declares."
@@ -101,7 +101,7 @@ export_typescript Rack
 /-- The structure whose field keeps its name in TypeScript. -/
 structure Crate where
   /-- The content of the crate. -/
-  content : ℕ
+  content : Nat
 
 export_typescript Crate
   r"The structure whose field keeps its name in TypeScript."
@@ -133,7 +133,7 @@ export_typescript unmarkedDeclaration
 /-- The structure whose clauses the checks refuse. -/
 structure Single where
   /-- The value of the structure. -/
-  value : ℕ
+  value : Nat
 
 /-- error: The clause of `value` takes a name or a comment in TypeScript. -/
 #guard_msgs in
@@ -153,7 +153,7 @@ export_typescript Single
   (coordinate := "Section 4.1")]
 structure Point where
   /-- The coordinate of the point. -/
-  coordinate : ℕ
+  coordinate : Nat
 
 export_typescript Point
   r"A point by its coordinate $\bar{c}$, which keeps every backslash as written."
@@ -179,7 +179,7 @@ info: (some { label := "Section 4", work := `Falkara.References.Checks.work },
 comment under every role. -/
 structure Form where
   /-- The schema of the form. -/
-  schema : ℕ
+  schema : Nat
 
 export_typescript Form
   r"A form by its schema."

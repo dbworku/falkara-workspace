@@ -16,21 +16,21 @@ of the theory, as the theory is every module whose name starts with `Falkara`.
 public section
 
 /-- The definition that the checks lint, which neither cites an item nor gives a reason. -/
-def uncitedDefinition : ℕ := 0
+def uncitedDefinition : Nat := 0
 
 /-- The definition that the checks lint, which gives the reason it states no item. -/
 @[counterpart none "a construction of the checks"]
-def ownDefinition : ℕ := 0
+def ownDefinition : Nat := 0
 
 /-- The structure that the checks lint, which gives the reason it states no item for its field as
 well. -/
 @[counterpart none "a construction of the checks"]
 structure OwnStructure where
   /-- The value of the structure. -/
-  value : ℕ
+  value : Nat
 
 /-- The theorem that the checks lint, which cites nothing. -/
-theorem uncitedTheorem : 0 + 0 = (0 : ℕ) :=
+theorem uncitedTheorem : 0 + 0 = (0 : Nat) :=
   rfl
 
 /--
