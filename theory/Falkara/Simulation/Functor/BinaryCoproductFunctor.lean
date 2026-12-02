@@ -33,7 +33,9 @@ open Falkara.References
 universe u
 
 /-- The functor of binary coproducts with a summand $`B`, which maps every type $`Y` to the
-binary coproduct $`B + Y`. -/
+binary coproduct $`B + Y`.
+
+{name}`CategoryTheory.ofTypeFunctor` -/
 @[counterpart Mathlib.library CategoryTheory.ofTypeFunctor]
 abbrev binaryCoproductFunctor (Summand : Type u) : CategoryTheory.Functor (Type u) (Type u) :=
   CategoryTheory.ofTypeFunctor (Sum Summand)

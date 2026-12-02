@@ -12,6 +12,7 @@ public import Falkara.Simulation.MonadicStream
 public import Mathlib.CategoryTheory.Endofunctor.Algebra
 
 import Citation.Counterpart
+import Falkara.Linter
 import Falkara.References
 
 /-!
@@ -114,7 +115,9 @@ open Falkara.References
 universe u
 
 /-- A Mealy machine, which gives from every state upon every input an output and the next state in a
-monad. -/
+monad.
+
+{cite "jacobs2017introduction"}[Exercise 2.3.2] -/
 @[counterpart Jacobs.introductionToCoalgebra "Exercise 2.3.2"]
 abbrev MealyMachine (Input Output : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
@@ -123,7 +126,9 @@ abbrev MealyMachine (Input Output : Type u) (m : Type u → Type u := Id) [Monad
       (CategoryTheory.ofTypeFunctor m)) (exponentFunctor.obj (Opposite.op Input)))
 
 /-- The behavior of a Mealy machine, which gives from every state upon a stream of inputs the stream
-of the outputs that the machine gives upon the inputs one after another. -/
+of the outputs that the machine gives upon the inputs one after another.
+
+{cite "jacobs2017introduction"}[Definition 2.3.1] -/
 @[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
 def MealyMachine.behavior {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) : Stream' Output :=
@@ -136,7 +141,9 @@ def MealyMachine.behavior {Input Output : Type u} (machine : MealyMachine Input 
 
 /-- The steps of a Mealy machine, which gives from every state upon a stream of inputs the stream of
 the steps that the machine takes upon the inputs one after another, each an output with the next
-state, the behavior of the machine whose output is the whole step. -/
+state, the behavior of the machine whose output is the whole step.
+
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 @[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
 def MealyMachine.steps {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) :
@@ -149,7 +156,9 @@ def MealyMachine.steps {Input Output : Type u} (machine : MealyMachine Input Out
     state inputs
 
 /-- The machine that maps every output of a Mealy machine by a function, upon the state space of
-the machine. -/
+the machine.
+
+{name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
 @[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def MealyMachine.mapOutput {Input Output MappedOutput : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (f : (output : Output) → MappedOutput) :
@@ -162,7 +171,9 @@ def MealyMachine.mapOutput {Input Output MappedOutput : Type u} {m : Type u → 
       Input ⟶ m (MappedOutput × machine.V))
 
 /-- The machine that maps every input by a function before a Mealy machine takes it, upon the state
-space of the machine. -/
+space of the machine.
+
+{name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
 @[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def MealyMachine.mapInput {Input MappedInput Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (f : (input : MappedInput) → Input) :
@@ -173,7 +184,9 @@ def MealyMachine.mapInput {Input MappedInput Output : Type u} {m : Type u → Ty
     (TypeCat.ofHom fun input ↦ step (f input) : MappedInput ⟶ m (Output × machine.V))
 
 /-- The machine that feeds every output of a Mealy machine into another as its input, upon the pairs
-of the states of the two machines. -/
+of the states of the two machines.
+
+{cite "katis2002feedback"}[Definition 2.4] -/
 @[counterpart Katis.feedbackTraceFixedPointSemantics "Definition 2.4"]
 def MealyMachine.series {Input Middle Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (first : MealyMachine Input Middle m) (second : MealyMachine Middle Output m) :
@@ -189,7 +202,9 @@ def MealyMachine.series {Input Middle Output : Type u} {m : Type u → Type u} [
       Input ⟶ m (Output × first.V × second.V))
 
 /-- The machine that runs two Mealy machines side by side, each upon its part of every input, upon
-the pairs of the states of the two machines. -/
+the pairs of the states of the two machines.
+
+{cite "katis2002feedback"}[Definition 2.4] -/
 @[counterpart Katis.feedbackTraceFixedPointSemantics "Definition 2.4"]
 def MealyMachine.parallel {FirstInput FirstOutput SecondInput SecondOutput : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m]
@@ -208,7 +223,9 @@ def MealyMachine.parallel {FirstInput FirstOutput SecondInput SecondOutput : Typ
       FirstInput × SecondInput ⟶ m ((FirstOutput × SecondOutput) × first.V × second.V))
 
 /-- The machine of a function, which gives upon every input the value of the function at the input,
-upon the type of one state. -/
+upon the type of one state.
+
+{cite "katis2002feedback"}[Section 2.2] -/
 @[counterpart Katis.feedbackTraceFixedPointSemantics "Section 2.2"]
 def MealyMachine.ofFunction {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (f : (input : Input) → Output) : MealyMachine Input Output m where
@@ -217,27 +234,33 @@ def MealyMachine.ofFunction {Input Output : Type u} {m : Type u → Type u} [Mon
     (TypeCat.ofHom fun input ↦ pure (f input, state) : Input ⟶ m (Output × PUnit))
 
 /-- The identity machine, which gives every input as its output, the machine of the identity
-function. -/
+function.
+
+{cite "katis2002feedback"}[Definition 2.4] -/
 @[counterpart Katis.feedbackTraceFixedPointSemantics "Definition 2.4"]
 def MealyMachine.identity {Value : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m] :
     MealyMachine Value Value m :=
   MealyMachine.ofFunction fun value ↦ value
 
 /-- The machine that adds the two components of every input, the machine of the sum. -/
-@[counterpart none "a machine of a function that a diagram of signals takes as a leaf"]
+@[counterpart none "a machine of a function that a diagram of signals takes as a leaf",
+  nolint sourced]
 def MealyMachine.add {m : Type → Type} [Monad m] [LawfulMonad m] :
     MealyMachine (Rat × Rat) Rat m :=
   MealyMachine.ofFunction fun pair ↦ pair.1 + pair.2
 
 /-- The machine that multiplies every input by a factor, the machine of the product with the
 factor. -/
-@[counterpart none "a machine of a function that a diagram of signals takes as a leaf"]
+@[counterpart none "a machine of a function that a diagram of signals takes as a leaf",
+  nolint sourced]
 def MealyMachine.scale {m : Type → Type} [Monad m] [LawfulMonad m] (factor : Rat) :
     MealyMachine Rat Rat m :=
   MealyMachine.ofFunction fun value ↦ value * factor
 
 /-- The machine that feeds the second part of every output of a Mealy machine back as the second
-part of its next input, upon the pairs of a state of the machine and the value fed back. -/
+part of its next input, upon the pairs of a state of the machine and the value fed back.
+
+{cite "katis2002feedback"}[Proposition 2.5] -/
 @[counterpart Katis.feedbackTraceFixedPointSemantics "Proposition 2.5"]
 def MealyMachine.feedback {Input Output Loop : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine (Input × Loop) (Output × Loop) m) :
@@ -251,7 +274,9 @@ def MealyMachine.feedback {Input Output Loop : Type u} {m : Type u → Type u} [
       Input ⟶ m (Output × machine.V × Loop))
 
 /-- The behavior of a Mealy machine in a monad, which gives from every state upon a stream of inputs
-the stream in the monad of the outputs that the machine gives upon the inputs one after another. -/
+the stream in the monad of the outputs that the machine gives upon the inputs one after another.
+
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 @[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
 def MealyMachine.behaviorM {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (state : machine.V)
@@ -264,7 +289,9 @@ def MealyMachine.behaviorM {Input Output : Type u} {m : Type u → Type u} [Mona
 
 /-- The steps of a Mealy machine in a monad, which gives from every state upon a stream of inputs
 the stream in the monad of the steps that the machine takes upon the inputs one after another, each
-an output with the next state. -/
+an output with the next state.
+
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 @[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
 def MealyMachine.stepsM {Input Output : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (machine : MealyMachine Input Output m) (state : machine.V) (inputs : Stream' Input) :
@@ -279,7 +306,9 @@ namespace MealyMachine
 
 /-- The machine that maps every output of a Mealy machine by a function is the image of the machine
 under the functor of coalgebras of the natural transformation that maps every output by the
-function. -/
+function.
+
+{name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
 @[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 theorem mapOutput_eq_functorOfNatTrans_obj {Input Output MappedOutput : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m] (machine : MealyMachine Input Output m)
@@ -293,7 +322,9 @@ theorem mapOutput_eq_functorOfNatTrans_obj {Input Output MappedOutput : Type u}
 
 /-- The machine that maps every input by a function before a Mealy machine takes it is the image of
 the machine under the functor of coalgebras of the natural transformation that maps every input by
-the function. -/
+the function.
+
+{name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
 @[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 theorem mapInput_eq_functorOfNatTrans_obj {Input MappedInput Output : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m] (machine : MealyMachine Input Output m)
@@ -503,7 +534,9 @@ theorem behaviorM_series_assoc {Input FirstMiddle SecondMiddle Output : Type u}
 
 /-- The behavior of a Mealy machine at a state upon a stream of inputs opens with the output that
 the machine gives upon the first input and goes on with the behavior at the next state upon the rest
-of the inputs. -/
+of the inputs.
+
+{cite "jacobs2017introduction"}[Exercise 2.3.2.3] -/
 @[counterpart Jacobs.introductionToCoalgebra "Exercise 2.3.2.3"]
 theorem behavior_eq {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) :
@@ -627,7 +660,10 @@ theorem behavior_scale (factor : Rat) (state : PUnit) (inputs : Stream' Rat) :
   behavior_ofFunction _ state inputs
 
 /-- The behavior of the identity machine in series with a Mealy machine is the behavior of the
-machine. -/
+machine.
+
+{cite "katis2002feedback"}[Definition 2.4 for behaviors rather than up to an isomorphism of the
+state spaces] -/
 @[counterpart Katis.feedbackTraceFixedPointSemantics
     "Definition 2.4 for behaviors rather than up to an isomorphism of the state spaces"]
 theorem behavior_identity_series {Input Output : Type u} (machine : MealyMachine Input Output)
@@ -637,7 +673,10 @@ theorem behavior_identity_series {Input Output : Type u} (machine : MealyMachine
   (behavior_series _ _ _ _ _).trans (congrArg _ (behavior_identity _ _))
 
 /-- The behavior of a Mealy machine in series with the identity machine is the behavior of the
-machine. -/
+machine.
+
+{cite "katis2002feedback"}[Definition 2.4 for behaviors rather than up to an isomorphism of the
+state spaces] -/
 @[counterpart Katis.feedbackTraceFixedPointSemantics
     "Definition 2.4 for behaviors rather than up to an isomorphism of the state spaces"]
 theorem behavior_series_identity {Input Output : Type u} (machine : MealyMachine Input Output)
@@ -667,7 +706,10 @@ theorem behavior_series_ofFunction {Input Output MappedOutput : Type u}
     (behavior_mapOutput _ _ _ _).symm
 
 /-- The behavior of three Mealy machines in series is the same whichever two of them compose
-first. -/
+first.
+
+{cite "dilavore2022span"}[Proposition 3.10 for behaviors rather than up to an isomorphism of the
+state spaces] -/
 @[counterpart DiLavore.spanGraph
     "Proposition 3.10 for behaviors rather than up to an isomorphism of the state spaces"]
 theorem behavior_series_assoc {Input FirstMiddle SecondMiddle Output : Type u}
@@ -767,7 +809,9 @@ theorem behavior_feedback_of_eq {Input Output Loop : Type u}
   rfl
 
 /-- Upon inputs that open with a list, the behavior of a Mealy machine opens with as many outputs
-as the list, the same whatever follows the list. -/
+as the list, the same whatever follows the list.
+
+{cite "jacobs2017introduction"}[Exercise 2.3.2.3] -/
 @[counterpart Jacobs.introductionToCoalgebra "Exercise 2.3.2.3"]
 theorem take_behavior_append {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : List Input) (rest other : Stream' Input) :

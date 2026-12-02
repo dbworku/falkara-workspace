@@ -23,7 +23,9 @@ namespace Falkara.Simulation
 open Falkara.References
 
 /-- A coalgebra of an endofunctor, a carrier with a structure morphism into the object to which the
-endofunctor maps the carrier. -/
+endofunctor maps the carrier.
+
+{name}`CategoryTheory.Endofunctor.Coalgebra` -/
 @[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra]
 abbrev Coalgebra := @CategoryTheory.Endofunctor.Coalgebra
 

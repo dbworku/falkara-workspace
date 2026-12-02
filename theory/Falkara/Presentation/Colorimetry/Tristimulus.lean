@@ -66,28 +66,40 @@ namespace Falkara.Presentation
 open Falkara.References
 
 /-- A triple of the amounts $`X`, $`Y`, and $`Z` that match the color of a color stimulus by the
-reference color stimuli $`[X]`, $`[Y]`, and $`[Z]` of the CIE 1931 standard colorimetric system. -/
+reference color stimuli $`[X]`, $`[Y]`, and $`[Z]` of the CIE 1931 standard colorimetric system.
+
+[{cite "cie2020ilv"}[17-23-045]](https://cie.co.at/eilvterm/17-23-045) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-045"
   (X := "17-23-038")
   (Y := "17-23-038")
   (Z := "17-23-038")]
 structure Tristimulus where
-  /-- The amount of the reference color stimulus $`[X]`. -/
+  /-- The amount of the reference color stimulus $`[X]`.
+
+  [{cite "cie2020ilv"}[17-23-038]](https://cie.co.at/eilvterm/17-23-038) -/
   X : ℚ
-  /-- The amount of the reference color stimulus $`[Y]`. -/
+  /-- The amount of the reference color stimulus $`[Y]`.
+
+  [{cite "cie2020ilv"}[17-23-038]](https://cie.co.at/eilvterm/17-23-038) -/
   Y : ℚ
-  /-- The amount of the reference color stimulus $`[Z]`. -/
+  /-- The amount of the reference color stimulus $`[Z]`.
+
+  [{cite "cie2020ilv"}[17-23-038]](https://cie.co.at/eilvterm/17-23-038) -/
   Z : ℚ
   deriving DecidableEq
 
 /-- Gives the tristimulus values of the additive mixture of two color stimuli as the sums of their
-amounts, $`X_1 + X_2`, $`Y_1 + Y_2`, and $`Z_1 + Z_2`. -/
+amounts, $`X_1 + X_2`, $`Y_1 + Y_2`, and $`Z_1 + Z_2`.
+
+[{cite "cie2020ilv"}[17-23-040]](https://cie.co.at/eilvterm/17-23-040) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 def Tristimulus.add (first second : Tristimulus) : Tristimulus :=
   ⟨first.X + second.X, first.Y + second.Y, first.Z + second.Z⟩
 
 /-- Gives the tristimulus values of a factor $`c` of units of a color stimulus as the products of
-the factor and its amounts, $`cX`, $`cY`, and $`cZ`. -/
+the factor and its amounts, $`cX`, $`cY`, and $`cZ`.
+
+[{cite "cie2020ilv"}[17-23-040]](https://cie.co.at/eilvterm/17-23-040) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 def Tristimulus.scale (tristimulus : Tristimulus) (factor : ℚ) : Tristimulus :=
   ⟨factor * tristimulus.X, factor * tristimulus.Y, factor * tristimulus.Z⟩
@@ -97,7 +109,9 @@ sums over the wavelengths $`\lambda` from 360 nm to 830 nm,
 $`X = \sum_{\lambda} \varphi_\lambda(\lambda)\,\bar{x}(\lambda)\,\Delta\lambda`,
 $`Y = \sum_{\lambda} \varphi_\lambda(\lambda)\,\bar{y}(\lambda)\,\Delta\lambda`, and
 $`Z = \sum_{\lambda} \varphi_\lambda(\lambda)\,\bar{z}(\lambda)\,\Delta\lambda` with
-$`\Delta\lambda = 1\,\mathrm{nm}`. -/
+$`\Delta\lambda = 1\,\mathrm{nm}`.
+
+{cite "cie2019tristimulus"}[Abstract] -/
 @[counterpart CIE.tristimulusValues "Abstract"]
 def Tristimulus.ofColorStimulusFunction (colorStimulusFunction : (wavelength : Wavelength) → ℚ) :
     Tristimulus :=
@@ -110,7 +124,9 @@ def Tristimulus.ofColorStimulusFunction (colorStimulusFunction : (wavelength : W
 luminance factor $`Y` is 1,
 $`X = \sum_{\lambda} S(\lambda)\,\bar{x}(\lambda) / \sum_{\lambda} S(\lambda)\,\bar{y}(\lambda)`,
 $`Y = 1`, and
-$`Z = \sum_{\lambda} S(\lambda)\,\bar{z}(\lambda) / \sum_{\lambda} S(\lambda)\,\bar{y}(\lambda)`. -/
+$`Z = \sum_{\lambda} S(\lambda)\,\bar{z}(\lambda) / \sum_{\lambda} S(\lambda)\,\bar{y}(\lambda)`.
+
+[{cite "cie2020ilv"}[17-23-081]](https://cie.co.at/eilvterm/17-23-081) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-081"]
 def Tristimulus.white : Tristimulus :=
   (Tristimulus.ofColorStimulusFunction relativeSpectralPowerAt).scale
@@ -118,7 +134,9 @@ def Tristimulus.white : Tristimulus :=
 
 namespace Tristimulus
 
-/-- The tristimulus values of the white in lowest terms. -/
+/-- The tristimulus values of the white in lowest terms.
+
+[{cite "cie2020ilv"}[17-23-081]](https://cie.co.at/eilvterm/17-23-081) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-081"]
 theorem white_eq : Tristimulus.white =
     ⟨71740714395483087745 / 75479154764200873016, 1,
@@ -126,14 +144,18 @@ theorem white_eq : Tristimulus.white =
   decide +kernel
 
 /-- The additive mixture of two color stimuli is the same in either order,
-$`X_1 + X_2 = X_2 + X_1` and likewise for $`Y` and $`Z`. -/
+$`X_1 + X_2 = X_2 + X_1` and likewise for $`Y` and $`Z`.
+
+[{cite "cie2020ilv"}[17-23-040]](https://cie.co.at/eilvterm/17-23-040) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 theorem add_comm (first second : Tristimulus) : first.add second = second.add first := by
   simp only [Tristimulus.add, Tristimulus.mk.injEq]
   refine ⟨?_, ?_, ?_⟩ <;> grind
 
 /-- The additive mixture of three color stimuli is the same in either grouping,
-$`(X_1 + X_2) + X_3 = X_1 + (X_2 + X_3)` and likewise for $`Y` and $`Z`. -/
+$`(X_1 + X_2) + X_3 = X_1 + (X_2 + X_3)` and likewise for $`Y` and $`Z`.
+
+[{cite "cie2020ilv"}[17-23-040]](https://cie.co.at/eilvterm/17-23-040) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 theorem add_assoc (first second third : Tristimulus) :
     (first.add second).add third = first.add (second.add third) := by
@@ -141,7 +163,9 @@ theorem add_assoc (first second third : Tristimulus) :
   refine ⟨?_, ?_, ?_⟩ <;> grind
 
 /-- A factor of units of the additive mixture of two color stimuli is the mixture of that factor of
-units of each, $`c\,(X_1 + X_2) = c\,X_1 + c\,X_2` and likewise for $`Y` and $`Z`. -/
+units of each, $`c\,(X_1 + X_2) = c\,X_1 + c\,X_2` and likewise for $`Y` and $`Z`.
+
+[{cite "cie2020ilv"}[17-23-040]](https://cie.co.at/eilvterm/17-23-040) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 theorem scale_add (first second : Tristimulus) (factor : ℚ) :
     (first.add second).scale factor = (first.scale factor).add (second.scale factor) := by
@@ -149,7 +173,9 @@ theorem scale_add (first second : Tristimulus) (factor : ℚ) :
   refine ⟨?_, ?_, ?_⟩ <;> grind
 
 /-- The additive mixture of a color stimulus and $`-1` units of it has the tristimulus values of
-black, $`X + (-1)\,X = 0` and likewise for $`Y` and $`Z`. -/
+black, $`X + (-1)\,X = 0` and likewise for $`Y` and $`Z`.
+
+[{cite "cie2020ilv"}[17-23-040]](https://cie.co.at/eilvterm/17-23-040) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-040"]
 theorem add_scale_neg_one (tristimulus : Tristimulus) :
     tristimulus.add (tristimulus.scale (-1)) = ⟨0, 0, 0⟩ := by
@@ -158,7 +184,9 @@ theorem add_scale_neg_one (tristimulus : Tristimulus) :
 
 /-- The tristimulus values of the additive mixture of two color stimulus functions are the sums of
 their tristimulus values, $`X(\varphi_1 + \varphi_2) = X(\varphi_1) + X(\varphi_2)` and likewise for
-$`Y` and $`Z`. -/
+$`Y` and $`Z`.
+
+[{cite "cie2020ilv"}[17-23-033]](https://cie.co.at/eilvterm/17-23-033) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-033"]
 theorem ofColorStimulusFunction_add (first second : (wavelength : Wavelength) → ℚ) :
     Tristimulus.ofColorStimulusFunction (fun wavelength ↦ first wavelength + second wavelength) =
@@ -168,7 +196,9 @@ theorem ofColorStimulusFunction_add (first second : (wavelength : Wavelength) �
 
 /-- The tristimulus values of a color stimulus function multiplied by a factor $`c` are the products
 of the factor and its tristimulus values, $`X(c\,\varphi) = c\,X(\varphi)` and likewise for $`Y` and
-$`Z`. -/
+$`Z`.
+
+{cite "cie2019tristimulus"}[Abstract] -/
 @[counterpart CIE.tristimulusValues "Abstract"]
 theorem ofColorStimulusFunction_scale
     (colorStimulusFunction : (wavelength : Wavelength) → ℚ) (factor : ℚ) :

@@ -6,6 +6,7 @@ Authors: Filip Falcon
 module
 
 import Citation.Counterpart
+import Falkara.Linter
 import Mathlib.Tactic.Attr.Core
 
 /-!
@@ -33,7 +34,7 @@ universe u v
 
 /-- The computation that runs two computations one after another and gives the value that a
 function gives at their values. -/
-@[counterpart none "a candidate for a contribution to Mathlib"]
+@[counterpart none "a candidate for a contribution to Mathlib", nolint sourced]
 def Applicative.map₂ {m : Type u → Type v} [Applicative m] {α β γ : Type u} (f : α → β → γ)
     (a : m α) (b : m β) : m γ :=
   f <$> a <*> b

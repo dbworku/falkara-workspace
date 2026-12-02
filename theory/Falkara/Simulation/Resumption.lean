@@ -9,6 +9,7 @@ public import Mathlib.Data.PFunctor.Univariate.M
 public import Mathlib.Data.Seq.Defs
 
 import Citation.Counterpart
+import Falkara.Linter
 import Falkara.References
 
 /-!
@@ -47,13 +48,17 @@ open Falkara.References
 
 universe u
 
-/-- The polynomial functor that gives either a result or an output and a next state. -/
+/-- The polynomial functor that gives either a result or an output and a next state.
+
+{name}`PFunctor` -/
 @[counterpart Mathlib.library PFunctor]
 def resumptionFunctor (α β : Type u) : PFunctor.{u, u} :=
   ⟨β ⊕ α, fun shape ↦ Sum.elim (fun _ ↦ PEmpty) (fun _ ↦ PUnit) shape⟩
 
 /-- A resumption, a finite or an infinite sequence of outputs that ends in a result where it ends:
-the final coalgebra of the functor that gives either a result or an output and a next state. -/
+the final coalgebra of the functor that gives either a result or an output and a next state.
+
+{name}`PFunctor.M` -/
 @[counterpart Mathlib.library PFunctor.M]
 def Resumption (α β : Type u) : Type u :=
   PFunctor.M (resumptionFunctor α β)
@@ -63,7 +68,9 @@ namespace Resumption
 variable {α β σ : Type u}
 
 /-- The resumption of the outputs that a step gives from a seed on, each from the state that the
-step before gives, which ends with the result that a step gives. -/
+step before gives, which ends with the result that a step gives.
+
+{name}`PFunctor.M.corec` -/
 @[counterpart Mathlib.library PFunctor.M.corec]
 def corec (step : σ → β ⊕ (α × σ)) (state : σ) : Resumption α β :=
   PFunctor.M.corec (fun current ↦
@@ -71,7 +78,9 @@ def corec (step : σ → β ⊕ (α × σ)) (state : σ) : Resumption α β :=
     | .inl result => (⟨.inl result, PEmpty.elim⟩ : resumptionFunctor α β σ)
     | .inr (output, next) => ⟨.inr output, fun _ ↦ next⟩) state
 
-/-- The step of a resumption: its result, or its first output and the rest of it. -/
+/-- The step of a resumption: its result, or its first output and the rest of it.
+
+{name}`PFunctor.M.dest` -/
 @[counterpart Mathlib.library PFunctor.M.dest]
 def destruct (resumption : Resumption α β) : β ⊕ (α × Resumption α β) :=
   match PFunctor.M.dest resumption with
@@ -80,7 +89,8 @@ def destruct (resumption : Resumption α β) : β ⊕ (α × Resumption α β) :
 
 /-- The prefix of a resumption at a count of steps: the first outputs, at most as many as the
 count, and the result where the resumption reaches it within the count. -/
-@[counterpart none "Mathlib states no prefix of a resumption as a list and a result"]
+@[counterpart none "Mathlib states no prefix of a resumption as a list and a result",
+  nolint sourced]
 def take : ℕ → Resumption α β → List α × Option β
   | 0, _ => ([], none)
   | count + 1, resumption =>
@@ -89,7 +99,9 @@ def take : ℕ → Resumption α β → List α × Option β
     | .inr (output, rest) => (take count rest).map (output :: ·) id
 
 /-- The step of the resumption that a step unfolds is the step that the step gives at the seed, with
-the resumption unfolded from the next state. -/
+the resumption unfolded from the next state.
+
+{name}`PFunctor.M.dest_corec` -/
 @[counterpart Mathlib.library PFunctor.M.dest_corec]
 theorem destruct_corec (step : σ → β ⊕ (α × σ)) (state : σ) :
     (corec step state).destruct =
@@ -99,7 +111,9 @@ theorem destruct_corec (step : σ → β ⊕ (α × σ)) (state : σ) :
   rcases step state with result | ⟨output, next⟩ <;> rfl
 
 /-- Every map from the seeds whose step is the step that a step gives is the resumption that the
-step unfolds. -/
+step unfolds.
+
+{name}`PFunctor.M.corec_unique` -/
 @[counterpart Mathlib.library PFunctor.M.corec_unique]
 theorem corec_unique (step : σ → β ⊕ (α × σ)) (f : σ → Resumption α β)
     (h : ∀ state, (f state).destruct = (fun (next : α × σ) ↦ (next.1, f next.2)) <$> step state) :
@@ -122,7 +136,9 @@ theorem corec_unique (step : σ → β ⊕ (α × σ)) (f : σ → Resumption α
     funext position
     exact hrest
 
-/-- The outputs of a resumption, the sequence that forgets its result. -/
+/-- The outputs of a resumption, the sequence that forgets its result.
+
+{name}`Stream'.Seq.corec` -/
 @[counterpart Mathlib.library Stream'.Seq.corec]
 def outputs (resumption : Resumption α β) : Stream'.Seq α :=
   Stream'.Seq.corec (fun current ↦ current.destruct.getRight?) resumption

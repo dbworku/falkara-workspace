@@ -33,11 +33,15 @@ namespace Falkara.Presentation
 open Falkara.References
 
 /-- A wavelength at which the theory computes, a whole number of nanometers from 360 nm to
-830 nm. -/
+830 nm.
+
+{cite "cie2019tristimulus"}[Abstract] -/
 @[counterpart CIE.tristimulusValues "Abstract"]
 abbrev Wavelength := { nanometers : ℕ // 360 ≤ nanometers ∧ nanometers ≤ 830 }
 
-/-- The wavelengths at which the theory computes, from 360 nm to 830 nm in steps of 1 nm. -/
+/-- The wavelengths at which the theory computes, from 360 nm to 830 nm in steps of 1 nm.
+
+{cite "cie2019tristimulus"}[Abstract] -/
 @[counterpart CIE.tristimulusValues "Abstract"]
 def wavelengths : List Wavelength :=
   (List.finRange 471).map fun index ↦ ⟨360 + index.val, by have := index.isLt; omega⟩

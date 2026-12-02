@@ -41,24 +41,34 @@ namespace Falkara.Presentation
 
 open Falkara.References
 
-/-- A property of a color stimulus that its chromaticity coordinates $`x` and $`y` define. -/
+/-- A property of a color stimulus that its chromaticity coordinates $`x` and $`y` define.
+
+[{cite "cie2020ilv"}[17-23-052]](https://cie.co.at/eilvterm/17-23-052) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-052"
   (x := "17-23-053")
   (y := "17-23-053")]
 structure Chromaticity where
-  /-- The quotient of the tristimulus value $`X` and the sum $`X + Y + Z`. -/
+  /-- The quotient of the tristimulus value $`X` and the sum $`X + Y + Z`.
+
+  [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
   x : ℚ
-  /-- The quotient of the tristimulus value $`Y` and the sum $`X + Y + Z`. -/
+  /-- The quotient of the tristimulus value $`Y` and the sum $`X + Y + Z`.
+
+  [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
   y : ℚ
   deriving DecidableEq
 
-/-- Gives the chromaticity coordinate $`z` of the chromaticity, $`z = 1 - x - y`. -/
+/-- Gives the chromaticity coordinate $`z` of the chromaticity, $`z = 1 - x - y`.
+
+[{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 def Chromaticity.z (chromaticity : Chromaticity) : ℚ :=
   1 - chromaticity.x - chromaticity.y
 
 /-- Gives {name}`none` where $`X + Y + Z = 0` and otherwise the chromaticity of the tristimulus
-values, $`x = X / (X + Y + Z)` and $`y = Y / (X + Y + Z)`. -/
+values, $`x = X / (X + Y + Z)` and $`y = Y / (X + Y + Z)`.
+
+[{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 def Chromaticity.ofTristimulus (tristimulus : Tristimulus) : Option Chromaticity :=
   Option.map₂ (fun x y ↦ ⟨x, y⟩)
@@ -66,7 +76,9 @@ def Chromaticity.ofTristimulus (tristimulus : Tristimulus) : Option Chromaticity
     (Rat.div? tristimulus.Y (tristimulus.X + tristimulus.Y + tristimulus.Z))
 
 /-- The chromaticity coordinates of the white, the quotients of its tristimulus values $`X` and $`Y`
-and their sum. -/
+and their sum.
+
+[{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 def Chromaticity.white : Chromaticity :=
   ⟨Tristimulus.white.X / (Tristimulus.white.X + Tristimulus.white.Y + Tristimulus.white.Z),
@@ -75,7 +87,9 @@ def Chromaticity.white : Chromaticity :=
 namespace Chromaticity
 
 /-- The chromaticity of tristimulus values is none where they sum to 0, and otherwise the quotients
-of $`X` and of $`Y` and the sum. -/
+of $`X` and of $`Y` and the sum.
+
+[{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 theorem ofTristimulus_eq (tristimulus : Tristimulus) :
     Chromaticity.ofTristimulus tristimulus =
@@ -85,14 +99,18 @@ theorem ofTristimulus_eq (tristimulus : Tristimulus) :
   unfold Chromaticity.ofTristimulus Rat.div?
   split <;> rfl
 
-/-- The chromaticity coordinates of the white in lowest terms. -/
+/-- The chromaticity coordinates of the white in lowest terms.
+
+[{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 theorem white_eq : Chromaticity.white =
     ⟨71740714395483087745 / 229403741865818214921,
       75479154764200873016 / 229403741865818214921⟩ := by
   decide +kernel
 
-/-- The chromaticity of the tristimulus values of the white is the white. -/
+/-- The chromaticity of the tristimulus values of the white is the white.
+
+[{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 theorem ofTristimulus_white :
     Chromaticity.ofTristimulus Tristimulus.white = some Chromaticity.white := by
@@ -101,7 +119,9 @@ theorem ofTristimulus_white :
 
 /-- The chromaticity of a factor $`c \neq 0` of units of a color stimulus is the chromaticity of the
 stimulus, as the chromaticity coordinates are quotients of the tristimulus values and their sum,
-$`c\,X / (c\,X + c\,Y + c\,Z) = X / (X + Y + Z)` and likewise for $`y`. -/
+$`c\,X / (c\,X + c\,Y + c\,Z) = X / (X + Y + Z)` and likewise for $`y`.
+
+[{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]
 theorem ofTristimulus_scale (tristimulus : Tristimulus) (factor : ℚ)
     (nonzero : factor ≠ 0) :

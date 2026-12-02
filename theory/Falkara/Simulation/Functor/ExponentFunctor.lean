@@ -23,7 +23,9 @@ namespace Falkara.Simulation
 
 open Falkara.References
 
-/-- The exponent functor, which maps every type $`k` to the functor $`Y \mapsto (k \to Y)`. -/
+/-- The exponent functor, which maps every type $`k` to the functor $`Y \mapsto (k \to Y)`.
+
+{name}`CategoryTheory.coyoneda` -/
 @[counterpart Mathlib.library CategoryTheory.coyoneda]
 abbrev exponentFunctor := @CategoryTheory.coyoneda
 

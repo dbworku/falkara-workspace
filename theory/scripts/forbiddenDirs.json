@@ -58,7 +58,6 @@
   "Falkara.Mathlib": [
     "Core",
     "Falkara.References",
-    "Falkara.Linter",
     "Falkara.Simulation",
     "Falkara.Presentation",
     "Falkara.Cli",
@@ -73,7 +72,6 @@
   ],
   "Falkara.Simulation": [
     "Core",
-    "Falkara.Linter",
     "Falkara.Presentation",
     "Falkara.Cli",
     "Translation",
@@ -87,7 +85,6 @@
   ],
   "Falkara.Presentation": [
     "Core",
-    "Falkara.Linter",
     "Falkara.Simulation",
     "Falkara.Cli",
     "Translation",
@@ -101,7 +98,6 @@
   ],
   "Falkara.Cli": [
     "Core",
-    "Falkara.Linter",
     "Falkara.Simulation",
     "Falkara.Presentation",
     "Translation",

@@ -50,20 +50,28 @@ namespace Falkara.Presentation
 open Falkara.References
 
 /-- A monochromatic component with the value of the relative spectral distribution at its
-wavelength. -/
+wavelength.
+
+{cite "cie2019d65"}[columnHeaders] -/
 @[counterpart CIE.standardIlluminantD65 "columnHeaders"
   (wavelength := "lambda")
   (relativeSpectralPower := "S_D65(lambda)")]
 structure MonochromaticComponent where
-  /-- The wavelength, in nanometers. -/
+  /-- The wavelength, in nanometers.
+
+  {cite "cie2019d65"}[lambda] -/
   wavelength : ℕ
   /-- The spectral power at the wavelength of the component relative to that at 560 nm, scaled so
-  that the value at 560 nm is 100. -/
+  that the value at 560 nm is 100.
+
+  {cite "cie2019d65"}[S\_D65(lambda)] -/
   relativeSpectralPower : ℚ
   deriving DecidableEq
 
 /-- The monochromatic components that define the illuminant, at wavelengths from 300 nm to 830 nm
-in steps of 1 nm. -/
+in steps of 1 nm.
+
+{cite "cie2019d65"}[CIE\_std\_illum\_D65.csv] -/
 @[counterpart CIE.standardIlluminantD65 "CIE_std_illum_D65.csv"]
 def illuminant : List MonochromaticComponent := [
   ⟨300, 0.0341⟩,
@@ -599,13 +607,17 @@ def illuminant : List MonochromaticComponent := [
   ⟨830, 60.3125⟩]
 
 /-- The illuminant holds a row for each wavelength from 300 nm to 830 nm in steps of 1 nm,
-$`(830 - 300) / 1 + 1 = 531`. -/
+$`(830 - 300) / 1 + 1 = 531`.
+
+{cite "cie2019d65"}[CIE\_std\_illum\_D65.csv] -/
 @[counterpart CIE.standardIlluminantD65 "CIE_std_illum_D65.csv"]
 theorem length_illuminant : illuminant.length = 531 := by
   decide +kernel
 
 /-- Gives the relative spectral distribution of the illuminant at a wavelength $`\lambda`,
-$`S(\lambda)`. -/
+$`S(\lambda)`.
+
+{cite "cie2019d65"}[S\_D65(lambda)] -/
 @[counterpart CIE.standardIlluminantD65 "S_D65(lambda)"]
 def relativeSpectralPowerAt (wavelength : Wavelength) : ℚ :=
   (illuminant[wavelength.val - 300]'(by

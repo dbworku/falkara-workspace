@@ -53,7 +53,9 @@ open Falkara.References
 universe u
 
 /-- A resumption coalgebra, which gives from every state either a result or an output and the next
-state in a monad. -/
+state in a monad.
+
+{cite "jacobs2017introduction"}[Section 2.2.1] -/
 @[counterpart Jacobs.introductionToCoalgebra "Section 2.2.1"]
 abbrev ResumptionCoalgebra (Output Done : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
@@ -62,7 +64,9 @@ abbrev ResumptionCoalgebra (Output Done : Type u) (m : Type u → Type u := Id) 
       (CategoryTheory.ofTypeFunctor m))
 
 /-- The sequence coalgebra that a resumption coalgebra runs as without its result, which gives
-nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra. -/
+nothing where the resumption coalgebra gives a result, upon the state space of the coalgebra.
+
+{name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
 @[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 def ResumptionCoalgebra.toSequenceCoalgebra {Output Done : Type u} {m : Type u → Type u}
     [Monad m] [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) :
@@ -74,7 +78,9 @@ def ResumptionCoalgebra.toSequenceCoalgebra {Output Done : Type u} {m : Type u �
       m (Option (Output × coalgebra.V)))
 
 /-- The behavior of a resumption coalgebra, which gives from every state the sequence of the outputs
-that the coalgebra gives from the state on until it gives a result. -/
+that the coalgebra gives from the state on until it gives a result.
+
+{cite "jacobs2017introduction"}[Definition 2.3.1] -/
 @[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
 def ResumptionCoalgebra.behavior {Output Done : Type u}
     (coalgebra : ResumptionCoalgebra Output Done) (state : coalgebra.V) : Stream'.Seq Output :=
@@ -82,7 +88,8 @@ def ResumptionCoalgebra.behavior {Output Done : Type u}
 
 /-- The steps of a resumption coalgebra, which gives from every state the sequence of the steps that
 the coalgebra takes from the state on until it gives a result, each an output with the next state.
--/
+
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 @[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
 def ResumptionCoalgebra.steps {Output Done : Type u}
     (coalgebra : ResumptionCoalgebra Output Done) (state : coalgebra.V) :
@@ -90,7 +97,9 @@ def ResumptionCoalgebra.steps {Output Done : Type u}
   coalgebra.toSequenceCoalgebra.steps state
 
 /-- The behavior of a resumption coalgebra in a monad, which gives from every state the stream in
-the monad of the outputs that the coalgebra gives from the state on until it gives a result. -/
+the monad of the outputs that the coalgebra gives from the state on until it gives a result.
+
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 @[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
 def ResumptionCoalgebra.behaviorM {Output Done : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) :
@@ -99,7 +108,9 @@ def ResumptionCoalgebra.behaviorM {Output Done : Type u} {m : Type u → Type u}
 
 /-- The steps of a resumption coalgebra in a monad, which gives from every state the stream in the
 monad of the steps that the coalgebra takes from the state on until it gives a result, each an
-output with the next state. -/
+output with the next state.
+
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 @[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
 def ResumptionCoalgebra.stepsM {Output Done : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) :
@@ -107,7 +118,9 @@ def ResumptionCoalgebra.stepsM {Output Done : Type u} {m : Type u → Type u} [M
   coalgebra.toSequenceCoalgebra.stepsM state
 
 /-- The channel of a resumption coalgebra, which gives from every state the resumption of the
-outputs that the coalgebra gives from the state on and of the result that it gives at last. -/
+outputs that the coalgebra gives from the state on and of the result that it gives at last.
+
+{cite "jacobs2017introduction"}[Definition 2.3.1] -/
 @[counterpart Jacobs.introductionToCoalgebra "Definition 2.3.1"]
 def ResumptionCoalgebra.channel {Output Done : Type u}
     (coalgebra : ResumptionCoalgebra Output Done) (state : coalgebra.V) : Resumption Output Done :=
@@ -117,7 +130,9 @@ def ResumptionCoalgebra.channel {Output Done : Type u}
 
 /-- The channel of a resumption coalgebra in a monad, which gives from every state the resumption in
 the monad of the outputs that the coalgebra gives from the state on and of the result that it gives
-at last. -/
+at last.
+
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 @[counterpart Jacobs.introductionToCoalgebra "generalizes Definition 2.3.1"]
 def ResumptionCoalgebra.channelM {Output Done : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) :
@@ -130,7 +145,9 @@ def ResumptionCoalgebra.channelM {Output Done : Type u} {m : Type u → Type u} 
 namespace ResumptionCoalgebra
 
 /-- The sequence coalgebra of a resumption coalgebra is the image of the coalgebra under the functor
-of coalgebras of the natural transformation that gives nothing in place of a result. -/
+of coalgebras of the natural transformation that gives nothing in place of a result.
+
+{name}`CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans` -/
 @[counterpart Mathlib.library CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans]
 theorem toSequenceCoalgebra_eq_functorOfNatTrans_obj {Output Done : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m]

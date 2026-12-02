@@ -53,11 +53,15 @@ namespace Falkara.Cli
 open Falkara.References
 
 /-- The greatest number of bytes in a filename that every system conforming to the X/Open System
-Interfaces accepts. -/
+Interfaces accepts.
+
+{cite "ieee2024posix"}[\{\_XOPEN\_NAME\_MAX\}] -/
 @[counterpart IEEE.portableOperatingSystemInterface "{_XOPEN_NAME_MAX}"]
 def maximumFilenameLength : ℕ := 255
 
-/-- The names that Windows reserves for devices, alone or followed by an extension. -/
+/-- The names that Windows reserves for devices, alone or followed by an extension.
+
+[{cite "microsoft2024naming"}[naming-conventions]](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions) -/
 @[counterpart Microsoft.namingFiles "naming-conventions"]
 def reservedNames : List String :=
   ["CON", "PRN", "AUX", "NUL",
@@ -66,18 +70,24 @@ def reservedNames : List String :=
 
 /-- The portable filename character set, as the standard lists it: the letters from {lit}`A` to
 {lit}`Z` and from {lit}`a` to {lit}`z`, the digits from {lit}`0` to {lit}`9`, {lit}`.`, {lit}`_`,
-and {lit}`-`. -/
+and {lit}`-`.
+
+{cite "ieee2024posix"}[3.265] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.265"]
 def portableFilenameCharacters : List Char :=
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-".toList
 
-/-- Tells whether a character is in the portable filename character set. -/
+/-- Tells whether a character is in the portable filename character set.
+
+{cite "ieee2024posix"}[3.265] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.265"]
 def isPortableFilenameCharacter (character : Char) : Bool :=
   portableFilenameCharacters.contains character
 
 /-- Tells whether a name is a portable filename, 1 to 255 characters of the portable filename
-character set. -/
+character set.
+
+{cite "ieee2024posix"}[3.264] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.264"]
 def isPortableFilename (name : String) : Bool :=
   let characters := name.toList
@@ -85,19 +95,25 @@ def isPortableFilename (name : String) : Bool :=
     characters.all fun character ↦ isPortableFilenameCharacter character
 
 /-- Tells whether a name starts with a hyphen-minus, which a program takes as an option when the
-name is passed as an argument on the command line. -/
+name is passed as an argument on the command line.
+
+{cite "ieee2024posix"}[3.264] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.264"]
 def hasLeadingHyphenMinus (name : String) : Bool :=
   name.toList.head?.any fun character ↦ character == '-'
 
 /-- Tells whether a name ends with a period, which Windows drops from the name of a file or a
-directory. -/
+directory.
+
+[{cite "microsoft2024naming"}[naming-conventions]](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions) -/
 @[counterpart Microsoft.namingFiles "naming-conventions"]
 def hasTrailingPeriod (name : String) : Bool :=
   name.toList.getLast?.any fun character ↦ character == '.'
 
 /-- Tells whether a name is one that Windows reserves for a device, alone or followed by an
-extension, in either case. -/
+extension, in either case.
+
+[{cite "microsoft2024naming"}[naming-conventions]](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions) -/
 @[counterpart Microsoft.namingFiles "naming-conventions"]
 def isReservedName (name : String) : Bool :=
   reservedNames.contains
@@ -106,13 +122,17 @@ def isReservedName (name : String) : Bool :=
 
 /-- Tells whether a name is a filename that names a file or a directory in the same way on every
 system, a portable filename that starts with no hyphen-minus, ends with no period, and is no name
-that Windows reserves. -/
+that Windows reserves.
+
+{cite "ieee2024posix"}[3.146] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.146"]
 def isFilename (name : String) : Bool :=
   isPortableFilename name && !hasLeadingHyphenMinus name && !hasTrailingPeriod name &&
     !isReservedName name
 
-/-- A filename that names a file or a directory in the same way on every system. -/
+/-- A filename that names a file or a directory in the same way on every system.
+
+{cite "ieee2024posix"}[3.146] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.146"]
 abbrev Filename := { name : String // isFilename name = true }
 
@@ -120,7 +140,9 @@ abbrev Filename := { name : String // isFilename name = true }
 hyphen-minus, ends with no period, and is no name that Windows reserves,
 $`\mathrm{isFilename}(n) \iff \mathrm{isPortableFilename}(n) \land
 \neg\,\mathrm{hasLeadingHyphenMinus}(n) \land \neg\,\mathrm{hasTrailingPeriod}(n) \land
-\neg\,\mathrm{isReservedName}(n)`. -/
+\neg\,\mathrm{isReservedName}(n)`.
+
+{cite "ieee2024posix"}[3.146] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.146"]
 theorem isFilename_iff (name : String) :
     isFilename name = true ↔
@@ -128,58 +150,82 @@ theorem isFilename_iff (name : String) :
         hasTrailingPeriod name = false ∧ isReservedName name = false := by
   simp only [isFilename, Bool.and_eq_true, Bool.not_eq_true', and_assoc]
 
-/-- Dot is no filename, as it ends with a period. -/
+/-- Dot is no filename, as it ends with a period.
+
+{cite "ieee2024posix"}[3.110] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.110"]
 theorem isFilename_dot : isFilename "." = false := by decide +kernel
 
-/-- Dot-dot is no filename, as it ends with a period. -/
+/-- Dot-dot is no filename, as it ends with a period.
+
+{cite "ieee2024posix"}[3.111] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.111"]
 theorem isFilename_dotDot : isFilename ".." = false := by decide +kernel
 
-/-- A name of a device followed by an extension is a name that Windows reserves. -/
+/-- A name of a device followed by an extension is a name that Windows reserves.
+
+[{cite "microsoft2024naming"}[naming-conventions]](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions) -/
 @[counterpart Microsoft.namingFiles "naming-conventions"]
 theorem isReservedName_extension : isReservedName "NUL.txt" = true := by decide +kernel
 
-/-- A name of a device followed by several extensions is a name that Windows reserves. -/
+/-- A name of a device followed by several extensions is a name that Windows reserves.
+
+[{cite "microsoft2024naming"}[naming-conventions]](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions) -/
 @[counterpart Microsoft.namingFiles "naming-conventions"]
 theorem isReservedName_extensions : isReservedName "NUL.tar.gz" = true := by decide +kernel
 
-/-- A name of a device in lowercase is a name that Windows reserves. -/
+/-- A name of a device in lowercase is a name that Windows reserves.
+
+[{cite "microsoft2024naming"}[naming-conventions]](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions) -/
 @[counterpart Microsoft.namingFiles "naming-conventions"]
 theorem isReservedName_lowercase : isReservedName "nul" = true := by decide +kernel
 
-/-- A name that a program would take as an option starts with a hyphen-minus. -/
+/-- A name that a program would take as an option starts with a hyphen-minus.
+
+{cite "ieee2024posix"}[3.264] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.264"]
 theorem hasLeadingHyphenMinus_option : hasLeadingHyphenMinus "-rf" = true := by decide +kernel
 
-/-- A name of portable filename characters that meets every condition is a filename. -/
+/-- A name of portable filename characters that meets every condition is a filename.
+
+{cite "ieee2024posix"}[3.146] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.146"]
 theorem isFilename_portable : isFilename "README.md" = true := by decide +kernel
 
 namespace Filename
 
-/-- A filename $`f` is a portable filename, $`\mathrm{isPortableFilename}(f)`. -/
+/-- A filename $`f` is a portable filename, $`\mathrm{isPortableFilename}(f)`.
+
+{cite "ieee2024posix"}[3.264] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.264"]
 theorem isPortableFilename_val (filename : Filename) : isPortableFilename filename.val = true :=
   ((isFilename_iff filename.val).mp filename.property).1
 
-/-- A filename $`f` never starts with a hyphen-minus, $`\neg\,\mathrm{hasLeadingHyphenMinus}(f)`. -/
+/-- A filename $`f` never starts with a hyphen-minus, $`\neg\,\mathrm{hasLeadingHyphenMinus}(f)`.
+
+{cite "ieee2024posix"}[3.264] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.264"]
 theorem hasLeadingHyphenMinus_val (filename : Filename) :
     hasLeadingHyphenMinus filename.val = false :=
   ((isFilename_iff filename.val).mp filename.property).2.1
 
-/-- A filename $`f` never ends with a period, $`\neg\,\mathrm{hasTrailingPeriod}(f)`. -/
+/-- A filename $`f` never ends with a period, $`\neg\,\mathrm{hasTrailingPeriod}(f)`.
+
+[{cite "microsoft2024naming"}[naming-conventions]](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions) -/
 @[counterpart Microsoft.namingFiles "naming-conventions"]
 theorem hasTrailingPeriod_val (filename : Filename) : hasTrailingPeriod filename.val = false :=
   ((isFilename_iff filename.val).mp filename.property).2.2.1
 
-/-- A filename $`f` is never a name that Windows reserves, $`\neg\,\mathrm{isReservedName}(f)`. -/
+/-- A filename $`f` is never a name that Windows reserves, $`\neg\,\mathrm{isReservedName}(f)`.
+
+[{cite "microsoft2024naming"}[naming-conventions]](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions) -/
 @[counterpart Microsoft.namingFiles "naming-conventions"]
 theorem isReservedName_val (filename : Filename) : isReservedName filename.val = false :=
   ((isFilename_iff filename.val).mp filename.property).2.2.2
 
-/-- A filename $`f` is never dot, $`f \neq \mathtt{.}`. -/
+/-- A filename $`f` is never dot, $`f \neq \mathtt{.}`.
+
+{cite "ieee2024posix"}[3.110] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.110"]
 theorem val_ne_dot (filename : Filename) : filename.val ≠ "." := by
   intro equal
@@ -187,7 +233,9 @@ theorem val_ne_dot (filename : Filename) : filename.val ≠ "." := by
   rw [equal, isFilename_dot] at condition
   exact Bool.false_ne_true condition
 
-/-- A filename $`f` is never dot-dot, $`f \neq \mathtt{..}`. -/
+/-- A filename $`f` is never dot-dot, $`f \neq \mathtt{..}`.
+
+{cite "ieee2024posix"}[3.111] -/
 @[counterpart IEEE.portableOperatingSystemInterface "3.111"]
 theorem val_ne_dotDot (filename : Filename) : filename.val ≠ ".." := by
   intro equal
