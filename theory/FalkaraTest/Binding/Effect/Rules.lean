@@ -66,6 +66,8 @@ resumptionUnfold: Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stre
 monadicResumptionUnfold: Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(b, Function.flow(a, Effect.map((step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] as const)))))) (assumption)
 rationalDivide: Rational.divide(a, b) (assumption)
 rationalQuotient: Option.getOrElse(Rational.divide(a, b), Function.constant(Rational.fromBigInt(0n))) (assumption)
+rationalMinimum: Rational.min(a, b) (assumption)
+rationalMaximum: Rational.max(a, b) (assumption)
 optionMap₂: Option.zipWith(b, c, (current, input) => step) (assumption)
 monadMap₂: Effect.zipWith(b, c, (current, input) => step) (assumption)
 resumptionOutputs: Stream.fromChannel(a) (assumption)

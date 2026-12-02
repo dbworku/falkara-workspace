@@ -142,7 +142,7 @@ export const Primitive = Schema.Struct({
 /** A primitive of the theory as the editor offers it. */
 export type Primitive = typeof Primitive.Type;
 
-/** An operation of the field of the rational numbers as the editor offers it: its primitive, a box that takes the two operands at `first` and `second` and gives the value at `output`, and the function that computes it, as the target Effect writes it. */
+/** An operation of the field of the rational numbers or of their order as the editor offers it: its primitive, a box that takes the two operands at `first` and `second` and gives the value at `output`, and the function that computes it, as the target Effect writes it. */
 export type Operation = {
   /** The primitive of the operation. */
   readonly primitive: Primitive;
@@ -163,7 +163,7 @@ export { primitives } from '#src/Palette.theory';
 export { plumbing } from '#src/Palette.theory';
 
 /**
- * The operations of the field of the rational numbers: the addition, the subtraction, the multiplication and the division, each the function of Mathlib at the rational numbers, the division 0 where the divisor is 0, as Mathlib states it. A box of an operation takes its two operands at `first` and `second` and gives the value at `output`, and the checker compiles it into the machine of the function that applies the operation to them, `theory/Checker/Design/Wiring.lean`; its text in Lean is the operation at the operands, and its text in Effect the function that the target Effect writes for it, which a run computes it by.
+ * The operations of the field of the rational numbers: the addition, the subtraction, the multiplication and the division, and of their order, the minimum and the maximum, each the function of Mathlib at the rational numbers, the division 0 where the divisor is 0, as Mathlib states it. A box of an operation takes its two operands at `first` and `second` and gives the value at `output`, and the checker compiles it into the machine of the function that applies the operation to them, `theory/Checker/Design/Wiring.lean`; its text in Lean is the operation at the operands, and its text in Effect the function that the target Effect writes for it, which a run computes it by.
  */
 export { operations } from '#src/Palette.theory';
 
@@ -221,13 +221,13 @@ export const ofBox = (
         },
   );
 
-/** A schema of the categories the palette groups the primitives in, in the order a design flows: the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, the operations of the field of the rational numbers upon the signals of a diagram, and the plumbing of the signals of a diagram. */
+/** A schema of the categories the palette groups the primitives in: first the operations upon the signals of a diagram, which a diagram takes most, then in the order a design flows the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, and the plumbing of the signals of a diagram. */
 export const Category = Schema.Literals([
+  'operations',
   'machines',
   'transformations',
   'compositions',
   'runs',
-  'operations',
   'signals',
 ]);
 
@@ -236,11 +236,11 @@ export type Category = typeof Category.Type;
 
 /** The categories in the order the palette shows them, each with its title. */
 export const categories: ReadonlyArray<{ readonly category: Category; readonly title: string }> = [
+  { category: 'operations', title: 'Operations' },
   { category: 'machines', title: 'Machines' },
   { category: 'transformations', title: 'Transformations' },
   { category: 'compositions', title: 'Compositions' },
   { category: 'runs', title: 'Runs' },
-  { category: 'operations', title: 'Operations' },
   { category: 'signals', title: 'Signals' },
 ];
 

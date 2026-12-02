@@ -52,11 +52,11 @@ const colors = {
 
 /** The categories of the palette, each with three colors of its own hue, so that a person tells the categories apart, in the palette and on the canvas, by more than their glyphs: the surface of its group in the palette, the tint its glyph and the header of a box of it sit on, and the ink of its glyph. */
 const categories = [
+  'operations',
   'machines',
   'transformations',
   'compositions',
   'runs',
-  'operations',
   'signals',
 ] as const;
 

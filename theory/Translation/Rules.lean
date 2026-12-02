@@ -135,6 +135,8 @@ translation_rule HAdd.hAdd 6 at Rat primitive rationalAdd
 translation_rule HSub.hSub 6 at Rat primitive rationalSubtract
 translation_rule HMul.hMul 6 at Rat primitive rationalMultiply
 translation_rule HDiv.hDiv 6 at Rat primitive rationalQuotient
+translation_rule Min.min 4 at Rat primitive rationalMinimum
+translation_rule Max.max 4 at Rat primitive rationalMaximum
 translation_rule Option.some 2 primitive optionSome
 translation_rule Option.none 1 primitive optionNone
 translation_rule Stream'.map 4 primitive streamMap

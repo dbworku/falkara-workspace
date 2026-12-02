@@ -17,8 +17,8 @@ The module defines the compiler of a diagram of signals into a term of the gramm
 machines, and the term of Lean that a term of the grammar takes. A diagram of signals is a design,
 `<Name>.wiring.json`, whose wires carry the signals of its boxes: every input of the diagram, every
 machine of a box, a leaf, every operation of a box, the machine of the function that applies the
-operation to the two operands at its input ports, and the plumbing of pairs, each a step of the
-signals, and every delay,
+operation to the two operands at its input ports, every constant, which gives the value of its
+parameter at every step, and the plumbing of pairs, each a step of the signals, and every delay,
 which gives at every step the value that its input took at the step before, from an initial value.
 The term of a diagram is the feedback of all its delays around the machine of one step, which runs
 the leaves one after another, every leaf beside the environment of the signals before it, the
@@ -68,6 +68,8 @@ inductive Selection where
   | second (of : Selection)
   /-- The pair of the values of two selections. -/
   | pair (first second : Selection)
+  /-- The value of a constant box, by the id of the box, whatever the argument. -/
+  | constant (id : String)
   deriving Repr, BEq, Inhabited
 
 /-- A term of the grammar of the wiring of machines, whose types are closed types of Lean. -/
@@ -119,6 +121,8 @@ structure Leaves where
   /-- The ids of the leaf boxes of operations, whose machine takes the two operands of its
   operation at the two input ports of its box. -/
   operations : List String := []
+  /-- The term and the type of the value of every constant box. -/
+  constants : List (String × Lean.Expr × Lean.Expr) := []
   deriving Repr, BEq
 
 /-- The constants of the grammar, each a closed term of Lean: the type of one value and its value,
@@ -296,9 +300,9 @@ inductive Refusal where
   | notAPair (box port : String) (type : Lean.Expr)
   deriving Repr, BEq
 
-/-- The kind of a box of a diagram: an input, an output, a delay, the pair of two values, the first
-or the second component of a pair, a leaf with the types of its machine, or an operation with the
-types of its machine. -/
+/-- The kind of a box of a diagram: an input, an output, a delay, a constant, the pair of two
+values, the first or the second component of a pair, a leaf with the types of its machine, or an
+operation with the types of its machine. -/
 inductive Kind where
   /-- An input of the diagram, a source of a signal. -/
   | input
@@ -306,6 +310,8 @@ inductive Kind where
   | output
   /-- A delay, which gives the value that its input took at the step before. -/
   | delay
+  /-- A constant, which gives one value at every step. -/
+  | constant
   /-- The pair of two signals. -/
   | pair
   /-- The first component of a signal that is a pair. -/
@@ -321,7 +327,7 @@ inductive Kind where
 
 /-- Gives the input ports of a kind of box. -/
 def Kind.inputs : Kind → List String
-  | .input => []
+  | .input | .constant => []
   | .output => ["signal"]
   | .delay | .leaf _ => ["input"]
   | .pair | .operation _ => ["first", "second"]
@@ -331,7 +337,7 @@ def Kind.inputs : Kind → List String
 def Kind.outputs : Kind → List String
   | .input => ["signal"]
   | .output => []
-  | .delay | .leaf _ | .operation _ => ["output"]
+  | .delay | .constant | .leaf _ | .operation _ => ["output"]
   | .pair => ["pair"]
   | .first | .second => ["value"]
 
@@ -341,6 +347,7 @@ leaf starts from. -/
 def Kind.parameters : Kind → List String
   | .input => ["inputs"]
   | .delay => ["initial"]
+  | .constant => ["value"]
   | .leaf _ => ["state"]
   | .output | .pair | .first | .second | .operation _ => []
 
@@ -376,25 +383,28 @@ def Selection.rebase (base : Selection) : Selection → Selection
   | .first of => .first (Selection.rebase base of)
   | .second of => .second (Selection.rebase base of)
   | .pair left right => .pair (Selection.rebase base left) (Selection.rebase base right)
+  | .constant id => .constant id
 
 /-- Gives the term of Lean and the type of the value that a selection gives from a value of a type,
-or none where it takes a component of a value that is no pair. -/
-def Grammar.selectionOf (grammar : Grammar) (type value : Lean.Expr) :
+the value of a constant box as the leaves give it, or none where it takes a component of a value
+that is no pair or the leaves give no constant box of its id. -/
+def Grammar.selectionOf (grammar : Grammar) (leaves : Leaves) (type value : Lean.Expr) :
     Selection → Option (Lean.Expr × Lean.Expr)
   | .whole => some (value, type)
   | .first of => do
-    let (pair, pairType) ← grammar.selectionOf type value of
+    let (pair, pairType) ← grammar.selectionOf leaves type value of
     let (first, second) ← grammar.componentsOf pairType
     return (Lean.mkApp3 grammar.first first second pair, first)
   | .second of => do
-    let (pair, pairType) ← grammar.selectionOf type value of
+    let (pair, pairType) ← grammar.selectionOf leaves type value of
     let (first, second) ← grammar.componentsOf pairType
     return (Lean.mkApp3 grammar.second first second pair, second)
   | .pair first second => do
-    let (firstValue, firstType) ← grammar.selectionOf type value first
-    let (secondValue, secondType) ← grammar.selectionOf type value second
+    let (firstValue, firstType) ← grammar.selectionOf leaves type value first
+    let (secondValue, secondType) ← grammar.selectionOf leaves type value second
     return (Lean.mkApp4 grammar.pair firstType secondType firstValue secondValue,
       Lean.mkApp2 grammar.product firstType secondType)
+  | .constant id => leaves.constants.lookup id
 
 /-- Gives the term of Lean of a term of the grammar with the types of its inputs and its outputs,
 given the term of the machine of every leaf box by its id, or none where a box has no term or no
@@ -406,7 +416,7 @@ def Term.toExpr (grammar : Grammar) (leaves : Leaves) (machines : String → Opt
     return (← machines id, leaf.input, leaf.output)
   | .identity type => some ((Lean.mkApp grammar.identity type).headBeta, type, type)
   | .ofFunction domain selection => do
-    let (body, codomain) ← grammar.selectionOf domain (.bvar 0) selection
+    let (body, codomain) ← grammar.selectionOf leaves domain (.bvar 0) selection
     return ((Lean.mkApp3 grammar.ofFunction domain codomain
       (.lam `value domain body .default)).headBeta, domain, codomain)
   | .series first second => do
@@ -472,6 +482,7 @@ def kindOf (leaves : Leaves) (box : Design.Box) : Except Refusal Kind :=
   | none, "Wiring.input" => pure .input
   | none, "Wiring.output" => pure .output
   | none, "Wiring.delay" => pure .delay
+  | none, "Wiring.constant" => pure .constant
   | none, "Wiring.pair" => pure .pair
   | none, "Wiring.first" => pure .first
   | none, "Wiring.second" => pure .second
@@ -496,6 +507,7 @@ def typesOf (grammar : Grammar) (leaves : Leaves) (design : Design)
       if (known.lookup (box.id, port)).isSome then return none
       let type ← match kind with
         | .input => pure (leaves.inputs.lookup box.id)
+        | .constant => pure ((leaves.constants.lookup box.id).map (·.2))
         | .leaf leaf | .operation leaf => pure (some leaf.output)
         | .output => pure none
         | .delay => pure (typeAt box.id "input")
@@ -598,6 +610,8 @@ def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Ref
             selections.map fun (port, selection) ↦
               (port, Selection.rebase (.first .whole) selection),
           steps ++ [step])
+      | some .constant =>
+        return (environment, ((box.id, "output"), .constant box.id) :: selections, steps)
       | some .pair =>
         return (environment,
           ((box.id, "pair"), .pair (← selectionAt "first") (← selectionAt "second")) :: selections,
@@ -645,6 +659,7 @@ def Selection.toJson : Selection → Lean.Json
   | .second inner => .mkObj [("_tag", "Second"), ("of", inner.toJson)]
   | .pair left right =>
     .mkObj [("_tag", "Pair"), ("first", left.toJson), ("second", right.toJson)]
+  | .constant id => .mkObj [("_tag", "Constant"), ("id", id)]
 
 /-- Gives the JSON of a term without its types, an object that names its case by `_tag`, which the
 editor runs by the functions of Falkara Simulation. -/

@@ -35,7 +35,8 @@ or the value of its parameter `state` at its state space, or the one value of th
 where the state space is that type and the box gives neither. The types of a leaf are those of the
 machine of a function at the identity monad that its type unifies with, as every Mealy machine at
 the identity monad is one at a pair of types. A parameter, the stream of an input, and the initial
-value of a delay take a value in place of a text, whose term the grammar gives, as the checker
+value of a delay take a value in place of a text, and so does the value of a constant, which takes
+its type from its value, whose term the grammar gives, as the checker
 gives it.
 
 The grammar is the one of `Palette.Grammar`, which the image of the checker holds as well, so the
@@ -164,6 +165,24 @@ def inputOf (rules : List Translation.Rule) (grammar : Wiring.Grammar) (box : De
   if element.hasMVar then throwThe DesignRefusal (.undeterminedType box.id (← printedOf value))
   return (value, element)
 
+/-- Gives the value of a constant box with its type, or refuses with the reason where its value has
+no text and no value, does not elaborate, or leaves its type open. -/
+def constantOf (grammar : Wiring.Grammar) (box : Design.Box) :
+    ExceptT DesignRefusal Lean.Elab.TermElabM (Lean.Expr × Lean.Expr) := do
+  if let (true, some value) := (isBlank (box.parameters.lookup "value"),
+      box.values.lookup "value") then
+    match grammar.valueOf value with
+    | .ok term => return term
+    | .error reason => throwThe DesignRefusal (.parameterType box.id "value" "a value" reason)
+  if isBlank (box.parameters.lookup "value") then
+    throwThe DesignRefusal (.missingParameter box.id "value")
+  let type ← Lean.Meta.mkFreshExprMVar (some (.sort (.succ .zero)))
+  let value ← ExceptT.mk (elaborateText box.id "value" ((box.parameters.lookup "value").getD "")
+    type)
+  let type ← Lean.instantiateMVars type
+  if type.hasMVar then throwThe DesignRefusal (.undeterminedType box.id (← printedOf value))
+  return (value, type)
+
 /-- Gives the checked boxes of a diagram of signals, its leaves and the bindings `machine`, `state`,
 `inputs`, and `outputs`, and its run, or refuses with the reasons. -/
 def bindingsOf (rules : List Translation.Rule)
@@ -186,10 +205,15 @@ def bindingsOf (rules : List Translation.Rule)
     return (box.id, ← (leafOf rules grammar primitives box).run)
   let inputs ← (design.boxes.filter (·.primitive == "Wiring.input")).mapM fun box ↦ do
     return (box.id, ← (inputOf rules grammar box).run)
+  let constants ← (design.boxes.filter (·.primitive == "Wiring.constant")).mapM fun box ↦ do
+    return (box.id, ← (constantOf grammar box).run)
   let refusals := (leaves.filterMap fun (_, result) ↦ match result with
       | .error refusal => some refusal
       | .ok _ => none) ++
-    inputs.filterMap fun (_, result) ↦ match result with
+    (inputs.filterMap fun (_, result) ↦ match result with
+      | .error refusal => some refusal
+      | .ok _ => none) ++
+    constants.filterMap fun (_, result) ↦ match result with
       | .error refusal => some refusal
       | .ok _ => none
   unless refusals.isEmpty do throwThe (List DesignRefusal) refusals
@@ -198,7 +222,8 @@ def bindingsOf (rules : List Translation.Rule)
   let types : Wiring.Leaves := {
     machines := leaves.map fun (id, _, leaf, _) ↦ (id, leaf)
     inputs := inputs.map fun (id, _, element) ↦ (id, element)
-    operations := (design.boxes.filter (Wiring.operationOf? ·.primitive |>.isSome)).map (·.id) }
+    operations := (design.boxes.filter (Wiring.operationOf? ·.primitive |>.isSome)).map (·.id)
+    constants := constants.filterMap fun (id, result) ↦ result.toOption.map (id, ·) }
   let compiled ← match Wiring.compile grammar types design with
     | .ok compiled => pure compiled
     | .error refusal => throwThe (List DesignRefusal) [← refusalOf refusal]

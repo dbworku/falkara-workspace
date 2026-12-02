@@ -55,7 +55,7 @@ export const Term = Schema.Struct({
 /** What the diagnostics say of a box that the kernel of Lean checks and the program `design` translates. */
 export type Term = typeof Term.Type;
 
-/** A function of the plumbing of a diagram of signals, which gives a value from its argument by its components: the argument itself, the first or the second component of what a selection gives, or the pair of what two selections give. */
+/** A function of the plumbing of a diagram of signals, which gives a value from its argument by its components: the argument itself, the first or the second component of what a selection gives, the pair of what two selections give, or the value of a constant box, whatever the argument. */
 export type Selection =
   | { readonly _tag: 'Whole' }
   | {
@@ -74,9 +74,14 @@ export type Selection =
       readonly first: Selection;
       /** The selection of the second component of the pair. */
       readonly second: Selection;
+    }
+  | {
+      readonly _tag: 'Constant';
+      /** The id of the constant box whose value the selection gives. */
+      readonly id: string;
     };
 
-/** A function of the plumbing of a diagram of signals, which gives a value from its argument by its components: the argument itself, the first or the second component of what a selection gives, or the pair of what two selections give. */
+/** A function of the plumbing of a diagram of signals, which gives a value from its argument by its components: the argument itself, the first or the second component of what a selection gives, the pair of what two selections give, or the value of a constant box, whatever the argument. */
 export const Selection: Schema.Codec<Selection> = Schema.Union([
   Schema.TaggedStruct('Whole', {}),
   Schema.TaggedStruct('First', { of: Schema.suspend((): Schema.Codec<Selection> => Selection) }),
@@ -85,6 +90,7 @@ export const Selection: Schema.Codec<Selection> = Schema.Union([
     first: Schema.suspend((): Schema.Codec<Selection> => Selection),
     second: Schema.suspend((): Schema.Codec<Selection> => Selection),
   }),
+  Schema.TaggedStruct('Constant', { id: Schema.String }),
 ]);
 
 /** A term of the grammar of the wiring of machines without its types, which the checker compiles a diagram of signals into: the machine of a leaf box by its id, the identity machine, the machine of a function of the plumbing, two machines in series or side by side, and the feedback of a machine. */

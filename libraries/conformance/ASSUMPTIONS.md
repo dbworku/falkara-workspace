@@ -255,6 +255,20 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Assumes: `Option.getOrElse(Rational.divide(x, y), Function.constant(Rational.fromBigInt(0n)))` is `x / y`, and 0 where `y` is 0
 - Vectors: `Falkara.Translation.Vectors.rationalQuotient`, `Falkara.Translation.Vectors.rationalQuotientZero`
 
+### `rationalMinimum`
+
+- Read from: `Min.min` at `Rat`
+- Written as: `Rational.min($0, $1)`
+- Assumes: `Rational.min(x, y)` is the lesser of `x` and `y`
+- Vectors: `Falkara.Translation.Vectors.rationalMinimum`, `Falkara.Translation.Vectors.rationalMinimumFirst`
+
+### `rationalMaximum`
+
+- Read from: `Max.max` at `Rat`
+- Written as: `Rational.max($0, $1)`
+- Assumes: `Rational.max(x, y)` is the greater of `x` and `y`
+- Vectors: `Falkara.Translation.Vectors.rationalMaximum`, `Falkara.Translation.Vectors.rationalMaximumSecond`
+
 ### `optionMap₂`
 
 - Read from: `Option.map₂`

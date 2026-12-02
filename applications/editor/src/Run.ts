@@ -51,19 +51,30 @@ const signalOf = (value: Value.Value): Option.Option<Signal> =>
         )
       : Option.none();
 
-/** The signal a function of the plumbing gives from a signal, the signal itself where it takes a component of a signal that is no pair, which the comparison with the kernel of Lean then finds. */
-const select = (selection: Diagnostics.Selection, signal: Signal): Signal => {
+/** The signal a function of the plumbing gives from a signal in a design, the value of a constant box of the design whatever the signal, the signal itself where it takes a component of a signal that is no pair, and `undefined` for a constant box with no value, which the comparison with the kernel of Lean then finds. */
+const select = (
+  design: Design.Design,
+  selection: Diagnostics.Selection,
+  signal: Signal,
+): Signal => {
   const inner =
     selection._tag === 'First' || selection._tag === 'Second'
-      ? select(selection.of, signal)
+      ? select(design, selection.of, signal)
       : signal;
   return selection._tag === 'Whole'
     ? signal
-    : selection._tag === 'Pair'
-      ? [select(selection.first, signal), select(selection.second, signal)]
-      : isPair(inner)
-        ? inner[selection._tag === 'First' ? 0 : 1]
-        : inner;
+    : selection._tag === 'Constant'
+      ? Option.getOrUndefined(
+          Option.flatMap(
+            Array.findFirst(design.boxes, (box) => box.id === selection.id),
+            (box) => Option.flatMap(Record.get(box.values ?? {}, 'value'), signalOf),
+          ),
+        )
+      : selection._tag === 'Pair'
+        ? [select(design, selection.first, signal), select(design, selection.second, signal)]
+        : isPair(inner)
+          ? inner[selection._tag === 'First' ? 0 : 1]
+          : inner;
 };
 
 /** The fault of a run whose machine meets a signal of another shape than it takes, which the checker never gives a term of. */
@@ -194,7 +205,7 @@ const machineOf = (
         ? Effect.succeed(
             widen(
               MealyMachine.ofFunctionEffect<Signal, Signal, Fault, never>((input) =>
-                select(term.selection, input),
+                select(design, term.selection, input),
               ),
               anySignal,
               unitOf,

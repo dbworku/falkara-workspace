@@ -59,12 +59,24 @@
     },
     {
       "id": "box-6",
-      "primitive": "Operation.add",
+      "primitive": "Operation.multiply",
       "position": {
         "x": 896,
         "y": 320
       },
       "parameters": {}
+    },
+    {
+      "id": "box-8",
+      "primitive": "Wiring.constant",
+      "position": {
+        "x": 608,
+        "y": 512
+      },
+      "parameters": {},
+      "values": {
+        "value": { "numerator": "2", "denominator": "1" }
+      }
     },
     {
       "id": "box-7",
@@ -84,7 +96,7 @@
     { "from": { "box": "box-4", "port": "output" }, "to": { "box": "box-5", "port": "second" } },
     { "from": { "box": "box-5", "port": "output" }, "to": { "box": "box-4", "port": "input" } },
     { "from": { "box": "box-5", "port": "output" }, "to": { "box": "box-6", "port": "first" } },
-    { "from": { "box": "box-5", "port": "output" }, "to": { "box": "box-6", "port": "second" } },
+    { "from": { "box": "box-8", "port": "output" }, "to": { "box": "box-6", "port": "second" } },
     { "from": { "box": "box-6", "port": "output" }, "to": { "box": "box-7", "port": "signal" } }
   ]
 }

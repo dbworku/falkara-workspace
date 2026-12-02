@@ -23,13 +23,13 @@
       "binding": "box5"
     },
     "box-6": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 + operands.2",
-      "effect": "MealyMachine.ofFunction((operands: readonly [Rational.Rational, Rational.Rational]) => Rational.sum(operands[0], operands[1]))",
+      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 * operands.2",
+      "effect": "MealyMachine.ofFunction((operands: readonly [Rational.Rational, Rational.Rational]) => Rational.multiply(operands[0], operands[1]))",
       "binding": "box6"
     },
     "machine": {
-      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1, value.2.1))\n      (MealyMachine.parallel MealyMachine.identity box3))\n    (MealyMachine.series\n      (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.2, value.1.2.2))\n        (MealyMachine.parallel MealyMachine.identity box5))\n      (MealyMachine.series\n        (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.2, value.2))\n          (MealyMachine.parallel MealyMachine.identity box6))\n        (MealyMachine.ofFunction fun value ↦ (value.2, value.1.1.2, value.1.2)))))",
-      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]]) => [value, [value[0], value[1][0]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box3)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]], Rational.Rational]) => [value, [value[1], value[0][1][1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box5)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]], Rational.Rational], Rational.Rational]) => [value, [value[1], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box6)), MealyMachine.ofFunction((value: readonly [readonly [readonly [readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]], Rational.Rational], Rational.Rational], Rational.Rational]) => [value[1], [value[0][0][1], value[0][1]] as const] as const)))))",
+      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1, value.2.1))\n      (MealyMachine.parallel MealyMachine.identity box3))\n    (MealyMachine.series\n      (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.2, value.1.2.2))\n        (MealyMachine.parallel MealyMachine.identity box5))\n      (MealyMachine.series\n        (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.2, 2))\n          (MealyMachine.parallel MealyMachine.identity box6))\n        (MealyMachine.ofFunction fun value ↦ (value.2, value.1.1.2, value.1.2)))))",
+      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]]) => [value, [value[0], value[1][0]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box3)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]], Rational.Rational]) => [value, [value[1], value[0][1][1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box5)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]], Rational.Rational], Rational.Rational]) => [value, [value[1], Rational.fromBigInt(2n)] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box6)), MealyMachine.ofFunction((value: readonly [readonly [readonly [readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]], Rational.Rational], Rational.Rational], Rational.Rational]) => [value[1], [value[0][0][1], value[0][1]] as const] as const)))))",
       "binding": "machine"
     },
     "state": {
@@ -163,7 +163,7 @@
                   "second": {
                     "_tag": "Pair",
                     "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
-                    "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
+                    "second": { "_tag": "Constant", "id": "box-8" }
                   }
                 }
               },

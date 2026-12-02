@@ -27,8 +27,8 @@ The load of an image parses the export and replays every constant through the ke
 
 The check of a diagram takes every leaf box as a definition of the image under the namespace of the
 boxes, applied to the term of the value of every parameter, every box of an operation as the machine
-of the function that applies the value of its definition to the two components of its input, and
-the input boxes and the delay boxes
+of the function that applies the value of its definition to the two components of its input, the
+constant boxes as the terms of their values, and the input boxes and the delay boxes
 as the terms of their values, compiles the diagram by `Translator.Wiring.compile`, has the kernel of
 Lean check the machine, its state, its inputs, and its outputs, and reads the first values of the
 outputs that the kernel computes, a refusal of the diagram a value of its diagnostics.
@@ -282,8 +282,8 @@ def Image.run (image : Image) (design : Design) :
     Except (List DesignRefusal) (List (String × String) × Design.Run) := do
   let grammar := image.grammar
   let fuel := Value.depth
-  let plumbing := ["Wiring.input", "Wiring.output", "Wiring.delay", "Wiring.pair", "Wiring.first",
-    "Wiring.second"]
+  let plumbing := ["Wiring.input", "Wiring.output", "Wiring.delay", "Wiring.constant",
+    "Wiring.pair", "Wiring.first", "Wiring.second"]
   -- The leaves and the inputs, every refusal of every box before any compilation.
   let leaves := (design.boxes.filter (!plumbing.contains ·.primitive)).map fun box ↦
     (box.id, image.leafOf box)
@@ -291,10 +291,16 @@ def Image.run (image : Image) (design : Design) :
     (box.id, image.parameterOf box "inputs" none >>= fun (stream, type) ↦ match type with
       | .app _ element => pure (stream, element)
       | _ => throw (.parameterType box.id "inputs" "a stream" "The value is no stream."))
+  -- The value of every constant, at the type that the value gives.
+  let constants := (design.boxes.filter (·.primitive == "Wiring.constant")).map fun box ↦
+    (box.id, image.parameterOf box "value" none)
   let refusals := (leaves.filterMap fun (_, result) ↦ match result with
       | .error refusal => some refusal
       | .ok _ => none) ++
-    inputs.filterMap fun (_, result) ↦ match result with
+    (inputs.filterMap fun (_, result) ↦ match result with
+      | .error refusal => some refusal
+      | .ok _ => none) ++
+    constants.filterMap fun (_, result) ↦ match result with
       | .error refusal => some refusal
       | .ok _ => none
   unless refusals.isEmpty do throw refusals
@@ -303,7 +309,8 @@ def Image.run (image : Image) (design : Design) :
   let types : Wiring.Leaves := {
     machines := leaves.map fun (id, _, leaf, _) ↦ (id, leaf)
     inputs := inputs.map fun (id, _, element) ↦ (id, element)
-    operations := (design.boxes.filter (Wiring.operationOf? ·.primitive |>.isSome)).map (·.id) }
+    operations := (design.boxes.filter (Wiring.operationOf? ·.primitive |>.isSome)).map (·.id)
+    constants := constants.filterMap fun (id, result) ↦ result.toOption.map (id, ·) }
   let compiled ← (Wiring.compile grammar types design).mapError fun
     | .design refusal => [refusal]
     | .wireMismatch box port actual expected =>

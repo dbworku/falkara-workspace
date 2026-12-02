@@ -245,6 +245,18 @@ def Assumption : Primitive → Prop
     Writes .rationalQuotient [left, right] expression →
     Computes host representation environment expression .rational
       ((Primitive.denote.{0} .rationalQuotient).down x y)
+  | .rationalMinimum => ∀ environment left right x y expression,
+    Computes host representation environment left .rational x →
+    Computes host representation environment right .rational y →
+    Writes .rationalMinimum [left, right] expression →
+    Computes host representation environment expression .rational
+      ((Primitive.denote.{0} .rationalMinimum).down x y)
+  | .rationalMaximum => ∀ environment left right x y expression,
+    Computes host representation environment left .rational x →
+    Computes host representation environment right .rational y →
+    Writes .rationalMaximum [left, right] expression →
+    Computes host representation environment expression .rational
+      ((Primitive.denote.{0} .rationalMaximum).down x y)
   | .optionSome => ∀ item environment value x expression,
     Computes host representation environment value item x →
     Writes .optionSome [value] expression →

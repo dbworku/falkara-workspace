@@ -209,6 +209,14 @@ is 0. -/
 theorem denote_rationalQuotient : (denote.{u} .rationalQuotient).down = fun x y : Rat ↦ x / y :=
   rfl
 
+/-- The lesser of two rational numbers is the minimum of Mathlib. -/
+theorem denote_rationalMinimum : (denote.{u} .rationalMinimum).down = fun x y : Rat ↦ min x y :=
+  rfl
+
+/-- The greater of two rational numbers is the maximum of Mathlib. -/
+theorem denote_rationalMaximum : (denote.{u} .rationalMaximum).down = fun x y : Rat ↦ max x y :=
+  rfl
+
 /-- The binary map of two options is the binary map of the options of Mathlib. -/
 theorem denote_optionMap₂ (α β γ : Type u) :
     denote .optionMap₂ α β γ = fun f a b ↦ Option.map₂ f a b :=

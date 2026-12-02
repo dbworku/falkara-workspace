@@ -1046,6 +1046,52 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that `Rational.min(x, y)` is the lesser of `x` and `y`. */
+  it('rationalMinimum', () => {
+    const actual = Rational.min(Rational.fromBigInt(2n), Rational.negate(Rational.fromBigInt(3n)));
+    const expected = Rational.fromBigInt(-3n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Rational.min(x, y)` is the lesser of `x` and `y`. */
+  it('rationalMinimum', () => {
+    const actual = Rational.min(
+      Option.getOrElse(
+        Rational.divide(Rational.fromBigInt(1n), Rational.fromBigInt(2n)),
+        Function.constant(Rational.fromBigInt(0n)),
+      ),
+      Option.getOrElse(
+        Rational.divide(Rational.fromBigInt(2n), Rational.fromBigInt(3n)),
+        Function.constant(Rational.fromBigInt(0n)),
+      ),
+    );
+    const expected = Rational.makeUnsafe(1n, 2n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Rational.max(x, y)` is the greater of `x` and `y`. */
+  it('rationalMaximum', () => {
+    const actual = Rational.max(Rational.fromBigInt(2n), Rational.negate(Rational.fromBigInt(3n)));
+    const expected = Rational.fromBigInt(2n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Rational.max(x, y)` is the greater of `x` and `y`. */
+  it('rationalMaximum', () => {
+    const actual = Rational.max(
+      Option.getOrElse(
+        Rational.divide(Rational.fromBigInt(1n), Rational.fromBigInt(2n)),
+        Function.constant(Rational.fromBigInt(0n)),
+      ),
+      Option.getOrElse(
+        Rational.divide(Rational.fromBigInt(2n), Rational.fromBigInt(3n)),
+        Function.constant(Rational.fromBigInt(0n)),
+      ),
+    );
+    const expected = Rational.makeUnsafe(2n, 3n);
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that `Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none where either holds none. */
   it('optionMap₂', () => {
     const actual = Option.getOrElse(

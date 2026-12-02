@@ -17,7 +17,7 @@ export const box5 = MealyMachine.ofFunction(
 /** The term of the box `box-6` of the design, which the kernel of Lean checks. */
 export const box6 = MealyMachine.ofFunction(
   (operands: readonly [Rational.Rational, Rational.Rational]) =>
-    Rational.sum(operands[0], operands[1]),
+    Rational.multiply(operands[0], operands[1]),
 );
 
 /** The term of the box `machine` of the design, which the kernel of Lean checks. */
@@ -53,7 +53,7 @@ export const machine = MealyMachine.feedback(
                 ],
                 Rational.Rational,
               ],
-            ) => [value, [value[1], value[1]] as const] as const,
+            ) => [value, [value[1], Rational.fromBigInt(2n)] as const] as const,
           ),
           MealyMachine.parallel(MealyMachine.identity(), box6),
         ),

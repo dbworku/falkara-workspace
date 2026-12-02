@@ -308,6 +308,12 @@ def rule : Core.Primitive → Target.Rule
             [.call (.symbol (.effect "Rational" "fromBigInt")) [.literal (.bigInt 0)]]])
       (.assumption "`Option.getOrElse(Rational.divide(x, y), Function.constant(\
         Rational.fromBigInt(0n)))` is `x / y`, and 0 where `y` is 0")
+  | .rationalMinimum =>
+    .implemented (.call (.symbol (.effect "Rational" "min")) [.argument 0, .argument 1])
+      (.assumption "`Rational.min(x, y)` is the lesser of `x` and `y`")
+  | .rationalMaximum =>
+    .implemented (.call (.symbol (.effect "Rational" "max")) [.argument 0, .argument 1])
+      (.assumption "`Rational.max(x, y)` is the greater of `x` and `y`")
   | .optionMap₂ =>
     .implemented
       (.call (.symbol (.effect "Option" "zipWith")) [.argument 1, .argument 2, .uncurried 0])

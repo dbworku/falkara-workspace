@@ -228,7 +228,8 @@ def diagnostics : Form where
             expression to and exports.", shape := .string }],
     .union "Selection" "A function of the plumbing of a diagram of signals, which gives a value \
         from its argument by its components: the argument itself, the first or the second \
-        component of what a selection gives, or the pair of what two selections give."
+        component of what a selection gives, the pair of what two selections give, or the value of \
+        a constant box, whatever the argument."
       [{ tag := "Whole", fields := [] },
         { tag := "First", fields := [
           { name := "of", documentation := "The selection of whose value the first component is \
@@ -240,7 +241,10 @@ def diagnostics : Form where
           { name := "first", documentation := "The selection of the first component of the pair.",
             shape := .named "Selection" },
           { name := "second", documentation := "The selection of the second component of the \
-              pair.", shape := .named "Selection" }] }],
+              pair.", shape := .named "Selection" }] },
+        { tag := "Constant", fields := [
+          { name := "id", documentation := "The id of the constant box whose value the selection \
+              gives.", shape := .string }] }],
     .union "Wiring" "A term of the grammar of the wiring of machines without its types, which the \
         checker compiles a diagram of signals into: the machine of a leaf box by its id, the \
         identity machine, the machine of a function of the plumbing, two machines in series or \

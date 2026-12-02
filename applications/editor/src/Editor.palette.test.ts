@@ -423,32 +423,32 @@ describe('view', () => {
         };
         story.send(development);
 
-        expect(activeOf(story.model)).toBe('group:machines');
+        expect(activeOf(story.model)).toBe('group:operations');
         press('ArrowDown');
-        expect(story.model.active).toBe('row:machines:MealyMachine.make');
+        expect(story.model.active).toBe('row:operations:Operation.add');
         press('ArrowLeft');
+        expect(story.model.active).toBe('group:operations');
+        press('ArrowLeft');
+        expect(story.model.collapsed).toStrictEqual(['operations']);
+        press('ArrowDown');
         expect(story.model.active).toBe('group:machines');
-        press('ArrowLeft');
-        expect(story.model.collapsed).toStrictEqual(['machines']);
-        press('ArrowDown');
-        expect(story.model.active).toBe('group:transformations');
         press('ArrowUp');
         press('ArrowRight');
         expect(story.model.collapsed).toStrictEqual([]);
         press('End');
         expect(story.model.active).toBe('row:signals:Wiring.second');
         press('Home');
-        expect(story.model.active).toBe('group:machines');
+        expect(story.model.active).toBe('group:operations');
+        press('s');
+        expect(story.model.active).toBe('row:operations:Operation.subtract');
         press('s');
         expect(story.model.active).toBe('row:compositions:MealyMachine.series');
         press('s');
         expect(story.model.active).toBe('row:runs:MealyMachine.steps');
-        press('s');
-        expect(story.model.active).toBe('row:operations:Operation.subtract');
         press('p');
-        expect(story.model.pinned).toStrictEqual(['Operation.subtract']);
+        expect(story.model.pinned).toStrictEqual(['MealyMachine.steps']);
         // The pinned group comes first now, and the row keeps its place in its category.
-        expect(story.model.active).toBe('row:operations:Operation.subtract');
+        expect(story.model.active).toBe('row:runs:MealyMachine.steps');
         press('Home');
         expect(story.model.active).toBe('group:pinned');
       }),

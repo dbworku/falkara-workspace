@@ -50,7 +50,8 @@ the sum, takes a box of no input and no parameter.
 A primitive is a leaf of the checker where it takes no type parameter and no input port, gives a
 machine, and takes a value for every parameter, a rational number or a pair of such, as the
 checker reads values alone and no text of Lean. The palette offers as well the plumbing of a
-diagram of signals, the inputs, the outputs, the delays, and the pairs and their components, each
+diagram of signals, the inputs, the constants, the outputs, the delays, and the pairs and their
+components, each
 with the ports and the parameters that the compiler of `Checker.Design.Wiring` gives its kind, the
 delay marked as such, and gives every primitive that takes no input and gives a machine alone the
 ports and the parameters of its box in a diagram of signals, those of a leaf of the compiler, so the
@@ -164,8 +165,9 @@ def Primitive.signals? (primitive : Primitive) : Option Signals :=
 
 /-- The plumbing of a diagram of signals, each with the ports and the parameters that the compiler
 gives its kind, the type of every port and every value of it a type parameter or a pair of type
-parameters: the input with the stream of its values, the output, the delay with its initial value,
-which is marked as the delay, the pair, and its first and its second component. -/
+parameters: the input with the stream of its values, the constant with its value, the output, the
+delay with its initial value, which is marked as the delay, the pair, and its first and its second
+component. -/
 def plumbing : List Primitive :=
   let value := TypeTerm.variable "Value"
   let first := TypeTerm.variable "First"
@@ -181,6 +183,8 @@ def plumbing : List Primitive :=
       Primitive)
   [primitiveOf "input" "An input of the diagram, the signal of a stream of values." .input
       ["Value"] [] [value] [.stream value],
+    primitiveOf "constant" "A constant, which gives one value at every step." .constant ["Value"]
+      [] [value] [value],
     primitiveOf "output" "An output of the diagram, the signal that it gives." .output ["Value"]
       [value] [] [],
     primitiveOf "delay"

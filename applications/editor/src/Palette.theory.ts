@@ -621,6 +621,19 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
     source: { lean: ``, effect: `` },
   },
   {
+    name: 'Wiring.constant',
+    declaration: '',
+    title: 'Constant',
+    description: 'A constant, which gives one value at every step.',
+    typeParameters: ['Value'],
+    inputs: [],
+    outputs: [{ name: 'output', type: { _tag: 'Variable', name: 'Value' } }],
+    parameters: [{ name: 'value', type: { _tag: 'Variable', name: 'Value' } }],
+    leaf: false,
+    delay: false,
+    source: { lean: ``, effect: `` },
+  },
+  {
     name: 'Wiring.output',
     declaration: '',
     title: 'Output',
@@ -801,7 +814,45 @@ export const operations: ReadonlyArray<Palette.Operation> = [
     operate: (first, second) =>
       Option.getOrElse(Rational.divide(first, second), Function.constant(Rational.fromBigInt(0n))),
   },
+  {
+    primitive: {
+      name: 'Operation.minimum',
+      declaration: 'Min.min',
+      title: 'Minimum',
+      description: 'The lesser of two rational numbers, the minimum of their order.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Rational' } },
+        { name: 'second', type: { _tag: 'Rational' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Rational' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `first ⊓ second`, effect: `Rational.min(first, second)` },
+    },
+    operate: (first, second) => Rational.min(first, second),
+  },
+  {
+    primitive: {
+      name: 'Operation.maximum',
+      declaration: 'Max.max',
+      title: 'Maximum',
+      description: 'The greater of two rational numbers, the maximum of their order.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Rational' } },
+        { name: 'second', type: { _tag: 'Rational' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Rational' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `first ⊔ second`, effect: `Rational.max(first, second)` },
+    },
+    operate: (first, second) => Rational.max(first, second),
+  },
 ];
 
 /** The identity of the image of the checker that the primitives go with, which the checker gives on `/design/capabilities`. */
-export const image = 'd540f977d8d63fe7';
+export const image = 'f111d5d2bd4c30c6';

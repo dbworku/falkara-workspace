@@ -70,8 +70,14 @@ const primitives: Record<string, ReadonlyArray<string>> = {
   ],
   // The division: the slash in a circle, as a quotient of signals is drawn.
   'Operation.divide': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M9.75 6.25l-3.5 3.5'],
+  // The minimum: the meet in a circle, as Mathlib writes the minimum of an order, `⊓`.
+  'Operation.minimum': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 10V6.25h4V10'],
+  // The maximum: the join in a circle, as Mathlib writes the maximum of an order, `⊔`.
+  'Operation.maximum': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 6v3.75h4V6'],
   // An input of a diagram: a source, a ring the signal leaves to the right.
   'Wiring.input': ['M4 6a2 2 0 1 0 0 4a2 2 0 1 0 0-4', 'M6 8h7.5', 'M11.5 6l2 2-2 2'],
+  // A constant: a level line, one value held at every step, leaving to the right.
+  'Wiring.constant': ['M2.5 5.5h4v5h-4z', 'M6.5 8h7', 'M11.5 6l2 2-2 2'],
   // An output of a diagram: a sink, the signal arriving at a filled ring.
   'Wiring.output': ['M1.5 8h7', 'M6.5 6l2 2-2 2', 'M12 6a2 2 0 1 0 0 4a2 2 0 1 0 0-4', 'M12 8h.01'],
   // A delay: a box that holds an hourglass, a value kept for a step.

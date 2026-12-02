@@ -226,6 +226,18 @@ def rationalQuotient : Rat := 4 / -6
 /-- The quotient by 0 by the division of Mathlib, which is 0. -/
 def rationalQuotientZero : Rat := 4 / 0
 
+/-- The lesser of two rational numbers, the second. -/
+def rationalMinimum : Rat := min 2 (-3)
+
+/-- The lesser of two rational numbers, the first. -/
+def rationalMinimumFirst : Rat := min (1 / 2) (2 / 3)
+
+/-- The greater of two rational numbers, the first. -/
+def rationalMaximum : Rat := max 2 (-3)
+
+/-- The greater of two rational numbers, the second. -/
+def rationalMaximumSecond : Rat := max (1 / 2) (2 / 3)
+
 /-- The quotient of two rational numbers, in lowest terms with its sign in the numerator. -/
 def rationalDivide : Rat := (Rat.div? 4 (-6)).getD 7
 
@@ -483,6 +495,10 @@ translation_vector rationalDivide Falkara.Translation.Vectors.rationalDivide
 translation_vector rationalDivide Falkara.Translation.Vectors.rationalDivideZero
 translation_vector rationalQuotient Falkara.Translation.Vectors.rationalQuotient
 translation_vector rationalQuotient Falkara.Translation.Vectors.rationalQuotientZero
+translation_vector rationalMinimum Falkara.Translation.Vectors.rationalMinimum
+translation_vector rationalMinimum Falkara.Translation.Vectors.rationalMinimumFirst
+translation_vector rationalMaximum Falkara.Translation.Vectors.rationalMaximum
+translation_vector rationalMaximum Falkara.Translation.Vectors.rationalMaximumSecond
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂First
 translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂Second

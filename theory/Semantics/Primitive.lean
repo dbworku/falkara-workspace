@@ -98,6 +98,8 @@ def Primitive.Denotation : Primitive → Type (u + 1)
     (σ → m (β ⊕ (α × σ))) → σ → Falkara.Simulation.MonadicResumption m α β
   | .rationalDivide => ULift (Rat → Rat → Option Rat)
   | .rationalQuotient => ULift (Rat → Rat → Rat)
+  | .rationalMinimum => ULift (Rat → Rat → Rat)
+  | .rationalMaximum => ULift (Rat → Rat → Rat)
   | .optionMap₂ => (α β γ : Type u) → (α → β → γ) → Option α → Option β → Option γ
   | .monadMap₂ => (m : Type u → Type u) → [Monad m] → (α β γ : Type u) →
     (α → β → γ) → m α → m β → m γ
@@ -164,6 +166,8 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .monadicResumptionUnfold => @Falkara.Simulation.MonadicResumption.unfold
   | .rationalDivide => ULift.up Rat.div?
   | .rationalQuotient => ULift.up fun x y ↦ x / y
+  | .rationalMinimum => ULift.up fun x y ↦ min x y
+  | .rationalMaximum => ULift.up fun x y ↦ max x y
   | .optionMap₂ => @Option.map₂
   | .monadMap₂ => fun _ _ _ _ _ ↦ Applicative.map₂
   | .resumptionOutputs => @Falkara.Simulation.Resumption.outputs

@@ -77,6 +77,7 @@ input: Rat, output: Rat, inputs: box-1, delays: none
     | .first of => s!"{selectionTextOf of}.1"
     | .second of => s!"{selectionTextOf of}.2"
     | .pair first second => s!"({selectionTextOf first}, {selectionTextOf second})"
+    | .constant id => s!"constant {id}"
   let rec termTextOf : Term → String
     | .box id => id
     | .identity type => s!"identity {typeTextOf type}"

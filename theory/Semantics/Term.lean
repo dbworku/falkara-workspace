@@ -485,7 +485,8 @@ def Term.type? (context : Context) : Term → Option SemanticType
     Term.argumentsType? context (← interpretation.globals.lookup reference).1 arguments
   | .primitive .rationalLiteral _ | .primitive .rationalNegate _ | .primitive .rationalAdd _
   | .primitive .rationalSubtract _ | .primitive .rationalMultiply _
-  | .primitive .rationalQuotient _ => some .rational
+  | .primitive .rationalQuotient _ | .primitive .rationalMinimum _
+  | .primitive .rationalMaximum _ => some .rational
   | .primitive .rationalDivide _ => some (.option .rational)
   | .primitive .booleanTrue _ | .primitive .booleanFalse _ | .primitive .booleanAnd _
   | .primitive .booleanNot _ | .primitive .naturalLessEqual _ | .primitive .characterEquals _
@@ -659,6 +660,16 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
     let rightValue ← Term.denote context right .rational
     return fun values ↦
       (Primitive.denote.{0} .rationalQuotient).down (leftValue values) (rightValue values)
+  | .primitive .rationalMinimum [left, right], .rational => do
+    let leftValue ← Term.denote context left .rational
+    let rightValue ← Term.denote context right .rational
+    return fun values ↦
+      (Primitive.denote.{0} .rationalMinimum).down (leftValue values) (rightValue values)
+  | .primitive .rationalMaximum [left, right], .rational => do
+    let leftValue ← Term.denote context left .rational
+    let rightValue ← Term.denote context right .rational
+    return fun values ↦
+      (Primitive.denote.{0} .rationalMaximum).down (leftValue values) (rightValue values)
   | .primitive .optionSome [value], .option item => do
     let valueValue ← Term.denote context value item
     return fun values ↦ Primitive.denote.{0} .optionSome _ (valueValue values)

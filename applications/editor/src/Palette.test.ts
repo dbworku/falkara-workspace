@@ -90,6 +90,8 @@ describe('offered', () => {
       'Operation.subtract',
       'Operation.multiply',
       'Operation.divide',
+      'Operation.minimum',
+      'Operation.maximum',
       ...Palette.plumbing.map((primitive) => primitive.name),
     ]);
     expect(Palette.offered(true)).toHaveLength(
