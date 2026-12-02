@@ -57,6 +57,8 @@ that the last input leads to, which no input asks for.
 
 namespace Falkara.Simulation
 
+open Falkara.References
+
 universe u
 
 /-- A deterministic automaton, which gives from every state an output and the next state upon every

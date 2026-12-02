@@ -21,6 +21,8 @@ public section
 
 namespace Falkara.Simulation
 
+open Falkara.References
+
 /-- A functor between categories, with its action on objects and its action on morphisms. -/
 @[counterpart Mathlib.library CategoryTheory.Functor]
 abbrev Functor := @CategoryTheory.Functor

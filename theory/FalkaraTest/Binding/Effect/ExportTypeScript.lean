@@ -29,15 +29,11 @@ public section
 
 open Falkara
 
-namespace Falkara.References
-
 /-- The work that the checks cite. -/
 def Checks.work : Citation.Work where
   author := "Falkara"
   title := "The Work of the Checks"
   year := 2026
-
-end Falkara.References
 
 /-- The declaration that the checks give a counterpart in TypeScript. -/
 def markedDeclaration : Nat := 0
@@ -161,8 +157,8 @@ export_typescript Point
     r"The coordinate of the point.")
 
 /--
-info: (some { label := "Section 4", work := `Falkara.References.Checks.work },
- some { label := "Section 4.1", work := `Falkara.References.Checks.work },
+info: (some { label := "Section 4", work := `Checks.work },
+ some { label := "Section 4.1", work := `Checks.work },
  some "A point by its coordinate $\\bar{c}$, which keeps every backslash as written.",
  some "The coordinate of the point.")
 -/

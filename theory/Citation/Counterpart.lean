@@ -29,7 +29,7 @@ structure Chromaticity where
 ```
 
 with `<work> <label>` the item that the declaration states, as a reference names the work and then
-the place in it, `<work>` the name of the work in the module `Falkara.References` and `<label>` the
+the place in it, `<work>` the name of the declaration of the work and `<label>` the
 label of the item as the work writes it, a string, or the name of the declaration where the item is
 one, such as an item of Mathlib, then a clause `(<field> := <label>)` for every field with the
 item that it states, of the work of the declaration unless the clause names another before the
@@ -49,16 +49,18 @@ and `*` after what it may repeat.
 
 ## Implementation Notes
 
-The attribute looks a work up in the module `Falkara.References`, which holds every work, so a
-citation names the work without the namespace of the module. It refuses every name that is no
-declaration of a work, so a citation of a work the project never declares fails to elaborate.
+The attribute resolves the name of a work as Lean resolves every other name, so a project declares
+its works in any namespace, and a module that opens the namespace names a work without it. It
+refuses every name that is no declaration of a work, so a citation of a work the project never
+declares fails to elaborate.
 
 A field takes no attribute of its own in Lean, so its structure gives the item that the field
 states in a clause, which the attribute records for the projection of the field, such as
 `Chromaticity.x`. A clause of a field takes `:=` for its item, as Mathlib gives a value.
 
 The reason that a declaration states no item lies in a record of its own, beside the record of the
-citations, so a program that reads the citations finds an item for every citation it reads. The work `none` is no work of the module `Falkara.References`, so it never names one.
+citations, so a program that reads the citations finds an item for every citation it reads. The
+attribute reads `none` before it resolves a name, so `none` never names a work.
 
 The attribute runs while a module compiles, so it lies in a meta section, and it writes into the
 record of `Citation.Citation`, which it imports at both phases, as its functions name the item of a
@@ -77,9 +79,8 @@ namespace Citation.Counterpart
 of Lean where the item is one, such as an item of Mathlib. -/
 syntax counterpartLabel := str <|> ident
 
-/-- Gives the item of a work by its label and the name of the work in the module
-`Falkara.References`, or fails with the reason where the label names no declaration or the name is
-no declaration of a work. -/
+/-- Gives the item of a work by its label and the name of the work, or fails with the reason where
+the label names no declaration or the name is no declaration of a work. -/
 def itemOf (label : Lean.TSyntax ``counterpartLabel) (work : Lean.Ident) :
     Lean.AttrM Citation.Item :=
   -- The citation records the names of the item and the work alone, so no public declaration
@@ -94,9 +95,8 @@ def itemOf (label : Lean.TSyntax ``counterpartLabel) (work : Lean.Ident) :
       Lean.recordExtraModUseFromDecl name (isMeta := false)
       pure name.toString
     | _ => Lean.throwError "A label is a string or the name of a declaration."
-  -- The work is named as in the module `Falkara.References`, which holds every work.
-  let name ← Lean.Elab.realizeGlobalConstNoOverloadWithInfo
-    (Lean.mkIdentFrom work (`Falkara.References ++ work.getId))
+  -- The work is a name that Lean resolves as every other, by the namespaces the module opens.
+  let name ← Lean.Elab.realizeGlobalConstNoOverloadWithInfo work
   -- The citation needs the module of the work, which `lake shake` sees in no constant.
   Lean.recordExtraModUseFromDecl name (isMeta := false)
   let information ← Lean.getConstInfo name

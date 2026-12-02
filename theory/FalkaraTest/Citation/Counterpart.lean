@@ -9,7 +9,7 @@ import Citation.Counterpart
 # Counterpart
 
 The module defines the checks of the attribute `counterpart`. The attribute records the item of a
-work that a declaration states, looking the work up in the namespace `Falkara.References` and
+work that a declaration states, resolving the name of the work as Lean resolves every name and
 keeping the label of the item as the citation writes it or, where the label names a declaration of
 Lean, as its full name, and the item that a field states, of the work of the declaration unless
 the clause of the field names another. It records the reason that a declaration states no item
@@ -23,8 +23,6 @@ of one field. The checks cite works of their own, so they hold for the works of 
 
 public section
 
-namespace Falkara.References
-
 /-- The work that the checks cite. -/
 def Checks.work : Citation.Work where
   author := "Falkara"
@@ -37,13 +35,11 @@ def Checks.table : Citation.Work where
   title := "The Table of the Checks"
   year := 2026
 
-end Falkara.References
-
 /-- The declaration that the checks cite an item of a work for. -/
 @[counterpart Checks.work "Section 1"]
 def citedDeclaration : Nat := 0
 
-/-- info: some { label := "Section 1", work := `Falkara.References.Checks.work } -/
+/-- info: some { label := "Section 1", work := `Checks.work } -/
 #guard_msgs in
 #eval show Lean.CoreM (Option Citation.Item) from do
   return Citation.citationOf? (← Lean.getEnv) ``citedDeclaration
@@ -60,7 +56,7 @@ attribute [counterpart Checks.work "Section 1"] Nat.succ
 @[counterpart Checks.work Nat.succ]
 def declarationCitingAName : Nat := 0
 
-/-- info: some { label := "Nat.succ", work := `Falkara.References.Checks.work } -/
+/-- info: some { label := "Nat.succ", work := `Checks.work } -/
 #guard_msgs in
 #eval show Lean.CoreM (Option Citation.Item) from do
   return Citation.citationOf? (← Lean.getEnv) ``declarationCitingAName
@@ -72,21 +68,17 @@ def declarationCitingAnUnknownWork : Nat := 0
 #guard_msgs in
 attribute [counterpart Checks.work Nat.succc] declarationCitingAnUnknownWork
 
-/-- error: Unknown constant `Falkara.References.Checks.wrok` -/
+/-- error: Unknown constant `Checks.wrok` -/
 #guard_msgs in
 attribute [counterpart Checks.wrok "Section 1"] declarationCitingAnUnknownWork
 
-namespace Falkara.References
-
-/-- The declaration among the works that is no work. -/
+/-- The declaration beside the works that is no work. -/
 def Checks.number : Nat := 0
-
-end Falkara.References
 
 /-- The declaration that the checks cite a declaration for that is no work. -/
 def declarationCitingANumber : Nat := 0
 
-/-- error: `Falkara.References.Checks.number` is no declaration of a work, as its type is `Nat` rather than `Citation.Work`. -/
+/-- error: `Checks.number` is no declaration of a work, as its type is `Nat` rather than `Citation.Work`. -/
 #guard_msgs in
 attribute [counterpart Checks.number "Section 1"] declarationCitingANumber
 
@@ -105,10 +97,7 @@ structure Pair where
   /-- The second value of the pair. -/
   second : Nat
 
-/--
-info: (some { label := "Section 2.1", work := `Falkara.References.Checks.work },
- some { label := "Column 1", work := `Falkara.References.Checks.table })
--/
+/-- info: (some { label := "Section 2.1", work := `Checks.work }, some { label := "Column 1", work := `Checks.table }) -/
 #guard_msgs in
 #eval show Lean.CoreM (Option Citation.Item × Option Citation.Item) from do
   let environment ← Lean.getEnv
@@ -146,7 +135,7 @@ structure Named where
   /-- The value of the structure. -/
   value : Nat
 
-/-- info: some { label := "Nat.succ", work := `Falkara.References.Checks.work } -/
+/-- info: some { label := "Nat.succ", work := `Checks.work } -/
 #guard_msgs in
 #eval show Lean.CoreM (Option Citation.Item) from do
   return Citation.citationOf? (← Lean.getEnv) ``Named.value
@@ -186,7 +175,7 @@ structure Own where
   /-- The value of the structure. -/
   value : Nat
 
-/-- info: some { label := "Section 6", work := `Falkara.References.Checks.work } -/
+/-- info: some { label := "Section 6", work := `Checks.work } -/
 #guard_msgs in
 #eval show Lean.CoreM (Option Citation.Item) from do
   return Citation.citationOf? (← Lean.getEnv) ``Own.value

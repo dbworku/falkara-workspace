@@ -28,6 +28,8 @@ public section
 
 namespace Falkara.Simulation
 
+open Falkara.References
+
 universe u
 
 /-- The functor of binary coproducts with a summand $B$, which maps every type $Y$ to the binary

@@ -39,6 +39,8 @@ for every field, and the white is the chromaticity of the tristimulus values of 
 
 namespace Falkara.Presentation
 
+open Falkara.References
+
 /-- A property of a color stimulus that its chromaticity coordinates $x$ and $y$ define. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-052"
   (x := "17-23-053")

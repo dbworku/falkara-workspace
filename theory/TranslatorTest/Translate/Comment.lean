@@ -25,8 +25,6 @@ theory, and take the DOI prefix 10.5555, which Crossref reserves for examples.
 
 public section
 
-namespace Falkara.References
-
 /-- The vocabulary that the checks cite, a work with a page for every entry. -/
 def Checks.vocabulary : Citation.Work where
   author := "Falkara"
@@ -40,8 +38,6 @@ def Checks.table : Citation.Work where
   title := "The Table of the Checks"
   year := 2026
   doi := some "10.5555/checks"
-
-end Falkara.References
 
 /-- The declaration that cites an entry of the vocabulary. -/
 def entryDeclaration : Nat := 0

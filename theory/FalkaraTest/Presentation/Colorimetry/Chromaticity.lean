@@ -26,6 +26,8 @@ public section
 
 namespace Falkara.Presentation
 
+open Falkara.References
+
 /-- The coordinate $z$ of the chromaticity of tristimulus values is the quotient of $Z$ and the sum
 of the values, $z = Z / (X + Y + Z)$. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-053"]

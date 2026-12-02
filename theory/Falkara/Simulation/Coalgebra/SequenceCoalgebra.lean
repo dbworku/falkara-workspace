@@ -41,6 +41,8 @@ laws hold in every lawful monad as well.
 
 namespace Falkara.Simulation
 
+open Falkara.References
+
 universe u
 
 /-- A sequence coalgebra, which gives from every state either nothing or an output and the next

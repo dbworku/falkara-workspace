@@ -50,6 +50,8 @@ public section
 
 namespace Falkara.Cli
 
+open Falkara.References
+
 /-- The greatest number of bytes in a filename that every system conforming to the X/Open System
 Interfaces accepts. -/
 @[counterpart IEEE.portableOperatingSystemInterface "{_XOPEN_NAME_MAX}"]

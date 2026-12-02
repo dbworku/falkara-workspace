@@ -29,6 +29,8 @@ public section
 
 namespace Falkara.Presentation
 
+open Falkara.References
+
 /-- The sum of the wavelengths and the sum of the values of each color-matching function equal the
 validation values of the data table, $\sum \lambda = 280\,245\,\mathrm{nm}$,
 $\sum \bar{x}(\lambda) = 106.865\,469\,489\,595$,

@@ -107,6 +107,8 @@ of the values fed back is a value.
 
 namespace Falkara.Simulation
 
+open Falkara.References
+
 universe u
 
 /-- A Mealy machine, which gives from every state upon every input an output and the next state in a

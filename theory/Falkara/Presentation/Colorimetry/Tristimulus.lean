@@ -63,6 +63,8 @@ once, as the theory builds, as the sums take the kernel seconds for every field.
 
 namespace Falkara.Presentation
 
+open Falkara.References
+
 /-- A triple of the amounts $X$, $Y$, and $Z$ that match the color of a color stimulus by the
 reference color stimuli $[X]$, $[Y]$, and $[Z]$ of the CIE 1931 standard colorimetric system. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-045"

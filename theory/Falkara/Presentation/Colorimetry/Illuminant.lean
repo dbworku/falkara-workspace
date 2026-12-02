@@ -47,6 +47,8 @@ reaches the row without comparing the wavelength with every row before it.
 
 namespace Falkara.Presentation
 
+open Falkara.References
+
 /-- A monochromatic component with the value of the relative spectral distribution at its
 wavelength. -/
 @[counterpart CIE.standardIlluminantD65 "columnHeaders"

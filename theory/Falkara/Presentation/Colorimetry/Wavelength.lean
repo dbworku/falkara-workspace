@@ -30,6 +30,8 @@ give.
 
 namespace Falkara.Presentation
 
+open Falkara.References
+
 /-- A wavelength at which the theory computes, a whole number of nanometers from 360 nm to
 830 nm. -/
 @[counterpart CIE.tristimulusValues "Abstract"]

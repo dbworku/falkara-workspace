@@ -42,6 +42,8 @@ as an option, `Sum.getRight?`, which ends where the resumption ends and forgets 
 
 namespace Falkara.Simulation
 
+open Falkara.References
+
 universe u
 
 /-- The polynomial functor that gives either a result or an output and a next state. -/

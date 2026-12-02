@@ -43,7 +43,7 @@ public section
 
 namespace Falkara.Simulation
 
-open CategoryTheory
+open CategoryTheory Falkara.References
 
 universe u
 

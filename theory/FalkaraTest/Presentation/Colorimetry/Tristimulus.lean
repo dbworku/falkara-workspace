@@ -28,6 +28,8 @@ public section
 
 namespace Falkara.Presentation
 
+open Falkara.References
+
 /-- The tristimulus values of the color stimulus function that is 1 at every wavelength equal the
 sums of the values of the color-matching functions,
 $(X, Y, Z) = (106.865\,469\,489\,595, 106.856\,917\,101\,171\,9, 106.892\,251\,278\,636)$. -/

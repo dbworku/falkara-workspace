@@ -33,16 +33,12 @@ prefix 10.5555, which Crossref reserves for examples.
 
 public section
 
-namespace Falkara.References
-
 /-- The table that the checks of the records cite, a work with a DOI. -/
 def Records.table : Citation.Work where
   author := "Falkara"
   title := "The Table of the Records"
   year := 2026
   doi := some "10.5555/records"
-
-end Falkara.References
 
 /-- The declaration that cites the table of the records over two lines. -/
 def citedDeclaration : Nat := 0

@@ -44,6 +44,8 @@ composes with a machine as the module `MealyMachine` composes machines.
 
 namespace Falkara.Simulation
 
+open Falkara.References
+
 universe u
 
 /-- A stream coalgebra, which gives from every state an output and the next state in a monad. -/

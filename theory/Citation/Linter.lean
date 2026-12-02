@@ -32,8 +32,8 @@ declaration that Lean generates, such as a constructor, a recursor, or an equati
 with the functions that it declares, such as the decision of equality that `deriving DecidableEq`
 declares, as the statement of an instance is a class at cited types. It leaves out every theorem as
 well, as a theorem cites an item where a work states the theorem and the theorem of the project
-itself rests on the cited definitions that it names. It leaves out every work of the module
-`Falkara.References`, which a citation names rather than cites.
+itself rests on the cited definitions that it names. It leaves out every declaration of a work,
+which a citation names rather than cites.
 
 A field of a structure that states no item states none of its own, so the reason of the structure
 holds for every field that cites no item.

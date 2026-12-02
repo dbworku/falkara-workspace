@@ -47,6 +47,8 @@ resumption in the monad.
 
 namespace Falkara.Simulation
 
+open Falkara.References
+
 universe u
 
 /-- A resumption coalgebra, which gives from every state either a result or an output and the next

@@ -39,6 +39,8 @@ every index, which takes gigabytes of memory over the rows of a data table.
 
 namespace Falkara.Presentation
 
+open Falkara.References
+
 /-- A triple of the values of the CIE color-matching functions $\bar{x}$, $\bar{y}$, and $\bar{z}$
 at a given wavelength, with the wavelength. -/
 @[counterpart CIE.internationalLightingVocabulary "17-23-032"
