@@ -1,11 +1,17 @@
-The two changes the runtime of Lean needs to compile for wasm32 with Emscripten 7.0.1 and no threads,
-applied by the Makefile to the sources of Lean at the tag of the toolchain of the theory.
+The changes the runtime of Lean needs to compile and link for wasm32 with Emscripten 7.0.1 and no
+threads, applied by the Makefile to the sources of Lean at the tag of the toolchain of the theory.
 
 - `runtime/thread.h`: the build without threads defines `unique_lock` with `std::adopt_lock_t`, which
   libc++ of Emscripten 7 declares in `<mutex>` alone, and `runtime/mutex.cpp` uses it too.
 - `runtime/uv/system.cpp`: the stub of `lean_uv_os_get_group` for a build without libuv's system
   functions takes no argument, while `Std.Internal.UV.System.osGetGroup` passes the id of the group;
   wasm-ld refuses to link a call through a signature that differs.
+- `runtime/io.cpp`, `library/module.cpp`, and `library/ir_interpreter.cpp`: `lean_io_create_tempfile`,
+  `lean_io_create_tempdir`, `lean_compacted_region_save`, `lean_compacted_region_read`,
+  `lean_compacted_region_free`, and `lean_run_init` take
+  the token of the world of `IO` as a last parameter, which the compiler of Lean passes to no other
+  function of `IO`, so the C of the library calls them with one argument less; wasm-ld links a call
+  through a signature that differs to a trap, and warns of it.
 
 diff --git a/src/runtime/thread.h b/src/runtime/thread.h
 index 07e18dc..94dddf3 100644
@@ -32,3 +38,59 @@ index 5982a3d..974acfe 100644
      lean_always_assert(
          false && ("Please build a version of Lean4 with libuv to invoke this.")
      );
+diff --git a/src/runtime/io.cpp b/src/runtime/io.cpp
+--- a/src/runtime/io.cpp
++++ b/src/runtime/io.cpp
+@@ -1257,7 +1257,7 @@
+ }
+
+ /* createTempFile : IO (Handle × FilePath) */
+-extern "C" LEAN_EXPORT obj_res lean_io_create_tempfile(lean_object * /* w */) {
++extern "C" LEAN_EXPORT obj_res lean_io_create_tempfile() {
+     char path[PATH_MAX];
+     size_t base_len = PATH_MAX;
+     int ret = uv_os_tmpdir(path, &base_len);
+@@ -1303,7 +1303,7 @@
+ }
+
+ /* createTempDir : IO FilePath */
+-extern "C" LEAN_EXPORT obj_res lean_io_create_tempdir(lean_object * /* w */) {
++extern "C" LEAN_EXPORT obj_res lean_io_create_tempdir() {
+     char path[PATH_MAX];
+     size_t base_len = PATH_MAX;
+     int ret = uv_os_tmpdir(path, &base_len);
+diff --git a/src/library/module.cpp b/src/library/module.cpp
+--- a/src/library/module.cpp
++++ b/src/library/module.cpp
+@@ -266,6 +266,6 @@
+ }
+
+ extern "C" LEAN_EXPORT object * lean_compacted_region_save(b_obj_arg ofname, b_obj_arg mod, b_obj_arg odata,
+                                                            b_obj_arg odep_regions, obj_arg oprev,
+-                                                           uint8 allow_closures_u8, object *) {
++                                                           uint8 allow_closures_u8) {
+     // `mmap` addresses must be page-aligned. The default (non-huge) page size on x86-64 is 4KB;
+@@ -452,3 +452,3 @@
+-extern "C" LEAN_EXPORT object * lean_compacted_region_read(b_obj_arg ofname, b_obj_arg odep_regions, object *) {
++extern "C" LEAN_EXPORT object * lean_compacted_region_read(b_obj_arg ofname, b_obj_arg odep_regions) {
+     std::string olean_fn(lean_string_cstr(ofname));
+     try {
+@@ -619,6 +619,6 @@
+ }
+
+-extern "C" LEAN_EXPORT obj_res lean_compacted_region_free(obj_arg region, object *) {
++extern "C" LEAN_EXPORT obj_res lean_compacted_region_free(obj_arg region) {
+     char * buffer = region_buffer(region);
+     size_t full_sz = region_size(region);
+     bool is_mmap = lean_ctor_get_uint8(region, sizeof(void*) * 5) != 0;
+diff --git a/src/library/ir_interpreter.cpp b/src/library/ir_interpreter.cpp
+--- a/src/library/ir_interpreter.cpp
++++ b/src/library/ir_interpreter.cpp
+@@ -1209,6 +1209,6 @@
+ }
+
+-extern "C" LEAN_EXPORT object * lean_run_init(object * env, object * opts, object * decl, object * init_decl, object *) {
++extern "C" LEAN_EXPORT object * lean_run_init(object * env, object * opts, object * decl, object * init_decl) {
+     return interpreter::with_interpreter<object *>(TO_REF(elab_environment, env), TO_REF(options, opts), TO_REF(name, decl), [&](interpreter & interp) {
+         return interp.run_init(TO_REF(name, decl), TO_REF(name, init_decl));
+     });

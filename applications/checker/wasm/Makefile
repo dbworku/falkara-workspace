@@ -102,10 +102,12 @@ all: $(BUILD)/checker.mjs
 # `libleancpp.a`, as upstream links `leanchecker-paranoid`, so that the C++ side initializes only
 # the modules it calls into. `INVOKE_RUN=0` and `EXIT_RUNTIME=0` keep the instance alive between
 # calls of `main`, so the image it holds stays loaded; `ENVIRONMENT=web` leaves out every path of
-# the glue for Node.js and workers, which the Worker does not take.
+# the glue for Node.js and workers, which the Worker does not take. `--fatal-warnings` fails the link
+# on every warning of wasm-ld, as it links a call through a signature that differs to a trap and
+# only warns of it.
 $(BUILD)/checker.mjs: $(CHECKER_C:%=$(OBJ)/checker/%.o) $(LIB)/libinitialize_minimal.a $(LIB)/libstdlib.a \
   $(LIB)/libleancpp.a $(LIB)/libleanrt.a $(LIB)/libuv.a
-	em++ $(COMMON) $(filter %.o,$^) -L$(LIB) -linitialize_minimal -lstdlib -lleancpp -lleanrt -luv \
+	em++ $(COMMON) $(filter %.o,$^) -L$(LIB) -linitialize_minimal -lstdlib -lleancpp -lleanrt -luv -Wl,--fatal-warnings \
 	  -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=8MB -sMODULARIZE=1 -sEXPORT_ES6=1 \
 	  -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sEXPORTED_RUNTIME_METHODS=FS,callMain -sENVIRONMENT=web -o $@
 
