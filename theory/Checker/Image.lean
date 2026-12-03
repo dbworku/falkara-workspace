@@ -379,8 +379,14 @@ def Image.run (image : Image) (design : Design) :
     [("machine", machineText input output), ("state", image.printedOf fuel stateType),
       ("inputs", s!"Stream' ({image.printedOf fuel compiled.input})"),
       ("outputs", s!"Stream' ({image.printedOf fuel output})")]
+  -- The type of the values of every type of the plumbing, as every signal carries a rational
+  -- number, a boolean, the one value, or a pair of them.
+  let valueTypes ← (grammar.valueTypesOf compiled.term).mapError fun type ↦
+    [DesignRefusal.untranslatable "machine" s!"The plumbing of `{design.name}` carries \
+      `{image.printedOf fuel type}`, which is no type of a signal."]
   return (printed, {
     term := compiled.term
+    valueTypes
     state := compiled.state
     inputs := compiled.inputs
     outputs := values })

@@ -261,15 +261,30 @@ def diagnostics : Form where
         { tag := "Constant", fields := [
           { name := "id", documentation := "The id of the constant box whose value the selection \
               gives.", shape := .string }] }],
-    .union "Wiring" "A term of the grammar of the wiring of machines without its types, which the \
-        checker compiles a diagram of signals into: the machine of a leaf box by its id, the \
-        identity machine, the machine of a function of the plumbing, two machines in series or \
-        side by side, and the feedback of a machine."
+    .union "ValueType" "A type of the values of a signal, as a target writes it apart from Lean: \
+        a rational number, a boolean, the one value, or the pair of the values of two types."
+      [{ tag := "Rational", fields := [] },
+        { tag := "Boolean", fields := [] },
+        { tag := "Unit", fields := [] },
+        { tag := "Pair", fields := [
+          { name := "first", documentation := "The type of the first component of the pair.",
+            shape := .named "ValueType" },
+          { name := "second", documentation := "The type of the second component of the pair.",
+            shape := .named "ValueType" }] }],
+    .union "Wiring" "A term of the grammar of the wiring of machines, which the checker compiles a \
+        diagram of signals into: the machine of a leaf box by its id, the identity machine, the \
+        machine of a function of the plumbing, two machines in series or side by side, and the \
+        feedback of a machine, with the type of the values that the plumbing carries, which a \
+        target writes the plumbing by."
       [{ tag := "Box", fields := [
           { name := "id", documentation := "The id of the leaf box whose machine the term is.",
             shape := .string }] },
-        { tag := "Identity", fields := [] },
+        { tag := "Identity", fields := [
+          { name := "type", documentation := "The type of the values that the machine gives as it \
+              takes them.", shape := .named "ValueType" }] },
         { tag := "OfFunction", fields := [
+          { name := "domain", documentation := "The type of the inputs that the function of the \
+              plumbing takes.", shape := .named "ValueType" },
           { name := "selection", documentation := "The function of the plumbing that the machine \
               applies to every input.", shape := .named "Selection" }] },
         { tag := "Series", fields := [

@@ -52,8 +52,11 @@ structure Design.Term where
 /-- The run of a diagram of signals that Lean accepts, by which the editor runs the diagram and
 checks every run. -/
 structure Design.Run where
-  /-- The term of the machine of the diagram without its types. -/
+  /-- The term of the machine of the diagram. -/
   term : Wiring.Term
+  /-- The type of the values of every type of the plumbing of the term, which a target writes the
+  plumbing by. -/
+  valueTypes : List (Lean.Expr × Wiring.ValueType)
   /-- The state that the machine starts from. -/
   state : Wiring.State
   /-- The ids of the input boxes, in the order of the product of the inputs. -/
@@ -64,7 +67,7 @@ structure Design.Run where
 
 /-- Gives the JSON of the run of a diagram of signals. -/
 def Design.Run.toJson (run : Design.Run) : Lean.Json :=
-  .mkObj [("term", run.term.toJson), ("state", run.state.toJson),
+  .mkObj [("term", run.term.toJson run.valueTypes), ("state", run.state.toJson),
     ("inputs", .arr (run.inputs.map Lean.Json.str).toArray),
     ("outputs", .arr (run.outputs.map Value.toJson).toArray)]
 

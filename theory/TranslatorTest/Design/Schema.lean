@@ -145,7 +145,9 @@ open Translator Translator.Schema
       terms := [("box-1", { lean := "box", effect := "box", binding := "box1" })]
       run := some {
         term := .feedback (.series (.parallel (.box "leaf") (.identity type))
-          (.ofFunction type (.pair (.first .whole) (.second .whole))))
+          (.ofFunction (Lean.mkConst ``Unit) (.pair (.first .whole) (.second .whole))))
+        -- Types of the values of every case of their union.
+        valueTypes := [(type, .pair .rational .boolean), (Lean.mkConst ``Unit, .unit)]
         state := .pair (.pair .unit (.box "leaf")) (.delay "delay")
         inputs := ["input"]
         outputs := [.rational 1 2, .pair (.rational 0 1) (.rational (-3) 1)] } },

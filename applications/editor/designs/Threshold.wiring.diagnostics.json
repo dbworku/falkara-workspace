@@ -106,6 +106,11 @@
           "_tag": "Series",
           "first": {
             "_tag": "OfFunction",
+            "domain": {
+              "_tag": "Pair",
+              "first": { "_tag": "Rational" },
+              "second": { "_tag": "Rational" }
+            },
             "selection": {
               "_tag": "Pair",
               "first": { "_tag": "Whole" },
@@ -118,7 +123,14 @@
           },
           "second": {
             "_tag": "Parallel",
-            "first": { "_tag": "Identity" },
+            "first": {
+              "_tag": "Identity",
+              "type": {
+                "_tag": "Pair",
+                "first": { "_tag": "Rational" },
+                "second": { "_tag": "Rational" }
+              }
+            },
             "second": { "_tag": "Box", "id": "box-3" }
           }
         },
@@ -128,6 +140,15 @@
             "_tag": "Series",
             "first": {
               "_tag": "OfFunction",
+              "domain": {
+                "_tag": "Pair",
+                "first": {
+                  "_tag": "Pair",
+                  "first": { "_tag": "Rational" },
+                  "second": { "_tag": "Rational" }
+                },
+                "second": { "_tag": "Rational" }
+              },
               "selection": {
                 "_tag": "Pair",
                 "first": { "_tag": "Whole" },
@@ -140,7 +161,18 @@
             },
             "second": {
               "_tag": "Parallel",
-              "first": { "_tag": "Identity" },
+              "first": {
+                "_tag": "Identity",
+                "type": {
+                  "_tag": "Pair",
+                  "first": {
+                    "_tag": "Pair",
+                    "first": { "_tag": "Rational" },
+                    "second": { "_tag": "Rational" }
+                  },
+                  "second": { "_tag": "Rational" }
+                }
+              },
               "second": { "_tag": "Box", "id": "box-5" }
             }
           },
@@ -150,6 +182,19 @@
               "_tag": "Series",
               "first": {
                 "_tag": "OfFunction",
+                "domain": {
+                  "_tag": "Pair",
+                  "first": {
+                    "_tag": "Pair",
+                    "first": {
+                      "_tag": "Pair",
+                      "first": { "_tag": "Rational" },
+                      "second": { "_tag": "Rational" }
+                    },
+                    "second": { "_tag": "Rational" }
+                  },
+                  "second": { "_tag": "Boolean" }
+                },
                 "selection": {
                   "_tag": "Pair",
                   "first": { "_tag": "Whole" },
@@ -169,12 +214,44 @@
               },
               "second": {
                 "_tag": "Parallel",
-                "first": { "_tag": "Identity" },
+                "first": {
+                  "_tag": "Identity",
+                  "type": {
+                    "_tag": "Pair",
+                    "first": {
+                      "_tag": "Pair",
+                      "first": {
+                        "_tag": "Pair",
+                        "first": { "_tag": "Rational" },
+                        "second": { "_tag": "Rational" }
+                      },
+                      "second": { "_tag": "Rational" }
+                    },
+                    "second": { "_tag": "Boolean" }
+                  }
+                },
                 "second": { "_tag": "Box", "id": "box-7" }
               }
             },
             "second": {
               "_tag": "OfFunction",
+              "domain": {
+                "_tag": "Pair",
+                "first": {
+                  "_tag": "Pair",
+                  "first": {
+                    "_tag": "Pair",
+                    "first": {
+                      "_tag": "Pair",
+                      "first": { "_tag": "Rational" },
+                      "second": { "_tag": "Rational" }
+                    },
+                    "second": { "_tag": "Rational" }
+                  },
+                  "second": { "_tag": "Boolean" }
+                },
+                "second": { "_tag": "Rational" }
+              },
               "selection": {
                 "_tag": "Pair",
                 "first": { "_tag": "Second", "of": { "_tag": "Whole" } },

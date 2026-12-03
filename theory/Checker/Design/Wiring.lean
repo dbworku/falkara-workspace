@@ -677,17 +677,75 @@ def Selection.toJson : Selection → Lean.Json
     .mkObj [("_tag", "Pair"), ("first", left.toJson), ("second", right.toJson)]
   | .constant id => .mkObj [("_tag", "Constant"), ("id", id)]
 
-/-- Gives the JSON of a term without its types, an object that names its case by {lit}`_tag`, which
-the editor runs by the functions of Falkara Simulation. -/
-def Term.toJson : Term → Lean.Json
+/-- A type of the values of a signal, as a target writes it apart from Lean: a rational number, a
+boolean, the one value, or the pair of the values of two types. -/
+inductive ValueType where
+  /-- The rational numbers. -/
+  | rational
+  /-- The booleans. -/
+  | boolean
+  /-- The type of one value. -/
+  | unit
+  /-- The pairs of the values of two types. -/
+  | pair (first second : ValueType)
+  deriving Repr, BEq, Inhabited
+
+/-- Gives the JSON of a type of the values of a signal, an object that names its case by
+{lit}`_tag`. -/
+def ValueType.toJson : ValueType → Lean.Json
+  | .rational => .mkObj [("_tag", "Rational")]
+  | .boolean => .mkObj [("_tag", "Boolean")]
+  | .unit => .mkObj [("_tag", "Unit")]
+  | .pair first second =>
+    .mkObj [("_tag", "Pair"), ("first", first.toJson), ("second", second.toJson)]
+
+/-- Gives the type of the values of a signal that a closed type of Lean is, by the types of the
+grammar, where it is one. -/
+def Grammar.valueTypeOf? (grammar : Grammar) (type : Lean.Expr) : Option ValueType :=
+  if type == grammar.rational then some .rational
+  else if type == grammar.boolean then some .boolean
+  else if type == grammar.unit then some .unit
+  else match type with
+    | .app (.app product first) second =>
+      if product == grammar.product then
+        return .pair (← grammar.valueTypeOf? first) (← grammar.valueTypeOf? second)
+      else none
+    | _ => none
+
+/-- Gives every type that the identity machines and the functions of the plumbing of a term take,
+each once. -/
+def Term.types : Term → List Lean.Expr
+  | .box _ => []
+  | .identity type => [type]
+  | .ofFunction domain _ => [domain]
+  | .series first second | .parallel first second => (first.types ++ second.types).eraseDups
+  | .feedback body => body.types
+
+/-- Gives the type of the values of every type of the plumbing of a term, or the first type that is
+no type of a signal. -/
+def Grammar.valueTypesOf (grammar : Grammar) (term : Term) :
+    Except Lean.Expr (List (Lean.Expr × ValueType)) :=
+  term.types.mapM fun type ↦ match grammar.valueTypeOf? type with
+    | some valueType => pure (type, valueType)
+    | none => throw type
+
+/-- Gives the JSON of a term, an object that names its case by {lit}`_tag`, which the editor runs by
+the functions of Falkara Simulation, with the type of the values of every identity machine and the
+domain of every function of the plumbing, given the types of the values of the types of the term. -/
+def Term.toJson (valueTypes : List (Lean.Expr × ValueType)) : Term → Lean.Json
   | .box id => .mkObj [("_tag", "Box"), ("id", id)]
-  | .identity _ => .mkObj [("_tag", "Identity")]
-  | .ofFunction _ selection => .mkObj [("_tag", "OfFunction"), ("selection", selection.toJson)]
-  | .series first second =>
-    .mkObj [("_tag", "Series"), ("first", first.toJson), ("second", second.toJson)]
-  | .parallel first second =>
-    .mkObj [("_tag", "Parallel"), ("first", first.toJson), ("second", second.toJson)]
-  | .feedback body => .mkObj [("_tag", "Feedback"), ("body", body.toJson)]
+  | .identity type => .mkObj [("_tag", "Identity"), ("type", typeOf type)]
+  | .ofFunction domain selection =>
+    .mkObj [("_tag", "OfFunction"), ("domain", typeOf domain), ("selection", selection.toJson)]
+  | .series first second => .mkObj [("_tag", "Series"), ("first", first.toJson valueTypes),
+    ("second", second.toJson valueTypes)]
+  | .parallel first second => .mkObj [("_tag", "Parallel"), ("first", first.toJson valueTypes),
+    ("second", second.toJson valueTypes)]
+  | .feedback body => .mkObj [("_tag", "Feedback"), ("body", body.toJson valueTypes)]
+where
+  /-- The JSON of the type of the values of a type, or none where the term gives it none. -/
+  typeOf (type : Lean.Expr) : Lean.Json :=
+    ((valueTypes.lookup type).map ValueType.toJson).getD .null
 
 /-- Gives the JSON of a state, an object that names its case by {lit}`_tag`. -/
 def State.toJson : State → Lean.Json

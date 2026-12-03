@@ -98,6 +98,11 @@ describe('fromJson', () => {
                 _tag: 'Series',
                 first: {
                   _tag: 'OfFunction',
+                  domain: {
+                    _tag: 'Pair',
+                    first: { _tag: 'Rational' },
+                    second: { _tag: 'Boolean' },
+                  },
                   selection: {
                     _tag: 'Pair',
                     first: { _tag: 'First', of: { _tag: 'Whole' } },
@@ -106,7 +111,7 @@ describe('fromJson', () => {
                 },
                 second: {
                   _tag: 'Parallel',
-                  first: { _tag: 'Identity' },
+                  first: { _tag: 'Identity', type: { _tag: 'Unit' } },
                   second: { _tag: 'Box', id: 'box-4' },
                 },
               },
@@ -134,6 +139,7 @@ describe('fromJson', () => {
               _tag: 'Series',
               first: {
                 _tag: 'OfFunction',
+                domain: { _tag: 'Pair', first: { _tag: 'Rational' }, second: { _tag: 'Boolean' } },
                 selection: {
                   _tag: 'Pair',
                   first: { _tag: 'First', of: { _tag: 'Whole' } },
@@ -142,7 +148,7 @@ describe('fromJson', () => {
               },
               second: {
                 _tag: 'Parallel',
-                first: { _tag: 'Identity' },
+                first: { _tag: 'Identity', type: { _tag: 'Unit' } },
                 second: { _tag: 'Box', id: 'box-4' },
               },
             },

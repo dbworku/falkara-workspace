@@ -93,16 +93,46 @@ export const Selection: Schema.Codec<Selection> = Schema.Union([
   Schema.TaggedStruct('Constant', { id: Schema.String }),
 ]);
 
-/** A term of the grammar of the wiring of machines without its types, which the checker compiles a diagram of signals into: the machine of a leaf box by its id, the identity machine, the machine of a function of the plumbing, two machines in series or side by side, and the feedback of a machine. */
+/** A type of the values of a signal, as a target writes it apart from Lean: a rational number, a boolean, the one value, or the pair of the values of two types. */
+export type ValueType =
+  | { readonly _tag: 'Rational' }
+  | { readonly _tag: 'Boolean' }
+  | { readonly _tag: 'Unit' }
+  | {
+      readonly _tag: 'Pair';
+      /** The type of the first component of the pair. */
+      readonly first: ValueType;
+      /** The type of the second component of the pair. */
+      readonly second: ValueType;
+    };
+
+/** A type of the values of a signal, as a target writes it apart from Lean: a rational number, a boolean, the one value, or the pair of the values of two types. */
+export const ValueType: Schema.Codec<ValueType> = Schema.Union([
+  Schema.TaggedStruct('Rational', {}),
+  Schema.TaggedStruct('Boolean', {}),
+  Schema.TaggedStruct('Unit', {}),
+  Schema.TaggedStruct('Pair', {
+    first: Schema.suspend((): Schema.Codec<ValueType> => ValueType),
+    second: Schema.suspend((): Schema.Codec<ValueType> => ValueType),
+  }),
+]);
+
+/** A term of the grammar of the wiring of machines, which the checker compiles a diagram of signals into: the machine of a leaf box by its id, the identity machine, the machine of a function of the plumbing, two machines in series or side by side, and the feedback of a machine, with the type of the values that the plumbing carries, which a target writes the plumbing by. */
 export type Wiring =
   | {
       readonly _tag: 'Box';
       /** The id of the leaf box whose machine the term is. */
       readonly id: string;
     }
-  | { readonly _tag: 'Identity' }
+  | {
+      readonly _tag: 'Identity';
+      /** The type of the values that the machine gives as it takes them. */
+      readonly type: ValueType;
+    }
   | {
       readonly _tag: 'OfFunction';
+      /** The type of the inputs that the function of the plumbing takes. */
+      readonly domain: ValueType;
       /** The function of the plumbing that the machine applies to every input. */
       readonly selection: Selection;
     }
@@ -126,11 +156,11 @@ export type Wiring =
       readonly body: Wiring;
     };
 
-/** A term of the grammar of the wiring of machines without its types, which the checker compiles a diagram of signals into: the machine of a leaf box by its id, the identity machine, the machine of a function of the plumbing, two machines in series or side by side, and the feedback of a machine. */
+/** A term of the grammar of the wiring of machines, which the checker compiles a diagram of signals into: the machine of a leaf box by its id, the identity machine, the machine of a function of the plumbing, two machines in series or side by side, and the feedback of a machine, with the type of the values that the plumbing carries, which a target writes the plumbing by. */
 export const Wiring: Schema.Codec<Wiring> = Schema.Union([
   Schema.TaggedStruct('Box', { id: Schema.String }),
-  Schema.TaggedStruct('Identity', {}),
-  Schema.TaggedStruct('OfFunction', { selection: Selection }),
+  Schema.TaggedStruct('Identity', { type: ValueType }),
+  Schema.TaggedStruct('OfFunction', { domain: ValueType, selection: Selection }),
   Schema.TaggedStruct('Series', {
     first: Schema.suspend((): Schema.Codec<Wiring> => Wiring),
     second: Schema.suspend((): Schema.Codec<Wiring> => Wiring),

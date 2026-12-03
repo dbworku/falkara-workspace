@@ -298,8 +298,14 @@ def bindingsOf (rules : List Translation.Rule)
     | .ok values => pure values
     | .error reason => throwThe (List DesignRefusal) [.untranslatable "outputs"
         s!"The kernel of Lean computes no value of the outputs: {reason}."]
+  -- The type of the values of every type of the plumbing, read as the checker reads it.
+  let valueTypes ← match grammar.valueTypesOf compiled.term with
+    | .ok valueTypes => pure valueTypes
+    | .error type => throwThe (List DesignRefusal) [.untranslatable "machine" s!"The plumbing \
+        carries `{image.printedOf Value.depth type}`, which is no type of a signal."]
   return (named.map (·.2) ++ bindings, {
     term := compiled.term
+    valueTypes
     state := compiled.state
     inputs := compiled.inputs
     outputs := values })
