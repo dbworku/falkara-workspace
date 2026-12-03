@@ -439,6 +439,12 @@ export const parameterTypeOf = (
 export const isStale = (model: EditorModel): boolean =>
   model.check !== null && !isSameElaboration(model.check.design, model.design);
 
+/** Whether the signals of the design flow along its wires, which the canvas shows by dashes that move from every output to the input it enters: while the design runs, and while what its run gave stands, until the design changes in a way Lean reads. */
+export const isFlowing = (model: EditorModel): boolean =>
+  model.check?._tag === 'Checking'
+    ? model.check.run
+    : model.check?._tag === 'Checked' && model.check.outputs !== null && !isStale(model);
+
 /** The diagnostics of the design as it stands: those of the last check, if it is done and the design has not changed since in a way Lean reads. */
 export const diagnosticsOf = (model: EditorModel): Option.Option<Diagnostics.Diagnostics> =>
   model.check?._tag === 'Checked' && !isStale(model)

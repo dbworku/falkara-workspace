@@ -14,6 +14,7 @@ import {
   boundsOfBox,
   isDirty,
   isExpert,
+  isFlowing,
   isRunOffered,
   marqueedOf,
   placementOf,
@@ -57,6 +58,12 @@ const appear = stylex.keyframes({
   from: {
     boxShadow: `inset 0 0 0 2px ${stylex.env.color.accent}, 0 0 0 10px color-mix(in oklch, ${stylex.env.color.accent} 45%, transparent)`,
   },
+});
+
+/** The flow of a signal along a wire: its dashes move by one dash and one gap, from the output it leaves toward the input it enters, the direction its path is drawn in, and start again where they began, so that the motion never jumps. */
+const flow = stylex.keyframes({
+  from: { strokeDashoffset: 12 },
+  to: { strokeDashoffset: 0 },
 });
 
 /** The styles of the canvas. Every length and color comes from `stylex.env`, which the Vite config works out with Falkara Presentation, save the geometry of the canvas, which the view passes in CSS pixels from `Geometry`, as the wires are drawn from the same numbers. */
@@ -364,10 +371,25 @@ const styles = stylex.create({
     strokeWidth: 3,
     filter: `drop-shadow(0 0 3px color-mix(in oklch, ${stylex.env.color.accent} 60%, transparent))`,
   },
-  // A wire Lean refuses, in the danger and dashed, selected or not, as a box Lean refuses is edged in the danger.
+  // A wire whose signal flows, while the design runs and while what its run gave stands, and the wire under the pointer or selected, which shows the way its signal goes: dashed, its dashes moving toward the input it enters. It stays whole and still where the person asks for less motion, as the motion is what tells the way.
+  flowingWire: {
+    strokeDasharray: {
+      default: '6 6',
+      '@media (prefers-reduced-motion: reduce)': 'none',
+    },
+    animationName: {
+      default: flow,
+      '@media (prefers-reduced-motion: reduce)': 'none',
+    },
+    animationDuration: '600ms',
+    animationTimingFunction: 'linear',
+    animationIterationCount: 'infinite',
+  },
+  // A wire Lean refuses, in the danger and dashed, selected or not, still as no signal flows along it, as a box Lean refuses is edged in the danger.
   refusedWire: {
     stroke: stylex.env.color.danger,
     strokeDasharray: '8 3',
+    animationName: 'none',
   },
   // What the pointer clicks to select a wire: its path, unseen, wider than the wire, so that a thin wire need not be hit exactly.
   wireTarget: (width: number) => ({
@@ -769,6 +791,8 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
   );
   const checking = model.check?._tag === 'Checking';
   const running = model.check?._tag === 'Checking' && model.check.run;
+  // Whether the signals of the design flow along every wire.
+  const flowing = isFlowing(model);
   // The wire the pointer rests on, on the canvas or on its row of the outline, which thickens and whose ends glow.
   const hovered =
     model.hoveredWire ?? (model.highlighted?._tag === 'Wire' ? model.highlighted.to : null);
@@ -880,6 +904,12 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
                     model.selected.to.box === wire.to.box &&
                     model.selected.to.port === wire.to.port &&
                     styles.chosenWire,
+                  (flowing ||
+                    (hovered?.box === wire.to.box && hovered.port === wire.to.port) ||
+                    (model.selected?._tag === 'Wire' &&
+                      model.selected.to.box === wire.to.box &&
+                      model.selected.to.port === wire.to.port)) &&
+                    styles.flowingWire,
                   refusals.some(
                     (refusal) => refusal.box === wire.to.box && refusal.port === wire.to.port,
                   ) && styles.refusedWire,

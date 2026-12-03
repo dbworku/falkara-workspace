@@ -12,7 +12,7 @@ import { CheckDesign, ExportProgram } from '#src/CheckUpdate';
 import * as Design from '#src/Design';
 import * as Diagnostics from '#src/Diagnostics';
 import { Editor, EditorNoDeps } from '#src/Editor';
-import { EditorMessage, diagnosticsOf, isStale } from '#src/EditorDefinition';
+import { EditorMessage, diagnosticsOf, isFlowing, isStale } from '#src/EditorDefinition';
 import { CopyDesign } from '#src/FileUpdate';
 import * as Palette from '#src/Palette';
 import { schemeKey } from '#src/Scheme';
@@ -630,6 +630,41 @@ describe('view', () => {
         .expect(canvasStatus)
         .toHaveText('The check failed: Transport: the server is down');
     }),
+  );
+});
+
+describe('flow of the wires', () => {
+  it.effect(
+    'lets the signals flow while the design runs and while what it gave stands, not after a check',
+    () =>
+      Effect.gen(function* () {
+        const design = yield* Schema.decodeUnknownEffect(Design.Design)(accumulatorFile);
+        const story = yield* Story.make(Editor, {});
+        story
+          .send(EditorMessage.AnsweredCapabilities({ offer: production }))
+          .send(EditorMessage.OpenedDesign({ name: 'Accumulator.wiring.json', design }));
+        expect(isFlowing(story.model)).toBe(false);
+
+        story.send(EditorMessage.ClickedCheck()).expectExact(CheckDesign);
+        expect(isFlowing(story.model)).toBe(false);
+        story.resolve(CheckDesign, yield* checkedWith(accepted));
+        expect(isFlowing(story.model)).toBe(false);
+
+        story.send(EditorMessage.ClickedRun()).expectExact(CheckDesign);
+        expect(isFlowing(story.model)).toBe(true);
+        story.resolve(
+          CheckDesign,
+          EditorMessage.SucceededCheckDesign({
+            diagnostics: accepted,
+            outputs: { 'box-4': ['1'] },
+          }),
+        );
+        expect(isFlowing(story.model)).toBe(true);
+
+        // A change that Lean reads stops the flow, as what the run gave no longer stands.
+        story.send(EditorMessage.ClickedClear());
+        expect(isFlowing(story.model)).toBe(false);
+      }),
   );
 });
 
