@@ -29,6 +29,7 @@
     "#src/*": "./src/*.ts"
   },
   "exports": {
+    "./package.json": "./package.json",
     "./vite": {
       "types": "./dist/Vite.d.mts",
       "default": "./dist/Vite.mjs"

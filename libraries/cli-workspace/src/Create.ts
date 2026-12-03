@@ -10,6 +10,7 @@ import {
   validateName,
   validatedBy,
 } from '#src/Naming';
+import * as Package from '#src/Package';
 import * as Template from '#src/Template';
 
 const name = Flag.String('name').pipe(
@@ -25,6 +26,13 @@ const directory = Flag.String('directory').pipe(
     'Directory to scaffold the workspace into; defaults to one named after the workspace.',
   ),
   validatedBy('directory', validateDirectory),
+  Flag.optional,
+);
+
+const kind = Flag.Literals('kind', Package.kinds).pipe(
+  Flag.withDescription(
+    'How the project ships: a library other packages import, an application npm installs as a command, or a private project.',
+  ),
   Flag.optional,
 );
 
@@ -50,6 +58,7 @@ const dryRun = Flag.Boolean('dry-run').pipe(
 interface Inputs {
   readonly name: Option.Option<string>;
   readonly directory: Option.Option<string>;
+  readonly kind: Option.Option<Package.Kind>;
   readonly install: Option.Option<boolean>;
   readonly force: boolean;
   readonly dryRun: boolean;
@@ -59,6 +68,7 @@ interface Inputs {
 interface Answers {
   readonly name: string;
   readonly directory: string;
+  readonly kind: Package.Kind;
   readonly install: boolean;
 }
 
@@ -78,19 +88,37 @@ const resolveAnswers = Effect.fnUntraced(function* (inputs: Inputs) {
   // Follows from the name rather than being asked: the run announces where it writes before it writes, and `--directory` is there for the rare run that wants it elsewhere.
   const directory = Option.getOrElse(inputs.directory, () => toDirectory(name));
 
+  const kind = yield* Ask.asking({
+    label: 'kind',
+    flag: inputs.kind,
+    prompt: Prompt.Select({
+      message: 'How does it ship?',
+      choices: [
+        { title: 'Library', value: 'library', description: 'Other packages import it.' },
+        {
+          title: 'Application',
+          value: 'application',
+          description: 'npm installs it as a command.',
+        },
+        { title: 'Private', value: 'private', description: 'It is never published.' },
+      ] as const,
+    }),
+  });
+
   const install = yield* Ask.asking({
     label: 'install',
     flag: inputs.install,
     prompt: Prompt.Confirm({ message: 'Install dependencies?', initial: true }),
   });
 
-  return { name, directory, install } satisfies Answers;
+  return { name, directory, kind, install } satisfies Answers;
 });
 
 // Describes the run on the current span. Only the shape of it: whether dependencies were installed, whether a person could have been asked, which tells a terminal session from CI, scripts and agents. The name and directory the user chose are theirs and are deliberately absent. What machine it ran on is added by the `Tracing.operation` this command is wrapped in.
 const annotate = (answers: Answers, inputs: Inputs) =>
   Effect.flatMap(TerminalCapabilities.TerminalCapabilities, ({ canPrompt }) =>
     Effect.annotateCurrentSpan({
+      'falkara.kind': answers.kind,
       'falkara.install': answers.install,
       'falkara.interactive': canPrompt,
       'falkara.dry_run': inputs.dryRun,
@@ -110,8 +138,8 @@ interface Handling {
 const execute = Effect.fnUntraced(function* (answers: Answers, handling: Handling) {
   const ui = yield* Ui.Ui;
 
-  const files = (yield* Template.forWorkspace({ name: answers.name })).map((file): Files.File =>
-    handling.force ? { ...file, onConflict: 'overwrite' } : file,
+  const files = (yield* Template.forWorkspace({ name: answers.name, kind: answers.kind })).map(
+    (file): Files.File => (handling.force ? { ...file, onConflict: 'overwrite' } : file),
   );
 
   // Dies rather than fails: a template naming a path outside its own root, or two naming the same one, is a bug in Falkara. Threading it through the error channel would ask every caller to handle something no user can act on.
@@ -211,7 +239,7 @@ export const handler = Effect.fnUntraced(
  * Exported for the binaries that put a name to them: the name a command
  * answers to differs by binary, and a flag set does not.
  */
-export const flags = { name, directory, install, force, dryRun };
+export const flags = { name, directory, kind, install, force, dryRun };
 
 /**
  * What the command says it is for, wherever it is mounted.

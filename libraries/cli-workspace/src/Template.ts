@@ -1,17 +1,19 @@
 import type { Files } from '@falkara/cli-core';
 import { Effect, FileSystem, Path } from 'effect';
 
+import * as Package from '#src/Package';
+
 /**
  * What a new workspace is made of.
  *
  * Read from real files under `templates/` rather than written as strings, so
  * `vp check` lints, formats and type-checks a template like any other source.
  * Each binary's pack config copies `templates/` next to its bundle, where the
- * same relative URL finds it as it does beside this module.
+ * same relative URL finds it as it does beside this module. The
+ * `package.json` alone is written by `Package`, as its fields differ by the
+ * kind of the project.
  */
-export interface Workspace {
-  readonly name: string;
-}
+export type Workspace = Package.Project;
 
 // Placeholders are written as `{{key}}`, which stays valid in Markdown and inside JSON strings, so a template file still passes the check that reads it.
 const fill = (contents: string, workspace: Workspace): string =>
@@ -49,6 +51,7 @@ export const forWorkspace = Effect.fnUntraced(function* (workspace: Workspace) {
           contents: fill(yield* fileSystem.readFileString(absolute), workspace),
         });
       }
+      files.push({ path: 'package.json', contents: Package.manifestOf(workspace) });
       return files;
     }),
   );

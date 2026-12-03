@@ -1,0 +1,109 @@
+import workspacePackage from '@falkara/workspace/package.json' with { type: 'json' };
+import { Match } from 'effect';
+
+import packageJson from '#package.json' with { type: 'json' };
+
+/**
+ * How a project ships: as a library that other packages import, as an
+ * application that npm installs as a command, or not at all.
+ */
+export const kinds = ['library', 'application', 'private'] as const;
+
+/**
+ * How a project ships, one of {@link kinds}.
+ */
+export type Kind = (typeof kinds)[number];
+
+/**
+ * The version of the skeleton that a project starts from, which its
+ * `package.json` records under `falkara.skeleton`, so that a later version of
+ * the command line knows which migrations the project still lacks.
+ */
+export const skeleton = 1;
+
+/**
+ * What a project is, as far as its `package.json` tells.
+ */
+export interface Project {
+  readonly name: string;
+  readonly kind: Kind;
+}
+
+// The versions a new project takes are those this package declares, so the bot that moves the dependencies of the repository moves those of every new project with them.
+const effect = packageJson.dependencies.effect;
+const vitePlus = packageJson.devDependencies['vite-plus'];
+const workspace = `^${workspacePackage.version}`;
+
+// The name of the command of an application: its name without the scope, as npm installs it.
+const commandOf = (name: string): string => name.replace(/^@[^/]+\//, '');
+
+// The fields that only some kinds of project take.
+interface Shipping {
+  readonly private?: true;
+  readonly files?: ReadonlyArray<string>;
+  readonly sideEffects?: false;
+  readonly exports?: Readonly<Record<string, { readonly types: string; readonly default: string }>>;
+  readonly bin?: Readonly<Record<string, string>>;
+  readonly scripts: Readonly<Record<string, string>>;
+  readonly dependencies?: Readonly<Record<string, string>>;
+  readonly peerDependencies?: Readonly<Record<string, string>>;
+  readonly devDependencies: Readonly<Record<string, string>>;
+}
+
+// The fields that only one kind of project takes: what it exports and depends on, or that it is never published.
+const shippingOf = (project: Project): Shipping =>
+  Match.value(project.kind).pipe(
+    Match.when('library', (): Shipping => ({
+      files: ['dist'],
+      sideEffects: false,
+      exports: { '.': { types: './dist/Entrypoint.d.mts', default: './dist/Entrypoint.mjs' } },
+      scripts: { prepack: 'vp pack' },
+      peerDependencies: { effect: `^${effect}` },
+      devDependencies: { effect },
+    })),
+    Match.when('application', (): Shipping => ({
+      files: ['dist'],
+      bin: { [commandOf(project.name)]: './dist/Entrypoint.mjs' },
+      scripts: { prepack: 'vp pack' },
+      dependencies: { effect },
+      devDependencies: {},
+    })),
+    Match.when('private', (): Shipping => ({
+      private: true,
+      scripts: {},
+      dependencies: { effect },
+      devDependencies: {},
+    })),
+    Match.exhaustive,
+  );
+
+/**
+ * Gives the `package.json` of a new project, with the fields that its kind
+ * takes and the version of the skeleton it starts from.
+ *
+ * @param project The name and the kind of the project.
+ */
+export const manifestOf = (project: Project): string => {
+  const shipping: Shipping = shippingOf(project);
+  // The fields in the order npm writes them, every field that a kind leaves out undefined, which the JSON leaves out in turn.
+  const manifest = {
+    name: project.name,
+    version: '0.0.0',
+    private: shipping.private,
+    type: 'module',
+    files: shipping.files,
+    sideEffects: shipping.sideEffects,
+    exports: shipping.exports,
+    bin: shipping.bin,
+    scripts: { check: 'vp check', test: 'vp test', ...shipping.scripts },
+    dependencies: shipping.dependencies,
+    peerDependencies: shipping.peerDependencies,
+    devDependencies: {
+      ...shipping.devDependencies,
+      '@falkara/workspace': workspace,
+      'vite-plus': vitePlus,
+    },
+    falkara: { skeleton },
+  };
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+};
