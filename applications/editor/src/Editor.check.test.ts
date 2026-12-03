@@ -8,7 +8,7 @@ import { Effect, Layer, Option, Rational, Schema } from 'effect';
 import { HttpClient, HttpClientResponse } from 'effect/http';
 
 import * as Capabilities from '#src/Capabilities';
-import { CheckDesign } from '#src/CheckUpdate';
+import { CheckDesign, ExportProgram } from '#src/CheckUpdate';
 import * as Design from '#src/Design';
 import * as Diagnostics from '#src/Diagnostics';
 import { Editor, EditorNoDeps } from '#src/Editor';
@@ -633,6 +633,124 @@ describe('view', () => {
   );
 });
 
+describe('export of the program', () => {
+  /** A Story of the editor beside a checker that offers what it is given, with the design `Accumulator` on the canvas under its file. */
+  const exporting = (offer: Capabilities.Offer) =>
+    Effect.gen(function* () {
+      const design = yield* Schema.decodeUnknownEffect(Design.Design)(accumulatorFile);
+      const story = yield* Story.make(Editor, {});
+      return story
+        .send(EditorMessage.AnsweredCapabilities({ offer }))
+        .send(EditorMessage.OpenedDesign({ name: 'Accumulator.wiring.json', design }));
+    });
+
+  it.effect('has the checker give the program where it offers programs, and closes the menu', () =>
+    Effect.gen(function* () {
+      const story = yield* exporting({ ...production, program: true });
+      story.send(EditorMessage.ClickedExport()).expectExact(ExportProgram);
+      expect(story.model.fileMenu).toBe(false);
+      expect(story.model.exporting).toBe(true);
+      expect(story.model.toasts.map(({ text }) => text)).toContain(
+        'Exporting the program. Lean checks the design first.',
+      );
+
+      // An export that runs is left to finish: the one export stays the one pending.
+      story
+        .keepPending(ExportProgram)
+        .send(EditorMessage.ClickedExport())
+        .expectExact(ExportProgram);
+
+      story.resolve(
+        ExportProgram,
+        EditorMessage.ExportedProgram({
+          files: ['Accumulator.wiring.ts', 'Accumulator.wiring.test.ts'],
+        }),
+      );
+      expect(story.model.exporting).toBe(false);
+      // The outcome takes the place of the notification that the export runs.
+      expect(story.model.toasts.map(({ kind, text }) => [kind, text])).toStrictEqual([
+        ['success', 'Opened Accumulator.wiring.json.'],
+        ['success', 'Exported Accumulator.wiring.ts and Accumulator.wiring.test.ts.'],
+      ]);
+    }),
+  );
+
+  it.effect('asks no checker that gives no program, nor for a design with no box', () =>
+    Effect.gen(function* () {
+      const offered = yield* exporting(production);
+      offered.send(EditorMessage.ClickedExport()).expectExact();
+
+      const empty = yield* Story.make(Editor, {});
+      empty
+        .send(EditorMessage.AnsweredCapabilities({ offer: { ...production, program: true } }))
+        .send(EditorMessage.ClickedExport())
+        .expectExact();
+    }),
+  );
+
+  it.effect(
+    'shows the problems of a design that Lean gives no program, as a check would show them',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* exporting({ ...production, program: true });
+        story
+          .send(EditorMessage.ClickedExport())
+          .resolve(
+            ExportProgram,
+            EditorMessage.RefusedExportProgram({ diagnostics: missingInput }),
+          );
+        expect(diagnosticsOf(story.model)).toStrictEqual(Option.some(missingInput));
+        expect(story.model.toasts.map(({ kind, text }) => [kind, text])).toContainEqual([
+          'error',
+          'Lean gives the design no program: 1 problem.',
+        ]);
+      }),
+  );
+
+  // Answers the export of `Accumulator` with a status and a body, as a checker answers it.
+  const exportWith = (status: number, body: unknown) =>
+    Effect.gen(function* () {
+      const design = yield* Schema.decodeUnknownEffect(Design.Design)(accumulatorFile);
+      return yield* ExportProgram.make({ design, file: 'Accumulator.wiring.json' }).effect.pipe(
+        Effect.provide(
+          ExportProgram.layer.pipe(
+            Layer.provide(
+              Layer.succeed(
+                HttpClient.HttpClient,
+                HttpClient.make((request) =>
+                  Effect.succeed(
+                    HttpClientResponse.fromWeb(
+                      request,
+                      new Response(JSON.stringify(body), {
+                        status,
+                        headers: { 'content-type': 'application/json' },
+                      }),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+
+  it.effect('reads the diagnostics of a design that the checker gives no program, with 422', () =>
+    Effect.gen(function* () {
+      expect(
+        yield* exportWith(422, { _tag: 'ProgramRefused', diagnostics: missingInput }),
+      ).toStrictEqual(EditorMessage.RefusedExportProgram({ diagnostics: missingInput }));
+    }),
+  );
+
+  it.effect('says why the export failed where the checker answers neither', () =>
+    Effect.gen(function* () {
+      const message = yield* exportWith(503, { _tag: 'CheckerUnavailable', reason: 'down' });
+      expect(message._tag).toBe('FailedExportProgram');
+    }),
+  );
+});
+
 describe('CheckDesign', () => {
   it.effect(
     'posts the design file by the name of its file and reads the diagnostics the server answers',
@@ -869,6 +987,7 @@ describe('color scheme', () => {
             Component.provide(
               Layer.mergeAll(
                 CheckDesign.layerFaulted(accepted, 'It differs.'),
+                ExportProgram.layerTest(EditorMessage.ExportedProgram({ files: [] })),
                 Capabilities.Capabilities.layerTest(Option.some(production)),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
@@ -946,6 +1065,7 @@ describe('color scheme', () => {
             Component.provide(
               Layer.mergeAll(
                 CheckDesign.layerTest(diagnostics),
+                ExportProgram.layerTest(EditorMessage.ExportedProgram({ files: [] })),
                 Capabilities.Capabilities.layerTest(Option.some(development)),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
@@ -1052,6 +1172,7 @@ describe('color scheme', () => {
             Component.provide(
               Layer.mergeAll(
                 CheckDesign.layerTest(accepted),
+                ExportProgram.layerTest(EditorMessage.ExportedProgram({ files: [] })),
                 Capabilities.Capabilities.layerTest(offer),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
@@ -1101,6 +1222,7 @@ describe('color scheme', () => {
             Component.provide(
               Layer.mergeAll(
                 CheckDesign.layerTest(accepted),
+                ExportProgram.layerTest(EditorMessage.ExportedProgram({ files: [] })),
                 Capabilities.Capabilities.layerTest(Option.some(offer)),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
@@ -1168,6 +1290,7 @@ describe('color scheme', () => {
             Component.provide(
               Layer.mergeAll(
                 CheckDesign.layerTest(accepted),
+                ExportProgram.layerTest(EditorMessage.ExportedProgram({ files: [] })),
                 Capabilities.Capabilities.layerTest(Option.some(offer)),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,

@@ -68,3 +68,22 @@ export const AnswerJson = Schema.fromJsonString(Answer);
 
 /** A schema of what a checker answers to a check or a run of a design: the answer of the development server, or the diagnostics alone, as the checker of production answers, which runs no program of a design. */
 export const Answered = Schema.Union([Answer, Diagnostics]);
+
+/** A schema of what a checker answers, at `/design/program`, where Lean accepts a design: its program and the test of the program, as the program `design` writes them, the test none where the design has no stream, with the path of the program without its extension, such as `Accumulator.wiring`, which the test imports it by, so that the files are named `<module>.ts` and `<module>.test.ts`. */
+export const Program = Schema.Struct({
+  /** The path of the program without its extension, as the test imports it. */
+  module: Schema.String,
+  /** The program of the design. */
+  program: Schema.String,
+  /** The test of the program, none where the design has no stream. */
+  test: Schema.NullOr(Schema.String),
+});
+
+/** The program of a design and its test, as a checker gives them. */
+export type Program = typeof Program.Type;
+
+/** A schema of what a checker answers, at `/design/program` with the status 422, where it gives a design no program: the diagnostics that say why. */
+export const ProgramRefused = Schema.TaggedStruct('ProgramRefused', {
+  /** The diagnostics of the design. */
+  diagnostics: Diagnostics,
+});

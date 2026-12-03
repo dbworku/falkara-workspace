@@ -82,6 +82,40 @@ describe('view', () => {
   );
 });
 
+describe('export', () => {
+  /** The scene with the menu of the file open, beside a checker that offers what it is given. */
+  const withMenu = (program: boolean) =>
+    Effect.gen(function* () {
+      const scene = (yield* HtmlScene.make(Editor, {})).subscription(
+        'capabilities',
+        EditorMessage.AnsweredCapabilities({
+          offer: { check: true, run: true, program, expert: false, image: Palette.image },
+        }),
+      );
+      return scene
+        .click(HtmlLocator.role('button', { name: 'File' }))
+        .resolve(HtmlCommand.Focus, { found: true });
+    });
+
+  it.effect(
+    'offers Export program where the checker gives programs, disabled while the canvas is empty',
+    () =>
+      Effect.gen(function* () {
+        (yield* withMenu(true))
+          .expect(HtmlLocator.role('menuitem', { name: 'Export program' }))
+          .toHaveAttribute('aria-disabled', 'true');
+      }),
+  );
+
+  it.effect('offers no Export program where the checker gives no program', () =>
+    Effect.gen(function* () {
+      (yield* withMenu(false))
+        .expect(HtmlLocator.role('menuitem', { name: 'Export program' }))
+        .toBeAbsent();
+    }),
+  );
+});
+
 describe('package', () => {
   /** The scene with the dialog of the package opened from the menu of the file. */
   const withPackageDialog = Effect.gen(function* () {

@@ -8,7 +8,7 @@ import { Effect, Layer, Option } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 
 import { Capabilities } from '#src/Capabilities';
-import { CheckDesign } from '#src/CheckUpdate';
+import { CheckDesign, ExportProgram } from '#src/CheckUpdate';
 import { Editor, EditorNoDeps } from '#src/Editor';
 import { CopyDesign } from '#src/FileUpdate';
 import * as Palette from '#src/Palette';
@@ -103,6 +103,7 @@ describe('color scheme', () => {
             Component.provide(
               Layer.mergeAll(
                 CheckDesign.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+                ExportProgram.layer.pipe(Layer.provide(FetchHttpClient.layer)),
                 Capabilities.layerTest(
                   Option.some({ check: true, run: true, expert: true, image: Palette.image }),
                 ),

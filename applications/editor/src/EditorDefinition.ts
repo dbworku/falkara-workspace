@@ -316,6 +316,8 @@ export const EditorModel = Schema.Struct({
   file: Schema.NullOr(DesignFile),
   /** Whether the menu of the design file is open. */
   fileMenu: Schema.Boolean,
+  /** Whether the checker is giving the program of the design, which Export program waits for. */
+  exporting: Schema.Boolean,
   /** The dialog open over the editor, if one is: the text of the design file, the sheet of every key of the editor, or the package of the design. */
   dialog: Schema.NullOr(Schema.Literals(['json', 'shortcuts', 'package'])),
   /** The package of the design as the person writes it in its dialog, which the design takes as the dialog is saved; none while the dialog is closed. */
@@ -404,6 +406,10 @@ export const isExpert = (model: EditorModel): boolean => model.capabilities?.exp
 
 /** Whether the editor offers Run: where the checker says it runs designs, the development server by the program of the design that the program `design` writes, and the checker of production by the run it gives of a diagram of signals, whose term the editor runs by Falkara Simulation and checks against the first values that the kernel of Lean computed. */
 export const isRunOffered = (model: EditorModel): boolean => model.capabilities?.run === true;
+
+/** Whether the editor offers Export program: where the checker says it gives the program of a design and the test of the program, the development server by the program `design`, and the checker of production by the kernel of Lean, for a diagram of signals. */
+export const isProgramOffered = (model: EditorModel): boolean =>
+  model.capabilities?.program === true;
 
 /** The type a parameter of a box of a design takes, as the wires of the design solve it by whether the checker elaborates the texts of Lean, in the type parameters of the box, if the design has the box and the palette its primitive and the parameter; as its primitive states it where the types of the design do not unify. */
 export const parameterTypeOf = (
@@ -1086,6 +1092,14 @@ export const EditorMessage = UiSchema.TaggedEnum({
   FailedCheckDesign: { reason: Schema.String },
   /** The checker accepted the design being run, and its run by Falkara Simulation gave no outputs or other outputs than the kernel of Lean, a fault of the program, for a reason. */
   FaultedRunDesign: { diagnostics: Diagnostics.Diagnostics, fault: Schema.String },
+  /** Export program was chosen in the menu of the design file. */
+  ClickedExport: {},
+  /** The checker gave the program of the design and its test, which the browser was given to keep as the files of these names. */
+  ExportedProgram: { files: Schema.Array(Schema.String) },
+  /** The checker gave the design no program, as Lean refuses it, with the diagnostics that say why. */
+  RefusedExportProgram: { diagnostics: Diagnostics.Diagnostics },
+  /** The export of the program brought back no program and no refusal, as the request failed or its answer was neither, for a reason. */
+  FailedExportProgram: { reason: Schema.String },
   /** The checker beside the editor answered `/design/capabilities` with what it offers, or nothing where no checker answered. */
   AnsweredCapabilities: { offer: Schema.NullOr(Capabilities.Offer) },
   /** The button that adds a value to the opening of the stream of a parameter of a box was clicked. */

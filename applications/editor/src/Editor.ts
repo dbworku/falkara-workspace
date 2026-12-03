@@ -7,7 +7,7 @@ import { FetchHttpClient } from 'effect/http';
 import { boxUpdate } from '#src/BoxUpdate';
 import { canvasUpdate } from '#src/CanvasUpdate';
 import { Capabilities } from '#src/Capabilities';
-import { CheckDesign, checkUpdate } from '#src/CheckUpdate';
+import { CheckDesign, checkUpdate, ExportProgram } from '#src/CheckUpdate';
 import * as Design from '#src/Design';
 import {
   EditorDef,
@@ -74,6 +74,7 @@ export const EditorNoDeps = EditorDef.make({
     panning: null,
     file: null,
     fileMenu: false,
+    exporting: false,
     dialog: null,
     packageDraft: null,
     expanded: [],
@@ -358,12 +359,12 @@ export const EditorNoDeps = EditorDef.make({
   ],
 });
 
-/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser, the Command that checks the design and what the checker offers, over the fetch of the browser, and the local storage of the browser, which keeps the session. */
+/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser, the Commands that check the design and export its program and what the checker offers, over the fetch of the browser, and the local storage of the browser, which keeps the session. */
 export const Editor = EditorNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
-      Layer.mergeAll(CheckDesign.layer, Capabilities.layer).pipe(
+      Layer.mergeAll(CheckDesign.layer, ExportProgram.layer, Capabilities.layer).pipe(
         Layer.provide(FetchHttpClient.layer),
       ),
       localStorage,

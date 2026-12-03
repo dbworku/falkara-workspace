@@ -49,15 +49,21 @@ const textOf = (value: unknown): string =>
 /** Tells whether a value the program of a design exports is a stream, whose first elements a run takes. The program `design` writes every program at the identity monad, so its streams fail with nothing and need no service. */
 const isStream = (value: unknown): value is Stream.Stream<unknown> => Stream.isStream(value);
 
+/** What a request asks of a design: its diagnostics, its diagnostics and a run of its program, or its program and the test of the program. */
+type Mode = 'check' | 'run' | 'program';
+
 /**
- * Answers a request of the editor at a root, the directory of the editor, to check a design or to run it: writes the design file the request posts into a directory of its own, `<Name>.wiring.json` for a diagram of signals and `<Name>.design.json` for a design of machines, under the name `?name=` gives or `Editor`, has `lake exe design Simulation <design file> <directory>` check it from the `theory` directory of the repository, two levels above the root, and answers with the diagnostics the program writes there, `<Name>.wiring.diagnostics.json` or `<Name>.design.diagnostics.json`, as JSON. The directory is removed once the answer is made.
+ * Answers a request of the editor at a root, the directory of the editor, to check a design, to run it, or to give its program: writes the design file the request posts into a directory of its own, `<Name>.wiring.json` for a diagram of signals and `<Name>.design.json` for a design of machines, under the name `?name=` gives or `Editor`, has `lake exe design Simulation <design file> <directory>` check it from the `theory` directory of the repository, two levels above the root, and answers with the diagnostics the program writes there, `<Name>.wiring.diagnostics.json` or `<Name>.design.diagnostics.json`, as JSON. The directory is removed once the answer is made.
  *
- * Both answer as `Diagnostics.Answer`, a run with the first elements of every stream that the program of a design Lean accepts gives as well: it loads the program of the design that the program `design` wrote, `<Name>.wiring.ts` or `<Name>.design.ts`, into the server, which Node.js runs as it is, its types stripped, and takes the elements of every box whose binding is a stream. The directory of a run lies in the editor, which depends on `@falkara/simulation` and Effect, so that the program imports both by their names as the editor does, and as the tests that the program `design` writes beside the sample designs in `designs/` do. Node.js keeps every program it loaded until the server stops.
+ * A request of the program answers as the checker of production does: where Lean accepts the design, with the program and its test that the program `design` wrote, `<Name>.wiring.ts` and `<Name>.wiring.test.ts`, or `<Name>.design.ts` and `<Name>.design.test.ts`, the test none where the design has no stream, and the path `<Name>.wiring` or `<Name>.design` that the test imports the program by; where Lean refuses it, with the status 422 and the diagnostics.
+ *
+ * A check and a run answer as `Diagnostics.Answer`, a run with the first elements of every stream that the program of a design Lean accepts gives as well: it loads the program of the design that the program `design` wrote, `<Name>.wiring.ts` or `<Name>.design.ts`, into the server, which Node.js runs as it is, its types stripped, and takes the elements of every box whose binding is a stream. The directory of a run lies in the editor, which depends on `@falkara/simulation` and Effect, so that the program imports both by their names as the editor does, and as the tests that the program `design` writes beside the sample designs in `designs/` do. Node.js keeps every program it loaded until the server stops.
  *
  * The program `design` writes the diagnostics and exits with 0 whatever Lean refuses, as a refusal is a value of the diagnostics. Every other end is answered with the status 500 and the reason as text: a program `design` that exits otherwise, with what it wrote, a file that cannot be written or read, or a program of the design that cannot be loaded or fails. A request other than a post is answered with the status 405, and a post of anything but JSON with the status 415, as a page of another site posts JSON to the server only with the consent of the server, which Vite gives only to its own origins, while a check elaborates the texts of the design in Lean, which can run code.
  */
-const answer = (root: string, run: boolean) =>
+const answer = (root: string, mode: Mode) =>
   Effect.gen(function* () {
+    const run = mode === 'run';
     const request = yield* HttpServerRequest.HttpServerRequest;
     if (request.method !== 'POST')
       return HttpServerResponse.text('Expected a post of a design file.', {
@@ -113,6 +119,24 @@ const answer = (root: string, run: boolean) =>
       path.join(directory, `${name}.${kind}.diagnostics.json`),
     );
     const decoded = yield* Schema.decodeEffect(Diagnostics.DiagnosticsJson)(diagnostics);
+    // The program of the design and its test as the program `design` wrote them, as the checker of production gives them, or the diagnostics with 422 where Lean refuses the design, which has none.
+    if (mode === 'program') {
+      const module = `${name}.${kind}`;
+      if (!decoded.accepted)
+        return HttpServerResponse.text(
+          JSON.stringify({ _tag: 'ProgramRefused', diagnostics: JSON.parse(diagnostics) }),
+          { status: 422, contentType: 'application/json' },
+        );
+      const test = path.join(directory, `${module}.test.ts`);
+      return HttpServerResponse.text(
+        JSON.stringify({
+          module,
+          program: yield* fileSystem.readFileString(path.join(directory, `${module}.ts`)),
+          test: (yield* fileSystem.exists(test)) ? yield* fileSystem.readFileString(test) : null,
+        }),
+        { contentType: 'application/json' },
+      );
+    }
     // The program of the design that the program `design` wrote, loaded where the design is run and Lean accepts it, as a design Lean refuses has none.
     const program =
       run && decoded.accepted
@@ -153,7 +177,7 @@ const answer = (root: string, run: boolean) =>
   );
 
 /**
- * Creates the plugin of the development server that serves `/design/capabilities`, where the editor asks what the server offers, `/design/check`, where the editor posts its design for the program `design` to check, and `/design/run`, where it posts its design to be checked and run, as `answer` answers them. It runs in development alone, as the build serves nothing and the editor is deployed as a document of its own. The services of Node.js it reads files and runs the program `design` with live as long as the server, which closes them as it closes.
+ * Creates the plugin of the development server that serves `/design/capabilities`, where the editor asks what the server offers, `/design/check`, where the editor posts its design for the program `design` to check, `/design/run`, where it posts its design to be checked and run, and `/design/program`, where it posts its design for its program, as `answer` answers them. It runs in development alone, as the build serves nothing and the editor is deployed as a document of its own. The services of Node.js it reads files and runs the program `design` with live as long as the server, which closes them as it closes.
  */
 export const plugin = (): Plugin => ({
   name: 'falkara-editor-check-design',
@@ -166,24 +190,26 @@ export const plugin = (): Plugin => ({
         const scope = yield* Scope.make();
         // The services of Node.js every request runs with.
         const services = yield* Layer.buildWithScope(NodeServices.layer, scope);
-        // The handlers of Node.js that run `answer` upon every request to their paths, the one to check and the one to run.
-        for (const [route, run] of [
-          ['/design/check', false],
-          ['/design/run', true],
+        // The handlers of Node.js that run `answer` upon every request to their paths, the one to check, the one to run, and the one to give the program.
+        for (const [route, mode] of [
+          ['/design/check', 'check'],
+          ['/design/run', 'run'],
+          ['/design/program', 'program'],
         ] as const)
           server.middlewares.use(
             route,
-            yield* NodeHttpServer.makeHandler(answer(server.config.root, run), { scope }).pipe(
+            yield* NodeHttpServer.makeHandler(answer(server.config.root, mode), { scope }).pipe(
               Effect.provideContext(services),
             ),
           );
-        // What the development server offers, which the editor asks as it starts: it checks and runs a design, elaborates the texts of Lean, and holds the image the palette was written from, as the program `design` checks against the theory itself.
+        // What the development server offers, which the editor asks as it starts: it checks and runs a design and gives its program, elaborates the texts of Lean, and holds the image the palette was written from, as the program `design` checks against the theory itself.
         server.middlewares.use(
           '/design/capabilities',
           yield* NodeHttpServer.makeHandler(
             Schema.encodeEffect(Schema.fromJsonString(Capabilities.Offer))({
               check: true,
               run: true,
+              program: true,
               expert: true,
               image: Palette.image,
             }).pipe(

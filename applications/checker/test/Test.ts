@@ -135,6 +135,32 @@ const checks = Effect.gen(function* () {
       }),
     { discard: true },
   );
+  // The program of a diagram that Lean accepts, at the path its test imports it by; the Node.js test of the kernel holds its text equal to the files of the program `design`.
+  const program = yield* client.design.program({
+    query: { name: 'Accumulator' },
+    payload: fileOf(accumulator),
+  });
+  if (
+    program.module !== 'Accumulator.wiring' ||
+    !program.program.includes('export const outputs') ||
+    !program.test.includes("from './Accumulator.wiring'")
+  )
+    return yield* new Failed({
+      message: `Expected the program of Accumulator at Accumulator.wiring, and the checker answers ${JSON.stringify(program)}`,
+    });
+  yield* Effect.log('Accumulator exported', program.module);
+  // A diagram that the kernel refuses gives no program, the diagnostics saying why.
+  const refused = yield* client.design
+    .program({ query: { name: 'TextInitial' }, payload: fileOf(textInitial) })
+    .pipe(Effect.flip);
+  const refusal = yield* Schema.decodeUnknownEffect(Answer)(
+    refused._tag === 'ProgramRefused' ? refused.diagnostics : null,
+  );
+  if (!refusal.refusals.some((given) => given.kind === 'elaborationUnavailable'))
+    return yield* new Failed({
+      message: `Expected TextInitial given no program for a text of Lean, and the checker answers ${JSON.stringify(refused)}`,
+    });
+  yield* Effect.log('TextInitial given no program', refusal.refusals);
   // A design posted without a name, which the typed client cannot post, as the name is optional on the wire alone.
   const unnamed = yield* http.execute(
     HttpClientRequest.post('https://checker.test/design/check').pipe(

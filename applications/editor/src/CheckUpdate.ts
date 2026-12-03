@@ -1,13 +1,35 @@
 import { Command } from '@effect/ui';
+import { HtmlFiles } from '@effect/ui/html';
 import { Effect, Option, Schema } from 'effect';
 import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 
 import { withProblem, withToast } from '#src/Changes';
 import * as Design from '#src/Design';
 import * as Diagnostics from '#src/Diagnostics';
-import { EditorDef, EditorMessage } from '#src/EditorDefinition';
+import {
+  EditorDef,
+  EditorMessage,
+  type EditorModel,
+  isProgramOffered,
+} from '#src/EditorDefinition';
 import * as Palette from '#src/Palette';
 import * as Run from '#src/Run';
+
+/** The post of the JSON text of a design file to a path of the checker, under `?name=` the name of the file without its extensions where that is a name the checker takes, a letter and then letters, digits and underscores, 64 at most, so that the checker names the design as its file does. */
+const postOf = (path: string, json: string, file: string | null) =>
+  HttpClientRequest.post(path).pipe(
+    HttpClientRequest.bodyText(json, 'application/json'),
+    (request) =>
+      Option.match(
+        Option.filter(Option.fromNullishOr(file?.split('.')[0]), (name) =>
+          /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name),
+        ),
+        {
+          onNone: () => request,
+          onSome: (name) => HttpClientRequest.setUrlParam(request, 'name', name),
+        },
+      ),
+  );
 
 /** The Command that has a checker check a design, and run its program where it is to: it posts the design file to `/design/check`, which the checker answers with the diagnostics of the design, or to `/design/run`, which the development server answers with the diagnostics and the first elements of every stream of the program, and says what came back, or why nothing did. The design goes by a name, the name of its file without its extensions where that is a name the checker takes, a letter and then letters, digits and underscores, 64 at most, so that its diagnostics name it as its file does. It reaches the checker through the HTTP client of Effect, so that a test gives it diagnostics of its own. */
 export class CheckDesign extends Command.Service<CheckDesign>()('editor/CheckDesign', {
@@ -21,21 +43,7 @@ export class CheckDesign extends Command.Service<CheckDesign>()('editor/CheckDes
       return ({ design, run, file }) =>
         Schema.encodeEffect(Design.DesignJson)(design).pipe(
           Effect.flatMap((json) =>
-            client.execute(
-              HttpClientRequest.post(run ? '/design/run' : '/design/check').pipe(
-                HttpClientRequest.bodyText(json, 'application/json'),
-                (request) =>
-                  Option.match(
-                    Option.filter(Option.fromNullishOr(file?.split('.')[0]), (name) =>
-                      /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(name),
-                    ),
-                    {
-                      onNone: () => request,
-                      onSome: (name) => HttpClientRequest.setUrlParam(request, 'name', name),
-                    },
-                  ),
-              ),
-            ),
+            client.execute(postOf(run ? '/design/run' : '/design/check', json, file)),
           ),
           Effect.flatMap(HttpClientResponse.schemaBodyJson(Diagnostics.Answered)),
           Effect.map((answer) =>
@@ -92,7 +100,68 @@ export class CheckDesign extends Command.Service<CheckDesign>()('editor/CheckDes
     );
 }
 
-/** The update of the check: a check or a run asked for and stopped, its outcome, its problems stepped through, and what the checker offers. */
+/** The Command that has a checker give the program of a design and the test of the program: it posts the design file to `/design/program`, named as a check names it, and gives the browser the program and its test to keep as `<module>.ts` and `<module>.test.ts`, which the browser saves where the person keeps downloads; or says why the checker gave none, the diagnostics where it answers 422, as Lean refuses the design. It reaches the checker through the HTTP client of Effect, so that a test gives it answers of its own. */
+export class ExportProgram extends Command.Service<ExportProgram>()('editor/ExportProgram', {
+  args: { design: Design.Design, file: Schema.NullOr(Schema.String) },
+  success: EditorMessage,
+}) {
+  /** The Command over the HTTP client of Effect and the downloads of the browser. */
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* HttpClient.HttpClient;
+      return ({ design, file }: { design: Design.Design; file: string | null }) =>
+        Schema.encodeEffect(Design.DesignJson)(design).pipe(
+          Effect.flatMap((json) => client.execute(postOf('/design/program', json, file))),
+          Effect.flatMap((response) =>
+            response.status === 422
+              ? HttpClientResponse.schemaBodyJson(Diagnostics.ProgramRefused)(response).pipe(
+                  Effect.map(({ diagnostics }): EditorMessage =>
+                    EditorMessage.RefusedExportProgram({ diagnostics }),
+                  ),
+                )
+              : HttpClientResponse.filterStatusOk(response).pipe(
+                  Effect.flatMap(HttpClientResponse.schemaBodyJson(Diagnostics.Program)),
+                  Effect.flatMap(({ module, program, test }) => {
+                    const files = [
+                      new File([program], `${module}.ts`, { type: 'text/typescript' }),
+                      ...(test === null
+                        ? []
+                        : [new File([test], `${module}.test.ts`, { type: 'text/typescript' })]),
+                    ];
+                    return Effect.forEach(files, (exported) => HtmlFiles.download(exported), {
+                      discard: true,
+                    }).pipe(
+                      Effect.as<EditorMessage>(
+                        EditorMessage.ExportedProgram({ files: files.map(({ name }) => name) }),
+                      ),
+                    );
+                  }),
+                ),
+          ),
+          Effect.catch((error) =>
+            Effect.succeed<EditorMessage>(
+              EditorMessage.FailedExportProgram({ reason: error.message }),
+            ),
+          ),
+        );
+    }),
+  );
+
+  /** The Command over a message given in place of the checker, which it answers every design with, for a test. */
+  static readonly layerTest = (message: EditorMessage) =>
+    this.toLayer(() => Effect.succeed(message));
+}
+
+/** What the notification of an export that runs says. */
+const exportingText = 'Exporting the program. Lean checks the design first.';
+
+/** The model without the notification of an export that runs, which its outcome takes the place of. */
+const exported = (model: EditorModel): EditorModel => ({
+  ...model,
+  toasts: model.toasts.filter((toast) => toast.text !== exportingText),
+});
+
+/** The update of the check: a check or a run asked for and stopped, its outcome, its problems stepped through, the program exported, and what the checker offers. */
 export const checkUpdate = {
   // The run is given up: its request is interrupted, and the check it was making forgotten.
   ClickedStop: EditorDef.update('ClickedStop', ($) =>
@@ -171,6 +240,51 @@ export const checkUpdate = {
             `The ${$.model.check.run ? 'run' : 'check'} failed: ${reason}`,
           ),
         }),
+  ),
+  // The design as it stands goes to the checker for its program, the menu closes, and a notification says at once that the export runs, as Lean checks the design first, which takes seconds; a design with no box has no program, a checker that gives none is not asked, and an export still running is left to finish.
+  ClickedExport: EditorDef.update('ClickedExport', ($) =>
+    !isProgramOffered($.model) || $.model.design.boxes.length === 0 || $.model.exporting
+      ? $.evolve({ fileMenu: false })
+      : $.evolve({
+          fileMenu: false,
+          exporting: true,
+          ...withToast($.model, 'success', exportingText),
+        }).run(ExportProgram.make({ design: $.model.design, file: $.model.file?.name ?? null })),
+  ),
+  ExportedProgram: EditorDef.update('ExportedProgram', ($, { files }) =>
+    $.evolve({
+      exporting: false,
+      ...withToast(exported($.model), 'success', `Exported ${files.join(' and ')}.`),
+    }),
+  ),
+  // A design Lean refuses has no program: its diagnostics stand as a check of the design as it stands would give them, unless a check runs, and the notification steps to the problems.
+  RefusedExportProgram: EditorDef.update('RefusedExportProgram', ($, { diagnostics }) =>
+    $.evolve({
+      exporting: false,
+      ...($.model.check?._tag === 'Checking'
+        ? {}
+        : {
+            check: {
+              _tag: 'Checked' as const,
+              design: $.model.design,
+              diagnostics,
+              outputs: null,
+            },
+            problem: null,
+          }),
+      ...withToast(
+        exported($.model),
+        'error',
+        `Lean gives the design no program: ${diagnostics.refusals.length} ${diagnostics.refusals.length === 1 ? 'problem' : 'problems'}.`,
+        'problems',
+      ),
+    }),
+  ),
+  FailedExportProgram: EditorDef.update('FailedExportProgram', ($, { reason }) =>
+    $.evolve({
+      exporting: false,
+      ...withToast(exported($.model), 'error', `The export failed: ${reason}`),
+    }),
   ),
   // The editor offers what the checker offers where the checker holds the image the palette was written from; a checker of another image checks against another theory, so the editor offers nothing of it and says why in a notification that stays.
   AnsweredCapabilities: EditorDef.update('AnsweredCapabilities', ($, { offer }) =>

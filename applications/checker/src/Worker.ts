@@ -5,7 +5,7 @@ import { HttpApiBuilder } from 'effect/http-api';
 import { Api } from './Api';
 import { Checker as Kernel } from './Checker';
 
-/** The handlers of the paths of the checker: the capabilities with the identity of the image the checker holds, and the diagnostics of a design for a check and for a run alike, as the diagnostics give the run. */
+/** The handlers of the paths of the checker: the capabilities with the identity of the image the checker holds, the diagnostics of a design for a check and for a run alike, as the diagnostics give the run, and the program of a diagram of signals with its test, at the path `<Name>.wiring` that the test imports it by. */
 const Handlers = HttpApiBuilder.group(
   Api,
   'design',
@@ -14,11 +14,18 @@ const Handlers = HttpApiBuilder.group(
     return handlers
       .handle('capabilities', () =>
         kernel.image.pipe(
-          Effect.map((image) => ({ check: true, run: true, expert: false, image }) as const),
+          Effect.map(
+            (image) => ({ check: true, run: true, program: true, expert: false, image }) as const,
+          ),
         ),
       )
       .handle('check', ({ query, payload }) => kernel.check(query.name, payload))
-      .handle('run', ({ query, payload }) => kernel.check(query.name, payload));
+      .handle('run', ({ query, payload }) => kernel.check(query.name, payload))
+      .handle('program', ({ query, payload }) =>
+        kernel
+          .program(query.name, payload)
+          .pipe(Effect.map((program) => ({ module: `${query.name}.wiring`, ...program }))),
+      );
   }),
 );
 

@@ -7,6 +7,8 @@ export const Offer = Schema.Struct({
   check: Schema.Boolean,
   /** Whether the checker runs a design. */
   run: Schema.Boolean,
+  /** Whether the checker gives the program of a design and the test of the program, none where it is older than the path that gives them, and so gives none. */
+  program: Schema.optionalKey(Schema.Boolean),
   /** Whether the checker elaborates the texts of Lean, so that a parameter may be written in Lean and the palette offers every primitive. */
   expert: Schema.Boolean,
   /** The identity of the image of the theory the checker holds, which the editor compares with the one its palette was written from. */

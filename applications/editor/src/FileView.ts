@@ -3,7 +3,13 @@ import * as stylex from '@stylexjs/stylex';
 import { Cause, Exit, Option } from 'effect';
 
 import * as Design from '#src/Design';
-import { EditorDef, EditorMessage, type EditorModel, isRunOffered } from '#src/EditorDefinition';
+import {
+  EditorDef,
+  EditorMessage,
+  type EditorModel,
+  isProgramOffered,
+  isRunOffered,
+} from '#src/EditorDefinition';
 import * as Examples from '#src/Examples';
 import * as Glyph from '#src/Glyph';
 import { menuItems } from '#src/MenuView';
@@ -255,6 +261,17 @@ export const fileMenu = EditorDef.fragment((h, model: EditorModel) =>
             keys: '',
             message: EditorMessage.ChoseFileItem({ item: 'package' }),
           },
+          ...(isProgramOffered(model)
+            ? [
+                {
+                  label: model.exporting ? 'Exporting…' : 'Export program',
+                  keys: '',
+                  message: EditorMessage.ClickedExport(),
+                  disabled: model.design.boxes.length === 0 || model.exporting,
+                  description: 'The program of Effect and its test, checked by Lean',
+                },
+              ]
+            : []),
           {
             label: 'Copy as JSON',
             keys: '',
