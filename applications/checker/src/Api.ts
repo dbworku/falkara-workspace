@@ -1,31 +1,9 @@
+import { CheckerUnavailable, ImageRejected } from '@falkara/kernel';
 import { Effect, Schema } from 'effect';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from 'effect/http-api';
 
-/** The kernel of Lean refused the image of the theory the checker holds, for a reason, so that the checker checks no design until the image changes. */
-export class ImageRejected extends Schema.TaggedError<
-  ImageRejected,
-  { readonly brand: unique symbol }
->()(
-  'ImageRejected',
-  {
-    /** What the checker says of the refusal, for a person to read. */
-    reason: Schema.String,
-  },
-  { httpApiStatus: 503 },
-) {}
-
-/** The checker could not be instantiated, crashed, or answered otherwise than its protocol says, for a reason; the next request instantiates it anew. */
-export class CheckerUnavailable extends Schema.TaggedError<
-  CheckerUnavailable,
-  { readonly brand: unique symbol }
->()(
-  'CheckerUnavailable',
-  {
-    /** What went wrong, for a person to read. */
-    reason: Schema.String,
-  },
-  { httpApiStatus: 503 },
-) {}
+/** The kernel of Lean refused the image of the theory the checker holds, or could not be instantiated, crashed, or answered otherwise than its protocol says, each with its reason and answered with 503, as the kernel states them. */
+export { CheckerUnavailable, ImageRejected };
 
 /** A schema of what the checker offers the editor: it checks a design and runs it, it elaborates no text of Lean, as an expert mode would need, and the identity of the image it holds, which the editor compares with the one its palette was written from. */
 export const Capabilities = Schema.Struct({

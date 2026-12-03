@@ -13,23 +13,9 @@ declare module '*.export' {
   export default bytes;
 }
 
-// The ES-module glue of the checker (`-sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web`), as far as the
-// Worker uses it: `INVOKE_RUN=0` leaves `main` to `callMain`, which returns the code it exits with.
+// The ES-module glue of the checker (`-sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web`), as the kernel
+// takes it.
 declare module '*/checker.mjs' {
-  export interface Checker {
-    readonly callMain: (args: ReadonlyArray<string>) => number;
-    readonly FS: {
-      readonly writeFile: (path: string, data: Uint8Array) => void;
-      readonly unlink: (path: string) => void;
-    };
-  }
-  const create: (options: {
-    readonly print: (line: string) => void;
-    readonly printErr: (line: string) => void;
-    readonly instantiateWasm: (
-      imports: WebAssembly.Imports,
-      receive: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void,
-    ) => WebAssembly.Exports;
-  }) => Promise<Checker>;
-  export default create;
+  const glue: import('@falkara/kernel').Glue;
+  export default glue;
 }

@@ -6,7 +6,7 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        // The modules Effect still marks unstable that the test of the Worker rests on by choice: the services of Node.js, the files, the paths and the child process it runs workerd in.
+        // The modules Effect still marks unstable that the tests of the Worker and of the kernel in Node.js rest on by choice: the services of Node.js, the files, the paths and the child process they run workerd in.
         "allowedUnstableApis": [
           "@effect/platform-node",
           "effect/FileSystem",
@@ -18,5 +18,5 @@
     ], // Effect rules checked by the Effect language service on top of TypeScript.
     "types": ["node"] // Host API checked against Node.js 22.
   },
-  "include": ["test/Run.ts"]
+  "include": ["test/Run.ts", "test/Node.ts"]
 }

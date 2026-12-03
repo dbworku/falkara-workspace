@@ -1,0 +1,15 @@
+{
+  "name": "@falkara/kernel",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#src/*": "./src/*.ts"
+  },
+  "exports": {
+    ".": "./src/Kernel.ts"
+  },
+  "dependencies": {
+    "effect": "4.1.6"
+  }
+}

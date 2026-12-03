@@ -1,16 +1,18 @@
 name: Checker
 on:
-  # Only a change to the theory, which the checker is compiled from, to the checker, or to the workflow runs it, as a run compiles the library of Lean for WebAssembly.
+  # Only a change to the theory, which the checker is compiled from, to the checker, to the kernel that runs it, or to the workflow runs it, as a run compiles the library of Lean for WebAssembly.
   pull_request:
     paths:
       - theory/**
       - applications/checker/**
+      - libraries/kernel/**
       - .github/workflows/checker.yaml
   push:
     branches: [main]
     paths:
       - theory/**
       - applications/checker/**
+      - libraries/kernel/**
       - .github/workflows/checker.yaml
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -70,3 +72,6 @@ jobs:
       - name: Test the Worker in workerd
         # Bundles the Worker as Alchemy bundles it for a deploy and runs it once in workerd with its Durable Object: the checker answers the image of the palette, checks and runs both sample diagrams with the outputs the program `design` gives, refuses an ill-typed diagram and a text of Lean, keeps to its protocol, and answers that it is unavailable where its image has one byte changed in a value or in a proof, or holds a value or a proof of another declaration, well-formed and of another type, which the kernel refuses as a mismatch of types.
         run: npx vpx applications/checker/test/Run.ts
+      - name: Test the kernel in Node.js
+        # Has the kernel check every sample diagram of signals in Node.js, as a command line runs it, from the glue, the module and the image of the build, and fails where its diagnostics differ from those of the program `design` in acceptance, refusals, or run.
+        run: npx vpx applications/checker/test/Node.ts
