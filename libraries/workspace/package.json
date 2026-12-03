@@ -1,0 +1,55 @@
+{
+  "name": "@falkara/workspace",
+  "version": "0.0.0",
+  "description": "The shared configuration of every project of Falkara Workspace, so that a project takes each change of the toolchain with a new version of the package.",
+  "keywords": [
+    "effect",
+    "oxfmt",
+    "oxlint",
+    "vite-plus"
+  ],
+  "homepage": "https://github.com/falkara/workspace/tree/main/libraries/workspace#readme",
+  "bugs": {
+    "url": "https://github.com/falkara/workspace/issues"
+  },
+  "license": "MIT",
+  "author": "Filip Falcon",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/falkara/workspace.git",
+    "directory": "libraries/workspace"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#package.json": "./package.json",
+    "#src/*": "./src/*.ts"
+  },
+  "exports": {
+    "./vite": {
+      "types": "./dist/Vite.d.mts",
+      "default": "./dist/Vite.mjs"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "vp pack"
+  },
+  "dependencies": {
+    "@effect/tsgo": "0.74.1"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.1.6",
+    "effect": "4.1.6",
+    "vite-plus": "1.8.0",
+    "vitest": "5.1.1"
+  },
+  "peerDependencies": {
+    "vite-plus": "^1.8.0"
+  }
+}
