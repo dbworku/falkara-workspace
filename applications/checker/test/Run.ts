@@ -24,7 +24,7 @@ const corruptedImage = '\0falkara:corrupted-image';
 /**
  * Bundles the Worker of the checker as Alchemy bundles it for a deploy, with its own bundler and the props the stack declares, together with the Workers of the test, has `workerd test` run them once with the Durable Object of each, and fails where a check fails.
  *
- * The Workers are the checker as it is deployed; the checker with an image whose value of `Checker.Image.Operation.add` has one byte changed, and the checker with an image whose proof of `Falkara.Simulation.MealyMachine._proof_1` has one byte changed; the checker with an image whose value of `Falkara.Simulation.MealyMachine.parallel` is that of `Falkara.Simulation.MealyMachine.series`, and the checker with an image whose proof of `Nat.add_comm` is that of `Nat.add_assoc`, two images that stay well-formed and are wrong, as the donor of each is written before the declaration that takes its value and the export names no expression before it is written; each bundled with its image module replaced by the image that `Corrupted.ts` derives from the image of the checker; and `Test.ts`, the test that calls the five. Everything is written into `applications/checker/build/test`, and the checker has to be built into `applications/checker/build` first.
+ * The Workers are the checker as it is deployed; the checker with an image whose value of `Checker.Image.Operation.add` has one byte changed, and the checker with an image whose proof of `Falkara.Simulation.MealyMachine._proof_1` has one byte changed; the checker with an image whose value of `Falkara.Simulation.MealyMachine.parallel` is that of `Falkara.Simulation.MealyMachine.series`, and the checker with an image whose proof of `Nat.add_assoc` is that of `Nat.add_comm`, two images that stay well-formed and are wrong, as the donor of each is written before the declaration that takes its value and the export names no expression before it is written; each bundled with its image module replaced by the image that `Corrupted.ts` derives from the image of the checker; and `Test.ts`, the test that calls the five. Everything is written into `applications/checker/build/test`, and the checker has to be built into `applications/checker/build` first.
  */
 const program = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -53,7 +53,7 @@ const program = Effect.gen(function* () {
       {
         name: 'swappedProof',
         main: path.join(root, 'src', 'Worker.ts'),
-        corruption: `swapped(image, ${JSON.stringify('Nat.add_comm')}, ${JSON.stringify('Nat.add_assoc')})`,
+        corruption: `swapped(image, ${JSON.stringify('Nat.add_assoc')}, ${JSON.stringify('Nat.add_comm')})`,
       },
       { name: 'test', main: path.join(root, 'test', 'Test.ts'), corruption: undefined },
     ],

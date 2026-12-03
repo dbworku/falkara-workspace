@@ -233,7 +233,7 @@ export default {
             fetcher: env.swappedValue,
             checks: refuses('Falkara.Simulation.MealyMachine.parallel', 'type mismatch'),
           },
-          { fetcher: env.swappedProof, checks: refuses('Nat.add_comm', 'type mismatch') },
+          { fetcher: env.swappedProof, checks: refuses('Nat.add_assoc', 'type mismatch') },
         ],
         ({ fetcher, checks }) =>
           checks.pipe(
