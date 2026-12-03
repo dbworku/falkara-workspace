@@ -20,7 +20,8 @@
     "directory": "libraries/workspace"
   },
   "files": [
-    "dist"
+    "dist",
+    "tsconfig"
   ],
   "type": "module",
   "sideEffects": false,
@@ -30,6 +31,7 @@
   },
   "exports": {
     "./package.json": "./package.json",
+    "./tsconfig": "./tsconfig/base.json",
     "./vite": {
       "types": "./dist/Vite.d.mts",
       "default": "./dist/Vite.mjs"

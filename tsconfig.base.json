@@ -1,17 +1,7 @@
 {
+  // The configuration that every project of Falkara Workspace starts from, read from its source, as the repository checks itself before it packs the library.
+  "extends": "./libraries/workspace/tsconfig/base.json",
   "compilerOptions": {
-    "allowUnreachableCode": true, // Rule checked by Oxlint `eslint/no-unreachable` instead.
-    "allowUnusedLabels": true, // Rule checked by Oxlint `eslint/no-unused-labels` instead.
-    "erasableSyntaxOnly": true, // Rule checked by TypeScript, as Oxlint covers only part of it.
-    "exactOptionalPropertyTypes": true, // Rule checked by TypeScript, as Oxlint has no equivalent.
-    "noEmit": true, // JavaScript emitted by Rolldown instead.
-    "noFallthroughCasesInSwitch": false, // Rule checked by Oxlint `eslint/no-fallthrough` instead.
-    "noImplicitOverride": true, // Rule checked by TypeScript, as Oxlint has no equivalent.
-    "noImplicitReturns": false, // Rule checked by Oxlint `typescript/consistent-return` instead.
-    "noPropertyAccessFromIndexSignature": true, // Rule checked by TypeScript, as Oxlint has no equivalent.
-    "noUncheckedIndexedAccess": true, // Rule checked by TypeScript, as Oxlint has no equivalent.
-    "noUnusedLocals": false, // Rule checked by Oxlint `eslint/no-unused-vars` instead.
-    "noUnusedParameters": false, // Rule checked by Oxlint `eslint/no-unused-vars` instead.
     "plugins": [
       {
         // Diagnostics stay on in the editor as well as in `vp check`: nothing else surfaces Oxlint results in the IDE, so there is no double reporting to avoid.
@@ -37,9 +27,6 @@
           "effect/testing"
         ]
       }
-    ], // Effect rules checked by the Effect language service on top of TypeScript.
-    "skipLibCheck": true, // Declarations checked by their authors instead.
-    "target": "esnext", // Syntax handled by Rolldown and Node.js instead.
-    "verbatimModuleSyntax": true // Rule checked by TypeScript, as Oxlint covers only part of it.
+    ] // Effect rules checked by the Effect language service on top of TypeScript, with the unstable modules of the repository allowed.
   }
 }
