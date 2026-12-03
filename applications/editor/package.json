@@ -21,7 +21,6 @@
     "@effect/ui-devtools": "4.2.0",
     "@effect/vitest": "4.2.0",
     "@stylexjs/unplugin": "0.19.2",
-    "happy-dom": "21.0.4",
-    "vitest": "5.1.1"
+    "happy-dom": "21.0.4"
   }
 }

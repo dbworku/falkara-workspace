@@ -5,5 +5,7 @@
     "module": "preserve", // Imports resolved by Rolldown instead.
     "types": ["node"] // Host API checked against Node.js 22.
   },
-  "include": ["**/*.ts"]
+  "include": ["**/*.ts"],
+  // The templates that the pack copies beside the bundle, which a new project checks itself.
+  "exclude": ["dist"]
 }

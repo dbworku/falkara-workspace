@@ -1,5 +1,6 @@
 import workspacePackage from '@falkara/workspace/package.json' with { type: 'json' };
 import { Match } from 'effect';
+import vitePlusPackage from 'vite-plus/package.json' with { type: 'json' };
 
 import packageJson from '#package.json' with { type: 'json' };
 
@@ -42,8 +43,10 @@ const tools = {
   '@types/node': packageJson.devDependencies['@types/node'],
   typescript: packageJson.devDependencies.typescript,
   'vite-plus': packageJson.devDependencies['vite-plus'],
-  vitest: packageJson.devDependencies.vitest,
 };
+
+// Vitest comes with Vite+, pinned to the version it bundles, so that `@effect/vitest` and `vp test` share one copy of it.
+const overrides = { vitest: vitePlusPackage.dependencies.vitest };
 
 // The name of the command of an application: its name without the scope, as npm installs it.
 const commandOf = (name: string): string => name.replace(/^@[^/]+\//, '');
@@ -116,6 +119,7 @@ export const manifestOf = (project: Project): string => {
     dependencies: shipping.dependencies && sorted(shipping.dependencies),
     devDependencies: sorted({ ...shipping.devDependencies, ...tools }),
     peerDependencies: shipping.peerDependencies && sorted(shipping.peerDependencies),
+    overrides,
     falkara: { skeleton },
   };
   return `${JSON.stringify(manifest, null, 2)}\n`;
