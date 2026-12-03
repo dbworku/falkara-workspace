@@ -1,11 +1,7 @@
 module
 
-public import Citation.Citation
-
 meta import Binding.Effect.Export
-meta import Citation.Citation
 import Binding.Effect.ExportTypeScript
-import Citation.Counterpart
 
 /-!
 # Export TypeScript
@@ -14,8 +10,8 @@ The module defines the checks of the command {lit}`export_typescript`. The comma
 declaration that takes a counterpart in TypeScript and leaves every other declaration unmarked,
 exports a declaration of another module, gives the declaration the comment that the command
 requires, names the binder and the field that a clause names and gives the field its comment, keeps
-the name of a field whose clause names none, gives the fields of a structure through the declaration
-that labels it, and keeps the citation of a declaration beside its export. It refuses a name that
+the name of a field whose clause names none, and gives the fields of a structure through the
+declaration that labels it. It refuses a name that
 names no declaration, a name that is neither a binder nor a field of the declaration, a clause with
 neither a name nor a comment, two clauses of one field, and a second counterpart in TypeScript. The
 command records the comment that a function the translator derives from the declaration takes under
@@ -28,12 +24,6 @@ the roles.
 public section
 
 open Falkara
-
-/-- The work that the checks cite. -/
-def Checks.work : Citation.Work where
-  author := "Falkara"
-  title := "The Work of the Checks"
-  year := 2026
 
 /-- The declaration that the checks give a counterpart in TypeScript. -/
 def markedDeclaration : Nat := 0
@@ -144,9 +134,7 @@ export_typescript Single
   (value → "first")
   (value → "second")
 
-/-- The structure that the checks cite and give a counterpart in TypeScript. -/
-@[counterpart Checks.work "Section 4"
-  (coordinate := "Section 4.1")]
+/-- The structure that the checks give a counterpart in TypeScript. -/
 structure Point where
   /-- The coordinate of the point. -/
   coordinate : Nat
@@ -157,18 +145,13 @@ export_typescript Point
     r"The coordinate of the point.")
 
 /--
-info: (some { label := "Section 4", work := `Checks.work },
- some { label := "Section 4.1", work := `Checks.work },
- some "A point by its coordinate $\\bar{c}$, which keeps every backslash as written.",
- some "The coordinate of the point.")
+info: (some "A point by its coordinate $\\bar{c}$, which keeps every backslash as written.",
+  some "The coordinate of the point.")
 -/
 #guard_msgs in
-#eval show Lean.CoreM (Option Citation.Item × Option Citation.Item × Option String ×
-    Option String) from do
+#eval show Lean.CoreM (Option String × Option String) from do
   let environment ← Lean.getEnv
-  return (Citation.citationOf? environment ``Point,
-    Citation.citationOf? environment ``Point.coordinate,
-    ExportTypeScript.commentOf? environment ``Point,
+  return (ExportTypeScript.commentOf? environment ``Point,
     (ExportTypeScript.fieldClauseOf? environment ``Point `coordinate).bind (·.comment))
 
 /-- The structure whose field takes the name of a role and whose derived functions the checks

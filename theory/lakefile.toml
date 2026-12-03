@@ -1,15 +1,7 @@
 name = "falkara"
 license = "MIT AND CC-BY-SA-4.0"
 reservoir = false
-defaultTargets = [
-  "Citation",
-  "Core",
-  "Falkara",
-  "Translation",
-  "TypeScript",
-  "Binding",
-  "Semantics",
-]
+defaultTargets = ["Core", "Falkara", "Translation", "TypeScript", "Binding", "Semantics"]
 testDriver = "FalkaraTest"
 lintDriver = "batteries/runLinter"
 requiresModuleSystem = true
@@ -27,9 +19,6 @@ weak.linter.style.header.license = "Released under MIT license as described in t
 name = "mathlib"
 scope = "leanprover-community"
 rev = "v4.36.0"
-
-[[lean_lib]]
-name = "Citation"
 
 [[lean_lib]]
 name = "Core"

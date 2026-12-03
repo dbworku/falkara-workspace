@@ -419,9 +419,9 @@ def binderNameOf (binder : Lean.Expr) : Lean.MetaM String := do
 def defaultOf? (parameter : Lean.Expr) : Lean.MetaM (Option Lean.Expr) := do
   return (← Lean.Meta.inferType parameter).getOptParamDefault?
 
-/-- Gives the name that a field of a structure takes in a target, as the clause of the attribute
-{lit}`counterpart` on the declaration that labels the structure names it or else as the structure
-names it. -/
+/-- Gives the name that a field of a structure takes in a target, as the clause of the command
+{lit}`export_typescript` of the declaration that labels the structure names it or else as the
+structure names it. -/
 def fieldNameOf {m : Type → Type} [Monad m] [Lean.MonadEnv m] (structureName field : Lean.Name) :
     m String := do
   return Source.fieldNameOf (← Lean.getEnv) structureName field
@@ -439,10 +439,10 @@ def bundledOf (type : Lean.Expr) : Lean.MetaM (Option Lean.Name) := do
     return if bundled then some structureName else none
 
 /-- Runs a computation on the fields of a bundled structure that a type of the theory applies, with
-a type parameter in place of every field whose value is a type, named as the attribute
-{lit}`counterpart` names it or else as the field, and the type of every other field, with every
-such type parameter in place of the projection of its field, as {name}`normalizedOf` reads it, or
-refuses where the type of a field depends on another field. -/
+a type parameter in place of every field whose value is a type, named as the command
+{lit}`export_typescript` names it or else as the field, and the type of every other field, with
+every such type parameter in place of the projection of its field, as {name}`normalizedOf` reads
+it, or refuses where the type of a field depends on another field. -/
 def bundledFieldsOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
     [MonadLiftT Lean.MetaM m] {α : Type} (rules : List Translation.Rule) (type : Lean.Expr)
     (computation : List Lean.Expr → List (Lean.Name × Lean.Expr) → m α) : m α := do

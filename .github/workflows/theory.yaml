@@ -73,7 +73,6 @@ jobs:
         # The checks declare the same names in several modules, so their library has no root module, as the tests of Mathlib have none.
         working-directory: theory
         run: |
-          lake exe mk_all --check --lib Citation
           lake exe mk_all --check --lib Core
           lake exe mk_all --check --lib Falkara
           lake exe mk_all --check --lib Translation
@@ -90,7 +89,7 @@ jobs:
         working-directory: theory
         # The checker, the translator, the palette, the design, and the certificate lie outside the default targets, so the step names every library. The checker, the palette, and the design take a run each, as their programs and that of the translator each declare a `main`, which one environment holds once.
         run: |
-          lake shake Citation Core Falkara Translation TypeScript Binding Semantics Translator Certificate
+          lake shake Core Falkara Translation TypeScript Binding Semantics Translator Certificate
           lake shake Palette
           lake shake Design
           lake shake Checker

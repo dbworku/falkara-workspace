@@ -1,18 +1,5 @@
 {
-  "Citation": [
-    "Core",
-    "Falkara",
-    "Translation",
-    "Binding",
-    "TypeScript",
-    "Translator",
-    "Palette",
-    "Design",
-    "Semantics",
-    "Certificate"
-  ],
   "Core": [
-    "Citation",
     "Falkara",
     "Translation",
     "Binding",
@@ -103,13 +90,12 @@
   ],
   "Binding": ["Translator", "Palette", "Design", "Semantics", "Certificate"],
   "Binding.Effect.Model": ["TypeScript"],
-  "Binding.Effect.Export": ["Citation", "Core", "Falkara", "Translation", "TypeScript"],
-  "Binding.Effect.ExportTypeScript": ["Citation", "Core", "Falkara", "Translation", "TypeScript"],
+  "Binding.Effect.Export": ["Core", "Falkara", "Translation", "TypeScript"],
+  "Binding.Effect.ExportTypeScript": ["Core", "Falkara", "Translation", "TypeScript"],
   "Binding.Effect.Simulation": ["TypeScript"],
   "Binding.Effect.Presentation": ["TypeScript"],
   "Binding.Effect.Cli": ["TypeScript"],
   "TypeScript": [
-    "Citation",
     "Core",
     "Falkara",
     "Translation",
@@ -121,7 +107,6 @@
     "Certificate"
   ],
   "Checker": [
-    "Citation",
     "Core",
     "Falkara",
     "Translation",
@@ -158,7 +143,6 @@
     "Translator.Main"
   ],
   "Translator.Path": [
-    "Citation",
     "Binding",
     "Translator.Lean",
     "Translator.Target.Effect",
@@ -224,15 +208,7 @@
     "Semantics",
     "Certificate"
   ],
-  "Design.Schema": [
-    "Citation",
-    "Core",
-    "Falkara",
-    "Translation",
-    "Binding",
-    "Translator",
-    "Palette"
-  ],
+  "Design.Schema": ["Core", "Falkara", "Translation", "Binding", "Translator", "Palette"],
   "Semantics": [
     "Translation",
     "Binding",

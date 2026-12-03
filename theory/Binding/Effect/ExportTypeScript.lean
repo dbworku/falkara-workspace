@@ -80,9 +80,8 @@ comments say the same. A comment in TypeScript is a raw string literal rather th
 comment of Lean, so it reads as the text that the translator writes into another language rather
 than as the documentation of Lean code, and keeps every backslash of a formula unescaped; the syntax
 refuses an ordinary string literal there, which would escape them. A comment in TypeScript cites no
-work of its own, as it speaks in the terms of a developer rather than of a work, and the item that
-the attribute {lit}`counterpart` gives the declaration gives the developer the source of the
-declaration.
+work of its own, as it speaks in the terms of a developer rather than of a work, and the source
+that the documentation of the declaration names gives the developer the source of the declaration.
 
 A function that the translator derives from a declaration, such as the constructor of a structure,
 takes its comment from the command as the declaration does, under the word of its role, as a person

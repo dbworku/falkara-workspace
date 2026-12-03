@@ -42,9 +42,8 @@ theorem that states it equal to a closed term.
 
 ## Implementation Notes
 
-The commands resolve every constant while the module compiles, as the attribute {lit}`counterpart`
-resolves the label of an item, so a misspelt constant fails to elaborate rather than leave a rule
-that no application ever meets.
+The commands resolve every constant while the module compiles, so a misspelt constant fails to
+elaborate rather than leave a rule that no application ever meets.
 
 A rule refuses a number of arguments beyond the binders of the type of its constant, and an erasure
 of an argument beyond the number of arguments, so an application that the rule names can take the
