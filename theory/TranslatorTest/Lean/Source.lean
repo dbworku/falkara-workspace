@@ -2,6 +2,8 @@ module
 
 meta import Translator.Lean.Source
 import Binding.Effect.ExportTypeScript
+import Falkara.Linter.Bibliography -- shake: keep
+
 import all TranslatorTest.Fixture.Point
 
 /-!
@@ -37,7 +39,7 @@ public section
 /-- The declaration whose sources the checks read, which names {name}`Nat.succ` in a paragraph
 before the last, and links an address that cites nothing.
 
-[{cite "jacobs2017introduction"}[Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187),
+{cite "jacobs2017introduction"}[Definition 2.3.1],
 [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053), {name}`Nat.zero`,
 [the page of Lean](https://lean-lang.org), and
 [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) once more -/
@@ -69,6 +71,7 @@ info: [{ text := "Gives the point at a coordinate.", addresses := [] },
 -/
 #guard_msgs in
 #eval show Lean.MetaM (List Translator.Core.Documentation) from do
+  Translator.Lean.Source.recordAddresses
   let environment ← Lean.getEnv
   let readings := [Translator.Lean.Source.commentOf environment ``Geometry.pointAt,
     Translator.Lean.Source.fieldCommentOf environment ``Geometry.Point `first,

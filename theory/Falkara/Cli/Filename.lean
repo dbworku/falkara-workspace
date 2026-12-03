@@ -50,7 +50,7 @@ namespace Falkara.Cli
 /-- The greatest number of bytes in a filename that every system conforming to the X/Open System
 Interfaces accepts.
 
-[{cite "ieee2024posix"}[\{\_XOPEN\_NAME\_MAX\}]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[\{\_XOPEN\_NAME\_MAX\}] -/
 def maximumFilenameLength : ℕ := 255
 
 /-- The names that Windows reserves for devices, alone or followed by an extension.
@@ -65,20 +65,20 @@ def reservedNames : List String :=
 {lit}`Z` and from {lit}`a` to {lit}`z`, the digits from {lit}`0` to {lit}`9`, {lit}`.`, {lit}`_`,
 and {lit}`-`.
 
-[{cite "ieee2024posix"}[3.265]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.265] -/
 def portableFilenameCharacters : List Char :=
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-".toList
 
 /-- Tells whether a character is in the portable filename character set.
 
-[{cite "ieee2024posix"}[3.265]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.265] -/
 def isPortableFilenameCharacter (character : Char) : Bool :=
   portableFilenameCharacters.contains character
 
 /-- Tells whether a name is a portable filename, 1 to 255 characters of the portable filename
 character set.
 
-[{cite "ieee2024posix"}[3.264]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.264] -/
 def isPortableFilename (name : String) : Bool :=
   let characters := name.toList
   1 ≤ characters.length && characters.length ≤ maximumFilenameLength &&
@@ -87,7 +87,7 @@ def isPortableFilename (name : String) : Bool :=
 /-- Tells whether a name starts with a hyphen-minus, which a program takes as an option when the
 name is passed as an argument on the command line.
 
-[{cite "ieee2024posix"}[3.264]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.264] -/
 def hasLeadingHyphenMinus (name : String) : Bool :=
   name.toList.head?.any fun character ↦ character == '-'
 
@@ -111,14 +111,14 @@ def isReservedName (name : String) : Bool :=
 system, a portable filename that starts with no hyphen-minus, ends with no period, and is no name
 that Windows reserves.
 
-[{cite "ieee2024posix"}[3.146]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.146] -/
 def isFilename (name : String) : Bool :=
   isPortableFilename name && !hasLeadingHyphenMinus name && !hasTrailingPeriod name &&
     !isReservedName name
 
 /-- A filename that names a file or a directory in the same way on every system.
 
-[{cite "ieee2024posix"}[3.146]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.146] -/
 abbrev Filename := { name : String // isFilename name = true }
 
 /-- A name $`n` is a filename exactly when it is a portable filename that starts with no
@@ -127,7 +127,7 @@ $`\mathrm{isFilename}(n) \iff \mathrm{isPortableFilename}(n) \land
 \neg\,\mathrm{hasLeadingHyphenMinus}(n) \land \neg\,\mathrm{hasTrailingPeriod}(n) \land
 \neg\,\mathrm{isReservedName}(n)`.
 
-[{cite "ieee2024posix"}[3.146]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.146] -/
 theorem isFilename_iff (name : String) :
     isFilename name = true ↔
       isPortableFilename name = true ∧ hasLeadingHyphenMinus name = false ∧
@@ -136,12 +136,12 @@ theorem isFilename_iff (name : String) :
 
 /-- Dot is no filename, as it ends with a period.
 
-[{cite "ieee2024posix"}[3.110]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.110] -/
 theorem isFilename_dot : isFilename "." = false := by decide +kernel
 
 /-- Dot-dot is no filename, as it ends with a period.
 
-[{cite "ieee2024posix"}[3.111]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.111] -/
 theorem isFilename_dotDot : isFilename ".." = false := by decide +kernel
 
 /-- A name of a device followed by an extension is a name that Windows reserves.
@@ -161,25 +161,25 @@ theorem isReservedName_lowercase : isReservedName "nul" = true := by decide +ker
 
 /-- A name that a program would take as an option starts with a hyphen-minus.
 
-[{cite "ieee2024posix"}[3.264]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.264] -/
 theorem hasLeadingHyphenMinus_option : hasLeadingHyphenMinus "-rf" = true := by decide +kernel
 
 /-- A name of portable filename characters that meets every condition is a filename.
 
-[{cite "ieee2024posix"}[3.146]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.146] -/
 theorem isFilename_portable : isFilename "README.md" = true := by decide +kernel
 
 namespace Filename
 
 /-- A filename $`f` is a portable filename, $`\mathrm{isPortableFilename}(f)`.
 
-[{cite "ieee2024posix"}[3.264]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.264] -/
 theorem isPortableFilename_val (filename : Filename) : isPortableFilename filename.val = true :=
   ((isFilename_iff filename.val).mp filename.property).1
 
 /-- A filename $`f` never starts with a hyphen-minus, $`\neg\,\mathrm{hasLeadingHyphenMinus}(f)`.
 
-[{cite "ieee2024posix"}[3.264]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.264] -/
 theorem hasLeadingHyphenMinus_val (filename : Filename) :
     hasLeadingHyphenMinus filename.val = false :=
   ((isFilename_iff filename.val).mp filename.property).2.1
@@ -198,7 +198,7 @@ theorem isReservedName_val (filename : Filename) : isReservedName filename.val =
 
 /-- A filename $`f` is never dot, $`f \neq \mathtt{.}`.
 
-[{cite "ieee2024posix"}[3.110]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.110] -/
 theorem val_ne_dot (filename : Filename) : filename.val ≠ "." := by
   intro equal
   have condition := filename.property
@@ -207,7 +207,7 @@ theorem val_ne_dot (filename : Filename) : filename.val ≠ "." := by
 
 /-- A filename $`f` is never dot-dot, $`f \neq \mathtt{..}`.
 
-[{cite "ieee2024posix"}[3.111]](https://doi.org/10.1109/IEEESTD.2024.10555529) -/
+{cite "ieee2024posix"}[3.111] -/
 theorem val_ne_dotDot (filename : Filename) : filename.val ≠ ".." := by
   intro equal
   have condition := filename.property

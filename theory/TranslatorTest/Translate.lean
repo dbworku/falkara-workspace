@@ -2,6 +2,7 @@ module
 
 meta import Translator.Translate
 import Binding.Effect.Cli.Filename
+import Falkara.Linter.Bibliography -- shake: keep
 import Translation.Rules
 
 import all Falkara.Cli.Filename
@@ -488,4 +489,5 @@ export type Filename = typeof Filename.Type;
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
+  Translator.Lean.Source.recordAddresses
   IO.print (← Translator.fileOf `Falkara.Cli `Falkara.Cli `Falkara.Cli.Filename)

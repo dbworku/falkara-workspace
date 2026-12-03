@@ -107,7 +107,7 @@ universe u
 /-- A Mealy machine, which gives from every state upon every input an output and the next state in a
 monad.
 
-[{cite "jacobs2017introduction"}[Exercise 2.3.2]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[Exercise 2.3.2] -/
 abbrev MealyMachine (Input Output : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
@@ -117,7 +117,7 @@ abbrev MealyMachine (Input Output : Type u) (m : Type u → Type u := Id) [Monad
 /-- The behavior of a Mealy machine, which gives from every state upon a stream of inputs the stream
 of the outputs that the machine gives upon the inputs one after another.
 
-[{cite "jacobs2017introduction"}[Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[Definition 2.3.1] -/
 def MealyMachine.behavior {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) : Stream' Output :=
   Stream'.mapAccum
@@ -131,7 +131,7 @@ def MealyMachine.behavior {Input Output : Type u} (machine : MealyMachine Input 
 the steps that the machine takes upon the inputs one after another, each an output with the next
 state, the behavior of the machine whose output is the whole step.
 
-[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 def MealyMachine.steps {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) :
     Stream' ((binaryProductFunctor.obj Output).obj machine.V) :=
@@ -171,7 +171,7 @@ def MealyMachine.mapInput {Input MappedInput Output : Type u} {m : Type u → Ty
 /-- The machine that feeds every output of a Mealy machine into another as its input, upon the pairs
 of the states of the two machines.
 
-[{cite "katis2002feedback"}[Definition 2.4]](https://doi.org/10.1051/ita:2002009) -/
+{cite "katis2002feedback"}[Definition 2.4] -/
 def MealyMachine.series {Input Middle Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (first : MealyMachine Input Middle m) (second : MealyMachine Middle Output m) :
     MealyMachine Input Output m where
@@ -188,7 +188,7 @@ def MealyMachine.series {Input Middle Output : Type u} {m : Type u → Type u} [
 /-- The machine that runs two Mealy machines side by side, each upon its part of every input, upon
 the pairs of the states of the two machines.
 
-[{cite "katis2002feedback"}[Definition 2.4]](https://doi.org/10.1051/ita:2002009) -/
+{cite "katis2002feedback"}[Definition 2.4] -/
 def MealyMachine.parallel {FirstInput FirstOutput SecondInput SecondOutput : Type u}
     {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (first : MealyMachine FirstInput FirstOutput m)
@@ -208,7 +208,7 @@ def MealyMachine.parallel {FirstInput FirstOutput SecondInput SecondOutput : Typ
 /-- The machine of a function, which gives upon every input the value of the function at the input,
 upon the type of one state.
 
-[{cite "katis2002feedback"}[Section 2.2]](https://doi.org/10.1051/ita:2002009) -/
+{cite "katis2002feedback"}[Section 2.2] -/
 def MealyMachine.ofFunction {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (f : (input : Input) → Output) : MealyMachine Input Output m where
   V := PUnit
@@ -218,7 +218,7 @@ def MealyMachine.ofFunction {Input Output : Type u} {m : Type u → Type u} [Mon
 /-- The identity machine, which gives every input as its output, the machine of the identity
 function.
 
-[{cite "katis2002feedback"}[Definition 2.4]](https://doi.org/10.1051/ita:2002009) -/
+{cite "katis2002feedback"}[Definition 2.4] -/
 def MealyMachine.identity {Value : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m] :
     MealyMachine Value Value m :=
   MealyMachine.ofFunction fun value ↦ value
@@ -226,7 +226,7 @@ def MealyMachine.identity {Value : Type u} {m : Type u → Type u} [Monad m] [La
 /-- The machine that feeds the second part of every output of a Mealy machine back as the second
 part of its next input, upon the pairs of a state of the machine and the value fed back.
 
-[{cite "katis2002feedback"}[Proposition 2.5]](https://doi.org/10.1051/ita:2002009) -/
+{cite "katis2002feedback"}[Proposition 2.5] -/
 def MealyMachine.feedback {Input Output Loop : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine (Input × Loop) (Output × Loop) m) :
     MealyMachine Input Output m where
@@ -241,7 +241,7 @@ def MealyMachine.feedback {Input Output Loop : Type u} {m : Type u → Type u} [
 /-- The behavior of a Mealy machine in a monad, which gives from every state upon a stream of inputs
 the stream in the monad of the outputs that the machine gives upon the inputs one after another.
 
-[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 def MealyMachine.behaviorM {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (machine : MealyMachine Input Output m) (state : machine.V)
     (inputs : Stream' Input) : MonadicStream m Output :=
@@ -255,7 +255,7 @@ def MealyMachine.behaviorM {Input Output : Type u} {m : Type u → Type u} [Mona
 the stream in the monad of the steps that the machine takes upon the inputs one after another, each
 an output with the next state.
 
-[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 def MealyMachine.stepsM {Input Output : Type u} {m : Type u → Type u} [Monad m] [LawfulMonad m]
     (machine : MealyMachine Input Output m) (state : machine.V) (inputs : Stream' Input) :
     MonadicStream m ((binaryProductFunctor.obj Output).obj machine.V) :=
@@ -497,7 +497,7 @@ theorem behaviorM_series_assoc {Input FirstMiddle SecondMiddle Output : Type u}
 the machine gives upon the first input and goes on with the behavior at the next state upon the rest
 of the inputs.
 
-[{cite "jacobs2017introduction"}[Exercise 2.3.2.3]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[Exercise 2.3.2.3] -/
 theorem behavior_eq {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : Stream' Input) :
     let step : Input ⟶ Output × machine.V := machine.str state
@@ -610,8 +610,8 @@ theorem behavior_identity {Value : Type u} (state : PUnit) (inputs : Stream' Val
 /-- The behavior of the identity machine in series with a Mealy machine is the behavior of the
 machine.
 
-[{cite "katis2002feedback"}[Definition 2.4 for behaviors rather than up to an isomorphism of the
-state spaces]](https://doi.org/10.1051/ita:2002009) -/
+{cite "katis2002feedback"}[Definition 2.4 for behaviors rather than up to an isomorphism of the
+state spaces] -/
 theorem behavior_identity_series {Input Output : Type u} (machine : MealyMachine Input Output)
     (identityState : PUnit) (state : machine.V) (inputs : Stream' Input) :
     (identity.series machine).behavior (identityState, state) inputs =
@@ -621,8 +621,8 @@ theorem behavior_identity_series {Input Output : Type u} (machine : MealyMachine
 /-- The behavior of a Mealy machine in series with the identity machine is the behavior of the
 machine.
 
-[{cite "katis2002feedback"}[Definition 2.4 for behaviors rather than up to an isomorphism of the
-state spaces]](https://doi.org/10.1051/ita:2002009) -/
+{cite "katis2002feedback"}[Definition 2.4 for behaviors rather than up to an isomorphism of the
+state spaces] -/
 theorem behavior_series_identity {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (identityState : PUnit) (inputs : Stream' Input) :
     (machine.series identity).behavior (state, identityState) inputs =
@@ -652,8 +652,8 @@ theorem behavior_series_ofFunction {Input Output MappedOutput : Type u}
 /-- The behavior of three Mealy machines in series is the same whichever two of them compose
 first.
 
-[{cite "dilavore2022span"}[Proposition 3.10 for behaviors rather than up to an isomorphism of the
-state spaces]](https://doi.org/10.48550/arXiv.2010.10069) -/
+{cite "dilavore2022span"}[Proposition 3.10 for behaviors rather than up to an isomorphism of the
+state spaces] -/
 theorem behavior_series_assoc {Input FirstMiddle SecondMiddle Output : Type u}
     (first : MealyMachine Input FirstMiddle) (second : MealyMachine FirstMiddle SecondMiddle)
     (third : MealyMachine SecondMiddle Output) (firstState : first.V) (secondState : second.V)
@@ -753,7 +753,7 @@ theorem behavior_feedback_of_eq {Input Output Loop : Type u}
 /-- Upon inputs that open with a list, the behavior of a Mealy machine opens with as many outputs
 as the list, the same whatever follows the list.
 
-[{cite "jacobs2017introduction"}[Exercise 2.3.2.3]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[Exercise 2.3.2.3] -/
 theorem take_behavior_append {Input Output : Type u} (machine : MealyMachine Input Output)
     (state : machine.V) (inputs : List Input) (rest other : Stream' Input) :
     (machine.behavior state (inputs ++ₛ rest)).take inputs.length =

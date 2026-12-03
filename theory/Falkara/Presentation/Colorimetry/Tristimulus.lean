@@ -101,7 +101,7 @@ $`Y = \sum_{\lambda} \varphi_\lambda(\lambda)\,\bar{y}(\lambda)\,\Delta\lambda`,
 $`Z = \sum_{\lambda} \varphi_\lambda(\lambda)\,\bar{z}(\lambda)\,\Delta\lambda` with
 $`\Delta\lambda = 1\,\mathrm{nm}`.
 
-[{cite "cie2019tristimulus"}[Abstract]](https://doi.org/10.25039/DS11664-3.2019) -/
+{cite "cie2019tristimulus"}[Abstract] -/
 def Tristimulus.ofColorStimulusFunction (colorStimulusFunction : (wavelength : Wavelength) → ℚ) :
     Tristimulus :=
   let pairs := wavelengths.zip observer
@@ -180,7 +180,7 @@ theorem ofColorStimulusFunction_add (first second : (wavelength : Wavelength) �
 of the factor and its tristimulus values, $`X(c\,\varphi) = c\,X(\varphi)` and likewise for $`Y` and
 $`Z`.
 
-[{cite "cie2019tristimulus"}[Abstract]](https://doi.org/10.25039/DS11664-3.2019) -/
+{cite "cie2019tristimulus"}[Abstract] -/
 theorem ofColorStimulusFunction_scale
     (colorStimulusFunction : (wavelength : Wavelength) → ℚ) (factor : ℚ) :
     Tristimulus.ofColorStimulusFunction

@@ -60,7 +60,7 @@ universe u
 /-- A deterministic automaton, which gives from every state an output and the next state upon every
 input in a monad.
 
-[{cite "jacobs2017introduction"}[Section 2.2.3]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[Section 2.2.3] -/
 abbrev DeterministicAutomaton (Input Output : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
@@ -71,7 +71,7 @@ abbrev DeterministicAutomaton (Input Output : Type u) (m : Type u → Type u := 
 the stream of the outputs of the state and of every state that the inputs lead to one after
 another.
 
-[{cite "jacobs2017introduction"}[Definition 2.3.1 on streams rather than lists]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[Definition 2.3.1 on streams rather than lists] -/
 def DeterministicAutomaton.behavior {Input Output : Type u}
     (automaton : DeterministicAutomaton Input Output) (state : automaton.V)
     (inputs : Stream' Input) : Stream' Output :=
@@ -124,7 +124,7 @@ def DeterministicAutomaton.toMealyMachine {Input Output : Type u} {m : Type u �
 stream of inputs the stream in the monad of the outputs of the state and of every state that the
 inputs lead to one after another.
 
-[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 def DeterministicAutomaton.behaviorM {Input Output : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (automaton : DeterministicAutomaton Input Output m) (state : automaton.V)
     (inputs : Stream' Input) : MonadicStream m Output :=
@@ -238,7 +238,7 @@ theorem behaviorM_mapInput {Input MappedInput Output : Type u} {m : Type u → T
 output of the state and goes on with the behavior at the state that the first input leads to upon
 the rest of the inputs.
 
-[{cite "jacobs2017introduction"}[Exercise 2.2.8.1 on streams rather than lists]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[Exercise 2.2.8.1 on streams rather than lists] -/
 theorem behavior_eq {Input Output : Type u}
     (automaton : DeterministicAutomaton Input Output) (state : automaton.V)
     (inputs : Stream' Input) :
@@ -334,7 +334,7 @@ theorem behaviorM_toMealyMachine {Input Output : Type u} {m : Type u → Type u}
 /-- Upon inputs that open with a list, the behavior of a deterministic automaton opens with one
 output more than the list, the outputs of the state and of every state that the list leads to.
 
-[{cite "jacobs2017introduction"}[(2.23) at every prefix of a list rather than at one list]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[(2.23) at every prefix of a list rather than at one list] -/
 theorem take_behavior_append {Input Output : Type u}
     (automaton : DeterministicAutomaton Input Output) (state : automaton.V) (inputs : List Input)
     (rest : Stream' Input) :

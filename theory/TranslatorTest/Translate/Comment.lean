@@ -4,6 +4,7 @@ public meta import Translator.Lean.Source
 public meta import Translator.Target.Effect.Declaration
 public meta import TypeScript.Print
 import Binding.Effect.ExportTypeScript
+import Falkara.Linter.Bibliography -- shake: keep
 
 /-!
 # Comment
@@ -32,7 +33,7 @@ export_typescript entryDeclaration
 
 /-- The declaration that cites a data table.
 
-[{cite "cie2019colour"}[sumOfColumns]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
+{cite "cie2019colour"}[sumOfColumns] -/
 def tableDeclaration : Nat := 0
 
 export_typescript tableDeclaration
@@ -66,6 +67,7 @@ info: /**
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
+  Translator.Lean.Source.recordAddresses
   printComment (Translator.Lean.Source.commentOf (← Lean.getEnv) ``entryDeclaration)
 
 /--
@@ -77,6 +79,7 @@ info: /**
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
+  Translator.Lean.Source.recordAddresses
   printComment (Translator.Lean.Source.commentOf (← Lean.getEnv) ``tableDeclaration)
 
 /-- info: /** The declaration that cites no work. */ -/
@@ -93,6 +96,7 @@ info: /**
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
+  Translator.Lean.Source.recordAddresses
   printComment
     (Translator.Lean.Source.derivedCommentOf (← Lean.getEnv) ``tableDeclaration .constructor)
 
@@ -110,7 +114,7 @@ info: /**
 structure Shelf where
   /-- The book on the shelf.
 
-  [{cite "cie2019colour"}[sumOfColumns]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
+  {cite "cie2019colour"}[sumOfColumns] -/
   book : Nat
 
 export_typescript Shelf
@@ -127,4 +131,5 @@ info: /**
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
+  Translator.Lean.Source.recordAddresses
   printComment (Translator.Lean.Source.fieldCommentOf (← Lean.getEnv) ``Shelf `book)

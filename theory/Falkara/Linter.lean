@@ -5,16 +5,15 @@ Authors: Filip Falcon
 -/
 module
 
-public import Batteries.Tactic.Lint.Basic
 -- The public linter reads the citations of `cite` and the constants of `name`, whose instances of
 -- `TypeName` it takes when it compiles.
 public meta import Lean.Elab.DocString.Builtin -- shake: keep
-public meta import Mathlib.Util.VersoRoles -- shake: keep
+public import Batteries.Tactic.Lint.Basic
+public import Falkara.Linter.Bibliography
 
 import Lean.DocString.Types
 import Lean.Message
 import Lean.ProjFns
-import Mathlib.Util.VersoRoles
 
 /-!
 # Linter
@@ -33,17 +32,16 @@ finds the linter by the linters it imports.
 
 The documentation of a definition gives its source as its last paragraph, so a program that reads
 the sources reads that paragraph alone, and the text above it reads as it does without the source.
-Every citation lies in a link to its item or its work, whose address a program reads, as
-{lit}`cite` declares the citation at the phase of metaprograms alone, and the address begins with
-the DOI or the address that {lit}`docs/references.bib` gives the work, so the bibliography stays the
-one record of the works.
+A citation of a work takes the address of the work from {lit}`docs/references.bib`, so the
+bibliography stays the one record of the works, and a citation lies in a link only where its item
+has a page of its own, whose address extends the DOI or the address of the work.
 A name counts as a source only where the code takes it, so a name that the documentation mentions
 for a comparison alone is no source. A name of the theory itself counts as no source, as the theory
 would cite itself.
 
-The linter leaves out what a person never writes or no other module reads: a private declaration, a declaration that Lean generates, an
-instance with the functions that it declares, and every theorem, as a theorem rests on the cited
-definitions that it names. A field of a structure that takes {lit}`nolint` for the linter is left
+The linter leaves out what a person never writes or no other module reads: a private declaration,
+a declaration that Lean generates, an instance with the functions that it declares, and every
+theorem, as a theorem rests on the cited definitions that it names. A field of a structure that takes {lit}`nolint` for the linter is left
 out with the structure.
 -/
 
@@ -87,22 +85,6 @@ private def sourcesOf? (environment : Lean.Environment) (declaration : Lean.Name
     | _ => return none
   | _ => return none
 
-/-- Gives a field of the entry of a work in a bibliography of BibTeX by the key of the entry, where
-the entry gives it, finding the entry by its key as {lit}`cite` does. -/
-private def fieldOf? (bibliography key field : String) : Option String :=
-  (bibliography.splitOn "\n@").findSome? fun entry ↦
-    match entry.splitOn "{" with
-    | _ :: rest :: _ =>
-      if (rest.takeWhile (· != ',')).trimAscii.copy == key then
-        (entry.splitOn "\n").findSome? fun line ↦
-          if (line.trimAscii.copy.takeWhile (· != ' ')).copy == field then
-            match line.splitOn "{" with
-            | _ :: value :: _ => some (value.takeWhile (· != '}')).copy
-            | _ => none
-          else none
-      else none
-    | _ => none
-
 /-- Gives the constants that the code of a declaration takes: those of its type and of its value,
 and the constants of the types of its constructors where it is an inductive type. -/
 private def codeOf (environment : Lean.Environment) (information : Lean.ConstantInfo) :
@@ -131,9 +113,9 @@ private def statedTogether (inScope : Lean.Name → Bool) (environment : Lean.En
     | _ => false
 
 /-- Gives the linter that refuses every definition of a module in the scope whose documentation
-names no source in its last paragraph, or cites a work outside a link or in a link whose address
-neither the DOI nor the address of the work in {lit}`docs/references.bib` begins, given the
-scope. -/
+names no source in its last paragraph, cites a work to which {lit}`docs/references.bib` gives no
+address, or cites a work in a link whose address extends neither the DOI nor the address of the
+work, given the scope. -/
 def sourcedIn (inScope : Lean.Name → Bool) : Batteries.Tactic.Lint.Linter where
   noErrorsFound := "Every definition in the scope names its source."
   errorsFound := "DEFINITIONS IN THE SCOPE NAME NO SOURCE:"
@@ -154,17 +136,19 @@ def sourcedIn (inScope : Lean.Name → Bool) : Batteries.Tactic.Lint.Linter wher
         return none
     let some sources ← sourcesOf? environment declaration
       | return m!"its documentation ends in no paragraph of Verso that names its source"
-    let bibliography ← IO.FS.readFile ("docs" / "references.bib")
+    let bibliography ← IO.FS.readFile Bibliography.path
     for source in sources do
       match source with
-      | .inl (key, none) =>
-        return m!"it cites `{key}` outside a link, while a program reads the address of a \
-          citation from its link"
-      | .inl (key, some address) =>
-        unless (fieldOf? bibliography key "doi").any (address == s!"https://doi.org/{·}") ||
-            (fieldOf? bibliography key "url").any (address.startsWith ·) do
-          return m!"it links its citation of `{key}` to `{address}`, which neither the DOI nor \
-            the address of the work in `docs/references.bib` begins"
+      | .inl (key, address?) =>
+        let works := Bibliography.addressesOf bibliography key
+        if works.isEmpty then
+          return m!"it cites `{key}`, to which `docs/references.bib` gives neither a DOI nor an \
+            address"
+        if let some address := address? then
+          unless works.any fun work ↦ address.startsWith work && address != work do
+            return m!"it links its citation of `{key}` to `{address}`, which extends neither \
+              the DOI nor the address of the work in `docs/references.bib`, while a citation of \
+              the work itself takes no link"
       | .inr _ => pure ()
     let code := codeOf environment information
     let counted := sources.filter fun
@@ -178,9 +162,9 @@ def sourcedIn (inScope : Lean.Name → Bool) : Batteries.Tactic.Lint.Linter wher
 
 /-- The linter that refuses every definition of the theory whose documentation names no source in
 its last paragraph, for the scope of the theory, every module whose name starts with
-{lit}`Falkara` but this module, whose linters are no theory. -/
+{lit}`Falkara` but this module and its bibliography, which are no theory. -/
 @[env_linter]
 def sourced : Batteries.Tactic.Lint.Linter :=
-  sourcedIn fun module ↦ (`Falkara).isPrefixOf module && module != `Falkara.Linter
+  sourcedIn fun module ↦ (`Falkara).isPrefixOf module && !(`Falkara.Linter).isPrefixOf module
 
 end Falkara.Linter

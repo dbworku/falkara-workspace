@@ -97,11 +97,15 @@ namespace Translator
 
 open Translator.Lean
 
-/-- Runs a computation of the translator in an environment, as a program runs it, without a limit of
-heartbeats, as every reading of the translator ends by its fuel and the kernel of Lean reduces a
-value as long as the value takes. -/
+/-- Runs a computation of the translator in an environment, as a program runs it, after recording
+the addresses of the sources that the theory names, without a limit of heartbeats, as every reading
+of the translator ends by its fuel and the kernel of Lean reduces a value as long as the value
+takes. -/
 def runIn {α : Type} (environment : Lean.Environment) (computation : Lean.MetaM α) : IO α := do
-  let (value, _) ← (computation.run' {} {}).toIO
+  let recorded : Lean.MetaM α := do
+    Source.recordAddresses
+    computation
+  let (value, _) ← (recorded.run' {} {}).toIO
     { fileName := "", fileMap := default, maxHeartbeats := 0 } { env := environment }
   return value
 

@@ -43,26 +43,26 @@ $`\bar{z}` at a given wavelength, with the wavelength.
 structure ColorMatchingCoefficients where
   /-- The wavelength, in nanometers.
 
-  [{cite "cie2019colour"}[lambda]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
+  {cite "cie2019colour"}[lambda] -/
   wavelength : ℕ
   /-- The dimensionless value of the color-matching function $`\bar{x}` at the wavelength.
 
-  [{cite "cie2019colour"}[x\_bar(lambda)]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
+  {cite "cie2019colour"}[x\_bar(lambda)] -/
   xBar : ℚ
   /-- The dimensionless value of the color-matching function $`\bar{y}` at the wavelength.
 
-  [{cite "cie2019colour"}[y\_bar(lambda)]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
+  {cite "cie2019colour"}[y\_bar(lambda)] -/
   yBar : ℚ
   /-- The dimensionless value of the color-matching function $`\bar{z}` at the wavelength.
 
-  [{cite "cie2019colour"}[z\_bar(lambda)]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
+  {cite "cie2019colour"}[z\_bar(lambda)] -/
   zBar : ℚ
   deriving DecidableEq
 
 /-- The color-matching coefficients that define the CIE 1931 standard colorimetric observer, at
 wavelengths from 360 nm to 830 nm in steps of 1 nm.
 
-[{cite "cie2019colour"}[CIE\_xyz\_1931\_2deg.csv]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
+{cite "cie2019colour"}[CIE\_xyz\_1931\_2deg.csv] -/
 def observer : List ColorMatchingCoefficients := [
   ⟨360, 0.000129900000, 0.0000039170000, 0.000606100000⟩,
   ⟨361, 0.000145847000, 0.0000043935810, 0.000680879200⟩,

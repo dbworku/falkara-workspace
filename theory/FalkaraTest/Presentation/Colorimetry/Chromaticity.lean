@@ -41,7 +41,7 @@ theorem Chromaticity.z_eq_of_ofTristimulus_eq_some {tristimulus : Tristimulus}
 /-- The chromaticity coordinates of the white round to $`x = 0.312\,73` and $`y = 0.329\,02` at
 five decimal places, where Table 9.1 of CIE 015 gives $`x = 0.312\,71` and $`y = 0.329\,03`.
 
-[{cite "cie2018colorimetry"}[Table 9.1]](https://doi.org/10.25039/TR.015.2018) -/
+{cite "cie2018colorimetry"}[Table 9.1] -/
 theorem Chromaticity.ofTristimulus_white_rounded :
     (Chromaticity.ofTristimulus Tristimulus.white).map (fun chromaticity ↦
       ((chromaticity.x * 100000 + 1 / 2).floor, (chromaticity.y * 100000 + 1 / 2).floor)) =

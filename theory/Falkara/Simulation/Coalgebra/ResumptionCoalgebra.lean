@@ -50,7 +50,7 @@ universe u
 /-- A resumption coalgebra, which gives from every state either a result or an output and the next
 state in a monad.
 
-[{cite "jacobs2017introduction"}[Section 2.2.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[Section 2.2.1] -/
 abbrev ResumptionCoalgebra (Output Done : Type u) (m : Type u → Type u := Id) [Monad m]
     [LawfulMonad m] :=
   CategoryTheory.Endofunctor.Coalgebra
@@ -73,7 +73,7 @@ def ResumptionCoalgebra.toSequenceCoalgebra {Output Done : Type u} {m : Type u �
 /-- The behavior of a resumption coalgebra, which gives from every state the sequence of the outputs
 that the coalgebra gives from the state on until it gives a result.
 
-[{cite "jacobs2017introduction"}[Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[Definition 2.3.1] -/
 def ResumptionCoalgebra.behavior {Output Done : Type u}
     (coalgebra : ResumptionCoalgebra Output Done) (state : coalgebra.V) : Stream'.Seq Output :=
   coalgebra.toSequenceCoalgebra.behavior state
@@ -81,7 +81,7 @@ def ResumptionCoalgebra.behavior {Output Done : Type u}
 /-- The steps of a resumption coalgebra, which gives from every state the sequence of the steps that
 the coalgebra takes from the state on until it gives a result, each an output with the next state.
 
-[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 def ResumptionCoalgebra.steps {Output Done : Type u}
     (coalgebra : ResumptionCoalgebra Output Done) (state : coalgebra.V) :
     Stream'.Seq ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
@@ -90,7 +90,7 @@ def ResumptionCoalgebra.steps {Output Done : Type u}
 /-- The behavior of a resumption coalgebra in a monad, which gives from every state the stream in
 the monad of the outputs that the coalgebra gives from the state on until it gives a result.
 
-[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 def ResumptionCoalgebra.behaviorM {Output Done : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) :
     MonadicStream m Output :=
@@ -100,7 +100,7 @@ def ResumptionCoalgebra.behaviorM {Output Done : Type u} {m : Type u → Type u}
 monad of the steps that the coalgebra takes from the state on until it gives a result, each an
 output with the next state.
 
-[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 def ResumptionCoalgebra.stepsM {Output Done : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) :
     MonadicStream m ((binaryProductFunctor.obj Output).obj coalgebra.V) :=
@@ -109,7 +109,7 @@ def ResumptionCoalgebra.stepsM {Output Done : Type u} {m : Type u → Type u} [M
 /-- The channel of a resumption coalgebra, which gives from every state the resumption of the
 outputs that the coalgebra gives from the state on and of the result that it gives at last.
 
-[{cite "jacobs2017introduction"}[Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[Definition 2.3.1] -/
 def ResumptionCoalgebra.channel {Output Done : Type u}
     (coalgebra : ResumptionCoalgebra Output Done) (state : coalgebra.V) : Resumption Output Done :=
   Resumption.corec (fun current ↦
@@ -120,7 +120,7 @@ def ResumptionCoalgebra.channel {Output Done : Type u}
 the monad of the outputs that the coalgebra gives from the state on and of the result that it gives
 at last.
 
-[{cite "jacobs2017introduction"}[generalizes Definition 2.3.1]](https://doi.org/10.1017/CBO9781316823187) -/
+{cite "jacobs2017introduction"}[generalizes Definition 2.3.1] -/
 def ResumptionCoalgebra.channelM {Output Done : Type u} {m : Type u → Type u} [Monad m]
     [LawfulMonad m] (coalgebra : ResumptionCoalgebra Output Done m) (state : coalgebra.V) :
     MonadicResumption m Output Done :=
