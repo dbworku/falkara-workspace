@@ -10,6 +10,16 @@ The `falkara` package provides the `falkara` command, the command line for every
 npx falkara
 ```
 
+Each product is a group of commands of its own. Falkara Workspace is `falkara workspace`:
+
+```sh
+npx falkara workspace create
+npx falkara workspace export <design>
+npx falkara workspace edit
+```
+
+`create` scaffolds a new Workspace project, `export` writes a diagram of signals as its program, and `edit` serves the editor and its checker on this machine.
+
 ## Requirements
 
 | Requirement      | Supported                              |

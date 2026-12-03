@@ -196,7 +196,7 @@ export const consenting = (options: Consenting['Service']): Layer.Layer<Consenti
  *
  * Says nothing about the tool it belongs to: a binary that wants to announce
  * itself attaches that to its own mounting, because `falkara` and
- * `create-workspace` do not agree on whether there is anything to announce.
+ * `create-falkara` do not agree on whether there is anything to announce.
  *
  * @param inputs What the invocation said.
  */

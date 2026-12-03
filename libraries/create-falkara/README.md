@@ -10,6 +10,12 @@ The `create-falkara` package powers `npm create falkara`, the starting point for
 npm create falkara
 ```
 
+It asks which product to create, then everything the product needs to know. A product can be named at once, with its flags after `--`:
+
+```sh
+npm create falkara workspace -- --name my-project --kind library
+```
+
 ## Requirements
 
 | Requirement      | Supported                              |

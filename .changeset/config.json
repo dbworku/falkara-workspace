@@ -3,5 +3,5 @@
   "changelog": ["@changesets/changelog-github", { "repo": "falkara/workspace" }],
   "access": "public",
   "privatePackages": false,
-  "ignore": ["@falkara/cli", "@falkara/create-workspace"]
+  "ignore": ["@falkara/cli"]
 }

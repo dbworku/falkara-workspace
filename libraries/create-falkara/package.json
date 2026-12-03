@@ -35,6 +35,8 @@
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
+    "@falkara/cli-core": "*",
+    "@falkara/cli-workspace": "*",
     "effect": "4.2.0"
   },
   "engines": {

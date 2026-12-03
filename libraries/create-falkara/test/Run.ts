@@ -19,11 +19,11 @@ class UnexpectedOutput extends Data.TaggedError('UnexpectedOutput')<{
 const kinds = ['library', 'application', 'private'] as const;
 
 /**
- * Scaffolds a project of every kind with the packed binary of the scaffolder, installs it with
+ * Scaffolds a Workspace project of every kind with the packed binary of `create-falkara`, installs it with
  * `@falkara/workspace` as npm would publish it, and fails where the project fails its own check, its
  * own tests, or its own build, or where an application, once built, prints another greeting than
  * the template gives. Every project lies in a temporary directory that the test removes, and every
- * run keeps its decision on telemetry there too. The scaffolder and the library have to be packed
+ * run keeps its decision on telemetry there too. `create-falkara` and the library have to be packed
  * first.
  */
 const program = Effect.gen(function* () {
@@ -31,8 +31,8 @@ const program = Effect.gen(function* () {
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const root = yield* path.fromFileUrl(new URL('../../../', import.meta.url));
-  const binary = path.join(root, 'applications', 'create-workspace', 'dist', 'Entrypoint.mjs');
-  const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: 'create-workspace-' });
+  const binary = path.join(root, 'libraries', 'create-falkara', 'dist', 'Entrypoint.mjs');
+  const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: 'create-falkara-' });
   // The scaffolder runs as in continuous integration, with no terminal to ask in, and keeps its decision on telemetry beside the projects rather than in the configuration of the person running the test.
   const env = { CI: '1', XDG_CONFIG_HOME: path.join(directory, 'config') };
 
@@ -75,7 +75,17 @@ const program = Effect.gen(function* () {
         yield* run(
           `scaffold ${kind}`,
           'node',
-          [binary, '--name', `demo-${kind}`, '--directory', kind, '--kind', kind, '--no-install'],
+          [
+            binary,
+            'workspace',
+            '--name',
+            `demo-${kind}`,
+            '--directory',
+            kind,
+            '--kind',
+            kind,
+            '--no-install',
+          ],
           directory,
         );
         // The version of the library that the project names is published only when the library is released, so the project takes the packed library in its place.

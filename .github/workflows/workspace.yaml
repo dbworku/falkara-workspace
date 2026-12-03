@@ -6,7 +6,7 @@ on:
       - libraries/workspace/**
       - libraries/cli-workspace/**
       - libraries/cli-core/**
-      - applications/create-workspace/**
+      - libraries/create-falkara/**
       - package-lock.json
       - tsconfig.base.json
       - .github/workflows/workspace.yaml
@@ -16,7 +16,7 @@ on:
       - libraries/workspace/**
       - libraries/cli-workspace/**
       - libraries/cli-core/**
-      - applications/create-workspace/**
+      - libraries/create-falkara/**
       - package-lock.json
       - tsconfig.base.json
       - .github/workflows/workspace.yaml
@@ -49,7 +49,7 @@ jobs:
         # The test installs the configuration as npm would publish it and runs the scaffolder as it ships, with its templates beside its bundle.
         run: |
           npx vp -C libraries/workspace pack
-          npx vp -C applications/create-workspace pack
+          npx vp -C libraries/create-falkara pack
       - name: Scaffold, check, test, and build a project of every kind
         # Scaffolds a library, an application, and a private project with the packed scaffolder, installs each with the packed configuration, and runs its own check, its own tests, and its own build, and the command of the application, as a person who has just created it would.
-        run: npx vpx applications/create-workspace/test/Run.ts
+        run: npx vpx libraries/create-falkara/test/Run.ts

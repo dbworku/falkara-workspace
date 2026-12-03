@@ -1,13 +1,12 @@
 #!/usr/bin/env node
-import { NodeRuntime, NodeServices } from '@effect/platform-node';
-import { Effect } from 'effect';
-import { Command } from 'effect/cli';
+import { NodeRuntime } from '@effect/platform-node';
+import { Binary } from '@falkara/cli-core';
 
 import manifest from '#package.json' with { type: 'json' };
 import * as Surface from '#src/Surface';
 
 NodeRuntime.runMain(
-  Command.run(
+  Binary.make(
     Surface.tree(
       {
         // The build of the checker, which the pack copies beside the bundle.
@@ -17,6 +16,6 @@ NodeRuntime.runMain(
       },
       new URL('self-hosted/', import.meta.url),
     ),
-    { version: manifest.version },
-  ).pipe(Effect.provide(NodeServices.layer)),
+    manifest,
+  ),
 );
