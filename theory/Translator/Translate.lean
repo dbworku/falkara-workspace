@@ -334,9 +334,9 @@ def vectorTermOf (packageNamespace declaration : Lean.Name) :
 
 /-- Gives every vector of a function of the theory of a package in the core, each named after the
 last word of its declaration, with a comment that names the value it checks by the comment of its
-declaration, and computing in the monad of the
-computations where its declaration is a computation, a stream, or a resumption in the model of
-Effect, or fails with the reason where a vector has no term or no value. -/
+declaration, and computing in the monad of the computations where its declaration is a computation,
+a stream, or a resumption in the model of Effect, or fails with the reason where a vector has no
+term or no value. -/
 def functionVectorsOf (packageNamespace function : Lean.Name) :
     Lean.MetaM (List Core.FunctionVector) := do
   let environment ← Lean.getEnv
@@ -544,11 +544,7 @@ def registerFileOf (mathlib : String × String) : Lean.MetaM String := do
     | some name => do
       let some value := (environment.find? name).bind (·.value?) | pure none
       Lean.Meta.lambdaTelescope value fun binders body ↦ do
-        -- The last paragraph of a documentation that names sources names them alone, so the
-        -- comment leaves it out.
-        let comment := (← Lean.findDocString? environment name).getD ""
-        let comment := if (Lean.Source.addressesOf environment name).isEmpty then comment
-          else "\n\n".intercalate (comment.trimAscii.copy.splitOn "\n\n").dropLast
+        let comment := (← Lean.Source.textWithoutSourcesOf? name).getD ""
         return some (" ".intercalate (name.toString :: (← binders.toList.mapM binderNameOf)),
           toString (← Lean.Meta.ppExpr body),
           " ".intercalate ((comment.trimAscii.copy.splitOn "\n").map (·.trimAscii.copy)))

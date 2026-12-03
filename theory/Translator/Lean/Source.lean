@@ -217,6 +217,17 @@ records them, and none where it records none. -/
 def addressesOf (environment : Lean.Environment) (name : Lean.Name) : List String :=
   ((addressesExtension.getState environment).find? name).getD []
 
+/-- Gives the documentation of a declaration in Markdown as Lean renders it, without its last
+paragraph where the paragraph names the sources of the declaration, as the paragraph names them
+alone, and none where the declaration has no documentation of Verso. -/
+def textWithoutSourcesOf? (name : Lean.Name) : Lean.CoreM (Option String) := do
+  let some documentation := Lean.versoDocStringExt.find? (level := .server) (← Lean.getEnv) name
+    | return none
+  let named := !(← renderedAddressesOf name).isEmpty
+  let text := if named then documentation.text.pop else documentation.text
+  return some (← Lean.Doc.MarkdownM.run'
+    (Lean.Doc.ToMarkdown.toMarkdown { documentation with text }))
+
 /-- Gives the documentation of a text, its lines joined into one paragraph, with the address of
 every source that the documentation of a declaration names, each once. -/
 def documentationOf (environment : Lean.Environment) (text : String) (source : Option Lean.Name) :
