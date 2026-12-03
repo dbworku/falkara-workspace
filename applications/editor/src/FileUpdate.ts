@@ -6,6 +6,7 @@ import { Array, Effect, Exit, Option, Result, Schema } from 'effect';
 import { recorded, selecting, withToast } from '#src/Changes';
 import * as Design from '#src/Design';
 import { EditorDef, EditorMessage, type EditorModel, fitOf, isExpert } from '#src/EditorDefinition';
+import * as Examples from '#src/Examples';
 import { fileItem } from '#src/MenuView';
 import * as Typing from '#src/Typing';
 
@@ -28,30 +29,37 @@ export class CopyDesign extends Command.Service<CopyDesign>()('editor/CopyDesign
   );
 }
 
-/** The Command that reads a design file the person chose and says whether it holds a design the editor could have made: a text the schema of the design file decodes, whose wires unify and close no loop through no delay, as the editor draws them by whether the checker elaborates the texts of Lean. A diagram of signals, `*.wiring.json`, is one such file. A file read anew interrupts the read before it, so that the last file chosen is the one opened. */
+/** The design the text of a design file holds, where it is one the editor could have made: a text the schema of the design file decodes, whose wires unify and close no loop through no delay, as the editor draws them by whether the checker elaborates the texts of Lean; else the reason it is not. A diagram of signals, `*.wiring.json`, is one such file. */
+export const designOf = (text: string, expert: boolean): Result.Result<Design.Design, string> =>
+  Schema.decodeResult(Design.DesignJson)(text).pipe(
+    Result.mapError((error) => `The file holds no design: ${error.message}`),
+    Result.flatMap((design) =>
+      Typing.solve(design, expert).pipe(
+        Result.mapBoth({
+          onSuccess: () => design,
+          onFailure: (refusal) =>
+            `The wire from ${refusal.wire.from.port} of ${refusal.wire.from.box} into ${refusal.wire.to.port} of ${refusal.wire.to.box} ${refusal._tag === 'Mismatch' ? `does not unify: the output gives ${Typing.format(refusal.from)}, and the input takes ${Typing.format(refusal.to)}.` : 'closes a loop through no delay.'}`,
+        }),
+      ),
+    ),
+  );
+
+/** The Command that reads a design file the person chose and says whether it holds a design the editor could have made, by `designOf`. A file read anew interrupts the read before it, so that the last file chosen is the one opened. */
 export const OpenDesign = Command.make(
   'editor/OpenDesign',
   { args: { file: Schema.instanceOf(File), expert: Schema.Boolean }, mode: 'switch' },
   ({ file, expert }) =>
     HtmlFiles.readAsText(file).pipe(
-      Effect.flatMap(Schema.decodeEffect(Design.DesignJson)),
       Effect.match({
-        onFailure: (error) =>
+        onFailure: () =>
           EditorMessage.RefusedDesign({
             name: file.name,
-            reason:
-              error._tag === 'FileReadError'
-                ? 'The browser could not read the file.'
-                : `The file holds no design: ${error.message}`,
+            reason: 'The browser could not read the file.',
           }),
-        onSuccess: (design) =>
-          Result.match(Typing.solve(design, expert), {
-            onSuccess: () => EditorMessage.OpenedDesign({ name: file.name, design }),
-            onFailure: (refusal) =>
-              EditorMessage.RefusedDesign({
-                name: file.name,
-                reason: `The wire from ${refusal.wire.from.port} of ${refusal.wire.from.box} into ${refusal.wire.to.port} of ${refusal.wire.to.box} ${refusal._tag === 'Mismatch' ? `does not unify: the output gives ${Typing.format(refusal.from)}, and the input takes ${Typing.format(refusal.to)}.` : 'closes a loop through no delay.'}`,
-              }),
+        onSuccess: (text) =>
+          Result.match(designOf(text, expert), {
+            onSuccess: (design) => EditorMessage.OpenedDesign({ name: file.name, design }),
+            onFailure: (reason) => EditorMessage.RefusedDesign({ name: file.name, reason }),
           }),
       }),
     ),
@@ -81,7 +89,47 @@ const saveOf = (model: EditorModel) =>
       ),
   });
 
-/** The update of the design file: the theme chosen, the menu of the file and its items, a save, a file dropped, picked, opened or refused, the dialogs, and the text of the file copied. */
+/** The change that opens the design of a file in place of the one on the canvas, the view fitted to its boxes but never larger than their own size, or from the origin at its own size while the browser has not given the size of the panel; nothing the person was doing to the design before stays, nor anything said of it. A box placed next is numbered after the highest number the file gives a box, so that no id is given twice. */
+const opened = (model: EditorModel, name: string, design: Design.Design) => ({
+  ...recorded(model, null),
+  design,
+  placed: Math.max(
+    0,
+    ...design.boxes.map((box) =>
+      /^box-[1-9][0-9]*$/.test(box.id) ? Number(box.id.slice('box-'.length)) : 0,
+    ),
+  ),
+  ...selecting(null),
+  connecting: null,
+  dragging: null,
+  drawing: null,
+  dragged: false,
+  renaming: null,
+  view: Option.getOrElse(
+    fitOf(
+      model,
+      design,
+      design.boxes.map((box) => box.id),
+      1,
+    ),
+    () => ({ x: 0, y: 0, zoom: 1 }),
+  ),
+  gliding: false,
+  panning: null,
+  file: { name, design },
+  draft: null,
+  expanded: [],
+  refused: null,
+  check: null,
+  problem: null,
+  ...withToast(model, 'success', `Opened ${name}.`),
+});
+
+/** The change that says why a file was refused, the design on the canvas left as it is. */
+const refused = (model: EditorModel, name: string, reason: string) =>
+  withToast(model, 'error', `Could not open ${name}. ${reason}`);
+
+/** The update of the design file: the theme chosen, the menu of the file and its items, a save, a file dropped, picked, opened or refused, an example chosen, the dialogs, and the text of the file copied. */
 export const fileUpdate = {
   ChoseTheme: EditorDef.update('ChoseTheme', ($) => $.evolve({ fileMenu: false })),
   // The menu opens with focus on its first item, as a menu of the system does, and closes again by the same button.
@@ -165,44 +213,24 @@ export const fileUpdate = {
       onSome: (file) => $.run(OpenDesign.make({ file, expert: isExpert($.model) })),
     }),
   ),
-  // The design of the file takes the place of the one on the canvas, the view fitted to its boxes but never larger than their own size, or from the origin at its own size while the browser has not given the size of the panel; nothing the person was doing to the design before stays, nor anything said of it. A box placed next is numbered after the highest number the file gives a box, so that no id is given twice.
   OpenedDesign: EditorDef.update('OpenedDesign', ($, { name, design }) =>
-    $.evolve({
-      ...recorded($.model, null),
-      design,
-      placed: Math.max(
-        0,
-        ...design.boxes.map((box) =>
-          /^box-[1-9][0-9]*$/.test(box.id) ? Number(box.id.slice('box-'.length)) : 0,
-        ),
-      ),
-      ...selecting(null),
-      connecting: null,
-      dragging: null,
-      drawing: null,
-      dragged: false,
-      renaming: null,
-      view: Option.getOrElse(
-        fitOf(
-          $.model,
-          design,
-          design.boxes.map((box) => box.id),
-          1,
-        ),
-        () => ({ x: 0, y: 0, zoom: 1 }),
-      ),
-      gliding: false,
-      panning: null,
-      file: { name, design },
-      draft: null,
-      expanded: [],
-      refused: null,
-      check: null,
-      problem: null,
-      ...withToast($.model, 'success', `Opened ${name}.`),
-    }),
+    $.evolve(opened($.model, name, design)),
   ),
   RefusedDesign: EditorDef.update('RefusedDesign', ($, { name, reason }) =>
-    $.evolve(withToast($.model, 'error', `Could not open ${name}. ${reason}`)),
+    $.evolve(refused($.model, name, reason)),
+  ),
+  // An example opens as the file of its name would, its text read by `designOf`, and the menu closes.
+  ChoseExample: EditorDef.update('ChoseExample', ($, { name }) =>
+    Option.match(Examples.named(name), {
+      onNone: () => $.evolve({ fileMenu: false }),
+      onSome: ({ text }) =>
+        $.evolve({
+          ...Result.match(designOf(text, isExpert($.model)), {
+            onSuccess: (design) => opened($.model, name, design),
+            onFailure: (reason) => refused($.model, name, reason),
+          }),
+          fileMenu: false,
+        }),
+    }),
   ),
 };

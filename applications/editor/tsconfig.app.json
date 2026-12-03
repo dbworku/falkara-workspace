@@ -18,7 +18,7 @@
         "allowedExperimentalApis": ["@effect/ui", "@effect/ui-kit"]
       }
     ], // Effect rules checked by the Effect language service on top of TypeScript.
-    "types": ["@effect/ui/html/HtmlServerViteDocument"] // Host API checked against the document module of the Vite plugin of Effect UI.
+    "types": ["vite-plus/client", "@effect/ui/html/HtmlServerViteDocument"] // Host API checked against the client of Vite+ and the document module of the Vite plugin of Effect UI.
   },
   "include": ["src/**/*.ts"],
   "exclude": ["src/**/*.test.ts"]

@@ -123,8 +123,8 @@ export const Toast = Schema.Struct({
   kind: Schema.Literals(['success', 'error']),
   /** What it says. */
   text: Schema.String,
-  /** What its action does, if it has one: step to the first problem Lean found. */
-  action: Schema.NullOr(Schema.Literal('problems')),
+  /** What its action does, if it has one: step to the first problem Lean found, or undo the change it tells of. */
+  action: Schema.NullOr(Schema.Literals(['problems', 'undo'])),
   /** Whether the pointer rests on it, which holds it where it would go by itself. */
   paused: Schema.Boolean,
   /** How many milliseconds it has left to stay, counted from when it was last shown or let go. */
@@ -946,6 +946,8 @@ export const EditorMessage = UiSchema.TaggedEnum({
   PressedUndo: {},
   /** The key of redo was pressed. */
   PressedRedo: {},
+  /** Clear canvas was chosen, in the navigation, the menu of the design file or the context menu of the canvas. */
+  ClickedClear: {},
   /** The browser gave the session it keeps, as the editor starts: the design, how the canvas is shown, the closed groups of the palette, the pinned primitives, and the width and the fold of the palette. */
   RestoredSession: {
     design: Design,
@@ -1043,6 +1045,8 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ClickedOpen: {},
   /** The file picker settled, with the files chosen, none when it was dismissed or the browser did not open it. */
   PickedDesignFile: { files: Schema.Array(Schema.instanceOf(File)) },
+  /** An example was chosen, on the empty canvas or in the menu of the design file, by the name of its file. */
+  ChoseExample: { name: Schema.String },
   /** A design file was read and held a design the editor could have made, by the name of the file. */
   OpenedDesign: { name: Schema.String, design: Design },
   /** A design file was refused, by its name, for a reason. */

@@ -30,7 +30,7 @@ const styles = stylex.create({
   },
 });
 
-/** The cluster of the navigation at the bottom left of the canvas: undo and redo, the zoom out, the zoom level, which opens the menu of the zoom levels above it, the zoom in, and the fit of the view to every box, each with its keys in its title. On a canvas narrower than `Geometry.compactCanvasWidth`, where it would meet the actions, it keeps the zoom level and the fit alone, undo, redo and the steps of the zoom left to their keys. */
+/** The cluster of the navigation at the bottom left of the canvas: undo and redo, the clear of the canvas, the zoom out, the zoom level, which opens the menu of the zoom levels above it, the zoom in, and the fit of the view to every box, each with its keys in its title. On a canvas narrower than `Geometry.compactCanvasWidth`, where it would meet the actions, it keeps the zoom level and the fit alone, undo, redo and the steps of the zoom left to their keys, and the clear to the menus. */
 export const navigation = EditorDef.fragment((h, model: EditorModel) => {
   const compact = model.panel !== null && model.panel.width < Geometry.compactCanvasWidth;
   return styled(h.div.attrs({ role: 'group', 'aria-label': 'Navigation' }), common.cluster)
@@ -72,6 +72,27 @@ export const navigation = EditorDef.fragment((h, model: EditorModel) => {
               disabled && common.inert,
             ).children(icon(h, glyph)),
           ),
+      compact
+        ? []
+        : [
+            styled(
+              Button(h, {
+                element: h.button.key('clear'),
+                props: { disabled: model.design.boxes.length === 0, focusableWhenDisabled: true },
+                onPress: EditorMessage.ClickedClear(),
+              }).attrs({
+                'aria-label': 'Clear canvas',
+                title:
+                  model.design.boxes.length === 0
+                    ? 'Clear canvas: the canvas holds no box'
+                    : 'Clear canvas',
+              }),
+              common.button,
+              common.square,
+              common.flat,
+              model.design.boxes.length === 0 && common.inert,
+            ).children(icon(h, Glyph.controls.clearCanvas)),
+          ],
       compact
         ? []
         : [

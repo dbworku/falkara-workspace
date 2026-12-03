@@ -57,6 +57,23 @@ const styles = stylex.create({
     outlineStyle: { default: 'none', ':focus-visible': 'solid' },
     outlineWidth: 2,
   },
+  // The line that parts one part of a menu from the next, as the group Theme of the switch of the color scheme is parted.
+  menuSeparator: {
+    marginBlock: stylex.env.space.half,
+    borderBlockStartColor: `color-mix(in oklch, ${stylex.env.color.border} 35%, transparent)`,
+    borderBlockStartStyle: 'solid',
+    borderBlockStartWidth: 1,
+  },
+  // The label of a group of items, quiet and small over its first item, as the label Theme of the switch of the color scheme.
+  menuHeading: {
+    paddingBlock: stylex.env.space.half,
+    paddingInline: stylex.env.space.one,
+    color: stylex.env.color.mutedText,
+    fontSize: stylex.env.fontSize.small,
+    fontWeight: 600,
+    letterSpacing: '0.03em',
+    textTransform: 'uppercase',
+  },
   menuDanger: {
     color: stylex.env.color.danger,
   },
@@ -122,11 +139,33 @@ interface Item {
   readonly message: EditorMessage;
   readonly danger?: boolean;
   readonly disabled?: boolean;
+  /** The label of the group the item opens, drawn over it, under a separator. */
+  readonly heading?: string;
+  /** Whether a separator parts the item from the group over it. */
+  readonly divided?: boolean;
+  /** What the item does, beyond its words, as its title. */
+  readonly description?: string;
 }
 
-/** The items of a menu, each a button that makes its choice, its words at its start and its keys at its end, one item focused at a time by the arrow keys, named by the refs of the menu of the file or of a menu over the canvas. */
+/** The items of a menu, each a button that makes its choice, its words at its start and its keys at its end, under the label of the group it opens or a separator, one item focused at a time by the arrow keys, named by the refs of the menu of the file or of a menu over the canvas. */
 export const menuItems = EditorDef.fragment((h, items: ReadonlyArray<Item>, file: boolean) =>
-  items.map((item, index) =>
+  items.flatMap((item, index) => [
+    ...(item.heading === undefined && item.divided !== true
+      ? []
+      : [
+          styled(
+            h.div.key(`${item.label}:separator`).attr('role', 'separator'),
+            styles.menuSeparator,
+          ),
+        ]),
+    ...(item.heading === undefined
+      ? []
+      : [
+          styled(
+            h.span.key(`${item.label}:heading`).attr('aria-hidden', 'true'),
+            styles.menuHeading,
+          ).children(item.heading),
+        ]),
     styled(
       h.button
         .key(item.label)
@@ -134,6 +173,7 @@ export const menuItems = EditorDef.fragment((h, items: ReadonlyArray<Item>, file
         .attrs({
           type: 'button',
           role: 'menuitem',
+          title: item.description,
           'aria-disabled': item.disabled === true ? 'true' : undefined,
         })
         .on('click', item.message)
@@ -147,7 +187,7 @@ export const menuItems = EditorDef.fragment((h, items: ReadonlyArray<Item>, file
       h.span.children(item.label),
       item.keys === '' ? [] : [styled(h.kbd, common.keys).children(item.keys)],
     ),
-  ),
+  ]),
 );
 
 /** A menu over the canvas: its items; it hears its own presses and clicks, which reach the canvas no further. */
@@ -251,7 +291,7 @@ export const quickSearch = EditorDef.fragment(
   },
 );
 
-/** The context menu, where it was asked for: of a box, its renaming, its duplicate, the removal of its wires and its deletion, with every box selected with it; of a wire, its deletion; of the canvas, a primitive added there, the boxes copied last pasted there, and the view fitted to every box. */
+/** The context menu, where it was asked for: of a box, its renaming, its duplicate, the removal of its wires and its deletion, with every box selected with it; of a wire, its deletion; of the canvas, a primitive added there, the boxes copied last pasted there, the view fitted to every box, and the canvas cleared. */
 export const contextMenu = EditorDef.fragment(
   (
     h,
@@ -281,6 +321,13 @@ export const contextMenu = EditorDef.fragment(
               keys: keysOf.fit,
               message: EditorMessage.ChoseMenuItem({ item: 'fit' }),
               disabled: model.design.boxes.length === 0,
+            },
+            {
+              label: 'Clear canvas',
+              keys: '',
+              message: EditorMessage.ClickedClear(),
+              disabled: model.design.boxes.length === 0,
+              danger: true,
             },
           ]
         : open.target._tag === 'Wire'

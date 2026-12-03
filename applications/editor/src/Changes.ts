@@ -99,6 +99,46 @@ export const withoutSelection = (model: EditorModel) =>
     { ...model, ...recorded(model, null), also: [] },
   );
 
+/** What clearing the canvas changes, in one step of the history, and nothing while it holds no box: the design loses every box and wire, nothing the person was doing on it stays, nor anything Lean said of it, and a notification says so, with the action that undoes it. The file keeps its name, as a cleared design is one changed. */
+export const withoutEverything = (model: EditorModel): EditorModel =>
+  model.design.boxes.length === 0
+    ? model
+    : UiStruct.evolve(model, {
+        ...recorded(model, null),
+        design: Design.empty,
+        ...selecting(null),
+        connecting: null,
+        drawing: null,
+        renaming: null,
+        draft: null,
+        expanded: [],
+        inserted: null,
+        refused: null,
+        check: null,
+        problem: null,
+        ...withToast(model, 'success', 'Cleared the canvas.', 'undo'),
+      });
+
+/** What undo changes: the design before the last change comes back, and the one on the canvas is what redo goes forward to; what the person was doing on the design changed is done with. Where no change came before, nothing. */
+export const undone = (model: EditorModel): EditorModel =>
+  Option.match(Array.last(model.history.past), {
+    onNone: () => model,
+    onSome: (design) =>
+      UiStruct.evolve(model, {
+        design,
+        history: {
+          past: model.history.past.slice(0, -1),
+          future: [model.design, ...model.history.future],
+        },
+        edit: null,
+        ...selecting(null),
+        connecting: null,
+        renaming: null,
+        refused: null,
+        inserted: null,
+      }),
+  });
+
 /** The boxes of ids with the wires between them, which a copy keeps. */
 export const copyOf = (design: Design.Design, ids: ReadonlyArray<string>) => ({
   boxes: design.boxes.filter((box) => ids.includes(box.id)),

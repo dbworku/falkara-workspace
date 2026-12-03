@@ -3,7 +3,7 @@ import { HtmlCommand } from '@effect/ui/html';
 import { Array, Option } from 'effect';
 
 import { canvas } from '#src/CanvasView';
-import { fitting, gliding, selecting } from '#src/Changes';
+import { fitting, gliding, selecting, undone, withoutEverything } from '#src/Changes';
 import {
   EditorDef,
   EditorMessage,
@@ -38,7 +38,7 @@ const zoomAboutCentre = (view: View, direction: typeof ZoomDirection.Type) =>
     }),
   );
 
-/** The update of the navigation: the zoom level and its menu, a fit, undo and redo, and the steps of the zoom by its buttons and keys. */
+/** The update of the navigation: the zoom level and its menu, a fit, undo and redo, the canvas cleared, and the steps of the zoom by its buttons and keys. */
 export const navigationUpdate = {
   ClickedZoomLevel: EditorDef.update('ClickedZoomLevel', ($) =>
     $.evolve({ zoomMenu: (open) => !open, menu: null, quickAdd: null }).run(
@@ -79,25 +79,14 @@ export const navigationUpdate = {
     }),
   ),
   // Undo puts back the design before the last change, and redo the one undone last; what the person was doing on the design changed is done with.
-  PressedUndo: EditorDef.update('PressedUndo', ($) =>
-    Option.match(Array.last($.model.history.past), {
-      onNone: () => $.model,
-      onSome: (design) =>
-        $.evolve({
-          design,
-          history: {
-            past: $.model.history.past.slice(0, -1),
-            future: [$.model.design, ...$.model.history.future],
-          },
-          edit: null,
-          ...selecting(null),
-          connecting: null,
-          renaming: null,
-          refused: null,
-          inserted: null,
-        }),
-    }),
-  ),
+  PressedUndo: EditorDef.update('PressedUndo', ($) => $.set(undone($.model))),
+  // Clearing empties the canvas in one step, which undo, or the action of its notification, brings back; no dialog asks first. A menu it was chosen in closes, and focus, which was on its item, goes to the canvas.
+  ClickedClear: EditorDef.update('ClickedClear', ($) => {
+    const cleared = { ...withoutEverything($.model), menu: null, fileMenu: false };
+    return $.model.menu === null && !$.model.fileMenu
+      ? $.set(cleared)
+      : $.set(cleared).run(HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop));
+  }),
   PressedRedo: EditorDef.update('PressedRedo', ($) =>
     Option.match(Array.head($.model.history.future), {
       onNone: () => $.model,

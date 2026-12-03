@@ -24,6 +24,7 @@ import {
   sourceOf,
   takes,
 } from '#src/EditorDefinition';
+import * as Examples from '#src/Examples';
 import { fileMenuButton } from '#src/FileView';
 import * as Geometry from '#src/Geometry';
 import * as Glyph from '#src/Glyph';
@@ -246,6 +247,18 @@ const styles = stylex.create({
     },
     boxShadow: `inset 0 0 0 1px ${stylex.env.color.border}`,
     pointerEvents: 'auto',
+  },
+  // The label of the examples, small, a little apart from the button over it.
+  hintLabel: {
+    marginBlockStart: stylex.env.space.one,
+    fontSize: stylex.env.fontSize.small,
+  },
+  // The buttons of the examples in one row, wrapped where the canvas is narrow.
+  hintExamples: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: stylex.env.space.one,
   },
   // What lies over the canvas while Space is held: a press anywhere on it pans the view.
   hand: {
@@ -1287,7 +1300,7 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
             ],
           }),
         ),
-        // What the canvas says while it holds no box: how to place the first, and the button that opens a design file.
+        // What the canvas says while it holds no box: how to place the first, the button that opens a design file, and one that opens each example, which says what it computes as its title.
         model.design.boxes.length === 0 && model.placing === null
           ? [
               styled(h.div.key('hint'), styles.hint).children(
@@ -1302,6 +1315,25 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
                   common.button,
                   styles.hintButton,
                 ).children('Open a design file'),
+                styled(h.p, styles.hintLabel, common.hintText).children('Or open an example'),
+                styled(
+                  h.div.attrs({ role: 'group', 'aria-label': 'Examples' }),
+                  styles.hintExamples,
+                ).children(
+                  Examples.examples.map(({ name, title, description }) =>
+                    styled(
+                      Button(h, {
+                        element: h.button.key(name),
+                        onPress: EditorMessage.ChoseExample({ name }),
+                      })
+                        .attr('title', description)
+                        .on('pointerdown', () => undefined)
+                        .on('dblclick', () => undefined),
+                      common.button,
+                      styles.hintButton,
+                    ).children(title),
+                  ),
+                ),
               ),
             ]
           : [],
@@ -1386,7 +1418,7 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
                         }),
                         common.button,
                         styles.toastButton,
-                      ).children('Show'),
+                      ).children(toast.action === 'undo' ? 'Undo' : 'Show'),
                     ],
                 styled(
                   Button(h, {

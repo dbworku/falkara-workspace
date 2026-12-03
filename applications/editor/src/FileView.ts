@@ -4,6 +4,7 @@ import { Cause, Exit } from 'effect';
 
 import * as Design from '#src/Design';
 import { EditorDef, EditorMessage, type EditorModel, isRunOffered } from '#src/EditorDefinition';
+import * as Examples from '#src/Examples';
 import * as Glyph from '#src/Glyph';
 import { menuItems } from '#src/MenuView';
 import { Scheme } from '#src/Scheme';
@@ -117,7 +118,7 @@ const styles = stylex.create({
 });
 
 /**
- * The menu of the design file: open a file, save, copy as JSON, view JSON, the sheet of the keys, and the theme, the switch of the color scheme, a component of its own whose tick marks the scheme chosen. It lies under its button, at the end of the header of the inspector, or of the chip of the file on the canvas while the inspector is folded, anchored to it by CSS anchor positioning. It is laid out while closed, unseen, so that the switch it holds keeps setting the scheme on the document.
+ * The menu of the design file: open a file, open an example, each titled by what it computes, save, copy as JSON, view JSON, the canvas cleared, the sheet of the keys, and the theme, the switch of the color scheme, a component of its own whose tick marks the scheme chosen. It lies under its button, at the end of the header of the inspector, or of the chip of the file on the canvas while the inspector is folded, anchored to it by CSS anchor positioning. It is laid out while closed, unseen, so that the switch it holds keeps setting the scheme on the document.
  */
 export const fileMenu = EditorDef.fragment((h, model: EditorModel) =>
   styled(
@@ -135,13 +136,32 @@ export const fileMenu = EditorDef.fragment((h, model: EditorModel) =>
         h,
         [
           { label: 'Open…', keys: '⌘O', message: EditorMessage.ChoseFileItem({ item: 'open' }) },
-          { label: 'Save', keys: '⌘S', message: EditorMessage.ChoseFileItem({ item: 'save' }) },
+          ...Examples.examples.map(({ name, title, description }, index) => ({
+            label: title,
+            keys: '',
+            message: EditorMessage.ChoseExample({ name }),
+            description,
+            ...(index === 0 ? { heading: 'Open example' } : {}),
+          })),
+          {
+            label: 'Save',
+            keys: '⌘S',
+            message: EditorMessage.ChoseFileItem({ item: 'save' }),
+            divided: true,
+          },
           {
             label: 'Copy as JSON',
             keys: '',
             message: EditorMessage.ChoseFileItem({ item: 'copy' }),
           },
           { label: 'View JSON', keys: '', message: EditorMessage.ChoseFileItem({ item: 'json' }) },
+          {
+            label: 'Clear canvas',
+            keys: '',
+            message: EditorMessage.ClickedClear(),
+            disabled: model.design.boxes.length === 0,
+            danger: true,
+          },
           {
             label: 'Keyboard shortcuts',
             keys: '?',

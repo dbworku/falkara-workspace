@@ -1,13 +1,16 @@
+// @vitest-environment happy-dom
 import { HtmlCommand } from '@effect/ui/html';
-import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing';
-import { Story } from '@effect/ui/testing';
-import { describe, expect, it } from '@effect/vitest';
+import { HtmlLocator, HtmlScene, ssr } from '@effect/ui/html/testing';
+import { Locator, Story, TestHost } from '@effect/ui/testing';
+import { afterEach, describe, expect, it } from '@effect/vitest';
 import { Effect, Option } from 'effect';
 
+import * as Design from '#src/Design';
 import { Editor } from '#src/Editor';
 import { EditorMessage, boundsOfBox } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
+import { schemeKey } from '#src/Scheme';
 
 /** The answer of the development server to the editor as it starts, which a Story and a Scene give in place of the Subscription that asks for it: it checks and runs a design and elaborates the texts of Lean, so that the palette offers every primitive. */
 const development = EditorMessage.AnsweredCapabilities({
@@ -172,5 +175,129 @@ describe('view', () => {
           .fireDocument('keydown', { key: '-', editable: true })
           .expectIgnored();
       }),
+  );
+});
+
+describe('clear', () => {
+  // The key-value store of the browser starts empty in every test and is emptied after it, so that no test reads the choice of another.
+  afterEach(() => {
+    globalThis.localStorage.clear();
+  });
+
+  it.effect(
+    'clears every box and wire in one step, which undo brings back exactly, the file keeping its name',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        story
+          .send(EditorMessage.ChoseExample({ name: 'Accumulator.wiring.json' }))
+          .send(EditorMessage.ClickedEntity({ entity: { _tag: 'Box', id: 'box-3' } }))
+          .resolve(HtmlCommand.Measure, Option.some(canvasAt(0, 0)));
+        expect(story.model.selected).toStrictEqual({ _tag: 'Box', id: 'box-3' });
+        const design = story.model.design;
+
+        story.send(EditorMessage.ClickedClear());
+
+        expect(story.model.design).toStrictEqual(Design.empty);
+        expect(story.model.selected).toBeNull();
+        expect(story.model.check).toBeNull();
+        expect(story.model.file?.name).toBe('Accumulator.wiring.json');
+        expect(story.model.history.past).toStrictEqual([Design.empty, design]);
+        expect(story.model.toasts.at(-1)).toMatchObject({
+          kind: 'success',
+          text: 'Cleared the canvas.',
+          action: 'undo',
+        });
+        story.send(EditorMessage.PressedUndo());
+        expect(story.model.design).toStrictEqual(design);
+      }),
+  );
+
+  it.effect('undoes the clear by the action of its notification, which goes', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+      story
+        .send(EditorMessage.ChoseExample({ name: 'Threshold.wiring.json' }))
+        .send(EditorMessage.ClickedClear());
+      const design = story.model.history.past.at(-1);
+      const toast = story.model.toasts.at(-1);
+
+      story.send(EditorMessage.ClickedToastAction({ id: toast?.id ?? 0 }));
+
+      expect(story.model.design).toStrictEqual(design);
+      expect(story.model.toasts.map(({ text }) => text)).toStrictEqual([
+        'Opened Threshold.wiring.json.',
+      ]);
+    }),
+  );
+
+  it.effect('does nothing while the canvas holds no box', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+
+      story.send(EditorMessage.ClickedClear());
+
+      expect(story.model.design).toStrictEqual(Design.empty);
+      expect(story.model.history.past).toStrictEqual([]);
+      expect(story.model.toasts).toStrictEqual([]);
+    }),
+  );
+
+  it.effect(
+    'is offered disabled on the empty canvas, and clears from the navigation and the menu of the file',
+    () =>
+      Effect.gen(function* () {
+        const scene = yield* HtmlScene.make(Editor, {});
+        const clear = HtmlLocator.role('button', { name: 'Clear canvas' });
+        const examples = HtmlLocator.role('group', { name: 'Examples' });
+
+        scene
+          .expect(clear)
+          .toHaveAttributes({
+            'aria-disabled': 'true',
+            title: 'Clear canvas: the canvas holds no box',
+          })
+          .click(Locator.inside(examples, HtmlLocator.role('button', { name: 'Twice' })))
+          .expect(clear)
+          .toHaveAttributes({ 'aria-disabled': false, title: 'Clear canvas' })
+          .click(clear)
+          .expect(examples)
+          .toExist()
+          .expect(HtmlLocator.role('img', { name: 'Unsaved changes' }))
+          .toHaveCount(1)
+          .click(
+            Locator.inside(
+              HtmlLocator.role('region', { name: 'Notifications' }),
+              HtmlLocator.role('button', { name: 'Undo' }),
+            ),
+          )
+          .expect(examples)
+          .toHaveCount(0)
+          .click(HtmlLocator.role('button', { name: 'File' }))
+          .resolve(HtmlCommand.Focus, { found: true })
+          .click(HtmlLocator.role('menuitem', { name: 'Clear canvas' }))
+          .resolve(HtmlCommand.Focus, { found: true })
+          .expect(examples)
+          .toExist();
+      }),
+  );
+
+  it.effect.each([
+    { stored: 'light', scheme: 'light' },
+    { stored: 'dark', scheme: 'dark' },
+  ])('draws the control in the navigation in the $scheme scheme', ({ stored, scheme }) =>
+    Effect.gen(function* () {
+      globalThis.localStorage.setItem(schemeKey, stored);
+
+      const rendered = yield* ssr(Editor, {}, { static: true });
+      yield* TestHost.settle;
+
+      expect(rendered.document.documentElement.getAttribute('data-scheme')).toBe(scheme);
+      expect(
+        rendered.container
+          .querySelector('[aria-label="Navigation"] button[aria-label="Clear canvas"]')
+          ?.getAttribute('aria-disabled'),
+      ).toBe('true');
+    }).pipe(Effect.provide(TestHost.layer())),
   );
 });

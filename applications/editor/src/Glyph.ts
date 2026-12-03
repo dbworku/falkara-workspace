@@ -2,7 +2,7 @@ import * as Palette from '#src/Palette';
 
 // The glyphs of the editor, each the paths of a drawing on a square of sixteen, stroked in the color of the text around it with round ends, so that a path of no length is a dot. A glyph is for the eye alone: the words beside it, or the label of its control, say the same.
 
-/** The glyphs of the controls of the editor: the pin of a primitive, filled once it is pinned; the lens of the search and the cross that clears it and dismisses a notification; the chevron of a group; the panel with the side the palette folds, the left, and its mirror for the inspector, which folds the right; the tick of the check and of a design Lean accepts, the triangle of the run and the square that stops it; the warning of a problem; the arrows of undo and redo; the minus and the plus of the zoom and the corners of a fitted view; and the arrow back to the outline and the three dots of the menu of the design file. */
+/** The glyphs of the controls of the editor: the pin of a primitive, filled once it is pinned; the lens of the search and the cross that clears it and dismisses a notification; the chevron of a group; the panel with the side the palette folds, the left, and its mirror for the inspector, which folds the right; the tick of the check and of a design Lean accepts, the triangle of the run and the square that stops it; the warning of a problem; the arrows of undo and redo; the bin that clears the canvas; the minus and the plus of the zoom and the corners of a fitted view; and the arrow back to the outline and the three dots of the menu of the design file. */
 export const controls = {
   pin: ['M6 2h4', 'M7 2v4l-2 3h6l-2-3V2z', 'M8 9v5'],
   sidebar: ['M2.5 2.5h11v11h-11z', 'M6.5 2.5v11'],
@@ -20,6 +20,7 @@ export const controls = {
   more: ['M3.5 8h.01', 'M8 8h.01', 'M12.5 8h.01'],
   zoomOut: ['M3.5 8h9'],
   zoomIn: ['M3.5 8h9', 'M8 3.5v9'],
+  clearCanvas: ['M2.5 4.5h11', 'M6.5 4.5V2.5h3v2', 'M4 4.5l.5 9h7l.5-9', 'M6.75 7v4', 'M9.25 7v4'],
   fit: ['M2.5 6V2.5H6', 'M10 2.5h3.5V6', 'M13.5 10v3.5H10', 'M6 13.5H2.5V10', 'M5.5 5.5h5v5h-5z'],
 } satisfies Record<string, ReadonlyArray<string>>;
 

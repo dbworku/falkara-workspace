@@ -1,4 +1,4 @@
-import { withProblem } from '#src/Changes';
+import { undone, withProblem } from '#src/Changes';
 import { EditorDef } from '#src/EditorDefinition';
 
 /** The update of the notifications: one dismissed, gone by itself, held and let go by the pointer, shown, and its action taken. */
@@ -37,12 +37,11 @@ export const toastUpdate = {
         ),
     }),
   ),
-  // The action of a notification of the problems of a check steps to the first of them, and the notification goes.
-  ClickedToastAction: EditorDef.update('ClickedToastAction', ($, { id }) =>
-    withProblem({
-      ...$.model,
-      problem: null,
-      toasts: $.model.toasts.filter((toast) => toast.id !== id),
-    }),
-  ),
+  // The action of a notification of the problems of a check steps to the first of them, that of a change undoes it as undo does, and the notification goes.
+  ClickedToastAction: EditorDef.update('ClickedToastAction', ($, { id }) => {
+    const toasts = $.model.toasts.filter((toast) => toast.id !== id);
+    return $.model.toasts.some((toast) => toast.id === id && toast.action === 'undo')
+      ? undone({ ...$.model, toasts })
+      : withProblem({ ...$.model, problem: null, toasts });
+  }),
 };

@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
 import { HtmlCommand, HtmlFiles } from '@effect/ui/html';
-import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing';
-import { Locator, Story } from '@effect/ui/testing';
-import { describe, expect, it } from '@effect/vitest';
+import { HtmlLocator, HtmlScene, ssr } from '@effect/ui/html/testing';
+import { Locator, Story, TestHost } from '@effect/ui/testing';
+import { afterEach, describe, expect, it } from '@effect/vitest';
 import { Effect, Exit, Rational, Schema } from 'effect';
 
 import * as Design from '#src/Design';
 import { Editor } from '#src/Editor';
 import { EditorMessage } from '#src/EditorDefinition';
+import * as Examples from '#src/Examples';
 import { CopyDesign, OpenDesign } from '#src/FileUpdate';
 import * as Palette from '#src/Palette';
+import { schemeKey } from '#src/Scheme';
 
 import accumulatorFile from '../designs/Accumulator.wiring.json';
 import twiceFile from '../designs/Twice.wiring.json';
@@ -321,5 +323,85 @@ describe('view', () => {
         )
         .toExist();
     }),
+  );
+});
+
+describe('examples', () => {
+  // The key-value store of the browser starts empty in every test and is emptied after it, so that no test reads the choice of another.
+  afterEach(() => {
+    globalThis.localStorage.clear();
+  });
+
+  it.effect.each(Examples.examples)(
+    'opens the example $title as its file, named by it, in one step of the history',
+    ({ name, text }) =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+
+        story.send(EditorMessage.ChoseExample({ name }));
+
+        expect(Exit.succeed(story.model.design)).toStrictEqual(Design.fromJson(text));
+        expect(story.model.file).toStrictEqual({ name, design: story.model.design });
+        expect(story.model.history).toStrictEqual({ past: [Design.empty], future: [] });
+        expect(story.model.toasts.map(({ kind, text }) => ({ kind, text }))).toStrictEqual([
+          { kind: 'success', text: `Opened ${name}.` },
+        ]);
+      }),
+  );
+
+  it.effect('lists the examples in the menu of the file, and opens the one chosen', () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(Editor, {});
+
+      scene
+        .click(HtmlLocator.role('button', { name: 'File' }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .expect(HtmlLocator.role('menuitem', { name: 'Accumulator' }))
+        .toExist()
+        .expect(HtmlLocator.role('menuitem', { name: 'Threshold' }))
+        .toExist()
+        .click(HtmlLocator.role('menuitem', { name: 'Twice' }))
+        .expect(fileName('Twice.wiring.json'))
+        .toExist()
+        .expect(Locator.inside(notifications, Locator.text('Opened Twice.wiring.json.')))
+        .toExist();
+    }),
+  );
+
+  it.effect('offers the examples on the empty canvas, and opens the one chosen', () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(Editor, {});
+      const examples = HtmlLocator.role('group', { name: 'Examples' });
+
+      scene
+        .expect(Locator.inside(examples, HtmlLocator.role('button', { name: 'Accumulator' })))
+        .toHaveAttribute('title', Examples.examples[0]?.description ?? '')
+        .click(Locator.inside(examples, HtmlLocator.role('button', { name: 'Threshold' })))
+        .expect(fileName('Threshold.wiring.json'))
+        .toExist()
+        .expect(examples)
+        .toHaveCount(0);
+    }),
+  );
+
+  it.effect.each([
+    { stored: 'light', scheme: 'light' },
+    { stored: 'dark', scheme: 'dark' },
+  ])('offers every example on the empty canvas in the $scheme scheme', ({ stored, scheme }) =>
+    Effect.gen(function* () {
+      globalThis.localStorage.setItem(schemeKey, stored);
+
+      const rendered = yield* ssr(Editor, {}, { static: true });
+      yield* TestHost.settle;
+
+      expect(rendered.document.documentElement.getAttribute('data-scheme')).toBe(scheme);
+      expect(
+        [
+          ...rendered.container.querySelectorAll(
+            '[aria-label="Canvas"] [aria-label="Examples"] button',
+          ),
+        ].map((button) => [button.textContent, button.getAttribute('title')]),
+      ).toStrictEqual(Examples.examples.map(({ title, description }) => [title, description]));
+    }).pipe(Effect.provide(TestHost.layer())),
   );
 });
