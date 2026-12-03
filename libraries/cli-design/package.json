@@ -1,0 +1,21 @@
+{
+  "name": "@falkara/cli-design",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#src/*": "./src/*.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@falkara/kernel": "*",
+    "effect": "4.1.6"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.1.6",
+    "@effect/vitest": "4.1.6",
+    "vitest": "5.1.1"
+  }
+}
