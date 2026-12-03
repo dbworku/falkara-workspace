@@ -2,6 +2,7 @@ module
 
 public meta import Translation.Rule
 public meta import Translator.Lean.Elaborate.Theorem
+meta import Lean.Meta.Basic
 
 /-!
 # Theorem

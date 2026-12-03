@@ -1005,4 +1005,4 @@ export const operations: ReadonlyArray<Palette.Operation> = [
 ];
 
 /** The identity of the image of the checker that the primitives go with, which the checker gives on `/design/capabilities`. */
-export const image = 'f46e553d9aff295e';
+export const image = 'e93c835d0ef491df';

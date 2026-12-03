@@ -200,10 +200,8 @@ def Image.operationOf (image : Image) (box : Design.Box) (operation : String) :
     | throw (.unknownPrimitive box.id box.primitive)
   let noOperation := DesignRefusal.untranslatable box.id
     s!"`{box.primitive}` is no operation of its operands."
-  let some (ports, value) := Wiring.operandsOf information.value information.type
-    | throw noOperation
-  let (some input, some machine) := (grammar.productOf (ports.map (·.2)),
-      grammar.operationOf information.value (ports.map (·.2)) value)
+  let some (machine, ports, input, value) :=
+      grammar.machineOf information.value information.type
     | throw noOperation
   return (machine, { input, output := value, state := grammar.unit }, grammar.unitValue, ports)
 
@@ -294,10 +292,27 @@ def Image.parameterOf (image : Image) (box : Design.Box) (parameter : String)
         s!"The value is of `{image.printedOf Value.depth type}`.")
   return (term, type)
 
-/-- Gives the types of the checked terms of a diagram of signals as Lean prints them and its run,
-the first values of its outputs that the kernel of Lean computes, or refuses with the reasons. -/
-def Image.run (image : Image) (design : Design) :
-    Except (List DesignRefusal) (List (String × String) × Design.Run) := do
+/-- A diagram of signals that the kernel of Lean checks: its compilation, the ids of its leaf boxes
+in the order of its boxes, the ids of the boxes of operations among them, the term of the stream of
+its inputs, the types of its checked terms as Lean prints them, and its run. -/
+structure Image.Diagram where
+  /-- The compilation of the diagram. -/
+  compiled : Wiring.Compiled
+  /-- The ids of the leaf boxes, in the order of the boxes. -/
+  leaves : List String
+  /-- The ids of the boxes of operations, in the order of the boxes. -/
+  operations : List String
+  /-- The term of the stream of the inputs. -/
+  inputs : Lean.Expr
+  /-- The types of the checked terms as Lean prints them, by the ids of their boxes. -/
+  types : List (String × String)
+  /-- The run of the diagram. -/
+  run : Design.Run
+
+/-- Gives a diagram of signals that the kernel of Lean checks, its run the first values of its
+outputs that the kernel of Lean computes, or refuses with the reasons. -/
+def Image.diagramOf (image : Image) (design : Design) :
+    Except (List DesignRefusal) Image.Diagram := do
   let grammar := image.grammar
   let fuel := Value.depth
   let plumbing := ["Wiring.input", "Wiring.output", "Wiring.delay", "Wiring.constant",
@@ -384,20 +399,27 @@ def Image.run (image : Image) (design : Design) :
   let valueTypes ← (grammar.valueTypesOf compiled.term).mapError fun type ↦
     [DesignRefusal.untranslatable "machine" s!"The plumbing of `{design.name}` carries \
       `{image.printedOf fuel type}`, which is no type of a signal."]
-  return (printed, {
-    term := compiled.term
-    valueTypes
-    state := compiled.state
-    inputs := compiled.inputs
-    outputs := values })
+  return {
+    compiled
+    leaves := leaves.map (·.1)
+    operations := operations.map (·.1)
+    inputs := stream
+    types := printed
+    run := {
+      term := compiled.term
+      valueTypes
+      state := compiled.state
+      inputs := compiled.inputs
+      outputs := values } }
 
 /-- Gives the diagnostics of a diagram of signals of a name whose file holds a text, checked against
 the image. -/
 def Image.check (image : Image) (name text : String) : Design.Diagnostics :=
   match Design.read name text with
   | .error refusal => { design := name, refusals := [refusal], types := [], terms := [] }
-  | .ok design => match image.run design with
-    | .ok (types, run) => { design := name, refusals := [], types, terms := [], run := some run }
+  | .ok design => match image.diagramOf design with
+    | .ok diagram =>
+      { design := name, refusals := [], types := diagram.types, terms := [], run := diagram.run }
     | .error refusals => { design := name, refusals, types := [], terms := [] }
 
 end Translator

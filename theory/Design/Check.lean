@@ -55,10 +55,6 @@ def designFileOf? (fileName : String) : Option (String × String) := do
   return (String.ofList (fileName.toList.take (fileName.length - s!".{extension}.json".length)),
     extension)
 
-/-- Gives the name of the package of a theory by the directory of the theory, which the program of
-a design imports it by, such as {lit}`@falkara/simulation` for {lit}`Simulation`. -/
-def packageOf (directoryOfTheory : String) : String :=
-  s!"@falkara/{"-".intercalate (Palette.wordsOf directoryOfTheory |>.map String.toLower)}"
 
 /-- Gives the primitive of the palette of every name of a primitive, as a box of a design names it,
 given the namespace of the theory and the text of every module of the theory, or the reason why the
@@ -118,8 +114,7 @@ def designFilesOf (theory : Lean.Name) (package extension name : String)
     terms := outcome.terms.filterMap fun (box, lean) ↦
       (effects.lookup box).map fun (binding, effect) ↦ (box, { lean, effect, binding })
     run := if refusals.isEmpty then outcome.run else none }
-  let header := s!"Written by the design program from the design `{name}`, so every change by \
-    hand is lost when the design program runs."
+  let header := Effect.designHeaderOf name
   if !refusals.isEmpty then return (diagnostics.render, none)
   match Effect.designModuleOf theory package header outcome.design with
   | .ok program =>

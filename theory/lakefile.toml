@@ -55,6 +55,9 @@ name = "Palette"
 name = "Design"
 
 [[lean_lib]]
+name = "Export"
+
+[[lean_lib]]
 name = "Certificate"
 
 [[lean_lib]]
@@ -78,4 +81,4 @@ supportInterpreter = true
 
 [[lean_exe]]
 name = "checker"
-root = "Checker.Main"
+root = "Export.Main"

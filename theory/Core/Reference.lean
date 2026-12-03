@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import Mathlib.Init -- shake: keep
+meta import Mathlib.Init -- shake: keep
 
 /-!
 # Reference

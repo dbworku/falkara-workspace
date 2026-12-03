@@ -185,4 +185,17 @@ def coreTypeOf (context : Elaborate.Context) (packageNamespace : Lean.Name) (typ
       return (tree.toType context).toOption)
     fun _ ↦ return none
 
+/-- Gives the tree of a term of Lean read at its type and the term of the core that the tree takes,
+or the refusal of the tree, given the context of the translation, the namespace of the package, and
+the reason why the target does not implement a primitive, where it does not. Every closed type that
+the term names where a target cannot infer it takes its type of the core. -/
+def termOf (context : Elaborate.Context) (packageNamespace : Lean.Name)
+    (unavailable : Core.Primitive → Option String) (type term : Lean.Expr) :
+    Lean.MetaM (TermTree × Except Refusal Core.Term) := do
+  let tree ← reifyTerm context.rules packageNamespace (fuelOf term) (some type) term
+  let types ← (candidateTypesOf term).eraseDups.filterMapM fun type ↦ do
+    return (← coreTypeOf context packageNamespace type).map (type, ·)
+  let fuel := tree.source.approxDepth.toNat + unfoldingDepth
+  return (tree, tree.toTerm { rules := context.rules, streams := [], unavailable, types } fuel)
+
 end Translator.Lean

@@ -12,12 +12,12 @@ public import Palette.Primitive
 public import Translator.Lean.Elaborate.Type
 public import Translator.Lean.Tree.Term
 
+import Design.Program
 import Lean.Elab.SyntheticMVars
 import Lean.Meta.Reduce
 import Translator.Lean.Body
 import Translator.Lean.Evaluate
 import Translator.Lean.Reify
-import Translator.Lean.Reify.Term
 
 /-!
 # Elaborate
@@ -110,19 +110,6 @@ structure Outcome where
   design : Core.Design
   /-- The run of a diagram of signals that Lean accepts, none for a design. -/
   run : Option Design.Run := none
-
-/-- Gives the name of TypeScript that the term of a box binds to, the words of its id between
-hyphens in camel case, such as {lit}`box1` for {lit}`box-1`, where the words give a name that is no
-reserved word of JavaScript. -/
-def nameOf? (id : String) : Option String :=
-  let name := TypeScript.camelCaseOf ((id.splitOn "-").filter (!·.isEmpty))
-  match name.toList with
-  | first :: rest =>
-    if (first.isAlpha || first == '_' || first == '$') &&
-        rest.all (fun character ↦ character.isAlphanum || character == '_' || character == '$') &&
-        !TypeScript.reservedWords.contains name then some name
-    else none
-  | [] => none
 
 /-- Gives the names of the binders of a type, in order. -/
 def binderNamesOf : Lean.Expr → List Lean.Name
@@ -347,7 +334,7 @@ def checkedOf (rules : List Translation.Rule)
   -- The box that every wire into the box leaves, which Lean checks before the box.
   let some sources := wires.mapM fun wire ↦ (checked.find? (·.box == wire.from.box)).map (wire, ·)
     | return none
-  let some name := nameOf? box.id
+  let some name := Effect.bindingNameOf? box.id
     | throwThe DesignRefusal (.untranslatable box.id s!"`{box.id}` gives no name of TypeScript.")
   if checked.any (·.name == name) then
     throwThe DesignRefusal
@@ -413,14 +400,12 @@ def bindingOf (context : Elaborate.Context) (packageNamespace : Lean.Name)
   let printed ← printedOf term
   tryCatch
     (do
-      let tree ← reifyTerm context.rules packageNamespace (fuelOf term) (some checked.type) term
-      let types ← (candidateTypesOf term).eraseDups.filterMapM fun type ↦ do
-        return (← coreTypeOf context packageNamespace type).map (type, ·)
-      let fuel := tree.source.approxDepth.toNat + unfoldingDepth
-      match tree.toTerm { rules := context.rules, streams := [], unavailable, types } fuel with
-      | .ok core => return .ok ({ box := checked.box, name := checked.name, term := core }, printed)
-      | .error refusal =>
+      match ← termOf context packageNamespace unavailable checked.type term with
+      | (_, .ok core) =>
+        return .ok ({ box := checked.box, name := checked.name, term := core }, printed)
+      | (tree, .error refusal) =>
         -- The locals of the reading, which the refusal prints by their names.
+        let fuel := tree.source.approxDepth.toNat + unfoldingDepth
         let locals := (boundOf fuel tree).foldl (init := ← Lean.getLCtx)
           fun locals (fvar, name) ↦
             if locals.contains fvar then locals

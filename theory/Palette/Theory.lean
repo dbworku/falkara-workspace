@@ -8,11 +8,14 @@ module
 public import Lean.Meta.Basic
 public import Palette.Primitive
 
+import Binding.Effect.Rules
 import Checker.Image
+import Core.Json
 import Lean.AddDecl
 import Palette.Grammar
 import Palette.Module
 import Palette.Operation
+import Translator.Lean.Body
 import Translator.Translate
 import TypeScript.Print
 
@@ -27,9 +30,11 @@ TypeScript of the palette of the editor with the operations of the palette, such
 {lit}`applications/checker/assets/Simulation.export`: the environment with the definitions
 {lit}`Checker.Image.<field>`, each a field of the grammar of the wiring of machines,
 {lit}`Checker.Image.Operation.<name>`, each an operation of the palette at the rational numbers,
-and {lit}`Checker.Image.package`, and the constants that the image exports, every leaf of the
-palettes of the modules and the definitions, which {lit}`LeanExport.dumpEnv` writes with every
-constant that they name, their proofs included.
+{lit}`Checker.Image.Core.<name>`, each the JSON of the term of the core of the machine of an
+operation, {lit}`Checker.Image.Reference.<field>`, each the JSON of the reference of the core to the
+combinator of a field of the grammar, and {lit}`Checker.Image.package`, and the constants that the image exports, every leaf
+of the palettes of the modules and the definitions, which {lit}`LeanExport.dumpEnv` writes with
+every constant that they name, their proofs included.
 
 ## Implementation Notes
 
@@ -86,11 +91,31 @@ def imageOf (theory : Lean.Name) (modules : List (Lean.Name × String)) :
     modulePrimitivesOf theory theory module text).filter (·.isLeaf)
   let some grammar ← Palette.grammarOf (← rulesOf) (theory ++ `MealyMachine.behavior)
     | Lean.throwError PaletteRefusal.noGrammar.render
+  let context ← contextOf theory
+  let operations ← Palette.operations.mapM fun operation ↦ do
+    let term ← operation.termOf grammar.rational grammar.boolean
+    -- The machine of the operation in the core, as the program `design` reads the box of an
+    -- operation.
+    let some (machine, _) := grammar.machineOf term (← Lean.Meta.inferType term)
+      | Lean.throwError m!"`{operation.name}` gives no machine."
+    let core ← match ← termOf context theory (Target.unavailableOf Effect.rule)
+        (← Lean.Meta.inferType machine) machine with
+      | (_, .ok core) => pure core
+      | (_, .error refusal) => Lean.throwError refusal.render
+    return [(Wiring.operationImageName operation.name, term),
+      (Wiring.operationCoreName operation.name, Lean.mkStrLit (Lean.toJson core).compress)]
+  -- The reference of every combinator, the declaration that its field applies after its binders,
+  -- as the reading of the theory names it.
+  let references ← Wiring.Grammar.combinators.mapM fun field ↦ do
+    let rec bodyOf : Lean.Expr → Lean.Expr
+      | .lam _ _ body _ => bodyOf body
+      | expression => expression
+    let some name := ((grammar.entries.lookup field).map (bodyOf · |>.getAppFn.constName?)).join
+      | Lean.throwError m!"The field `{field}` of the grammar applies no declaration."
+    let reference := Lean.Source.referenceOf (← Lean.getEnv) theory name
+    return (Wiring.Grammar.referenceName field, Lean.mkStrLit (Lean.toJson reference).compress)
   let definitions := grammar.entries.map (fun (field, value) ↦
-      (Wiring.Grammar.imageName field, value)) ++
-    (← Palette.operations.mapM fun operation ↦
-      return (Wiring.operationImageName operation.name,
-        ← operation.termOf grammar.rational grammar.boolean)) ++
+      (Wiring.Grammar.imageName field, value)) ++ operations.flatten ++ references ++
     [(Image.packageName, Lean.mkStrLit theory.toString)]
   for (name, value) in definitions do
     Lean.addDecl (.defnDecl (Lean.mkDefinitionValEx name [] (← Lean.Meta.inferType value) value

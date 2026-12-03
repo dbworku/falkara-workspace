@@ -264,6 +264,23 @@ name, such as {lit}`Checker.Image.Operation.add` for {lit}`add`. -/
 def operationImageName (operation : String) : Lean.Name :=
   .str `Checker.Image.Operation operation
 
+/-- Gives the name of the definition of the image of the checker that holds the term of the core of
+the machine of an operation as the JSON of the term, by the name of the operation, such as
+{lit}`Checker.Image.Core.add` for {lit}`add`. -/
+def operationCoreName (operation : String) : Lean.Name :=
+  .str `Checker.Image.Core operation
+
+/-- The fields of the grammar that the term of the core of a machine names by the declarations of
+their combinators. -/
+def Grammar.combinators : List String :=
+  ["identity", "ofFunction", "series", "parallel", "feedback", "behavior"]
+
+/-- Gives the name of the definition of the image of the checker that holds the reference of the
+core to the declaration of the combinator of a field of the grammar as the JSON of the reference,
+such as {lit}`Checker.Image.Reference.series` for {lit}`series`. -/
+def Grammar.referenceName (field : String) : Lean.Name :=
+  .str `Checker.Image.Reference field
+
 /-- Gives the operands of an operation, each by the name and the type of a binder of its term, a
 function of its operands, in order, and the type of its value, given its term and its type, or none
 where a type names an operand. -/
@@ -421,6 +438,17 @@ def Grammar.operationOf (grammar : Grammar) (operation : Lean.Expr) (operands : 
     (grammar.selectionOf { machines := [], inputs := [] } input (.bvar 0) selection).map (·.1)
   return (Lean.mkApp3 grammar.ofFunction input value
     (.lam `operands input (operation.beta arguments.toArray) .default)).headBeta
+
+/-- Gives the machine of an operation, given its term and its type: the machine of the function
+that applies the operation to the components of its input, with the operands of the operation, each
+by the name and the type of a binder of its term, the type of its input, the right-nested pair of
+its operands, and the type of its value, or none where it has no operand or a type names one. -/
+def Grammar.machineOf (grammar : Grammar) (operation type : Lean.Expr) :
+    Option (Lean.Expr × List (String × Lean.Expr) × Lean.Expr × Lean.Expr) := do
+  let (ports, value) ← operandsOf operation type
+  let input ← grammar.productOf (ports.map (·.2))
+  let machine ← grammar.operationOf operation (ports.map (·.2)) value
+  return (machine, ports, input, value)
 
 /-- Gives the term of Lean of a term of the grammar with the types of its inputs and its outputs,
 given the term of the machine of every leaf box by its id, or none where a box has no term or no

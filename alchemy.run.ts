@@ -37,7 +37,7 @@ export default Alchemy.Stack(
       },
     });
 
-    // The checker of designs, the kernel of Lean built for WebAssembly, which answers the editor under `/design/` on its domain. The Worker bundles what `applications/checker/build` holds, which a deploy needs built first: `lake build Checker checker` in `theory`, then `make -C applications/checker/wasm`.
+    // The checker of designs, the kernel of Lean built for WebAssembly, which answers the editor under `/design/` on its domain. The Worker bundles what `applications/checker/build` holds, which a deploy needs built first: `lake build Export checker` in `theory`, then `make -C applications/checker/wasm`.
     yield* Cloudflare.Worker('Checker', {
       main: 'applications/checker/src/Worker.ts',
       rules: [{ type: 'Data', globs: ['**/*.export'] }], // Image of the theory uploaded beside the script as a module of data by Cloudflare, which keeps it in memory with the script.

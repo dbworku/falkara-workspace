@@ -7,6 +7,7 @@
     "Translator",
     "Palette",
     "Design",
+    "Export",
     "Semantics",
     "Certificate"
   ],
@@ -22,6 +23,7 @@
     "Translator",
     "Palette",
     "Design",
+    "Export",
     "Semantics",
     "Certificate"
   ],
@@ -36,6 +38,7 @@
     "Translator",
     "Palette",
     "Design",
+    "Export",
     "Semantics",
     "Certificate"
   ],
@@ -49,6 +52,7 @@
     "Translator",
     "Palette",
     "Design",
+    "Export",
     "Semantics",
     "Certificate"
   ],
@@ -62,6 +66,7 @@
     "Translator",
     "Palette",
     "Design",
+    "Export",
     "Semantics",
     "Certificate"
   ],
@@ -75,6 +80,7 @@
     "Translator",
     "Palette",
     "Design",
+    "Export",
     "Semantics",
     "Certificate"
   ],
@@ -85,10 +91,11 @@
     "Translator",
     "Palette",
     "Design",
+    "Export",
     "Semantics",
     "Certificate"
   ],
-  "Binding": ["Translator", "Palette", "Design", "Semantics", "Certificate"],
+  "Binding": ["Translator", "Palette", "Design", "Export", "Semantics", "Certificate"],
   "Binding.Effect.Model": ["TypeScript"],
   "Binding.Effect.Export": ["Core", "Falkara", "Translation", "TypeScript"],
   "Binding.Effect.ExportTypeScript": ["Core", "Falkara", "Translation", "TypeScript"],
@@ -103,6 +110,7 @@
     "Translator",
     "Palette",
     "Design",
+    "Export",
     "Semantics",
     "Certificate"
   ],
@@ -115,6 +123,7 @@
     "Translator",
     "Palette",
     "Design",
+    "Export",
     "Semantics",
     "Certificate"
   ],
@@ -132,6 +141,7 @@
     "Checker",
     "Palette",
     "Design",
+    "Export",
     "Semantics",
     "Certificate"
   ],
@@ -181,6 +191,7 @@
     "Binding.Effect.ExportTypeScript",
     "Translator.Main",
     "Design",
+    "Export",
     "Semantics",
     "Certificate"
   ],
@@ -205,6 +216,7 @@
     "Binding.Effect.ExportTypeScript",
     "Translator.Main",
     "Palette.Main",
+    "Export",
     "Semantics",
     "Certificate"
   ],
@@ -217,7 +229,30 @@
     "Translator",
     "Palette",
     "Design",
+    "Export",
     "Certificate"
   ],
-  "Certificate": ["Checker", "Palette", "Design"]
+  "Export": [
+    "Falkara.Mathlib",
+    "Falkara.Simulation",
+    "Falkara.Presentation",
+    "Falkara.Cli",
+    "Translation.Rules",
+    "Translation.Vectors",
+    "Translation.Instances",
+    "Translation.Values",
+    "Binding.Effect.Model",
+    "Binding.Effect.ExportTypeScript",
+    "Translator.Lean",
+    "Translator.Translate",
+    "Translator.Main",
+    "Palette.Theory",
+    "Palette.Main",
+    "Design.Elaborate",
+    "Design.Check",
+    "Design.Main",
+    "Semantics",
+    "Certificate"
+  ],
+  "Certificate": ["Checker", "Palette", "Design", "Export"]
 }

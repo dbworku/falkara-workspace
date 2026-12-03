@@ -1,5 +1,6 @@
 module
 
+meta import Lean.Meta.Basic
 meta import Translator.Target.Effect.Body
 meta import TypeScript.Print
 

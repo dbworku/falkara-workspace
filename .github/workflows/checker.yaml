@@ -28,12 +28,12 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the checker in Lean
-        # Installs Lean at the version that lean-toolchain pins, downloads the built files of Mathlib, and builds the library and the executable of the checker, whose C the recipe compiles for WebAssembly.
+        # Installs Lean at the version that lean-toolchain pins, downloads the built files of Mathlib, and builds the library of the export, the root of the checker, and the executable of the checker, whose C the recipe compiles for WebAssembly.
         uses: leanprover/lean-action@fe408643ea7367d8c0404a8be3975bb145f5fb64 # v1.7.0
         with:
           lake-package-directory: theory
           # Fails the build on every warning that remains, as the builds of Mathlib do.
-          build-args: --wfail Checker checker
+          build-args: --wfail Export checker
           test: false
           lint: false
       - name: Restore the C of the library of Lean
@@ -73,5 +73,5 @@ jobs:
         # Bundles the Worker as Alchemy bundles it for a deploy and runs it once in workerd with its Durable Object: the checker answers the image of the palette, checks and runs both sample diagrams with the outputs the program `design` gives, refuses an ill-typed diagram and a text of Lean, keeps to its protocol, and answers that it is unavailable where its image has one byte changed in a value or in a proof, or holds a value or a proof of another declaration, well-formed and of another type, which the kernel refuses as a mismatch of types.
         run: npx vpx applications/checker/test/Run.ts
       - name: Test the kernel in Node.js
-        # Has the kernel check every sample diagram of signals in Node.js, as a command line runs it, from the glue, the module and the image of the build, and fails where its diagnostics differ from those of the program `design` in acceptance, refusals, or run.
+        # Has the kernel check every sample diagram of signals in Node.js, as a command line runs it, from the glue, the module and the image of the build, and fails where its diagnostics differ from those of the program `design` in acceptance, refusals, or run, or where the program and the test it gives, formatted, differ from the files that the program `design` wrote.
         run: npx vpx applications/checker/test/Node.ts

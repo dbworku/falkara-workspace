@@ -7,7 +7,8 @@ module
 
 public import Binding.Effect.Export
 public import Lean.Message
-public import Mathlib.Init -- shake: keep
+
+meta import Mathlib.Init -- shake: keep
 
 /-!
 # Refusal

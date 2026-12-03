@@ -3,6 +3,7 @@ module
 meta import Checker.Design.Diagnostics
 meta import Design.Schema
 meta import Lean.Data.Json.Parser
+meta import Lean.Data.Json.Printer
 meta import TypeScript.Print
 
 /-!

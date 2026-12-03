@@ -1,6 +1,7 @@
 module
 
 public meta import Translation.Rule
+meta import Lean.Meta.Basic
 meta import Translator.Lean.Elaborate.Type
 
 /-!

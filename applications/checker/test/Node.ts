@@ -1,6 +1,10 @@
 import { NodeRuntime, NodeServices } from '@effect/platform-node';
 import { type Glue, Kernel } from '@falkara/kernel';
 import { Clock, Data, Effect, FileSystem, Path, Schema } from 'effect';
+import { format } from 'vite-plus/fmt';
+
+// The configuration of the repository, whose options of oxfmt formatted the files that the program `design` wrote.
+import configuration from '../../../vite.config';
 
 /** A check of the test that does not hold, with what was expected and what came. */
 class Failed extends Data.TaggedError('Failed')<{ readonly message: string }> {}
@@ -20,8 +24,20 @@ const sameRun = Schema.toEquivalence(Answer);
 /** The diagrams of signals of the editor that the kernel checks, each beside the diagnostics that the program `design` wrote of it. */
 const samples = ['Accumulator', 'Twice', 'Threshold'];
 
+/** Formats a file of TypeScript by the options of oxfmt of the repository, as `vp fmt` formats the files that the program `design` writes. */
+const formatted = (fileName: string, text: string) =>
+  Effect.promise(() => format(fileName, text, configuration.fmt)).pipe(
+    Effect.flatMap(({ code, errors }) =>
+      errors.length === 0
+        ? Effect.succeed(code)
+        : Effect.fail(
+            new Failed({ message: `oxfmt refused ${fileName}: ${JSON.stringify(errors)}` }),
+          ),
+    ),
+  );
+
 /**
- * Has the kernel of Lean, built for WebAssembly, check every sample diagram of signals of the editor in Node.js, as a command line would run it, from the glue, the module and the image that the build of the checker writes, and fails where its diagnostics differ from those of the program `design` in acceptance, refusals, or run. It logs how long the kernel takes to check the image and every design. The checker has to be built into `applications/checker/build` first.
+ * Has the kernel of Lean, built for WebAssembly, check every sample diagram of signals of the editor in Node.js, as a command line would run it, from the glue, the module and the image that the build of the checker writes, and fails where its diagnostics differ from those of the program `design` in acceptance, refusals, or run, or where the program of the diagram and its test that the kernel gives, formatted, differ from the files that the program `design` wrote. It logs how long the kernel takes to check the image and every design. The checker has to be built into `applications/checker/build` first.
  */
 const program = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -58,7 +74,32 @@ const program = Effect.gen(function* () {
           return yield* new Failed({
             message: `Expected ${name} accepted with the run the program design gives, and the kernel answers ${JSON.stringify(answer)}`,
           });
-        return yield* Effect.log(`${name} checked in ${checked} ms`);
+        yield* Effect.log(`${name} checked in ${checked} ms`);
+        const started = yield* Clock.currentTimeMillis;
+        const { program, test } = yield* kernel.program(name, design).pipe(
+          Effect.catchTag('ProgramRefused', ({ diagnostics }) =>
+            Effect.fail(
+              new Failed({
+                message: `Expected a program of ${name}, and the kernel refuses it: ${JSON.stringify(diagnostics)}`,
+              }),
+            ),
+          ),
+        );
+        const printed = (yield* Clock.currentTimeMillis) - started;
+        // The program and its test, formatted, are the files that the program `design` wrote.
+        for (const [file, text] of [
+          [`${name}.wiring.ts`, program],
+          [`${name}.wiring.test.ts`, test],
+        ] as const) {
+          if (
+            (yield* formatted(file, text)) !==
+            (yield* fileSystem.readFileString(path.join(designs, file)))
+          )
+            return yield* new Failed({
+              message: `Expected the kernel to give ${file} as the program design wrote it, and it gives ${text}`,
+            });
+        }
+        return yield* Effect.log(`${name} printed in ${printed} ms`);
       }),
     { discard: true },
   );

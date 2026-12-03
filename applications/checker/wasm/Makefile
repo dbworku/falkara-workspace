@@ -1,4 +1,4 @@
-# The checker of designs, the executable `checker` of the theory (`Checker.Main`), built for
+# The checker of designs, the executable `checker` of the theory (`Export.Main`), built for
 # WebAssembly as the Worker of `applications/checker` runs it: `checker.mjs`, the ES-module glue of
 # Emscripten for the web, and `checker.wasm` beside it, both in `applications/checker/build`.
 #
@@ -10,8 +10,8 @@
 #   every other input is taken at;
 # - Emscripten 7.0.1: `emcc`, `em++` and `emar`;
 # - git, which fetches the sources of Lean and of libuv at their tags;
-# - the C that Lake writes for the checker into `theory/.lake/build/ir/Checker`, by
-#   `lake build Checker checker` in `theory`.
+# - the C that Lake writes into `theory/.lake/build/ir` for every module of the package that the
+#   checker imports, by `lake build Export checker` in `theory`, whose modules `lake query` lists.
 #
 # Everything else the recipe makes in `applications/checker/build/wasm`, which nothing commits:
 #
@@ -87,10 +87,13 @@ HEADERS := $(WORK)/include/lean/version.h $(WORK)/include/lean/config.h $(WORK)/
 # this file again.
 include $(WORK)/modules.mk
 
-# The C of the checker, which Lake writes for every module under `Checker`.
-CHECKER_C := $(patsubst $(IR)/%.c,%,$(shell find $(IR)/Checker -name '*.c' 2>/dev/null))
-ifeq ($(CHECKER_C),)
-$(error No C of the checker in $(IR)/Checker: run `lake build Checker checker` in theory first)
+# The C of the checker, which Lake writes for its main and every module of the package it imports.
+# The imports that Lake lists hold those of `meta import` as well, such as Mathlib, whose C lies in
+# the packages and which no program initializes, so the list keeps the modules of the package alone.
+CHECKER_MODULES := Export.Main $(shell cd $(THEORY) && lake query +Export.Main:transImports 2>/dev/null)
+CHECKER_C := $(patsubst $(IR)/%.c,%,$(wildcard $(foreach module,$(CHECKER_MODULES),$(IR)/$(subst .,/,$(module)).c)))
+ifeq ($(filter Export/Main,$(CHECKER_C)),)
+$(error No C of the checker in $(IR): run `lake build Export checker` in theory first)
 endif
 
 all: $(BUILD)/checker.mjs

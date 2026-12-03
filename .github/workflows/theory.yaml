@@ -47,12 +47,12 @@ jobs:
           # Fails the build and the checks on every warning that remains, as the builds of Mathlib do.
           build-args: --wfail
           test-args: --wfail
-      - name: Build the translator, the palette, the design, the checker, and the certificate
-        # The checker, the translator, the palette, the design, and the certificate lie outside the default targets, as the tools of Mathlib do, and the steps below read their built modules.
+      - name: Build the translator, the palette, the design, the checker, the export, and the certificate
+        # The checker, the translator, the palette, the design, the export, and the certificate lie outside the default targets, as the tools of Mathlib do, and the steps below read their built modules.
         working-directory: theory
-        run: lake build --wfail Checker Translator Palette Design Certificate translator palette design checker
-      - name: Check the translator, the palette, the design, the checker, and the certificate
-        # The checks and the lint of the checker, the translator, the palette, the design, and the certificate lie outside the test driver and the lint driver, as those of the cache of Mathlib do. The check of the certificate instantiates its theorem at every function of the theory that the meaning of the core covers.
+        run: lake build --wfail Checker Translator Palette Design Export Certificate translator palette design checker
+      - name: Check the translator, the palette, the design, the checker, the export, and the certificate
+        # The checks and the lint of the checker, the translator, the palette, the design, the export, and the certificate lie outside the test driver and the lint driver, as those of the cache of Mathlib do. The check of the certificate instantiates its theorem at every function of the theory that the meaning of the core covers.
         working-directory: theory
         run: |
           lake build --wfail TranslatorTest
@@ -60,6 +60,7 @@ jobs:
           lake exe runLinter Translator
           lake exe runLinter Palette
           lake exe runLinter Design
+          lake exe runLinter Export
           lake exe runLinter Certificate
       - name: Check that the theories read every rule of the translator and that a vector checks every exported function
         # Fails for every rule of the translator that no expression that it reads of the theories of the packages, of their binding, and of the vectors meets, and for every word of a vocabulary of the core that no rule gives a constant, as a rule that nothing reads is deleted rather than kept, and, by the audit, for every rule of Effect that assumes a statement no vector checks and every function that the binding exports and no vector checks, naming it.
@@ -82,17 +83,19 @@ jobs:
           lake exe mk_all --check --lib Translator
           lake exe mk_all --check --lib Palette
           lake exe mk_all --check --lib Design
+          lake exe mk_all --check --lib Export
           lake exe mk_all --check --lib Semantics
           lake exe mk_all --check --lib Certificate
       - name: Check that every module imports what it needs alone
         # Fails where a module imports a module it never uses or one that another import implies, as `lake shake` finds them.
         working-directory: theory
-        # The checker, the translator, the palette, the design, and the certificate lie outside the default targets, so the step names every library. The checker, the palette, and the design take a run each, as their programs and that of the translator each declare a `main`, which one environment holds once.
+        # The checker, the translator, the palette, the design, the export, and the certificate lie outside the default targets, so the step names every library. The checker, the palette, the design, and the export take a run each, as their programs and that of the translator each declare a `main`, which one environment holds once.
         run: |
           lake shake Core Falkara Translation TypeScript Binding Semantics Translator Certificate
           lake shake Palette
           lake shake Design
           lake shake Checker
+          lake shake Export
       - name: Translate the theory into TypeScript
         # Fails where a path that the translator writes holds a file by hand, and where a function or an instance of the theory has no body in TypeScript.
         working-directory: theory

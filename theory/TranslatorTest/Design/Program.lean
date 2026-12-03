@@ -1,13 +1,13 @@
 module
 
-meta import Design.Elaborate
+meta import Design.Program
 
 /-!
-# Elaborate
+# Program
 
-The module defines the checks of the names that the elaboration gives the boxes of a design: the id
-of a box gives its name in camel case where the name is an identifier of TypeScript and no reserved
-word.
+The module defines the checks of the names that the program of a design binds the terms of its
+boxes to: the id of a box gives its name in camel case where the name is an identifier of
+TypeScript and no reserved word.
 
 ## Implementation Notes
 
@@ -18,6 +18,6 @@ Mathlib refuses.
 
 /-- info: [(some box1), (some theCounter), (some box), none, none, none] -/
 #guard_msgs in
-#eval show Lean.MetaM Unit from do
+#eval show IO Unit from do
   IO.println (["box-1", "the-counter", "box", "1-box", "box 1", "new"].map
-    Translator.Lean.Design.nameOf?)
+    Translator.Effect.bindingNameOf?)

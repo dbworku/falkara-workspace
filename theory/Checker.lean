@@ -4,6 +4,5 @@ public import Checker.Design.Diagnostics
 public import Checker.Design.Read
 public import Checker.Design.Wiring
 public import Checker.Image
-public import Checker.Main
 public import Checker.Refusal
 public import Checker.Value

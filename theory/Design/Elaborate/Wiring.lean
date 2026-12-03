@@ -6,8 +6,10 @@ Authors: Filip Falcon
 module
 
 public import Design.Elaborate
+public import Lean.Elab.Term -- shake: keep
 
 import Checker.Image
+import Design.Program
 import Lean.Meta.Reduce
 import Palette.Grammar
 import Palette.Operation
@@ -96,14 +98,11 @@ def leafOf (rules : List Translation.Rule) (grammar : Wiring.Grammar)
     let some operation := Palette.operations.find? (·.name == name)
       | throwThe DesignRefusal (.unknownPrimitive box.id box.primitive)
     let term ← operation.termOf grammar.rational grammar.boolean
-    let some (ports, value) := Wiring.operandsOf term (← Lean.Meta.inferType term)
+    let some (machine, _, input, value) := grammar.machineOf term (← Lean.Meta.inferType term)
       | throwThe DesignRefusal noMachine
-    let some bindingName := nameOf? box.id
+    let some bindingName := Effect.bindingNameOf? box.id
       | throwThe DesignRefusal
           (.untranslatable box.id s!"`{box.id}` gives no name of TypeScript.")
-    let (some input, some machine) := (grammar.productOf (ports.map (·.2)),
-        grammar.operationOf term (ports.map (·.2)) value)
-      | throwThe DesignRefusal noMachine
     let checked : Checked := {
       box := box.id, name := bindingName, outputs := ["output"], function := machine,
       arguments := [], type := ← Lean.Meta.inferType machine, value := machine }

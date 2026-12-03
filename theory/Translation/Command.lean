@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public meta import Lean.Elab.Command
 public meta import Translation.Rule
 
 import Lean.Message

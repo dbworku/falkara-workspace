@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-import Checker.Image
+import Export.Program
 
 meta import Mathlib.Init -- shake: keep
 
@@ -22,7 +22,11 @@ commands one after another, each a word and a file:
 - {lit}`check <diagram>` checks a diagram of signals, such as {lit}`Accumulator.wiring.json`,
   against the image held, and prints its diagnostics, a refusal of the diagram a value of them, as
   the program {lit}`design` writes them, without the texts of Lean and Effect, which only the
-  program {lit}`design` gives.
+  program {lit}`design` gives;
+- {lit}`program <diagram>` gives the program of a diagram of signals and its test, checked against
+  the image held, and prints {lit}`{"program": <text>, "test": <text>}`, the texts that the program
+  {lit}`design` writes to {lit}`<Name>.wiring.ts` and {lit}`<Name>.wiring.test.ts`, or the
+  diagnostics of the diagram with the refusals where it gives none.
 
 ## Implementation Notes
 
@@ -67,8 +71,26 @@ def runCommands : List String → IO UInt32
       let name := (((System.FilePath.mk path).fileName.getD path).splitOn ".").headD path
       IO.print (image.check name text).render
       runCommands rest
+  | "program" :: path :: rest => do
+    let some image ← heldImage.get
+      | IO.eprintln "No image is held: `init <image>` loads one."
+        return 2
+    match ← (IO.FS.readFile path).toBaseIO with
+    | .error error =>
+      IO.eprintln s!"The diagram `{path}` cannot be read: {error}"
+      return 2
+    | .ok text =>
+      let name := (((System.FilePath.mk path).fileName.getD path).splitOn ".").headD path
+      match ← Translator.Export.programOf image name text with
+      | .ok (program, test) =>
+        IO.println (Lean.Json.mkObj [("program", program), ("test", test)]).compress
+      | .error refusals =>
+        IO.print ({ design := name, refusals, types := [], terms := [] } :
+          Translator.Design.Diagnostics).render
+      runCommands rest
   | _ => do
-    IO.eprintln "The checker takes `init <image>` and `check <diagram>`, one after another."
+    IO.eprintln "The checker takes `init <image>`, `check <diagram>`, and `program <diagram>`, one \
+      after another."
     return 2
 
 /-- Runs the checker on its commands. -/

@@ -31,6 +31,31 @@ export class CheckerUnavailable extends Schema.TaggedError<
 ) {}
 
 /**
+ * The kernel of Lean gives no program of a diagram of signals, as it refuses the diagram or the diagram has a part whose program only the program `design` gives, with the diagnostics that say why. A server answers it with 422.
+ */
+export class ProgramRefused extends Schema.TaggedError<
+  ProgramRefused,
+  { readonly brand: unique symbol }
+>()(
+  'ProgramRefused',
+  {
+    /** The diagnostics of the diagram, with the refusals that say why it gives no program. */
+    diagnostics: Schema.Json,
+  },
+  { httpApiStatus: 422 },
+) {}
+
+/**
+ * The program of Effect of a diagram of signals and its test, the texts that the program `design` writes to `<Name>.wiring.ts` and `<Name>.wiring.test.ts`, before they are formatted.
+ */
+export interface Program {
+  /** The program, which binds the term of every box to an exported constant. */
+  readonly program: string;
+  /** The test of the program, which checks the inputs and the outputs against the values that the kernel of Lean computes. */
+  readonly test: string;
+}
+
+/**
  * The instance of the kernel that the glue of Emscripten gives, as far as the kernel uses it: `main`, which `INVOKE_RUN=0` leaves to `callMain` and which returns the code it exits with, and the file system it reads from.
  */
 export interface Instance {
@@ -83,6 +108,16 @@ const Refused = Schema.fromJsonString(
 /** A schema of what `check` prints: the diagnostics of the design, which are given as they are. */
 const Diagnostics = Schema.fromJsonString(Schema.Json);
 
+/** A schema of what `program` prints where the diagram gives a program: the program and its test. */
+const Printed = Schema.fromJsonString(
+  Schema.Struct({
+    /** The program of the diagram. */
+    program: Schema.String,
+    /** The test of the program. */
+    test: Schema.String,
+  }),
+);
+
 /** The path in the file system of Emscripten the image is written to for `init`, and removed from once the kernel holds it. */
 const imagePath = '/Simulation.export';
 
@@ -99,6 +134,11 @@ export class Kernel extends Context.Service<
       name: string,
       design: Uint8Array,
     ) => Effect.Effect<Schema.Json, CheckerUnavailable>;
+    /** The program of a diagram of signals and its test, which the kernel reads under the name of the diagram, or the diagnostics that say why it gives none. */
+    readonly program: (
+      name: string,
+      design: Uint8Array,
+    ) => Effect.Effect<Program, ProgramRefused | CheckerUnavailable>;
   }
 >()('@falkara/kernel/Kernel') {
   /**
@@ -195,25 +235,49 @@ export class Kernel extends Context.Service<
               reason: `The checker exited with ${init.code} as it loaded the image: ${[...init.output, ...init.errors].join('\n')}`,
             }),
           );
+    // Runs a command of the kernel on a diagram, giving what it printed where it exits with 0.
+    const answer = (command: 'check' | 'program', name: string, design: Uint8Array) =>
+      run(`/${name}.wiring.json`, design, [command, `/${name}.wiring.json`]).pipe(
+        Effect.flatMap(({ code, output, errors }) =>
+          code === 0
+            ? Effect.succeed(output.join('\n'))
+            : Effect.fail(
+                new CheckerUnavailable({
+                  reason: `The checker exited with ${code} as it ran \`${command}\` on the design: ${[...output, ...errors].join('\n')}`,
+                }),
+              ),
+        ),
+      );
+    // Decodes what the kernel printed, which fails as an answer of no form.
+    const decoded =
+      <A>(schema: Schema.Codec<A, string>, command: string) =>
+      (text: string) =>
+        Schema.decodeEffect(schema)(text).pipe(
+          Effect.mapError(
+            (error) =>
+              new CheckerUnavailable({
+                reason: `The checker answered \`${command}\` with an answer of no form: ${error.message}`,
+              }),
+          ),
+        );
     return Kernel.of({
       image: loaded.image,
       check: (name, design) =>
-        run(`/${name}.wiring.json`, design, ['check', `/${name}.wiring.json`]).pipe(
-          Effect.flatMap(({ code, output, errors }) =>
-            code === 0
-              ? Schema.decodeEffect(Diagnostics)(output.join('\n')).pipe(
-                  Effect.mapError(
-                    (error) =>
-                      new CheckerUnavailable({
-                        reason: `The checker checked the design with an answer of no form: ${error.message}`,
-                      }),
-                  ),
-                )
-              : Effect.fail(
-                  new CheckerUnavailable({
-                    reason: `The checker exited with ${code} as it checked the design: ${[...output, ...errors].join('\n')}`,
-                  }),
+        answer('check', name, design).pipe(Effect.flatMap(decoded(Diagnostics, 'check'))),
+      program: (name, design) =>
+        answer('program', name, design).pipe(
+          Effect.flatMap((text) =>
+            Schema.decodeEffect(Printed)(text).pipe(
+              // An answer that is no program is the diagnostics that say why the diagram gives none.
+              Effect.catchTag('SchemaError', () =>
+                decoded(
+                  Diagnostics,
+                  'program',
+                )(text).pipe(
+                  Effect.flatMap((diagnostics) => Effect.fail(new ProgramRefused({ diagnostics }))),
                 ),
+              ),
+            ),
           ),
         ),
     });

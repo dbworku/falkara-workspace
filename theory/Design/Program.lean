@@ -10,6 +10,7 @@ public import Translator.Refusal
 public import TypeScript.Syntax
 
 import Binding.Effect.Harness
+import Palette.Primitive
 import Translator.Target.Effect.Term
 import TypeScript.Imports
 
@@ -37,6 +38,29 @@ member of the harness of {module}`Binding.Effect.Harness`.
 public section
 
 namespace Translator.Effect
+
+/-- Gives the name of TypeScript that the term of a box binds to, the words of its id between
+hyphens in camel case, such as {lit}`box1` for {lit}`box-1`, where the words give a name that is no
+reserved word of JavaScript. -/
+def bindingNameOf? (id : String) : Option String :=
+  let name := TypeScript.camelCaseOf ((id.splitOn "-").filter (!·.isEmpty))
+  match name.toList with
+  | first :: rest =>
+    if (first.isAlpha || first == '_' || first == '$') &&
+        rest.all (fun character ↦ character.isAlphanum || character == '_' || character == '$') &&
+        !TypeScript.reservedWords.contains name then some name
+    else none
+  | [] => none
+
+/-- Gives the name of the package of a theory by the directory of the theory, which the program of
+a design imports it by, such as {lit}`@falkara/simulation` for {lit}`Simulation`. -/
+def packageNameOf (directoryOfTheory : String) : String :=
+  s!"@falkara/{"-".intercalate (Palette.wordsOf directoryOfTheory |>.map String.toLower)}"
+
+/-- Gives the header of the program of a design and of its test, given the name of the design. -/
+def designHeaderOf (name : String) : String :=
+  s!"Written by the design program from the design `{name}`, so every change by hand is lost when \
+    the design program runs."
 
 /-- Gives the expression of TypeScript that the term of a binding of a design takes, or refuses
 where the rule of a primitive names an argument that an application does not give. -/

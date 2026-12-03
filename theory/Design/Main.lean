@@ -6,6 +6,7 @@ Authors: Filip Falcon
 module
 
 import Design.Check
+import Design.Program
 import Design.Refusal
 import Design.Schema
 import Translator.Translate
@@ -75,7 +76,8 @@ public def main (arguments : List String) : IO Unit := do
   let sources ← modules.mapM fun module ↦ do
     return (module, ← IO.FS.readFile (Lean.modToFilePath "." module "lean"))
   let files ← Translator.runIn environment (Translator.checkedFilesOf
-    (Lean.Name.mkStr `Falkara directoryOfTheory) (Translator.packageOf directoryOfTheory) sources
+    (Lean.Name.mkStr `Falkara directoryOfTheory) (Translator.Effect.packageNameOf directoryOfTheory)
+    sources
     name kind (← IO.FS.readFile file))
   let directory := System.FilePath.mk directory
   -- The program and its test carry the header of the program, and the diagnostics, which are JSON,
