@@ -20,22 +20,22 @@ import all Mathlib.CategoryTheory.Functor.Basic
 
 The module defines the checks of the files that the translator writes for the modules of the theory,
 every function and every instance with its implementation, by its body or by the equation of its
-functor that the fixture `Instances` gives. A module whose structure names a structure of another
-module imports that structure as a value, as its schema names the schema of the other, and imports
-from Effect only the modules its declarations name. A module with a value imports from Effect the
-module whose function writes the value as a value. A module whose structures take type parameters
-or a function writes them as interfaces, imports the structure of another module that an interface
-names as a type, and imports nothing from Effect where its declarations name no module of Effect,
-and a function that a field gives takes its arguments at once. A module with functors gives every
-functor the instance of its class of functors, a function of an instance of every functor among
-its type parameters, and its root, the clockwork, the brand, the prototype, the primitive
-constructor, and the guard, with `Pipeable` and `Predicate` of Effect as values, and every clock a
-primitive constructor that calls that of the clockwork. A module whose bundled structure applies a
-functor of another module to a structure that the theory labels extends the label at the functor,
-imports both from their module, the module of the label as a value for its primitive constructor,
-and builds the structure by a primitive constructor of its own, and its function of a bundled
-structure and a state takes a type parameter for the state space and a stream of Effect for a
-stream of Mathlib. A module
+functor that the fixture {module}`TranslatorTest.Fixture.Instances` gives. A module whose structure
+names a structure of another module imports that structure as a value, as its schema names the
+schema of the other, and imports from Effect only the modules its declarations name. A module with
+a value imports from Effect the module whose function writes the value as a value. A module whose
+structures take type parameters or a function writes them as interfaces, imports the structure of
+another module that an interface names as a type, and imports nothing from Effect where its
+declarations name no module of Effect, and a function that a field gives takes its arguments at
+once. A module with functors gives every functor the instance of its class of functors, a function
+of an instance of every functor among its type parameters, and its root, the clockwork, the brand,
+the prototype, the primitive constructor, and the guard, with {lit}`Pipeable` and {lit}`Predicate`
+of Effect as values, and every clock a primitive constructor that calls that of the clockwork. A
+module whose bundled structure applies a functor of another module to a structure that the theory
+labels extends the label at the functor, imports both from their module, the module of the label
+as a value for its primitive constructor, and builds the structure by a primitive constructor of
+its own, and its function of a bundled structure and a state takes a type parameter for the state
+space and a stream of Effect for a stream of Mathlib. A module
 whose bundled structure takes a type constructor as a parameter with a default value writes the
 parameter as a type lambda after the state space, with the type lambda of the identity functor for
 the identity monad as its default, and a constructor at the default, and writes a type constructor

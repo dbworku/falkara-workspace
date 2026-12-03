@@ -7,17 +7,17 @@ meta import TypeScript.Print
 # Type
 
 The module defines the checks of the types of Effect that the types of the core take: the
-primitive types, an option of an array, a sequence, a stream with the channels `E` and `R`, whose
-elements carry none, a tuple and a record, a sum with the right summand first, an effect, the
-object of a type constructor that is a parameter at the object of a type lambda, a declaration of
-the module being written and one of another module with their arguments, the type lambdas of the
-options and of the identity functor, and a generic function.
+primitive types, an option of an array, a sequence, a stream with the channels {lit}`E` and
+{lit}`R`, whose elements carry none, a tuple and a record, a sum with the right summand first, an
+effect, the object of a type constructor that is a parameter at the object of a type lambda, a
+declaration of the module being written and one of another module with their arguments, the type
+lambdas of the options and of the identity functor, and a generic function.
 
 ## Implementation Notes
 
-The checks compare the printed types with the text that the translator writes by `#guard_msgs` on
-`#eval`, as `#guard` emits no message on success, which the linter `linter.hashCommand` of Mathlib
-refuses.
+The checks compare the printed types with the text that the translator writes by
+{lit}`#guard_msgs` on {lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 open Translator Translator.Effect

@@ -14,35 +14,37 @@ import TypeScript.Print
 /-!
 # Main
 
-The module defines the program `design`, which checks a design file of the editor, as
-`Design.Check` gives the check. The program takes the directory of the theory of a package, such as
-`Simulation`, a design file of the editor, such as `applications/editor/designs/Twice.design.json`,
-or a diagram of signals, such as `applications/editor/designs/Accumulator.wiring.json`, and a
-directory, and writes into the directory the diagnostics of the design, such as
-`Twice.design.diagnostics.json`, and, where Lean accepts the design, its program, such as
-`Twice.design.ts`, and the test of the program, such as `Twice.design.test.ts`, where a box of the
-design is a stream. A refusal of the design is a value of its diagnostics, so the program exits with
-`0` once it has written them, and fails only for other arguments, a file that it cannot read or
-write, a program or a test at a path that holds a file by hand, a file whose first line is no
-header of a program of the theory, and a program or a test of the design that it wrote and that the
-run writes no longer, such as the program of a design that Lean now refuses, which fails the
-program until a person deletes the file, while the diagnostics carry no header, as JSON holds no
-comment, and are written over whatever their path holds. The schemas fail the same way.
+The module defines the program {lit}`design`, which checks a design file of the editor, as
+{module}`Design.Check` gives the check. The program takes the directory of the theory of a package,
+such as {lit}`Simulation`, a design file of the editor, such as
+{lit}`applications/editor/designs/Twice.design.json`, or a diagram of signals, such as
+{lit}`applications/editor/designs/Accumulator.wiring.json`, and a directory, and writes into the
+directory the diagnostics of the design, such as {lit}`Twice.design.diagnostics.json`, and, where
+Lean accepts the design, its program, such as {lit}`Twice.design.ts`, and the test of the program,
+such as {lit}`Twice.design.test.ts`, where a box of the design is a stream. A refusal of the design
+is a value of its diagnostics, so the program exits with {lit}`0` once it has written them, and
+fails only for other arguments, a file that it cannot read or write, a program or a test at a path
+that holds a file by hand, a file whose first line is no header of a program of the theory, and a
+program or a test of the design that it wrote and that the run writes no longer, such as the
+program of a design that Lean now refuses, which fails the program until a person deletes the
+file, while the diagnostics carry no header, as JSON holds no comment, and are written over
+whatever their path holds. The schemas fail the same way.
 
-Given the word `schemas` and the directory of the source of the editor, such as
-`applications/editor/src`, the program writes instead the schemas of a design file, of its
-diagnostics, and of a value of a parameter, `Design.theory.ts`, `Diagnostics.theory.ts`, and
-`Value.theory.ts`, which `Design.Schema` states, the forms that the editor and Lean read and write.
+Given the word {lit}`schemas` and the directory of the source of the editor, such as
+{lit}`applications/editor/src`, the program writes instead the schemas of a design file, of its
+diagnostics, and of a value of a parameter, {lit}`Design.theory.ts`, {lit}`Diagnostics.theory.ts`,
+and {lit}`Value.theory.ts`, which {module}`Design.Schema` states, the forms that the editor and Lean
+read and write.
 
 ## Implementation Notes
 
 The program reads the design file and the modules of the theory, calls the functions of
-`Design.Check` and `Design.Schema`, and writes what they give. A check imports the modules of the
-theory and of its binding with their environment extensions and runs their initializers, which the
-parser of the texts of the parameters takes the notations of the imported modules from, and the
-program takes the interpreter of Lean for the elaboration of the texts. The primitives take the
-labels of their structures from every module of the theory, and the rules of the translator lie in
-a module of their own, which the theory never imports.
+{module}`Design.Check` and {module}`Design.Schema`, and writes what they give. A check imports the
+modules of the theory and of its binding with their environment extensions and runs their
+initializers, which the parser of the texts of the parameters takes the notations of the imported
+modules from, and the program takes the interpreter of Lean for the elaboration of the texts. The
+primitives take the labels of their structures from every module of the theory, and the rules of
+the translator lie in a module of their own, which the theory never imports.
 -/
 
 /-- Checks a design file of the editor and writes its diagnostics and its program into a directory,

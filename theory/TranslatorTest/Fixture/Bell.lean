@@ -10,9 +10,9 @@ import Binding.Effect.ExportTypeScript
 
 The module defines a bundled structure that the checks of the translator write from the functor of
 another module of the theory, a bell, which is a coalgebra of the curried functor of the chimes of
-the module `Clock` at a type of chimes, and which extends the clockwork of that module at the
-functor, a function of a bell and one of its states, whose type names the state space of the
-bell and a stream, and a function that takes a stream as its last parameter.
+the module {lit}`Clock` at a type of chimes, and which extends the clockwork of that module at the
+functor, a function of a bell and one of its states, whose type names the state space of the bell
+and a stream, and a function that takes a stream as its last parameter.
 -/
 
 @[expose] public section

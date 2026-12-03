@@ -11,20 +11,20 @@ import Falkara.Simulation.Functor.BinaryProductFunctor
 /-!
 # Binary Product Functor
 
-The module gives the declarations of `Falkara.Simulation.Functor.BinaryProductFunctor` that the
-translator writes as TypeScript their names and their comments there.
+The module gives the declarations of {module}`Falkara.Simulation.Functor.BinaryProductFunctor` that
+the translator writes as TypeScript their names and their comments there.
 
 ## Implementation Notes
 
-The type that the curried functor maps takes the type parameter `Factor` in TypeScript, as Jacobs
-builds a polynomial functor as a product of functors, whose factor the type is. The curried functor
-takes a documentation comment of its own in TypeScript, which writes it as the type of the functor
-it gives at a factor, a type whose comment opens with an article and names the factor as the type
-parameter does.
+The type that the curried functor maps takes the type parameter {lit}`Factor` in TypeScript, as
+Jacobs builds a polynomial functor as a product of functors, whose factor the type is. The curried
+functor takes a documentation comment of its own in TypeScript, which writes it as the type of the
+functor it gives at a factor, a type whose comment opens with an article and names the factor as
+the type parameter does.
 
-The product takes in TypeScript the record `Product` with the fields `output` and `next` in place
-of a tuple, as every coalgebra of the package gives through the product an output and the next
-state, so that TypeScript tells the two apart even where they are of one type.
+The product takes in TypeScript the record {lit}`Product` with the fields {lit}`output` and
+{lit}`next` in place of a tuple, as every coalgebra of the package gives through the product an
+output and the next state, so that TypeScript tells the two apart even where they are of one type.
 -/
 
 export_typescript Falkara.Simulation.binaryProductFunctor

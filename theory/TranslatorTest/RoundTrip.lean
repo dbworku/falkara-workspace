@@ -47,11 +47,11 @@ import all Falkara.Simulation.Functor.ExponentFunctor
 
 The module defines the round trip of the translator over every declaration of Falkara Simulation
 that the binding exports to TypeScript: the core of a declaration printed back into Lean
-and closed against the declaration it was read from by `rfl`, where the core has a term of Lean.
-The object of every functor, type constructor, and curried functor at a type closes by `rfl`, that
-of the functor of the exponents, a morphism of the category of types, among them, and a bundled
-structure, a class of functors, and a function have no term of Lean that the core gives, each for
-its reason.
+and closed against the declaration it was read from by {tactic}`rfl`, where the core has a term of
+Lean. The object of every functor, type constructor, and curried functor at a type closes by
+{tactic}`rfl`, that of the functor of the exponents, a morphism of the category of types, among
+them, and a bundled structure, a class of functors, and a function have no term of Lean that the
+core gives, each for its reason.
 
 The body of every function of Falkara Simulation, Falkara Presentation, and Falkara Cli that the
 reading reads closes against the definition it was read from by its denotation where the
@@ -59,34 +59,34 @@ denotation covers it: the kernel of Lean checks the theorem that the body means 
 the semantic type of the signature of the function, for every type of Lean of every type parameter
 and of the carrier of every bundled structure that it takes, and for every lawful monad where the
 monad is a type parameter, under the interpretation of the declarations of its package that the
-definition uses, by `rfl` or else by the congruence of the unfold that both apply, at steps that
-differ by an option mapped by the pair of the components of every pair, the identity by the eta rule
-of pairs, which `Option.map_id'` closes. Every function of the three packages closes by its
-denotation, the checked quotients and the binary map of two options of the chromaticity and the
-conditions of a filename among them, where Lean decides again every proposition that stands for a
-boolean, and every function of Falkara Simulation by `rfl` but the behavior of a sequence coalgebra,
-which closes by the congruence, as its step gives a record within an option, which the translation
-maps to a pair. A function in a monad that applies an operation of the monad closes at its monad as
-a type parameter, and at the identity monad as well, as the body whose operations the identity
-erases, against the definition at the identity monad, so the erasure that writes the function at
-the identity monad adds no trust. A function that calls another function of the theory at its type
-parameters, such as the identity machine, which calls the machine of a function, closes under the
-interpretation that gives the callee at the instance of the call.
+definition uses, by {tactic}`rfl` or else by the congruence of the unfold that both apply, at steps
+that differ by an option mapped by the pair of the components of every pair, the identity by the
+eta rule of pairs, which {name}`Option.map_id'` closes. Every function of the three packages closes
+by its denotation, the checked quotients and the binary map of two options of the chromaticity and
+the conditions of a filename among them, where Lean decides again every proposition that stands for
+a boolean, and every function of Falkara Simulation by {tactic}`rfl` but the behavior of a sequence
+coalgebra, which closes by the congruence, as its step gives a record within an option, which the
+translation maps to a pair. A function in a monad that applies an operation of the monad closes at
+its monad as a type parameter, and at the identity monad as well, as the body whose operations the
+identity erases, against the definition at the identity monad, so the erasure that writes the
+function at the identity monad adds no trust. A function that calls another function of the theory
+at its type parameters, such as the identity machine, which calls the machine of a function, closes
+under the interpretation that gives the callee at the instance of the call.
 
 The action of every instance that the reading reads from the equation of its functor closes against
 the right side of the equation by its denotation, as a function of the morphism and the value, but
 the action of the composite of two functors, whose object applies two functors that are type
 parameters, which no semantic type reads. The printer prints that action back into Lean as a
 function of the morphism and the value, and it closes against the right side of the equation by
-`rfl`, and the equation itself closes against the functor of Mathlib by `rfl`. The printer closes
-every body that the denotation does not cover in the same way, with the reason why the denotation
-does not cover it, which no body of the three packages is.
+{tactic}`rfl`, and the equation itself closes against the functor of Mathlib by {tactic}`rfl`. The
+printer closes every body that the denotation does not cover in the same way, with the reason why
+the denotation does not cover it, which no body of the three packages is.
 
 ## Implementation Notes
 
 The check closes a printed object against the object that the reading takes it from, the object of
-the functor at a local type, by the definitional equality that `rfl` decides, which unfolds the
-declarations of the theory and of Mathlib.
+the functor at a local type, by the definitional equality that {tactic}`rfl` decides, which unfolds
+the declarations of the theory and of Mathlib.
 
 The interpretation under which a body means its definition gives every type parameter and every
 carrier the variable of the theorem of its name, the monad the monad of the definition, every
@@ -106,8 +106,9 @@ denotation covers from one it does not as well, as it reduces the denotation to 
 A bundled structure and a class of functors are declarations of fields rather than terms, so
 neither has a term to close.
 
-The checks compare the results with their expected values by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the results with their expected values by {lit}`#guard_msgs` on {lit}`#eval`, as
+{lit}`#guard` emits no message on success, which the linter {option}`linter.hashCommand` of Mathlib
+refuses.
 -/
 
 open Translator Translator.Lean
@@ -311,8 +312,8 @@ def semanticOfExpression (parameters : List (String × Lean.Expr)) :
     | _, _ => return none
 
 /-- Gives the declaration of the core that a function of a package takes at a monad, at the
-identity monad where the function is applied at `Id`, and at its monad otherwise, with the reading
-of its signature, the declaration without monad where it takes none. -/
+identity monad where the function is applied at {name}`Id`, and at its monad otherwise, with the
+reading of its signature, the declaration without monad where it takes none. -/
 def functionAtMonadOf (package name : Lean.Name) (atIdentity : Bool) :
     Lean.MetaM (Option (Core.TypeReading × Core.TypeTerm)) := do
   let context ← contextOf package
@@ -434,10 +435,10 @@ def callsOf (package caller : Lean.Name) (value : Lean.Expr) :
     return some (callee, leading, carriers)
 
 /-- Gives how a body closes by its denotation under an interpretation at a semantic type against a
-meaning, for every value of the variables of a list: `rfl` where the kernel of Lean accepts the
-theorem that the body means the meaning by definition alone, a congruence where the kernel accepts
-the proof that the congruence of the unfold that both apply, unfolded from a declaration, gives,
-and the reason otherwise, or the reason why the denotation does not cover the body. -/
+meaning, for every value of the variables of a list: {tactic}`rfl` where the kernel of Lean accepts
+the theorem that the body means the meaning by definition alone, a congruence where the kernel
+accepts the proof that the congruence of the unfold that both apply, unfolded from a declaration,
+gives, and the reason otherwise, or the reason why the denotation does not cover the body. -/
 def closeByDenotation (declaration : Lean.Name) (quantified : Array Lean.Expr)
     (interpretation : Lean.Expr) (body : Core.Body) (type : Core.SemanticType)
     (meaning : Lean.Expr) : Lean.Elab.TermElabM (Except String String) := do
@@ -595,12 +596,12 @@ def withStatement (bundles : List (Core.Reference × List (Core.TypeParameter Co
   computation (bound ++ carrierTypes) interpretation type meaning
 
 /-- Gives how the body of a function of a package closes against its definition by the denotation
-of the body, at the monad of the function or at the identity monad: `rfl` where the kernel of Lean
-accepts that the body means the definition at the semantic type of its signature, for every type of
-Lean of every type parameter and of the carrier of every bundled structure that it takes, and for
-every lawful monad where its monad is a parameter, a congruence where the kernel accepts the proof
-that the congruence of the unfold that both apply gives, and the reason otherwise, or the reason
-why the denotation does not cover the body. -/
+of the body, at the monad of the function or at the identity monad: {tactic}`rfl` where the kernel
+of Lean accepts that the body means the definition at the semantic type of its signature, for every
+type of Lean of every type parameter and of the carrier of every bundled structure that it takes,
+and for every lawful monad where its monad is a parameter, a congruence where the kernel accepts the
+proof that the congruence of the unfold that both apply gives, and the reason otherwise, or the
+reason why the denotation does not cover the body. -/
 def denotationOf (bundles : List (Core.Reference × List (Core.TypeParameter Core.Argument) ×
       List (Core.Field Core.TypeTerm)))
     (package name : Lean.Name) (body : Core.Body) (atIdentity : Bool) :
@@ -608,11 +609,11 @@ def denotationOf (bundles : List (Core.Reference × List (Core.TypeParameter Cor
   withStatement bundles package name body atIdentity (closeByDenotation name · · body)
 
 /-- Gives how the action of the instance of a functor of a package closes against the right side of
-the equation of the functor by the denotation of its body, as `denotationOf` closes a function: the
-action means the function of the morphism and the value to the right side, at the semantic type of
-the function from the morphism of the type that the functor maps to the type that it maps it to, to
-the function from the object at the one to the object at the other, for every type of Lean of every
-other variable of the equation. -/
+the equation of the functor by the denotation of its body, as {name}`denotationOf` closes a
+function: the action means the function of the morphism and the value to the right side, at the
+semantic type of the function from the morphism of the type that the functor maps to the type that
+it maps it to, to the function from the object at the one to the object at the other, for every
+type of Lean of every other variable of the equation. -/
 def instanceDenotationOf (package functor : Lean.Name) (body : Core.Body) :
     Lean.Elab.TermElabM (Except String String) := do
   let environment ← Lean.getEnv

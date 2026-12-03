@@ -22,8 +22,8 @@ stream as a prefix, which has a first element where the theorem takes the first 
 stream, and that compares two streams by a prefix of each, as long as the stream it draws or of 6
 elements where it draws none. A product takes a record where the functor of the system names its
 fields and a tuple otherwise, a pair takes the record that the type of its equation names although
-Lean infers it as a product, and a `have` takes a statement of its own. A table of a test is a
-`tableOf` of the schema of its value, which the file declares once. The module defines as well
+Lean infers it as a product, and a {lit}`have` takes a statement of its own. A table of a test is a
+{lit}`tableOf` of the schema of its value, which the file declares once. The module defines as well
 a check of every theorem that the translator refuses, with the reason.
 -/
 

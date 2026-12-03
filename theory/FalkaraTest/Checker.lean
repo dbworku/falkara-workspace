@@ -11,24 +11,26 @@ meta import Lean.ToExpr
 /-!
 # Checker
 
-The module defines the check of the closure of the checker: every module that the program `checker`
-initializes as it runs, every module that the library `Checker` imports along its imports that are
-no `meta import`, lies under `Init`, `Std`, `Lean`, `LeanExport`, or `Checker`, and none under the
-elaborator, the parser, the printer, the server, or the linters of Lean, so the checker that runs as
-WebAssembly links the kernel of Lean and no elaborator, and neither Mathlib nor any other package.
+The module defines the check of the closure of the checker: every module that the program
+{lit}`checker` initializes as it runs, every module that the library {module}`Checker` imports along
+its imports that are no {lit}`meta import`, lies under {lit}`Init`, {lit}`Std`, {lit}`Lean`,
+{lit}`LeanExport`, or {lit}`Checker`, and none under the elaborator, the parser, the printer, the
+server, or the linters of Lean, so the checker that runs as WebAssembly links the kernel of Lean and
+no elaborator, and neither Mathlib nor any other package.
 
 ## Implementation Notes
 
 The check reads the imports that Lean records of every module in the header of the environment, as
-`FalkaraTest/Layering` does. A `meta import`, such as that of `Mathlib.Init` for the linters of
-Mathlib as the modules of the checker compile, runs at the compilation alone, and Lean initializes
-it in no program, so the closure leaves it out.
+{lit}`FalkaraTest/Layering` does. A {lit}`meta import`, such as that of {lit}`Mathlib.Init` for the
+linters of Mathlib as the modules of the checker compile, runs at the compilation alone, and Lean
+initializes it in no program, so the closure leaves it out.
 
-The module imports the library `Checker` alone, as its program and the translator each declare a
-`main`, and no module imports both.
+The module imports the library {module}`Checker` alone, as its program and the translator each
+declare a {lit}`main`, and no module imports both.
 
-The check compares the result with its expected value by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The check compares the result with its expected value by {lit}`#guard_msgs` on {lit}`#eval`, as
+{lit}`#guard` emits no message on success, which the linter {lit}`linter.hashCommand` of Mathlib
+refuses.
 -/
 
 public section
@@ -44,7 +46,7 @@ def checkerExcludes : List Name :=
   [`Lean.Elab, `Lean.Meta, `Lean.Parser, `Lean.PrettyPrinter, `Lean.Server, `Lean.Linter]
 
 /-- Gives every module that a program of a root module initializes, the modules that it imports
-along its imports that are no `meta import`, each once, a step of the fuel for every module. -/
+along its imports that are no {lit}`meta import`, each once, a step of the fuel for every module. -/
 def runtimeClosureOf (header : EnvironmentHeader) (root : Name) : List Name :=
   let importsOf := fun (module : Name) ↦
     (((header.moduleNames.zip header.moduleData).find? (·.1 == module)).map fun (_, data) ↦

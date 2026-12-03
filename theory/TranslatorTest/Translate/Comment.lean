@@ -11,18 +11,17 @@ import Binding.Effect.ExportTypeScript
 The module defines the checks of the documentation comments of TypeScript that the declarations of
 the theory take: a declaration that cites an item of a work with a page for every item takes the
 page of the item, a declaration that cites any other work takes the DOI of the work, a declaration
-that cites no work takes the comment of its command `export_typescript` alone, a declaration that
-the binding never gives a counterpart in TypeScript takes none, and a function that the translator
-derives from a declaration takes the comment that the command gives under its role, with the DOI of
-the work that the declaration cites, and none under a role that the command leaves out. A field
-that cites an item of a work takes the DOI of the work in its comment.
-The checks cite the works of the bibliography of the theory, as the role `cite` finds every work
-there, and write their documentation in Verso, as the theory does.
+that cites no work takes the comment of its command {lit}`export_typescript` alone, a declaration
+that the binding never gives a counterpart in TypeScript takes none, and a function that the
+translator derives from a declaration takes the comment that the command gives under its role, with
+the DOI of the work that the declaration cites, and none under a role that the command leaves out. A
+field that cites an item of a work takes the DOI of the work in its comment.
+The checks cite the works of the bibliography of the theory, as the role {lit}`cite` finds every
+work there, and write their documentation in Verso, as the theory does.
 -/
 
 public section
 
-set_option doc.verso true in
 /-- The declaration that cites an entry of the vocabulary.
 
 [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
@@ -31,7 +30,6 @@ def entryDeclaration : Nat := 0
 export_typescript entryDeclaration
   r"The declaration that cites an entry of the vocabulary."
 
-set_option doc.verso true in
 /-- The declaration that cites a data table.
 
 [{cite "cie2019colour"}[sumOfColumns]](https://doi.org/10.25039/CIE.DS.xvudnb9b) -/
@@ -108,7 +106,6 @@ info: /**
 #eval show Lean.MetaM Unit from do
   printComment (Translator.Lean.Source.commentOf (← Lean.getEnv) ``unmarkedDeclaration)
 
-set_option doc.verso true in
 /-- The structure whose field cites the table. -/
 structure Shelf where
   /-- The book on the shelf.

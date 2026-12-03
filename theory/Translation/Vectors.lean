@@ -39,13 +39,14 @@ The accumulating map and the scan take a step whose two parameters and, for the 
 whose two components differ, and inputs that differ over the three elements of the prefix, so a
 target that swaps the parameters, the components, or the order of the inputs fails its vector.
 
-A computation computes in `ReaderT PUnit (Except Rat)`, the model by which the theory states the
-computations of Effect, at the requirements of one value, which no rule reads, and at the failures
-of the rational numbers, as a computation that gives a value alone would be every computation of a
-value, so its vectors would tell no order of two computations apart: the map of a computation that
-fails fails as well, and a computation after another fails with the first failure, and with the
-value that the one before gives where only it fails. The binary map of two computations fails with
-the failure of the first where both fail, so a target that runs the second first fails its vector.
+A computation computes in {lean}`ReaderT PUnit (Except Rat)`, the model by which the theory states
+the computations of Effect, at the requirements of one value, which no rule reads, and at the
+failures of the rational numbers, as a computation that gives a value alone would be every
+computation of a value, so its vectors would tell no order of two computations apart: the map of a
+computation that fails fails as well, and a computation after another fails with the first
+failure, and with the value that the one before gives where only it fails. The binary map of two
+computations fails with the failure of the first where both fail, so a target that runs the second
+first fails its vector.
 
 A stream in the model of Effect takes the results of its prefixes of every count up to four, and
 its step reads from the data whether it gives a value or fails, by the default of an option, as
@@ -71,8 +72,8 @@ and those of the second fail where the resumption fails.
 
 The functions of the strings, the characters, the lists, the natural numbers, and the booleans
 take vectors that the usual wrong rule fails: a string of a character beyond the units of UTF-16,
-which a target that splits a string into its units fails, the capitals of letters beyond `a` to
-`z`, which a target that capitalizes every letter fails, a predicate that fails at the last
+which a target that splits a string into its units fails, the capitals of letters beyond {lit}`a`
+to {lit}`z`, which a target that capitalizes every letter fails, a predicate that fails at the last
 element and a list that is empty, and a prefix that ends at the first element of which the
 predicate fails, which a target that filters fails. A boolean, a character, and a natural number
 that a vector compares come from the elements of a list that a function maps, so that a target
@@ -450,15 +451,15 @@ def arrayLast : List Bool :=
 /-- The characters of a string before its first period. -/
 def arrayTakeWhile : List Char := "a.b.c".toList.takeWhile fun character ↦ character != '.'
 
-/-- The capitals of the letters `a` and `z`, of a capital, of letters beyond `a` to `z`, and of
-the characters after `z` and before `a`. -/
+/-- The capitals of the letters {lit}`a` and {lit}`z`, of a capital, of letters beyond {lit}`a` to
+{lit}`z`, and of the characters after {lit}`z` and before {lit}`a`. -/
 def arrayMap : List Char :=
   ['a', 'z', 'A', 'ı', 'ß', '{', '`'].map fun character ↦ character.toUpper
 
-/-- Whether the characters of a string are the letter `a`. -/
+/-- Whether the characters of a string are the letter {lit}`a`. -/
 def characterEquals : List Bool := "aA".toList.map fun character ↦ character == 'a'
 
-/-- Whether the characters of a string differ from the letter `a`. -/
+/-- Whether the characters of a string differ from the letter {lit}`a`. -/
 def characterNotEquals : List Bool := "aA".toList.map fun character ↦ character != 'a'
 
 end Falkara.Translation.Vectors

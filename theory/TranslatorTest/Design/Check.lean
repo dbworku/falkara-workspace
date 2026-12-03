@@ -15,21 +15,22 @@ import all Falkara.Simulation.Coalgebra.MealyMachine
 /-!
 # Check
 
-The module defines the checks of the program `design` on the designs of the editor in
-`applications/editor/designs`. Lean accepts the sample design `Twice`, gives the type and the term
-of every box, and the program `design` writes the program of the design, which binds the term of
-every box, and its test, which checks the first five elements of the stream of `box-5` against the
-values that the kernel of Lean computes. Lean refuses a wire that carries a machine whose type its
-port does not take, a text that does not elaborate at the type of its parameter, and an input port
-without a wire, each with its kind, its box, its port or its parameter, and its message. It refuses
-as well a text that is no design, a box of an unknown primitive, a wire into an unknown port, a
-parameter without a text, wires around a cycle, a text that is no term, and a term of no program,
-as its text names a constant that no rule of the translator reads.
+The module defines the checks of the program {lit}`design` on the designs of the editor in
+{lit}`applications/editor/designs`. Lean accepts the sample design {lit}`Twice`, gives the type and
+the term of every box, and the program {lit}`design` writes the program of the design, which binds
+the term of every box, and its test, which checks the first five elements of the stream of
+{lit}`box-5` against the values that the kernel of Lean computes. Lean refuses a wire that carries
+a machine whose type its port does not take, a text that does not elaborate at the type of its
+parameter, and an input port without a wire, each with its kind, its box, its port or its
+parameter, and its message. It refuses as well a text that is no design, a box of an unknown
+primitive, a wire into an unknown port, a parameter without a text, wires around a cycle, a text
+that is no term, and a term of no program, as its text names a constant that no rule of the
+translator reads.
 
 ## Implementation Notes
 
 The checks read the designs from the files of the editor, so that the editor and the program
-`design` check the same designs.
+{lit}`design` check the same designs.
 -/
 
 /--

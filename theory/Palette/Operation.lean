@@ -24,9 +24,9 @@ the operations of the field of the rational numbers as Mathlib states them, the 
 subtraction, the multiplication, and the division, those of their order, the minimum and the
 maximum, the decided comparisons of two rational numbers, whether the first is less than the
 second, at most the second, or equal to it, the conjunction, the disjunction, and the negation of
-booleans, and the choice of one of two rational numbers by a boolean, `cond`. The module defines as
-well the primitive of the palette that every operation takes, with the function of TypeScript that
-the target Effect writes for the operation.
+booleans, and the choice of one of two rational numbers by a boolean, {name}`cond`. The module
+defines as well the primitive of the palette that every operation takes, with the function of
+TypeScript that the target Effect writes for the operation.
 
 ## Implementation Notes
 
@@ -40,7 +40,7 @@ The function of TypeScript of an operation is the template of the rule of the ta
 primitive that the rules of the translator give the function that the term applies, a decided
 proposition read as the proposition, as the translator reads it, applied to its operands, so the
 editor computes an operation as every program of the theory does. A port of the choice is named
-`otherwise` rather than `else`, as `else` names no parameter of TypeScript.
+{lit}`otherwise` rather than {lit}`else`, as {lit}`else` names no parameter of TypeScript.
 -/
 
 public section
@@ -75,7 +75,8 @@ def Operand.typeScriptOf : Operand → TypeScript.TypeExpression
 
 /-- An operation that the palette offers. -/
 structure Operation where
-  /-- The name of the operation, which its primitive takes after `Operation.`, such as `add`. -/
+  /-- The name of the operation, which its primitive takes after {lit}`Operation.`, such as
+  {lit}`add`. -/
   name : String
   /-- The input ports of its box, each by its name and the type of its operand, in order. -/
   ports : List (String × Operand)

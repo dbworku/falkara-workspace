@@ -11,8 +11,9 @@ its name alone, and a module of the binding the path after the folder of the the
 
 ## Implementation Notes
 
-The checks compare the paths with their expected values by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the paths with their expected values by {lit}`#guard_msgs` on {lit}`#eval`, as
+{lit}`#guard` emits no message on success, which the linter {option}`linter.hashCommand` of Mathlib
+refuses.
 -/
 
 /-- info: ["Colorimetry/Tristimulus", "Functor", "Functor/EffectFunctor"] -/

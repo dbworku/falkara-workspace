@@ -18,9 +18,9 @@ checks the primitive.
 ## Implementation Notes
 
 A structural rule maps a constructor of Lean to a constructor of the target that holds the same
-values, such as `Option.some` to `Option.some`, so it holds by the form of the two alone, while an
-assumption, such as that `Rational.sum` adds two rational numbers, holds only where a vector checks
-it against the value that the kernel of Lean computes.
+values, such as {name}`Option.some` to {lit}`Option.some`, so it holds by the form of the two
+alone, while an assumption, such as that {lit}`Rational.sum` adds two rational numbers, holds only
+where a vector checks it against the value that the kernel of Lean computes.
 
 The trust and the obligation name no target, as a vector holds for every target alike, so every
 target answers to the same obligation, and the rules of a target lie in its binding.

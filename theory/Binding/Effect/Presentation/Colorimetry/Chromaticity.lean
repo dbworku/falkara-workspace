@@ -11,8 +11,8 @@ import Falkara.Presentation.Colorimetry.Chromaticity
 /-!
 # Chromaticity
 
-The module gives the declarations of `Falkara.Presentation.Colorimetry.Chromaticity` that the
-translator writes as TypeScript their names and their comments there.
+The module gives the declarations of {module}`Falkara.Presentation.Colorimetry.Chromaticity` that
+the translator writes as TypeScript their names and their comments there.
 -/
 
 export_typescript Falkara.Presentation.Chromaticity

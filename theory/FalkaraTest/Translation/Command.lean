@@ -7,8 +7,8 @@ import Translation.Rules
 /-!
 # Command
 
-The module defines the checks of the commands `translation_rule`, `translation_vector`,
-`translation_sample`, and `translation_value`. The
+The module defines the checks of the commands {lit}`translation_rule`, {lit}`translation_vector`,
+{lit}`translation_sample`, and {lit}`translation_value`. The
 command records a rule with its constant, as Lean resolves it, its number of arguments, where it
 holds, at every first argument, at one that a constant names, or at one that is a parameter, and
 its action, a former, a structural part, a primitive, a combinator, or an erasure, and a rule at
@@ -16,23 +16,24 @@ one domain comes before a rule at every first argument, while a combinator is ne
 application. It refuses a name that names no constant, a number of
 arguments beyond the binders of the type of the constant, an erasure beyond the arguments, a word
 that names no former, and a second rule of one constant at one number of arguments and one domain.
-The command `translation_vector` records a vector of a primitive, and of a function by its whole
-name, and refuses an identifier that names neither and a vector of a function whose value never
-names the function. The command `translation_sample`
+The command {lit}`translation_vector` records a vector of a primitive, and of a function by its
+whole name, and refuses an identifier that names neither and a vector of a function whose value
+never names the function. The command {lit}`translation_sample`
 records the sample of a constant, and refuses a sample that is no definition or whose value applies
-another constant, and a second sample of one constant. The command `translation_value`
+another constant, and a second sample of one constant. The command {lit}`translation_value`
 records the equation of a closed declaration, and refuses a declaration that is no theorem, a
 theorem that is no equality of the declaration and a closed term, and a second equation of one
 declaration. The list of the rules gives the
-sum of two rational numbers its primitive at `Rat` alone, the map of a monad at a parameter and
-at the model of Effect alone, never at the options, every combinator of the wiring of machines the
-machine of the theory of its name, which an application still reads as the function that it is,
-and the one value of the type of one value its structural part.
+sum of two rational numbers its primitive at {name}`Rat` alone, the map of a monad at a parameter
+and at the model of Effect alone, never at the options, every combinator of the wiring of machines
+the machine of the theory of its name, which an application still reads as the function that it
+is, and the one value of the type of one value its structural part.
 
 ## Implementation Notes
 
-The checks compare the records with their expected values by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the records with their expected values by {lit}`#guard_msgs` on {lit}`#eval`,
+as {lit}`#guard` emits no message on success, which the linter {option}`linter.hashCommand` of
+Mathlib refuses.
 -/
 
 public section

@@ -16,8 +16,8 @@ import Lean.Message
 /-!
 # Counterpart
 
-The module defines the attribute `counterpart`, which gives a declaration its counterpart outside
-Lean, the item of a work that the declaration states, and the items that its
+The module defines the attribute {lit}`counterpart`, which gives a declaration its counterpart
+outside Lean, the item of a work that the declaration states, and the items that its
 fields state. A declaration takes the attribute above it, as
 
 ```
@@ -27,24 +27,24 @@ fields state. A declaration takes the attribute above it, as
 structure Chromaticity where
 ```
 
-with `<work> <label>` the item that the declaration states, as a reference names the work and then
-the place in it, `<work>` the name of the declaration of the work and `<label>` the
+with {lit}`<work> <label>` the item that the declaration states, as a reference names the work and
+then the place in it, {lit}`<work>` the name of the declaration of the work and {lit}`<label>` the
 label of the item as the work writes it, a string, or the name of the declaration where the item is
-one, such as an item of Mathlib, then a clause `(<field> := <label>)` for every field with the
+one, such as an item of Mathlib, then a clause {lit}`(<field> := <label>)` for every field with the
 item that it states, of the work of the declaration unless the clause names another before the
 label. A declaration whose fields cite nothing takes the item alone, as
-`@[counterpart Jacobs.introductionToCoalgebra "(2.22)"]`. A declaration that states no item of a
-work takes `none` in place of the work and the reason it states none in place of the label, as
-`@[counterpart none "a candidate for a contribution to Mathlib"]`, and its fields state no item
-either unless a clause names the work of its item. In short, the attribute takes the form
+{lit}`@[counterpart Jacobs.introductionToCoalgebra "(2.22)"]`. A declaration that states no item of
+a work takes {lit}`none` in place of the work and the reason it states none in place of the label,
+as {lit}`@[counterpart none "a candidate for a contribution to Mathlib"]`, and its fields state no
+item either unless a clause names the work of its item. In short, the attribute takes the form
 
 ```
 counterpart [<work> <label> | none <reason>]
   (<field> := [<work>] <label>)*
 ```
 
-with brackets around what a declaration may leave out, `|` between two forms of which it takes one,
-and `*` after what it may repeat.
+with brackets around what a declaration may leave out, {lit}`|` between two forms of which it takes
+one, and {lit}`*` after what it may repeat.
 
 ## Implementation Notes
 
@@ -55,15 +55,15 @@ declares fails to elaborate.
 
 A field takes no attribute of its own in Lean, so its structure gives the item that the field
 states in a clause, which the attribute records for the projection of the field, such as
-`Chromaticity.x`. A clause of a field takes `:=` for its item, as Mathlib gives a value.
+{lit}`Chromaticity.x`. A clause of a field takes {lit}`:=` for its item, as Mathlib gives a value.
 
 The reason that a declaration states no item lies in a record of its own, beside the record of the
 citations, so a program that reads the citations finds an item for every citation it reads. The
-attribute reads `none` before it resolves a name, so `none` never names a work.
+attribute reads {lit}`none` before it resolves a name, so {lit}`none` never names a work.
 
 The attribute runs while a module compiles, so it lies in a meta section, and it writes into the
-record of `Citation.Citation`, which it imports at both phases, as its functions name the item of a
-work.
+record of {module}`Citation.Citation`, which it imports at both phases, as its functions name the
+item of a work.
 -/
 
 public meta section
@@ -115,7 +115,7 @@ of the declaration unless the clause names another before the label. -/
 syntax citationClause := "(" ident " := " fieldItem ")"
 
 /-- The syntax of the attribute that gives a declaration its counterpart outside Lean: the item of a
-work that it states, or `none` and the reason it states none, and the items that its fields
+work that it states, or {lit}`none` and the reason it states none, and the items that its fields
 state. -/
 syntax (name := counterpart) "counterpart" (ppSpace ident ppSpace counterpartLabel)?
   (ppSpace citationClause)* : attr

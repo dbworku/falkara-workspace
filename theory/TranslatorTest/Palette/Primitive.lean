@@ -13,15 +13,16 @@ whose source of TypeScript is its constructor, and a function of a walker takes 
 input port, its other parameter as a parameter, and an output port of the walker it gives, while a
 function whose type parameter occurs in the type of no parameter and a declaration without a
 definition refuse. In a diagram of signals, a primitive that takes no input and gives a machine
-alone takes the inputs of the machine at `input`, gives its outputs at `output`, and takes its
-state as the parameter `state` where the state holds more than the one value of the type of one
-value, while a primitive with an input takes no ports of signals, and of the plumbing the delay
+alone takes the inputs of the machine at {lit}`input`, gives its outputs at {lit}`output`, and takes
+its state as the parameter {lit}`state` where the state holds more than the one value of the type of
+one value, while a primitive with an input takes no ports of signals, and of the plumbing the delay
 alone is marked as the delay.
 
 ## Implementation Notes
 
-The checks compare the primitives with their expected values by `#guard_msgs` on `#eval`, as
-`#guard` emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the primitives with their expected values by {lit}`#guard_msgs` on
+{lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 
 The checks state their module of the core by hand, so that a kind of system and a function of it
 stand apart from the reading of the theory.

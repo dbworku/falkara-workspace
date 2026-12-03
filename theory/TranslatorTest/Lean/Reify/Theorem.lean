@@ -14,8 +14,8 @@ the way a test compares the two sides, as values, and a reason where the theorem
 ## Implementation Notes
 
 The checks compare the parts of the trees that hold no expression of Lean with their expected
-values by `#guard_msgs` on `#eval`, as `#guard` emits no message on success, which the linter
-`linter.hashCommand` of Mathlib refuses.
+values by {lit}`#guard_msgs` on {lit}`#eval`, as {lit}`#guard` emits no message on success, which
+the linter {option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 open Translator Translator.Lean

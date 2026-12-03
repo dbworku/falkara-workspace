@@ -21,29 +21,28 @@ constructor that brands a value, a function takes a type of its signature, and a
 constant that holds the value, a rational number as an integer or a quotient and a structure as its
 constructor, from the right side of its equation where the rules give it one, all named without
 the namespace of their module and with their documentation comments. A bundled structure of
-Mathlib, the clock of the fixture `Clock`, takes an interface with a type parameter in place of its
-state space and a function in place of its transition, a constructor of the fields that a caller
-writes, and a primitive constructor at every monad that passes them to the primitive constructor of
-the clockwork, its root, and the chiming clock of the fixture takes its chimes as a type parameter
-before the state space, which TypeScript reads as covariant, and a pair as a tuple that TypeScript
-keeps read-only. The clockwork
-of the fixture, the coalgebra of Mathlib with its category and its functor as parameters, takes its
-category as the category of types and its functor as a type parameter
-constrained to a type lambda of Effect, which `HKT.Kind` applies to the state space and which the
-first of the two calls of its constructor takes, and, as the root of every clock, a brand named
-after the theory and the clockwork, a prototype, an interface that extends `Pipeable` and holds the
-brand, a primitive constructor of the fields of any clock, and a guard, and the functor
-of the chimes takes an interface that extends the type lambda, with the pair of a chime and the
-object of the lambda, `this['Target']`, as its type. The curried functor of the dials, which maps
-the opposite of the types, takes a type parameter for a type of settings, which TypeScript reads as
-contravariant, and the gear train, a composite of two functors, takes a type parameter for each of
-them, which `HKT.Kind` applies one inside the other. The lantern of the fixture `Lamp` takes its
-type of lights as the type parameter and its light as the field, with its comment, that the clauses
-of the command `export_typescript` of the lantern give in another module, and is a root of its own.
-A function value takes the
-name of its type where its type is a type parameter, such as `state` for `State`, and `value`
-otherwise. A value of a type with no value in TypeScript, a value of a structure of another module,
-and a declaration that the theory never gives a counterpart in TypeScript take none.
+Mathlib, the clock of the fixture {lit}`Clock`, takes an interface with a type parameter in place of
+its state space and a function in place of its transition, a constructor of the fields that a
+caller writes, and a primitive constructor at every monad that passes them to the primitive
+constructor of the clockwork, its root, and the chiming clock of the fixture takes its chimes as a
+type parameter before the state space, which TypeScript reads as covariant, and a pair as a tuple
+that TypeScript keeps read-only. The clockwork of the fixture, the coalgebra of Mathlib with its
+category and its functor as parameters, takes its category as the category of types and its functor
+as a type parameter constrained to a type lambda of Effect, which {lit}`HKT.Kind` applies to the
+state space and which the first of the two calls of its constructor takes, and, as the root of
+every clock, a brand named after the theory and the clockwork, a prototype, an interface that
+extends {lit}`Pipeable` and holds the brand, a primitive constructor of the fields of any clock, and
+a guard, and the functor of the chimes takes an interface that extends the type lambda, with the
+pair of a chime and the object of the lambda, {lit}`this['Target']`, as its type. The curried
+functor of the dials, which maps the opposite of the types, takes a type parameter for a type of
+settings, which TypeScript reads as contravariant, and the gear train, a composite of two functors,
+takes a type parameter for each of them, which {lit}`HKT.Kind` applies one inside the other. The
+lantern of the fixture {lit}`Lamp` takes its type of lights as the type parameter and its light as
+the field, with its comment, that the clauses of the command {lit}`export_typescript` of the lantern
+give in another module, and is a root of its own. A function value takes the name of its type where
+its type is a type parameter, such as {lit}`state` for {lit}`State`, and {lit}`value` otherwise. A
+value of a type with no value in TypeScript, a value of a structure of another module, and a
+declaration that the theory never gives a counterpart in TypeScript take none.
 -/
 
 public section

@@ -15,7 +15,7 @@ meta import Mathlib.Init -- shake: keep
 # Diagnostics
 
 The module defines the diagnostics of a design, which the editor reads from the file
-`<Name>.design.diagnostics.json` and from the answer of the checker: the name of the design,
+{lit}`<Name>.design.diagnostics.json` and from the answer of the checker: the name of the design,
 whether Lean accepts it, every refusal with its kind, the box, the port, and the parameter that it
 names, and its message, the type of every box that the kernel of Lean checks, and its term in Lean,
 its expression in Effect, and the name that its program binds the expression to, each by the id of
@@ -28,9 +28,10 @@ every run.
 
 ## Implementation Notes
 
-The diagnostics print their own JSON text rather than an object of `Lean.Json`, which orders its
-fields by their names, so that the fields keep the order of the schema `Diagnostics` of the
-editor. The run is an object of `Lean.Json` within the text, as no schema orders its fields.
+The diagnostics print their own JSON text rather than an object of {name}`Lean.Json`, which orders
+its fields by their names, so that the fields keep the order of the schema {lit}`Diagnostics` of
+the editor. The run is an object of {name}`Lean.Json` within the text, as no schema orders its
+fields.
 -/
 
 public section
@@ -38,7 +39,7 @@ public section
 namespace Translator
 
 /-- What the diagnostics of a design say of a box that the kernel of Lean checks and the program
-`design` translates into Effect. -/
+{lit}`design` translates into Effect. -/
 structure Design.Term where
   /-- The term of the box in Lean. -/
   lean : String
@@ -71,14 +72,14 @@ def Design.Run.toJson (run : Design.Run) : Lean.Json :=
 structure Design.Diagnostics where
   /-- The name of the design. -/
   design : String
-  /-- The refusals of the design, in the order that the program `design` or the checker meets
+  /-- The refusals of the design, in the order that the program {lit}`design` or the checker meets
   them. -/
   refusals : List DesignRefusal
   /-- The type in Lean of the term of every box that the kernel of Lean checks, by the id of the
   box. -/
   types : List (String × String)
-  /-- What the diagnostics say of every box that the kernel of Lean checks and the program `design`
-  translates into Effect, by the id of the box. -/
+  /-- What the diagnostics say of every box that the kernel of Lean checks and the program
+  {lit}`design` translates into Effect, by the id of the box. -/
   terms : List (String × Design.Term)
   /-- The run of a diagram of signals that Lean accepts, none for a design and for a refused
   diagram. -/
@@ -91,7 +92,7 @@ def Design.quotedOf (text : String) : String :=
   (Lean.Json.str text).compress
 
 /-- Gives the JSON text of an object of members, each the JSON text of its value by its name, on a
-line of its own at an indentation, and `{}` where it has none. -/
+line of its own at an indentation, and {lit}`{}` where it has none. -/
 def Design.objectOf (indentation : String) (members : List (String × String)) : String :=
   if members.isEmpty then "{}" else
   "{\n" ++ ",\n".intercalate (members.map fun (name, value) ↦

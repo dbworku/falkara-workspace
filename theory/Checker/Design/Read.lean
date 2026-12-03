@@ -17,25 +17,25 @@ meta import Mathlib.Init -- shake: keep
 
 The module defines a design of the editor, the boxes of an application, each a primitive of the
 theory with the texts and the values of its parameters, and the wires between their ports, and the
-reading of a design from the JSON text of its file, `<Name>.design.json`, as the editor writes it:
-an object of the boxes, each with its id, its primitive, its position, its parameters, and the
+reading of a design from the JSON text of its file, {lit}`<Name>.design.json`, as the editor writes
+it: an object of the boxes, each with its id, its primitive, its position, its parameters, and the
 values of its parameters where it has any, and of the wires, each from an output port to an input
 port, each port by its box and its name. The reading refuses a text
 that is no JSON or no design, and a design that the editor never makes, one that breaks an
 invariant of a design: two boxes share an id, a wire joins a box that the design lacks, or two
-wires enter one input port. A diagram of signals, `<Name>.wiring.json`, takes the same form. The
-module defines as well the order of the boxes of a design where every box follows the boxes wired
-into it.
+wires enter one input port. A diagram of signals, {lit}`<Name>.wiring.json`, takes the same form.
+The module defines as well the order of the boxes of a design where every box follows the boxes
+wired into it.
 
 ## Implementation Notes
 
 A box keeps no position, as Lean reads none, while the reading still requires one of numbers, so
-that it reads the designs that the schema `Design` of the editor reads and no other.
+that it reads the designs that the schema {lit}`Design` of the editor reads and no other.
 
 The invariants of a design are data, stated once here: the reading holds the JSON of a file to
-them by `Design.Invariant.holds`, and the program `design` writes from them the checks of the
-schema `Design` of the editor, each with the message of its refusal, so the editor and Lean refuse
-the same files for the same reasons.
+them by {lit}`Design.Invariant.holds`, and the program {lit}`design` writes from them the checks of
+the schema {lit}`Design` of the editor, each with the message of its refusal, so the editor and
+Lean refuse the same files for the same reasons.
 
 The order places the boxes round after round, every box whose wires leave placed boxes alone, in the
 order of the file within a round, from the boxes placed before the first round, which a diagram of

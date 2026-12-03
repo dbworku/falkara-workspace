@@ -11,16 +11,17 @@ import Falkara.Simulation.Coalgebra.DeterministicAutomaton
 /-!
 # Deterministic Automaton
 
-The module gives the declarations of `Falkara.Simulation.Coalgebra.DeterministicAutomaton` that the
-translator writes as TypeScript their names and their comments there.
+The module gives the declarations of {module}`Falkara.Simulation.Coalgebra.DeterministicAutomaton`
+that the translator writes as TypeScript their names and their comments there.
 
 ## Implementation Notes
 
 TypeScript writes both streams of the behavior as streams of Effect, which takes a stream of inputs
 that may fail or need services and passes both on to the outputs, and the behavior by the scan of
 Effect. A stream of Effect may end, and the translator assumes that the scan of Effect gives upon
-inputs that end the prefix that `take_behavior_append` states and ends after it, which no test of a
-rule checks.
+inputs that end the prefix that
+{name}`Falkara.Simulation.DeterministicAutomaton.take_behavior_append` states and ends after it,
+which no test of a rule checks.
 -/
 
 export_typescript Falkara.Simulation.DeterministicAutomaton

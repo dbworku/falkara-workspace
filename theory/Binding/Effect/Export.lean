@@ -13,8 +13,8 @@ public import Lean.EnvExtension
 The module defines a declaration that the translator writes as TypeScript, the documentation
 comment and the clauses that it takes there, the documentation comments of the functions that the
 translator derives from it, each by its role, and the record of every such declaration, which the
-command `export_typescript` of `Binding.Effect.ExportTypeScript` fills while a module compiles and
-the translator reads when it runs.
+command {lit}`export_typescript` of {lit}`Binding.Effect.ExportTypeScript` fills while a module
+compiles and the translator reads when it runs.
 
 ## Implementation Notes
 
@@ -25,7 +25,7 @@ which imports this module at both phases.
 The exports lie in an extension of the environment rather than in a parametric attribute, as a
 parametric attribute takes a single value of a fixed form. An export is looked up in the entries of
 every module rather than in a state of the extension, as the translator imports the theory without
-the states of the extensions, as `TagAttribute.hasTag` of Lean looks a tag up.
+the states of the extensions, as {lit}`TagAttribute.hasTag` of Lean looks a tag up.
 -/
 
 public section
@@ -71,7 +71,7 @@ def Derived.order : List Derived :=
   [.schema, .constructor, .primitiveConstructor, .guard, .effectConstructor, .axioms, .instance,
     .effect]
 
-/-- Gives the word that names a role in the command `export_typescript`. -/
+/-- Gives the word that names a role in the command {lit}`export_typescript`. -/
 def Derived.word : Derived → String
   | .schema => "schema"
   | .constructor => "constructor"
@@ -104,8 +104,8 @@ initialize exportExtension : Lean.SimplePersistentEnvExtension Export Unit ←
   }
 
 /-- Tells whether a declaration labels a structure: whether it is the structure or a declaration
-whose value is the structure, such as `abbrev Coalgebra := @CategoryTheory.Endofunctor.Coalgebra`.
--/
+whose value is the structure, such as
+{lit}`abbrev Coalgebra := @CategoryTheory.Endofunctor.Coalgebra`. -/
 def labels (environment : Lean.Environment) (declaration structureName : Lean.Name) : Bool :=
   declaration == structureName ||
     match (environment.find? declaration).bind (·.value?) with

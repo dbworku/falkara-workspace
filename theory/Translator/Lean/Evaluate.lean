@@ -24,32 +24,34 @@ variable or a metavariable, or the reduction runs out of fuel.
 
 ## Implementation Notes
 
-The evaluation takes the environment alone and no elaboration, so it reduces by `Lean.Kernel.whnf`,
-the reduction of the kernel that checks every proof of the theory, rather than by the reduction of
-the elaborator, which follows the transparency that an attribute such as `@[irreducible]` sets.
+The evaluation takes the environment alone and no elaboration, so it reduces by
+{name}`Lean.Kernel.whnf`, the reduction of the kernel that checks every proof of the theory, rather
+than by the reduction of the elaborator, which follows the transparency that an attribute such as
+{attr}`@[irreducible]` sets.
 
 The evaluation is sound, as every step of the kernel gives an expression that is definitionally
 equal to the one before it, so the literal that the evaluation reads is the value that Lean gives
-the expression. A rational number reduces to the structure `Rat` and a field of it to a constructor
-of `Int` or a literal of `Nat`, whatever instance builds the number, those of the core of Lean or
-those of Mathlib alike: the projections `Rat.num` and `Rat.den` unfold the operations of `Rat`,
-such as `Rat.inv` and `Rat.normalize`, into operations of `Int`, which reduce by their recursors to
-operations of `Nat`, and the kernel computes the operations of `Nat` on literals, such as
-`Nat.gcd` and `Nat.div`, by its extension for literals, without unfolding their definitions. The
-evaluation reads a field by its head alone and reduces its arguments further, as the kernel reduces
-an expression to its weak head normal form, such as `Int.ofNat` of a quotient of literals.
+the expression. A rational number reduces to the structure {name}`Rat` and a field of it to a
+constructor of {name}`Int` or a literal of {name}`Nat`, whatever instance builds the number, those
+of the core of Lean or those of Mathlib alike: the projections {name}`Rat.num` and {name}`Rat.den`
+unfold the operations of {name}`Rat`, such as {name}`Rat.inv` and {name}`Rat.normalize`, into
+operations of {name}`Int`, which reduce by their recursors to operations of {name}`Nat`, and the
+kernel computes the operations of {name}`Nat` on literals, such as {name}`Nat.gcd` and
+{name}`Nat.div`, by its extension for literals, without unfolding their definitions. The evaluation
+reads a field by its head alone and reduces its arguments further, as the kernel reduces an
+expression to its weak head normal form, such as {name}`Int.ofNat` of a quotient of literals.
 
 A string reduces to the structure of its bytes rather than to a literal, so the evaluation reads it
-by the list of its characters, `String.toList`, and a character by its code point, `Char.toNat`,
-which the kernel reduces to a literal.
+by the list of its characters, {name}`String.toList`, and a character by its code point,
+{name}`Char.toNat`, which the kernel reduces to a literal.
 
 An expression that holds a free variable or a metavariable has no value, as the kernel never
 reduces either, such as a literal whose instance an elaboration leaves unsynthesized, so the
 evaluation refuses it before it reduces anything, with the reason.
 
 Every evaluation takes fuel, a step for every level of a structure and for every successor of a
-natural number that the kernel gives as `Nat.succ` rather than as a literal, and refuses where it
-runs out, so it ends on every expression.
+natural number that the kernel gives as {name}`Nat.succ` rather than as a literal, and refuses
+where it runs out, so it ends on every expression.
 -/
 
 public section
@@ -84,8 +86,8 @@ def integerOf (environment : Lean.Environment) (fuel : Nat) (expression : Lean.E
   | .app (.const ``Int.negSucc _) value => return -((← naturalOf environment fuel value) : Int) - 1
   | reduced => throw (.noInteger expression reduced)
 
-/-- Gives the rational number that the kernel of Lean reduces an expression of `Rat` to, by its
-numerator and its denominator, or refuses with the reason where either reduces to no literal. -/
+/-- Gives the rational number that the kernel of Lean reduces an expression of {name}`Rat` to, by
+its numerator and its denominator, or refuses with the reason where either reduces to no literal. -/
 def rationalOf (environment : Lean.Environment) (fuel : Nat) (expression : Lean.Expr) :
     Except Refusal Core.Value := do
   return .rational
@@ -220,8 +222,8 @@ def resultOf {α : Type} (environment : Lean.Environment) (packageNamespace name
 
 /-- Gives the results of the computations of the prefixes of a closed expression of a stream in the
 monad of the computations that read requirements of one value, at every count from 0 to a last
-count, each as `resultOf` gives it at the list of the elements, or refuses with the reason where the
-type is no such stream or a prefix has no result. -/
+count, each as {name}`resultOf` gives it at the list of the elements, or refuses with the reason
+where the type is no such stream or a prefix has no result. -/
 def prefixResultsOf (environment : Lean.Environment) (packageNamespace name : Lean.Name)
     (fuel : Nat) (type expression : Lean.Expr) (last : Nat) :
     Except Refusal (List (Core.Value ⊕ Core.Value)) := do
@@ -282,8 +284,8 @@ where
     | reduced => throw (.noResult value reduced)
 
 /-- Gives the value of a closed expression of a type of the theory for a declaration of a module, as
-`literalOf` gives it, or refuses with the reason where the expression or its type holds a variable
-or a metavariable. -/
+{name}`literalOf` gives it, or refuses with the reason where the expression or its type holds a
+variable or a metavariable. -/
 def valueOf (environment : Lean.Environment) (packageNamespace name : Lean.Name) (fuel : Nat)
     (type expression : Lean.Expr) : Except Refusal Core.Value :=
   if expression.hasFVar || expression.hasMVar || expression.hasLevelMVar || type.hasFVar ||

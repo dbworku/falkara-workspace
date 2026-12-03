@@ -11,16 +11,16 @@ import Falkara.Simulation.Coalgebra.ResumptionCoalgebra
 /-!
 # Resumption Coalgebra
 
-The module gives the declarations of `Falkara.Simulation.Coalgebra.ResumptionCoalgebra` that the
-translator writes as TypeScript their names and their comments there.
+The module gives the declarations of {module}`Falkara.Simulation.Coalgebra.ResumptionCoalgebra`
+that the translator writes as TypeScript their names and their comments there.
 
 ## Implementation Notes
 
-The result of a resumption coalgebra takes the type parameter `Done` in TypeScript, as Effect names
-the value that a channel ends with, and the step takes `Result.Result` of Effect, which succeeds
-with an output and the next state and fails with the result, as a coalgebra of the functor either
-goes on or ends. The channel takes its name from the channel of Effect, which emits the outputs and
-ends with the result.
+The result of a resumption coalgebra takes the type parameter {lit}`Done` in TypeScript, as Effect
+names the value that a channel ends with, and the step takes {lit}`Result.Result` of Effect, which
+succeeds with an output and the next state and fails with the result, as a coalgebra of the functor
+either goes on or ends. The channel takes its name from the channel of Effect, which emits the
+outputs and ends with the result.
 -/
 
 export_typescript Falkara.Simulation.ResumptionCoalgebra

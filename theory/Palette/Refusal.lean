@@ -12,8 +12,8 @@ public import Lean.Message
 
 The module defines the refusals of the palette, a failure for every declaration of the theory that
 has no primitive in the palette, for rules of the translator that give no grammar of the wiring of
-machines, and for a call of the program `palette` with other arguments than it takes, each with the
-message that it renders.
+machines, and for a call of the program {lit}`palette` with other arguments than it takes, each
+with the message that it renders.
 
 ## Implementation Notes
 
@@ -25,8 +25,8 @@ public section
 
 namespace Translator
 
-/-- A reason why the palette takes no primitive of a declaration, or the program `palette` writes
-no palette. -/
+/-- A reason why the palette takes no primitive of a declaration, or the program {lit}`palette`
+writes no palette. -/
 inductive PaletteRefusal where
   /-- A declaration has no primitive in the palette, as the palette has no type for a type of its
   ports or its parameters. -/

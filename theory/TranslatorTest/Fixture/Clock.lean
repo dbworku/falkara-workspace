@@ -11,7 +11,7 @@ import Binding.Effect.ExportTypeScript
 The module defines the bundled structures that the checks of the translator write, a clock, which is
 a coalgebra of the identity functor on types of Mathlib: a field whose value is a type, its state
 space, and a field whose value is a morphism of the category of types into the object of a functor,
-its transition, and a chiming clock, which is a coalgebra of the functor $X \mapsto B \times X$, a
+its transition, and a chiming clock, which is a coalgebra of the functor $`X \mapsto B \times X`, a
 transition into a pair, with a type parameter of its own, its chimes. The module defines as well a
 clockwork, the coalgebra of Mathlib as it stands, with its category and its functor as parameters,
 which labels the coalgebra of Mathlib and so is the root of every clock, with the comments of its
@@ -20,11 +20,11 @@ checks write as a type lambda of Effect, and the curried functor of the chimes, 
 of Mathlib as it stands, which the checks write as a type lambda with a type parameter for the type
 of chimes, the curried functor of the dials, the coyoneda embedding of Mathlib as it stands, which
 maps the opposite of the types and which the checks write as a type lambda with a type parameter
-for the type of settings, named `Setting` by a clause of the command `export_typescript`, a gear,
-the functor of Mathlib as it stands, which the checks write as a type class of Effect with its
-action on types named `Motion` by a clause of the command, and a gear train, the composite of
-Mathlib as it stands, which the checks write as a type lambda with a type parameter for each of its
-functors, named `Driver` and `Follower` by the command.
+for the type of settings, named {lit}`Setting` by a clause of the command
+{lit}`export_typescript`, a gear, the functor of Mathlib as it stands, which the checks write as a
+type class of Effect with its action on types named {lit}`Motion` by a clause of the command, and a
+gear train, the composite of Mathlib as it stands, which the checks write as a type lambda with a
+type parameter for each of its functors, named {lit}`Driver` and {lit}`Follower` by the command.
 -/
 
 @[expose] public section

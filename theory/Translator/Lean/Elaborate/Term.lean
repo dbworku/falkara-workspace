@@ -42,8 +42,8 @@ take their types.
 
 The zip of two streams takes the pair constructor as its function alone, and a target zips into
 pairs, so the translation keeps the two streams alone. The map of a stream by a component of a pair
-takes a function of one parameter, `value`, that takes the component apart as the elements of the
-stream are, records or tuples.
+takes a function of one parameter, {lit}`value`, that takes the component apart as the elements of
+the stream are, records or tuples.
 
 The unfold of a stream or a sequence takes a step that gives a pair, while the structure of a
 coalgebra gives the record of its functor, which Lean takes for the same pair. A step that gives a
@@ -55,9 +55,10 @@ translation takes as an argument, so it names no target.
 
 The body of a function in a monad translates once, at the monad that the function takes as a
 parameter, and takes the identity monad by a pass of its own, which erases the operations of the
-monad, as `pure`, `<$>`, `>>=`, and `Applicative.map₂` of the identity monad are the value, the
-application, the binding, and the application to two values, which the round trip of the translator
-checks against the definition at the identity monad, so the erasure adds no trust.
+monad, as {name}`pure`, {lit}`<$>`, {lit}`>>=`, and {lit}`Applicative.map₂` of the identity monad
+are the value, the application, the binding, and the application to two values, which the round
+trip of the translator checks against the definition at the identity monad, so the erasure adds no
+trust.
 
 Every translation takes fuel, a step for every node, and refuses where it runs out, so it ends on
 every tree.

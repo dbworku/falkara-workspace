@@ -11,10 +11,11 @@ public import Core.Declaration
 # Specification
 
 The module defines a theorem as a declarative test: the data that the test draws for every variable,
-the hypotheses whose breaking values it skips, the values that the leading `have`s of the conclusion
-bind, the two sides of the conclusion, and the way it compares them. It defines as well a law of the
-class of functors as a test of an instance: the instance at its type arguments, the data of the
-morphisms of the law and of a value of the functor, which the predicate of the law takes.
+the hypotheses whose breaking values it skips, the values that the leading {lit}`have`s of the
+conclusion bind, the two sides of the conclusion, and the way it compares them. It defines as well
+a law of the class of functors as a test of an instance: the instance at its type arguments, the
+data of the morphisms of the law and of a value of the functor, which the predicate of the law
+takes.
 
 ## Implementation Notes
 
@@ -37,7 +38,8 @@ namespace Translator.Core
 
 /-- The data that a test draws for a value. -/
 inductive Draw where
-  /-- One of three values, `0`, `1`, and `2`, for a type variable or a state space. -/
+  /-- One of three values, {lean}`0`, {lean}`1`, and {lean}`2`, for a type variable or a state
+  space. -/
   | values
   /-- The value of the type of one value. -/
   | unit
@@ -164,7 +166,7 @@ structure Specification where
   variables : List Variable
   /-- The hypotheses, in the order of the theorem. -/
   hypotheses : List Hypothesis
-  /-- The values that the leading `have`s of the conclusion bind, by their names. -/
+  /-- The values that the leading {lit}`have`s of the conclusion bind, by their names. -/
   haves : List (String × Term)
   /-- The left side of the conclusion. -/
   left : Term

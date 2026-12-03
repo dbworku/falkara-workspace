@@ -13,9 +13,10 @@ import Translation.Command
 # Model
 
 The module defines the model of Effect, the effect functor, the monad of the computations that read
-requirements of a type `R` and either fail with a failure of a type `E` or give a value, as the
-monad transformer `ReaderT` of Lean over the monad of exceptions `Except` states it, and the action
-of the functor of the effects on a morphism, which a translator reads as the body of its instance.
+requirements of a type {lit}`R` and either fail with a failure of a type {lit}`E` or give a value,
+as the monad transformer {name}`ReaderT` of Lean over the monad of exceptions {name}`Except` states
+it, and the action of the functor of the effects on a morphism, which a translator reads as the
+body of its instance.
 
 ## Implementation Notes
 
@@ -28,12 +29,12 @@ effect of Effect may also wait, as the laws of the monad hold alike.
 
 The model lies in the binding rather than in the theory, as no definition and no theorem of the
 theory names it: every function on the systems is stated for every lawful monad, and the translator
-finds the model by its shape, a declaration whose value is `ReaderT R (Except E)`, rather than by
-its name.
+finds the model by its shape, a declaration whose value is {lit}`ReaderT R (Except E)`, rather
+than by its name.
 
 The action of the functor of the effects names its functor, the computations that read
 requirements and may fail, as Lean infers no functor from the object of the functor of Mathlib, and
-it lies beside the model rather than among the equations of `Translation.Instances`, as the
+it lies beside the model rather than among the equations of {lit}`Translation.Instances`, as the
 translation names no binding.
 -/
 
@@ -47,7 +48,6 @@ universe u
 
 -- The documentation names its source in Verso, as the documentation of the theory does, so that
 -- the translator reads it.
-set_option doc.verso true in
 /-- The effect functor, the monad of the computations that read requirements of type {lit}`R` and
 either fail with a failure of type {lit}`E` or give a value, which leaves out what an effect of
 Effect does beyond that: fibers, interruption, concurrency, asynchrony, defects, scopes, schedules,

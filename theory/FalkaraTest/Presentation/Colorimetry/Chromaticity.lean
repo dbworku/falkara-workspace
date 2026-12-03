@@ -6,20 +6,18 @@ public import Falkara.Presentation.Colorimetry.Chromaticity
 # Chromaticity
 
 The module defines the checks of the chromaticity against the vocabulary of the CIE, CIE 015, and
-CSS Color 4. The first check compares the coordinate $z = 1 - x - y$ of the chromaticity with the
-quotient of the tristimulus value $Z$ and the sum $X + Y + Z$. The second compares the chromaticity
-coordinates of the white, rounded as Table 9.1 of CIE 015 rounds them, with the values that the
-theory sets beside those of the table. The third compares the chromaticity coordinates of the
-white, rounded to four decimal places, with the white point of D65 that CSS Color 4 gives.
+CSS Color 4. The first check compares the coordinate $`z = 1 - x - y` of the chromaticity with the
+quotient of the tristimulus value $`Z` and the sum $`X + Y + Z`. The second compares the
+chromaticity coordinates of the white, rounded as Table 9.1 of CIE 015 rounds them, with the values
+that the theory sets beside those of the table. The third compares the chromaticity coordinates of
+the white, rounded to four decimal places, with the white point of D65 that CSS Color 4 gives.
 
 ## Implementation Notes
 
-The check of the white is proved by `decide +kernel`, as `native_decide` proves every statement by
-an axiom of its own, which asserts the result the compiler computes and lies beyond `propext`,
-`Classical.choice`, and `Quot.sound`.
+The check of the white is proved by {tactic}`decide +kernel`, as {tactic}`native_decide` proves
+every statement by an axiom of its own, which asserts the result the compiler computes and lies
+beyond {name}`propext`, {name}`Classical.choice`, and {name}`Quot.sound`.
 -/
-
-set_option doc.verso true
 
 public section
 

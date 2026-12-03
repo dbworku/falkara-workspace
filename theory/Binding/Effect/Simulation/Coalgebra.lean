@@ -11,8 +11,8 @@ import Falkara.Simulation.Coalgebra
 /-!
 # Coalgebra
 
-The module gives the declarations of `Falkara.Simulation.Coalgebra` that the translator writes as
-TypeScript their names and their comments there.
+The module gives the declarations of {module}`Falkara.Simulation.Coalgebra` that the translator
+writes as TypeScript their names and their comments there.
 -/
 
 export_typescript Falkara.Simulation.Coalgebra

@@ -20,8 +20,8 @@ constant of the type that its arrow function gives, or of its two signatures whe
 it, an arrow function of its type parameters and of its parameters, each with its type, that gives
 the body of the function, as the term of the body takes
 it, at the type of the result of the function, and the arrow function as the implementation of
-`Function.dual` of Effect where the function is an operation on a type, so that a pipe applies it
-as well. A function whose last parameter is a stream takes an overloaded declaration instead, the
+{lit}`Function.dual` of Effect where the function is an operation on a type, so that a pipe applies
+it as well. A function whose last parameter is a stream takes an overloaded declaration instead, the
 two signatures of its interface and an implementation whose last parameter is optional, which gives
 a function that waits for the stream where the stream is missing, so that a stream pipes into it.
 
@@ -35,14 +35,14 @@ A bundled structure is the call of the primitive constructor of its module on th
 fields, which takes the types of the fields from the result, and every other structure and every
 function that the body names lies in the module of its declaration.
 
-A function whose last parameter is a stream takes the channels `E` and `R` of the stream, which
-the theory does not state, and passes them on to the stream it gives, as its signature does. A
-function at the monad of Effect takes the channels of every parameter that names the monad apart,
+A function whose last parameter is a stream takes the channels {lit}`E` and {lit}`R` of the stream,
+which the theory does not state, and passes them on to the stream it gives, as its signature does.
+A function at the monad of Effect takes the channels of every parameter that names the monad apart,
 and its result their unions, as its signature does. The channels add no trust: TypeScript checks
 that the body gives the stream or the effect of the channels, as every function of Effect that a
-rule names gives the channels of what it takes. `Function.dual` cannot write a function whose last
-parameter is a stream, as it passes the value that a pipe applies it to first, while the function
-takes the stream last.
+rule names gives the channels of what it takes. {lit}`Function.dual` cannot write a function whose
+last parameter is a stream, as it passes the value that a pipe applies it to first, while the
+function takes the stream last.
 -/
 
 public section
@@ -52,7 +52,7 @@ namespace Translator.Effect
 /-- Gives the implementation of a function of the core with a body, which carries its signature
 itself, given the bundled structures of its module and the functions that the modules of the
 package declare, by their modules and their names, or refuses where the body names fewer
-parameters than the signature, a parameter takes the name `undefined` or a name that the
+parameters than the signature, a parameter takes the name {lit}`undefined` or a name that the
 implementation takes for its own, or the lowering of the body refuses. -/
 def implementationOf (context : Context) (bundles : List Core.Reference)
     (functions : List (Lean.Name × String)) (reference : Core.Reference)

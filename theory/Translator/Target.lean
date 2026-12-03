@@ -12,10 +12,10 @@ public import Translator.Refusal
 # Target
 
 The module defines the audit of the rules of a target, which refuses every rule that assumes a
-statement no vector checks, as the obligation of `Translation.Trust` states, every template that
-holds an expression naming a variable it does not bind, and every function of the theory that the
-binding exports and no vector checks, as a target writes every such function from its definition
-by its rules, and a vector checks it at a value that the kernel of Lean computes.
+statement no vector checks, as the obligation of {module}`Translation.Trust` states, every
+template that holds an expression naming a variable it does not bind, and every function of the
+theory that the binding exports and no vector checks, as a target writes every such function from
+its definition by its rules, and a vector checks it at a value that the kernel of Lean computes.
 -/
 
 public section

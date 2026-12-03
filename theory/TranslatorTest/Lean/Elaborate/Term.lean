@@ -21,7 +21,7 @@ import all Falkara.Simulation.Coalgebra.StreamCoalgebra
 The module defines the checks of the translation of term trees into the core: a pair as a record
 where its type names its fields, a component of a tuple by its index, the first element of a stream
 that the test draws as the first element of its data, the map of a stream by a component of a pair
-as a function of `value`, a function of the theory on its explicit arguments, and a function of
+as a function of {lit}`value`, a function of the theory on its explicit arguments, and a function of
 the theory without parameters as its call with no arguments, while a zip by a
 function other than the pair constructor, the first element of a stream that the test does not
 draw, a primitive that the target does not implement, and a constant of which nothing tells refuse
@@ -32,8 +32,9 @@ state.
 
 ## Implementation Notes
 
-The checks compare the translations with their expected values by `#guard_msgs` on `#eval`, as
-`#guard` emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the translations with their expected values by {lit}`#guard_msgs` on
+{lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 public section

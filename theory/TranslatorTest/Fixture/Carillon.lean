@@ -9,11 +9,11 @@ import Binding.Effect.ExportTypeScript
 # Carillon
 
 The module defines a bundled structure with a type constructor as a parameter that the checks of
-the translator write, a carillon, which is a coalgebra of the gear train of the module `Clock` of
-the functor of the chimes and the functor of a lawful monad, the identity monad `Id` unless a monad
-is given, and which extends the clockwork of that module, the resting functor, the identity functor
-of Mathlib as it stands, which labels the identity monad, a belfry, a type constructor that the
-checks write as a type lambda of an effect of Effect, a function of a carillon at the identity
+the translator write, a carillon, which is a coalgebra of the gear train of the module {lit}`Clock`
+of the functor of the chimes and the functor of a lawful monad, the identity monad {name}`Id` unless
+a monad is given, and which extends the clockwork of that module, the resting functor, the identity
+functor of Mathlib as it stands, which labels the identity monad, a belfry, a type constructor that
+the checks write as a type lambda of an effect of Effect, a function of a carillon at the identity
 monad, whose stream holds objects of the functor of the chimes, a function of two carillons into a
 carillon whose state space its definition gives, and a function whose stream holds coproducts of
 the type with one value and the chimes.
@@ -28,8 +28,8 @@ universe u
 /-- The resting functor, which moves no state. -/
 abbrev restingFunctor := @CategoryTheory.Functor.id
 
-/-- A belfry, the monad of the peals that read a rope of type `R` and either fail with a crack of
-type `E` or ring. -/
+/-- A belfry, the monad of the peals that read a rope of type {lit}`R` and either fail with a crack
+of type {lit}`E` or ring. -/
 abbrev Belfry (E R : Type u) : Type u → Type u :=
   ReaderT R (Except E)
 

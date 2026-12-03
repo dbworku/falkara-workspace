@@ -7,10 +7,10 @@ meta import all Checker.Design.Wiring
 # Wiring
 
 The module defines the checks of the compiler of a diagram of signals: the running sum by a
-feedback, `Accumulator`, compiles into the feedback around the machine of one step, which pairs the
-environment with the input of its leaf, runs the leaf beside the environment, and gives the output
-and the value of the delay, from the state of the units, the leaf, and the initial value of the
-delay, while a diagram without a delay compiles into the machine of one step alone. The compiler
+feedback, {lit}`Accumulator`, compiles into the feedback around the machine of one step, which pairs
+the environment with the input of its leaf, runs the leaf beside the environment, and gives the
+output and the value of the delay, from the state of the units, the leaf, and the initial value of
+the delay, while a diagram without a delay compiles into the machine of one step alone. The compiler
 refuses a box of an unknown primitive, a wire into an unknown port, an input port without a wire, a
 diagram without an input or an output, a loop of wires through no delay, a type that no wire fixes,
 a component of a value that is no pair, and a wire into a leaf that carries a type that the leaf
@@ -21,10 +21,12 @@ elaborator of Lean or of its metaprograms.
 
 The checks compile with constants that stand for the types and the combinators of the theory, as the
 compiler compares and builds terms of Lean without elaborating or reducing them, and print a product
-of two types as `A × B` and a selection by the projections `.1` and `.2` of the argument `x`.
+of two types as {lit}`A × B` and a selection by the projections {lit}`.1` and {lit}`.2` of the
+argument {lit}`x`.
 
-The checks compare the results with their expected values by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the results with their expected values by {lit}`#guard_msgs` on {lit}`#eval`, as
+{lit}`#guard` emits no message on success, which the linter {option}`linter.hashCommand` of
+Mathlib refuses.
 -/
 
 open Translator Translator.Wiring

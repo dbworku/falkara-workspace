@@ -12,15 +12,15 @@ import all Mathlib.CategoryTheory.Functor.Basic
 /-!
 # Theory
 
-The module defines the checks of the palettes of the editor that the program `palette` writes for
-the modules of the theory. The bell of the fixture `Bell` takes a primitive of its constructor,
-whose parameter is its structure, a function into a pair, and its peal and its answer take a
-primitive each, whose input port is the bell and whose parameters are its state and the chimes it
-hears, each with the definition that the fixture writes and the declaration of TypeScript of its
-counterpart.
-The carillon of the fixture `Carillon` takes no palette, as its tolls give a stream of sums, which
-the palette has no type for. No primitive of the bell is a leaf of the checker, as each takes type
-parameters, nor the delay, nor takes ports of signals, as none gives a machine, and the palette
+The module defines the checks of the palettes of the editor that the program {lit}`palette` writes
+for the modules of the theory. The bell of the fixture {lit}`Bell` takes a primitive of its
+constructor, whose parameter is its structure, a function into a pair, and its peal and its answer
+take a primitive each, whose input port is the bell and whose parameters are its state and the
+chimes it hears, each with the definition that the fixture writes and the declaration of TypeScript
+of its counterpart.
+The carillon of the fixture {lit}`Carillon` takes no palette, as its tolls give a stream of sums,
+which the palette has no type for. No primitive of the bell is a leaf of the checker, as each takes
+type parameters, nor the delay, nor takes ports of signals, as none gives a machine, and the palette
 holds as well the plumbing of a diagram of signals, the delay marked among it, and the identity of
 the image of the checker that it is given.
 -/

@@ -11,14 +11,14 @@ import Falkara.Simulation.Coalgebra.StreamCoalgebra
 /-!
 # Stream Coalgebra
 
-The module gives the declarations of `Falkara.Simulation.Coalgebra.StreamCoalgebra` that the
-translator writes as TypeScript their names and their comments there.
+The module gives the declarations of {module}`Falkara.Simulation.Coalgebra.StreamCoalgebra` that
+the translator writes as TypeScript their names and their comments there.
 
 ## Implementation Notes
 
 TypeScript writes the steps of a coalgebra in the identity monad as values alone, and the behavior
 as a stream of Effect. The inputs of the Mealy machine of a coalgebra, of the type with one value,
-take the type `void` in TypeScript.
+take the type {lit}`void` in TypeScript.
 -/
 
 export_typescript Falkara.Simulation.StreamCoalgebra

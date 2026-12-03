@@ -18,23 +18,24 @@ sides, each by the member of the module of Effect that it is.
 ## Implementation Notes
 
 A test trusts its harness, as it measures with it and no rule states it, since the harness reads no
-constant of Lean. The schemas draw the values: the three values `0`, `1`, and `2` by
-`Schema.Literals`, the type of one value by `Schema.Void`, a rational number by `Schema.Rational`,
-and an option, a tuple, a result, a record, and an array of the schemas of their parts, and a table
-takes its schema as a `Schema.Constraint`. The data read as values: a stream from its elements by
-`Stream.fromIterable`, and a computation from its result by `Effect.fromResult`. A test runs a
-computation by `Effect.runSync`, observes its result by `Effect.result`, a prefix of a stream by
-`Stream.take` and `Stream.runCollect`, and the outputs and the result of a resumption as one stream
-by `Stream.fromChannel`, `Channel.concatWith`, `Channel.map`, `Channel.succeed`, `Array.map`, and
-`Array.of`, and states the result that it expects by `Result.succeed` and `Result.fail`. A test
-compares two values by `Equal.equals`.
+constant of Lean. The schemas draw the values: the three values {lit}`0`, {lit}`1`, and {lit}`2`
+by {lit}`Schema.Literals`, the type of one value by {lit}`Schema.Void`, a rational number by
+{lit}`Schema.Rational`, and an option, a tuple, a result, a record, and an array of the schemas of
+their parts, and a table takes its schema as a {lit}`Schema.Constraint`. The data read as values: a
+stream from its elements by {lit}`Stream.fromIterable`, and a computation from its result by
+{lit}`Effect.fromResult`. A test runs a computation by {lit}`Effect.runSync`, observes its result
+by {lit}`Effect.result`, a prefix of a stream by {lit}`Stream.take` and {lit}`Stream.runCollect`,
+and the outputs and the result of a resumption as one stream by {lit}`Stream.fromChannel`,
+{lit}`Channel.concatWith`, {lit}`Channel.map`, {lit}`Channel.succeed`, {lit}`Array.map`, and
+{lit}`Array.of`, and states the result that it expects by {lit}`Result.succeed` and
+{lit}`Result.fail`. A test compares two values by {lit}`Equal.equals`.
 
-Some functions of the harness are functions that a rule states as well, such as `Result.succeed`,
-which the rule of the right summand of a sum states, as a test names them to state what it expects
-rather than to compute what a rule writes.
+Some functions of the harness are functions that a rule states as well, such as
+{lit}`Result.succeed`, which the rule of the right summand of a sum states, as a test names them to
+state what it expects rather than to compute what a rule writes.
 
 Every module that writes a test names a function of Effect by its member of the harness alone,
-which `FalkaraTest/Binding/Effect/Harness` checks, so the harness is the whole of what a test
+which {lit}`FalkaraTest/Binding/Effect/Harness` checks, so the harness is the whole of what a test
 trusts beyond the rules. The list of the harness holds every function of the harness once, in the
 order of its declaration, which the same check checks, so the register of the assumptions, which
 the translator writes from the list, names the whole of the harness.
@@ -46,55 +47,57 @@ namespace Translator.Effect
 
 /-- A function of Effect that a test names itself, rather than by a rule. -/
 inductive Harness where
-  /-- `Schema.Literals`, the schema of one of the literals of a list. -/
+  /-- {lit}`Schema.Literals`, the schema of one of the literals of a list. -/
   | schemaLiterals
-  /-- `Schema.Void`, the schema of the type of one value. -/
+  /-- {lit}`Schema.Void`, the schema of the type of one value. -/
   | schemaVoid
-  /-- `Schema.Rational`, the schema of a rational number. -/
+  /-- {lit}`Schema.Rational`, the schema of a rational number. -/
   | schemaRational
-  /-- `Schema.Option`, the schema of an option of a schema. -/
+  /-- {lit}`Schema.Option`, the schema of an option of a schema. -/
   | schemaOption
-  /-- `Schema.Tuple`, the schema of a tuple of schemas. -/
+  /-- {lit}`Schema.Tuple`, the schema of a tuple of schemas. -/
   | schemaTuple
-  /-- `Schema.Result`, the schema of a result of the schema of its success and of its failure. -/
+  /-- {lit}`Schema.Result`, the schema of a result of the schema of its success and of its
+  failure. -/
   | schemaResult
-  /-- `Schema.Struct`, the schema of a record of the schemas of its fields. -/
+  /-- {lit}`Schema.Struct`, the schema of a record of the schemas of its fields. -/
   | schemaStruct
-  /-- `Schema.Array`, the schema of an array of a schema. -/
+  /-- {lit}`Schema.Array`, the schema of an array of a schema. -/
   | schemaArray
-  /-- `Schema.NonEmptyArray`, the schema of an array of a schema that holds an element. -/
+  /-- {lit}`Schema.NonEmptyArray`, the schema of an array of a schema that holds an element. -/
   | schemaNonEmptyArray
-  /-- `Schema.Constraint`, the type of every schema. -/
+  /-- {lit}`Schema.Constraint`, the type of every schema. -/
   | schemaConstraint
-  /-- `Stream.fromIterable`, the stream of the elements of an array. -/
+  /-- {lit}`Stream.fromIterable`, the stream of the elements of an array. -/
   | streamFromIterable
-  /-- `Effect.fromResult`, the computation that gives or fails with a result. -/
+  /-- {lit}`Effect.fromResult`, the computation that gives or fails with a result. -/
   | effectFromResult
-  /-- `Effect.runSync`, the value that a computation without requirements gives. -/
+  /-- {lit}`Effect.runSync`, the value that a computation without requirements gives. -/
   | effectRunSync
-  /-- `Effect.result`, the computation that gives the result of a computation. -/
+  /-- {lit}`Effect.result`, the computation that gives the result of a computation. -/
   | effectResult
-  /-- `Stream.take`, the prefix of a stream of a number of elements. -/
+  /-- {lit}`Stream.take`, the prefix of a stream of a number of elements. -/
   | streamTake
-  /-- `Stream.runCollect`, the computation that gives the elements of a stream that ends. -/
+  /-- {lit}`Stream.runCollect`, the computation that gives the elements of a stream that ends. -/
   | streamRunCollect
-  /-- `Stream.fromChannel`, the stream of the outputs of a channel. -/
+  /-- {lit}`Stream.fromChannel`, the stream of the outputs of a channel. -/
   | streamFromChannel
-  /-- `Channel.concatWith`, the channel that goes on after a channel with the channel of its end. -/
+  /-- {lit}`Channel.concatWith`, the channel that goes on after a channel with the channel of its
+  end. -/
   | channelConcatWith
-  /-- `Channel.map`, the channel of the outputs of a channel mapped by a function. -/
+  /-- {lit}`Channel.map`, the channel of the outputs of a channel mapped by a function. -/
   | channelMap
-  /-- `Channel.succeed`, the channel that emits one output and ends. -/
+  /-- {lit}`Channel.succeed`, the channel that emits one output and ends. -/
   | channelSucceed
-  /-- `Array.map`, the array of the elements of an array mapped by a function. -/
+  /-- {lit}`Array.map`, the array of the elements of an array mapped by a function. -/
   | arrayMap
-  /-- `Array.of`, the array of one element. -/
+  /-- {lit}`Array.of`, the array of one element. -/
   | arrayOf
-  /-- `Result.succeed`, the result that succeeds with a value. -/
+  /-- {lit}`Result.succeed`, the result that succeeds with a value. -/
   | resultSucceed
-  /-- `Result.fail`, the result that fails with a value. -/
+  /-- {lit}`Result.fail`, the result that fails with a value. -/
   | resultFail
-  /-- `Equal.equals`, the equality of two values by their structure. -/
+  /-- {lit}`Equal.equals`, the equality of two values by their structure. -/
   | equalEquals
 
 /-- Every function of the harness, in the order of its declaration. -/

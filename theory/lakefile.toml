@@ -16,6 +16,7 @@ requiresModuleSystem = true
 
 [leanOptions]
 autoImplicit = false
+doc.verso = true
 maxSynthPendingDepth = 3
 linter.missingDocs = true
 pp.unicode.fun = true
@@ -35,7 +36,6 @@ name = "Core"
 
 [[lean_lib]]
 name = "Falkara"
-leanOptions = { doc.verso = true }
 
 [[lean_lib]]
 name = "Translation"

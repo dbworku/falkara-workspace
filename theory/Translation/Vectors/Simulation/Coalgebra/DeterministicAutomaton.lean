@@ -12,10 +12,10 @@ import Translation.Command
 /-!
 # Deterministic Automaton
 
-The module gives every function of `Falkara.Simulation.Coalgebra.DeterministicAutomaton` that the
-binding exports a vector: a closed declaration that applies the function to values, whose value the
-kernel of Lean computes, against which a target checks the function that it writes from the
-definition.
+The module gives every function of {module}`Falkara.Simulation.Coalgebra.DeterministicAutomaton`
+that the binding exports a vector: a closed declaration that applies the function to values, whose
+value the kernel of Lean computes, against which a target checks the function that it writes from
+the definition.
 
 ## Implementation Notes
 

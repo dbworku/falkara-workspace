@@ -343,7 +343,7 @@ inductive Primitive where
   | arrayTakeWhile
   /-- The list of the values that a function gives at the elements of a list. -/
   | arrayMap
-  /-- The capital of a letter from `a` to `z`, and every other character as it is. -/
+  /-- The capital of a letter from {lit}`a` to {lit}`z`, and every other character as it is. -/
   | characterToUpper
   /-- Whether two characters are one. -/
   | characterEquals

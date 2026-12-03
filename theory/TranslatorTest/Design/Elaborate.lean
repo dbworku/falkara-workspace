@@ -11,8 +11,9 @@ word.
 
 ## Implementation Notes
 
-The checks compare the names with the text that they print by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the names with the text that they print by {lit}`#guard_msgs` on {lit}`#eval`,
+as {lit}`#guard` emits no message on success, which the linter {option}`linter.hashCommand` of
+Mathlib refuses.
 -/
 
 /-- info: [(some box1), (some theCounter), (some box), none, none, none] -/

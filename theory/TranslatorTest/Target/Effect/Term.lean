@@ -11,19 +11,19 @@ variable that the test draws reads its value from its data, and a parameter of a
 same name shadows it, the data by its name, a record and a tuple of a pair, the component of each,
 the call of a function and the construction of a structure of the package after the namespace of its
 module, the call of a function without parameters with none, the one value of the type of one value
-as `undefined`, a morphism applied to an argument, and the rules of the primitives, the prefix of a
-stream after its first element among them, and the functions and bindings of a body: the structure
-of a stream coalgebra whose function binds its step, a parameter that takes a pair apart as an
-array with its type and as an object with a field renamed, a function of the one value of the type
-of one value, a block of constants, a parameter and a constant that shadow a variable that the test
-draws, and a binding outside a function, while a pattern that takes the one value of the type of
-one value as a component refuses with the reason.
+as {lit}`undefined`, a morphism applied to an argument, and the rules of the primitives, the prefix
+of a stream after its first element among them, and the functions and bindings of a body: the
+structure of a stream coalgebra whose function binds its step, a parameter that takes a pair apart
+as an array with its type and as an object with a field renamed, a function of the one value of the
+type of one value, a block of constants, a parameter and a constant that shadow a variable that the
+test draws, and a binding outside a function, while a pattern that takes the one value of the type
+of one value as a component refuses with the reason.
 
 ## Implementation Notes
 
 The checks compare the printed expressions with the text that the translator writes by
-`#guard_msgs` on `#eval`, as `#guard` emits no message on success, which the linter
-`linter.hashCommand` of Mathlib refuses.
+{lit}`#guard_msgs` on {lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 open Translator Translator.Effect

@@ -16,9 +16,9 @@ stands in an expression, and the file imports every module that its symbols name
 one of them names the module as a value. A file imports the modules of Effect by name in one
 group, and the modules of the package in another, sorted by their paths: every module of the
 theory as a namespace after the last word of the module, such as
-`import type * as Functor from '#src/Functor';`, and every other module of the package whose member
-a symbol names as the namespace of the symbol, such as
-`import type * as Palette from '#src/Palette';`.
+{lit}`import type * as Functor from '#src/Functor';`, and every other module of the package whose
+member a symbol names as the namespace of the symbol, such as
+{lit}`import type * as Palette from '#src/Palette';`.
 
 ## Implementation Notes
 
@@ -36,9 +36,9 @@ namespace Translator.TypeScript
 
 /-- A way that a file names a module of Effect. -/
 inductive Usage where
-  /-- A name of a value of the module, such as `Rational.fromBigInt`. -/
+  /-- A name of a value of the module, such as {lit}`Rational.fromBigInt`. -/
   | value
-  /-- A name of a type of the module alone, such as `Rational.Rational`. -/
+  /-- A name of a type of the module alone, such as {lit}`Rational.Rational`. -/
   | type
   deriving Repr, DecidableEq
 
@@ -187,9 +187,9 @@ def importsOf (symbols : List (Symbol × Usage)) : List (List Import) :=
   [effectImport, packageImports.map Prod.snd]
 
 /-- Gives the imports of a file of tests from the symbols it names, in two groups: the functions of
-the tests of `@effect/vitest` and the modules of Effect, by name and as values, as a test calls
-them, and every module of the package as a namespace, as a value, in the order that a rank gives
-their paths. -/
+the tests of {lit}`@effect/vitest` and the modules of Effect, by name and as values, as a test
+calls them, and every module of the package as a namespace, as a value, in the order that a rank
+gives their paths. -/
 def testImportsOf (rank : String → Nat) (symbols : List (Symbol × Usage)) : List (List Import) :=
   let effect := (effectImportsOf symbols).map Prod.fst
   let effectImport : List Import := if effect.isEmpty then [] else

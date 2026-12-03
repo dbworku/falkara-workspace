@@ -14,15 +14,15 @@ import TypeScript.Imports
 # Module
 
 The module defines the module of TypeScript that the primitives of the modules of the theory take,
-a palette of the editor: the constant `primitives`, an array of the primitives as values of the
-type `Primitive` of the module `Palette` of the editor, each telling whether it is a leaf of the
-checker and whether it is the delay, with the ports and the parameters of its box in a diagram of
-signals where they differ from its own, every type of a port or a parameter as an object that names
-its case by `_tag`, as a tagged union of Effect does, and every text of a source as a string of
-lines, the constant `plumbing`, the plumbing of a diagram of signals as primitives of the same
-type, the constant `operations`, the operations of the type `Operation` of the module `Palette`,
-each its primitive with the function that computes it, and the constant `image`, the identity of
-the image of the checker that the palette goes with.
+a palette of the editor: the constant {lit}`primitives`, an array of the primitives as values of
+the type {lit}`Primitive` of the module {lit}`Palette` of the editor, each telling whether it is a
+leaf of the checker and whether it is the delay, with the ports and the parameters of its box in a
+diagram of signals where they differ from its own, every type of a port or a parameter as an object
+that names its case by {lit}`_tag`, as a tagged union of Effect does, and every text of a source as
+a string of lines, the constant {lit}`plumbing`, the plumbing of a diagram of signals as primitives
+of the same type, the constant {lit}`operations`, the operations of the type {lit}`Operation` of
+the module {lit}`Palette`, each its primitive with the function that computes it, and the constant
+{lit}`image`, the identity of the image of the checker that the palette goes with.
 
 ## Implementation Notes
 
@@ -38,7 +38,7 @@ namespace Translator.Palette
 mutual
 
 /-- Gives the expression of TypeScript that a type of the palette takes, an object that names its
-case by `_tag`. -/
+case by {lit}`_tag`. -/
 def typeExpressionOf : TypeTerm → TypeScript.Expression
   | .variable name =>
     .object [.mk none "_tag" (.literal (.string "Variable")),
@@ -90,8 +90,8 @@ def portExpressionOf (port : Port) : TypeScript.Expression :=
   .object [.mk none "name" (.literal (.string port.name)),
     .mk none "type" (typeExpressionOf port.type)]
 
-/-- Gives the expression of TypeScript that a primitive takes, an object of the type `Primitive` of
-the editor. -/
+/-- Gives the expression of TypeScript that a primitive takes, an object of the type
+{lit}`Primitive` of the editor. -/
 def primitiveExpressionOf (primitive : Primitive) : TypeScript.Expression :=
   .object <| [
     .mk none "name" (.literal (.string primitive.name)),
@@ -118,10 +118,10 @@ def primitiveExpressionOf (primitive : Primitive) : TypeScript.Expression :=
       .mk none "effect" (.literal (.template primitive.source.effect))])]
 
 /-- Gives the module of TypeScript that holds the primitives of modules of the theory, the constant
-`primitives` of the type that the module `Palette` of the editor gives, which the module imports as
-a type alone, the plumbing of a diagram of signals of the same type, the operations, each its
-primitive with the function of TypeScript that computes it, and the identity of the image of the
-checker. -/
+{lit}`primitives` of the type that the module {lit}`Palette` of the editor gives, which the module
+imports as a type alone, the plumbing of a diagram of signals of the same type, the operations,
+each its primitive with the function of TypeScript that computes it, and the identity of the image
+of the checker. -/
 def moduleOf (modules : List Lean.Name) (image : String) (primitives : List Primitive)
     (operations : List (Primitive × TypeScript.Expression)) : TypeScript.Module :=
   let named := ", ".intercalate (modules.map (s!"`{·}`"))

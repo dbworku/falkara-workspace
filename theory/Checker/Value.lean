@@ -17,14 +17,14 @@ Lean, and that the kernel of Lean computes for the outputs of a diagram of signa
 number by its numerator and its denominator, a boolean, a pair of two values, and the stream of the
 inputs of a diagram, which opens with values and goes on with one value forever. The module defines
 as well the JSON of a value, which the editor writes into the design file and reads from the answer
-of the checker: an object of the numerator and the denominator as strings of decimal digits, `true`
-or `false`, an object of the first and the second value, and an object of the opening values and
-the value that goes on.
+of the checker: an object of the numerator and the denominator as strings of decimal digits,
+{lit}`true` or {lit}`false`, an object of the first and the second value, and an object of the
+opening values and the value that goes on.
 
 ## Implementation Notes
 
 The numerator and the denominator are strings in JSON, as a number of JavaScript holds an integer
-exactly only up to `2 ^ 53`, while a rational number of Lean has no bound.
+exactly only up to {lit}`2 ^ 53`, while a rational number of Lean has no bound.
 
 The reading of the JSON of a value takes fuel, a step for every level of the value, so it ends on
 every text, and refuses a value nested deeper than its fuel.

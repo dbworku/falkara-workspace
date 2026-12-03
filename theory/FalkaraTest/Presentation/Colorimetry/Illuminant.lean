@@ -6,12 +6,12 @@ public import Falkara.Presentation.Colorimetry.Illuminant
 # Illuminant
 
 The module defines the checks of the illuminant against the data table of CIE standard illuminant
-D65. The checks compare the sum of the wavelengths $\lambda$, the sum of the values of the relative
-spectral distribution $S$, and the value at one sample wavelength with the validation values of the
-data table, and the wavelengths with the range and the step that the data table gives. A further
-check compares the value of the distribution at 560 nm with 100, as the data table gives it, and a
-last theorem proves that the distribution as a function of the wavelength gives at every wavelength
-from 360 nm to 830 nm the row of the data table at that wavelength.
+D65. The checks compare the sum of the wavelengths $`\lambda`, the sum of the values of the
+relative spectral distribution $`S`, and the value at one sample wavelength with the validation
+values of the data table, and the wavelengths with the range and the step that the data table
+gives. A further check compares the value of the distribution at 560 nm with 100, as the data table
+gives it, and a last theorem proves that the distribution as a function of the wavelength gives at
+every wavelength from 360 nm to 830 nm the row of the data table at that wavelength.
 
 ## Implementation Notes
 
@@ -20,13 +20,11 @@ of any value, rather than computed at each of the 471 wavelengths, as the kernel
 row by its index by walking every row before it, which takes gigabytes of memory over every
 wavelength.
 
-The checks are proved by `decide +kernel`, as `decide` reaches the maximum recursion depth of the
-elaborator on 531 rows and `native_decide` proves every statement by an axiom of its own, which
-asserts the result the compiler computes and lies beyond `propext`, `Classical.choice`, and
-`Quot.sound`.
+The checks are proved by {tactic}`decide +kernel`, as {tactic}`decide` reaches the maximum
+recursion depth of the elaborator on 531 rows and {tactic}`native_decide` proves every statement by
+an axiom of its own, which asserts the result the compiler computes and lies beyond
+{name}`propext`, {name}`Classical.choice`, and {name}`Quot.sound`.
 -/
-
-set_option doc.verso true
 
 public section
 

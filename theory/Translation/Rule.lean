@@ -12,18 +12,18 @@ public import Lean.EnvExtension
 # Rule
 
 The module defines the rules by which a translator reads the constants of Lean that the theory
-builds on, such as `Rat`, `Prod.mk`, or `CategoryTheory.Functor.obj`, and the record of every
-rule, which the command `translation_rule` of `Translation.Command` fills while a module
-compiles and a translator reads when it runs. A rule names a constant, the number of arguments that
-an application of it takes, where it holds: at every type, at the type that its first argument
-names, such as the sum of rational numbers, or at a type constructor that is a parameter, such as
-the map of a monad that a function takes, and its action, a value of a vocabulary of the core,
-`Core.Vocabulary`: a former of a type of the core, such as the rational numbers or the options, a
-structural part of a term or a type, such as a pair or the object of a functor, a primitive of a
-target, an operation of a library that a target implements by a rule of its own, such as the sum
-of two rational numbers, a combinator of the wiring of machines, a function of the theory that the
-compiler of a diagram of signals applies, such as two machines in series, or the erasure of the
-application to one of its arguments. A vector gives
+builds on, such as {name}`Rat`, {name}`Prod.mk`, or {lit}`CategoryTheory.Functor.obj`, and the
+record of every rule, which the command {lit}`translation_rule` of {lit}`Translation.Command` fills
+while a module compiles and a translator reads when it runs. A rule names a constant, the number
+of arguments that an application of it takes, where it holds: at every type, at the type that its
+first argument names, such as the sum of rational numbers, or at a type constructor that is a
+parameter, such as the map of a monad that a function takes, and its action, a value of a
+vocabulary of the core, {module}`Core.Vocabulary`: a former of a type of the core, such as the
+rational numbers or the options, a structural part of a term or a type, such as a pair or the
+object of a functor, a primitive of a target, an operation of a library that a target implements by
+a rule of its own, such as the sum of two rational numbers, a combinator of the wiring of machines,
+a function of the theory that the compiler of a diagram of signals applies, such as two machines in
+series, or the erasure of the application to one of its arguments. A vector gives
 a primitive a closed declaration of the theory whose value the kernel of Lean computes, against
 which a target checks the rule that implements the primitive, and a vector of a function gives a
 function of the theory such a declaration that applies it, against which a target checks the
@@ -48,7 +48,7 @@ which a target implements a primitive lies in the binding of the target.
 
 The rules lie in an extension of the environment, looked up in the entries of every module rather
 than in a state of the extension, as a translator imports the theory without the states of the
-extensions, as `Binding.Effect.Export` looks an export up.
+extensions, as {lit}`Binding.Effect.Export` looks an export up.
 
 A rule at a type constructor that is a parameter holds where the monad of a function is its type
 parameter, and a constant without a rule at every type has no rule at any other type, so the map of

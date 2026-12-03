@@ -11,8 +11,8 @@ import Falkara.Cli.Filename
 /-!
 # Filename
 
-The module gives the declarations of `Falkara.Cli.Filename` that the translator writes as TypeScript
-their names and their comments there.
+The module gives the declarations of {module}`Falkara.Cli.Filename` that the translator writes as
+TypeScript their names and their comments there.
 
 ## Implementation Notes
 

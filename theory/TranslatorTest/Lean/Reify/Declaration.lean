@@ -14,14 +14,14 @@ module of functors, bundled structures with their type parameters, a functor, a 
 with the type parameter of the type it maps, and a class of functors with the functor it binds and
 its laws, every functor followed by its instance of the class of functors, each in the order of
 their lines. The checks compare as well the value that a value of a structure of data takes, as
-the module `Evaluate` gives it, whose checks compare every other value.
+the module {lit}`Evaluate` gives it, whose checks compare every other value.
 
 ## Implementation Notes
 
 The checks compare the shapes of the trees with their expected values rather than the trees
-themselves, as a tree carries the expressions of Lean it was read from, by `#guard_msgs` on
-`#eval`, as `#guard` emits no message on success, which the linter `linter.hashCommand` of Mathlib
-refuses.
+themselves, as a tree carries the expressions of Lean it was read from, by {lit}`#guard_msgs` on
+{lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 open Translator Translator.Lean

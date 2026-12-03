@@ -62,11 +62,12 @@ it is one, gives, in an environment of its module, a value that, called with a v
 parameter, gives a value that represents the definition applied to the values of the arguments,
 for every type of every type parameter and carrier and every monad where the monad is a parameter,
 given the assumptions that the model of JavaScript does not prove of the primitives that the body
-applies, the assumption of `Function.dual` where the declaration calls it, the representation of
-the declarations of the theory, of the structures, and of the bundled structures that the body
-names, in the environment alone, and an environment that binds no name `undefined`. The check
-lists, for every function, the form of its declaration and the assumptions and the declarations
-that the theorem rests on, and for every function that it leaves out, the reason.
+applies, the assumption of {lit}`Function.dual` where the declaration calls it, the
+representation of the declarations of the theory, of the structures, and of the bundled structures
+that the body names, in the environment alone, and an environment that binds no name
+{lit}`undefined`. The check lists, for every function, the form of its declaration and the
+assumptions and the declarations that the theorem rests on, and for every function that it leaves
+out, the reason.
 
 ## Implementation Notes
 
@@ -92,11 +93,12 @@ proposition that is false, is left out, as the theorem would hold of it for no r
 The forms of the fragment that no function of the theory takes are checked on terms of their own:
 the call without arguments of a declaration that takes type parameters alone, by the theorem at an
 interpretation of one such declaration, the refusal of a function and a binding of the name
-`undefined`, the one value of the type of one value, and a term that captures the name of a
+{lit}`undefined`, the one value of the type of one value, and a term that captures the name of a
 declaration of its module and does not in another.
 
-The check compares the result with its expected value by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The check compares the result with its expected value by {lit}`#guard_msgs` on {lit}`#eval`, as
+{lit}`#guard` emits no message on success, which the linter {option}`linter.hashCommand` of
+Mathlib refuses.
 -/
 
 open Translator Translator.Lean
@@ -487,7 +489,8 @@ info: [("Falkara.Simulation.MealyMachine.behavior",
       | _, _ => return [(name.toString, generic)]
     | none => return [(name.toString, generic)]
 
-/-- The declaration that `calledInterpretation` interprets, as a module `Called` declares it. -/
+/-- The declaration that {lit}`calledInterpretation` interprets, as a module {lit}`Called` declares
+it. -/
 def calledReference : Core.Reference :=
   { declaration := `Called.called, module := `Called, words := ["called"] }
 

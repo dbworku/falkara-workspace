@@ -16,7 +16,7 @@ import Translation.Command
 # Instances
 
 The module states the action on a morphism of every functor that the theory gives an instance, as
-an equation at a value, which `rfl` proves, and gives every functor its equation, which a
+an equation at a value, which {name}`rfl` proves, and gives every functor its equation, which a
 translator reads as the body of the instance of the functor: the identity applies the morphism,
 the composite applies the action of its second functor on the action of its first, the constant
 functor keeps the value, the functor of the binary products applies the morphism to the second
@@ -31,10 +31,10 @@ exponents.
 The action of a functor of Mathlib on a morphism is a field of the functor, written in the terms of
 Mathlib, such as the lift of a cone of the binary products, which no rule reads, so the module
 states the action at a value in the terms that the rules read, and the kernel of Lean checks that
-the equation holds by `rfl`. The equation binds the morphism `f`, the value `value`, and every
-functor and every type parameter that the instance takes by the name that the instance takes it in
-a target, such as `FirstEndofunctor` and `R`, so a test gives the requirements of a computation
-the type parameter of their name.
+the equation holds by {name}`rfl`. The equation binds the morphism {lit}`f`, the value
+{lit}`value`, and every functor and every type parameter that the instance takes by the name that
+the instance takes it in a target, such as {lit}`FirstEndofunctor` and {lit}`R`, so a test gives
+the requirements of a computation the type parameter of their name.
 
 The value of a composite is the value of a functor that is a variable of its equation, which has no
 data, so a test checks its laws at a sample, a composite of two functors with instances, which the
@@ -45,8 +45,8 @@ that the declaration of the functor names, and the map of a binary coproduct nam
 sums, as Lean infers no functor from the object of the functor of Mathlib.
 
 The module lies apart from the theory, as the equations serve a translator alone, as the rules of
-`Translation.Rules` do. The action of the functor of the effects lies beside the model of
-Effect in `Binding.Effect.Model`, as the translation names no binding.
+{lit}`Translation.Rules` do. The action of the functor of the effects lies beside the model of
+Effect in {lit}`Binding.Effect.Model`, as the translation names no binding.
 -/
 
 @[expose] public section

@@ -14,24 +14,24 @@ import TypeScript.Imports
 /-!
 # Vector
 
-The module defines the test of `@effect/vitest` that a vector of a primitive takes, which checks the
-rule of Effect for the primitive: the expression that the rule gives the term of the vector, a
-prefix of three elements of it where the vector is a stream or a sequence, equals the value that the
-kernel of Lean computes, the result of a computation, which `Effect.result` gives as the result
-that it succeeds or fails with, equals the result that the kernel computes, and the result of the
-prefix of every count of a stream of effects equals the result of the prefix that the kernel
-computes, and so does the prefix of every count of steps of a resumption, with the statement that
-the rule assumes as its comment, and the file of the tests of every vector. A vector of a function
-of the theory takes the same test, which checks the function that the translator writes from its
-definition, with the comment of the declaration of the vector, in the file of the tests of the
-module of the function.
+The module defines the test of {lit}`@effect/vitest` that a vector of a primitive takes, which
+checks the rule of Effect for the primitive: the expression that the rule gives the term of the
+vector, a prefix of three elements of it where the vector is a stream or a sequence, equals the
+value that the kernel of Lean computes, the result of a computation, which {lit}`Effect.result`
+gives as the result that it succeeds or fails with, equals the result that the kernel computes, and
+the result of the prefix of every count of a stream of effects equals the result of the prefix that
+the kernel computes, and so does the prefix of every count of steps of a resumption, with the
+statement that the rule assumes as its comment, and the file of the tests of every vector. A vector
+of a function of the theory takes the same test, which checks the function that the translator
+writes from its definition, with the comment of the declaration of the vector, in the file of the
+tests of the module of the function.
 
 ## Implementation Notes
 
 A channel of Effect gives its result only once it ends, so the test of a resumption reads it as
-one stream, its outputs as successes and then its result as a failure, by `Channel.concatWith`,
-whose prefix of a count is the prefix of the resumption of the count of steps, as every step gives
-one output or the result.
+one stream, its outputs as successes and then its result as a failure, by
+{lit}`Channel.concatWith`, whose prefix of a count is the prefix of the resumption of the count of
+steps, as every step gives one output or the result.
 
 A vector of a primitive names no module of a package, so the file of every such vector is written
 once, into the conformance suite, which runs it against every version of Effect that a package
@@ -40,16 +40,16 @@ the function, so its test lies in the package beside the tests of the theorems o
 builds every structure of its value by the constructor of its module in the package.
 
 A test of a vector names every function of Effect that observes the term of the vector by its member
-of the harness of `Binding.Effect.Harness`, which the test trusts beyond the rules.
+of the harness of {module}`Binding.Effect.Harness`, which the test trusts beyond the rules.
 -/
 
 public section
 
 namespace Translator.Effect
 
-/-- Gives the test of `@effect/vitest` that a vector takes, given the context of its term, the name
-and the documentation of the test, the term, and the value that the kernel of Lean computes for it,
-every structure of which the test builds by the constructor of its module in the package, or
+/-- Gives the test of {lit}`@effect/vitest` that a vector takes, given the context of its term, the
+name and the documentation of the test, the term, and the value that the kernel of Lean computes for
+it, every structure of which the test builds by the constructor of its module in the package, or
 refuses where the rule of a primitive names an argument that an application does not give. -/
 def vectorTestOf (context : TermContext) (name : String) (documentation : Core.Documentation)
     (term : Core.Term) (expected : Core.Expected) : Except Refusal TypeScript.Statement := do
@@ -128,9 +128,9 @@ def vectorTestOf (context : TermContext) (name : String) (documentation : Core.D
             .expression none (.call (.member (.call (.identifier "expect")
               [.identifier "actual"]) "toEqual") [.identifier "expected"])])])
 
-/-- Gives the test of `@effect/vitest` that a vector of a primitive takes, which checks the rule of
-Effect for the primitive, with the statement that the rule assumes as its comment, or refuses where
-the rule of a primitive names an argument that an application does not give. -/
+/-- Gives the test of {lit}`@effect/vitest` that a vector of a primitive takes, which checks the
+rule of Effect for the primitive, with the statement that the rule assumes as its comment, or
+refuses where the rule of a primitive names an argument that an application does not give. -/
 def lowerVector (vector : Core.Vector) : Except Refusal TypeScript.Statement :=
   let statement := match rule vector.primitive with
     | .implemented _ (.assumption statement) => statement
@@ -138,11 +138,11 @@ def lowerVector (vector : Core.Vector) : Except Refusal TypeScript.Statement :=
   vectorTestOf { theory := .anonymous, readers := [] } vector.primitive.word
     { text := s!"Checks that {statement}.", addresses := [] } vector.term vector.expected
 
-/-- Gives the test of `@effect/vitest` that a vector of a function of the theory takes, which checks
-the function that the translator writes from its definition, given the namespace of the theory, the
-functions that the modules of the package declare, by their modules and their names, and the
-bundled structures of the theory, calling every function in a monad and building every kind of
-system at the monad of Effect where the vector computes in the model of Effect, or refuses where
+/-- Gives the test of {lit}`@effect/vitest` that a vector of a function of the theory takes, which
+checks the function that the translator writes from its definition, given the namespace of the
+theory, the functions that the modules of the package declare, by their modules and their names,
+and the bundled structures of the theory, calling every function in a monad and building every kind
+of system at the monad of Effect where the vector computes in the model of Effect, or refuses where
 the rule of a primitive names an argument that an application does not give. -/
 def lowerFunctionVector (theory : Lean.Name) (functions : List (Lean.Name × String))
     (bundles : List Core.Reference) (vector : Core.FunctionVector) :
@@ -152,8 +152,8 @@ def lowerFunctionVector (theory : Lean.Name) (functions : List (Lean.Name × Str
       monad := if vector.computation then some (.computation "E" "R") else none }
     vector.name vector.documentation vector.term vector.expected
 
-/-- Gives the file of the tests of the vectors, with its header and a `describe` of the
-translation. -/
+/-- Gives the file of the tests of the vectors, with its header and a {lit}`describe` of
+the translation. -/
 def vectorModuleOf (header : String) (tests : List TypeScript.Statement) : TypeScript.Module :=
   let statements := [TypeScript.Statement.expression none
     (.call (.identifier "describe")

@@ -12,9 +12,10 @@ import Translation.Command
 /-!
 # Chromaticity
 
-The module gives every function of `Falkara.Presentation.Colorimetry.Chromaticity` that the binding
-exports a vector: a closed declaration that applies the function to values, whose value the kernel
-of Lean computes, against which a target checks the function that it writes from the definition.
+The module gives every function of {module}`Falkara.Presentation.Colorimetry.Chromaticity` that the
+binding exports a vector: a closed declaration that applies the function to values, whose value the
+kernel of Lean computes, against which a target checks the function that it writes from the
+definition.
 
 ## Implementation Notes
 
@@ -29,7 +30,7 @@ value fails its vector.
 
 namespace Falkara.Translation.Vectors.Presentation.Chromaticity
 
-/-- The coordinate $z$ of a chromaticity whose coordinates differ. -/
+/-- The coordinate $`z` of a chromaticity whose coordinates differ. -/
 def z : ℚ := Falkara.Presentation.Chromaticity.z ⟨2, -5⟩
 
 /-- The chromaticity of tristimulus values of three different amounts. -/

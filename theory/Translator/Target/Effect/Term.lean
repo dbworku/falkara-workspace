@@ -29,7 +29,7 @@ module, and a primitive by the rule of Effect.
 ## Implementation Notes
 
 A test imports every module of the package that it names as a namespace after the last word of the
-module of the theory, such as `Point.make`, as a value, as a test calls the module.
+module of the theory, such as {lit}`Point.make`, as a value, as a test calls the module.
 
 A parameter of a function shadows a variable of the same name, so it reads as itself in the body,
 and so does every name that a pattern or a constant binds.
@@ -42,9 +42,9 @@ parentheses, which TypeScript would read as a block otherwise.
 The type of a parameter names every declaration of the theory after the namespace of its module,
 as a term with the type of a parameter is written outside every module of the theory.
 
-A pair without names of fields is a read-only tuple, `[x, y] as const`, as every product of the
-theory is one, and TypeScript reads an array that nothing types as an array of the union of its
-elements, as where a function that gives a pair is the step of `Stream.unfold`.
+A pair without names of fields is a read-only tuple, {lit}`[x, y] as const`, as every product of
+the theory is one, and TypeScript reads an array that nothing types as an array of the union of its
+elements, as where a function that gives a pair is the step of {lit}`Stream.unfold`.
 
 The body of a function lies in the module of its declaration. A bundled structure is the call of
 the primitive constructor of its module there, as its constructor builds it at the identity monad
@@ -56,8 +56,8 @@ Effect calls a function in a monad at the monad of Effect, where the module writ
 function at the same monad is the one that its definition applies.
 
 The one value of the type of one value is no parameter of a function, and a pattern refuses it as
-a component of a pair, which no reading of the theory gives. The value is the name `undefined`, so
-a function or a binding that binds the name refuses, as the name would capture the value.
+a component of a pair, which no reading of the theory gives. The value is the name {lit}`undefined`,
+so a function or a binding that binds the name refuses, as the name would capture the value.
 -/
 
 public section
@@ -133,7 +133,7 @@ mutual
 /-- Gives the body of an arrow function that a term takes, a block where the term binds a value and
 an expression otherwise, or refuses where the rule of a primitive names an argument that the
 application does not give, a pattern takes the one value of the type of one value as a component,
-or a function or a binding binds the name `undefined`. -/
+or a function or a binding binds the name {lit}`undefined`. -/
 def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.Body
   | .bound name => pure (.expression ((context.readers.lookup name).getD (.identifier name)))
   | .sample name => pure (.expression (.identifier name))
@@ -244,7 +244,7 @@ end
 
 /-- Gives the expression of TypeScript that a term takes, or refuses where the rule of a primitive
 names an argument that the application does not give, a pattern takes the one value of the type of
-one value as a component, or a function or a binding binds the name `undefined`. -/
+one value as a component, or a function or a binding binds the name {lit}`undefined`. -/
 def lowerTerm (context : TermContext) (term : Core.Term) :
     Except Refusal TypeScript.Expression :=
   return expressionOf (← lowerBody context term)

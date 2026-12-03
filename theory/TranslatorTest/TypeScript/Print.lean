@@ -22,9 +22,10 @@ breaks and escapes its backslashes, its backticks, and the openings of substitut
 
 ## Implementation Notes
 
-The checks compare the printed text with the text that the translator writes by `#guard_msgs` on
-`#eval`, as `#guard` emits no message on success, which the linter `linter.hashCommand` of Mathlib
-refuses, and the expected TypeScript stands in each check as the translator writes it.
+The checks compare the printed text with the text that the translator writes by {lit}`#guard_msgs`
+on {lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses, and the expected TypeScript stands in each check
+as the translator writes it.
 -/
 
 open Translator.TypeScript

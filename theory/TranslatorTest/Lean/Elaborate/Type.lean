@@ -9,7 +9,7 @@ meta import Translator.Lean.Elaborate.Type
 The module defines the checks of the translation of trees into the core: a list as an array, a sum
 with its summands in their order, a computation that reads requirements as an effect, a morphism
 whose domain is a type parameter as a morphism whose parameter takes the name of the parameter, an
-unnamed parameter whose type is a morphism as `f`, an implicit type as a type parameter of the
+unnamed parameter whose type is a morphism as {lit}`f`, an implicit type as a type parameter of the
 function that follows it, an object of a functor whose declaration names its fields as a presented
 product, the arguments of a declaration in the order a target takes them, every one translated
 though a trailing one at its default is left out, the options and the identity monad as type
@@ -19,8 +19,9 @@ parameter, and a declaration that is no type of data refuse with the reason.
 
 ## Implementation Notes
 
-The checks compare the translations with their expected values by `#guard_msgs` on `#eval`, as
-`#guard` emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the translations with their expected values by {lit}`#guard_msgs` on
+{lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 public section

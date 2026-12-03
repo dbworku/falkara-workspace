@@ -14,42 +14,44 @@ import TypeScript.Imports
 /-!
 # Test
 
-The module defines the test of `@effect/vitest` that a specification of the core takes, and the file
-of the tests of a module. A specification with variables takes a property test, which draws every
-variable from a schema: the three values `0`, `1`, and `2` by `Schema.Literals`, the type of one
-value by `Schema.Void`, a rational number by `Schema.Rational`, a structure of data by its schema,
-an option, a tuple, a result, and a record of the schemas of their parts, the table of a function
-by `tableOf` of the schema of its value, a stream as an array of the schemas of its elements,
-which is not empty where the theorem takes its first element, and a system as the table of its
-structure.
+The module defines the test of {lit}`@effect/vitest` that a specification of the core takes, and the
+file of the tests of a module. A specification with variables takes a property test, which draws
+every variable from a schema: the three values {lit}`0`, {lit}`1`, and {lit}`2` by
+{lit}`Schema.Literals`, the type of one value by {lit}`Schema.Void`, a rational number by
+{lit}`Schema.Rational`, a structure of data by its schema, an option, a tuple, a result, and a
+record of the schemas of their parts, the table of a function by {lit}`tableOf` of the schema of its
+value, a stream as an array of the schemas of its elements, which is not empty where the theorem
+takes its first element, and a system as the table of its structure.
 A specification without variables takes a test of its values. The test opens with a statement for
 every system, which gives the system from its table by the constructor of its kind, skips the values
-that break a hypothesis, binds every `have`, and compares the two sides of the conclusion by
-`expect(actual).toEqual(expected)`, two streams by a prefix of each that `Stream.take` gives.
+that break a hypothesis, binds every {lit}`have`, and compares the two sides of the conclusion by
+{lit}`expect(actual).toEqual(expected)`, two streams by a prefix of each that {lit}`Stream.take`
+gives.
 
 ## Implementation Notes
 
 A variable that the test draws as data other than its value, the table of a function, a stream or a
-computation, reads its value from the data: a function as `(output: 0 | 1 | 2) => table[output]`, a
-stream as `Stream.fromIterable(inputs)`, and a computation as `Effect.fromResult(result)`.
+computation, reads its value from the data: a function as
+{lit}`(output: 0 | 1 | 2) => table[output]`, a stream as {lit}`Stream.fromIterable(inputs)`, and a
+computation as {lit}`Effect.fromResult(result)`.
 
 A test trusts, beyond the rules, the functions of Effect that draw, read, run and compare its
-values, the harness of `Binding.Effect.Harness`, which no rule states, as they read no constant of
-Lean, and the module names every function of Effect by its member of the harness.
+values, the harness of {module}`Binding.Effect.Harness`, which no rule states, as they read no
+constant of Lean, and the module names every function of Effect by its member of the harness.
 
 A file of tests imports every module of the package that its tests name in the order of the modules
 of the theory, as they import each other, and every module of Effect by name, as a value, as a test
 calls every one.
 
-A file of tests whose tests draw a table opens its `describe` with `tableOf`, the tuple of the
-schema of a value at each of the three values, so a table of tables, such as the table of a system
-whose structure gives a function, names the schema of its value once rather than nine times.
+A file of tests whose tests draw a table opens its {lit}`describe` with {lit}`tableOf`, the tuple of
+the schema of a value at each of the three values, so a table of tables, such as the table of a
+system whose structure gives a function, names the schema of its value once rather than nine times.
 
 A law of the class of functors takes a property test of the predicate of the law that the axioms
-of the class give, at the instance and at a comparison of two values of the functor: `Equal.equals`
-for data, which it compares by their structure, two functions by their values at each of the three
-values, and two computations by their results, which `Effect.runSync` gives, as a test provides no
-requirements.
+of the class give, at the instance and at a comparison of two values of the functor:
+{lit}`Equal.equals` for data, which it compares by their structure, two functions by their values
+at each of the three values, and two computations by their results, which {lit}`Effect.runSync`
+gives, as a test provides no requirements.
 -/
 
 public section
@@ -118,10 +120,10 @@ def fieldReadersOf : List (String × Core.Draw) → TypeScript.Expression → Li
 
 end
 
-/-- Gives the test of `@effect/vitest` that a specification takes, with its documentation comment,
-given the functions that the modules of the package declare, by their modules and their names,
-among which a test at the monad of Effect finds a function at that monad, or refuses where the rule
-of a primitive names an argument that an application does not give. -/
+/-- Gives the test of {lit}`@effect/vitest` that a specification takes, with its documentation
+comment, given the functions that the modules of the package declare, by their modules and their
+names, among which a test at the monad of Effect finds a function at that monad, or refuses where
+the rule of a primitive names an argument that an application does not give. -/
 def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
     (functions : List (Lean.Name × String) := []) : Except Refusal TypeScript.Statement := do
   let readers := specification.variables.filterMap fun
@@ -214,7 +216,7 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
 
 /-- Gives the comparison of two values of the data that a draw gives, where the draw compares: two
 functions by their values at each of the three values, two computations by their results, as the
-vectors observe a computation, and data by `Equal.equals`, which compares data by their
+vectors observe a computation, and data by {lit}`Equal.equals`, which compares data by their
 structure. -/
 def comparisonOf :
     Core.Draw → TypeScript.Expression → TypeScript.Expression → TypeScript.Expression
@@ -259,11 +261,11 @@ def lawInstancesExpressionOf (theory : Lean.Name) (functorClass : Option Core.Re
 
 end
 
-/-- Gives the test of `@effect/vitest` that a law of the class of functors takes at an instance,
-given the class, with the documentation of the law: a property test, named after the instance and
-the law, which draws every morphism of the law and a value of the functor and expects the predicate
-of the law, which the predicates of the axioms of the class give at the instance and at the
-comparison of the values of the functor, to hold. -/
+/-- Gives the test of {lit}`@effect/vitest` that a law of the class of functors takes at an
+instance, given the class, with the documentation of the law: a property test, named after the
+instance and the law, which draws every morphism of the law and a value of the functor and expects
+the predicate of the law, which the predicates of the axioms of the class give at the instance and
+at the comparison of the values of the functor, to hold. -/
 def lowerInstanceLaw (theory : Lean.Name) (functorClass : Core.Reference)
     (law : Core.InstanceLaw) : TypeScript.Statement :=
   let .mk functor .. := law.instance
@@ -296,7 +298,7 @@ def lowerInstanceLaw (theory : Lean.Name) (functorClass : Core.Reference)
               [.identifier "true"])])])
 
 /-- The schema of the table of a function from three values, a tuple of the schema of its value at
-each of them, which the `describe` of a file of tests opens with where one of its tests draws a
+each of them, which the {lit}`describe` of a file of tests opens with where one of its tests draws a
 table. -/
 def tableSchema : TypeScript.Statement :=
   let value := TypeScript.Expression.identifier "value"
@@ -311,8 +313,9 @@ def tableSchema : TypeScript.Statement :=
         (.call (.symbol (Harness.symbol .schemaTuple)) [.array [value, value, value]])))
 
 /-- Gives the file of the tests of a module of the theory, with its header, the imports that its
-tests name, the modules of the package in the order that a rank gives their paths, and a `describe`
-of the path of the module, which opens with the schema of a table where a test draws one. -/
+tests name, the modules of the package in the order that a rank gives their paths, and a
+{lit}`describe` of the path of the module, which opens with the schema of a table where a test draws
+one. -/
 def testModuleOf (header path : String) (rank : String → Nat)
     (tests : List TypeScript.Statement) : TypeScript.Module :=
   let tables := tests.any fun test ↦ test.symbols.any (·.1 == .declared "tableOf")

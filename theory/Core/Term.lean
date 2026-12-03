@@ -30,22 +30,22 @@ A parameter and the carrier of a structure hold a type only where a target canno
 target infers both from the term in every other place.
 
 The application of a morphism stays apart from the application of a function, as every target
-applies a morphism as a function while Lean applies it by its function, `ConcreteCategory.hom`, so
-that a target that is Lean, the round trip of the translator, applies a morphism that a `let`
-binds, whose type Lean reads as the object of a functor rather than as a morphism. The morphism
-that a function gives stays apart from the function for the same reason, as Lean makes it by
-`TypeCat.ofHom` and every other target takes the function.
+applies a morphism as a function while Lean applies it by its function,
+{lit}`ConcreteCategory.hom`, so that a target that is Lean, the round trip of the translator,
+applies a morphism that a {lit}`let` binds, whose type Lean reads as the object of a functor rather
+than as a morphism. The morphism that a function gives stays apart from the function for the same
+reason, as Lean makes it by {lit}`TypeCat.ofHom` and every other target takes the function.
 
-A character stays apart from a string of one character, as Lean tells `'a'` from `"a"`, so that a
-target that is Lean writes each back as it was read, while every other target writes a character
-as a string.
+A character stays apart from a string of one character, as Lean tells {lean}`'a'` from
+{lean}`"a"`, so that a target that is Lean writes each back as it was read, while every other
+target writes a character as a string.
 
 A variable that a test draws reads its value from the data of the test, while the data itself is a
 term of its own, as the first element of a stream that a test draws is the first element of the
 prefix that it draws.
 
-The terms derive `BEq` in place of `DecidableEq`, as Lean derives no decidable equality for an
-inductive type nested in a list.
+The terms derive {name}`BEq` in place of {name}`DecidableEq`, as Lean derives no decidable
+equality for an inductive type nested in a list.
 -/
 
 public section
@@ -78,7 +78,8 @@ inductive Term where
   /-- The data that a test draws for a variable, by the name of the variable. -/
   | sample (name : String)
   /-- An integer of arbitrary size, the natural number of a rational literal, which a term holds as
-  the argument of the primitive `rationalLiteral` alone and which means nothing elsewhere. -/
+  the argument of the primitive {name}`Primitive.rationalLiteral` alone and which means nothing
+  elsewhere. -/
   | natural (value : Nat)
   /-- A natural number of the type of the natural numbers. -/
   | number (value : Nat)

@@ -16,8 +16,8 @@ The module defines the refusals of the translator, a failure for every declarati
 and theorem of the theory that has no counterpart in TypeScript, for a path that holds a file by
 hand, for a file that a program wrote and its run no longer writes, and for a call of the program
 with other arguments than it takes, each with the message that it renders. The refusals of a design
-of the editor lie in `Checker/Refusal`, as the checker links them, and those of the palette in
-`Palette/Refusal`, as the translator writes no palette.
+of the editor lie in {lit}`Checker/Refusal`, as the checker links them, and those of the palette
+in {lit}`Palette/Refusal`, as the translator writes no palette.
 
 ## Implementation Notes
 
@@ -40,7 +40,7 @@ inductive Refusal where
   /-- A declaration has no documentation comment, as the theory never gives it a counterpart. -/
   | noComment (name : Lean.Name)
   /-- A field of a structure has no documentation comment, as no clause of the command
-  `export_typescript` gives it one. -/
+  {lit}`export_typescript` gives it one. -/
   | noFieldComment (structureName field : Lean.Name)
   /-- A declaration has no comment under the role of a function that the translator derives from
   it. -/
@@ -191,7 +191,7 @@ inductive Refusal where
   | noPair (pair shape : Lean.Expr)
   /-- An expression of a theorem has no expression in a test. -/
   | noTestExpression (expression : Lean.Expr)
-  /-- A test zips two streams by a function that is no `Prod.mk`. -/
+  /-- A test zips two streams by a function that is no {name}`Prod.mk`. -/
   | zipWithoutPairs (expression function : Lean.Expr)
   /-- A test takes the first element of a stream that it does not draw. -/
   | undrawnHead (expression : Lean.Expr)
@@ -206,8 +206,8 @@ inductive Refusal where
   | unreadCarrier (expression : Lean.Expr)
   /-- A pattern takes the one value of the type of one value apart as a component of a pair. -/
   | unitComponent
-  /-- A function or a binding of a term binds the name `undefined`, which the one value of the type
-  of one value takes in TypeScript. -/
+  /-- A function or a binding of a term binds the name {lit}`undefined`, which the one value of the
+  type of one value takes in TypeScript. -/
   | undefinedBinder
   /-- A test draws data that hold a function. -/
   | drawnFunctionInData (type : Lean.Expr)
@@ -242,7 +242,7 @@ inductive Refusal where
   parameter by a name that the body that passes the stream on takes for its own. -/
   | reservedName (name : Lean.Name) (reserved : String)
   /-- The program takes other arguments than the directory of a theory and of a source, the word
-  `rules` and the directories of theories, or the word `conformance` and a directory. -/
+  {lit}`rules` and the directories of theories, or the word {lit}`conformance` and a directory. -/
   | arguments
   /-- A path that a program writes holds a file that no program of the theory wrote. -/
   | handwrittenFile (path : String)

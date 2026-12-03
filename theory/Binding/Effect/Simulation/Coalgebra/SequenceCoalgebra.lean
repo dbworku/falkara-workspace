@@ -11,8 +11,8 @@ import Falkara.Simulation.Coalgebra.SequenceCoalgebra
 /-!
 # Sequence Coalgebra
 
-The module gives the declarations of `Falkara.Simulation.Coalgebra.SequenceCoalgebra` that the
-translator writes as TypeScript their names and their comments there.
+The module gives the declarations of {module}`Falkara.Simulation.Coalgebra.SequenceCoalgebra` that
+the translator writes as TypeScript their names and their comments there.
 
 ## Implementation Notes
 

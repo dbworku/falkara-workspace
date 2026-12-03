@@ -33,47 +33,48 @@ The module defines the translation of the theory of a package into the files of 
 package, as a composition of the phases of the translator: it reads a module of the theory into
 trees, translates the trees into the core, lowers the core into the declarations of Effect, and
 prints them with the imports that they name. Every file of a module of the theory, such as
-`Falkara/Simulation/Coalgebra/MealyMachine.lean`, takes the path that the module `Path` gives in
-the directory of the source, such as `Coalgebra/MealyMachine.ts`, the module of the package itself,
-named without the namespace of the package, such as `Falkara.Simulation`, as the folders of the
-theory order its files and its namespace orders its names, as Mathlib keeps them apart. A file
-imports from Effect the modules its declarations name, `Brand`, `Schema`, and every module whose
-function a value calls, such as `Rational.fromBigInt`, as values and every other module as a type,
-and every other module of the theory whose declarations it names as a namespace after the last
-word of the module, such as `import type * as Functor from '#src/Functor';`, as a value where a
-schema or a body names one of its declarations and as a type otherwise. Every function and every
-instance takes its body from the theory: the translation reads its definition, or the equation of
-its value or of its instance that the rules give, and writes its implementation into the file, and
-fails with the reason where the definition has no implementation. The package takes the entry
-point `Entrypoint.ts`, which exports every module of the theory as a namespace, where it keeps no
-module of its own. The theorems of a module that the binding exports take the file of tests of the
-same path, such as `Coalgebra/MealyMachine.test.ts`, as the translator reads a theorem into a tree
-under its variables, translates it into a specification of the core, and lowers the specification
-into a test of Effect, and the laws of the class of functors at every instance of the module take
-tests of the same file, such as `Functor.test.ts`, and so does every vector of a function of the
+{lit}`Falkara/Simulation/Coalgebra/MealyMachine.lean`, takes the path that the module {lit}`Path`
+gives in the directory of the source, such as {lit}`Coalgebra/MealyMachine.ts`, the module of the
+package itself, named without the namespace of the package, such as {lit}`Falkara.Simulation`, as
+the folders of the theory order its files and its namespace orders its names, as Mathlib keeps them
+apart. A file imports from Effect the modules its declarations name, {lit}`Brand`, {lit}`Schema`,
+and every module whose function a value calls, such as {lit}`Rational.fromBigInt`, as values and
+every other module as a type, and every other module of the theory whose declarations it names as a
+namespace after the last word of the module, such as
+{lit}`import type * as Functor from '#src/Functor';`, as a value where a schema or a body names one
+of its declarations and as a type otherwise. Every function and every instance takes its body from
+the theory: the translation reads its definition, or the equation of its value or of its instance
+that the rules give, and writes its implementation into the file, and fails with the reason where
+the definition has no implementation. The package takes the entry point {lit}`Entrypoint.ts`,
+which exports every module of the theory as a namespace, where it keeps no module of its own. The
+theorems of a module that the binding exports take the file of tests of the same path, such as
+{lit}`Coalgebra/MealyMachine.test.ts`, as the translator reads a theorem into a tree under its
+variables, translates it into a specification of the core, and lowers the specification into a
+test of Effect, and the laws of the class of functors at every instance of the module take tests of
+the same file, such as {lit}`Functor.test.ts`, and so does every vector of a function of the
 module, which checks the function that the translator writes at the value that the kernel of Lean
-computes for the vector. A path that holds a file by hand, a file whose
-first line is no header of a program of the theory, takes no file, and a file that the translator
-wrote and that the run gives no longer, a stale file, fails the run, as nothing else deletes it.
-Before it gives a file, the translation
-fails with a reason for every comment that the command `export_typescript` gives a declaration
-under a role whose function the translator never derives from it, such as `constructor` on a
-function, and it fails at a declaration that lacks the comment of a function the translator derives
-from it.
+computes for the vector. A path that holds a file by hand, a file whose first line is no header of a
+program of the theory, takes no file, and a file that the translator wrote and that the run gives
+no longer, a stale file, fails the run, as nothing else deletes it. Before it gives a file, the
+translation fails with a reason for every comment that the command {lit}`export_typescript` gives a
+declaration under a role whose function the translator never derives from it, such as
+{lit}`constructor` on a function, and it fails at a declaration that lacks the comment of a
+function the translator derives from it.
 
 The module defines as well the conformance suite: the tests of every vector of the rules, which
 check every rule of the translator that assumes a statement of Effect against the value that the
 kernel of Lean computes, and the register of the assumptions, by
-`Translator.Target.Effect.Register`, with the versions of Lean and of Mathlib, which
-`lake-manifest.json` pins, and the audit of the rules of Effect and of the functions that the
+{module}`Translator.Target.Effect.Register`, with the versions of Lean and of Mathlib, which
+{lit}`lake-manifest.json` pins, and the audit of the rules of Effect and of the functions that the
 binding exports, which refuses an assumption and a function that no vector checks.
 
 ## Implementation Notes
 
 Every function here computes a value of an environment and reads and writes no file, so a check
-reaches it, and the program `translator` reads the files, calls the functions, and writes what they
-give, but `writeOwnFiles`, by which the translator, the palette program, and the design program
-write their files, and whose refusals `writingRefusalsOf` computes, so a check reaches them.
+reaches it, and the program {lit}`translator` reads the files, calls the functions, and writes what
+they give, but {lit}`writeOwnFiles`, by which the translator, the palette program, and the design
+program write their files, and whose refusals {lit}`writingRefusalsOf` computes, so a check
+reaches them.
 
 The translation writes a file for every module of the theory rather than for every module of the
 package, as Effect keeps a module for every data type.
@@ -82,7 +83,7 @@ A module of the theory is the module of the package, and a module of the package
 path fails the program rather than takes the declarations of the theory beside it, and the program
 deletes nothing itself, so a file that it wrote and writes no longer, such as that of a module
 deleted from the theory, fails it until a person deletes the file. The header and the file
-`.gitattributes` mark every file that the program writes as generated, and the header names the
+{lit}`.gitattributes` mark every file that the program writes as generated, and the header names the
 translator and the module of the theory that the file comes from, or the module of the binding
 where the binding declares the declarations of the file, such as the effect functor.
 
@@ -161,12 +162,12 @@ def schemaOf (packageNamespace : Lean.Name) (type : Lean.Expr) : Lean.MetaM Stri
   | .error refusal => Lean.throwError refusal.render
 
 /-- Gives the roles of the functions that the translator derives from a declaration of a kind, in
-the order of `ExportTypeScript.Derived.order`: the schema and the constructor of a structure of
-data, the constructor of any other structure and of a bundled structure, the schema of a
-refinement, the constructor and the axioms of a class of functors, and the instance of a functor, a
-curried functor, and a type constructor, beside the primitive constructor and the guard of a bundled
-structure that is its own root and the function at the monad of Effect that a function in a monad
-takes, which its definition tells. -/
+the order of {name}`Falkara.ExportTypeScript.Derived.order`: the schema and the constructor of a
+structure of data, the constructor of any other structure and of a bundled structure, the schema of
+a refinement, the constructor and the axioms of a class of functors, and the instance of a functor,
+a curried functor, and a type constructor, beside the primitive constructor and the guard of a
+bundled structure that is its own root and the function at the monad of Effect that a function in a
+monad takes, which its definition tells. -/
 def derivedOf : DeclarationKind → List Falkara.ExportTypeScript.Derived
   | .dataStructure => [.schema, .constructor]
   | .structure | .bundled => [.constructor]
@@ -175,9 +176,9 @@ def derivedOf : DeclarationKind → List Falkara.ExportTypeScript.Derived
   | .functor | .curriedFunctor | .typeConstructor => [.instance]
   | .type | .function | .value => []
 
-/-- Gives a refusal for every comment that the command `export_typescript` gives a declaration of
-the theory under a role whose function the translator never derives from the declaration, such as a
-constructor of a function. -/
+/-- Gives a refusal for every comment that the command {lit}`export_typescript` gives a declaration
+of the theory under a role whose function the translator never derives from the declaration, such
+as a constructor of a function. -/
 def surplusOf (name : Lean.Name) : Lean.MetaM (List Refusal) := do
   let environment ← Lean.getEnv
   -- A theorem takes a test and no declaration, so the translator derives no function from it.
@@ -372,19 +373,19 @@ def testFileOf (theory module : Lean.Name) (packageNamespace : Lean.Name)
     (fun path ↦ (moduleNames.findIdx? (pathOf theory · == path)).getD moduleNames.length)
     (tests ++ laws ++ vectors))
 
-/-- Gives the program of the theory that wrote the text of a file, `the translator`,
-`the palette program`, or `the design program`, whose header is the first line of the text, a
-comment of TypeScript or of Markdown that opens with `Written by`, the program, and `from`, or none
-where the text is written by hand. -/
+/-- Gives the program of the theory that wrote the text of a file, {lit}`the translator`,
+{lit}`the palette program`, or {lit}`the design program`, whose header is the first line of the
+text, a comment of TypeScript or of Markdown that opens with {lit}`Written by`, the program, and
+{lit}`from`, or none where the text is written by hand. -/
 def writerOf? (text : String) : Option String :=
   ["the translator", "the palette program", "the design program"].find? fun program ↦
     ["// ", "<!-- "].any fun opening ↦ text.startsWith s!"{opening}Written by {program} from"
 
-/-- Gives the refusals of a run of a program of the theory, such as `the translator`, that writes
-files at paths, given the files that the run looks after, each by its path and its text: every path
-that the run writes and that holds a file by hand, and every file that the program wrote and that
-the run writes no longer, a stale file, which would stay behind, as a program writes over no file
-by hand and leaves no file of its own that the theory no longer gives. -/
+/-- Gives the refusals of a run of a program of the theory, such as {lit}`the translator`, that
+writes files at paths, given the files that the run looks after, each by its path and its text:
+every path that the run writes and that holds a file by hand, and every file that the program wrote
+and that the run writes no longer, a stale file, which would stay behind, as a program writes over
+no file by hand and leaves no file of its own that the theory no longer gives. -/
 def writingRefusalsOf (program : String) (held : List (System.FilePath × String))
     (written : List System.FilePath) : List Refusal :=
   held.filterMap fun (path, text) ↦
@@ -393,10 +394,11 @@ def writingRefusalsOf (program : String) (held : List (System.FilePath × String
     else if writerOf? text == some program then some (.staleFile path.toString program)
     else none
 
-/-- Writes the files that a run of a program of the theory, such as `the translator`, gives, each by
-its path and its text, with the directories of their paths, given the paths of the files that the
-run looks after, or writes nothing and fails with every refusal that `writingRefusalsOf` gives of
-them and of the paths that the run writes. A file that is no text of UTF-8 is written by hand. -/
+/-- Writes the files that a run of a program of the theory, such as {lit}`the translator`, gives,
+each by its path and its text, with the directories of their paths, given the paths of the files
+that the run looks after, or writes nothing and fails with every refusal that
+{name}`writingRefusalsOf` gives of them and of the paths that the run writes. A file that is no
+text of UTF-8 is written by hand. -/
 def writeOwnFiles (program : String) (held : List System.FilePath)
     (files : List (System.FilePath × String)) : IO Unit := do
   let texts ← (held ++ files.map (·.1)).eraseDups.filterMapM fun path ↦ do

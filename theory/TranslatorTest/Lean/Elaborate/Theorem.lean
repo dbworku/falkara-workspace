@@ -12,8 +12,9 @@ comment refuses for the reason of its terms before the lack of its comment.
 
 ## Implementation Notes
 
-The checks compare the specifications with their expected values by `#guard_msgs` on `#eval`, as
-`#guard` emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the specifications with their expected values by {lit}`#guard_msgs` on
+{lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 public section

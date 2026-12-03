@@ -16,22 +16,22 @@ import all Falkara.Simulation.Coalgebra.MealyMachine
 /-!
 # Wiring
 
-The module defines the checks of the program `design` on the diagrams of signals in
-`applications/editor/designs`, which take values and no text of Lean. Lean accepts the running sum
-by a feedback, `Accumulator`, gives the type and the term of its operation, the addition, and of
-the machine, the state, the inputs, and the outputs of the diagram, and its run, and the program
-`design` writes the program of the diagram, which binds every term, and its test, which checks the
-first five inputs and outputs against the values that the kernel of Lean computes, the running sum
-`1, 3, 5, 7, 9`. The diagram `Twice` of the two running sums in a row and the product of the
-second with a constant 2 gives the outputs of the box `box-5` of the design `Twice`,
-`2, 8, 18, 32, 50`, and the diagram `Threshold` of a running sum that falls back to 0 once it
-exceeds a constant 5, by a comparison and a choice, gives `1, 3, 5, 0, 2`. The checker gives the
-run of the three diagrams that the program `design` gives, against the image of the
-checker, refuses a text of Lean, and refuses an image whose last definition takes its type as its
-value, which the kernel refuses as it replays the image. Lean refuses a delay without an initial
-value, a text of a leaf that does not elaborate, a wire of a type that its leaf
-does not take, and a loop through no delay, each with its kind, its box, its port or its
-parameter, and its message.
+The module defines the checks of the program {lit}`design` on the diagrams of signals in
+{lit}`applications/editor/designs`, which take values and no text of Lean. Lean accepts the running
+sum by a feedback, {lit}`Accumulator`, gives the type and the term of its operation, the addition,
+and of the machine, the state, the inputs, and the outputs of the diagram, and its run, and the
+program {lit}`design` writes the program of the diagram, which binds every term, and its test, which
+checks the first five inputs and outputs against the values that the kernel of Lean computes, the
+running sum {lit}`1, 3, 5, 7, 9`. The diagram {lit}`Twice` of the two running sums in a row and the
+product of the second with a constant 2 gives the outputs of the box {lit}`box-5` of the design
+{lit}`Twice`, {lit}`2, 8, 18, 32, 50`, and the diagram {lit}`Threshold` of a running sum that falls
+back to 0 once it exceeds a constant 5, by a comparison and a choice, gives {lit}`1, 3, 5, 0, 2`.
+The checker gives the run of the three diagrams that the program {lit}`design` gives, against the
+image of the checker, refuses a text of Lean, and refuses an image whose last definition takes its
+type as its value, which the kernel refuses as it replays the image. Lean refuses a delay without an
+initial value, a text of a leaf that does not elaborate, a wire of a type that its leaf does not
+take, and a loop through no delay, each with its kind, its box, its port or its parameter, and its
+message.
 
 ## Implementation Notes
 

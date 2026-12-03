@@ -13,9 +13,9 @@ names, or a function with a vector.
 
 ## Implementation Notes
 
-The checks compare the reasons and the refusals with their expected values by `#guard_msgs` on
-`#eval`, as `#guard` emits no message on success, which the linter `linter.hashCommand` of Mathlib
-refuses.
+The checks compare the reasons and the refusals with their expected values by {lit}`#guard_msgs`
+on {lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 open Translator Translator.Target

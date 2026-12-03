@@ -15,8 +15,8 @@ whose instance takes no declaration of its own.
 ## Implementation Notes
 
 The checks compare the printed declarations with the text that the translator writes by
-`#guard_msgs` on `#eval`, as `#guard` emits no message on success, which the linter
-`linter.hashCommand` of Mathlib refuses.
+{lit}`#guard_msgs` on {lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 open Translator Translator.Effect

@@ -8,17 +8,17 @@ meta import TypeScript.Print
 
 The module defines the checks of the implementation that a function with a body takes in Effect: a
 function whose last parameter is a stream takes an overloaded declaration, the signature with the
-stream and the signature that waits for it, each with the channels `E` and `R` that pass from the
-stream it takes to the stream it gives, and an implementation that gives a function that waits for
-the stream where the stream is missing; and a function refuses a parameter named `undefined`, which
-would capture the one value of the type of one value, and such a function a parameter that the
-implementation takes the name of for its own.
+stream and the signature that waits for it, each with the channels {lit}`E` and {lit}`R` that pass
+from the stream it takes to the stream it gives, and an implementation that gives a function that
+waits for the stream where the stream is missing; and a function refuses a parameter named
+{lit}`undefined`, which would capture the one value of the type of one value, and such a function a
+parameter that the implementation takes the name of for its own.
 
 ## Implementation Notes
 
 The checks compare the printed implementation with the text that the translator writes by
-`#guard_msgs` on `#eval`, as `#guard` emits no message on success, which the linter
-`linter.hashCommand` of Mathlib refuses.
+{lit}`#guard_msgs` on {lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 open Translator Translator.Effect

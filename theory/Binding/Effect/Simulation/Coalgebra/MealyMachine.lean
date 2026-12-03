@@ -11,8 +11,8 @@ import Falkara.Simulation.Coalgebra.MealyMachine
 /-!
 # Mealy Machine
 
-The module gives the declarations of `Falkara.Simulation.Coalgebra.MealyMachine` that the translator
-writes as TypeScript their names and their comments there.
+The module gives the declarations of {module}`Falkara.Simulation.Coalgebra.MealyMachine` that the
+translator writes as TypeScript their names and their comments there.
 
 ## Implementation Notes
 
@@ -23,16 +23,16 @@ accumulating map of Effect gives upon inputs that end the outputs that the behav
 every stream that opens with them, as many as the inputs, and ends after them, which no test of a
 rule checks, as no test draws inputs that fail or need services.
 
-TypeScript writes the behavior and the steps in a monad at the monad of `EffectFunctor` alone, by
-the accumulating map of Effect whose step is an effect.
+TypeScript writes the behavior and the steps in a monad at the monad of {lit}`EffectFunctor` alone,
+by the accumulating map of Effect whose step is an effect.
 
 The translator writes every machine that a machine maps into or that two machines compose into at
-the identity monad and at the monad of `EffectFunctor`, and the map of the inputs, which applies no
-operation of the monad, for every monad. TypeScript takes every one of them with its machine last,
-so that a machine pipes into it.
+the identity monad and at the monad of {lit}`EffectFunctor`, and the map of the inputs, which
+applies no operation of the monad, for every monad. TypeScript takes every one of them with its
+machine last, so that a machine pipes into it.
 
 The translator writes the machine of a function, the identity machine, and the feedback at the
-identity monad and at the monad of `EffectFunctor` as well, the identity machine as a function
+identity monad and at the monad of {lit}`EffectFunctor` as well, the identity machine as a function
 without parameters, as a constant of TypeScript takes no type parameters. The laws of the machine
 of a function and of the identity machine in a monad, whose right sides are the computation of a
 prefix rather than a stream in the monad, and the laws of the feedback, which speak of a stream that

@@ -37,8 +37,8 @@ default value, as the palette states every primitive at the default value of the
 system, the identity.
 
 An output port that gives a bundled structure takes the last word of the name of the structure,
-such as `machine` for a Mealy machine, as the theory names the binders of such structures, and any
-other output port the name of its function.
+such as {lit}`machine` for a Mealy machine, as the theory names the binders of such structures,
+and any other output port the name of its function.
 
 A primitive refuses where one of its type parameters occurs in the type of no port and no parameter
 that it takes, as no wire then determines the parameter. A function without parameters that takes
@@ -52,7 +52,8 @@ machine, and takes a value for every parameter, a rational number or a pair of s
 checker reads values alone and no text of Lean. The palette offers as well the plumbing of a
 diagram of signals, the inputs, the constants, the outputs, the delays, and the pairs and their
 components, each
-with the ports and the parameters that the compiler of `Checker.Design.Wiring` gives its kind, the
+with the ports and the parameters that the compiler of {module}`Checker.Design.Wiring` gives its
+kind, the
 delay marked as such, and gives every primitive that takes no input and gives a machine alone the
 ports and the parameters of its box in a diagram of signals, those of a leaf of the compiler, so the
 editor names no port of the compiler and tells no delay by its shape.
@@ -124,7 +125,7 @@ def wordsOf (name : String) : List String :=
   if current.isEmpty then words else String.ofList current :: words
 
 /-- Gives the title of a name in camel case or in Pascal case, its words apart, the first
-capitalized and every other in lowercase, such as `Map output` for `mapOutput`. -/
+capitalized and every other in lowercase, such as {lit}`Map output` for {lit}`mapOutput`. -/
 def titleOf (name : String) : String :=
   match wordsOf name with
   | [] => ""
@@ -144,7 +145,8 @@ def Primitive.isLeaf (primitive : Primitive) : Bool :=
     primitive.outputs.map (·.name) == ["machine"] && primitive.parameters.all (·.type.isValue)
 
 /-- Gives the ports and the parameters of a box of a primitive in a diagram of signals, where the
-primitive takes no input and gives a machine alone, at its one output `machine`, as the compiler of
+primitive takes no input and gives a machine alone, at its one output {lit}`machine`, as the
+compiler of
 the checker takes it as a leaf: the inputs of the machine at the input of a leaf, its outputs at the
 output of a leaf, and beside the parameters of the primitive the state that the machine starts
 from, where the state holds more than the one value of the type of one value; or none for every

@@ -30,16 +30,16 @@ its computations, as a target that writes the monad as computations of its own w
 as a stream of them.
 
 A morphism of the category of types is a type of its own beside a function type, as Lean tells
-`X ⟶ Y` from `X → Y`, so a target that is Lean writes each back as it was read, while every other
-target writes a morphism as a function, which takes the parameters of the function type that the
-morphism gives after its own.
+{lit}`X ⟶ Y` from {lit}`X → Y`, so a target that is Lean writes each back as it was read, while
+every other target writes a morphism as a function, which takes the parameters of the function type
+that the morphism gives after its own.
 
 A declaration of the theory carries, for every argument, the polarities at which the declaration
 takes it, which the reading of the theory gives from the definition of the declaration, so a
 target annotates the variance of a type parameter from the types of its own declaration alone.
 
-The types, the type constructors, and the arguments derive `BEq` in place of `DecidableEq`, as Lean
-derives no decidable equality for an inductive type nested in a list.
+The types, the type constructors, and the arguments derive {name}`BEq` in place of
+{name}`DecidableEq`, as Lean derives no decidable equality for an inductive type nested in a list.
 -/
 
 public section

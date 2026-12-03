@@ -12,17 +12,17 @@ public import Translator.Target.Effect.Type
 # Shape
 
 The module defines the idioms of Effect that a declaration of the core takes beyond its types: the
-variance that a type parameter declares, `in` where it occurs negatively in the types of its
-declaration, `out` where it occurs positively, both where it occurs at both polarities, and none
-where it does not occur; a type parameter constrained to a type lambda of Effect, `HKT.TypeLambda`,
-where it is a functor or a type constructor, so that `HKT.Kind` applies it, with its default value;
-and the signature of a function: the channels `E` and `R` of the streams it takes, which it passes
-on to the streams it gives, as `Stream.map` of Effect does; the signature without its last
-parameter, which gives a function of a stream, where its last parameter is a stream, so that a
-stream pipes into the function; and the signature without its first parameter, as `Function.dual`
-of Effect gives it, where the function is an operation on a type, a function of two or more
-parameters whose first parameter has the type of its result or another type of the same
-declaration.
+variance that a type parameter declares, {lit}`in` where it occurs negatively in the types of its
+declaration, {lit}`out` where it occurs positively, both where it occurs at both polarities, and
+none where it does not occur; a type parameter constrained to a type lambda of Effect,
+{lit}`HKT.TypeLambda`, where it is a functor or a type constructor, so that {lit}`HKT.Kind` applies
+it, with its default value; and the signature of a function: the channels {lit}`E` and {lit}`R` of
+the streams it takes, which it passes on to the streams it gives, as {lit}`Stream.map` of Effect
+does; the signature without its last parameter, which gives a function of a stream, where its last
+parameter is a stream, so that a stream pipes into the function; and the signature without its
+first parameter, as {lit}`Function.dual` of Effect gives it, where the function is an operation on
+a type, a function of two or more parameters whose first parameter has the type of its result or
+another type of the same declaration.
 
 ## Implementation Notes
 
@@ -36,7 +36,7 @@ object, while TypeScript sees no variance of a type lambda that is a parameter a
 annotation but both, so every type parameter in the object occurs at both polarities.
 
 A computation varies with its success, its failure, and its requirements alike, as Effect declares
-`Effect.Effect`, whereas the requirements of the theory are read.
+{lit}`Effect.Effect`, whereas the requirements of the theory are read.
 
 The signature without its first parameter takes the type parameters that the other parameters
 name, and the function it gives takes the rest, which the first parameter alone names, as Effect
@@ -49,8 +49,8 @@ namespace Translator.Effect
 
 mutual
 
-/-- Gives the polarities at which a type parameter occurs in a type, `true` for a positive
-occurrence and `false` for a negative one, given the polarity of the type. -/
+/-- Gives the polarities at which a type parameter occurs in a type, {name}`true` for a positive
+occurrence and {name}`false` for a negative one, given the polarity of the type. -/
 def polaritiesOf (parameter : String) (positive : Bool) : Core.TypeTerm → List Bool
   | .rational | .string | .boolean | .unit | .character | .natural | .target => []
   | .parameter name => if name == parameter then [positive] else []
@@ -270,19 +270,19 @@ structure Signature where
   channels : List (List String)
 
 /-- Gives the names of the channels that a parameter of a function takes at its position among the
-parameters that take channels: `E` and `R` for the first, `E2` and `R2` for the second, and so on,
-as Effect names them. -/
+parameters that take channels: {lit}`E` and {lit}`R` for the first, {lit}`E2` and {lit}`R2` for the
+second, and so on, as Effect names them. -/
 def channelNamesOf (index : Nat) : String × String :=
   if index == 0 then ("E", "R") else (s!"E{index + 1}", s!"R{index + 1}")
 
 /-- Gives the signature in TypeScript of a function of the core by its type parameters, the monad
-that it is written at, and its signature. A stream carries the channels `E` and `R`, and the monad
-of Effect its failures and its requirements, which every parameter that names them takes apart,
-`E` and `R` for the first, `E2` and `R2` for the second, and so on, with the default `never` for a
-stream, and which the result takes the unions of, as every function of Effect passes the channels of
-what it takes on to what it gives, while a result whose channels no parameter names takes them as
-type parameters of its own, `never` by default. A monad that is a type parameter is a type lambda,
-after every other type parameter. -/
+that it is written at, and its signature. A stream carries the channels {lit}`E` and {lit}`R`, and
+the monad of Effect its failures and its requirements, which every parameter that names them takes
+apart, {lit}`E` and {lit}`R` for the first, {lit}`E2` and {lit}`R2` for the second, and so on, with
+the default {lit}`never` for a stream, and which the result takes the unions of, as every function
+of Effect passes the channels of what it takes on to what it gives, while a result whose channels
+no parameter names takes them as type parameters of its own, {lit}`never` by default. A monad that
+is a type parameter is a type lambda, after every other type parameter. -/
 def signatureOf (context : Context) (typeParameters : List String)
     (monad : Option Core.FunctionMonad) (signature : Core.TypeTerm) : Signature :=
   let (parameters, result) := signature.parametersAndResult
@@ -358,7 +358,7 @@ def namedBy (signature : Signature) (parameters : List (List String)) :
 /-- Gives the declaration of TypeScript of the signature of a function: a type alias of its function
 type, or an interface with the signature and the signature without its last parameter where its
 last parameter is a stream, or without its first parameter where it is an operation on a type, as
-`signatureOf` gives its parameters and its channels. -/
+{name}`signatureOf` gives its parameters and its channels. -/
 def functionStatementOf (context : Context) (documentation : TypeScript.Documentation)
     (name : String) (typeParameters : List String) (monad : Option Core.FunctionMonad)
     (signature : Core.TypeTerm) : TypeScript.Statement :=

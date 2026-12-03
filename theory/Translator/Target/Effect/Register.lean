@@ -26,15 +26,15 @@ check, and the harness of a test.
 
 ## Implementation Notes
 
-The register lists every primitive by the rule of `Binding.Effect.Rules` and every function of the
-harness by `Harness.all`, and takes the constants, the vectors, and the model from the records of
-the environment, so a primitive, a vector, or a function of the harness that the binding adds takes
-its place in the register as the translator runs, and the workflow of the theory fails until the
-register is written anew.
+The register lists every primitive by the rule of {module}`Binding.Effect.Rules` and every function
+of the harness by {name}`Translator.Effect.Harness.all`, and takes the constants, the vectors, and
+the model from the records of the environment, so a primitive, a vector, or a function of the
+harness that the binding adds takes its place in the register as the translator runs, and the
+workflow of the theory fails until the register is written anew.
 
-A template writes the argument at an index as a hole named after the index, such as `$0`, a name of
-TypeScript, and an argument that it takes for a function that gives a function as the function of
-both parameters that applies it, `(x, y) => $0(x)(y)`.
+A template writes the argument at an index as a hole named after the index, such as {lit}`$0`, a
+name of TypeScript, and an argument that it takes for a function that gives a function as the
+function of both parameters that applies it, {lit}`(x, y) => $0(x)(y)`.
 
 The register is Markdown rather than data for a program, as a person reads it and no program does:
 the tests of the vectors come from the same records, so a test that read the register would check
@@ -46,8 +46,8 @@ public section
 namespace Translator.Effect
 
 /-- Gives the expression that a template writes, with every argument a hole named after its index,
-such as `$0`, and every argument that it takes for a function that gives a function as the function
-of both parameters that applies it, such as `(x, y) => $0(x)(y)`. -/
+such as {lit}`$0`, and every argument that it takes for a function that gives a function as the
+function of both parameters that applies it, such as {lit}`(x, y) => $0(x)(y)`. -/
 def holedOf : TypeScript.Template → TypeScript.Expression
   | .argument index => .identifier s!"${index}"
   | .symbol symbol => .symbol symbol

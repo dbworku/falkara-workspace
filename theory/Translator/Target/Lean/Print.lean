@@ -13,11 +13,11 @@ public import Translation.Rule
 
 The module defines the text of Lean that a type and a value of the core take, the target of the
 round trip of the translator, which prints the core back into Lean so that a check closes it
-against the declaration of the theory it was read from by `rfl`: a type by the constants that the
-rules of the translator give its formers, a type parameter and the object of a type lambda by their
-names, the object of a functor that is a parameter by the object of a functor, the object of a type
-constructor that is a parameter by its application, a function type by its parameters, and a
-morphism of the category of types by the constant of its rule, `TypeCat.Hom`; a value
+against the declaration of the theory it was read from by {tactic}`rfl`: a type by the constants
+that the rules of the translator give its formers, a type parameter and the object of a type lambda
+by their names, the object of a functor that is a parameter by the object of a functor, the object
+of a type constructor that is a parameter by its application, a function type by its parameters,
+and a morphism of the category of types by the constant of its rule, {lit}`TypeCat.Hom`; a value
 by its rational numbers, its pairs, and the anonymous constructors of its structures; and a term,
 the body of a function, by the forms of Lean that the reading reads.
 
@@ -35,18 +35,19 @@ declaration names the fields is the pair that the functor gives, which the check
 
 A term names its fields by the names that a target gives them, so the printing takes the projection
 of Lean of every field from its context. A morphism that a function gives takes the constant of its
-rule, `TypeCat.ofHom`, wherever the theory makes one, as the core keeps it apart from the function.
-A bundled structure takes its carrier where the core gives it, as a product of carriers, which Lean
-infers from no pattern, and `_` otherwise, and a structure of data takes its fields alone.
+rule, {lit}`TypeCat.ofHom`, wherever the theory makes one, as the core keeps it apart from the
+function. A bundled structure takes its carrier where the core gives it, as a product of carriers,
+which Lean infers from no pattern, and {lit}`_` otherwise, and a structure of data takes its fields
+alone.
 
-A morphism applies by `ConcreteCategory.hom`, whose argument Lean unifies with a morphism by
-unfolding its type, so a morphism that a `let` binds applies, whose type Lean reads as the object of
-a functor, where an application by coercion would find no function.
+A morphism applies by {lit}`ConcreteCategory.hom`, whose argument Lean unifies with a morphism by
+unfolding its type, so a morphism that a {lit}`let` binds applies, whose type Lean reads as the
+object of a functor, where an application by coercion would find no function.
 
 An operation of the monad that the body of a function takes as a type parameter takes the type of
-a computation of the monad, `(pure x : m _)`, as Lean infers the monad of `pure` from no argument,
-and the map of a sum takes the type of a sum, `(f <$> x : Sum _ _)`, as Lean infers no sum from the
-step of a coalgebra, whose type is the object of a functor.
+a computation of the monad, {lit}`(pure x : m _)`, as Lean infers the monad of {name}`pure` from no
+argument, and the map of a sum takes the type of a sum, {lit}`(f <$> x : Sum _ _)`, as Lean infers
+no sum from the step of a coalgebra, whose type is the object of a functor.
 -/
 
 public section
@@ -64,7 +65,7 @@ structure Context where
   /-- The name of the local that stands for the object of a type lambda. -/
   target : String
   /-- The text of Lean of every type parameter that stands for a field of a parameter, such as
-  `first.V` for `FirstState`. -/
+  {lit}`first.V` for {lit}`FirstState`. -/
   parameters : List (String × String) := []
 
 /-- Gives the text of the constant that the rules give an action, or the reason where they give
@@ -148,7 +149,8 @@ def NamedType.parametersToLean (context : Context) :
 end
 
 /-- What a printing of a term knows beyond what a printing of a type knows: the projection of Lean
-that every field of the core takes, such as `str` for `structure` and `1` for `output`. -/
+that every field of the core takes, such as {lit}`str` for {lit}`structure` and {lit}`1` for
+{lit}`output`. -/
 structure TermContext extends Context where
   /-- The projection of Lean of every field of the core, by the name of the field. -/
   fields : List (String × String)
@@ -176,9 +178,9 @@ variable by its name, a natural number as a literal, typed where it is of the na
 character, a string, and a list as their literals, an element of a pair and a field by their
 projections, a pair, an application, the application of a morphism by the function of the morphism
 and the morphism of a function by its constructor, each as the rules give them, a function by its
-binder, a binding as a `let`, a structure by its anonymous constructor with its carrier, `_` where
-the core leaves it to a target, a function of the theory by its declaration, and a primitive by the
-constant that the rules give it, each on its explicit arguments. -/
+binder, a binding as a {lit}`let`, a structure by its anonymous constructor with its carrier,
+{lit}`_` where the core leaves it to a target, a function of the theory by its declaration, and a
+primitive by the constant that the rules give it, each on its explicit arguments. -/
 def Term.toLean (context : TermContext) : Nat → Core.Term → Except String String
   | 0, _ => throw "printing the term takes more steps than its depth"
   | fuel + 1, term =>

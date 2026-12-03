@@ -24,11 +24,11 @@ the application gives, takes apart, or maps, and the type of a term as a target 
 
 ## Implementation Notes
 
-The type of a term is read as `normalizedOf` gives the type of a declaration, so that a product that
-the functor of a system gives keeps the declaration of the functor, which names its fields, where
-the type that Lean infers unfolds it: a local that a `have` binds takes the type of its value rather
-than the type the `have` ascribes, a morphism applied to an argument the result of the morphism, and
-a component of a pair the type of the component.
+The type of a term is read as {name}`Translator.Lean.normalizedOf` gives the type of a declaration,
+so that a product that the functor of a system gives keeps the declaration of the functor, which
+names its fields, where the type that Lean infers unfolds it: a local that a {lit}`have` binds
+takes the type of its value rather than the type the {lit}`have` ascribes, a morphism applied to an
+argument the result of the morphism, and a component of a pair the type of the component.
 
 A pair, a component of a pair, the map of a stream, and the unfold of a stream or a sequence take
 the names of the fields of the pair from the type that the reading gives it, the pair itself, the
@@ -51,9 +51,9 @@ of system that the type its place expects names, as every kind of system is buil
 constructor of the structure.
 
 A value bound to a name is read under a local that holds the value, so the type of the local
-follows its value as the type of a local that a `have` of a theorem binds does. A match is read as a
-pair taken apart where its matcher takes one discriminant apart by the eliminator of the product
-once, in one alternative that takes both components, and as an application of its matcher
+follows its value as the type of a local that a {lit}`have` of a theorem binds does. A match is
+read as a pair taken apart where its matcher takes one discriminant apart by the eliminator of the
+product once, in one alternative that takes both components, and as an application of its matcher
 otherwise, as the matcher of a nested pattern takes a component apart again.
 
 A constant of which a rule of the translator tells is read with no lookup in the environment beyond
@@ -76,9 +76,9 @@ def recordFieldsOf? (rules : List Translation.Rule) (type : Lean.Expr) :
   return (← recordOf? rules type).map fun record ↦
     record.fields.map fun (field, name, _) ↦ (field, name)
 
-/-- Gives the type of a term of a theorem as a target reads it, as `normalizedOf` gives the type of
-a declaration, or refuses with the reason where a morphism applies to no argument it takes, a pair
-is taken apart that is no pair, or the fuel runs out. -/
+/-- Gives the type of a term of a theorem as a target reads it, as {name}`normalizedOf` gives the
+type of a declaration, or refuses with the reason where a morphism applies to no argument it takes,
+a pair is taken apart that is no pair, or the fuel runs out. -/
 def shapeOf (rules : List Translation.Rule) : Nat → Lean.Expr → Lean.MetaM Lean.Expr
   | 0, expression => Lean.throwError (Refusal.render (.fuel expression))
   | fuel + 1, expression => do

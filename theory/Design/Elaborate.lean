@@ -48,19 +48,19 @@ instead, as the program binds the term of every box once.
 The type of a parameter that depends on an input port, such as the state space of the machine
 wired into it, is reduced before the text is elaborated at it, as Lean elaborates a numeral at a
 pair of rational numbers and at no state space of a machine. Lean logs the errors of an elaboration
-rather than throwing them and gives the text `sorry`, so a text whose elaboration logs an error or
-holds a `sorry` refuses, and the elaboration of a text runs with the text as its file, which the
-messages of Lean point into.
+rather than throwing them and gives the text {lit}`sorry`, so a text whose elaboration logs an error
+or holds a {lit}`sorry` refuses, and the elaboration of a text runs with the text as its file, which
+the messages of Lean point into.
 
-The morphism of the category of types that a function gives is `TypeCat.ofHom`, which the rules
-of the translator erase, so a box of a constructor names it to build a field, and every other
+The morphism of the category of types that a function gives is {lit}`TypeCat.ofHom`, which the
+rules of the translator erase, so a box of a constructor names it to build a field, and every other
 constant that the elaboration builds comes from the declaration of the primitive or from the rules
 of the translator.
 
-The elaboration takes the universe level `0` for every level of a declaration, as the types that a
-design names are types of data, such as `Rat`, and the identity monad for a monad that neither a
-wire nor a text fixes, such as that of the machine of a function, as a design builds its systems in
-the identity monad.
+The elaboration takes the universe level {lit}`0` for every level of a declaration, as the types
+that a design names are types of data, such as {name}`Rat`, and the identity monad for a monad
+that neither a wire nor a text fixes, such as that of the machine of a function, as a design builds
+its systems in the identity monad.
 -/
 
 public section
@@ -112,8 +112,8 @@ structure Outcome where
   run : Option Design.Run := none
 
 /-- Gives the name of TypeScript that the term of a box binds to, the words of its id between
-hyphens in camel case, such as `box1` for `box-1`, where the words give a name that is no reserved
-word of JavaScript. -/
+hyphens in camel case, such as {lit}`box1` for {lit}`box-1`, where the words give a name that is no
+reserved word of JavaScript. -/
 def nameOf? (id : String) : Option String :=
   let name := TypeScript.camelCaseOf ((id.splitOn "-").filter (!·.isEmpty))
   match name.toList with
@@ -130,7 +130,8 @@ def binderNamesOf : Lean.Expr → List Lean.Name
   | _ => []
 
 /-- Gives the text of an expression as Lean prints it in a design, the declarations of the package
-after its namespace, every function by its name, and every function written as `fun x ↦ e`. -/
+after its namespace, every function by its name, and every function written as
+{lit}`fun x ↦ e`. -/
 def printedOf (expression : Lean.Expr) : Lean.MetaM String :=
   Lean.withOptions (fun options ↦ (options.setBool `pp.fieldNotation.generalized false).setBool
       `pp.unicode.fun true) do
@@ -138,7 +139,7 @@ def printedOf (expression : Lean.Expr) : Lean.MetaM String :=
 
 /-- Gives the term that the text of a parameter of a box takes at a type, or refuses with the reason
 where Lean cannot parse the text or the elaboration of the text throws, logs an error, or gives a
-`sorry`. -/
+{lit}`sorry`. -/
 def elaborateText (box parameter text : String) (expected : Lean.Expr) :
     Lean.Elab.TermElabM (Except DesignRefusal Lean.Expr) := do
   match Lean.Parser.runParserCategory (← Lean.getEnv) `term text with
@@ -197,9 +198,9 @@ def variablesOf : Palette.TypeTerm → List String
   | _ => []
 
 /-- Gives the morphism of the category of types that a function of a number of nested parameters
-gives, a `TypeCat.ofHom` for every parameter, each around the function of the next parameter by the
-name of its binder, with the function applied to the parameters inside, or the function as it is
-where its type takes fewer parameters. -/
+gives, a {lit}`TypeCat.ofHom` for every parameter, each around the function of the next parameter
+by the name of its binder, with the function applied to the parameters inside, or the function as
+it is where its type takes fewer parameters. -/
 def morphismOf (applied : Lean.Expr) : Nat → Lean.MetaM Lean.Expr
   | 0 => return applied.headBeta
   | depth + 1 => do

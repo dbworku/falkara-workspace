@@ -26,18 +26,18 @@ functors whose declarations name their fields, the normal form of a type, and it
 
 The reading names no constant of Lean that the theory builds on, such as the functors of Mathlib,
 but takes them by the structural parts and the formers that the rules of the translator give them,
-so the rules of `Translation.Rules`, which resolve every constant when the theory compiles,
+so the rules of {lit}`Translation.Rules`, which resolve every constant when the theory compiles,
 are the one list of the constants that the translator knows. The reading takes the rules as an
 argument, as it reads them from the environment once rather than at every node.
 
 An object of a functor reduces until it is an object of a functor that is a parameter, such as
-`G.obj (F.obj X)` of a composite `F ⋙ G`, or of another functor that the theory gives a
+{lit}`G.obj (F.obj X)` of a composite {lit}`F ⋙ G`, or of another functor that the theory gives a
 counterpart, which reduces on its own, as a further step takes the object apart into the fields of
 the functor. An object of a functor whose declaration names the fields of the structure it reduces
 to, such as the product that the functor of binary products gives, stays an object, so the
-declaration that names the fields stays with it, and a morphism `X ⟶ Y` of the category of types
-stays a morphism rather than a function type, so the reading tells both apart from a product and a
-function of any other kind.
+declaration that names the fields stays with it, and a morphism {lit}`X ⟶ Y` of the category of
+types stays a morphism rather than a function type, so the reading tells both apart from a product
+and a function of any other kind.
 
 Every reading takes fuel, a step for every node and every unfolding, the depth of the expression
 and a fixed number of unfoldings, and refuses where it runs out, so it ends on every expression.
@@ -53,7 +53,7 @@ open Falkara
 def unfoldingDepth : Nat := 256
 
 /-- Gives the fuel of a reading of an expression: a step for every level of its depth and the
-unfoldings of `unfoldingDepth`. -/
+unfoldings of {name}`unfoldingDepth`. -/
 def fuelOf (expression : Lean.Expr) : Nat :=
   expression.approxDepth.toNat + unfoldingDepth
 
@@ -82,14 +82,14 @@ def isApplicationOf (rules : List Translation.Rule) (part : Core.Structural)
   | _ => false
 
 /-- Tells whether a type of the theory is the type of a functor on types, such as
-`Type u ⥤ Type u`. -/
+{lit}`Type u ⥤ Type u`. -/
 def isFunctorType (rules : List Translation.Rule) (type : Lean.Expr) : Bool :=
   match type.getAppFn, type.getAppArgs with
   | .const name _, #[.sort _, _, .sort _, _] => Translation.isStructural rules .functor name
   | _, _ => false
 
 /-- Tells whether a type of the theory is the type of a type constructor, a function from types to
-types, such as `Type u → Type u` of a monad. -/
+types, such as {lit}`Type u → Type u` of a monad. -/
 def isTypeConstructorType (type : Lean.Expr) : Bool :=
   match type.cleanupAnnotations with
   | .forallE _ (.sort _) (.sort _) _ => true
@@ -108,9 +108,9 @@ def typeParameterCount (rules : List Translation.Rule) : Lean.Expr → Nat
     if isParameterType rules domain then typeParameterCount rules body + 1 else 0
   | _ => 0
 
-/-- Gives the functor and the object of an object `F.obj X` of a functor `F` that is a parameter,
-which no reduction resolves, or of an application `m X` of a type constructor `m` that is a
-parameter, where the type is one. -/
+/-- Gives the functor and the object of an object {lit}`F.obj X` of a functor {lit}`F` that is a
+parameter, which no reduction resolves, or of an application {lit}`m X` of a type constructor
+{lit}`m` that is a parameter, where the type is one. -/
 def parameterObjectOf (rules : List Translation.Rule) (type : Lean.Expr) :
     Lean.MetaM (Option (Lean.Expr × Lean.Expr)) := do
   if let #[_, _, _, _, .fvar functor, object] := type.getAppArgs then
@@ -122,8 +122,8 @@ def parameterObjectOf (rules : List Translation.Rule) (type : Lean.Expr) :
   return none
 
 /-- Gives the type and the condition of a refinement, a type of the theory whose value is a subtype
-`{ value : T // condition value = true }` of a type `T` by a function `condition` that the theory
-gives a counterpart, where the declaration is one. -/
+{lit}`{ value : T // condition value = true }` of a type {lit}`T` by a function {lit}`condition`
+that the theory gives a counterpart, where the declaration is one. -/
 def refinementOf (name : Lean.Name) : Lean.MetaM (Option (Lean.Expr × Lean.Name)) := do
   let some value := (← Lean.getConstInfo name).value? | return none
   let .app (.app (.const ``Subtype _) base) (.lam _ _ body _) := value | return none
@@ -182,9 +182,9 @@ def isData (rules : List Translation.Rule) : Nat → Lean.Name → Lean.MetaM Bo
 end
 
 /-- Gives the declaration that the theory gives a counterpart of the functor whose object a type
-is, through the functors that a curried functor gives, such as `binaryProductFunctor` for
-`(binaryProductFunctor.obj B).obj X`, or for the functor of Mathlib that the declaration labels,
-where the theory gives one a counterpart. -/
+is, through the functors that a curried functor gives, such as {lit}`binaryProductFunctor` for
+{lit}`(binaryProductFunctor.obj B).obj X`, or for the functor of Mathlib that the declaration
+labels, where the theory gives one a counterpart. -/
 def functorDeclarationOf? (environment : Lean.Environment) (rules : List Translation.Rule)
     (type : Lean.Expr) : Option Lean.Name :=
   loop (type.approxDepth.toNat + 1) type
@@ -288,9 +288,9 @@ where
         return Lean.mkAppN type.getAppFn (← arguments.mapM (loop fuel))
 
 /-- Gives every argument that a declaration of the theory takes in a target, leaving out every
-instance of a class, such as `Monad m`, each with whether its parameter is a type constructor and
-its role: an argument without a default value, one with a default value at that value or not, and
-one past the binders of the declaration, such as the state space of a kind of system, and its
+instance of a class, such as {lit}`Monad m`, each with whether its parameter is a type constructor
+and its role: an argument without a default value, one with a default value at that value or not,
+and one past the binders of the declaration, such as the state space of a kind of system, and its
 position among all the arguments of the application. -/
 def declaredArgumentsOf (name : Lean.Name) (arguments : List Lean.Expr) :
     Lean.MetaM (List (Lean.Expr × Bool × Role × Nat)) := do
@@ -315,12 +315,12 @@ where
 
 /-- Runs a computation on the type parameters of a declaration, the leading binders of its type over
 a type, over a functor on types, or over a type constructor, named as the command
-`export_typescript` names them or else as their binders, leaving out every instance of a class on a
-parameter, such as `Monad m`, which constrains the parameter and is no parameter of its own, with
-the rest of its type and its value applied to the parameters, where it has a value, and with every
-category that is a parameter, a binder over a type followed by an instance of the class of the
-categories on it, taken as the category of types, the one category of a target, or refuses where
-the category of types does not fit. -/
+{lit}`export_typescript` names them or else as their binders, leaving out every instance of a class
+on a parameter, such as {lit}`Monad m`, which constrains the parameter and is no parameter of its
+own, with the rest of its type and its value applied to the parameters, where it has a value, and
+with every category that is a parameter, a binder over a type followed by an instance of the class
+of the categories on it, taken as the category of types, the one category of a target, or refuses
+where the category of types does not fit. -/
 def parametersOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
     [MonadLiftT Lean.MetaM m] {α : Type} (rules : List Translation.Rule)
     (information : Lean.ConstantInfo)
@@ -382,7 +382,7 @@ where
     else finish
 
 /-- Gives the declaration that labels the identity functor of Mathlib, the functor of the identity
-monad `Id`, where the theory gives one a counterpart. -/
+monad {name}`Id`, where the theory gives one a counterpart. -/
 def identityLabelOf? (environment : Lean.Environment) (rules : List Translation.Rule) :
     Option Lean.Name :=
   (Translation.constantsOf rules (.structural .identityFunctor)).head?.bind fun identity ↦
@@ -394,7 +394,8 @@ def identityLabelOf? (environment : Lean.Environment) (rules : List Translation.
 /-- Gives the declaration of the theory that states the monad of Effect, a type constructor of its
 failures and its requirements whose value applies the former of the computations that read
 requirements to the requirements and to the former of the results that may fail at the failures,
-such as `EffectFunctor E R := ReaderT R (Except E)`, where the theory gives one a counterpart. -/
+such as {lit}`EffectFunctor E R := ReaderT R (Except E)`, where the theory gives one a
+counterpart. -/
 def effectLabelOf? (rules : List Translation.Rule) : Lean.MetaM (Option Lean.Name) := do
   let environment ← Lean.getEnv
   (ExportTypeScript.exportsOf environment).findSomeM? fun declared ↦ do
@@ -414,20 +415,20 @@ def binderNameOf (binder : Lean.Expr) : Lean.MetaM String := do
   return (← binderId.getUserName).toString
 
 /-- Gives the default value of a type parameter, which the type of its binder annotates, such as
-`Id` for `(m : Type u → Type u := Id)`, where the parameter takes one. -/
+{name}`Id` for {lit}`(m : Type u → Type u := Id)`, where the parameter takes one. -/
 def defaultOf? (parameter : Lean.Expr) : Lean.MetaM (Option Lean.Expr) := do
   return (← Lean.Meta.inferType parameter).getOptParamDefault?
 
 /-- Gives the name that a field of a structure takes in a target, as the clause of the attribute
-`counterpart` on the declaration that labels the structure names it or else as the structure names
-it. -/
+{lit}`counterpart` on the declaration that labels the structure names it or else as the structure
+names it. -/
 def fieldNameOf {m : Type → Type} [Monad m] [Lean.MonadEnv m] (structureName field : Lean.Name) :
     m String := do
   return Source.fieldNameOf (← Lean.getEnv) structureName field
 
 /-- Gives the structure that a type of the theory applies, where the type is a bundled structure,
-one with a field whose value is a type, such as `Endofunctor.Coalgebra (𝟭 (Type u))` with its state
-space `V`. -/
+one with a field whose value is a type, such as {lit}`Endofunctor.Coalgebra (𝟭 (Type u))` with its
+state space {lit}`V`. -/
 def bundledOf (type : Lean.Expr) : Lean.MetaM (Option Lean.Name) := do
   let .const structureName _ := type.getAppFn | return none
   unless Lean.isStructure (← Lean.getEnv) structureName do return none
@@ -439,9 +440,9 @@ def bundledOf (type : Lean.Expr) : Lean.MetaM (Option Lean.Name) := do
 
 /-- Runs a computation on the fields of a bundled structure that a type of the theory applies, with
 a type parameter in place of every field whose value is a type, named as the attribute
-`counterpart` names it or else as the field, and the type of every other field, with every such
-type parameter in place of the projection of its field, as `normalizedOf` reads it, or refuses
-where the type of a field depends on another field. -/
+{lit}`counterpart` names it or else as the field, and the type of every other field, with every
+such type parameter in place of the projection of its field, as {name}`normalizedOf` reads it, or
+refuses where the type of a field depends on another field. -/
 def bundledFieldsOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
     [MonadLiftT Lean.MetaM m] {α : Type} (rules : List Translation.Rule) (type : Lean.Expr)
     (computation : List Lean.Expr → List (Lean.Name × Lean.Expr) → m α) : m α := do
@@ -479,8 +480,8 @@ where
             (others ++ [(field, ← normalizedOf rules replaced)]) replacements
 
 /-- Runs a computation on the local that stands for the object of a type lambda and the object of a
-functor on types at it, as `normalizedOf` reads the object, given the type of the functor, or
-refuses where the type is no type of a functor. -/
+functor on types at it, as {name}`normalizedOf` reads the object, given the type of the functor,
+or refuses where the type is no type of a functor. -/
 def lambdaObjectOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
     [MonadLiftT Lean.MetaM m] {α : Type} (rules : List Translation.Rule)
     (functor functorType : Lean.Expr) (computation : Lean.Expr → Lean.Expr → m α) : m α := do
@@ -504,9 +505,9 @@ def covariancesOf (rules : List Translation.Rule) (name : Lean.Name) :
 
 mutual
 
-/-- Gives the polarities at which a type parameter occurs in a type, `true` for a positive
-occurrence and `false` for a negative one, given the polarity of the type, or refuses where the
-fuel runs out. -/
+/-- Gives the polarities at which a type parameter occurs in a type, {name}`true` for a positive
+occurrence and {name}`false` for a negative one, given the polarity of the type, or refuses where
+the fuel runs out. -/
 def polaritiesOf (rules : List Translation.Rule) :
     Nat → Lean.Expr → Bool → Lean.Expr → Lean.MetaM (List Bool)
   | 0, _, _, type => Lean.throwError (Refusal.render (.fuel type))

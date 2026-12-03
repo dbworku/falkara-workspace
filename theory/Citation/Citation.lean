@@ -11,12 +11,13 @@ public import Lean.EnvExtension
 # Citation
 
 The module defines a work that a project cites, a file of a data set, an item of a work, the record
-of the item that a declaration states, which the attribute `counterpart` of `Citation.Counterpart`
-fills while a module compiles and a program of the project may read when it runs, the record of
-the reason that a declaration states no item, which the attribute fills as well and the linter of
-`Citation.Linter` reads, and the address of an item: the page of the item where the work has a page
-for every item, and the DOI of the work followed by the label of the item otherwise, such as
-`https://doi.org/10.1017/CBO9781316823187 Definition 1.4.5`, as the DOI leads to the work alone.
+of the item that a declaration states, which the attribute {lit}`counterpart` of
+{lit}`Citation.Counterpart` fills while a module compiles and a program of the project may read when
+it runs, the record of the reason that a declaration states no item, which the attribute fills as
+well and the linter of {lit}`Citation.Linter` reads, and the address of an item: the page of the
+item where the work has a page for every item, and the DOI of the work followed by the label of the
+item otherwise, such as {lit}`https://doi.org/10.1017/CBO9781316823187 Definition 1.4.5`, as the DOI
+leads to the work alone.
 
 ## Implementation Notes
 
@@ -26,7 +27,7 @@ which imports this module at both phases.
 
 The address takes the environment alone and no computation of Lean, so it reads the page of an
 item and the DOI of a work by the kernel of Lean, which reduces the field of the declaration of the
-work, as evaluating the declaration takes code that Lean marks `unsafe`.
+work, as evaluating the declaration takes code that Lean marks {lit}`unsafe`.
 -/
 
 public section

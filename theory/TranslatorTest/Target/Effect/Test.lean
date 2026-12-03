@@ -9,18 +9,18 @@ meta import TypeScript.Print
 The module defines the checks of the tests of Effect that the specifications of the core take: a
 property test that draws a system as the table of its structure, a function from a type variable
 as a table that a reader reads, a stream as a prefix, skips the values that break a hypothesis,
-binds a `have`, and compares two streams by a prefix as long as the stream it draws, and a test of
-values without variables, in a file of tests that imports the modules of the package in the order
-of their rank. A law of a class of functors takes a property test of the predicate of the law at
-the instance, a composite at the instances of its functors, compared at each of the three values
+binds a {lit}`have`, and compares two streams by a prefix as long as the stream it draws, and a test
+of values without variables, in a file of tests that imports the modules of the package in the
+order of their rank. A law of a class of functors takes a property test of the predicate of the law
+at the instance, a composite at the instances of its functors, compared at each of the three values
 where its values are functions, and the instance of a functor of computations at no requirements,
 compared by the results of the computations.
 
 ## Implementation Notes
 
-The checks compare the printed tests with the text that the translator writes by `#guard_msgs` on
-`#eval`, as `#guard` emits no message on success, which the linter `linter.hashCommand` of Mathlib
-refuses.
+The checks compare the printed tests with the text that the translator writes by
+{lit}`#guard_msgs` on {lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 open Translator Translator.Effect

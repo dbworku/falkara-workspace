@@ -10,9 +10,9 @@ meta import TypeScript.Print
 
 The module defines the checks of the forms of JSON that the editor and Lean exchange against the
 reading of a design, the diagnostics that Lean writes, and the reading and the writing of a value.
-Every sample design file of the editor in `applications/editor/designs` takes the form of a design
-file and reads, the samples hold an object of every definition of the form, and every field of
-every object of a sample, left out of it, makes the reading refuse where the form requires the
+Every sample design file of the editor in {lit}`applications/editor/designs` takes the form of a
+design file and reads, the samples hold an object of every definition of the form, and every field
+of every object of a sample, left out of it, makes the reading refuse where the form requires the
 field and read where the form takes it as optional. Diagnostics with a refusal that names a box and
 a port, a box and a parameter, a box alone, or none, a type, a term, and a run whose term, state,
 and selections take every case of their unions take the form of the diagnostics, as do diagnostics
@@ -25,13 +25,14 @@ filters, and decodes a rational number of a union of variants, whose type and JS
 
 ## Implementation Notes
 
-The check of a value against a form reads the value as `Lean.Json`, whose objects keep no order of
-their fields, so it checks which fields an object holds and not their order, which the diagnostics
-state in the order of the form by hand. A value of a parameter is checked by the reading of
-`Checker/Value`, and one of a list of names by the list that the form holds.
+The check of a value against a form reads the value as {name}`Lean.Json`, whose objects keep no
+order of their fields, so it checks which fields an object holds and not their order, which the
+diagnostics state in the order of the form by hand. A value of a parameter is checked by the
+reading of {lit}`Checker/Value`, and one of a list of names by the list that the form holds.
 
-The checks compare the results with their expected values by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the results with their expected values by {lit}`#guard_msgs` on {lit}`#eval`, as
+{lit}`#guard` emits no message on success, which the linter {option}`linter.hashCommand` of
+Mathlib refuses.
 -/
 
 open Translator Translator.Schema

@@ -21,11 +21,12 @@ refused, which the palette of the editor takes as the kinds of a refusal.
 A refusal of a design holds every term and type as text, printed where the check meets it, as its
 message leaves the program in the diagnostics of the design, where no context of Lean prints it.
 
-The list of the kinds is checked against the refusals by `DesignRefusal.kind_mem_kinds`, so a new
-way of refusing a design reaches the palette of the editor with the build that adds it.
+The list of the kinds is checked against the refusals by {lit}`DesignRefusal.kind_mem_kinds`, so
+a new way of refusing a design reaches the palette of the editor with the build that adds it.
 
-The module takes Mathlib by a `meta import` alone, for its linters as Lean compiles the module, so
-that the checker, which links the module, links neither Mathlib nor the elaborator of Lean.
+The module takes Mathlib by a {lit}`meta import` alone, for its linters as Lean compiles the
+module, so that the checker, which links the module, links neither Mathlib nor the elaborator of
+Lean.
 -/
 
 public section
@@ -58,7 +59,7 @@ inductive DesignRefusal where
   | undeterminedType (box term : String)
   /-- The kernel of Lean refuses the term of a box. -/
   | kernelRefusal (box message : String)
-  /-- The term of a box has no program, for the reason that the program `design` gives. -/
+  /-- The term of a box has no program, for the reason that the program {lit}`design` gives. -/
   | untranslatable (box message : String)
   /-- The constructor of a bundled structure has no box, as a field of the structure is no function
   of nested parameters into a pair. -/

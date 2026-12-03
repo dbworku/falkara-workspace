@@ -12,9 +12,9 @@ public import Mathlib.Init -- shake: keep
 
 The module defines the syntax of the TypeScript that the translator writes: the documentation
 comments, the names that a file takes from a module of Effect, the types, the expressions, the
-statements, the imports, and the modules, as data that `Print` writes as text, `Imports` folds
-into the modules that a file imports, and `Template` builds from the expressions of the arguments
-of an application.
+statements, the imports, and the modules, as data that {lit}`Print` writes as text,
+{lit}`Imports` folds into the modules that a file imports, and {lit}`Template` builds from the
+expressions of the arguments of an application.
 
 ## Implementation Notes
 
@@ -36,36 +36,38 @@ JavaScript.
 A list of parameters takes the layout that its node gives, on one line or on a line for every
 parameter, as nothing else in the syntax tells the two apart.
 
-The patterns, types, expressions, and statements, which hold lists of themselves, derive `BEq` in
-place of `DecidableEq`, as Lean derives no decidable equality for an inductive type nested in a
-list, and the checks compare them by `==` alone.
+The patterns, types, expressions, and statements, which hold lists of themselves, derive {name}`BEq`
+in place of {name}`DecidableEq`, as Lean derives no decidable equality for an inductive type
+nested in a list, and the checks compare them by {lit}`==` alone.
 -/
 
 public section
 
 namespace Translator.TypeScript
 
-/-- A documentation comment, a paragraph followed by a tag `@see` for every address it cites. -/
+/-- A documentation comment, a paragraph followed by a tag {lit}`@see` for every address it
+cites. -/
 structure Documentation where
   /-- The paragraph of the comment. -/
   text : String
-  /-- The addresses that the tags `@see` cite, each once. -/
+  /-- The addresses that the tags {lit}`@see` cite, each once. -/
   addresses : List String
   deriving Repr, DecidableEq
 
 /-- A name that a file takes from a module it imports, or that it declares itself. -/
 inductive Symbol where
-  /-- A member of a module of Effect, such as `fromBigInt` of `Rational`, which the package
-  `effect` exports by the name of the module. -/
+  /-- A member of a module of Effect, such as {lit}`fromBigInt` of {lit}`Rational`, which the
+  package {lit}`effect` exports by the name of the module. -/
   | effect (module member : String)
-  /-- A member of a module of the theory, such as `Comp` of `Functor`, which the file imports as a
-  namespace from the module of its path. -/
+  /-- A member of a module of the theory, such as {lit}`Comp` of {lit}`Functor`, which the file
+  imports as a namespace from the module of its path. -/
   | theory (qualifier path member : String)
-  /-- A member of a module of the package, such as `make` of `Point` or `Primitive` of `Palette`,
-  which the file imports as a namespace from the module of its path. -/
+  /-- A member of a module of the package, such as {lit}`make` of {lit}`Point` or
+  {lit}`Primitive` of {lit}`Palette`, which the file imports as a namespace from the module of its
+  path. -/
   | package (qualifier path member : String)
-  /-- A declaration that a file of tests makes itself, such as `tableOf`, which it imports from no
-  module. -/
+  /-- A declaration that a file of tests makes itself, such as {lit}`tableOf`, which it imports
+  from no module. -/
   | declared (member : String)
   deriving Repr, DecidableEq
 
@@ -77,23 +79,23 @@ inductive Literal where
   | template (value : String)
   /-- A natural number. -/
   | number (value : Nat)
-  /-- An integer of arbitrary size, written with the suffix `n`. -/
+  /-- An integer of arbitrary size, written with the suffix {lit}`n`. -/
   | bigInt (value : Int)
-  /-- A boolean, `true` or `false`. -/
+  /-- A boolean, {lit}`true` or {lit}`false`. -/
   | boolean (value : Bool)
   deriving Repr, DecidableEq
 
 /-- An operator of two operands. -/
 inductive BinaryOperator where
-  /-- The conjunction of two booleans, `&&`. -/
+  /-- The conjunction of two booleans, {lit}`&&`. -/
   | and
-  /-- The disjunction of two booleans, `||`. -/
+  /-- The disjunction of two booleans, {lit}`||`. -/
   | or
-  /-- The order of two values, `<=`. -/
+  /-- The order of two values, {lit}`<=`. -/
   | lessEqual
-  /-- The strict equality of two values, `===`. -/
+  /-- The strict equality of two values, {lit}`===`. -/
   | strictEquals
-  /-- The strict inequality of two values, `!==`. -/
+  /-- The strict inequality of two values, {lit}`!==`. -/
   | strictNotEquals
   deriving Repr, DecidableEq
 
@@ -113,15 +115,15 @@ inductive Keyword where
   | unknown
   deriving Repr, DecidableEq
 
-/-- The variance that a type parameter declares with the modifiers `in` and `out`. -/
+/-- The variance that a type parameter declares with the modifiers {lit}`in` and {lit}`out`. -/
 inductive Variance where
   /-- No modifier, so TypeScript infers the variance. -/
   | inferred
-  /-- The modifier `in`. -/
+  /-- The modifier {lit}`in`. -/
   | contravariant
-  /-- The modifier `out`. -/
+  /-- The modifier {lit}`out`. -/
   | covariant
-  /-- The modifiers `in out`. -/
+  /-- The modifiers {lit}`in out`. -/
   | invariant
   deriving Repr, DecidableEq
 
@@ -135,9 +137,9 @@ inductive Layout where
 
 /-- A name that a type refers to. -/
 inductive TypeName where
-  /-- A name alone, such as `State` or `ReadonlyArray`. -/
+  /-- A name alone, such as {lit}`State` or {lit}`ReadonlyArray`. -/
   | identifier (name : String)
-  /-- A name after the namespace or the value that holds it, such as `Functor.Comp`. -/
+  /-- A name after the namespace or the value that holds it, such as {lit}`Functor.Comp`. -/
   | qualified (qualifier name : String)
   /-- A name that a file takes from a module it imports. -/
   | symbol (symbol : Symbol)
@@ -147,9 +149,10 @@ inductive TypeName where
 inductive Binding where
   /-- A name for the whole value. -/
   | identifier (name : String)
-  /-- A pattern for every property of the value by its name, such as `{ first, second: next }`. -/
+  /-- A pattern for every property of the value by its name, such as
+  {lit}`{ first, second: next }`. -/
   | object (properties : List (String × Binding))
-  /-- A pattern for every element of the value in order, such as `[first, second]`. -/
+  /-- A pattern for every element of the value in order, such as {lit}`[first, second]`. -/
   | array (elements : List Binding)
   deriving Repr, BEq
 
@@ -161,27 +164,27 @@ inductive TypeExpression where
   | keyword (keyword : Keyword)
   /-- The type of one literal. -/
   | literal (literal : Literal)
-  /-- A named type with its type arguments, such as `Option.Option<X>`. -/
+  /-- A named type with its type arguments, such as {lit}`Option.Option<X>`. -/
   | reference (name : TypeName) (arguments : List TypeExpression)
   /-- The type of the object that a member of an interface belongs to. -/
   | this
-  /-- The type of a property of a type, such as `this['Target']`. -/
+  /-- The type of a property of a type, such as {lit}`this['Target']`. -/
   | indexed (object index : TypeExpression)
-  /-- A read-only tuple, such as `readonly [X, Y]`. -/
+  /-- A read-only tuple, such as {lit}`readonly [X, Y]`. -/
   | tuple (elements : List TypeExpression)
-  /-- A type of objects by its members, such as `{ readonly output: Output }`. -/
+  /-- A type of objects by its members, such as {lit}`{ readonly output: Output }`. -/
   | object (members : List Member)
   /-- A function type, with its type parameters. -/
   | function (typeParameters : List TypeParameter) (parameters : List Parameter)
       (result : TypeExpression)
-  /-- A union of types, such as `0 | 1 | 2`. -/
+  /-- A union of types, such as {lit}`0 | 1 | 2`. -/
   | union (members : List TypeExpression)
-  /-- An intersection of types, such as `Fields & typeof Prototype`. -/
+  /-- An intersection of types, such as {lit}`Fields & typeof Prototype`. -/
   | intersection (members : List TypeExpression)
-  /-- The type of a value, such as `typeof Point.Type`. -/
+  /-- The type of a value, such as {lit}`typeof Point.Type`. -/
   | query (name : TypeName)
   /-- The result of a function that tells whether its parameter of a name is of a type, such as
-  `u is Coalgebra<HKT.TypeLambda, unknown>`. -/
+  {lit}`u is Coalgebra<HKT.TypeLambda, unknown>`. -/
   | predicate (parameter : String) (type : TypeExpression)
 
 /-- A member of an interface or of a type of objects. -/
@@ -189,7 +192,7 @@ inductive Member where
   /-- A read-only property with its documentation comment. -/
   | property (documentation : Option Documentation) (name : String) (type : TypeExpression)
   /-- A read-only property whose key is the value of a constant of a name, such as
-  `readonly [TypeId]: typeof TypeId`. -/
+  {lit}`readonly [TypeId]: typeof TypeId`. -/
   | computed (key : String) (type : TypeExpression)
   /-- A call signature, with its type parameters. -/
   | call (typeParameters : List TypeParameter) (parameters : List Parameter)
@@ -220,13 +223,13 @@ inductive Expression where
   | symbol (symbol : Symbol)
   /-- A literal. -/
   | literal (literal : Literal)
-  /-- A property of a value, such as `instance.map`. -/
+  /-- A property of a value, such as {lit}`instance.map`. -/
   | member (object : Expression) (name : String)
-  /-- An element of a value by its index, such as `table[state]`. -/
+  /-- An element of a value by its index, such as {lit}`table[state]`. -/
   | element (object index : Expression)
   /-- A call of a function. -/
   | call (callee : Expression) (arguments : List Expression)
-  /-- A generic function at type arguments, such as `Function.identity<X>`. -/
+  /-- A generic function at type arguments, such as {lit}`Function.identity<X>`. -/
   | instantiation (expression : Expression) (typeArguments : List TypeExpression)
   /-- An arrow function, with its type parameters, its parameters in their layout, and the type of
   its result, where it annotates one. -/
@@ -240,20 +243,23 @@ inductive Expression where
   | not (operand : Expression)
   /-- An expression between parentheses. -/
   | parenthesized (expression : Expression)
-  /-- An expression whose arrays TypeScript reads as read-only tuples, such as `[x, y] as const`. -/
+  /-- An expression whose arrays TypeScript reads as read-only tuples, such as
+  {lit}`[x, y] as const`. -/
   | asConst (expression : Expression)
-  /-- An operator applied to two operands, such as `inputs === undefined`. -/
+  /-- An operator applied to two operands, such as {lit}`inputs === undefined`. -/
   | binary (operator : BinaryOperator) (left right : Expression)
-  /-- The value of one of two expressions by a condition, `condition ? whenTrue : whenFalse`. -/
+  /-- The value of one of two expressions by a condition,
+  {lit}`condition ? whenTrue : whenFalse`. -/
   | conditional (condition whenTrue whenFalse : Expression)
 
 /-- A property of an object. -/
 inductive Property where
   /-- A property by its documentation comment, its name, and its value. -/
   | mk (documentation : Option Documentation) (name : String) (value : Expression)
-  /-- A property whose key is the value of a constant of a name, such as `[TypeId]: TypeId`. -/
+  /-- A property whose key is the value of a constant of a name, such as
+  {lit}`[TypeId]: TypeId`. -/
   | computed (key : String) (value : Expression)
-  /-- Every own property of the value of an expression, such as `...fields`. -/
+  /-- Every own property of the value of an expression, such as {lit}`...fields`. -/
   | spread (expression : Expression)
 
 /-- The body of an arrow function. -/
@@ -279,11 +285,11 @@ inductive Statement where
       (members : List Member)
   /-- An expression, with its documentation comment. -/
   | expression (documentation : Option Documentation) (expression : Expression)
-  /-- A return with nothing where a condition holds, `if (condition) { return; }`. -/
+  /-- A return with nothing where a condition holds, {lit}`if (condition) { return; }`. -/
   | returnIf (condition : Expression)
-  /-- A return of a value where a condition holds, `if (condition) return value;`. -/
+  /-- A return of a value where a condition holds, {lit}`if (condition) return value;`. -/
   | returnWhen (condition value : Expression)
-  /-- A return of a value, `return value;`. -/
+  /-- A return of a value, {lit}`return value;`. -/
   | «return» (value : Expression)
   /-- A function, exported or not, with its documentation comment, which its first overload takes,
   its overloads, and its implementation by its type parameters, its parameters, the last of them
@@ -292,10 +298,11 @@ inductive Statement where
       (overloads : List Member) (typeParameters : List TypeParameter)
       (parameters : List Parameter) (optional : Bool) (result : TypeExpression)
       (statements : List Statement)
-  /-- The export of a binding under another name, `export { binding as name };`, as a binding
-  whose name JavaScript reserves takes the name with `_` after it. -/
+  /-- The export of a binding under another name, {lit}`export { binding as name };`, as a binding
+  whose name JavaScript reserves takes the name with {lit}`_` after it. -/
   | exportAs (binding name : String)
-  /-- The export of every export of a module as a namespace, `export * as name from 'path';`. -/
+  /-- The export of every export of a module as a namespace,
+  {lit}`export * as name from 'path';`. -/
   | exportNamespace (name path : String)
 
 end
@@ -313,10 +320,10 @@ structure ImportName where
 /-- An import of a module. -/
 inductive Import where
   /-- An import of names that a module exports, as types alone or not, such as
-  `import { Brand, type Option } from 'effect';`. -/
+  {lit}`import { Brand, type Option } from 'effect';`. -/
   | named (typeOnly : Bool) (names : List ImportName) (specifier : String)
   /-- An import of a whole module under a namespace, as a type alone or not, such as
-  `import type * as Functor from '#src/Functor';`. -/
+  {lit}`import type * as Functor from '#src/Functor';`. -/
   | namespaced (typeOnly : Bool) (name specifier : String)
   deriving Repr, DecidableEq
 

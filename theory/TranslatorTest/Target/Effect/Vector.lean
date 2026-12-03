@@ -8,12 +8,13 @@ meta import TypeScript.Print
 
 The module defines the checks of the tests of Effect that the vectors of the primitives take: a
 value compares with its initializer and a stream with the initializers of its first elements, which
-`Stream.take` collects, each with the statement that its rule assumes.
+{lit}`Stream.take` collects, each with the statement that its rule assumes.
 
 ## Implementation Notes
 
-The checks compare the printed tests with their expected text by `#guard_msgs` on `#eval`, as
-`#guard` emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the printed tests with their expected text by {lit}`#guard_msgs` on
+{lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 open Translator Translator.Effect

@@ -16,8 +16,8 @@ theorem itself: a term as a variable, a natural number or a string literal, an a
 constant with what the environment tells of the constant, an application of a local function, a
 function of one parameter, a value bound to a name, a pair taken apart, or an expression of any
 other form, each with the expression of Lean that it reads, and a theorem as the data that a test
-draws for its variables, its hypotheses, the leading `have`s of its conclusion, and the two sides
-of its conclusion, as trees.
+draws for its variables, its hypotheses, the leading {lit}`have`s of its conclusion, and the two
+sides of its conclusion, as trees.
 
 ## Implementation Notes
 
@@ -106,7 +106,8 @@ def TermTree.source : TermTree → Lean.Expr
   | .other source => source
 
 /-- The tree of a theorem: the data that a test draws for its variables, its hypotheses, the leading
-`have`s of its conclusion, the two sides of its conclusion, and the way a test compares them. -/
+{lit}`have`s of its conclusion, the two sides of its conclusion, and the way a test compares
+them. -/
 structure TheoremTree where
   /-- The name of the test. -/
   name : String
@@ -117,7 +118,7 @@ structure TheoremTree where
   variables : List Core.Variable
   /-- The hypotheses, each an equation or its negation with its two sides. -/
   hypotheses : List (Bool × TermTree × TermTree)
-  /-- The values that the leading `have`s bind, by their names. -/
+  /-- The values that the leading {lit}`have`s bind, by their names. -/
   haves : List (String × TermTree)
   /-- The left side of the conclusion. -/
   left : TermTree

@@ -30,9 +30,9 @@ of the step that their parameters take.
 
 The checks compare the heads and the explicit arguments of the trees with their expected values
 rather than the trees themselves, as a tree carries the expressions of Lean it was read from, by
-`#guard_msgs` on `#eval`, as `#guard` emits no message on success, which the linter
-`linter.hashCommand` of Mathlib refuses. A tree of a definition is compared as text, a node on
-every line, and a hygienic name as Lean prints it, with its macro scopes erased, as the scopes
+{lit}`#guard_msgs` on {lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses. A tree of a definition is compared as text, a node
+on every line, and a hygienic name as Lean prints it, with its macro scopes erased, as the scopes
 change with the module that makes them.
 -/
 

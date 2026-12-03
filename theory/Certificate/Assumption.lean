@@ -33,20 +33,20 @@ and the model never looks into them, so what they represent is a relation that t
 gives, the option and the sum by the values that they hold, and every other type of the covered
 fragment is represented by the values of JavaScript that the translator writes for it: a boolean, a
 natural number as a number, a string, a character as the string of its code point, the one value
-of the type of one value as `undefined`, a list as an array, and a pair without names as an array
-of two elements. A pair that names its fields and a record are represented by every value whose
-properties of those names represent the fields, whatever else it holds, as the lowering writes them
-as objects and a constructor of a kind of system may give a value of its own. A type parameter and a
-computation are represented as the representation gives, a computation by a relation that lifts
-what represents its values, as the model of JavaScript holds no runtime of Effect. A stream, a
+of the type of one value as {lit}`undefined`, a list as an array, and a pair without names as an
+array of two elements. A pair that names its fields and a record are represented by every value
+whose properties of those names represent the fields, whatever else it holds, as the lowering writes
+them as objects and a constructor of a kind of system may give a value of its own. A type parameter
+and a computation are represented as the representation gives, a computation by a relation that
+lifts what represents its values, as the model of JavaScript holds no runtime of Effect. A stream, a
 sequence, a resumption, and a stream or a resumption in a monad are values of the host that the
 host observes by their prefixes alone: every prefix that the host takes of the value, or that a
 computation of the host collects, represents the prefix of the meaning, as a value of the host is
 observed and never compared whole. What represents a stream and a sequence is a value of the host by
 the relation as well, as a function that a stream pipes into tells the stream apart from
-`undefined`.
+{lit}`undefined`.
 
-A function is represented by every value whose call, with any value of `this` and any further
+A function is represented by every value whose call, with any value of {lit}`this` and any further
 arguments after its first, gives a value that represents the value of the function at a value that
 its first argument represents, as a function of Effect calls a function that it is given with
 further arguments, such as the index of an element, and an arrow function ignores them. A function
@@ -56,8 +56,9 @@ representation of a call states apart.
 An assumption speaks of the expressions of the arguments rather than of their values, as the
 template of a rule may merge an argument that is an arrow function into a function of two
 parameters, a change of the syntax of the argument rather than of its value. An assumption speaks
-of the meaning of a primitive that `Primitive.denote` gives, so it states the sentence of its rule
-in the terms of the meaning of the core, and holds of every semantic type that the primitive takes.
+of the meaning of a primitive that {name}`Translator.Core.Primitive.denote` gives, so it states the
+sentence of its rule in the terms of the meaning of the core, and holds of every semantic type that
+the primitive takes.
 An assumption of an operation of a monad, and of a stream or a resumption in a monad, speaks of the
 monad of the interpretation and its instance, whichever they are, so what a computation of Effect
 is lies in the representation alone, which lifts what represents the values of a computation.
@@ -184,8 +185,8 @@ def RepresentsFields : List (String × Value) → (fields : Context) →
   | _, _, _ => False
 
 /-- Tells whether a function, called with arguments and then with as many more as the arity, with
-any value of `this`, gives a value that represents the value of a function of Lean at the values
-that the further arguments represent. -/
+any value of {lit}`this`, gives a value that represents the value of a function of Lean at the
+values that the further arguments represent. -/
 def RepresentsCall (function : Value) (arguments : List Value) :
     ℕ → (type : SemanticType) → type.Denotation interpretation.types → Prop
   | 0, type, x => ∀ this, ∃ result, Calls host function this arguments result ∧
@@ -565,8 +566,8 @@ def Assumption : Primitive → Prop
   | .sequenceNil | .sequenceCons | .computationFail | .resumptionOutputs
   | .monadicResumptionOutputs => False
 
-/-- The rule of the boolean that holds writes the literal `true`, so its assumption holds in the
-model. -/
+/-- The rule of the boolean that holds writes the literal {lit}`true`, so its assumption holds in
+the model. -/
 theorem assumption_booleanTrue : Assumption host representation .booleanTrue := by
   intro environment expression ⟨template, trust, ruled, instantiated⟩
   simp only [Effect.rule, Target.Rule.implemented.injEq] at ruled
@@ -574,8 +575,8 @@ theorem assumption_booleanTrue : Assumption host representation .booleanTrue := 
   cases instantiated
   exact ⟨_, .literal, rfl⟩
 
-/-- The rule of the boolean that does not hold writes the literal `false`, so its assumption holds
-in the model. -/
+/-- The rule of the boolean that does not hold writes the literal {lit}`false`, so its assumption
+holds in the model. -/
 theorem assumption_booleanFalse : Assumption host representation .booleanFalse := by
   intro environment expression ⟨template, trust, ruled, instantiated⟩
   simp only [Effect.rule, Target.Rule.implemented.injEq] at ruled
@@ -583,7 +584,7 @@ theorem assumption_booleanFalse : Assumption host representation .booleanFalse :
   cases instantiated
   exact ⟨_, .literal, rfl⟩
 
-/-- The rule of the conjunction of two booleans writes `&&`, so its assumption holds in the
+/-- The rule of the conjunction of two booleans writes {lit}`&&`, so its assumption holds in the
 model. -/
 theorem assumption_booleanAnd : Assumption host representation .booleanAnd := by
   intro environment left right x y expression ⟨leftValue, leftEvaluates, leftRepresents⟩
@@ -596,7 +597,7 @@ theorem assumption_booleanAnd : Assumption host representation .booleanAnd := by
   · exact ⟨_, .andFalse leftEvaluates, rfl⟩
   · exact ⟨_, .andTrue leftEvaluates rightEvaluates, rightRepresents⟩
 
-/-- The rule of the disjunction of two booleans writes `||`, so its assumption holds in the
+/-- The rule of the disjunction of two booleans writes {lit}`||`, so its assumption holds in the
 model. -/
 theorem assumption_booleanOr : Assumption host representation .booleanOr := by
   intro environment left right x y expression ⟨leftValue, leftEvaluates, leftRepresents⟩
@@ -609,8 +610,8 @@ theorem assumption_booleanOr : Assumption host representation .booleanOr := by
   · exact ⟨_, .orFalse leftEvaluates rightEvaluates, rightRepresents⟩
   · exact ⟨_, .orTrue leftEvaluates, rfl⟩
 
-/-- The rule of the choice of two values by a boolean writes `? :`, so its assumption holds in the
-model. -/
+/-- The rule of the choice of two values by a boolean writes {lit}`? :`, so its assumption holds in
+the model. -/
 theorem assumption_booleanCond : Assumption host representation .booleanCond := by
   intro type environment condition whenTrue whenFalse c x y expression
     ⟨conditionValue, conditionEvaluates, conditionRepresents⟩
@@ -624,7 +625,7 @@ theorem assumption_booleanCond : Assumption host representation .booleanCond := 
   · exact ⟨_, .conditionalFalse conditionEvaluates falseEvaluates, falseRepresents⟩
   · exact ⟨_, .conditionalTrue conditionEvaluates trueEvaluates, trueRepresents⟩
 
-/-- The rule of the negation of a boolean writes `!`, so its assumption holds in the model. -/
+/-- The rule of the negation of a boolean writes {lit}`!`, so its assumption holds in the model. -/
 theorem assumption_booleanNot : Assumption host representation .booleanNot := by
   intro environment boolean x expression ⟨value, evaluates, represents⟩
     ⟨template, trust, ruled, instantiated⟩
@@ -634,7 +635,7 @@ theorem assumption_booleanNot : Assumption host representation .booleanNot := by
   obtain rfl : value = .boolean x := represents
   exact ⟨_, .not evaluates, rfl⟩
 
-/-- The rule of the order of two natural numbers writes `<=`, so its assumption holds in the
+/-- The rule of the order of two natural numbers writes {lit}`<=`, so its assumption holds in the
 model. -/
 theorem assumption_naturalLessEqual : Assumption host representation .naturalLessEqual := by
   intro environment left right x y expression ⟨leftValue, leftEvaluates, leftRepresents⟩
@@ -646,7 +647,7 @@ theorem assumption_naturalLessEqual : Assumption host representation .naturalLes
   obtain rfl : rightValue = .number y := rightRepresents
   exact ⟨_, .compare leftEvaluates rightEvaluates rfl, rfl⟩
 
-/-- The rule of the equality of two characters writes `===`, so its assumption holds in the
+/-- The rule of the equality of two characters writes {lit}`===`, so its assumption holds in the
 model. -/
 theorem assumption_characterEquals : Assumption host representation .characterEquals := by
   intro environment left right (x : Char) (y : Char) expression
@@ -662,7 +663,7 @@ theorem assumption_characterEquals : Assumption host representation .characterEq
     .boolean (x == y)
   simp [String.singleton_inj]
 
-/-- The rule of the inequality of two characters writes `!==`, so its assumption holds in the
+/-- The rule of the inequality of two characters writes {lit}`!==`, so its assumption holds in the
 model. -/
 theorem assumption_characterNotEquals : Assumption host representation .characterNotEquals := by
   intro environment left right (x : Char) (y : Char) expression

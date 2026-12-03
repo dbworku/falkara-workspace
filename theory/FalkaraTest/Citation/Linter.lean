@@ -6,12 +6,12 @@ import Citation.Counterpart
 /-!
 # Linter
 
-The module defines the checks of the linter `counterpart`. The linter refuses a definition of a
+The module defines the checks of the linter {lit}`counterpart`. The linter refuses a definition of a
 module in its scope that neither cites the item of a work that it states nor gives the reason it
 states none, and passes a definition that gives the reason, a field of a structure that gives it, a
 theorem, and a definition of a module outside its scope. The checks give the linter a scope of
-their own, every module whose name starts with `FalkaraTest`, and the scope of the theory, which
-their module lies outside.
+their own, every module whose name starts with {lit}`FalkaraTest`, and the scope of the theory,
+which their module lies outside.
 -/
 
 public section

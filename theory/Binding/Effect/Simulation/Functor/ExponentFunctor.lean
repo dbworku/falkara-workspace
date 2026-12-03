@@ -11,13 +11,13 @@ import Falkara.Simulation.Functor.ExponentFunctor
 /-!
 # Exponent Functor
 
-The module gives the declarations of `Falkara.Simulation.Functor.ExponentFunctor` that the
+The module gives the declarations of {module}`Falkara.Simulation.Functor.ExponentFunctor` that the
 translator writes as TypeScript their names and their comments there.
 
 ## Implementation Notes
 
-The type that the exponent functor maps takes the type parameter `Exponent` in TypeScript, as the
-type is the exponent of $Y^k$. The exponent functor takes a documentation comment of its own in
+The type that the exponent functor maps takes the type parameter {lit}`Exponent` in TypeScript, as
+the type is the exponent of $`Y^k`. The exponent functor takes a documentation comment of its own in
 TypeScript, which writes it as the type of the functor it gives at an exponent, a type whose comment
 opens with an article and names the exponent as the type parameter does.
 -/

@@ -35,10 +35,11 @@ default. That constructor holds the monad and the fields of the structure, as it
 that a caller writes at the monad of the computations.
 
 A bundled structure holds its root, the declaration that labels the structure that it applies, such
-as `Coalgebra` for a Mealy machine, whose primitive constructor builds every value of it, or, where
-no other declaration labels the structure, the documentation of its own primitive constructor and
-of its guard, as a target may write the values of every bundled structure that applies one
-structure as values of one type of its own, which one constructor builds and one guard tells.
+as {lit}`Coalgebra` for a Mealy machine, whose primitive constructor builds every value of it, or,
+where no other declaration labels the structure, the documentation of its own primitive
+constructor and of its guard, as a target may write the values of every bundled structure that
+applies one structure as values of one type of its own, which one constructor builds and one guard
+tells.
 
 A function whose definition takes a monad as a type parameter holds the monad that it is written
 at: the type parameter where it applies no operation of the monad, so that a target takes it for

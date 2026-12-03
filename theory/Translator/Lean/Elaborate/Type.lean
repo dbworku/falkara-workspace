@@ -15,25 +15,25 @@ public import Translator.Refusal
 
 The module defines the translation of the tree of a type of the theory into a type of the core, a
 type constructor, a signature, and a schema, by the formers that the rules of the translator give
-the constants of Lean, such as the rational numbers for `Rat` and the options for `Option`, and by
-the form of the tree otherwise: a type parameter as itself, a declaration that the theory gives a
-counterpart by its reference and its arguments, an object of a functor or a type constructor that
-is a parameter as its application, an object of a functor whose declaration names its fields as a
-product presented by the declaration, a morphism as a morphism, a function type as a function, and
-an implicit type as a type parameter of the function that follows it. Every other tree refuses with
-the reason.
+the constants of Lean, such as the rational numbers for {name}`Rat` and the options for
+{name}`Option`, and by the form of the tree otherwise: a type parameter as itself, a declaration
+that the theory gives a counterpart by its reference and its arguments, an object of a functor or a
+type constructor that is a parameter as its application, an object of a functor whose declaration
+names its fields as a product presented by the declaration, a morphism as a morphism, a function
+type as a function, and an implicit type as a type parameter of the function that follows it.
+Every other tree refuses with the reason.
 
 ## Implementation Notes
 
-The translation names no constant of Lean, as the rules of `Translation.Rule`, which resolve
+The translation names no constant of Lean, as the rules of {module}`Translation.Rule`, which resolve
 every constant when the theory compiles, give it the former of every constant. A former gives a
 schema where it is a type of data: the rational numbers, the strings, the booleans, and the options
 and the arrays of a type of data.
 
-A parameter that the source leaves unnamed takes `f` where it is a morphism, as Mathlib names a
-morphism, and the name Lean gives it otherwise, such as `a`. The parameter of a morphism takes the
-name of its domain where its domain is a type parameter whose name is a word, such as `state` for
-`State`, and `value` otherwise.
+A parameter that the source leaves unnamed takes {lit}`f` where it is a morphism, as Mathlib names
+a morphism, and the name Lean gives it otherwise, such as {lit}`a`. The parameter of a morphism
+takes the name of its domain where its domain is a type parameter whose name is a word, such as
+{lit}`state` for {lit}`State`, and {lit}`value` otherwise.
 
 The arguments of a declaration take the order that a target takes them in: every argument without
 a default value, then every argument past the binders of the declaration, and then every argument
@@ -53,7 +53,7 @@ public section
 namespace Translator.Lean
 
 /-- What a translation of a tree knows beyond the tree: the rules of the translator, as the record
-of `Translation.Rule` gives them, and the declaration that labels the identity functor, the
+of {module}`Translation.Rule` gives them, and the declaration that labels the identity functor, the
 functor of the identity monad, where the theory gives one a counterpart. -/
 structure Elaborate.Context where
   /-- The rules of the translator. -/

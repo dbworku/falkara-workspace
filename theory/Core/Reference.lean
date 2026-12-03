@@ -12,7 +12,8 @@ public import Mathlib.Init -- shake: keep
 
 The module defines a reference to a declaration of the theory that the translation names: the
 declaration, the module of the theory that declares it, and the words of the name that a target
-takes for it, such as `behavior` for `StreamCoalgebra.behavior` in the module `StreamCoalgebra`.
+takes for it, such as {lit}`behavior` for {lit}`StreamCoalgebra.behavior` in the module
+{lit}`StreamCoalgebra`.
 
 ## Implementation Notes
 
@@ -33,8 +34,9 @@ structure Reference where
   module : Lean.Name
   /-- The words of the name that a target takes for the declaration. -/
   words : List String
-  /-- Whether the declaration takes the name of its module, as the structure `StreamCoalgebra`
-  does in the module `StreamCoalgebra`, so that its words are those of its module. -/
+  /-- Whether the declaration takes the name of its module, as the structure
+  {lit}`StreamCoalgebra` does in the module {lit}`StreamCoalgebra`, so that its words are those of
+  its module. -/
   takesModuleName : Bool := false
   deriving Repr, DecidableEq
 

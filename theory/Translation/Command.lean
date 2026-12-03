@@ -13,8 +13,8 @@ import Translation.Rule
 /-!
 # Command
 
-The module defines the command `translation_rule`, which gives a constant of Lean a rule of a
-translator, and the command `translation_vector`, which gives a primitive or a function of the
+The module defines the command {lit}`translation_rule`, which gives a constant of Lean a rule of a
+translator, and the command {lit}`translation_vector`, which gives a primitive or a function of the
 theory a vector, as
 
 ```
@@ -27,21 +27,22 @@ translation_vector rationalAdd Checks.sumOfHalves
 translation_vector Falkara.Simulation.MealyMachine.series Checks.doubleThenAccumulate
 ```
 
-with the constant, the number of arguments that an application of it takes, after `at` the
-constant that its first argument names, or `parameter` for a first argument that is a parameter,
-where the rule holds there alone, and the action of the rule: `type` with the word of a former,
-`structural` with the word of a structural part, `primitive` with the word of a primitive,
-`combinator` with the word of a combinator, or `erase` with the index of the argument that the
-application stands for. A vector takes the word of its primitive, or a function of the theory, and
-a closed declaration of the theory, which applies the function, the equation of an instance,
-`translation_instance`, a functor and the theorem that states its action on a morphism at a value,
-the sample of a functor that takes functors, `translation_sample`, the functor and a declaration
-that applies it to functors with instances, and the equation of a value, `translation_value`, a
-closed declaration and the theorem that states it equal to a closed term.
+with the constant, the number of arguments that an application of it takes, after {lit}`at` the
+constant that its first argument names, or {lit}`parameter` for a first argument that is a
+parameter, where the rule holds there alone, and the action of the rule: {lit}`type` with the word
+of a former, {lit}`structural` with the word of a structural part, {lit}`primitive` with the word
+of a primitive, {lit}`combinator` with the word of a combinator, or {lit}`erase` with the index of
+the argument that the application stands for. A vector takes the word of its primitive, or a
+function of the theory, and a closed declaration of the theory, which applies the function, the
+equation of an instance, {lit}`translation_instance`, a functor and the theorem that states its
+action on a morphism at a value, the sample of a functor that takes functors,
+{lit}`translation_sample`, the functor and a declaration that applies it to functors with
+instances, and the equation of a value, {lit}`translation_value`, a closed declaration and the
+theorem that states it equal to a closed term.
 
 ## Implementation Notes
 
-The commands resolve every constant while the module compiles, as the attribute `counterpart`
+The commands resolve every constant while the module compiles, as the attribute {lit}`counterpart`
 resolves the label of an item, so a misspelt constant fails to elaborate rather than leave a rule
 that no application ever meets.
 
@@ -55,7 +56,7 @@ a vector of a function refuses a declaration whose value never names the functio
 of a function applies it.
 
 The commands run while a module compiles, so they lie in a meta section, and they write into the
-record of `Translation.Rule`, which they import at both phases.
+record of {module}`Translation.Rule`, which they import at both phases.
 -/
 
 public meta section

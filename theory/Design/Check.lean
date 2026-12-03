@@ -19,25 +19,26 @@ import TypeScript.Print
 # Check
 
 The module defines the check of a design file of the editor, such as
-`applications/editor/designs/Twice.design.json`: it reads the design, elaborates the term of every
-box with the primitives of the palettes of the modules of the theory, has the kernel of Lean check
-every term, and gives the diagnostics of the design, such as `Twice.design.diagnostics.json`, and,
-where Lean accepts the design, its program, such as `Twice.design.ts`, which imports the package by
-its name, such as `@falkara/simulation`, and the test of the program, such as
-`Twice.design.test.ts`, where a box of the design is a stream. Given a diagram of signals instead,
-such as `applications/editor/designs/Accumulator.wiring.json`, the check compiles the diagram into
-the machine of its signals by `Checker.Design.Wiring`, elaborates its leaves, inputs, and delays,
-or takes the terms of their values, has the kernel of Lean check the machine, its state, its
+{lit}`applications/editor/designs/Twice.design.json`: it reads the design, elaborates the term of
+every box with the primitives of the palettes of the modules of the theory, has the kernel of Lean
+check every term, and gives the diagnostics of the design, such as
+{lit}`Twice.design.diagnostics.json`, and, where Lean accepts the design, its program, such as
+{lit}`Twice.design.ts`, which imports the package by its name, such as {lit}`@falkara/simulation`,
+and the test of the program, such as {lit}`Twice.design.test.ts`, where a box of the design is a
+stream. Given a diagram of signals instead, such as
+{lit}`applications/editor/designs/Accumulator.wiring.json`, the check compiles the diagram into the
+machine of its signals by {module}`Checker.Design.Wiring`, elaborates its leaves, inputs, and
+delays, or takes the terms of their values, has the kernel of Lean check the machine, its state, its
 inputs, and its outputs, and gives the same three files, such as
-`Accumulator.wiring.diagnostics.json`, whose run the checker gives as well,
-`Accumulator.wiring.ts`, and `Accumulator.wiring.test.ts`. A refusal of the design is a value of
-its diagnostics, so the check gives the diagnostics whatever Lean refuses.
+{lit}`Accumulator.wiring.diagnostics.json`, whose run the checker gives as well,
+{lit}`Accumulator.wiring.ts`, and {lit}`Accumulator.wiring.test.ts`. A refusal of the design is a
+value of its diagnostics, so the check gives the diagnostics whatever Lean refuses.
 
 ## Implementation Notes
 
 Every function here computes a value of an environment and reads and writes no file, so a check
-reaches it, and the program `design` reads the design file and the modules of the theory, calls the
-functions, and writes what they give.
+reaches it, and the program {lit}`design` reads the design file and the modules of the theory, calls
+the functions, and writes what they give.
 -/
 
 public section
@@ -45,8 +46,9 @@ public section
 namespace Translator
 
 /-- Gives the name and the kind of a design file by the name of the file, its name before the
-extension of its kind and the kind, `design` for a design, `<Name>.design.json`, and `wiring` for a
-diagram of signals, `<Name>.wiring.json`, or none where the name of the file is of neither. -/
+extension of its kind and the kind, {lit}`design` for a design, {lit}`<Name>.design.json`, and
+{lit}`wiring` for a diagram of signals, {lit}`<Name>.wiring.json`, or none where the name of the
+file is of neither. -/
 def designFileOf? (fileName : String) : Option (String × String) := do
   let extension ← ["design", "wiring"].find? fun extension ↦
     fileName.endsWith s!".{extension}.json" && fileName.length > s!".{extension}.json".length
@@ -54,7 +56,7 @@ def designFileOf? (fileName : String) : Option (String × String) := do
     extension)
 
 /-- Gives the name of the package of a theory by the directory of the theory, which the program of
-a design imports it by, such as `@falkara/simulation` for `Simulation`. -/
+a design imports it by, such as {lit}`@falkara/simulation` for {lit}`Simulation`. -/
 def packageOf (directoryOfTheory : String) : String :=
   s!"@falkara/{"-".intercalate (Palette.wordsOf directoryOfTheory |>.map String.toLower)}"
 
@@ -62,8 +64,8 @@ def packageOf (directoryOfTheory : String) : String :=
 given the namespace of the theory and the text of every module of the theory, or the reason why the
 module of its declaration has no palette: the primitives of the module that declares the
 declaration of the name after the namespace of the theory, or the bundled structure that its prefix
-names for the constructor of the structure, such as `MealyMachine` for `MealyMachine.make`, and no
-primitive for a name of no declaration. -/
+names for the constructor of the structure, such as {lit}`MealyMachine` for
+{lit}`MealyMachine.make`, and no primitive for a name of no declaration. -/
 def designPrimitivesOf (theory : Lean.Name) (sources : List (Lean.Name × String))
     (names : List String) : Lean.MetaM (List (String × Except String Palette.Primitive)) := do
   let environment ← Lean.getEnv
@@ -95,8 +97,8 @@ def designPrimitivesOf (theory : Lean.Name) (sources : List (Lean.Name × String
 
 /-- Gives the JSON text of the diagnostics of what Lean makes of a design of a name, and its program
 and the test of the program where Lean accepts the design, given the namespace of the theory, the
-name of its package, and the extension of the name of its file, such as `design`, which the test
-imports the program by. -/
+name of its package, and the extension of the name of its file, such as {lit}`design`, which the
+test imports the program by. -/
 def designFilesOf (theory : Lean.Name) (package extension name : String)
     (outcome : Lean.Design.Outcome) : Lean.MetaM (String × Option (String × Option String)) := do
   -- The expression of Effect of every binding, or the refusal of its box.
@@ -145,8 +147,8 @@ def designOf (theory : Lean.Name) (package : String) (sources : List (Lean.Name 
 /-- Gives the JSON text of the diagnostics of a diagram of signals of a name whose file holds a
 text, and its program and the test of the program where Lean accepts the diagram, given the
 namespace of the theory, the name of its package, and the text of every module of the theory. The
-outputs of the diagram are the behavior of its machine, the primitive `MealyMachine.behavior` of the
-palette, as a design names it. -/
+outputs of the diagram are the behavior of its machine, the primitive {lit}`MealyMachine.behavior`
+of the palette, as a design names it. -/
 def wiringOf (theory : Lean.Name) (package : String) (sources : List (Lean.Name × String))
     (name text : String) : Lean.MetaM (String × Option (String × Option String)) := do
   match Design.read name text with
@@ -164,10 +166,10 @@ def wiringOf (theory : Lean.Name) (package : String) (sources : List (Lean.Name 
       (← contextOf theory) theory (Target.unavailableOf Effect.rule) primitives behavior design)
 
 /-- Gives every file that the check of a design file of a name and a kind gives, each by its name
-and its text: the diagnostics, `<Name>.<kind>.diagnostics.json`, and, where Lean accepts the design,
-its program, `<Name>.<kind>.ts`, and the test of the program, `<Name>.<kind>.test.ts`, where a box
-is a stream, given the namespace of the theory, the name of its package, the text of every module
-of the theory, and the text of the design file. -/
+and its text: the diagnostics, {lit}`<Name>.<kind>.diagnostics.json`, and, where Lean accepts the
+design, its program, {lit}`<Name>.<kind>.ts`, and the test of the program,
+{lit}`<Name>.<kind>.test.ts`, where a box is a stream, given the namespace of the theory, the name
+of its package, the text of every module of the theory, and the text of the design file. -/
 def checkedFilesOf (theory : Lean.Name) (package : String) (sources : List (Lean.Name × String))
     (name kind text : String) : Lean.MetaM (List (String × String)) := do
   let (diagnostics, program) ← if kind == "wiring" then wiringOf theory package sources name text

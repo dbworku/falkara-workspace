@@ -17,9 +17,9 @@ The module defines the reading of a declaration of the theory into a declaration
 types are trees: the kind of the declaration, its type parameters with their defaults, the fields of
 its structure or of the structure that its value bundles, the object of its type lambda, the
 structure that the object of a curried functor gives, the laws of a class of functors, the
-signature of a function, the value of a value as the module `Evaluate` gives it, and the instance of
-the class of functors that a functor takes, with the documentation that the records of the theory
-give each of them.
+signature of a function, the value of a value as the module {lit}`Evaluate` gives it, and the
+instance of the class of functors that a functor takes, with the documentation that the records of
+the theory give each of them.
 
 ## Implementation Notes
 
@@ -46,8 +46,8 @@ namespace Translator.Lean
 open Falkara
 
 /-- Gives the type of the functors on types that a curried functor gives, a functor from types or
-from their opposite into the functors on types, such as `Type u ⥤ Type u ⥤ Type u`, where the type
-is the type of one. -/
+from their opposite into the functors on types, such as {lit}`Type u ⥤ Type u ⥤ Type u`, where the
+type is the type of one. -/
 def curriedTargetOf? (rules : List Translation.Rule) (type : Lean.Expr) : Option Lean.Expr :=
   match type.getAppArgs with
   | #[source, _, target, _] =>
@@ -61,11 +61,11 @@ def curriedTargetOf? (rules : List Translation.Rule) (type : Lean.Expr) : Option
   | _ => none
 
 /-- Runs a computation on the object of a curried functor at a type parameter, the functor on types
-that the curried functor gives, with the parameter named as the command `export_typescript` of the
-declaration names it or else as the definition of the curried functor names its object, and with
-the parameter taken by `Opposite.op` where the curried functor maps the opposite of the types,
-given the declaration and the type of the curried functor, or refuses where the definition names no
-object. -/
+that the curried functor gives, with the parameter named as the command {lit}`export_typescript` of
+the declaration names it or else as the definition of the curried functor names its object, and
+with the parameter taken by {lit}`Opposite.op` where the curried functor maps the opposite of the
+types, given the declaration and the type of the curried functor, or refuses where the definition
+names no object. -/
 def curriedObjectOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
     [MonadLiftT Lean.MetaM m] {α : Type} (rules : List Translation.Rule) (declaration : Lean.Name)
     (functor functorType : Lean.Expr) (computation : Lean.Expr → Lean.Expr → m α) : m α := do
@@ -97,10 +97,10 @@ def curriedObjectOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
       computation parameter (Lean.mkApp object parameter)
 
 /-- Runs a computation on the fields of the type of the functors on types, with a local functor in
-place of the action of the functor on types, named as the command `export_typescript` names the
-field `obj` or else as the field, and the type of every other field that is no proof, as
-`normalizedOf` reads it, and the statement of every field that is an axiom, given the type of the
-functors. -/
+place of the action of the functor on types, named as the command {lit}`export_typescript` names
+the field {lit}`obj` or else as the field, and the type of every other field that is no proof, as
+{name}`normalizedOf` reads it, and the statement of every field that is an axiom, given the type of
+the functors. -/
 def functorFieldsOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
     [MonadLiftT Lean.MetaM m] {α : Type} (rules : List Translation.Rule) (functorType : Lean.Expr)
     (computation : Lean.Expr → List (Lean.Name × Lean.Expr) → List (Lean.Name × Lean.Expr) →
@@ -134,20 +134,20 @@ inductive DeclarationKind where
   /-- A refinement of a type by a condition. -/
   | refinement (base : Lean.Expr) (condition : Lean.Name)
   /-- A bundled structure, a type whose value applies a structure with a field whose value is a
-  type, such as `Endofunctor.Coalgebra (𝟭 (Type u))`. -/
+  type, such as {lit}`Endofunctor.Coalgebra (𝟭 (Type u))`. -/
   | bundled
   /-- A type, a declaration whose value is a type. -/
   | type
-  /-- A functor on types, such as `Limits.Types.binaryProductFunctor.obj B`. -/
+  /-- A functor on types, such as {lit}`Limits.Types.binaryProductFunctor.obj B`. -/
   | functor
   /-- A curried functor, a functor from types into the functors on types, such as
-  `Limits.Types.binaryProductFunctor`. -/
+  {lit}`Limits.Types.binaryProductFunctor`. -/
   | curriedFunctor
   /-- A class of functors, a type whose value is the type of the functors on types, such as
-  `CategoryTheory.Functor (Type u) (Type u)`. -/
+  {lit}`CategoryTheory.Functor (Type u) (Type u)`. -/
   | functorClass
   /-- A type constructor, a declaration whose value is a function from types to types, such as the
-  monad `ReaderT R (Except E)`. -/
+  monad {lit}`ReaderT R (Except E)`. -/
   | typeConstructor
   /-- A function, a declaration that takes parameters beyond its type parameters, or type
   parameters alone where its type is no function, such as the identity machine of every type of
@@ -178,7 +178,8 @@ def kindOf (name : Lean.Name) : Lean.MetaM DeclarationKind := do
         return if parameters.isEmpty then .value else .function
 
 /-- Gives the declaration that labels a structure, other than a given declaration, where the theory
-gives one a counterpart, such as `Coalgebra` for `CategoryTheory.Endofunctor.Coalgebra`. -/
+gives one a counterpart, such as {lit}`Coalgebra` for
+{lit}`CategoryTheory.Endofunctor.Coalgebra`. -/
 def labelOf? (name structureName : Lean.Name) : Lean.MetaM (Option Lean.Name) := do
   let environment ← Lean.getEnv
   return ((ExportTypeScript.exportsOf environment).map (·.declaration)).find? fun declaration ↦
@@ -186,8 +187,8 @@ def labelOf? (name structureName : Lean.Name) : Lean.MetaM (Option Lean.Name) :=
 
 /-- Gives the root of a bundled structure, whose primitive constructor builds every value of it: the
 declaration that labels the structure that its value applies, other than the bundled structure
-itself, such as `Coalgebra` for a Mealy machine, and the bundled structure itself where no other
-declaration labels the structure. -/
+itself, such as {lit}`Coalgebra` for a Mealy machine, and the bundled structure itself where no
+other declaration labels the structure. -/
 def rootOf (name : Lean.Name) : Lean.MetaM Lean.Name := do
   parametersOf (← rulesOf) (← Lean.getConstInfo name) fun _ _ value ↦ do
     let some value := value | return name
@@ -201,8 +202,8 @@ def functorClassOf : Lean.MetaM (Option Lean.Name) := do
   declarations.findM? fun name ↦ return (← kindOf name) matches .functorClass
 
 /-- Gives the arguments of an application at the type parameters of its function, the binders over
-a type or over a functor on types, leaving out every category and its instance, such as `F` and `G`
-of `Functor.comp (Type u) _ (Type u) _ (Type u) _ F G`. -/
+a type or over a functor on types, leaving out every category and its instance, such as {lit}`F`
+and {lit}`G` of {lit}`Functor.comp (Type u) _ (Type u) _ (Type u) _ F G`. -/
 def typeArgumentsOf (rules : List Translation.Rule) (function : Lean.Expr)
     (arguments : List Lean.Expr) : Lean.MetaM (List Lean.Expr) := do
   loop (← Lean.Meta.inferType function) arguments
@@ -226,12 +227,13 @@ where
 
 /-- Runs a computation on a function type of the theory whose parameters include bundled
 structures, with a type parameter in place of every field whose value is a type of every such
-parameter, named as the command `export_typescript` names the field, and after its binder as well
-where several parameters bundle types, such as `FirstState`, and the function type with the
-type of every such parameter applied to its type parameters, as a target writes it, and every
+parameter, named as the command {lit}`export_typescript` names the field, and after its binder as
+well where several parameters bundle types, such as {lit}`FirstState`, and the function type with
+the type of every such parameter applied to its type parameters, as a target writes it, and every
 projection of such a field replaced by its type parameter, such as
-`(coalgebra : StreamCoalgebra Output) → (state : State) → Stream' Output` with the type parameter
-`State` for `(coalgebra : StreamCoalgebra Output) → (state : coalgebra.V) → Stream' Output`. -/
+{lit}`(coalgebra : StreamCoalgebra Output) → (state : State) → Stream' Output` with the type
+parameter {lit}`State` for
+{lit}`(coalgebra : StreamCoalgebra Output) → (state : coalgebra.V) → Stream' Output`. -/
 def unbundledOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
     [MonadLiftT Lean.MetaM m] {α : Type} (type : Lean.Expr) (value : Option Lean.Expr)
     (computation : List Lean.Expr → Lean.Expr → m α) : m α :=
@@ -251,11 +253,11 @@ def unbundledOf {m : Type → Type} [Monad m] [MonadControlT Lean.MetaM m]
       []
 where
   /-- Takes the fields whose values are types one at a time, each with a type parameter, named
-  after its binder as well where several parameters bundle types, such as `FirstState` and
-  `SecondState`, and then rebuilds the function type with the type parameters in place of their
-  projections, and with the result applied to the types that its definition gives its fields whose
-  values are types, where the result is a bundled structure, such as `[FirstState, SecondState]` for
-  two machines in series. -/
+  after its binder as well where several parameters bundle types, such as {lit}`FirstState` and
+  {lit}`SecondState`, and then rebuilds the function type with the type parameters in place of
+  their projections, and with the result applied to the types that its definition gives its fields
+  whose values are types, where the result is a bundled structure, such as
+  {lit}`[FirstState, SecondState]` for two machines in series. -/
   withFields (binders : Array Lean.Expr) (body : Lean.Expr) (several : Bool) :
       List (Lean.Expr × Lean.Name × Lean.Name) → List (Lean.Expr × Lean.Name × Lean.Expr) → m α
     | [], parameters => do
@@ -452,11 +454,11 @@ def documentationOf (reading : Except Refusal Core.Documentation) :
   | .error refusal => Lean.throwError refusal.render
 
 /-- Gives the record of the structure that the object of a curried functor gives, where the
-declaration of the functor names its fields and the command `export_typescript` gives the structure
-a clause, with the name of the clause, its documentation, a type parameter for every argument of the
-structure, named after the field whose type it is, its fields, and the trees of its arguments, or
-refuses with the reason where a field takes no argument of the structure as its type or a comment
-is missing. -/
+declaration of the functor names its fields and the command {lit}`export_typescript` gives the
+structure a clause, with the name of the clause, its documentation, a type parameter for every
+argument of the structure, named after the field whose type it is, its fields, and the trees of its
+arguments, or refuses with the reason where a field takes no argument of the structure as its type
+or a comment is missing. -/
 def curriedRecordOf (context : Reify.Context) (name : Lean.Name) (object : Lean.Expr) :
     Lean.MetaM (Option (Core.Record Tree)) := do
   let environment ← Lean.getEnv
@@ -490,18 +492,18 @@ def curriedRecordOf (context : Reify.Context) (name : Lean.Name) (object : Lean.
     arguments }
 
 /-- Gives the readings of a function of the theory whose type takes a monad as a type parameter, a
-binder over type constructors that an instance of a class constrains, such as `[Monad m]`, each a
-declaration and the monad that it is written at: the function itself at the monad as a type
+binder over type constructors that an instance of a class constrains, such as {lit}`[Monad m]`,
+each a declaration and the monad that it is written at: the function itself at the monad as a type
 parameter, by the name that the parameter takes, where its value applies no operation of the monad,
 neither itself nor through a function of the theory that it applies at the monad, as far as the
 fuel reaches, and otherwise the function at the identity monad and at the monad of Effect, with the
-type parameters `E` and `R` of the failures and the requirements of Effect as its leading binders,
-each with every instance on the monad that Lean synthesizes at it, or the function at the identity
-monad alone, where the reading takes the identity monad alone, as the palette of the editor does. A
-run of a system in a monad, a function that gives a stream or a resumption in the monad, is read at
-the monad of Effect alone, and not at all where the reading takes the identity monad alone. Gives
-none where the function takes no monad, and refuses where Lean synthesizes no instance or the theory
-gives the monad of Effect no counterpart. -/
+type parameters {lit}`E` and {lit}`R` of the failures and the requirements of Effect as its leading
+binders, each with every instance on the monad that Lean synthesizes at it, or the function at the
+identity monad alone, where the reading takes the identity monad alone, as the palette of the
+editor does. A run of a system in a monad, a function that gives a stream or a resumption in the
+monad, is read at the monad of Effect alone, and not at all where the reading takes the identity
+monad alone. Gives none where the function takes no monad, and refuses where Lean synthesizes no
+instance or the theory gives the monad of Effect no counterpart. -/
 def functionMonadsOf (rules : List Translation.Rule) (information : Lean.ConstantInfo)
     (identityAlone : Bool := false) (fuel : Nat := unfoldingDepth) :
     Lean.MetaM (Option (List (Lean.ConstantInfo × Core.FunctionMonad))) := do

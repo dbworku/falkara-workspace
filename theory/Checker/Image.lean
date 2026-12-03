@@ -17,40 +17,41 @@ meta import Mathlib.Init -- shake: keep
 # Image
 
 The module defines the image of the checker and the check of a diagram of signals against it. The
-image is the export of Lean, the format of `lean4export` that `leanexport` writes, of every
-constant that a diagram may name and of every constant that they name in turn, their proofs
-included, beside the definitions `Checker.Image.<field>`, each a field of the grammar of the wiring
-of machines as its value, `Checker.Image.Operation.<name>`, each an operation of the palette as its
-value, and `Checker.Image.package`, the namespace of the boxes of the palette.
+image is the export of Lean, the format of {lit}`lean4export` that {lit}`leanexport` writes, of
+every constant that a diagram may name and of every constant that they name in turn, their proofs
+included, beside the definitions {lit}`Checker.Image.<field>`, each a field of the grammar of the
+wiring of machines as its value, {lit}`Checker.Image.Operation.<name>`, each an operation of the
+palette as its value, and {lit}`Checker.Image.package`, the namespace of the boxes of the palette.
 The load of an image parses the export and replays every constant through the kernel of Lean, as
-`leanchecker --from-export` does, so the checker trusts no constant of the image but the kernel.
+{lit}`leanchecker --from-export` does, so the checker trusts no constant of the image but the
+kernel.
 
 The check of a diagram takes every leaf box as a definition of the image under the namespace of the
 boxes, applied to the term of the value of every parameter, every box of an operation as the machine
 of the function that applies the value of its definition to the two components of its input, the
 constant boxes as the terms of their values, and the input boxes and the delay boxes
-as the terms of their values, compiles the diagram by `Translator.Wiring.compile`, has the kernel of
-Lean check the machine, its state, its inputs, and its outputs, and reads the first values of the
-outputs that the kernel computes, a refusal of the diagram a value of its diagnostics.
+as the terms of their values, compiles the diagram by {name}`Translator.Wiring.compile`, has the
+kernel of Lean check the machine, its state, its inputs, and its outputs, and reads the first values
+of the outputs that the kernel computes, a refusal of the diagram a value of its diagnostics.
 
 ## Implementation Notes
 
 The checker holds no elaborator and no environment extension, as the image holds constants alone:
-it types a leaf by the kernel, `Lean.Kernel.check`, matches its type against the type of the
+it types a leaf by the kernel, {name}`Lean.Kernel.check`, matches its type against the type of the
 machine of a function that the grammar gives, syntactically, and gives its state space by the
 reduction of the kernel of the first projection of the structure of the machine. A parameter that
 holds a text of Lean refuses, as no elaboration reads it.
 
-The first values reduce by the kernel, `Lean.Kernel.whnf`, a rational number by the projections of
-its numerator and its denominator, and a pair by the projections of its components, every
-structure by the name that the grammar gives it.
+The first values reduce by the kernel, {name}`Lean.Kernel.whnf`, a rational number by the
+projections of its numerator and its denominator, and a pair by the projections of its components,
+every structure by the name that the grammar gives it.
 
-The identity of an image is the hash of its bytes, `ByteArray.hash`, which the palette of the
+The identity of an image is the hash of its bytes, {name}`ByteArray.hash`, which the palette of the
 editor holds as well, so that the editor offers the check of a checker that holds the image of its
 palette alone. The hash finds a stale image and is no signature.
 
-The kernel checks without a limit of heartbeats, `Lean.Kernel.check` taking none, so the size of a
-diagram is bounded where the checker takes it, by the size of the request.
+The kernel checks without a limit of heartbeats, {name}`Lean.Kernel.check` taking none, so the size
+of a diagram is bounded where the checker takes it, by the size of the request.
 -/
 
 public section
@@ -96,7 +97,7 @@ def Image.describe : Lean.Kernel.Exception → String
   | _ => "the term is ill-typed"
 
 /-- Gives the image of the bytes of an export, every constant replayed through the kernel of Lean
-with the check of the quotient that `leanchecker` makes, or refuses with the reason where the
+with the check of the quotient that {lit}`leanchecker` makes, or refuses with the reason where the
 export does not parse, the kernel refuses a constant, or the image holds no grammar. -/
 def Image.load (bytes : ByteArray) : IO (Except String Image) := do
   let loaded ← (do
@@ -209,7 +210,7 @@ def Image.operationOf (image : Image) (box : Design.Box) (operation : String) :
 /-- Gives the term of a leaf box, the types of its machine, and its state: the definition of the
 image that its primitive names under the namespace of the boxes, applied to the term of the value
 of every parameter, its state the one value of the type of one value or the value of its parameter
-`state`, or refuses with the reason. -/
+{lit}`state`, or refuses with the reason. -/
 def Image.leafOf (image : Image) (box : Design.Box) :
     Except DesignRefusal (Lean.Expr × Wiring.Leaf × Lean.Expr) := do
   let grammar := image.grammar

@@ -40,36 +40,38 @@ than one code point are no portable filename character.
 A decided proposition is the proposition, which has a value only where a rule gives it one, such as
 the order of the natural numbers.
 
-The arithmetic of the rational numbers holds at `Rat` alone, as the operators of Lean are generic
-over their types and a target implements the arithmetic of the rational numbers alone.
+The arithmetic of the rational numbers holds at {name}`Rat` alone, as the operators of Lean are
+generic over their types and a target implements the arithmetic of the rational numbers alone.
 
 The function that a morphism of a concrete category gives is the morphism, applied or not, as a
 morphism of the category of types is a function in every target. The morphism of the category of
 types that a function gives is a structural part rather than an erasure, so that a target that is
 Lean, the round trip of the translator, gives the morphism back wherever the theory makes one.
 
-The accumulating map and the scan of a stream are the combinators of the theory, `Stream'.mapAccum`
-and `Stream'.scanl`, which Mathlib lacks, and so are the streams in a monad and their combinators,
-`MonadicStream`, the resumptions, `Resumption`, which face the final coalgebra of Mathlib, and the
-resumptions in a monad, `MonadicResumption`, so the module imports the modules of the theory that
-state them, and no other. The theory states the accumulating map and the scan upon streams that
-never end, and what they give upon a stream that opens with a list, `Stream'.take_mapAccum_append`
-and `Stream'.take_scanl_append`, which the rules of a target assume of its streams that end, and
-which no vector checks, as no vector holds a stream that ends, while inputs that fail or need
-services lie outside the theory. The prefix of a resumption is structural, as the evaluation of a
-vector alone reads it, and no target writes it. The checked quotient of two rational numbers,
-`Rat.div?`, is a combinator of the theory as well, as Mathlib divides by 0 and gives 0, and its
-module builds on the rational numbers of the core of Lean alone, so the rules bring no notation of
-Mathlib into the reading of the theory of another package, while the
-binary map of two options is that of Mathlib, `Option.map₂`, which a target implements as the
-function of its own that takes both options and a function of two parameters.
+The accumulating map and the scan of a stream are the combinators of the theory,
+{name}`Stream'.mapAccum` and {name}`Stream'.scanl`, which Mathlib lacks, and so are the streams in a
+monad and their combinators, {name (full := Falkara.Simulation.MonadicStream)}`MonadicStream`, the
+resumptions, {name (full := Falkara.Simulation.Resumption)}`Resumption`, which face the final
+coalgebra of Mathlib, and the resumptions in a monad,
+{name (full := Falkara.Simulation.MonadicResumption)}`MonadicResumption`, so the module imports the
+modules of the theory that state them, and no other. The theory states the accumulating map and the
+scan upon streams that never end, and what they give upon a stream that opens with a list,
+{name}`Stream'.take_mapAccum_append` and {name}`Stream'.take_scanl_append`, which the rules of a
+target assume of its streams that end, and which no vector checks, as no vector holds a stream that
+ends, while inputs that fail or need services lie outside the theory. The prefix of a resumption is
+structural, as the evaluation of a vector alone reads it, and no target writes it. The checked
+quotient of two rational numbers, {name}`Rat.div?`, is a combinator of the theory as well, as
+Mathlib divides by 0 and gives 0, and its module builds on the rational numbers of the core of Lean
+alone, so the rules bring no notation of Mathlib into the reading of the theory of another package,
+while the binary map of two options is that of Mathlib, {name}`Option.map₂`, which a target
+implements as the function of its own that takes both options and a function of two parameters.
 
-The operations of a monad, `pure`, `<$>`, `>>=`, and the binary map of the theory,
-`Applicative.map₂`, which Mathlib lacks, hold at a monad that is a parameter, as the theory states
-every function in a monad for every lawful monad, and at `ReaderT`, the monad by which the theory
-states the computations of Effect, at which their vectors compute, and at no other monad, so the map
-of the options is never read as the map of a monad. A failure holds at every monad, as its first
-argument is the failure rather than the monad.
+The operations of a monad, {name}`pure`, {lit}`<$>`, {lit}`>>=`, and the binary map of the theory,
+{name}`Applicative.map₂`, which Mathlib lacks, hold at a monad that is a parameter, as the theory
+states every function in a monad for every lawful monad, and at {name}`ReaderT`, the monad by which
+the theory states the computations of Effect, at which their vectors compute, and at no other monad,
+so the map of the options is never read as the map of a monad. A failure holds at every monad, as
+its first argument is the failure rather than the monad.
 
 The one value of the type of one value is structural, as every target writes it as the value that
 its type of one value holds, and a state of a machine that a diagram of signals compiles into holds

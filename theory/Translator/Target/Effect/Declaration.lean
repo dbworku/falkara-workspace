@@ -18,57 +18,59 @@ import TypeScript.Name
 
 The module defines the declarations of TypeScript that a declaration of the core takes in Effect. A
 structure of data takes a schema of Effect branded by its name, with a field for every field of the
-structure, as `Schema.Struct({ X: Schema.Rational, … }).pipe(Schema.brand('Tristimulus'))`, a type
-of the same name for what the schema decodes, and a constructor, which brands a value by
-`Brand.nominal`. A refinement takes the schema of its type with a filter that calls its condition,
-the function of the theory, and the brand of its name, and a type of the same name. A structure
-with type parameters takes an interface with a field for every field and a constructor that gives a
-value as a caller writes it. A bundled structure takes the same interface, extending the label of
-its structure where it has one, and a constructor that takes an instance of the class of functors
-for every functor among its type parameters before its fields, which it passes to its primitive
-constructor, a constructor at every monad that passes them on to the primitive constructor of its
-root. A root takes as well a brand, a constant that names the root after the
-package, as `'~@falkara/simulation/Coalgebra'`, its interface extends `Pipeable` of Effect and
-holds the brand, a prototype holds `pipe` and the brand, its primitive constructor gives the object
-of the prototype and of the fields, and its guard tells a value by the brand, as Effect writes a
-value that holds functions, such as a schedule. A functor and a type constructor take an interface
-that extends the type lambda of Effect, with their object at the object of the lambda as its type,
-and a curried functor the same with a type parameter for the type it maps, after an interface of the
-structure that its object gives where its declaration names the fields of the structure. A class of
-functors takes an interface that extends the type class of Effect, a constructor, and the
-predicates of its axioms, a function of an instance and of an equivalence of the values of the
-functor. A type alias takes a type alias, a function the declaration of its signature, and a value
-a constant of its type. Every declaration and every field takes its documentation comment.
+structure, as
+{lit}`Schema.Struct({ X: Schema.Rational, … }).pipe(Schema.brand('Tristimulus'))`, a type of the
+same name for what the schema decodes, and a constructor, which brands a value by
+{lit}`Brand.nominal`. A refinement takes the schema of its type with a filter that calls its
+condition, the function of the theory, and the brand of its name, and a type of the same name. A
+structure with type parameters takes an interface with a field for every field and a constructor
+that gives a value as a caller writes it. A bundled structure takes the same interface, extending
+the label of its structure where it has one, and a constructor that takes an instance of the class
+of functors for every functor among its type parameters before its fields, which it passes to its
+primitive constructor, a constructor at every monad that passes them on to the primitive
+constructor of its root. A root takes as well a brand, a constant that names the root after the
+package, as {lit}`'~@falkara/simulation/Coalgebra'`, its interface extends {lit}`Pipeable` of
+Effect and holds the brand, a prototype holds {lit}`pipe` and the brand, its primitive constructor
+gives the object of the prototype and of the fields, and its guard tells a value by the brand, as
+Effect writes a value that holds functions, such as a schedule. A functor and a type constructor
+take an interface that extends the type lambda of Effect, with their object at the object of the
+lambda as its type, and a curried functor the same with a type parameter for the type it maps,
+after an interface of the structure that its object gives where its declaration names the fields of
+the structure. A class of functors takes an interface that extends the type class of Effect, a
+constructor, and the predicates of its axioms, a function of an instance and of an equivalence of
+the values of the functor. A type alias takes a type alias, a function the declaration of its
+signature, and a value a constant of its type. Every declaration and every field takes its
+documentation comment.
 
 ## Implementation Notes
 
-A declaration takes its name in Pascal case, such as `Tristimulus`, and its value, its constructor,
-and the predicates of its axioms in camel case, `make` and `axioms` where it takes the name of its
-module, as Effect names a constructor, such as `Tristimulus.make`.
+A declaration takes its name in Pascal case, such as {lit}`Tristimulus`, and its value, its
+constructor, and the predicates of its axioms in camel case, {lit}`make` and {lit}`axioms` where it
+takes the name of its module, as Effect names a constructor, such as {lit}`Tristimulus.make`.
 
 A function in a monad at the monad of the computations, which Effect writes as its effects, takes
-the words of the function without a final `M`, which names a function in a monad in Lean, as
-`behaviorM`, followed by `Effect`, as Effect names the functions of its effects, `behaviorEffect`,
-while the core holds the words of the function at every monad, as every target names a function at
-a monad by conventions of its own.
+the words of the function without a final {lit}`M`, which names a function in a monad in Lean, as
+{lit}`behaviorM`, followed by {lit}`Effect`, as Effect names the functions of its effects,
+{lit}`behaviorEffect`, while the core holds the words of the function at every monad, as every
+target names a function at a monad by conventions of its own.
 
 A structure takes a schema in place of a type alone, so a value from outside the package takes the
 brand of the structure only by decoding, which checks every field, and a brand of Effect, as two
 structures with the same fields, such as a color and a change of a color, stay apart in TypeScript
-only by their brands. Its constructor brands a value by `Brand.nominal` of Effect, which checks
-nothing, as the schemas hold no checks.
+only by their brands. Its constructor brands a value by {lit}`Brand.nominal` of Effect, which
+checks nothing, as the schemas hold no checks.
 
 A refinement takes no constructor, as its value takes the brand only through the filter, which the
 schema runs on decoding.
 
-A bundled structure takes its brand and `pipe` from the primitive constructor of its root, which
-every constructor and every function that builds one calls, at every monad, so a value that a
+A bundled structure takes its brand and {lit}`pipe` from the primitive constructor of its root,
+which every constructor and every function that builds one calls, at every monad, so a value that a
 caller writes as an object of its fields alone is none in TypeScript. The primitive constructor
 spreads the prototype and the fields into a new object rather than creating an object of the
 prototype and assigning the fields, as a value of the theory holds every field as a property of its
 own and no expression that the translator writes changes an object. The parameter of a constructor
 is the object of the fields that a caller writes, with every parameter with a default value at its
-default, as the interface holds the brand and `pipe` beside the fields.
+default, as the interface holds the brand and {lit}`pipe` beside the fields.
 
 The primitive constructor of the root takes the fields of any structure that applies it and gives
 them with the prototype, and every other bundled structure takes a primitive constructor of its own
@@ -78,13 +80,13 @@ theory leaves unannotated, while it infers the fields of the primitive construct
 the fields alone, which leaves such a parameter untyped.
 
 The brand, the prototype, and the primitive constructor take names without the name of the
-structure where the structure takes the name of its module, `TypeId`, `Prototype`, and `of`, as
-Effect names them, and the guard is `is` followed by the name of the root, as `isCoalgebra`. The
-guard reads no type but the brand, so it names every type lambda among the type parameters of the
-root as a type lambda and every other type as `unknown`.
+structure where the structure takes the name of its module, {lit}`TypeId`, {lit}`Prototype`, and
+{lit}`of`, as Effect names them, and the guard is {lit}`is` followed by the name of the root, as
+{lit}`isCoalgebra`. The guard reads no type but the brand, so it names every type lambda among the
+type parameters of the root as a type lambda and every other type as {lit}`unknown`.
 
-A rational number takes `Rational.makeUnsafe` of Effect, which throws only on a denominator of 0, as
-a rational number of Lean has a positive denominator.
+A rational number takes {lit}`Rational.makeUnsafe` of Effect, which throws only on a denominator of
+0, as a rational number of Lean has a positive denominator.
 -/
 
 public section
@@ -104,8 +106,8 @@ def valueNameOf (reference : Core.Reference) : String :=
   TypeScript.camelCaseOf reference.words
 
 /-- Gives the reference that a function takes at the monad that it is written at: at the monad of
-the computations, the words of the function without a final `M`, followed by `Effect`, and the
-reference itself at every other monad. -/
+the computations, the words of the function without a final {lit}`M`, followed by {lit}`Effect`,
+and the reference itself at every other monad. -/
 def functionReferenceOf (monad : Option Core.FunctionMonad) (reference : Core.Reference) :
     Core.Reference :=
   if monad matches some (.computation ..) then
@@ -120,7 +122,7 @@ def functionReferenceOf (monad : Option Core.FunctionMonad) (reference : Core.Re
 
 /-- Gives the name that the instance of the class of functors that a functor takes takes, given the
 class: the name of the class in camel case where the functor takes the name of its module, such as
-`functor`, and the name of the functor otherwise. -/
+{lit}`functor`, and the name of the functor otherwise. -/
 def instanceNameOf (functorClass : Option Core.Reference) (reference : Core.Reference) : String :=
   if reference.takesModuleName then ((functorClass.map typeNameOf).getD "").decapitalize
   else valueNameOf reference
@@ -141,13 +143,13 @@ def instanceSignatureOf (context : Context) (functorClass : Option Core.Referenc
       [.reference (.identifier (typeNameOf reference))
         (typeParameters.map fun parameter ↦ .reference (.identifier parameter.name) [])])
 
-/-- Gives the name of the constructor of a structure: `make` where it takes the name of its module,
-and its words in camel case otherwise. -/
+/-- Gives the name of the constructor of a structure: {lit}`make` where it takes the name of its
+module, and its words in camel case otherwise. -/
 def constructorNameOf (reference : Core.Reference) : String :=
   if reference.takesModuleName then "make" else valueNameOf reference
 
-/-- Gives the name of the primitive constructor of a bundled structure: `of` where it takes the name
-of its module, and its words in camel case followed by `Of` otherwise. -/
+/-- Gives the name of the primitive constructor of a bundled structure: {lit}`of` where it takes the
+name of its module, and its words in camel case followed by {lit}`Of` otherwise. -/
 def primitiveNameOf (reference : Core.Reference) : String :=
   if reference.takesModuleName then "of" else s!"{valueNameOf reference}Of"
 
@@ -157,7 +159,8 @@ def privateNameOf (reference : Core.Reference) (name : String) : String :=
   if reference.takesModuleName then name else s!"{typeNameOf reference}{name}"
 
 /-- Gives the type of TypeScript that holds every value of a type of a field: a function type of a
-function of the same parameters at `never` into `unknown`, and `unknown` for every other type. -/
+function of the same parameters at {lit}`never` into {lit}`unknown`, and {lit}`unknown` for every
+other type. -/
 def broadestOf : TypeScript.TypeExpression → TypeScript.TypeExpression
   | .function _ parameters _ =>
     .function [] (parameters.map fun | .mk binding _ => .mk binding (some (.keyword .never)))
@@ -176,16 +179,16 @@ def theoryMemberOf (theory module : Lean.Name) (reference : Core.Reference) (mem
     (pathOf theory reference.module) member)
 
 /-- Gives the type of TypeScript that the object of a type lambda that is a parameter takes at a
-type, `HKT.Kind<F, never, never, never, X>`. -/
+type, {lit}`HKT.Kind<F, never, never, never, X>`. -/
 def kindOf (functor : String) (object : TypeScript.TypeExpression) : TypeScript.TypeExpression :=
   .reference (.symbol (.effect "HKT" "Kind"))
     [.reference (.identifier functor) [], .keyword .never, .keyword .never, .keyword .never, object]
 
 /-- Gives the expression of TypeScript that writes a value of the core, a rational number by
-`Rational.fromBigInt` or `Rational.makeUnsafe`, a structure by its constructor with a value for
-every field, the constructor of the module being written unless a constructor is given, as a test
-names it in the module of the package, a pair as a tuple, a list as an array, a boolean and a
-natural number as their literals, and a character and a string as a string. -/
+{lit}`Rational.fromBigInt` or {lit}`Rational.makeUnsafe`, a structure by its constructor with a
+value for every field, the constructor of the module being written unless a constructor is given,
+as a test names it in the module of the package, a pair as a tuple, a list as an array, a boolean
+and a natural number as their literals, and a character and a string as a string. -/
 def initializerOf (value : Core.Value)
     (constructorOf : Core.Reference → TypeScript.Expression :=
       fun declaration ↦ .identifier (constructorNameOf declaration)) :
@@ -217,8 +220,8 @@ where
     | value :: rest => initializerOf value constructorOf :: elementsOf rest
 
 /-- Gives the expression of TypeScript that a morphism of a law takes: a variable by its name, an
-identity as `Function.identity`, a composite as `Function.flow`, and the action of the functor on a
-morphism as `instance.map`, each with its types. -/
+identity as {lit}`Function.identity`, a composite as {lit}`Function.flow`, and the action of the
+functor on a morphism as {lit}`instance.map`, each with its types. -/
 def morphismOf (context : Context) : Core.Morphism Core.TypeTerm → TypeScript.Expression
   | .parameter name => .identifier name
   | .identity type =>
@@ -232,7 +235,7 @@ def morphismOf (context : Context) : Core.Morphism Core.TypeTerm → TypeScript.
       [morphismOf context morphism]
 
 /-- Gives the predicate of TypeScript that a law takes, a function of the variables of the law and
-of a value of the domain of its morphisms that tells by `equivalence` whether the two morphisms
+of a value of the domain of its morphisms that tells by {lit}`equivalence` whether the two morphisms
 give one value. -/
 def lawOf (context : Context) (law : Core.Law Core.TypeTerm) : TypeScript.Property :=
   let equivalence : TypeScript.Expression := match law.equivalence with

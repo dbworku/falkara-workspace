@@ -18,7 +18,7 @@ plays upon a stream of keys, its sounds, which keep the next state beside every 
 that transposes every tone, and a music box, which is a coalgebra of the products of a type of
 tones with the functions from a type of keys. The theorems that the checks write state the tones
 of an organ by its first step, by its sounds, and by the organ that transposes it, the peal and
-the answer of a bell of the module `Bell`, the state that a key leads a music box to, and the
+the answer of a bell of the module {lit}`Bell`, the state that a key leads a music box to, and the
 values and the streams that hold no system. The theorems that the checks refuse each state what a
 test has no form for.
 -/

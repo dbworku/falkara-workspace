@@ -12,31 +12,32 @@ meta import Mathlib.Init -- shake: keep
 /-!
 # Main
 
-The module defines the program `checker`, which checks diagrams of signals against an image with
-the kernel of Lean alone, natively and as WebAssembly in a Worker of Cloudflare. It takes commands
-one after another, each a word and a file:
+The module defines the program {lit}`checker`, which checks diagrams of signals against an image
+with the kernel of Lean alone, natively and as WebAssembly in a Worker of Cloudflare. It takes
+commands one after another, each a word and a file:
 
-- `init <image>` loads the image, replaying every constant through the kernel of Lean, holds it,
-  and prints `{"image": <identity>, "constants": <count>}`, or prints `{"refused": <reason>}` and
-  exits with `1` where the kernel refuses the image;
-- `check <diagram>` checks a diagram of signals, such as `Accumulator.wiring.json`, against the
-  image held, and prints its diagnostics, a refusal of the diagram a value of them, as the program
-  `design` writes them, without the texts of Lean and Effect, which only the program `design`
-  gives.
+- {lit}`init <image>` loads the image, replaying every constant through the kernel of Lean, holds
+  it, and prints {lit}`{"image": <identity>, "constants": <count>}`, or prints
+  {lit}`{"refused": <reason>}` and exits with {lit}`1` where the kernel refuses the image;
+- {lit}`check <diagram>` checks a diagram of signals, such as {lit}`Accumulator.wiring.json`,
+  against the image held, and prints its diagnostics, a refusal of the diagram a value of them, as
+  the program {lit}`design` writes them, without the texts of Lean and Effect, which only the
+  program {lit}`design` gives.
 
 ## Implementation Notes
 
 The program holds the image between its commands and between the calls of its main in one process,
 in a reference that its module initializes, so that a WebAssembly instance that keeps its memory
-between calls, as Emscripten keeps it without `EXIT_RUNTIME`, loads the image once and checks every
-diagram after against it. The name of a diagram is the name of its file before its extensions.
+between calls, as Emscripten keeps it without {lit}`EXIT_RUNTIME`, loads the image once and checks
+every diagram after against it. The name of a diagram is the name of its file before its extensions.
 -/
 
 /-- The image that the program holds between its commands and between the calls of its main. -/
 initialize heldImage : IO.Ref (Option Translator.Image) ← IO.mkRef none
 
-/-- Runs the commands one after another, or exits with `1` where the kernel refuses an image, and
-with `2` where a command is unknown, its file cannot be read, or a check finds no image held. -/
+/-- Runs the commands one after another, or exits with {lit}`1` where the kernel refuses an image,
+and with {lit}`2` where a command is unknown, its file cannot be read, or a check finds no image
+held. -/
 def runCommands : List String → IO UInt32
   | [] => return 0
   | "init" :: path :: rest => do

@@ -16,22 +16,22 @@ import TypeScript.Imports
 /-!
 # Program
 
-The module defines the program of Effect that a design of the core takes, `<Name>.design.ts`, or
-`<Name>.wiring.ts` for a diagram of signals, and its test, `<Name>.design.test.ts` or
-`<Name>.wiring.test.ts`. The program binds the expression of the term of every box to an
+The module defines the program of Effect that a design of the core takes, {lit}`<Name>.design.ts`,
+or {lit}`<Name>.wiring.ts` for a diagram of signals, and its test, {lit}`<Name>.design.test.ts` or
+{lit}`<Name>.wiring.test.ts`. The program binds the expression of the term of every box to an
 exported constant by the name of its binding, after the boxes wired into it, and imports every
 module of the package that the expressions name from the package by its name, such as
-`import { MealyMachine } from '@falkara/simulation';`, as an application of the package does, and
-every module of Effect by name. The test of `@effect/vitest` checks every box whose term is a stream
-against the values that the kernel of Lean computes for the first elements of the term, as a vector
-checks a rule, and imports the program as the namespace `Design`.
+{lit}`import { MealyMachine } from '@falkara/simulation';`, as an application of the package does,
+and every module of Effect by name. The test of {lit}`@effect/vitest` checks every box whose term is
+a stream against the values that the kernel of Lean computes for the first elements of the term, as
+a vector checks a rule, and imports the program as the namespace {lit}`Design`.
 
 ## Implementation Notes
 
 The test checks that the program computes what the kernel of Lean computes for the terms of the
 design, the chain from the design to the program, and not that the program is correct, as a prefix
 of a stream is no proof of the stream. It names every function of Effect that runs a box by its
-member of the harness of `Binding.Effect.Harness`.
+member of the harness of {module}`Binding.Effect.Harness`.
 -/
 
 public section
@@ -45,8 +45,8 @@ def bindingExpressionOf (theory : Lean.Name) (binding : Core.Design.Binding) :
   lowerTerm { theory, readers := [] } binding.term
 
 /-- Gives the program of a design, given the namespace of the theory, the name of its package,
-such as `@falkara/simulation`, and the header of the file, or refuses where the term of a box has no
-expression. -/
+such as {lit}`@falkara/simulation`, and the header of the file, or refuses where the term of a box
+has no expression. -/
 def designModuleOf (theory : Lean.Name) (package header : String) (design : Core.Design) :
     Except Refusal TypeScript.Module := do
   let statements ← design.bindings.mapM fun binding ↦ do
@@ -66,7 +66,7 @@ def designModuleOf (theory : Lean.Name) (package header : String) (design : Core
   return { header, imports := [imports], statements }
 
 /-- Gives the test of a design, given the header of the file and the path of the program of the
-design, such as `./Twice.design`, which checks the first elements of every box whose term is a
+design, such as {lit}`./Twice.design`, which checks the first elements of every box whose term is a
 stream against the values that the kernel of Lean computes. -/
 def designTestModuleOf (header program : String) (design : Core.Design) : TypeScript.Module :=
   let tests := design.checks.map fun check ↦ TypeScript.Statement.expression

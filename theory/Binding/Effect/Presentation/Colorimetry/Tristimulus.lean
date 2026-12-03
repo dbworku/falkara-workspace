@@ -11,8 +11,8 @@ import Falkara.Presentation.Colorimetry.Tristimulus
 /-!
 # Tristimulus
 
-The module gives the declarations of `Falkara.Presentation.Colorimetry.Tristimulus` that the
-translator writes as TypeScript their names and their comments there.
+The module gives the declarations of {module}`Falkara.Presentation.Colorimetry.Tristimulus` that
+the translator writes as TypeScript their names and their comments there.
 -/
 
 export_typescript Falkara.Presentation.Tristimulus

@@ -21,9 +21,9 @@ streams of its inputs, the compilation of the diagram into a term of the grammar
 machines, the elaboration of the initial value of every delay at the type that the compilation
 gives it, and the term of Lean of the machine of the diagram, of the state that it starts from, of
 the stream of its inputs, and of its outputs, which the kernel of Lean checks, and the design of the
-core that the leaves and these four take as bindings, `machine`, `state`, `inputs`, and `outputs`,
-the outputs checked against the first values that the kernel of Lean computes, and the run of the
-diagram, which the checker gives as well.
+core that the leaves and these four take as bindings, {lit}`machine`, {lit}`state`, {lit}`inputs`,
+and {lit}`outputs`, the outputs checked against the first values that the kernel of Lean computes,
+and the run of the diagram, which the checker gives as well.
 
 ## Implementation Notes
 
@@ -31,19 +31,19 @@ A leaf is a box of a primitive of the palette that takes no input port and gives
 such as the constructor of a Mealy machine or the machine of a function, and is elaborated as a box
 of a design is, alone, or a box of an operation, whose machine applies the function of Mathlib of
 the operation to the two components of its input, as the checker builds it. Its state is the text
-or the value of its parameter `state` at its state space, or the one value of the type of one value
-where the state space is that type and the box gives neither. The types of a leaf are those of the
-machine of a function at the identity monad that its type unifies with, as every Mealy machine at
-the identity monad is one at a pair of types. A parameter, the stream of an input, and the initial
-value of a delay take a value in place of a text, and so does the value of a constant, which takes
-its type from its value, whose term the grammar gives, as the checker
-gives it.
+or the value of its parameter {lit}`state` at its state space, or the one value of the type of one
+value where the state space is that type and the box gives neither. The types of a leaf are those of
+the machine of a function at the identity monad that its type unifies with, as every Mealy machine
+at the identity monad is one at a pair of types. A parameter, the stream of an input, and the
+initial value of a delay take a value in place of a text, and so does the value of a constant, which
+takes its type from its value, whose term the grammar gives, as the checker gives it.
 
-The grammar is the one of `Palette.Grammar`, which the image of the checker holds as well, so the
-checker and the program `design` build the same terms.
+The grammar is the one of {module}`Palette.Grammar`, which the image of the checker holds as well,
+so the checker and the program {lit}`design` build the same terms.
 
-The run takes its first values by the reading of the checker, `Translator.Image.valueOf`, so that
-the first values of the run that the program `design` writes are the ones that the checker gives.
+The run takes its first values by the reading of the checker, {name}`Translator.Image.valueOf`, so
+that the first values of the run that the program {lit}`design` writes are the ones that the
+checker gives.
 
 The term of the machine in the core names every leaf by the local that binds the term of the leaf,
 as the program binds the term of every leaf once, while the kernel of Lean checks the closed term.
@@ -184,8 +184,8 @@ def constantOf (grammar : Wiring.Grammar) (box : Design.Box) :
   if type.hasMVar then throwThe DesignRefusal (.undeterminedType box.id (← printedOf value))
   return (value, type)
 
-/-- Gives the checked boxes of a diagram of signals, its leaves and the bindings `machine`, `state`,
-`inputs`, and `outputs`, and its run, or refuses with the reasons. -/
+/-- Gives the checked boxes of a diagram of signals, its leaves and the bindings {lit}`machine`,
+{lit}`state`, {lit}`inputs`, and {lit}`outputs`, and its run, or refuses with the reasons. -/
 def bindingsOf (rules : List Translation.Rule)
     (primitives : List (String × Except String Palette.Primitive)) (behavior : Option Lean.Name)
     (design : Design) :

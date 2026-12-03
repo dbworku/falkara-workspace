@@ -15,9 +15,9 @@ meta import Mathlib.Init -- shake: keep
 
 The module defines the compiler of a diagram of signals into a term of the grammar of the wiring of
 machines, and the term of Lean that a term of the grammar takes. A diagram of signals is a design,
-`<Name>.wiring.json`, whose wires carry the signals of its boxes: every input of the diagram, every
-machine of a box, a leaf, every operation of a box, the machine of the function that applies the
-operation to the operands at its input ports, every constant, which gives the value of its
+{lit}`<Name>.wiring.json`, whose wires carry the signals of its boxes: every input of the diagram,
+every machine of a box, a leaf, every operation of a box, the machine of the function that applies
+the operation to the operands at its input ports, every constant, which gives the value of its
 parameter at every step, and the plumbing of pairs, each a step of the signals, and every delay,
 which gives at every step the value that its input took at the step before, from an initial value.
 The term of a diagram is the feedback of all its delays around the machine of one step, which runs
@@ -36,9 +36,9 @@ state without their types, which the editor runs.
 
 The compiler and the term of Lean are functions of data alone, which neither elaborate nor reduce:
 the elaboration of the leaves gives their types, the grammar gives the constants of the combinators,
-which the program `palette` finds by the rules of the translator, and every type is a closed term
-of Lean, which the compiler compares by syntactic equality. The kernel of Lean checks the term of
-Lean, so a term that the kernel refuses is a fault of the compiler rather than of the diagram.
+which the program {lit}`palette` finds by the rules of the translator, and every type is a closed
+term of Lean, which the compiler compares by syntactic equality. The kernel of Lean checks the term
+of Lean, so a term that the kernel refuses is a fault of the compiler rather than of the diagram.
 
 The term takes the shortest total form: every plumbing of the environment is a function of one
 selection of it, so the fan-out, the dropping, the crossing, and the grouping of the signals take no
@@ -187,7 +187,8 @@ def Grammar.fields : List String :=
     "series", "parallel", "feedback", "behavior", "rational", "natural", "negate", "fraction",
     "stream", "cons", "constant", "boolean", "booleanTrue", "booleanFalse"]
 
-/-- Gives the value of every field of the grammar by its name, in the order of `Grammar.fields`. -/
+/-- Gives the value of every field of the grammar by its name, in the order of
+{name}`Grammar.fields`. -/
 def Grammar.entries (grammar : Grammar) : List (String × Lean.Expr) :=
   Grammar.fields.zip [grammar.unit, grammar.unitValue, grammar.product, grammar.pair,
     grammar.first, grammar.second, grammar.zip, grammar.identity, grammar.ofFunction,
@@ -252,14 +253,14 @@ def Grammar.valueOf (grammar : Grammar) : Value → Except String (Lean.Expr × 
     return (values.foldr (Lean.mkApp3 grammar.cons element) (Lean.mkApp2 grammar.constant element
       restValue), (Lean.mkApp grammar.stream element).headBeta)
 
-/-- Gives the name of the operation that a primitive names, the name after `Operation.`, such as
-`add` for `Operation.add`, or none where the primitive names no operation. -/
+/-- Gives the name of the operation that a primitive names, the name after {lit}`Operation.`, such
+as {lit}`add` for {lit}`Operation.add`, or none where the primitive names no operation. -/
 def operationOf? (primitive : String) : Option String :=
   if primitive.startsWith "Operation." then some (primitive.drop "Operation.".length).copy
   else none
 
 /-- Gives the name of the definition of the image of the checker that holds an operation by its
-name, such as `Checker.Image.Operation.add` for `add`. -/
+name, such as {lit}`Checker.Image.Operation.add` for {lit}`add`. -/
 def operationImageName (operation : String) : Lean.Name :=
   .str `Checker.Image.Operation operation
 
@@ -667,7 +668,7 @@ def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Ref
     inputs := inputs.map (·.id)
     delays := delays.map (·.id) |>.zip delayTypes }
 
-/-- Gives the JSON of a selection, an object that names its case by `_tag`. -/
+/-- Gives the JSON of a selection, an object that names its case by {lit}`_tag`. -/
 def Selection.toJson : Selection → Lean.Json
   | .whole => .mkObj [("_tag", "Whole")]
   | .first inner => .mkObj [("_tag", "First"), ("of", inner.toJson)]
@@ -676,8 +677,8 @@ def Selection.toJson : Selection → Lean.Json
     .mkObj [("_tag", "Pair"), ("first", left.toJson), ("second", right.toJson)]
   | .constant id => .mkObj [("_tag", "Constant"), ("id", id)]
 
-/-- Gives the JSON of a term without its types, an object that names its case by `_tag`, which the
-editor runs by the functions of Falkara Simulation. -/
+/-- Gives the JSON of a term without its types, an object that names its case by {lit}`_tag`, which
+the editor runs by the functions of Falkara Simulation. -/
 def Term.toJson : Term → Lean.Json
   | .box id => .mkObj [("_tag", "Box"), ("id", id)]
   | .identity _ => .mkObj [("_tag", "Identity")]
@@ -688,7 +689,7 @@ def Term.toJson : Term → Lean.Json
     .mkObj [("_tag", "Parallel"), ("first", first.toJson), ("second", second.toJson)]
   | .feedback body => .mkObj [("_tag", "Feedback"), ("body", body.toJson)]
 
-/-- Gives the JSON of a state, an object that names its case by `_tag`. -/
+/-- Gives the JSON of a state, an object that names its case by {lit}`_tag`. -/
 def State.toJson : State → Lean.Json
   | .unit => .mkObj [("_tag", "Unit")]
   | .box id => .mkObj [("_tag", "Box"), ("id", id)]

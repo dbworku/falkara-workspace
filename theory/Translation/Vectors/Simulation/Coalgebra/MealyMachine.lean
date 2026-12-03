@@ -12,16 +12,17 @@ import Translation.Command
 /-!
 # Mealy Machine
 
-The module gives every function of `Falkara.Simulation.Coalgebra.MealyMachine` that the binding
-exports a vector: a closed declaration that applies the function to values, whose value the kernel
-of Lean computes, against which a target checks the function that it writes from the definition.
+The module gives every function of {module}`Falkara.Simulation.Coalgebra.MealyMachine` that the
+binding exports a vector: a closed declaration that applies the function to values, whose value the
+kernel of Lean computes, against which a target checks the function that it writes from the
+definition.
 
 ## Implementation Notes
 
 A machine is a value of a function alone where a vector observes it, so a vector of a function that
 gives a machine observes the machine by its behavior, the first three outputs upon three inputs at
 the identity monad, and the results of the prefixes of every count up to four in the model of the
-computations, `ReaderT PUnit (Except Rat)`, as the vectors of the primitives observe a stream.
+computations, {lean}`ReaderT PUnit (Except Rat)`, as the vectors of the primitives observe a stream.
 
 The machine of a vector gives from a state upon an input the difference of the two as its output
 and the sum of the state and twice the input as its next state, so that a target that swaps the

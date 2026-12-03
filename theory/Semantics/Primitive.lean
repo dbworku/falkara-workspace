@@ -28,18 +28,19 @@ theory take theirs.
 
 A family over types lies one universe above them, while a primitive of fixed types, such as the
 sum of two rational numbers, gives a value of a type in the lowest universe, which Lean lifts to
-the universe of the families by `ULift`, as the universes of Lean are not cumulative.
+the universe of the families by {name}`ULift`, as the universes of Lean are not cumulative.
 
 An operation of a monad holds at every monad, whatever class its constant of Lean asks for, such as
-`Pure` for the value of a computation, as the core states every function in a monad for a monad,
-and a failure holds at every monad that fails with a type, as its constant asks for no more.
+{name}`Pure` for the value of a computation, as the core states every function in a monad for a
+monad, and a failure holds at every monad that fails with a type, as its constant asks for no
+more.
 
 Whether a natural number is at most another means the proposition, as Lean states the order of the
 natural numbers by a proposition that a reading decides.
 
 The map of a sum is the map of the functor of the sums of Mathlib, rather than the map of both
-summands, `Sum.map`, with the identity on the left summand, as the two are equal at every sum but
-not by definition.
+summands, {name}`Sum.map`, with the identity on the left summand, as the two are equal at every
+sum but not by definition.
 -/
 
 @[expose] public section

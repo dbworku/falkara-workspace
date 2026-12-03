@@ -16,9 +16,9 @@ import Lean.ProjFns
 /-!
 # Linter
 
-The module defines the linter `counterpart` for a scope, which refuses every definition in the
+The module defines the linter {lit}`counterpart` for a scope, which refuses every definition in the
 scope that neither cites the item of a work that it states nor gives the reason it states none, as
-the attribute `counterpart` of `Citation.Counterpart` records them. A definition is every
+the attribute {lit}`counterpart` of {lit}`Citation.Counterpart` records them. A definition is every
 declaration of a definition, an abbreviation, a structure, an inductive type, a class, an opaque
 constant, or an axiom, every field of a structure included. A project declares the linter with its
 scope, as
@@ -31,23 +31,24 @@ meta def counterpart : Batteries.Tactic.Lint.Linter :=
 
 ## Implementation Notes
 
-The linter takes the form of the linters of Batteries, which the lint driver `runLinter` of a
-project runs on every declaration, as `docBlame` refuses every definition with no documentation.
-The driver runs every linter that the attribute `env_linter` marks in the environment of a library,
-with no options of the project, so the project gives the linter its scope where it declares it.
+The linter takes the form of the linters of Batteries, which the lint driver {lit}`runLinter` of a
+project runs on every declaration, as {lit}`docBlame` refuses every definition with no
+documentation. The driver runs every linter that the attribute {attr}`env_linter` marks in the
+environment of a library, with no options of the project, so the project gives the linter its scope
+where it declares it.
 It leaves out what a person never writes or no other module reads: a private declaration, a
 declaration that Lean generates, such as a constructor, a recursor, or an equation, and an instance
-with the functions that it declares, such as the decision of equality that `deriving DecidableEq`
-declares, as the statement of an instance is a class at cited types. It leaves out every theorem as
-well, as a theorem cites an item where a work states the theorem and the theorem of the project
-itself rests on the cited definitions that it names. It leaves out every declaration of a work,
-which a citation names rather than cites.
+with the functions that it declares, such as the decision of equality that
+{lit}`deriving DecidableEq` declares, as the statement of an instance is a class at cited types. It
+leaves out every theorem as well, as a theorem cites an item where a work states the theorem and
+the theorem of the project itself rests on the cited definitions that it names. It leaves out every
+declaration of a work, which a citation names rather than cites.
 
 A field of a structure that states no item states none of its own, so the reason of the structure
 holds for every field that cites no item.
 
 The scope holds the names of modules, as the modules of a project declare into namespaces that are
-not their own, such as `Stream'`, and a module of the checks lies outside it.
+not their own, such as {lit}`Stream'`, and a module of the checks lies outside it.
 -/
 
 public meta section

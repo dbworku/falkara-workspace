@@ -16,9 +16,9 @@ import Lean.Meta.SynthInstance
 
 The module defines the grammar of the wiring of machines at the identity monad, which the image of
 the checker holds and the elaboration of a diagram of signals builds its terms by, so the checker
-and the program `design` build the same terms. The grammar takes every constant from the rules of
-the translator: the combinators by their roles, the product, the pair and its components, the type
-of one value and its value, the zip of two streams, the rational numbers, the streams, and the
+and the program {lit}`design` build the same terms. The grammar takes every constant from the rules
+of the translator: the combinators by their roles, the product, the pair and its components, the
+type of one value and its value, the zip of two streams, the rational numbers, the streams, and the
 stream that opens with a value and the stream of one value forever, by their actions, at the
 identity monad, whose instances Lean synthesizes once, the numeral, the negation, and the fraction
 of natural numbers as functions that Lean builds with the instances of the rational numbers, and the

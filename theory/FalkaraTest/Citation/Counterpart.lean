@@ -8,17 +8,18 @@ import Citation.Counterpart
 /-!
 # Counterpart
 
-The module defines the checks of the attribute `counterpart`. The attribute records the item of a
-work that a declaration states, resolving the name of the work as Lean resolves every name and
+The module defines the checks of the attribute {attr}`counterpart`. The attribute records the item
+of a work that a declaration states, resolving the name of the work as Lean resolves every name and
 keeping the label of the item as the citation writes it or, where the label names a declaration of
 Lean, as its full name, and the item that a field states, of the work of the declaration unless
 the clause of the field names another. It records the reason that a declaration states no item
-where the attribute takes `none` in place of the work, apart from the citations. It refuses a name
-that names no declaration, as the label or as the work, a declaration that is no work, a second
-citation of one declaration, a citation of a declaration that states no item, a declaration of
-another module, an attribute that cites nothing, a reason that is no string or is empty, a clause of
-no field, a clause of a field that names no work where the declaration cites none, and two clauses
-of one field. The checks cite works of their own, so they hold for the works of every theory.
+where the attribute takes {lit}`none` in place of the work, apart from the citations. It refuses a
+name that names no declaration, as the label or as the work, a declaration that is no work, a
+second citation of one declaration, a citation of a declaration that states no item, a declaration
+of another module, an attribute that cites nothing, a reason that is no string or is empty, a clause
+of no field, a clause of a field that names no work where the declaration cites none, and two
+clauses of one field. The checks cite works of their own, so they hold for the works of every
+theory.
 -/
 
 public section

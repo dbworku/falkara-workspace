@@ -6,23 +6,20 @@ import Falkara.Linter
 /-!
 # Linter
 
-The module defines the checks of the linter `sourced`. The linter refuses a definition of a
+The module defines the checks of the linter {lit}`sourced`. The linter refuses a definition of a
 module in its scope that cites a work outside a link or in a link whose address the bibliography
 gives the work no part of, and one whose documentation names no source in its last paragraph: one
-with a
-documentation of Markdown, one whose source stands in a paragraph before the last, one that names a
-declaration of Mathlib or of the core of Lean that neither its code nor a theorem about it takes,
-and one that names a declaration of its own scope. It passes a definition that cites an item of a
-work in a link to the DOI of the work or to the page of the item, one that names a declaration that its code takes, one that names a declaration that a
-theorem about it takes, a field of a structure that takes `nolint` for the linter, a theorem, and a
-definition of a module outside its scope. The checks give the linter a scope of their own, every
-module whose name starts with `FalkaraTest`, and the scope of the theory, which their module lies
-outside.
+with a documentation of Markdown, one whose source stands in a paragraph before the last, one that
+names a declaration of Mathlib or of the core of Lean that neither its code nor a theorem about it
+takes, and one that names a declaration of its own scope. It passes a definition that cites an item
+of a work in a link to the DOI of the work or to the page of the item, one that names a declaration
+that its code takes, one that names a declaration that a theorem about it takes, a field of a
+structure that takes {lit}`nolint` for the linter, a theorem, and a definition of a module outside
+its scope. The checks give the linter a scope of their own, every module whose name starts with
+{lit}`FalkaraTest`, and the scope of the theory, which their module lies outside.
 
 The checks write their documentation in Verso, as the theory does, so that the linter reads it.
 -/
-
-set_option doc.verso true
 
 @[expose] public section
 

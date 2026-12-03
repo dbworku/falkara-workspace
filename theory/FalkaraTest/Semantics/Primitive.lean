@@ -22,14 +22,15 @@ left, lowered from its universe where the primitive has fixed types, and on the 
 constant of the rule applied to as many arguments as the rule takes, under the parameters of a
 function, with a first argument that the domain of the rule admits: a type parameter of the
 theorem at a parameter, a type that the constant of the rule heads at that constant, and any at
-every first argument. The proof is `rfl`, which the check holds as well.
+every first argument. The proof is {name}`rfl`, which the check holds as well.
 
 A theorem quantifies over every type and every monad that the rule admits, and takes the instance
 that Lean synthesizes at them, so it says nothing of a term that applies the constant with another
 instance.
 
-The check compares the result with its expected value by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The check compares the result with its expected value by {lit}`#guard_msgs` on {lit}`#eval`, as
+{lit}`#guard` emits no message on success, which the linter {option}`linter.hashCommand` of Mathlib
+refuses.
 -/
 
 public section
@@ -38,24 +39,24 @@ namespace Translator.Core.Primitive
 
 universe u
 
-/-- The rational number of a natural number literal is the cast of the literal, $n$. -/
+/-- The rational number of a natural number literal is the cast of the literal, $`n`. -/
 theorem denote_rationalLiteral :
     (denote.{u} .rationalLiteral).down = fun n : ℕ ↦ (OfNat.ofNat n : Rat) :=
   rfl
 
-/-- The negation of a rational number is the negation of Lean, $-x$. -/
+/-- The negation of a rational number is the negation of Lean, $`-x`. -/
 theorem denote_rationalNegate : (denote.{u} .rationalNegate).down = fun x : Rat ↦ -x :=
   rfl
 
-/-- The sum of two rational numbers is the sum of Lean, $x + y$. -/
+/-- The sum of two rational numbers is the sum of Lean, $`x + y`. -/
 theorem denote_rationalAdd : (denote.{u} .rationalAdd).down = fun x y : Rat ↦ x + y :=
   rfl
 
-/-- The difference of two rational numbers is the difference of Lean, $x - y$. -/
+/-- The difference of two rational numbers is the difference of Lean, $`x - y`. -/
 theorem denote_rationalSubtract : (denote.{u} .rationalSubtract).down = fun x y : Rat ↦ x - y :=
   rfl
 
-/-- The product of two rational numbers is the product of Lean, $x y$. -/
+/-- The product of two rational numbers is the product of Lean, $`x y`. -/
 theorem denote_rationalMultiply : (denote.{u} .rationalMultiply).down = fun x y : Rat ↦ x * y :=
   rfl
 
@@ -135,7 +136,7 @@ theorem denote_sumRight (α β : Type u) : denote .sumRight α β = fun b ↦ Su
 theorem denote_sumLeft (α β : Type u) : denote .sumLeft α β = fun a ↦ Sum.inl a :=
   rfl
 
-/-- The map of the right summand of a sum is the map of the functor of the sums, $f <$> s$. -/
+/-- The map of the right summand of a sum is the map of the functor of the sums, $`f <$> s`. -/
 theorem denote_sumMap (ε α β : Type u) : denote .sumMap ε α β = fun f s ↦ f <$> s :=
   rfl
 
@@ -149,33 +150,33 @@ theorem denote_streamScan (σ α : Type u) :
     denote .streamScan σ α = fun step s xs ↦ Stream'.scanl step s xs :=
   rfl
 
-/-- The computation of a monad that gives a value is the value of the monad, $\mathrm{pure}\,a$. -/
+/-- The computation of a monad that gives a value is the value of the monad, $`\mathrm{pure}\,a`. -/
 theorem denote_monadPure (m : Type u → Type u) [Monad m] (α : Type u) :
     denote .monadPure m α = fun a ↦ (pure a : m α) :=
   rfl
 
 /-- The computation of a reader that gives a value is the value of the reader,
-$\mathrm{pure}\,a$. -/
+$`\mathrm{pure}\,a`. -/
 theorem denote_monadPure_readerT (ρ : Type u) (n : Type u → Type u) [Monad n] (α : Type u) :
     denote .monadPure (ReaderT ρ n) α = fun a ↦ (pure a : ReaderT ρ n α) :=
   rfl
 
-/-- The map of a computation of a monad is the map of the monad, $f <$> x$. -/
+/-- The map of a computation of a monad is the map of the monad, $`f <$> x`. -/
 theorem denote_monadMap (m : Type u → Type u) [Monad m] (α β : Type u) :
     denote .monadMap m α β = fun f x ↦ f <$> x :=
   rfl
 
-/-- The map of a computation of a reader is the map of the reader, $f <$> x$. -/
+/-- The map of a computation of a reader is the map of the reader, $`f <$> x`. -/
 theorem denote_monadMap_readerT (ρ : Type u) (n : Type u → Type u) [Monad n] (α β : Type u) :
     denote .monadMap (ReaderT ρ n) α β = fun f (x : ReaderT ρ n α) ↦ f <$> x :=
   rfl
 
-/-- The bind of a computation of a monad is the bind of the monad, $x >>= f$. -/
+/-- The bind of a computation of a monad is the bind of the monad, $`x >>= f`. -/
 theorem denote_monadBind (m : Type u → Type u) [Monad m] (α β : Type u) :
     denote .monadBind m α β = fun x f ↦ x >>= f :=
   rfl
 
-/-- The bind of a computation of a reader is the bind of the reader, $x >>= f$. -/
+/-- The bind of a computation of a reader is the bind of the reader, $`x >>= f`. -/
 theorem denote_monadBind_readerT (ρ : Type u) (n : Type u → Type u) [Monad n] (α β : Type u) :
     denote .monadBind (ReaderT ρ n) α β = fun (x : ReaderT ρ n α) f ↦ x >>= f :=
   rfl
@@ -191,7 +192,7 @@ theorem denote_monadMap₂_readerT (ρ : Type u) (n : Type u → Type u) [Monad 
       fun f (x : ReaderT ρ n α) y ↦ Applicative.map₂ f x y :=
   rfl
 
-/-- The computation that fails with a value is the failure of Lean, $\mathrm{throw}\,e$. -/
+/-- The computation that fails with a value is the failure of Lean, $`\mathrm{throw}\,e`. -/
 theorem denote_computationFail (ε : Type u) (m : Type u → Type u) [MonadExcept ε m]
     (α : Type u) : denote .computationFail ε m α = fun e ↦ (throw e : m α) :=
   rfl
@@ -204,7 +205,7 @@ theorem denote_optionGetD (α : Type u) : denote .optionGetD α = fun o a ↦ Op
 theorem denote_rationalDivide : (denote.{u} .rationalDivide).down = fun x y ↦ Rat.div? x y :=
   rfl
 
-/-- The quotient of two rational numbers is the division of Mathlib, $x / y$, which is 0 where $y$
+/-- The quotient of two rational numbers is the division of Mathlib, $`x / y`, which is 0 where $`y`
 is 0. -/
 theorem denote_rationalQuotient : (denote.{u} .rationalQuotient).down = fun x y : Rat ↦ x / y :=
   rfl
@@ -217,15 +218,15 @@ theorem denote_rationalMinimum : (denote.{u} .rationalMinimum).down = fun x y : 
 theorem denote_rationalMaximum : (denote.{u} .rationalMaximum).down = fun x y : Rat ↦ max x y :=
   rfl
 
-/-- Whether a rational number is less than another is the order of Lean, $x < y$. -/
+/-- Whether a rational number is less than another is the order of Lean, $`x < y`. -/
 theorem denote_rationalLessThan : (denote.{u} .rationalLessThan).down = fun x y : Rat ↦ x < y :=
   rfl
 
-/-- Whether a rational number is at most another is the order of Lean, $x ≤ y$. -/
+/-- Whether a rational number is at most another is the order of Lean, $`x ≤ y`. -/
 theorem denote_rationalLessEqual : (denote.{u} .rationalLessEqual).down = fun x y : Rat ↦ x ≤ y :=
   rfl
 
-/-- Whether two rational numbers are equal is their equality, $x = y$. -/
+/-- Whether two rational numbers are equal is their equality, $`x = y`. -/
 theorem denote_rationalEquals : (denote.{u} .rationalEquals).down = fun x y : Rat ↦ x = y :=
   rfl
 
@@ -233,7 +234,7 @@ theorem denote_rationalEquals : (denote.{u} .rationalEquals).down = fun x y : Ra
 theorem denote_booleanOr : (denote.{u} .booleanOr).down = fun a b ↦ a || b :=
   rfl
 
-/-- The choice of two values by a boolean is `cond` of Lean. -/
+/-- The choice of two values by a boolean is {name}`cond` of Lean. -/
 theorem denote_booleanCond (α : Type u) : denote .booleanCond α = fun c x y ↦ cond c x y :=
   rfl
 
@@ -315,16 +316,16 @@ theorem denote_arrayLength (α : Type u) : denote .arrayLength α = fun l ↦ Li
   rfl
 
 /-- Whether a natural number is at most another is the order of the natural numbers,
-$a \le b$. -/
+$`a \le b`. -/
 theorem denote_naturalLessEqual :
     (denote.{u} .naturalLessEqual).down = fun a b : ℕ ↦ a ≤ b :=
   rfl
 
-/-- Whether two booleans both hold is the conjunction of Lean, $a \land b$. -/
+/-- Whether two booleans both hold is the conjunction of Lean, $`a \land b`. -/
 theorem denote_booleanAnd : (denote.{u} .booleanAnd).down = fun a b ↦ a && b :=
   rfl
 
-/-- Whether a boolean does not hold is the negation of Lean, $\lnot a$. -/
+/-- Whether a boolean does not hold is the negation of Lean, $`\lnot a`. -/
 theorem denote_booleanNot : (denote.{u} .booleanNot).down = fun a ↦ !a :=
   rfl
 
@@ -368,11 +369,11 @@ theorem denote_arrayMap (α β : Type u) : denote .arrayMap α β = fun f l ↦ 
 theorem denote_characterToUpper : (denote.{u} .characterToUpper).down = fun c ↦ Char.toUpper c :=
   rfl
 
-/-- Whether two characters are one is the equality of the characters of Lean, $a = b$. -/
+/-- Whether two characters are one is the equality of the characters of Lean, $`a = b`. -/
 theorem denote_characterEquals : (denote.{u} .characterEquals).down = fun a b : Char ↦ a == b :=
   rfl
 
-/-- Whether two characters differ is the inequality of the characters of Lean, $a \ne b$. -/
+/-- Whether two characters differ is the inequality of the characters of Lean, $`a \ne b`. -/
 theorem denote_characterNotEquals :
     (denote.{u} .characterNotEquals).down = fun a b : Char ↦ a != b :=
   rfl

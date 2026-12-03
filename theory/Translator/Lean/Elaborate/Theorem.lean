@@ -11,7 +11,7 @@ public import Translator.Lean.Elaborate.Term
 # Theorem
 
 The module defines the translation of the tree of a theorem into a specification of the core: the
-variables as the tree draws them, and the sides of every hypothesis, every `have`, and the
+variables as the tree draws them, and the sides of every hypothesis, every {lit}`have`, and the
 conclusion as terms, which take the streams that the test draws, or the refusal of the first term
 without a translation.
 

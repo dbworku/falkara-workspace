@@ -13,15 +13,17 @@ The module defines the checks of the rules of Effect: every primitive takes a ru
 constructors of an option and the empty sequence are structural, the arithmetic, the streams, and
 the operations of a monad assume the statements that vectors check, and the first element of a
 sequence has none, with the
-expression that every implemented rule gives at the arguments `a` and `b`, and at a step of two
-parameters, `b`, and the stream `c` for the accumulating map and the scan, and at a function of two
-parameters and the options or the computations `b` and `c` for the binary maps. The audit of the
-rules of Effect over the vectors that the theory records refuses none, and finds no adapter open.
+expression that every implemented rule gives at the arguments {lit}`a` and {lit}`b`, and at a step
+of two parameters, {lit}`b`, and the stream {lit}`c` for the accumulating map and the scan, and at
+a function of two parameters and the options or the computations {lit}`b` and {lit}`c` for the
+binary maps. The audit of the rules of Effect over the vectors that the theory records refuses
+none, and finds no adapter open.
 
 ## Implementation Notes
 
-The checks compare the rules with their expected values by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the rules with their expected values by {lit}`#guard_msgs` on {lit}`#eval`, as
+{lit}`#guard` emits no message on success, which the linter {option}`linter.hashCommand` of Mathlib
+refuses.
 -/
 
 open Translator

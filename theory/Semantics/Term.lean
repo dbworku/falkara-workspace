@@ -34,7 +34,7 @@ primitive lies in no type it is given, such as the element of a list whose lengt
 the state of an accumulating map, and where a variable or a declaration of the theory is applied.
 The meaning is none where a term has no value at the type, and otherwise a value that Lean computes
 from the term by definition, so the meaning of a term that a reading gives closes against the
-definition it was read from by `rfl`.
+definition it was read from by {tactic}`rfl`.
 
 A semantic type is a type of its own rather than a type of the core, as the meaning compares two
 semantic types where a variable of one type stands at another, which a type of the core, nested in
@@ -59,10 +59,10 @@ structure that it takes by a type parameter. A structure built at a record means
 fields, where the interpretation takes its declaration as a bundled structure.
 
 A morphism of the category of types stands for the morphism of Lean, which Lean applies by its
-function, `ConcreteCategory.hom`, and makes of a function by `TypeCat.ofHom`, as the theory states
-the structure of a coalgebra as a morphism. A variable of a morphism stands for its function where a
-function is expected, as Lean takes a morphism as its function there, such as the morphism that the
-map of a sum or of a computation maps by.
+function, {name}`CategoryTheory.ConcreteCategory.hom`, and makes of a function by
+{name}`TypeCat.ofHom`, as the theory states the structure of a coalgebra as a morphism. A variable
+of a morphism stands for its function where a function is expected, as Lean takes a morphism as its
+function there, such as the morphism that the map of a sum or of a computation maps by.
 
 Two references are one where their names are one component by component, as the module decides,
 since Lean holds the equality of its names opaque to its kernel, which would stop the meaning of a
@@ -73,10 +73,11 @@ its fields, the structure of the values of its fields, and the values of the fie
 and a function or a value its value with its semantic type. A structure that the interpretation
 leaves out stands for the empty type, as the meaning of a type is total.
 
-The integer of a rational literal, the term `natural`, means a value as the argument of the
-literal alone, the one place where the reading builds it, and nothing elsewhere, as Effect writes
-it as an integer of arbitrary size that only `Rational.fromBigInt` takes, while a natural number of
-the type of the natural numbers is the term `number`, which a number of JavaScript represents.
+The integer of a rational literal, the term {name}`Translator.Core.Term.natural`, means a value as
+the argument of the literal alone, the one place where the reading builds it, and nothing
+elsewhere, as Effect writes it as an integer of arbitrary size that only {lit}`Rational.fromBigInt`
+takes, while a natural number of the type of the natural numbers is the term
+{name}`Translator.Core.Term.number`, which a number of JavaScript represents.
 
 A primitive means the value of Lean that its meaning gives at the types of the term, and a
 proposition that stands for a boolean, whether a natural number is at most another, means the

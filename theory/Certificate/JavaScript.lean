@@ -30,16 +30,17 @@ types and the parentheses of TypeScript leave the value as it is, and the relati
 where JavaScript would throw. The relation gives fewer values than JavaScript in places, which keeps
 it an underestimate: a property that a literal object lacks, a pattern of an array that takes apart
 a value of the host, an operator of comparison at two values of different kinds but for the strict
-equality of `undefined` and a value of the host, a condition that is no boolean, and a constant that
-a function reads before its block binds it, have no value in the model.
+equality of {lit}`undefined` and a value of the host, a condition that is no boolean, and a constant
+that a function reads before its block binds it, have no value in the model.
 
-The name `undefined` is the value `undefined` where no binding of the program shadows it, as the
-global object of JavaScript holds it as a property that no program changes. A value of the host is
-never `undefined`, which the model holds as a value of its own, so the two are not strictly equal.
+The name {lit}`undefined` is the value {lit}`undefined` where no binding of the program shadows it,
+as the global object of JavaScript holds it as a property that no program changes. A value of the
+host is never {lit}`undefined`, which the model holds as a value of its own, so the two are not
+strictly equal.
 
 A declaration of a module gives its name the value of the expression of a constant, or the closure
 of the parameters and the statements of a function over the environment of the module, as an arrow
-function is, since the translator writes neither `this` nor `arguments` in a function. The
+function is, since the translator writes neither {lit}`this` nor {lit}`arguments` in a function. The
 environment of the module is the one the model is given, so a function that reads its own name
 reads what the environment binds it to.
 
@@ -50,8 +51,8 @@ is no literal object. So the model holds nothing of Effect, and every statement 
 in the assumptions of the rules.
 
 A number of the model is a natural number and a string a string of Lean, a list of code points, as
-JavaScript holds a natural number exactly below $2^{53}$ and every string that Lean holds as a
-string of the same code points, so the model covers the programs whose numbers stay below $2^{53}$.
+JavaScript holds a natural number exactly below $`2^{53}` and every string that Lean holds as a
+string of the same code points, so the model covers the programs whose numbers stay below $`2^{53}`.
 The order of two strings is that of their code units of UTF-16, as JavaScript compares them, which
 differs from the order of their code points.
 
@@ -60,9 +61,9 @@ of the files that the translator writes refuses before any program runs, so the 
 name to the later value, as a function of one parameter that gives a function of another does.
 
 A literal object holds its properties last first, so the property of a name that it holds twice is
-the later one, as in JavaScript. The model reads a property named `__proto__` as a property, where
-JavaScript sets the prototype of the object, so it covers the objects whose properties take other
-names.
+the later one, as in JavaScript. The model reads a property named {lit}`__proto__` as a property,
+where JavaScript sets the prototype of the object, so it covers the objects whose properties take
+other names.
 -/
 
 @[expose] public section
@@ -73,7 +74,7 @@ open TypeScript
 
 /-- A value of JavaScript. -/
 inductive Value where
-  /-- The value `undefined`. -/
+  /-- The value {lit}`undefined`. -/
   | undefined
   /-- A boolean. -/
   | boolean (value : Bool)
@@ -100,7 +101,7 @@ structure Host where
   /-- The value of every name that a file imports. -/
   symbol : Symbol → Value
   /-- The value that the call of a function that is no arrow function of the model gives, with the
-  value of `this` and the arguments. -/
+  value of {lit}`this` and the arguments. -/
   call : Value → Value → List Value → Value → Prop
   /-- The value of a property of a value that is no literal object. -/
   member : Value → String → Value → Prop
@@ -118,7 +119,7 @@ def Value.ofLiteral : Literal → Value
   | .bigInt value => .bigInt value
   | .boolean value => .boolean value
 
-/-- Gives the code units of UTF-16 of a string, one for a code point below $2^{16}$ and the two of
+/-- Gives the code units of UTF-16 of a string, one for a code point below $`2^{16}` and the two of
 its surrogate pair for every other. -/
 def codeUnitsOf (string : String) : List ℕ :=
   string.toList.flatMap fun character ↦
@@ -126,8 +127,8 @@ def codeUnitsOf (string : String) : List ℕ :=
     else [0xD800 + (character.toNat - 0x10000) / 0x400,
       0xDC00 + (character.toNat - 0x10000) % 0x400]
 
-/-- Gives whether two values of one primitive kind are strictly equal, false for `undefined` and a
-value of the host, or none for two other values of different kinds or for a value that is no
+/-- Gives whether two values of one primitive kind are strictly equal, false for {lit}`undefined`
+and a value of the host, or none for two other values of different kinds or for a value that is no
 primitive. -/
 def strictlyEqual? : Value → Value → Option Bool
   | .undefined, .undefined => some true
@@ -140,8 +141,8 @@ def strictlyEqual? : Value → Value → Option Bool
 
 /-- Gives the boolean that an operator of comparison gives at two values, or none where the model
 gives it none: the order of two numbers and of two strings by their code units, and the strict
-equality and inequality of two values of one primitive kind and of `undefined` and a value of the
-host. -/
+equality and inequality of two values of one primitive kind and of {lit}`undefined` and a value of
+the host. -/
 def compare? : BinaryOperator → Value → Value → Option Bool
   | .lessEqual, .number left, .number right => some (decide (left ≤ right))
   | .lessEqual, .string left, .string right => some (decide (codeUnitsOf left ≤ codeUnitsOf right))
@@ -153,8 +154,8 @@ mutual
 
 /-- Gives the names that a pattern binds a value to, the name bound last first, or none where the
 value does not fit the pattern: a name the whole value, a pattern of an array the elements of an
-array in order, `undefined` past its end, and a pattern of an object the properties of a literal
-object. -/
+array in order, {lit}`undefined` past its end, and a pattern of an object the properties of a
+literal object. -/
 def bind? : Binding → Value → Option Environment
   | .identifier name, value => some [(name, value)]
   | .array elements, .array values => bindElements? elements values
@@ -180,8 +181,8 @@ def bindProperties? : List (String × Binding) → List (String × Value) → Op
 end
 
 /-- Gives the names that the parameters of a function bind its arguments to, in order, the name
-bound last first, `undefined` for a parameter past the last argument, and nothing for an argument
-past the last parameter. -/
+bound last first, {lit}`undefined` for a parameter past the last argument, and nothing for an
+argument past the last parameter. -/
 def bindParameters? : List Parameter → List Value → Option Environment
   | [], _ => some []
   | .mk binding _ :: rest, values => do
@@ -195,7 +196,8 @@ inductive Evaluates (host : Host) : Environment → Expression → Value → Pro
   /-- A name the value that the environment binds it to. -/
   | identifier {environment : Environment} {name : String} {value : Value} :
     environment.lookup name = some value → Evaluates host environment (.identifier name) value
-  /-- The name `undefined`, which the environment binds to no value, the value `undefined`. -/
+  /-- The name {lit}`undefined`, which the environment binds to no value, the value
+  {lit}`undefined`. -/
   | undefined {environment : Environment} :
     environment.lookup "undefined" = none →
     Evaluates host environment (.identifier "undefined") .undefined
@@ -210,20 +212,20 @@ inductive Evaluates (host : Host) : Environment → Expression → Value → Pro
     {whole value : Value} :
     Evaluates host environment object whole → host.Property whole name value →
     Evaluates host environment (.member object name) value
-  /-- An element of an array by its index, `undefined` past its end. -/
+  /-- An element of an array by its index, {lit}`undefined` past its end. -/
   | element {environment : Environment} {object index : Expression} {values : List Value}
     {position : ℕ} :
     Evaluates host environment object (.array values) →
     Evaluates host environment index (.number position) →
     Evaluates host environment (.element object index) (values.getD position .undefined)
-  /-- The call of a function that is no property, with `undefined` as `this`. -/
+  /-- The call of a function that is no property, with {lit}`undefined` as {lit}`this`. -/
   | call {environment : Environment} {callee : Expression} {arguments : List Expression}
     {function result : Value} {values : List Value} :
     (∀ object name, callee ≠ .member object name) → (∀ inner, callee ≠ .parenthesized inner) →
     Evaluates host environment callee function → EvaluatesAll host environment arguments values →
     Calls host function .undefined values result →
     Evaluates host environment (.call callee arguments) result
-  /-- The call of a property of a value, with the value as `this`. -/
+  /-- The call of a property of a value, with the value as {lit}`this`. -/
   | method {environment : Environment} {object : Expression} {name : String}
     {arguments : List Expression} {whole function result : Value} {values : List Value} :
     Evaluates host environment object whole → host.Property whole name function →
@@ -325,10 +327,10 @@ inductive EvaluatesProperties (host : Host) :
     EvaluatesProperties host environment (.mk documentation name expression :: rest)
       ((name, value) :: values)
 
-/-- The value that the call of a function gives with a value of `this` and arguments. -/
+/-- The value that the call of a function gives with a value of {lit}`this` and arguments. -/
 inductive Calls (host : Host) : Value → Value → List Value → Value → Prop
   /-- An arrow function its body in the environment it closes over, after the names that its
-  parameters bind its arguments to, whatever the value of `this`. -/
+  parameters bind its arguments to, whatever the value of {lit}`this`. -/
   | closure {captured : Environment} {parameters : List Parameter} {body : Body}
     {this : Value} {arguments : List Value} {bound : Environment} {result : Value} :
     bindParameters? parameters arguments = some bound →

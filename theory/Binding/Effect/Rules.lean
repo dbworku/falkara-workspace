@@ -11,10 +11,10 @@ public import Binding.Rule
 # Rules
 
 The module defines the rule by which Effect implements every primitive of the translator: the
-arithmetic of the rational numbers by the module `Rational`, the options by the module `Option`, the
-streams and the sequences by the module `Stream`, and the sums by the module `Result`, each a
-template of the call of its function on the explicit arguments of the primitive and the trust that
-the rule earns.
+arithmetic of the rational numbers by the module {lit}`Rational`, the options by the module
+{lit}`Option`, the streams and the sequences by the module {lit}`Stream`, and the sums by the module
+{lit}`Result`, each a template of the call of its function on the explicit arguments of the
+primitive and the trust that the rule earns.
 
 ## Implementation Notes
 
@@ -24,67 +24,71 @@ without the translator that applies them.
 
 The rule is a function of the primitive by cases, so a primitive without a rule fails to compile.
 
-The constructors of an option are structural, as `Option.some` and `Option.none` of Effect hold the
-values that those of Lean hold, and so is the right summand of a sum, which `Result.succeed` holds,
-as the right summand of a sum is the success of a result, and so is the left summand, which
-`Result.fail` holds, as the left summand is the failure, while every other function of `Option`
-and every function of
-`Rational`, `Stream`, and `Result` is an assumption, which a vector checks against the value that
-the kernel of Lean computes.
+The constructors of an option are structural, as {lit}`Option.some` and {lit}`Option.none` of
+Effect hold the values that those of Lean hold, and so is the right summand of a sum, which
+{lit}`Result.succeed` holds, as the right summand of a sum is the success of a result, and so is
+the left summand, which {lit}`Result.fail` holds, as the left summand is the failure, while every
+other function of {lit}`Option` and every function of {lit}`Rational`, {lit}`Stream`, and
+{lit}`Result` is an assumption, which a vector checks against the value that the kernel of Lean
+computes.
 
-A stream and a sequence unfold by `Stream.unfold`, whose step gives an effect, so the step of the
-theory composes with `Effect.succeed` by `Function.flow`, after `Option.getOrUndefined` for a
-sequence, whose step gives an option where `Stream.unfold` takes a value or `undefined`. The
-composition names no parameter, so no argument of the template binds a name of the term.
+A stream and a sequence unfold by {lit}`Stream.unfold`, whose step gives an effect, so the step of
+the theory composes with {lit}`Effect.succeed` by {lit}`Function.flow`, after
+{lit}`Option.getOrUndefined` for a sequence, whose step gives an option where {lit}`Stream.unfold`
+takes a value or {lit}`undefined`. The composition names no parameter, so no argument of the
+template binds a name of the term.
 
 The accumulating map and the scan of a stream take the stream first, their state lazily by
-`Function.constant`, and a step of both parameters at once, which the template merges from the step
-of the theory, a function that gives a function. The accumulating map of Effect gives the next
+{lit}`Function.constant`, and a step of both parameters at once, which the template merges from the
+step of the theory, a function that gives a function. The accumulating map of Effect gives the next
 state before the list of the outputs, so the step of the theory composes with a closed adapter,
-`([output, next]) => [next, [output]] as const`. Upon a stream that ends, both are assumed to give
-the prefix that the theory states upon every stream that opens with the elements of the stream,
-`Stream'.take_mapAccum_append` and `Stream'.take_scanl_append`, and to end after it, which no vector
-checks.
+{lit}`([output, next]) => [next, [output]] as const`. Upon a stream that ends, both are assumed to
+give the prefix that the theory states upon every stream that opens with the elements of the
+stream, {lit}`Stream'.take_mapAccum_append` and {lit}`Stream'.take_scanl_append`, and to end after
+it, which no vector checks.
 
 The first element and the rest of a sequence have no rule, as a stream of Effect gives them only by
 an effect, and the equation of a sequence takes the default of the option of its step instead.
 
-The checked quotient of two rational numbers is `Rational.divide`, which gives an option, and the
-quotient of Mathlib, which is 0 where the divisor is 0, is the value of that option or else 0, by
-`Option.getOrElse` with `Function.constant`, as Effect has no constant of 0. The binary map of two
-options is `Option.zipWith`, which takes the two options first and a function of
+The checked quotient of two rational numbers is {lit}`Rational.divide`, which gives an option, and
+the quotient of Mathlib, which is 0 where the divisor is 0, is the value of that option or else 0,
+by {lit}`Option.getOrElse` with {lit}`Function.constant`, as Effect has no constant of 0. The binary
+map of two options is {lit}`Option.zipWith`, which takes the two options first and a function of
 both values at once, which the template merges from the function of the theory.
 
-The operations of a monad are those of `Effect`, `Effect.succeed`, `Effect.map`, and
-`Effect.flatMap`, the binary map of two computations is `Effect.zipWith`, which takes the two
-computations first and a function of both values at once, as `Option.zipWith` does, and the failure
-of a computation is `Effect.fail`, each an assumption that its vectors check where the computation
-gives its value and where it fails.
+The operations of a monad are those of {lit}`Effect`, {lit}`Effect.succeed`, {lit}`Effect.map`, and
+{lit}`Effect.flatMap`, the binary map of two computations is {lit}`Effect.zipWith`, which takes the
+two computations first and a function of both values at once, as {lit}`Option.zipWith` does, and
+the failure of a computation is {lit}`Effect.fail`, each an assumption that its vectors check where
+the computation gives its value and where it fails.
 
 A stream in a monad is a stream of Effect whose elements come one effect after another, so its
 unfolds, its accumulating map, and its scan are those of Effect whose steps are effects,
-`Stream.unfold`, `Stream.mapAccumEffect`, and `Stream.scanEffect`, and its map is `Stream.map`.
-The step of the accumulating map composes with the effect of the closed adapter of the
-accumulating map of a stream, `Effect.map(([output, next]) => [next, [output]] as const)`.
+{lit}`Stream.unfold`, {lit}`Stream.mapAccumEffect`, and {lit}`Stream.scanEffect`, and its map is
+{lit}`Stream.map`. The step of the accumulating map composes with the effect of the closed adapter
+of the accumulating map of a stream,
+{lit}`Effect.map(([output, next]) => [next, [output]] as const)`.
 
 A resumption is a channel of Effect that emits the outputs and ends with the result, as a stream
 of Effect ends with no value, and Effect unfolds no channel, so a resumption unfolds by the stream
-whose pages are effects, `Stream.paginate`, whose every page is one `Take` of Effect, the output
-or the exit of the result, with the next state where the step goes on, and `Channel.flattenTake`
-ends the channel with the value of the exit. The step composes with a closed adapter of a sum to
-a page, before `Effect.succeed` for a resumption and under `Effect.map` for a resumption in a
-monad. The outputs of a resumption, in a monad or not, are the stream of the outputs of the channel,
-`Stream.fromChannel`, which forgets the value that the channel ends with.
+whose pages are effects, {lit}`Stream.paginate`, whose every page is one {lit}`Take` of Effect, the
+output or the exit of the result, with the next state where the step goes on, and
+{lit}`Channel.flattenTake` ends the channel with the value of the exit. The step composes with a
+closed adapter of a sum to a page, before {lit}`Effect.succeed` for a resumption and under
+{lit}`Effect.map` for a resumption in a monad. The outputs of a resumption, in a monad or not, are
+the stream of the outputs of the channel, {lit}`Stream.fromChannel`, which forgets the value that
+the channel ends with.
 
-A boolean is `true` or `false`, structurally, a natural number a number, a character a string of one
-code point, a string a string, and a list an array, as Effect takes an array for a list. The
-functions of the lists are those of the module `Array`, which take the array first, and of the
-strings the characters of the string by `Array.fromIterable`, which iterates the code points, and
-the string of the characters by `Array.join`. The order of the natural numbers, the conjunction and
-the negation of the booleans, and the equality of the characters are the operators of TypeScript,
-as an Effect user writes them, and so is the capital of a character, which `toUpperCase` gives a
-letter from `a` to `z` alone, as Lean gives every other character as it is, where `toUpperCase`
-would give the capital of `ß`, `SS`, and of many other letters.
+A boolean is {lit}`true` or {lit}`false`, structurally, a natural number a number, a character a
+string of one code point, a string a string, and a list an array, as Effect takes an array for a
+list. The functions of the lists are those of the module {lit}`Array`, which take the array first,
+and of the strings the characters of the string by {lit}`Array.fromIterable`, which iterates the
+code points, and the string of the characters by {lit}`Array.join`. The order of the natural
+numbers, the conjunction and the negation of the booleans, and the equality of the characters are
+the operators of TypeScript, as an Effect user writes them, and so is the capital of a character,
+which {lit}`toUpperCase` gives a letter from {lit}`a` to {lit}`z` alone, as Lean gives every other
+character as it is, where {lit}`toUpperCase` would give the capital of {lit}`ß`, {lit}`SS`, and of
+many other letters.
 -/
 
 public section
@@ -402,8 +406,8 @@ def rule : Core.Primitive → Target.Rule
     .implemented (.binary .strictNotEquals (.argument 0) (.argument 1))
       (.assumption "`a !== b` holds where the characters `a` and `b` differ")
 where
-  /-- The page of `Stream.paginate` that a step of a resumption takes: the `Take` of its output,
-  or of the exit of its result, and its next state where it goes on. -/
+  /-- The page of {lit}`Stream.paginate` that a step of a resumption takes: the {lit}`Take` of its
+  output, or of the exit of its result, and its next state where it goes on. -/
   pageOf : TypeScript.Expression :=
     .arrow [] [.mk (.identifier "step") none] .inline none
       (.expression (.asConst (.array

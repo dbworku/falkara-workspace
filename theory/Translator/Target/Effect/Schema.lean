@@ -10,10 +10,10 @@ public import Translator.Target.Effect.Type
 /-!
 # Schema
 
-The module defines the schema of Effect that a schema of the core takes: `Schema.Rational`,
-`Schema.String`, and `Schema.Boolean` for the rational numbers, the strings, and the booleans,
-`Schema.Option` and `Schema.Array` applied to the schema of the element for the options and the
-arrays, and the name of a declaration for the schema that the declaration defines.
+The module defines the schema of Effect that a schema of the core takes: {lit}`Schema.Rational`,
+{lit}`Schema.String`, and {lit}`Schema.Boolean` for the rational numbers, the strings, and the
+booleans, {lit}`Schema.Option` and {lit}`Schema.Array` applied to the schema of the element for the
+options and the arrays, and the name of a declaration for the schema that the declaration defines.
 -/
 
 public section

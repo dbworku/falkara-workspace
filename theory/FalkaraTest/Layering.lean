@@ -22,9 +22,10 @@ import TypeScript
 
 The module defines the checks of the layers of the citations, the core, the theory, the
 translation, the binding, the syntax of TypeScript, the checker, the translator, the palette, the
-design, the semantics, and the certificate that the linter `linter.directoryDependency` of Mathlib
-leaves out. The linter forbids,
-as Lean compiles every module, the imports between layers that `scripts/forbiddenDirs.json` lists,
+design, the semantics, and the certificate that the linter {option}`linter.directoryDependency` of
+Mathlib leaves out. The linter forbids,
+as Lean compiles every module, the imports between layers that {lit}`scripts/forbiddenDirs.json`
+lists,
 such as the mathematics of the systems, of the colorimetry, and of the command line importing each
 other, the theory importing the translation or the binding, the translation importing the binding,
 the syntax of TypeScript, or the translator, the core or the syntax of TypeScript importing any
@@ -35,38 +36,42 @@ importing the checker, the palette, or the design, the palette importing the des
 importing the translation or any library above it, every other library importing the semantics,
 the certificate importing the checker, the palette, or the design, and every other library
 importing the certificate. The checks here hold what the linter cannot state: every module of
-`Citation`, `Core`, `Falkara`, `Translation`, `Binding`, `TypeScript`, `Checker`, `Translator`,
-`Palette`, `Design`, `Semantics`, and `Certificate` lies in a
+{module}`Citation`, {module}`Core`, {module}`Falkara`, {module}`Translation`, {module}`Binding`,
+{module}`TypeScript`, {lit}`Checker`, {module}`Translator`, {lit}`Palette`, {lit}`Design`,
+{module}`Semantics`, and {module}`Certificate` lies in a
 layer, which its longest prefix in the table of the layers names, so that the linter has an entry
 for it; a module imports the whole of a module, its private declarations and proofs included, by
-`import all`, within its own layer alone or along an edge that the table allows for it; and every
-import that the restructuring of the layers has yet to remove, which the list of the linter leaves
-out on purpose, is an exception with its reason, and an exception that no import needs any more
-fails the check, so the list of the linter is tightened with every move and the checks measure the
-restructuring itself.
+{lit}`import all`, within its own layer alone or along an edge that the table allows for it; and
+every import that the restructuring of the layers has yet to remove, which the list of the linter
+leaves out on purpose, is an exception with its reason, and an exception that no import needs any
+more fails the check, so the list of the linter is tightened with every move and the checks measure
+the restructuring itself.
 
 ## Implementation Notes
 
 The checks read the imports that Lean records of every module in the header of the environment,
-rather than the text of the files, so they see every import of every kind, `public`, `meta`, and
-`all`, as the compiler resolves it. The root modules `Citation`, `Core`, `Falkara`, `Translation`,
-`Binding`, `TypeScript`, `Checker`, `Translator`, `Palette`, `Design`, `Semantics`, and
-`Certificate` import every module of
+rather than the text of the files, so they see every import of every kind, {lit}`public`,
+{lit}`meta`, and {lit}`all`, as the compiler resolves it. The root modules {module}`Citation`,
+{module}`Core`, {module}`Falkara`, {module}`Translation`, {module}`Binding`, {module}`TypeScript`,
+{lit}`Checker`, {module}`Translator`, {lit}`Palette`, {lit}`Design`, {module}`Semantics`, and
+{module}`Certificate` import every module of
 their library and lie in no layer, so no module may import them. The programs of the checker, the
-translator, the palette, and the design each declare a `main`, which one environment holds once, so
-the checks import the translator by its root module and every other library by the modules that
-its program imports, the checker by `Checker.Image`, which `FalkaraTest/Checker` checks with the
-rest of its closure, the palette by `Palette.Theory`, and the design by `Design.Check`,
-`Design.Refusal`, and `Design.Schema`, while the linter holds the imports of the programs `palette`
-and `design` as Lean compiles them.
+translator, the palette, and the design each declare a {lit}`main`, which one environment holds
+once, so the checks import the translator by its root module and every other library by the
+modules that its program imports, the checker by {module}`Checker.Image`, which
+{lit}`FalkaraTest/Checker` checks with the rest of its closure, the palette by
+{module}`Palette.Theory`, and the design by {module}`Design.Check`, {module}`Design.Refusal`, and
+{module}`Design.Schema`, while the linter holds the imports of the programs {lit}`palette` and
+{lit}`design` as Lean compiles them.
 
 The linter of Mathlib relates prefixes of module names, and a module whose name extends the prefix
-of another layer, such as the modules of `Translator.Target` under the module itself, takes the
-forbidden imports of both, so the list leaves out the imports that one of them may make, until the
-layers take names of their own.
+of another layer, such as the modules of {module}`Translator.Target` under the module itself, takes
+the forbidden imports of both, so the list leaves out the imports that one of them may make, until
+the layers take names of their own.
 
-The check compares the result with its expected value by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The check compares the result with its expected value by {lit}`#guard_msgs` on {lit}`#eval`, as
+{lit}`#guard` emits no message on success, which the linter {option}`linter.hashCommand` of Mathlib
+refuses.
 -/
 
 public section

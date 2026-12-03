@@ -10,19 +10,19 @@ import Citation.Counterpart
 /-!
 # Export TypeScript
 
-The module defines the checks of the command `export_typescript`. The command marks the declaration
-that takes a counterpart in TypeScript and leaves every other declaration unmarked, exports a
-declaration of another module, gives the declaration the comment that the command requires, names
-the binder and the field that a clause names and gives the field its comment, keeps the name of a
-field whose clause names none, gives the fields of a structure through the declaration that labels
-it, and keeps the citation of a declaration beside its export. It refuses a name that names no
-declaration, a name that is neither a binder nor a field of the declaration, a clause with neither
-a name nor a comment, two clauses of one field, and a second counterpart in TypeScript. The command
-records the comment that a function the translator derives from the declaration takes under each
-of the roles `schema`, `constructor`, `primitiveConstructor`, `guard`, `axioms`, and `instance`,
-and none where the command gives
-none, still takes a clause for a field named as a role, and refuses a second comment of one role
-and a comment out of the order of the roles.
+The module defines the checks of the command {lit}`export_typescript`. The command marks the
+declaration that takes a counterpart in TypeScript and leaves every other declaration unmarked,
+exports a declaration of another module, gives the declaration the comment that the command
+requires, names the binder and the field that a clause names and gives the field its comment, keeps
+the name of a field whose clause names none, gives the fields of a structure through the declaration
+that labels it, and keeps the citation of a declaration beside its export. It refuses a name that
+names no declaration, a name that is neither a binder nor a field of the declaration, a clause with
+neither a name nor a comment, two clauses of one field, and a second counterpart in TypeScript. The
+command records the comment that a function the translator derives from the declaration takes under
+each of the roles {lit}`schema`, {lit}`constructor`, {lit}`primitiveConstructor`, {lit}`guard`,
+{lit}`axioms`, and {lit}`instance`, and none where the command gives none, still takes a clause for
+a field named as a role, and refuses a second comment of one role and a comment out of the order of
+the roles.
 -/
 
 public section

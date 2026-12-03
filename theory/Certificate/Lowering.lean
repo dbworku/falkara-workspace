@@ -32,7 +32,7 @@ names its fields by two distinct names among them, an application of a function 
 morphism, a function by a pattern without names of fields, the morphism that a function gives, a
 binding, a structure and a bundled structure of distinct fields, a declaration of the theory, and
 a primitive, the natural number of a rational literal as the argument of the literal alone, and the
-one value of the type of one value, which the lowering writes as the name `undefined`, as it
+one value of the type of one value, which the lowering writes as the name {lit}`undefined`, as it
 refuses a function or a binding that binds the name, so the value is the name in every environment
 that does not bind it at the outset. It leaves out a pattern that names its fields, as the lowering
 writes it as a pattern of an object, which the model takes apart only on a literal object, and the
@@ -262,8 +262,8 @@ def Structure (lowering : Effect.TermContext) (environment : Environment) (refer
 
 /-- Tells whether a bundled structure of the theory is represented in an environment: the
 constructor that the lowering calls on the object of the fields of the structure, the primitive
-constructor of its root, gives, at every value of `this`, a value that holds every property of the
-object. -/
+constructor of its root, gives, at every value of {lit}`this`, a value that holds every property of
+the object. -/
 def Bundle (lowering : Effect.TermContext) (environment : Environment) (reference : Reference) :
     Prop :=
   ∀ constructor, Effect.lowerBody lowering (.construct reference none []) =
@@ -305,7 +305,7 @@ def Sound (lowering : Effect.TermContext) (term : Term) (expression : TypeScript
         Keeps host representation environment context values term expression
 
 /-- The call of an expression evaluates to a value of a property where the call of the value of
-the expression gives one at every value of `this`. -/
+the expression gives one at every value of {lit}`this`. -/
 theorem evaluates_call {environment : Environment} {property : Value → Prop} :
     ∀ {callee : TypeScript.Expression} {arguments : List TypeScript.Expression}
       {function : Value} {values : List Value},
@@ -1198,10 +1198,10 @@ theorem keeps_primitive {environment : Environment} {context : Context}
       (second _ _ secondDenoted) (third _ _ thirdDenoted) writes
   all_goals exact False.elim assumed
 
-/-- The lowering of a function of one parameter without readers binds no name `undefined` and gives
-an arrow function of the parameter that its pattern binds, or of none for the one value of the type
-of one value, whose body gives what the expression of the lowered body of the function evaluates
-to. -/
+/-- The lowering of a function of one parameter without readers binds no name {lit}`undefined` and
+gives an arrow function of the parameter that its pattern binds, or of none for the one value of the
+type of one value, whose body gives what the expression of the lowered body of the function
+evaluates to. -/
 theorem lowerBody_lambda {lowering : Effect.TermContext} (readers : lowering.readers = [])
     {binder : Binder} {term : Term} {result : TypeScript.Body}
     (lowered : Effect.lowerBody lowering (.lambda binder term) = .ok result) :
@@ -1966,7 +1966,8 @@ variables an environment represents, the expression of the body evaluates in the
 value that represents the meaning, given the model of JavaScript, the assumption of the rule of
 every primitive that the term applies, the representation in the environment of every declaration
 of the theory that the term names, at the number of arguments it gives it, of every structure of
-the theory, and of every bundled structure, and an environment that binds no name `undefined`. -/
+the theory, and of every bundled structure, and an environment that binds no name
+{lit}`undefined`. -/
 theorem computes_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.readers = [])
     {term : Term} (covered : term.covered) (free : term.captureFree interpretation lowering.module)
     {body : TypeScript.Body} (lowered : Effect.lowerBody lowering term = .ok body)

@@ -20,33 +20,34 @@ The module proves that the declaration that the translator writes for a function
 declares a value that represents the function: wherever the implementation of a function with a
 body is a declaration and the function of its parameters that the body is means a value of Lean,
 the declaration gives its name, in every environment of the module that represents the declarations
-of the theory and binds no name `undefined`, a value that, called with a value for every parameter,
-gives a value that represents the function of Lean applied to the values that the arguments
-represent. It defines the term of the function of its parameters that a body is, and the
-assumption of `Function.dual` of Effect.
+of the theory and binds no name {lit}`undefined`, a value that, called with a value for every
+parameter, gives a value that represents the function of Lean applied to the values that the
+arguments represent. It defines the term of the function of its parameters that a body is, and the
+assumption of {lit}`Function.dual` of Effect.
 
 ## Implementation Notes
 
 The implementation is an arrow function of all the parameters of the function at once, whose body
-gives the lowered body of the function, or the value that `Function.dual` of Effect gives at the
-number of the parameters and the arrow function, or a function whose last parameter is a stream,
-which gives the lowered body where the stream is given. The theorem reads the function of its
-parameters that the body is, a function of one parameter for every parameter, which the lowering
-writes as one arrow function of one parameter in another, and which `computes_of_lowerBody` covers,
-so its trust is that of the lowering, and the body of the innermost arrow function is the body of
-the implementation, evaluated in the environment that binds every parameter to its argument, as
-the arrow function of all the parameters evaluates it.
+gives the lowered body of the function, or the value that {lit}`Function.dual` of Effect gives at
+the number of the parameters and the arrow function, or a function whose last parameter is a
+stream, which gives the lowered body where the stream is given. The theorem reads the function of
+its parameters that the body is, a function of one parameter for every parameter, which the
+lowering writes as one arrow function of one parameter in another, and which
+{name}`Translator.Certificate.computes_of_lowerBody` covers, so its trust is that of the lowering,
+and the body of the innermost arrow function is the body of the implementation, evaluated in the
+environment that binds every parameter to its argument, as the arrow function of all the
+parameters evaluates it.
 
-`Function.dual` is a function of Effect, so what it gives is an assumption: the function that it
-gives at a number and a function gives, called with as many arguments as the number, what the
+{lit}`Function.dual` is a function of Effect, so what it gives is an assumption: the function that
+it gives at a number and a function gives, called with as many arguments as the number, what the
 function gives. The theorem claims the call with every argument alone, and leaves out the call that
 a pipe makes with one fewer, which the assumption does not state.
 
-A function whose last parameter is a stream returns, where the stream is `undefined`, a function
-that waits for the stream and calls the function by its own name, and the lowered body otherwise.
-The theorem claims the call with the stream, which a value of the host represents and so is never
-`undefined`, and leaves out the call without the stream, as the function that it returns reads the
-function by its name in the environment of the module, which the model is given.
+A function whose last parameter is a stream returns, where the stream is {lit}`undefined`, a
+function that waits for the stream and calls the function by its own name, and the lowered body
+otherwise. The theorem claims the call with the stream, which a value of the host represents and so
+is never {lit}`undefined`, and leaves out the call without the stream, as the function that it
+returns reads the function by its name in the environment of the module, which the model is given.
 -/
 
 @[expose] public section
@@ -68,9 +69,9 @@ open JavaScript
 variable {interpretation : Interpretation} (host : Host)
   (representation : Representation interpretation)
 
-/-- The assumption of `Function.dual` of Effect: called with a number and a function, it gives a
-function that, called with as many arguments as the number and any value of `this`, gives what the
-function gives. -/
+/-- The assumption of {lit}`Function.dual` of Effect: called with a number and a function, it gives
+a function that, called with as many arguments as the number and any value of {lit}`this`, gives
+what the function gives. -/
 def Dual : Prop :=
   ∀ arity function, ∃ dual,
     Calls host (host.symbol (.effect "Function" "dual")) .undefined [.number arity, function] dual ∧
@@ -83,8 +84,8 @@ def arrowsOf (parameters : List String) (body : TypeScript.Body) : TypeScript.Bo
   parameters.foldr (fun parameter body ↦ .expression (.arrow [] [.mk (.identifier parameter) none]
     .inline none (Effect.arrowBodyOf body))) body
 
-/-- The lowering without readers of a function of parameters other than `undefined` gives an arrow
-function of one parameter for every parameter around the lowered body. -/
+/-- The lowering without readers of a function of parameters other than {lit}`undefined` gives an
+arrow function of one parameter for every parameter around the lowered body. -/
 theorem lowerBody_arrowsOf {lowering : Effect.TermContext} (readers : lowering.readers = [])
     {term : Term} {inner : TypeScript.Body} (lowered : Effect.lowerBody lowering term = .ok inner) :
     ∀ {parameters : List String}, "undefined" ∉ parameters →
@@ -221,11 +222,12 @@ theorem signatureOf_parameters_length {context : Effect.Context} {typeParameters
       signature.parametersAndResult.1.length := by
   simp [Effect.signatureOf]
 
-/-- The implementation of a function with a body binds no parameter `undefined`, and is the arrow
-function of its parameters around the lowered body, the value that `Function.dual` gives at the
-number of the parameters and the arrow function where the function is an operation on a type, or a
-function of the parameters whose first statement returns where the last parameter is `undefined`
-and whose other statements give the lowered body where the last parameter is a stream. -/
+/-- The implementation of a function with a body binds no parameter {lit}`undefined`, and is the
+arrow function of its parameters around the lowered body, the value that {lit}`Function.dual` gives
+at the number of the parameters and the arrow function where the function is an operation on a
+type, or a function of the parameters whose first statement returns where the last parameter is
+{lit}`undefined` and whose other statements give the lowered body where the last parameter is a
+stream. -/
 theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference}
     {functions : List (Lean.Name × String)} {reference : Reference}
     {documentation : Documentation} {typeParameters : List String}
@@ -329,13 +331,13 @@ theorem host_of_forall₂ {types : List SemanticType} {arguments : List Value}
 value that represents the function: where the implementation of the function is a declaration, and
 the function of its parameters that its body is lies in the covered fragment, is free of capture,
 and means a function of Lean, the declaration gives, in an environment of the module that binds no
-name `undefined`, a value that, called with a value for every parameter at any value of `this`,
-gives a value that represents the function applied to the values that the arguments represent,
-given the model of JavaScript, the assumption of the rule of every primitive that the body applies,
-the representation in the environment of every declaration of the theory that the body names, of
-every structure of the theory, and of every bundled structure, the assumption of `Function.dual`
-where the function is an operation on a type, and a semantic type of the last parameter that is a
-stream or a sequence where the function takes a stream last. -/
+name {lit}`undefined`, a value that, called with a value for every parameter at any value of
+{lit}`this`, gives a value that represents the function applied to the values that the arguments
+represent, given the model of JavaScript, the assumption of the rule of every primitive that the
+body applies, the representation in the environment of every declaration of the theory that the
+body names, of every structure of the theory, and of every bundled structure, the assumption of
+{lit}`Function.dual` where the function is an operation on a type, and a semantic type of the last
+parameter that is a stream or a sequence where the function takes a stream last. -/
 theorem represents_of_implementationOf {context : Effect.Context} {bundles : List Reference}
     {functions : List (Lean.Name × String)} {reference : Reference}
     {documentation : Documentation} {typeParameters : List String}

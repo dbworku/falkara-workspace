@@ -23,18 +23,18 @@ The module defines what modules of the theory give the editor and its checker: t
 the palette that a module takes, as the translator reads the module into the core at the identity
 monad, each with the definition of its declaration as the file of the module writes it, the file of
 TypeScript of the palette of the editor with the operations of the palette, such as
-`applications/editor/src/Palette.theory.ts`, and the image of the checker, such as
-`applications/checker/assets/Simulation.export`: the environment with the definitions
-`Checker.Image.<field>`, each a field of the grammar of the wiring of machines,
-`Checker.Image.Operation.<name>`, each an operation of the palette at the rational numbers, and
-`Checker.Image.package`, and the constants that the image exports, every leaf of the palettes
-of the modules and the definitions, which `LeanExport.dumpEnv` writes with every constant that they
-name, their proofs included.
+{lit}`applications/editor/src/Palette.theory.ts`, and the image of the checker, such as
+{lit}`applications/checker/assets/Simulation.export`: the environment with the definitions
+{lit}`Checker.Image.<field>`, each a field of the grammar of the wiring of machines,
+{lit}`Checker.Image.Operation.<name>`, each an operation of the palette at the rational numbers,
+and {lit}`Checker.Image.package`, and the constants that the image exports, every leaf of the
+palettes of the modules and the definitions, which {lit}`LeanExport.dumpEnv` writes with every
+constant that they name, their proofs included.
 
 ## Implementation Notes
 
 Every function here computes a value of an environment and reads and writes no file, so a check
-reaches it, and the program `palette` reads the texts of the modules and the image it writes,
+reaches it, and the program {lit}`palette` reads the texts of the modules and the image it writes,
 calls the functions, and writes what they give.
 -/
 

@@ -26,9 +26,9 @@ public section
 
 namespace Translator.TypeScript
 
-/-- Gives the text of a documentation comment, on lines of its own: the paragraph between `/**`
-and `*/` where it cites no address, and the paragraph, a blank line, and a tag `@see` for every
-address on a line each otherwise. -/
+/-- Gives the text of a documentation comment, on lines of its own: the paragraph between
+{lit}`/**` and {lit}`*/` where it cites no address, and the paragraph, a blank line, and a tag
+{lit}`@see` for every address on a line each otherwise. -/
 def Documentation.print (documentation : Documentation) : String :=
   if documentation.addresses.isEmpty then s!"/** {documentation.text} */\n"
   else s!"/**\n * {documentation.text}\n *\n\
@@ -64,7 +64,7 @@ def BinaryOperator.print : BinaryOperator → String
 /-- Gives the precedence of an operator of two operands, as the table of the operators of
 JavaScript ranks it, where an operator of a greater precedence binds tighter.
 
-See https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Operator_precedence
+See [the table of the operators of JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Operator_precedence).
 -/
 def BinaryOperator.precedence : BinaryOperator → Nat
   | .or => 3
@@ -329,7 +329,7 @@ def Statement.printBlock : List Statement → String
 
 end
 
-/-- Gives the text of a name that an import takes, after `type` where it takes it as a type
+/-- Gives the text of a name that an import takes, after {lit}`type` where it takes it as a type
 alone. -/
 def ImportName.print (importName : ImportName) : String :=
   s!"{if importName.typeOnly then "type " else ""}{importName.name}"

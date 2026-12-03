@@ -7,13 +7,14 @@ meta import Translator.Lean.Evaluate
 
 The module defines the checks of the values that the kernel of Lean reduces rational numbers to
 without Mathlib, by the instances of the core of Lean alone: a quotient of two literals, a negated
-literal, and a decimal literal take their numerators and their denominators. The module `Mathlib`
-beside it checks the same values with the instances of Mathlib.
+literal, and a decimal literal take their numerators and their denominators. The module
+{lit}`Mathlib` beside it checks the same values with the instances of Mathlib.
 
 ## Implementation Notes
 
-The checks compare the values with their expected values by `#guard_msgs` on `#eval`, as `#guard`
-emits no message on success, which the linter `linter.hashCommand` of Mathlib refuses.
+The checks compare the values with their expected values by {lit}`#guard_msgs` on {lit}`#eval`, as
+{lit}`#guard` emits no message on success, which the linter {option}`linter.hashCommand` of Mathlib
+refuses.
 -/
 
 public section

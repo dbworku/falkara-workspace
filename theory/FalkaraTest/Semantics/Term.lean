@@ -30,7 +30,7 @@ abbrev uninterpreted : Interpretation :=
   ⟨⟨fun _ ↦ PEmpty, fun _ ↦ PEmpty, Id⟩, inferInstanceAs (Monad Id), [], [], []⟩
 
 /-- A function that takes a pair apart by a pattern and swaps its components means the swap of
-Lean, $(a, b) \mapsto (b, a)$. -/
+Lean, $`(a, b) \mapsto (b, a)`. -/
 theorem denote_pairPattern :
     denote uninterpreted []
         (.lambda ⟨.pair none (.name "a") (.name "b"), none⟩ (.pair none (.bound "b") (.bound "a")))
@@ -38,7 +38,7 @@ theorem denote_pairPattern :
       some fun _ (pair : Rat × Bool) ↦ (pair.2, pair.1) :=
   rfl
 
-/-- The first element of a pair means the first projection of Lean, $(a, b) \mapsto a$. -/
+/-- The first element of a pair means the first projection of Lean, $`(a, b) \mapsto a`. -/
 theorem denote_element :
     denote uninterpreted [] (.lambda ⟨.name "pair", none⟩ (.element (.bound "pair") 0))
         (.function (.product none .string .character) .string) =
@@ -46,7 +46,7 @@ theorem denote_element :
   rfl
 
 /-- A function that takes the one value of the type of one value means the constant function of
-Lean, $() \mapsto 1$. -/
+Lean, $`() \mapsto 1`. -/
 theorem denote_unitPattern :
     denote uninterpreted [] (.lambda ⟨.unit, none⟩ (.number 1))
         (.function .unit .natural) =
@@ -54,8 +54,8 @@ theorem denote_unitPattern :
   rfl
 
 /-- A sum whose right summand a function negates means the map of the sums of Mathlib, and the
-right summand of a sum the right summand of Lean, $s \mapsto (-\cdot) <\$> s$ and
-$s \mapsto \mathrm{getRight?}(s)$. -/
+right summand of a sum the right summand of Lean, $`s \mapsto (-\cdot) <\$> s` and
+$`s \mapsto \mathrm{getRight?}(s)`. -/
 theorem denote_sumMap_sumGetRight :
     denote uninterpreted []
         (.lambda ⟨.name "sum", none⟩ (.primitive .sumMap
@@ -68,7 +68,7 @@ theorem denote_sumMap_sumGetRight :
       some fun _ (sum : Bool ⊕ Rat) ↦ sum.getRight? :=
   ⟨rfl, rfl⟩
 
-/-- The left summand of a sum means the left injection of Lean, $b \mapsto \mathrm{inl}(b)$. -/
+/-- The left summand of a sum means the left injection of Lean, $`b \mapsto \mathrm{inl}(b)`. -/
 theorem denote_sumLeft :
     denote uninterpreted []
         (.lambda ⟨.name "b", none⟩ (.primitive .sumLeft [.bound "b"]))
@@ -77,7 +77,7 @@ theorem denote_sumLeft :
   rfl
 
 /-- The value of an option that a function squares, with the default 0, means the value of the map
-of the options of Lean, $o \mapsto \mathrm{getD}(\mathrm{map}(x \mapsto x x, o), 0)$. -/
+of the options of Lean, $`o \mapsto \mathrm{getD}(\mathrm{map}(x \mapsto x x, o), 0)`. -/
 theorem denote_option :
     denote uninterpreted []
         (.lambda ⟨.name "option", none⟩ (.primitive .optionGetD
@@ -88,21 +88,21 @@ theorem denote_option :
       some fun _ (option : Option Rat) ↦ (option.map fun x ↦ x * x).getD ((0 : ℕ) : Rat) :=
   rfl
 
-/-- The option that holds no value means the empty option of Lean, $\mathrm{none}$. -/
+/-- The option that holds no value means the empty option of Lean, $`\mathrm{none}`. -/
 theorem denote_optionNone :
     denote uninterpreted [] (.primitive .optionNone []) (.option .character) =
       some fun _ ↦ (none : Option Char) :=
   rfl
 
-/-- A list of strings means the list of Lean, $[a, b]$. -/
+/-- A list of strings means the list of Lean, $`[a, b]`. -/
 theorem denote_array :
     denote uninterpreted [] (.array [.text "a", .text "b"]) (.array .string) =
       some fun _ ↦ ["a", "b"] :=
   rfl
 
 /-- A function that a binding names, applied to an argument, and a function of two parameters
-called with both means the value of Lean that they give, $(x \mapsto -x)(1)$ and
-$(x, y \mapsto x - y)(1, 1)$. -/
+called with both means the value of Lean that they give, $`(x \mapsto -x)(1)` and
+$`(x, y \mapsto x - y)(1, 1)`. -/
 theorem denote_bindApplyCall :
     denote uninterpreted []
         (.bind "negate"

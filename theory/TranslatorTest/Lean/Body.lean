@@ -18,15 +18,15 @@ The module defines the checks of the bodies of the functions of the theory. The 
 transposes the tones of an organ takes its body from its definition: the structure of the organ
 that the module declares by the primitive constructor of the organ, its step as a constant, and the
 pair of the tone and the next state as the record that the functor of the tones names, inside
-`Function.dual`, as its first parameter is an organ, of the type of its two signatures. The
+{lit}`Function.dual`, as its first parameter is an organ, of the type of its two signatures. The
 coordinate shifted by an offset builds a structure of data, which takes the constructor that its
 module declares, as the constructor of a structure of data brands the value.
 
 ## Implementation Notes
 
-The checks compare the printed file with the text that the translator writes by `#guard_msgs` on
-`#eval`, as `#guard` emits no message on success, which the linter `linter.hashCommand` of Mathlib
-refuses.
+The checks compare the printed file with the text that the translator writes by
+{lit}`#guard_msgs` on {lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 /--

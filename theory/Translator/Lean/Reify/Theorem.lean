@@ -17,10 +17,10 @@ import Translator.Lean.Reify.Term
 
 The module defines the reading of a theorem of the theory into its tree: the data that a test draws
 for every variable of the theorem but its type variables and their instances, its hypotheses, the
-leading `have`s of its conclusion, the two sides of its conclusion, an equation, and the way a test
-compares them, under the variables of the theorem. It defines as well the reading of the laws of the
-class of functors at the instance of a functor into tests of the core: the instance at its type
-arguments, the data of the morphisms of every law, and the data of a value of the functor.
+leading {lit}`have`s of its conclusion, the two sides of its conclusion, an equation, and the way a
+test compares them, under the variables of the theorem. It defines as well the reading of the laws
+of the class of functors at the instance of a functor into tests of the core: the instance at its
+type arguments, the data of the morphisms of every law, and the data of a value of the functor.
 
 ## Implementation Notes
 
@@ -28,15 +28,16 @@ A test draws a type variable and the state space of a system that is a variable 
 function from a type variable as the table of its three values, a record or a tuple for a product,
 an option and a result for an option and a coproduct of data, nothing for the type of one value,
 the schema of a structure of data, a stream as a prefix of it, and a system as the table of its
-structure, so the reading draws the data from the type of a variable, as `normalizedOf` reads it.
+structure, so the reading draws the data from the type of a variable, as
+{name}`Translator.Lean.normalizedOf` reads it.
 
 A morphism of the category of types is drawn as a function whose parameter takes the name of its
 domain where its domain is a type parameter whose name is a word, as a type of the theory names it,
-and the name `value` otherwise.
+and the name {lit}`value` otherwise.
 
-The tree lives under the variables of the theorem and its `have`s, so the reading runs a computation
-on it there and refuses with the reason that the computation gives, whose expressions name the
-variables.
+The tree lives under the variables of the theorem and its {lit}`have`s, so the reading runs a
+computation on it there and refuses with the reason that the computation gives, whose expressions
+name the variables.
 
 A conclusion that equates two streams compares a prefix of each, as long as the one stream that the
 test draws, and a stream of streams has no prefix that a test compares.
@@ -57,7 +58,7 @@ open Falkara
 
 /-- Gives the failure, the requirements, and the value of a type of a computation of the monad of
 Effect, as the theory states it, by the declaration that states the monad of Effect, or as it
-unfolds, `ReaderT R (Except E) X`, where the type is one. -/
+unfolds, {lit}`ReaderT R (Except E) X`, where the type is one. -/
 def computationOf? (rules : List Translation.Rule) (type : Lean.Expr) :
     Lean.MetaM (Option (Lean.Expr × Lean.Expr × Lean.Expr)) := do
   match type with
@@ -71,8 +72,8 @@ def computationOf? (rules : List Translation.Rule) (type : Lean.Expr) :
     | _ => return none
   | _ => return none
 
-/-- Gives the data that a test draws for a value of a type, as `normalizedOf` reads the type, or
-refuses with the reason where the type has none or the fuel runs out. -/
+/-- Gives the data that a test draws for a value of a type, as {name}`normalizedOf` reads the type,
+or refuses with the reason where the type has none or the fuel runs out. -/
 def drawOf (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
     Nat → Lean.Expr → Lean.MetaM Core.Draw
   | 0, type => Lean.throwError (Refusal.render (.fuel type))
@@ -136,7 +137,7 @@ def drawOf (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
     | _ => undrawn rules type
 where
   /-- Gives the three values of a type variable or of the state space of a system that is a
-  variable, such as `machine.V`, or refuses where the type is neither. -/
+  variable, such as {lit}`machine.V`, or refuses where the type is neither. -/
   undrawn (rules : List Translation.Rule) (type : Lean.Expr) : Lean.MetaM Core.Draw := do
     if (← parameterObjectOf rules type).isSome then
       Lean.throwError (Refusal.render (.drawnMonadicSystem type))
@@ -206,8 +207,8 @@ def variableOf (rules : List Translation.Rule) (packageNamespace name : Lean.Nam
   return (some (.value binderName (← drawOf rules packageNamespace (fuelOf type) type)), none)
 
 /-- Runs a computation on the tree of a theorem of the theory under its variables and the leading
-`have`s of its conclusion, and refuses with the reason that the computation gives, or where the
-theorem has no test. -/
+{lit}`have`s of its conclusion, and refuses with the reason that the computation gives, or where
+the theorem has no test. -/
 def reifyTheorem {α : Type} (packageNamespace name : Lean.Name)
     (computation : TheoremTree → Except Refusal α) : Lean.MetaM α := do
   let rules ← rulesOf
@@ -254,8 +255,8 @@ where
     let testName := (name.replacePrefix packageNamespace .anonymous).toString
     underHaves rules streams testName documentation variables (read.filterMap (·.2)) [] effect
       (fuelOf conclusion) conclusion
-  /-- Takes the leading `have`s of the conclusion one at a time, with a step of the fuel for every
-  one, and runs the computation on the equation under them. -/
+  /-- Takes the leading {lit}`have`s of the conclusion one at a time, with a step of the fuel for
+  every one, and runs the computation on the equation under them. -/
   underHaves (rules : List Translation.Rule) (streams : List String) (testName : String)
       (documentation : Except Refusal Core.Documentation) (variables : List Core.Variable)
       (hypotheses : List (Bool × TermTree × TermTree)) (haves : List (String × TermTree))

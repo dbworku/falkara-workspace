@@ -19,8 +19,8 @@ The module defines the reading of the body of a function of the theory: the term
 as the kernel of Lean holds it, after its type parameters and under a local for every parameter of
 its signature, read at the type of its result and translated into a term of the core, with the
 name of every parameter, and with the type of the core of every carrier that the body builds as a
-product of the carriers of its parameters, such as `first.V × second.V`, or as the type of one
-value, such as the carrier of the machine of a function. The module defines as well the closed
+product of the carriers of its parameters, such as {lit}`first.V × second.V`, or as the type of
+one value, such as the carrier of the machine of a function. The module defines as well the closed
 types that a term names where a target cannot infer them, with the types of the core that they
 take, which a vector and a design give the translation of their terms.
 
@@ -36,13 +36,13 @@ The definition opens a function for every parameter of its signature, each bindi
 theory writes, so a definition that leaves a parameter to its body, as an eta-reduced definition
 does, or that takes a parameter apart at once refuses, as the body would name no parameter.
 
-The carrier of a parameter, such as `first.V`, takes the type parameter that the signature gives it,
-`FirstState` where several parameters bundle types and `State` otherwise, as the type parameters of
-a function name its carriers, so the type of a product of carriers names the type parameters of the
-function. A type parameter of the definition is the type parameter of the signature of the same
-name. Every function of the body whose parameter is of such a type, or of a product of them, takes
-the type, as a target infers no type of the parameters of a function that it composes before it
-passes it on, such as the step of an accumulating map.
+The carrier of a parameter, such as {lit}`first.V`, takes the type parameter that the signature
+gives it, {lit}`FirstState` where several parameters bundle types and {lit}`State` otherwise, as
+the type parameters of a function name its carriers, so the type of a product of carriers names
+the type parameters of the function. A type parameter of the definition is the type parameter of
+the signature of the same name. Every function of the body whose parameter is of such a type, or of
+a product of them, takes the type, as a target infers no type of the parameters of a function that
+it composes before it passes it on, such as the step of an accumulating map.
 -/
 
 public section
@@ -93,7 +93,7 @@ def carrierCandidatesOf : Nat → Lean.Expr → List Lean.Expr
 /-- Gives the projection of the carrier of every parameter of a function that bundles a type, in
 both forms that Lean holds a projection in, with the name of the type parameter that the signature
 of the function gives it, the name of the field after the parameter where several parameters bundle
-types, such as `FirstState`, and the name of the field alone otherwise. -/
+types, such as {lit}`FirstState`, and the name of the field alone otherwise. -/
 def carriersOf (parameters : List Lean.Expr) : Lean.MetaM (List (Lean.Expr × String)) := do
   let bundled ← parameters.filterMapM fun parameter ↦ do
     let some structureName ← bundledOf (← Lean.Meta.whnfR (← Lean.Meta.inferType parameter))

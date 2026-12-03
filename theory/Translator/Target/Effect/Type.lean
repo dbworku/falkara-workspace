@@ -15,28 +15,29 @@ import TypeScript.Name
 # Type
 
 The module defines the type of TypeScript that a type of the core takes in Effect:
-`Rational.Rational` for a rational number, `string` for a string and a character, `boolean` for a
-boolean, `number` for a natural number, `void` for the type of one value, `this['Target']` for the
-object of a type lambda, `Option.Option` for an option, `ReadonlyArray` for an array,
-`Stream.Stream` for a stream and a sequence, a read-only tuple for a product without a presentation
-and a record for one with it, `Result.Result` for a sum, `Effect.Effect` for a computation,
-`HKT.Kind` for the object of a type constructor, the name of a declaration with its arguments, and a
-function type for a function and for a morphism of the category of types, which takes the
-parameters of the function type that it gives after its own, and the type lambda of Effect that a
-type constructor takes: its name, the type lambda of the label of the identity functor,
-`Option.OptionTypeLambda` for the options, and the name of a declaration with its arguments.
+{lit}`Rational.Rational` for a rational number, {lit}`string` for a string and a character,
+{lit}`boolean` for a boolean, {lit}`number` for a natural number, {lit}`void` for the type of one
+value, {lit}`this['Target']` for the object of a type lambda, {lit}`Option.Option` for an option,
+{lit}`ReadonlyArray` for an array, {lit}`Stream.Stream` for a stream and a sequence, a read-only
+tuple for a product without a presentation and a record for one with it, {lit}`Result.Result` for a
+sum, {lit}`Effect.Effect` for a computation, {lit}`HKT.Kind` for the object of a type constructor,
+the name of a declaration with its arguments, and a function type for a function and for a
+morphism of the category of types, which takes the parameters of the function type that it gives
+after its own, and the type lambda of Effect that a type constructor takes: its name, the type
+lambda of the label of the identity functor, {lit}`Option.OptionTypeLambda` for the options, and
+the name of a declaration with its arguments.
 
 ## Implementation Notes
 
 A declaration takes its name in Pascal case, after the namespace of its module where another module
-declares it, as a file imports every other module as a namespace, such as `Functor.Comp`.
+declares it, as a file imports every other module as a namespace, such as {lit}`Functor.Comp`.
 
 A binary sum is a result of Effect, which succeeds with a value of the right summand, the one a
 computation goes on with, and fails with a value of the left.
 
-A stream of a function that takes a stream carries the failure `E` and the requirements `R` of the
-streams the function takes, as `Stream.map` of Effect carries them, where the context asks for the
-channels, and its elements carry none.
+A stream of a function that takes a stream carries the failure {lit}`E` and the requirements
+{lit}`R` of the streams the function takes, as {lit}`Stream.map` of Effect carries them, where the
+context asks for the channels, and its elements carry none.
 -/
 
 public section
@@ -45,13 +46,13 @@ namespace Translator.Effect
 
 /-- What a lowering of a type knows beyond the type: the theory of the package, after whose
 namespace the modules take their paths, the module of the theory being written, whose declarations
-take their names alone, and whether a stream carries the channels `E` and `R`. -/
+take their names alone, and whether a stream carries the channels {lit}`E` and {lit}`R`. -/
 structure Context where
   /-- The namespace of the theory of the package. -/
   theory : Lean.Name
   /-- The module of the theory being written. -/
   mainModule : Lean.Name
-  /-- Whether a stream carries the channels `E` and `R`. -/
+  /-- Whether a stream carries the channels {lit}`E` and {lit}`R`. -/
   channels : Bool
 
 /-- Gives the name of TypeScript that a reference takes in a file of a module of the theory: its

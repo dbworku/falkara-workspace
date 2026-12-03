@@ -15,16 +15,15 @@ import Lean.Elab.DocString.Builtin
 # Source
 
 The module defines what the records of the theory and of the binding give a module: the
-declarations and the theorems that the command `export_typescript` exports, in the order of their
-lines, the reference to a declaration with the words of its name, the name that a field takes in a
-target, and the documentation that the command gives a declaration, a field, or a function that a
-target derives from a declaration, with the address of every source that the last paragraph of
-the documentation of the declaration names. The module
-defines as well the text of the definition of a declaration
-as the file of its module writes it, from the ranges that Lean holds of the declaration, the modules
-of the theory of a package and of its binding, by their files, and the initializers of the imported
-modules, which every program of the translator, the palette, and the design runs before it imports
-the theory.
+declarations and the theorems that the command {lit}`export_typescript` exports, in the order of
+their lines, the reference to a declaration with the words of its name, the name that a field takes
+in a target, and the documentation that the command gives a declaration, a field, or a function that
+a target derives from a declaration, with the address of every source that the last paragraph of
+the documentation of the declaration names. The module defines as well the text of the definition
+of a declaration as the file of its module writes it, from the ranges that Lean holds of the
+declaration, the modules of the theory of a package and of its binding, by their files, and the
+initializers of the imported modules, which every program of the translator, the palette, and the
+design runs before it imports the theory.
 
 ## Implementation Notes
 
@@ -32,27 +31,27 @@ A comment wraps at 100 columns as the theory writes it, and its lines join into 
 Markdown reads them.
 
 The documentation of a declaration of the theory names its sources in its last paragraph, as the
-linter `sourced` of the theory requires: every citation lies in a link, which takes the address of
-the link, the page of the item, or the DOI of the work followed by the label of the citation, as
-the DOI leads to the work alone, and a declaration that the role `name` names takes its page in the
-documentation of Mathlib. The module reads the address from the link and tells a citation by the
-name of its type alone, as the role `cite` of Mathlib declares the type at the phase of
+linter {lit}`sourced` of the theory requires: every citation lies in a link, which takes the address
+of the link, the page of the item, or the DOI of the work followed by the label of the citation, as
+the DOI leads to the work alone, and a declaration that the role {lit}`name` names takes its page in
+the documentation of Mathlib. The module reads the address from the link and tells a citation by
+the name of its type alone, as the role {lit}`cite` of Mathlib declares the type at the phase of
 metaprograms, where a program never reads it.
 
 The words of a name are told apart from the theory alone, the words of the name of a declaration
 after the namespace of its package and the name of its module, so every target joins the same
 words by its own conventions, and a declaration that takes the name of its module, such as the
-structure `StreamCoalgebra` in the module `StreamCoalgebra`, keeps its name, as `Option.Option` of
-Effect does.
+structure {lit}`StreamCoalgebra` in the module {lit}`StreamCoalgebra`, keeps its name, as
+{lit}`Option.Option` of Effect does.
 
 A declaration lies in the module of the theory that declares it, and a declaration that a module of
 the binding declares, such as the model of Effect, in the module of the binding that exports it, as
 the binding states the model itself and places it in a package by the module that exports it, such
-as `Binding.Effect.Simulation.Functor.EffectFunctor` for the effect functor.
+as {lit}`Binding.Effect.Simulation.Functor.EffectFunctor` for the effect functor.
 
-The initializers are enabled by the one `unsafe` declaration of the theory, which `opaque`
-implements, as Lean runs the initializers of the modules that a program imports only where the
-program enables them.
+The initializers are enabled by the one {lit}`unsafe` declaration of the theory, which
+{lit}`opaque` implements, as Lean runs the initializers of the modules that a program imports only
+where the program enables them.
 -/
 
 public section
@@ -62,7 +61,7 @@ namespace Translator.Lean.Source
 open Falkara
 
 /-- The declarations and the theorems of a module of the theory or of the binding that the command
-`export_typescript` exports, each in the order of their lines. -/
+{lit}`export_typescript` exports, each in the order of their lines. -/
 structure Module where
   /-- The module of the theory or of the binding. -/
   module : Lean.Name
@@ -85,8 +84,8 @@ def declaringModuleOf (environment : Lean.Environment) (name : Lean.Name) : Lean
   | none => environment.mainModule
 
 /-- Gives what the records of the theory and of the binding give an imported module, its
-declarations and its theorems that the command `export_typescript` exports, each in the order of
-their lines. -/
+declarations and its theorems that the command {lit}`export_typescript` exports, each in the order
+of their lines. -/
 def moduleOf (environment : Lean.Environment) (module : Lean.Name) : Module :=
   let marked := (ExportTypeScript.exportsOf environment).filterMap fun declared ↦
     if (environment.getModuleIdxFor? declared.declaration).isSome &&
@@ -107,8 +106,9 @@ def wordsOf (packageNamespace name : Lean.Name) : List String :=
   (name.replacePrefix packageNamespace .anonymous).components.map (·.toString)
 
 /-- Gives the words of the name of a declaration after the namespace of its package and the name of
-its module, such as `behavior` for `StreamCoalgebra.behavior` in the module `StreamCoalgebra`, and
-none where the declaration takes the name of its module, such as `StreamCoalgebra` itself. -/
+its module, such as {lit}`behavior` for {lit}`StreamCoalgebra.behavior` in the module
+{lit}`StreamCoalgebra`, and none where the declaration takes the name of its module, such as
+{lit}`StreamCoalgebra` itself. -/
 def localWordsOf (packageNamespace module name : Lean.Name) : List String :=
   match wordsOf packageNamespace name, module with
   | first :: rest, .str _ last => if first.toLower == last.toLower then rest else first :: rest
@@ -127,8 +127,8 @@ def referenceOf (environment : Lean.Environment) (packageNamespace name : Lean.N
     takesModuleName := localWords.isEmpty }
 
 /-- Gives the name that a field of a structure takes in a target, as the clause of the command
-`export_typescript` of the declaration that labels the structure names it or else as the structure
-names it. -/
+{lit}`export_typescript` of the declaration that labels the structure names it or else as the
+structure names it. -/
 def fieldNameOf (environment : Lean.Environment) (structureName field : Lean.Name) : String :=
   ((ExportTypeScript.fieldClauseOf? environment structureName field).map (·.name)).getD
     field.toString
@@ -144,7 +144,7 @@ partial def textOf : Lean.Doc.Inline Lean.ElabInline → String
 
 /-- Gives the addresses of the sources that an inline of a documentation names: the address of a
 link around a citation, followed by the label of the citation where the address is a DOI, and the
-page of a declaration that the role `name` names in the documentation of Mathlib. -/
+page of a declaration that the role {lit}`name` names in the documentation of Mathlib. -/
 partial def addressesOfInline : Lean.Doc.Inline Lean.ElabInline → List String
   | .link content url =>
     if content.any fun
@@ -179,17 +179,17 @@ def documentationOf (environment : Lean.Environment) (text : String) (source : O
   text := " ".intercalate ((text.trimAscii.copy.splitOn "\n").map (·.trimAscii.copy))
   addresses := (source.map (addressesOf environment)).getD [] }
 
-/-- Gives the documentation of a declaration, the comment that the command `export_typescript`
-gives, with the address of every source that the declaration names, or refuses where the command
-gives none. -/
+/-- Gives the documentation of a declaration, the comment that the command
+{lit}`export_typescript` gives, with the address of every source that the declaration names, or
+refuses where the command gives none. -/
 def commentOf (environment : Lean.Environment) (name : Lean.Name) :
     Except Refusal Core.Documentation := do
   let some comment := ExportTypeScript.commentOf? environment name | throw (.noComment name)
   return documentationOf environment comment name
 
 /-- Gives the documentation of a field of a structure, the comment that the clause of the command
-`export_typescript` of the declaration that labels the structure gives, with the address of every
-source that the field names, or refuses where no clause gives one. -/
+{lit}`export_typescript` of the declaration that labels the structure gives, with the address of
+every source that the field names, or refuses where no clause gives one. -/
 def fieldCommentOf (environment : Lean.Environment) (structureName field : Lean.Name) :
     Except Refusal Core.Documentation := do
   let some comment :=
@@ -198,8 +198,9 @@ def fieldCommentOf (environment : Lean.Environment) (structureName field : Lean.
   return documentationOf environment comment (structureName ++ field)
 
 /-- Gives the documentation of the function of a role that a target derives from a declaration,
-such as its constructor, the comment that the command `export_typescript` gives under the role, with
-the address of every source that the declaration names, or refuses where the command gives none. -/
+such as its constructor, the comment that the command {lit}`export_typescript` gives under the
+role, with the address of every source that the declaration names, or refuses where the command
+gives none. -/
 def derivedCommentOf (environment : Lean.Environment) (name : Lean.Name)
     (role : ExportTypeScript.Derived) : Except Refusal Core.Documentation := do
   let some comment := ExportTypeScript.derivedCommentOf? environment name role
@@ -217,10 +218,10 @@ def definitionOf (ranges : Lean.DeclarationRanges) (text : String) : String :=
     lines.getLast?.toList.map fun line ↦ (line.take ranges.range.endPos.column).copy)
 
 /-- Gives every module of the theory of a package, of its binding, and of the vectors of its
-functions, the files of Lean under the directory of the theory, such as `Falkara/Presentation`,
-then under the directory of the theory in the binding, such as `Binding/Effect/Presentation`, and
-then under the directory of the theory in the vectors, such as
-`Translation/Vectors/Presentation`. -/
+functions, the files of Lean under the directory of the theory, such as
+{lit}`Falkara/Presentation`, then under the directory of the theory in the binding, such as
+{lit}`Binding/Effect/Presentation`, and then under the directory of the theory in the vectors, such
+as {lit}`Translation/Vectors/Presentation`. -/
 def modulesOf (directoryOfTheory : String) : IO (List Lean.Name) := do
   let paths ← [System.FilePath.mk "Falkara" / directoryOfTheory,
     System.FilePath.mk "Binding" / "Effect" / directoryOfTheory,
@@ -231,7 +232,7 @@ def modulesOf (directoryOfTheory : String) : IO (List Lean.Name) := do
       some ((path.withExtension "").components.foldl Lean.Name.mkStr .anonymous)
     else none
 
-/-- Enables the initializers of the imported modules, as `enableInitializers` does. -/
+/-- Enables the initializers of the imported modules, as {lit}`enableInitializers` does. -/
 unsafe def enableInitializersUnsafe : IO Unit := Lean.enableInitializersExecution
 
 /-- Enables the initializers of the imported modules before a program imports the theory and its

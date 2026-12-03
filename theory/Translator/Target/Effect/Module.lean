@@ -39,8 +39,8 @@ namespace Translator.Effect
 action of the functor on a morphism at a value: a function of the instances of the functors among
 the type parameters that gives the instance that the constructor of the class makes from the
 action, a function of the morphism that gives a function of the value, under the name of the
-instance, with `_` after it and exported under the name itself where JavaScript reserves the name,
-or refuses where the lowering of the action refuses. -/
+instance, with {lit}`_` after it and exported under the name itself where JavaScript reserves the
+name, or refuses where the lowering of the action refuses. -/
 def instanceImplementationOf (context : Context) (functorClass : Option Core.Reference)
     (reference : Core.Reference) (documentation : Core.Documentation)
     (typeParameters : List (Core.TypeParameter Core.Argument)) (body : Core.Body) :

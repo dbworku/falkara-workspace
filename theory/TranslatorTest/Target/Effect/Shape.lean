@@ -10,17 +10,18 @@ The module defines the checks of the idioms of Effect that a declaration of the 
 its types: the variance of a type parameter that a function takes, that a function gives, that it
 both takes and gives, that a declaration takes at the variances it declares, and that occurs
 nowhere; a type parameter that is a functor with its default value; and the signature of a function
-as a type alias, as an interface that pipes a stream into the function with the channels `E` and
-`R`, and as an interface without its first parameter, as `Function.dual` of Effect gives it, where
-the function is an operation on a type. A function at the monad of Effect gives every parameter
-that names the monad channels of its own, `E` and `R` and then `E2` and `R2`, and its result their
-unions, and a function at a monad that is a type parameter takes the monad as a type lambda.
+as a type alias, as an interface that pipes a stream into the function with the channels {lit}`E`
+and {lit}`R`, and as an interface without its first parameter, as {lit}`Function.dual` of Effect
+gives it, where the function is an operation on a type. A function at the monad of Effect gives
+every parameter that names the monad channels of its own, {lit}`E` and {lit}`R` and then {lit}`E2`
+and {lit}`R2`, and its result their unions, and a function at a monad that is a type parameter
+takes the monad as a type lambda.
 
 ## Implementation Notes
 
 The checks compare the variances and the printed declarations with their expected values by
-`#guard_msgs` on `#eval`, as `#guard` emits no message on success, which the linter
-`linter.hashCommand` of Mathlib refuses.
+{lit}`#guard_msgs` on {lit}`#eval`, as {lit}`#guard` emits no message on success, which the linter
+{option}`linter.hashCommand` of Mathlib refuses.
 -/
 
 open Translator Translator.Effect
