@@ -457,6 +457,24 @@ describe('view', () => {
   );
 
   it.effect(
+    'selects every box of the design by the key that selects all, and nothing where none',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+
+        story.send(EditorMessage.PressedSelectAll());
+        expect(story.model.selected).toBeNull();
+        story
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'Wiring.input', pointer: false }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'Operation.add', pointer: false }))
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'Wiring.output', pointer: false }))
+          .send(EditorMessage.ClickedCanvas())
+          .send(EditorMessage.PressedSelectAll());
+        expect(selectedBoxesOf(story.model)).toStrictEqual(['box-1', 'box-2', 'box-3']);
+      }),
+  );
+
+  it.effect(
     'draws the grid as the background of the whole panel, from the origin of the view, its dots no closer than the closest spacing',
     () =>
       Effect.gen(function* () {

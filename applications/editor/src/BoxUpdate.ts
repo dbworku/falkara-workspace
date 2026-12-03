@@ -121,6 +121,17 @@ export const boxUpdate = {
       ? $.model
       : withCopy($.model, copyOf($.model.design, selectedBoxesOf($.model)), null),
   ),
+  // Every box of the design is selected, the first of the design the one the inspector shows, as a marquee around all of them selects them; a design without a box stays as it is.
+  PressedSelectAll: EditorDef.update('PressedSelectAll', ($) =>
+    Option.match(Array.head($.model.design.boxes), {
+      onNone: () => $.model,
+      onSome: (first) =>
+        $.evolve({
+          selected: { _tag: 'Box', id: first.id },
+          also: $.model.design.boxes.slice(1).map((box) => box.id),
+        }),
+    }),
+  ),
   // A click selects the box alone; with Shift, it adds the box to those selected, or takes it out of them where it is one, the box clicked becoming the one the inspector shows. The click a pointer sends as it ends a drag of boxes keeps those dragged selected.
   ClickedBox: EditorDef.update('ClickedBox', ($, { id, shift }) => {
     if ($.model.dragged) return $.evolve({ dragged: false });

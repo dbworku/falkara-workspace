@@ -3,6 +3,7 @@
     {
       "id": "box-1",
       "primitive": "Wiring.input",
+      "name": "Values",
       "position": {
         "x": 32,
         "y": 32
@@ -18,6 +19,7 @@
     {
       "id": "box-2",
       "primitive": "Wiring.delay",
+      "name": "Previous total",
       "position": {
         "x": 32,
         "y": 224
@@ -30,6 +32,7 @@
     {
       "id": "box-3",
       "primitive": "Operation.add",
+      "name": "Total",
       "position": {
         "x": 320,
         "y": 128
@@ -39,6 +42,7 @@
     {
       "id": "box-4",
       "primitive": "Wiring.constant",
+      "name": "Limit",
       "position": {
         "x": 320,
         "y": 320
@@ -51,6 +55,7 @@
     {
       "id": "box-5",
       "primitive": "Operation.lessThan",
+      "name": "Over limit",
       "position": {
         "x": 608,
         "y": 224
@@ -60,6 +65,7 @@
     {
       "id": "box-6",
       "primitive": "Wiring.constant",
+      "name": "Zero",
       "position": {
         "x": 608,
         "y": 416
@@ -72,6 +78,7 @@
     {
       "id": "box-7",
       "primitive": "Operation.if",
+      "name": "Reset",
       "position": {
         "x": 896,
         "y": 224
@@ -81,6 +88,7 @@
     {
       "id": "box-8",
       "primitive": "Wiring.output",
+      "name": "Running total",
       "position": {
         "x": 1184,
         "y": 224

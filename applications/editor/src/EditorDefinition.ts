@@ -922,6 +922,8 @@ export const EditorMessage = UiSchema.TaggedEnum({
   PressedPaste: {},
   /** The key that duplicates was pressed anywhere but in a field. */
   PressedDuplicate: {},
+  /** The key that selects every box was pressed anywhere but in a field. */
+  PressedSelectAll: {},
   /** The stop button was clicked while the design runs. */
   ClickedStop: {},
   /** The chip of the problems of the last check was clicked, which steps to the next problem. */

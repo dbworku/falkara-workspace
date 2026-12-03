@@ -271,10 +271,11 @@ Corrupted: refused
   -- A leaf with a text of Lean, which the checker does not elaborate.
   let text :=
     (include_str "../../../../applications/editor/designs/Accumulator.wiring.json").replace
-    "\"primitive\": \"Operation.add\",\n      \"position\": {\n        \"x\": 320,\n        \
-      \"y\": 128\n      },\n      \"parameters\": {}"
-    "\"primitive\": \"Operation.add\",\n      \"position\": {\n        \"x\": 320,\n        \
-      \"y\": 128\n      },\n      \"parameters\": {\"f\": \"fun pair => pair.1\"}"
+    "\"primitive\": \"Operation.add\",\n      \"name\": \"Sum\",\n      \"position\": {\n        \
+      \"x\": 320,\n        \"y\": 128\n      },\n      \"parameters\": {}"
+    "\"primitive\": \"Operation.add\",\n      \"name\": \"Sum\",\n      \"position\": {\n        \
+      \"x\": 320,\n        \"y\": 128\n      },\n      \"parameters\": {\"f\": \
+      \"fun pair => pair.1\"}"
   IO.println s!"Text: {((image.check "Text" text).refusals.map (·.kind)).headD "accepted"}"
   -- An image whose last definition takes its type as its value, which the kernel refuses.
   let text := String.fromUTF8! bytes

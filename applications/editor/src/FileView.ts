@@ -333,6 +333,7 @@ const shortcutGroups: ReadonlyArray<{
       [keysOf.check, 'Check the design with Lean'],
       [`${keysOf.undo}  ${keysOf.redo}`, 'Undo and redo'],
       ['⌘C  ⌘V  ⌘D', 'Copy, paste at the pointer, duplicate'],
+      ['⌘A', 'Select every box'],
       ['⌫', 'Delete what is selected'],
       ['Tab  ⇧Tab', 'Step through the boxes; with none selected, search to add one'],
       ['↑ ↓ ← →  ⇧', 'Move the selected boxes, by four steps with Shift'],

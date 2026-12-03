@@ -185,6 +185,9 @@ export const EditorNoDeps = EditorDef.make({
       ...(model.clipboard === null
         ? []
         : [{ key: 'v', mod: true, message: EditorMessage.PressedPaste() }]),
+      ...(model.design.boxes.length === 0
+        ? []
+        : [{ key: 'a', mod: true, message: EditorMessage.PressedSelectAll() }]),
       ...(model.cursor === null || model.spaceHeld
         ? []
         : [{ key: ' ', message: EditorMessage.PressedSpace() }]),
