@@ -1,0 +1,9 @@
+{
+  "extends": "@falkara/workspace/tsconfig",
+  "compilerOptions": {
+    "lib": ["es2024"], // Built-in API checked against Node.js 22.
+    "module": "preserve", // Imports resolved by Vitest instead.
+    "types": ["node", "vite-plus/client"] // Host API checked against Node.js 22 and the client of Vite+.
+  },
+  "include": ["src/**/*.test.ts"]
+}

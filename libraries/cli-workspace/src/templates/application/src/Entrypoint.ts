@@ -1,0 +1,7 @@
+#!/usr/bin/env node
+
+import { NodeRuntime } from '@effect/platform-node';
+
+import { program } from './Program';
+
+NodeRuntime.runMain(program);

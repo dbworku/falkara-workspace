@@ -15,7 +15,14 @@
     "plugins": [
       {
         // Diagnostics stay on in the editor as well as in `vp check`: nothing else surfaces Oxlint results in the IDE, so there is no double reporting to avoid.
-        "name": "@effect/language-service"
+        "name": "@effect/language-service",
+        // The modules Effect still marks unstable that every project builds on from its start: the runtime its command runs in on Node.js, and the test runner and test services its tests are written with. A project that builds on more names them all again, as a config that extends this one replaces the list.
+        "allowedUnstableApis": [
+          "@effect/platform-node",
+          "@effect/platform-node-shared",
+          "@effect/vitest",
+          "effect/testing"
+        ]
       }
     ], // Effect rules checked by the Effect language service on top of TypeScript.
     "skipLibCheck": true, // Declarations checked by their authors instead.

@@ -7,11 +7,11 @@ import * as Package from '#src/Package';
  * What a new workspace is made of.
  *
  * Read from real files under `templates/` rather than written as strings, so
- * `vp check` lints, formats and type-checks a template like any other source.
- * Each binary's pack config copies `templates/` next to its bundle, where the
- * same relative URL finds it as it does beside this module. The
- * `package.json` alone is written by `Package`, as its fields differ by the
- * kind of the project.
+ * `vp check` lints, formats and type-checks a template like any other source,
+ * and Vitest runs its tests. Each binary's pack config copies `templates/`
+ * next to its bundle, where the same relative URL finds it as it does beside
+ * this module. The `package.json` alone is written by `Package`, as its fields
+ * differ by the kind of the project.
  */
 export type Workspace = Package.Project;
 
@@ -19,9 +19,12 @@ export type Workspace = Package.Project;
 const fill = (contents: string, workspace: Workspace): string =>
   contents.replaceAll('{{name}}', workspace.name);
 
+// A file whose name npm would leave out of a published package, kept under another name in the template and written under its own, as `.gitignore` is.
+const renamed: Readonly<Record<string, string>> = { gitignore: '.gitignore' };
+
 /**
- * The files a fresh workspace starts life with, read from the `blank`
- * template.
+ * The files a fresh workspace starts life with: those of the `common`
+ * template, those of the template of its kind, and its `package.json`.
  *
  * Every file is `fail` on conflict, the default, so scaffolding into a
  * directory that already holds one stops rather than quietly replacing it, and
@@ -36,20 +39,21 @@ export const forWorkspace = Effect.fnUntraced(function* (workspace: Workspace) {
   // A template that cannot be found or read is a fault in how the binary was built, and nothing the person running it can act on.
   return yield* Effect.orDie(
     Effect.gen(function* () {
-      const root = yield* path.fromFileUrl(new URL('templates/blank/', import.meta.url));
-      const entries = yield* fileSystem.glob('**', { root, dot: true });
-
       const files: Array<Files.File> = [];
-      for (const entry of entries) {
-        const absolute = path.join(root, entry);
-        const info = yield* fileSystem.stat(absolute);
-        if (info.type !== 'File') {
-          continue;
+      for (const template of ['common', workspace.kind]) {
+        const root = yield* path.fromFileUrl(new URL(`templates/${template}/`, import.meta.url));
+        const entries = yield* fileSystem.glob('**', { root, dot: true });
+        for (const entry of entries) {
+          const absolute = path.join(root, entry);
+          const info = yield* fileSystem.stat(absolute);
+          if (info.type !== 'File') {
+            continue;
+          }
+          files.push({
+            path: renamed[entry] ?? entry,
+            contents: fill(yield* fileSystem.readFileString(absolute), workspace),
+          });
         }
-        files.push({
-          path: entry,
-          contents: fill(yield* fileSystem.readFileString(absolute), workspace),
-        });
       }
       files.push({ path: 'package.json', contents: Package.manifestOf(workspace) });
       return files;

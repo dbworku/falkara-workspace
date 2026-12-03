@@ -31,8 +31,19 @@ export interface Project {
 
 // The versions a new project takes are those this package declares, so the bot that moves the dependencies of the repository moves those of every new project with them.
 const effect = packageJson.dependencies.effect;
-const vitePlus = packageJson.devDependencies['vite-plus'];
+const platformNode = packageJson.devDependencies['@effect/platform-node'];
 const workspace = `^${workspacePackage.version}`;
+
+// The tools that every project checks and tests itself with, at the versions this package checks and tests its templates with.
+const tools = {
+  '@effect/tsgo': packageJson.devDependencies['@effect/tsgo'],
+  '@effect/vitest': packageJson.devDependencies['@effect/vitest'],
+  '@falkara/workspace': workspace,
+  '@types/node': packageJson.devDependencies['@types/node'],
+  typescript: packageJson.devDependencies.typescript,
+  'vite-plus': packageJson.devDependencies['vite-plus'],
+  vitest: packageJson.devDependencies.vitest,
+};
 
 // The name of the command of an application: its name without the scope, as npm installs it.
 const commandOf = (name: string): string => name.replace(/^@[^/]+\//, '');
@@ -65,7 +76,7 @@ const shippingOf = (project: Project): Shipping =>
       files: ['dist'],
       bin: { [commandOf(project.name)]: './dist/Entrypoint.mjs' },
       scripts: { prepack: 'vp pack' },
-      dependencies: { effect },
+      dependencies: { '@effect/platform-node': platformNode, effect },
       devDependencies: {},
     })),
     Match.when('private', (): Shipping => ({
@@ -85,25 +96,33 @@ const shippingOf = (project: Project): Shipping =>
  */
 export const manifestOf = (project: Project): string => {
   const shipping: Shipping = shippingOf(project);
-  // The fields in the order npm writes them, every field that a kind leaves out undefined, which the JSON leaves out in turn.
+  // The fields in the order that oxfmt sorts a `package.json` into, every field that a kind leaves out undefined, which the JSON leaves out in turn, so a new project passes its own check.
   const manifest = {
     name: project.name,
     version: '0.0.0',
     private: shipping.private,
-    type: 'module',
+    bin: shipping.bin,
     files: shipping.files,
+    type: 'module',
     sideEffects: shipping.sideEffects,
     exports: shipping.exports,
-    bin: shipping.bin,
-    scripts: { check: 'vp check', test: 'vp test', ...shipping.scripts },
-    dependencies: shipping.dependencies,
-    peerDependencies: shipping.peerDependencies,
-    devDependencies: {
-      ...shipping.devDependencies,
-      '@falkara/workspace': workspace,
-      'vite-plus': vitePlus,
-    },
+    scripts: sorted({
+      check: 'vp check',
+      // The rules of Effect, which the configuration of Falkara Workspace lints with, patched into TypeScript and oxlint as every install of the project ends.
+      prepare: 'effect-tsgo patch --typescript --oxlint --tsrs',
+      test: 'vp test',
+      ...shipping.scripts,
+    }),
+    dependencies: shipping.dependencies && sorted(shipping.dependencies),
+    devDependencies: sorted({ ...shipping.devDependencies, ...tools }),
+    peerDependencies: shipping.peerDependencies && sorted(shipping.peerDependencies),
     falkara: { skeleton },
   };
   return `${JSON.stringify(manifest, null, 2)}\n`;
 };
+
+// A record with its keys in the order of their names, as oxfmt sorts the dependencies of a `package.json`.
+const sorted = (record: Readonly<Record<string, string>>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(record).sort(([first], [second]) => first.localeCompare(second)),
+  );
