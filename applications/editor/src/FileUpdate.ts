@@ -159,7 +159,17 @@ export const fileUpdate = {
               onFailure: () => $.set(closed),
               onSuccess: (json) => $.set(closed).run(CopyDesign.make({ json })),
             })
-          : $.set({ ...closed, dialog: item });
+          : item === 'package'
+            ? // The dialog starts from the package of the design, or from a library named after the file where the design has none.
+              $.set({
+                ...closed,
+                dialog: item,
+                packageDraft: $.model.design.package ?? {
+                  name: Design.packageNameOf($.model.file?.name ?? null),
+                  kind: 'library',
+                },
+              })
+            : $.set({ ...closed, dialog: item });
   }),
   PressedSave: EditorDef.update('PressedSave', ($) =>
     Option.match(saveOf($.model), { onNone: () => $.model, onSome: (save) => $.run(save) }),
@@ -175,7 +185,38 @@ export const fileUpdate = {
       onSome: (file) => $.run(OpenDesign.make({ file, expert: isExpert($.model) })),
     }),
   ),
-  ClosedDialog: EditorDef.update('ClosedDialog', ($) => $.evolve({ dialog: null })),
+  // A dialog closed gives up what was written in it.
+  ClosedDialog: EditorDef.update('ClosedDialog', ($) =>
+    $.evolve({ dialog: null, packageDraft: null }),
+  ),
+  UpdatedPackageName: EditorDef.update('UpdatedPackageName', ($, { name }) =>
+    $.evolve({ packageDraft: (draft) => (draft === null ? null : { ...draft, name }) }),
+  ),
+  PickedPackageKind: EditorDef.update('PickedPackageKind', ($, { kind }) =>
+    $.evolve({ packageDraft: (draft) => (draft === null ? null : { ...draft, kind }) }),
+  ),
+  // The design takes the package written, in one step of the history, and the dialog closes; a name that npm takes for no package keeps the dialog open, its field saying why.
+  SubmittedPackage: EditorDef.update('SubmittedPackage', ($) => {
+    const draft = $.model.packageDraft;
+    if (draft === null || !Design.isPackageName(draft.name.trim())) return $.model;
+    const chosen = { name: draft.name.trim(), kind: draft.kind };
+    return $.evolve({
+      ...recorded($.model, null),
+      design: Design.setPackage(chosen),
+      dialog: null,
+      packageDraft: null,
+      ...withToast($.model, 'success', `The design ships as ${chosen.name}.`),
+    });
+  }),
+  RemovedPackage: EditorDef.update('RemovedPackage', ($) =>
+    $.evolve({
+      ...recorded($.model, null),
+      design: Design.setPackage(null),
+      dialog: null,
+      packageDraft: null,
+      ...withToast($.model, 'success', 'The design ships as no package.'),
+    }),
+  ),
   PressedShortcutsKey: EditorDef.update('PressedShortcutsKey', ($) =>
     $.evolve({ dialog: (dialog) => (dialog === 'shortcuts' ? null : 'shortcuts') }),
   ),

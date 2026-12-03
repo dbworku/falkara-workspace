@@ -121,6 +121,20 @@ def Design.wireOf (json : Lean.Json) : Except String Design.Wire := do
   let .ok target := json.getObjVal? "to" | throw "a wire takes the port that it enters"
   return { «from» := ← Design.portOf source, to := ← Design.portOf target }
 
+/-- The ways that the package of a design ships, one of which its kind names: as a library that
+other packages import, as an application that npm installs as a command, or as a private package
+that is never published. -/
+def Design.packageKinds : List String :=
+  ["library", "application", "private"]
+
+/-- Refuses with the reason where an object of JSON holds no package of a design, a name and one of
+the kinds of a package, and keeps nothing of it. -/
+def Design.checkPackage (json : Lean.Json) : Except String Unit := do
+  let .ok (.str _) := json.getObjVal? "name" | throw "the package of the design takes its name"
+  let .ok (.str kind) := json.getObjVal? "kind" | throw "the package of the design takes its kind"
+  unless Design.packageKinds.contains kind do
+    throw s!"the package of the design ships as no kind `{kind}`"
+
 /-- Gives the design of a name that the JSON text of its file holds, or refuses with the reason
 where the text is no JSON or no design. -/
 def Design.ofJson (name text : String) : Except String Design := do
@@ -129,6 +143,10 @@ def Design.ofJson (name text : String) : Except String Design := do
   let .ok (.arr wires) := json.getObjVal? "wires" | throw "the design takes its wires as an array"
   let boxes ← boxes.toList.mapM Design.boxOf
   let wires ← wires.toList.mapM Design.wireOf
+  -- The package is optional, as a design whose person chose none writes none, and Lean keeps
+  -- nothing of it, while the reading still requires a package that the editor could have written.
+  if let .ok package := json.getObjVal? "package" then
+    Design.checkPackage package
   return { name, boxes, wires }
 
 /-- An invariant of a design that the form of its file states nothing of, by the message of the

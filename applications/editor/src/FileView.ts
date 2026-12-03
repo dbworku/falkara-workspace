@@ -1,6 +1,6 @@
-import { Button } from '@effect/ui-kit';
+import { Button, Field, Input, RadioGroup } from '@effect/ui-kit';
 import * as stylex from '@stylexjs/stylex';
-import { Cause, Exit } from 'effect';
+import { Cause, Exit, Option } from 'effect';
 
 import * as Design from '#src/Design';
 import { EditorDef, EditorMessage, type EditorModel, isRunOffered } from '#src/EditorDefinition';
@@ -102,6 +102,107 @@ const styles = stylex.create({
   closedMenu: {
     display: 'none',
   },
+  // The dialog of the package, narrower than the others, as it holds a short form.
+  packageDialog: {
+    width: 'min(28rem, calc(100vw - 2rem))',
+  },
+  // The form of the package under the head of its dialog, its fields one under another.
+  packageForm: {
+    display: 'grid',
+    gap: stylex.env.space.two,
+    paddingBlockEnd: stylex.env.space.two,
+    paddingInline: stylex.env.space.two,
+  },
+  // A field of the form, its label above it.
+  packageField: {
+    display: 'grid',
+    gap: stylex.env.space.half,
+    minWidth: 0,
+    marginInline: 0,
+    padding: 0,
+    borderWidth: 0,
+  },
+  // The label of a field, quiet and small, as every label of the inspector is.
+  packageLabel: {
+    marginBlock: 0,
+    padding: 0,
+    color: stylex.env.color.mutedText,
+    fontSize: stylex.env.fontSize.small,
+    fontWeight: 600,
+  },
+  packageError: {
+    marginBlock: 0,
+    color: stylex.env.color.danger,
+    fontSize: stylex.env.fontSize.small,
+  },
+  // A way to ship, a row of its radio and its words, the whole row the target, washed under the pointer.
+  kindOption: {
+    display: 'grid',
+    gridTemplateColumns: 'auto 1fr',
+    columnGap: stylex.env.space.one,
+    alignItems: 'start',
+    paddingBlock: stylex.env.space.half,
+    paddingInline: stylex.env.space.one,
+    borderRadius: stylex.env.space.one,
+    backgroundColor: { default: 'transparent', ':hover': stylex.env.color.wash },
+    cursor: 'pointer',
+  },
+  // A radio is a field: a circle sunk into the surface, edged by the border, with a ring of the accent under the keyboard's focus; picked, it is edged by the accent with its dot in the accent.
+  radio: {
+    display: 'grid',
+    placeItems: 'center',
+    boxSizing: 'border-box',
+    width: 18,
+    height: 18,
+    marginBlockStart: 2,
+    padding: 0,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: {
+      default: stylex.env.color.border,
+      ':is([data-checked])': stylex.env.color.accent,
+    },
+    borderRadius: '50%',
+    backgroundColor: stylex.env.color.ground,
+    cursor: 'pointer',
+    outlineColor: stylex.env.color.accent,
+    outlineOffset: 2,
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
+    outlineWidth: 2,
+  },
+  radioDot: {
+    width: 8,
+    height: 8,
+    borderRadius: '50%',
+    backgroundColor: stylex.env.color.accent,
+  },
+  kindWords: {
+    display: 'grid',
+    gap: 2,
+  },
+  // The actions of the dialog in a row at its end, the removal apart at its start.
+  packageActions: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: stylex.env.space.one,
+    marginBlockStart: stylex.env.space.one,
+  },
+  // The removal of the package, said in the danger, on nothing until the pointer is over it.
+  removal: {
+    backgroundColor: { default: 'transparent', ':hover': stylex.env.color.wash },
+    boxShadow: `inset 0 0 0 1px ${stylex.env.color.danger}`,
+    color: stylex.env.color.danger,
+  },
+  // The saving of the package, the one action of the dialog filled with the accent, as Run is on the canvas.
+  saving: {
+    backgroundColor: { default: stylex.env.color.accent, ':hover': stylex.env.color.accent },
+    boxShadow: {
+      default: 'none',
+      ':hover': `0 2px 10px color-mix(in oklch, ${stylex.env.color.accent} 45%, transparent)`,
+    },
+    color: stylex.env.color.panel,
+    fontWeight: 600,
+  },
   // The text of the design file as it is written, every line whole: a line longer than the panel scrolls rather than break within a name or a number, and a file longer than the block scrolls within it.
   json: {
     maxBlockSize: '24rem',
@@ -148,6 +249,11 @@ export const fileMenu = EditorDef.fragment((h, model: EditorModel) =>
             keys: '⌘S',
             message: EditorMessage.ChoseFileItem({ item: 'save' }),
             divided: true,
+          },
+          {
+            label: 'Package…',
+            keys: '',
+            message: EditorMessage.ChoseFileItem({ item: 'package' }),
           },
           {
             label: 'Copy as JSON',
@@ -217,7 +323,156 @@ const highlighted = EditorDef.fragment((h, line: string) =>
   ),
 );
 
-/** The dialogs over the editor: the text of the design file, every line numbered and highlighted, with its copy; and the sheet of every key of the editor, by where it works. Each is a modal dialog, which Escape closes, as its button does. */
+/** The ways a package ships, each with its title and a sentence of what it means, as the dialog of the package offers them. */
+const packageKinds: ReadonlyArray<{
+  readonly value: (typeof Design.packageKinds)[number];
+  readonly title: string;
+  readonly description: string;
+}> = [
+  { value: 'library', title: 'Library', description: 'Other packages import it.' },
+  { value: 'application', title: 'Application', description: 'npm installs it as a command.' },
+  { value: 'private', title: 'Private', description: 'It is never published.' },
+];
+
+/** The dialog of the package of the design: the name of the package on npm, which says why npm takes no package of it where it takes none, and how the package ships, one of its ways, with its removal where the design has a package, and its saving, which Enter in the name does too. */
+const packageDialog = EditorDef.fragment((h, model: EditorModel) => {
+  const close = styled(
+    Button(h, { element: h.button.key('close'), onPress: EditorMessage.ClosedDialog() }).attrs({
+      'aria-label': 'Close',
+      title: 'Close (Esc)',
+    }),
+    common.button,
+    common.square,
+    common.flat,
+  ).children(icon(h, Glyph.controls.clear));
+  const draft = model.packageDraft ?? { name: '', kind: 'library' as const };
+  const invalid = !Design.isPackageName(draft.name.trim());
+  return styled(
+    h.dialog
+      .key('package')
+      .attrs({ 'aria-label': 'Package' })
+      .modal(model.dialog === 'package'),
+    styles.dialog,
+    styles.packageDialog,
+  )
+    .on('cancel', EditorMessage.ClosedDialog())
+    .children(
+      styled(h.div, styles.dialogHead).children(
+        styled(h.h2, common.title).children('Package'),
+        styled(h.span, common.pushEnd),
+        close,
+      ),
+      styled(h.div, styles.packageForm).children(
+        Field(h, {
+          key: 'name',
+          props: { invalid: invalid && draft.name !== '' },
+          view: (field) =>
+            styled(field.root(h.div), styles.packageField).children(
+              styled(field.label(h.label), styles.packageLabel).children('Name on npm'),
+              styled(
+                Input(h, {
+                  element: field
+                    .control(h.input)
+                    .attrs({ spellcheck: 'false', autocomplete: 'off' })
+                    .on(
+                      'keydown',
+                      ({ key }) => (key === 'Enter' ? EditorMessage.SubmittedPackage() : undefined),
+                      { preventDefault: true },
+                    ),
+                  props: { value: draft.name },
+                  onUpdate: ({ value }) => EditorMessage.UpdatedPackageName({ name: value }),
+                }),
+                common.control,
+              ),
+              Option.match(Option.fromNullishOr(field.error(h.p)), {
+                onNone: () => [],
+                onSome: (error) => [
+                  styled(error.attr('role', undefined), styles.packageError).children(
+                    'npm takes a name in lowercase, of letters, digits, -, ., _ and ~, under a scope @scope/ where it has one.',
+                  ),
+                ],
+              }),
+            ),
+        }),
+        RadioGroup(h, {
+          key: 'kind',
+          props: { value: draft.kind, items: packageKinds.map(({ value }) => ({ value })) },
+          onEmit: {
+            Picked: ({ value }) =>
+              EditorMessage.PickedPackageKind({
+                kind: packageKinds.find((kind) => kind.value === value)?.value ?? 'library',
+              }),
+          },
+          view: (group) =>
+            styled(h.fieldset, styles.packageField).children(
+              styled(h.legend, styles.packageLabel).children('Ships as'),
+              group.root(h.div.attr('aria-label', 'Ships as')).children(
+                packageKinds.map(({ value, title, description }) =>
+                  styled(h.label.key(value), styles.kindOption).children(
+                    styled(
+                      group.radio({ element: h.button.key(`${value}:radio`), value }),
+                      styles.radio,
+                    )
+                      // Named by its title alone and described by its sentence, rather than named by the whole row.
+                      .attrs({
+                        'aria-labelledby': `package-${value}-title`,
+                        'aria-describedby': `package-${value}`,
+                      })
+                      .children(
+                        // The dot is drawn only in the radio picked, as the group mounts it there alone.
+                        Option.match(
+                          Option.fromNullishOr(
+                            group.indicator({ element: h.span.key(`${value}:dot`), value }),
+                          ),
+                          { onNone: () => [], onSome: (dot) => [styled(dot, styles.radioDot)] },
+                        ),
+                      ),
+                    styled(h.span, styles.kindWords).children(
+                      h.span.attr('id', `package-${value}-title`).children(title),
+                      styled(h.span.attr('id', `package-${value}`), common.hintText).children(
+                        description,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        }),
+        styled(h.div, styles.packageActions).children(
+          model.design.package === undefined
+            ? []
+            : [
+                styled(
+                  Button(h, {
+                    element: h.button.key('remove'),
+                    onPress: EditorMessage.RemovedPackage(),
+                  }),
+                  common.button,
+                  styles.removal,
+                ).children('Remove package'),
+              ],
+          styled(h.span, common.pushEnd),
+          styled(
+            Button(h, { element: h.button.key('cancel'), onPress: EditorMessage.ClosedDialog() }),
+            common.button,
+          ).children('Cancel'),
+          styled(
+            Button(h, {
+              element: h.button.key('save'),
+              onPress: EditorMessage.SubmittedPackage(),
+            }).attrs({
+              'aria-disabled': invalid ? 'true' : undefined,
+              title: invalid ? 'Write a name that npm takes first.' : undefined,
+            }),
+            common.button,
+            styles.saving,
+          ).children('Save'),
+        ),
+      ),
+    );
+});
+
+/** The dialogs over the editor: the text of the design file, every line numbered and highlighted, with its copy; the sheet of every key of the editor, by where it works; and the package of the design. Each is a modal dialog, which Escape closes, as its button does. */
 export const dialogs = EditorDef.fragment((h, model: EditorModel) => {
   const close = styled(
     Button(h, { element: h.button.key('close'), onPress: EditorMessage.ClosedDialog() }).attrs({
@@ -306,6 +561,7 @@ export const dialogs = EditorDef.fragment((h, model: EditorModel) => {
           ),
         ),
       ),
+    packageDialog(h, model),
   ];
 });
 

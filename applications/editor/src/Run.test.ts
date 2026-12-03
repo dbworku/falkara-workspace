@@ -36,7 +36,7 @@ describe('run', () => {
     'runs the term of $name by Falkara Simulation and gives the outputs the kernel of Lean gives, by its output box',
     ({ file, diagnostics, expected }) =>
       Effect.gen(function* () {
-        const design = yield* Schema.decodeEffect(Design.Design)(file);
+        const design = yield* Schema.decodeUnknownEffect(Design.Design)(file);
         const { run } = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(diagnostics);
         const given = yield* Effect.fromOption(Option.fromNullishOr(run));
         const outputs = yield* Run.run(design, given);
@@ -48,7 +48,7 @@ describe('run', () => {
     'fails with a fault where the program gives another value than the kernel of Lean',
     () =>
       Effect.gen(function* () {
-        const design = yield* Schema.decodeEffect(Design.Design)(accumulatorFile);
+        const design = yield* Schema.decodeUnknownEffect(Design.Design)(accumulatorFile);
         const { run } = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(
           accumulatorDiagnostics,
         );

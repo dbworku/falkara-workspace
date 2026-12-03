@@ -3,7 +3,17 @@ import { Html } from '@effect/ui/html';
 import { Array, HashMap, Option, Result, Schema } from 'effect';
 
 import * as Capabilities from '#src/Capabilities';
-import { Box, Design, Port, Position, Wire, add, connect, isSameElaboration } from '#src/Design';
+import {
+  Box,
+  Design,
+  Package,
+  Port,
+  Position,
+  Wire,
+  add,
+  connect,
+  isSameElaboration,
+} from '#src/Design';
 import * as Diagnostics from '#src/Diagnostics';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
@@ -110,7 +120,7 @@ export const DesignFile = Schema.Struct({
 export type DesignFile = typeof DesignFile.Type;
 
 /** A schema of the items of the menu of the design file: open a file, save the design to its file, copy its text, view its text, and the sheet of every key of the editor. */
-export const FileItem = Schema.Literals(['open', 'save', 'copy', 'json', 'shortcuts']);
+export const FileItem = Schema.Literals(['open', 'save', 'package', 'copy', 'json', 'shortcuts']);
 
 /** An item of the menu of the design file. */
 export type FileItem = typeof FileItem.Type;
@@ -306,8 +316,10 @@ export const EditorModel = Schema.Struct({
   file: Schema.NullOr(DesignFile),
   /** Whether the menu of the design file is open. */
   fileMenu: Schema.Boolean,
-  /** The dialog open over the editor, if one is: the text of the design file, or the sheet of every key of the editor. */
-  dialog: Schema.NullOr(Schema.Literals(['json', 'shortcuts'])),
+  /** The dialog open over the editor, if one is: the text of the design file, the sheet of every key of the editor, or the package of the design. */
+  dialog: Schema.NullOr(Schema.Literals(['json', 'shortcuts', 'package'])),
+  /** The package of the design as the person writes it in its dialog, which the design takes as the dialog is saved; none while the dialog is closed. */
+  packageDraft: Schema.NullOr(Package),
   /** The boxes of the outline whose wires the person unfolded, by their ids. */
   expanded: Schema.Array(Schema.String),
   /** The row of the outline, by its key, that takes the keyboard's focus as the outline is tabbed into, as the outline is one stop of the order of focus; the first row where none is, or where it is no longer shown. */
@@ -866,6 +878,14 @@ export const EditorMessage = UiSchema.TaggedEnum({
   DroppedFiles: { files: Schema.Array(Schema.instanceOf(globalThis.File)) },
   /** The open dialog was closed, by its button or by Escape. */
   ClosedDialog: {},
+  /** The name of the package was written in its dialog. */
+  UpdatedPackageName: { name: Schema.String },
+  /** How the package ships was picked in its dialog. */
+  PickedPackageKind: { kind: Package.fields.kind },
+  /** The dialog of the package was saved, which gives the design the package written in it. */
+  SubmittedPackage: {},
+  /** The package of the design was removed in its dialog. */
+  RemovedPackage: {},
   /** The key of the sheet of every key was pressed, anywhere but in a field. */
   PressedShortcutsKey: {},
   /** The pointer came to rest on a row of the outline, or left it, which names what the row shows. */

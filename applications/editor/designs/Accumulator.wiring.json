@@ -91,5 +91,9 @@
         "port": "input"
       }
     }
-  ]
+  ],
+  "package": {
+    "name": "accumulator",
+    "kind": "library"
+  }
 }

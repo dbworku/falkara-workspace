@@ -99,13 +99,13 @@ export const withoutSelection = (model: EditorModel) =>
     { ...model, ...recorded(model, null), also: [] },
   );
 
-/** What clearing the canvas changes, in one step of the history, and nothing while it holds no box: the design loses every box and wire, nothing the person was doing on it stays, nor anything Lean said of it, and a notification says so, with the action that undoes it. The file keeps its name, as a cleared design is one changed. */
+/** What clearing the canvas changes, in one step of the history, and nothing while it holds no box: the design loses every box and wire, nothing the person was doing on it stays, nor anything Lean said of it, and a notification says so, with the action that undoes it. The file keeps its name and the design its package, as a cleared design is one changed. */
 export const withoutEverything = (model: EditorModel): EditorModel =>
   model.design.boxes.length === 0
     ? model
     : UiStruct.evolve(model, {
         ...recorded(model, null),
-        design: Design.empty,
+        design: (design) => ({ ...design, boxes: [], wires: [] }),
         ...selecting(null),
         connecting: null,
         drawing: null,
@@ -171,6 +171,7 @@ export const withCopy = (
   return UiStruct.evolve(model, {
     ...recorded(model, null),
     design: (design) => ({
+      ...design,
       boxes: [...design.boxes, ...boxes],
       wires: [
         ...design.wires,

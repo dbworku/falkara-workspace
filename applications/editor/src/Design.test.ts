@@ -64,7 +64,7 @@ describe('fromJson', () => {
   });
 
   it('reads the diagram of signals `designs/Accumulator.wiring.json` with the values of its parameters, and writes them back as it read them', () => {
-    const design = Schema.decodeExit(Design.Design)(accumulator);
+    const design = Schema.decodeUnknownExit(Design.Design)(accumulator);
 
     expect(
       Exit.map(design, (decoded) => decoded.boxes.map((box) => box.values ?? null)),
@@ -248,5 +248,38 @@ describe('rename', () => {
 
   it('changes nothing Lean reads', () => {
     expect(Design.isSameElaboration(Design.rename('box-2', 'Doubled')(wired), wired)).toBe(true);
+  });
+});
+
+describe('setPackage', () => {
+  const shipped = Design.setPackage({ name: '@acme/wired', kind: 'library' })(wired);
+
+  it('keeps the package through every change of the boxes and the wires', () => {
+    const changed = [
+      Design.move('box-1', { x: 64, y: 64 }),
+      Design.rename('box-1', 'Counter'),
+      Design.setParameter('box-1', 'structure', 'counter'),
+      Design.disconnect({ box: 'box-2', port: 'input' }),
+      Design.remove('box-2'),
+    ].map((change) => change(shipped).package);
+
+    expect(changed).toEqual(changed.map(() => ({ name: '@acme/wired', kind: 'library' })));
+  });
+
+  it('takes the package away where none is given', () => {
+    expect('package' in Design.setPackage(null)(shipped)).toBe(false);
+  });
+});
+
+describe('packageNameOf', () => {
+  it('suggests the name of the file in lowercase, without its extensions', () => {
+    expect(Design.packageNameOf('Running Sum.wiring.json')).toBe('running-sum');
+  });
+
+  it('suggests `design` for a design never opened or saved, and for a name of nothing npm takes', () => {
+    expect([Design.packageNameOf(null), Design.packageNameOf('Проект.design.json')]).toEqual([
+      'design',
+      'design',
+    ]);
   });
 });

@@ -75,6 +75,7 @@ export const EditorNoDeps = EditorDef.make({
     file: null,
     fileMenu: false,
     dialog: null,
+    packageDraft: null,
     expanded: [],
     outlineActive: null,
     outlineFilter: '',

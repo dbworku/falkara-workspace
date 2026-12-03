@@ -55,12 +55,28 @@ export const Wire = Schema.Struct({
 /** A wire, from an output port of a box to an input port of another. */
 export type Wire = typeof Wire.Type;
 
+/** The ways that the package of a design ships: as a library that other packages import, as an application that npm installs as a command, or as a private package that is never published. */
+export const packageKinds = ['library', 'application', 'private'] as const;
+
+/** The package of npm that the program of a design ships as. Lean takes the package of a design and keeps none. */
+export const Package = Schema.Struct({
+  /** The name of the package on npm, with its scope where it has one. */
+  name: Schema.String,
+  /** How the package ships. */
+  kind: Schema.Literals(packageKinds),
+});
+
+/** The package of npm that the program of a design ships as. Lean takes the package of a design and keeps none. */
+export type Package = typeof Package.Type;
+
 /** A design: the boxes of an application and the wires between them, which the name of its file names. */
 export const Design = Schema.Struct({
   /** The boxes, in the order that the design places them. */
   boxes: Schema.Array(Box),
   /** The wires, in the order that the design draws them. */
   wires: Schema.Array(Wire),
+  /** The package of npm that the program of the design ships as, none while the person chose none. */
+  package: Schema.optionalKey(Package),
 }).pipe(
   Schema.check(
     Schema.makeFilter((value) =>

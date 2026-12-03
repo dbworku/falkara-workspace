@@ -37,8 +37,9 @@ reads, the diagnostics take the form, with no field that the form lacks, and so 
 Lean writes, and a value without a field refuses. So a field added to the reading, the diagnostics,
 the value, or the form alone fails a check, and the editor never states a form of its own.
 
-A design file holds fields that Lean reads and keeps none of, the position of a box and the name
-that the person gave it, as the editor writes them into the same file. The design holds the
+A design file holds fields that Lean reads and keeps none of, the position of a box, the name
+that the person gave it, and the package that the program of the design ships as, as the editor
+writes them into the same file. The design holds the
 invariants of {name}`Translator.Design.invariants`, which the reading of a design holds a file to,
 and which the schema of a design checks with the message of the refusal of each, so the editor and
 Lean refuse the same files alike.
@@ -193,12 +194,24 @@ def design : Form where
           shape := .named "Port" },
         { name := "to", documentation := "The input port that the wire enters.",
           shape := .named "Port" }],
+    .literals "packageKinds" "The ways that the package of a design ships: as a library that \
+        other packages import, as an application that npm installs as a command, or as a private \
+        package that is never published." Design.packageKinds,
+    .object "Package" "The package of npm that the program of a design ships as. Lean takes the \
+        package of a design and keeps none."
+      [{ name := "name", documentation := "The name of the package on npm, with its scope where it \
+            has one.", shape := .string },
+        { name := "kind", documentation := "How the package ships.",
+          shape := .literal "packageKinds" }],
     .object "Design" "A design: the boxes of an application and the wires between them, which the \
         name of its file names."
       [{ name := "boxes", documentation := "The boxes, in the order that the design places them.",
           shape := .array (.named "Box") },
         { name := "wires", documentation := "The wires, in the order that the design draws them.",
-          shape := .array (.named "Wire") }]
+          shape := .array (.named "Wire") },
+        { name := "package", documentation := "The package of npm that the program of the design \
+            ships as, none while the person chose none.", shape := .named "Package",
+          optional := true }]
       Design.invariants]
 
 /-- The form of the diagnostics of a design, {lit}`<Name>.design.diagnostics.json` or

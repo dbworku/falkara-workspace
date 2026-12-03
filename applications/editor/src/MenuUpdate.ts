@@ -204,7 +204,7 @@ export const menuUpdate = {
         UiStruct.evolve(closed, {
           ...recorded($.model, null),
           design: (design) => ({
-            boxes: design.boxes,
+            ...design,
             wires: design.wires.filter(
               (wire) => wire.from.box !== target.id && wire.to.box !== target.id,
             ),

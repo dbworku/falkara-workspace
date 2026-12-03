@@ -30,7 +30,7 @@ describe('prerendering', () => {
   );
 
   it.effect(
-    'hydrates what it rendered without a mismatch, the editor and its switch of the color scheme adopting their elements',
+    'hydrates what it rendered without a mismatch, the editor, its switch of the color scheme, and the fields of the dialog of the package adopting their elements',
     () =>
       Effect.gen(function* () {
         const rendered = yield* ssr(Editor, {}, { static: true });
@@ -40,6 +40,8 @@ describe('prerendering', () => {
           '/Editor/Field[search]',
           '/Editor/Session[session]',
           '/Editor/Scheme[scheme]',
+          '/Editor/Field[name]',
+          '/Editor/RadioGroup[kind]',
         ]);
       }).pipe(Effect.provide(TestHost.layer())),
   );

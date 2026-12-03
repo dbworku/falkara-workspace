@@ -1,4 +1,5 @@
 import { Clipboard } from '@effect/platform-browser';
+import { RadioGroup, RadioGroupEvents } from '@effect/ui-kit';
 import { HtmlCommand } from '@effect/ui/html';
 import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing';
 import { Locator } from '@effect/ui/testing';
@@ -77,6 +78,93 @@ describe('view', () => {
           ),
         )
         .toExist();
+    }),
+  );
+});
+
+describe('package', () => {
+  /** The scene with the dialog of the package opened from the menu of the file. */
+  const withPackageDialog = Effect.gen(function* () {
+    const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+    return scene
+      .click(HtmlLocator.role('button', { name: 'File' }))
+      .resolve(HtmlCommand.Focus, { found: true })
+      .click(HtmlLocator.role('menuitem', { name: 'Package…' }));
+  });
+
+  /** The text of the design file, as View JSON shows it, without the numbers of its lines. */
+  const designFileOf = (scene: Effect.Success<typeof withPackageDialog>) =>
+    Locator.textOf(
+      scene
+        .click(HtmlLocator.role('button', { name: 'File' }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .click(HtmlLocator.role('menuitem', { name: 'View JSON' }))
+        .get(HtmlLocator.role('group', { name: 'Design file' })),
+    ).replace(/\d+(?=[{} "\]])/g, '');
+
+  it.effect(
+    'starts the dialog from a library named after the design, which an untitled design is not',
+    () =>
+      Effect.gen(function* () {
+        const scene = yield* withPackageDialog;
+
+        scene.expect(HtmlLocator.role('textbox', { name: 'Name on npm' })).toHaveValue('design');
+        scene
+          .expect(HtmlLocator.role('radio', { name: 'Library' }))
+          .toHaveAttribute('aria-checked', 'true');
+      }),
+  );
+
+  it.effect(
+    'gives the design the package written and picked in its dialog, which the design file holds',
+    () =>
+      Effect.gen(function* () {
+        const scene = (yield* withPackageDialog)
+          .type(HtmlLocator.role('textbox', { name: 'Name on npm' }), '@acme/accumulator')
+          // The group of the ways a package ships is a component of its own, which says what was picked.
+          .childEmit(RadioGroup, 'kind', RadioGroupEvents.Picked({ value: 'application' }))
+          .click(HtmlLocator.role('button', { name: 'Save' }));
+
+        scene
+          .expect(
+            Locator.inside(
+              HtmlLocator.role('region', { name: 'Notifications' }),
+              Locator.text('The design ships as @acme/accumulator.'),
+            ),
+          )
+          .toExist();
+        expect(designFileOf(scene)).toContain(
+          '"package": {    "name": "@acme/accumulator",    "kind": "application"  }',
+        );
+      }),
+  );
+
+  it.effect('keeps the dialog open and says why where npm takes no package of the name', () =>
+    Effect.gen(function* () {
+      const scene = (yield* withPackageDialog)
+        .type(HtmlLocator.role('textbox', { name: 'Name on npm' }), 'Not A Name')
+        .click(HtmlLocator.role('button', { name: 'Save' }));
+
+      scene
+        .expect(HtmlLocator.role('textbox', { name: 'Name on npm' }))
+        .toHaveAttribute('aria-invalid', 'true');
+      expect(
+        designFileOf(scene.click(HtmlLocator.role('button', { name: 'Cancel' }))),
+      ).not.toContain('"package"');
+    }),
+  );
+
+  it.effect('removes the package of the design, which only a design with one offers', () =>
+    Effect.gen(function* () {
+      const scene = (yield* withPackageDialog).click(HtmlLocator.role('button', { name: 'Save' }));
+
+      scene
+        .click(HtmlLocator.role('button', { name: 'File' }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .click(HtmlLocator.role('menuitem', { name: 'Package…' }))
+        .click(HtmlLocator.role('button', { name: 'Remove package' }));
+
+      expect(designFileOf(scene)).not.toContain('"package"');
     }),
   );
 });

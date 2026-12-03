@@ -9,4 +9,8 @@ export default defineConfig({
     copy: [{ from: '../../libraries/cli-workspace/src/templates', to: 'dist' }],
     hooks: { 'build:done': legal },
   },
+  test: {
+    // The templates copied beside the bundle hold the tests of a new project, which run where the project is scaffolded and installed, and which Vitest leaves out here.
+    exclude: ['dist/**', 'node_modules/**'],
+  },
 });

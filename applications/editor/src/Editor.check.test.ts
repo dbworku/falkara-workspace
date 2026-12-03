@@ -267,7 +267,7 @@ describe('run of a diagram', () => {
   // Runs the diagram `Accumulator` as a checker answers it, with the answer given, whose run holds the outputs of the kernel of Lean or others.
   const runWith = (answer: unknown) =>
     Effect.gen(function* () {
-      const design = yield* Schema.decodeEffect(Design.Design)(accumulatorFile);
+      const design = yield* Schema.decodeUnknownEffect(Design.Design)(accumulatorFile);
       return yield* CheckDesign.make({
         design,
         run: true,

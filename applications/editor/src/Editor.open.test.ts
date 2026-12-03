@@ -139,7 +139,7 @@ describe('OpenDesign', () => {
     'opens the diagram of signals $name of the program `design`, with the values of its parameters',
     ({ name, json }) =>
       Effect.gen(function* () {
-        const design = Schema.decodeExit(Design.Design)(json);
+        const design = Schema.decodeUnknownExit(Design.Design)(json);
 
         const message = yield* OpenDesign.make({
           file: new File([JSON.stringify(json)], name, { type: 'application/json' }),

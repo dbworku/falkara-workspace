@@ -19,6 +19,38 @@ export { Box } from '#src/Design.theory';
 /** A schema of a wire, as the theory states it: the composition of two boxes, from an output port of one to an input port of the other. */
 export { Wire } from '#src/Design.theory';
 
+/** A schema of the package of npm that the program of a design ships as, its name and how it ships, one of `packageKinds`, as the theory states it, which Lean reads and keeps none of. */
+export { Package, packageKinds } from '#src/Design.theory';
+
+/** The longest name that npm takes for a package, its scope included. */
+const packageNameLength = 214;
+
+/**
+ * Tells whether a text is a name that npm takes for a new package: at most 214 characters, in
+ * lowercase, of letters, digits, `-`, `.`, `_` and `~`, not opening with `.` or `_`, under a scope
+ * `@scope/` where it has one.
+ *
+ * @param name The text to tell of.
+ */
+export const isPackageName = (name: string): boolean =>
+  name.length <= packageNameLength &&
+  /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/.test(name);
+
+/**
+ * Gives the name of a package that a design file suggests, its name without its extensions in
+ * lowercase, every run of what npm takes in no name a `-`, or `design` where nothing of it is left.
+ *
+ * @param file The name of the design file, or none for a design never opened or saved.
+ */
+export const packageNameOf = (file: string | null): string => {
+  const suggested = (file ?? '')
+    .replace(/\..*$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-._~]+/g, '-')
+    .replace(/^[-._]+|[-.]+$/g, '');
+  return isPackageName(suggested) && suggested !== '' ? suggested : 'design';
+};
+
 /** A schema of the design file: the boxes of an application and the wires between them, as the theory states it, which Lean is to elaborate later, with its type. No two boxes share an id, every wire joins boxes of the design, and no input port takes more than one wire, the invariants of a design that `theory/Checker/Design/Read.lean` states once and refuses a file by, and the program `design` writes as the checks of the schema with the same messages, so that a design read from a file is one the editor could have made. */
 export { Design } from '#src/Design.theory';
 
@@ -52,22 +84,23 @@ export const empty: Theory.Design = { boxes: [], wires: [] };
 export const add =
   (box: Theory.Box) =>
   (design: Theory.Design): Theory.Design => ({
+    ...design,
     boxes: [...design.boxes, box],
-    wires: design.wires,
   });
 
 /** The design with the box of an id moved to a position. */
 export const move =
   (id: string, position: Theory.Position) =>
   (design: Theory.Design): Theory.Design => ({
+    ...design,
     boxes: design.boxes.map((box) => (box.id === id ? { ...box, position } : box)),
-    wires: design.wires,
   });
 
 /** The design without the box of an id and without every wire that left or entered it, as a wire joins two boxes of the design. */
 export const remove =
   (id: string) =>
   (design: Theory.Design): Theory.Design => ({
+    ...design,
     boxes: design.boxes.filter((box) => box.id !== id),
     wires: design.wires.filter((wire) => wire.from.box !== id && wire.to.box !== id),
   });
@@ -76,7 +109,7 @@ export const remove =
 export const connect =
   (wire: Theory.Wire) =>
   (design: Theory.Design): Theory.Design => ({
-    boxes: design.boxes,
+    ...design,
     wires: [
       ...design.wires.filter(
         (drawn) => drawn.to.box !== wire.to.box || drawn.to.port !== wire.to.port,
@@ -89,7 +122,7 @@ export const connect =
 export const disconnect =
   (to: Theory.Port) =>
   (design: Theory.Design): Theory.Design => ({
-    boxes: design.boxes,
+    ...design,
     wires: design.wires.filter((wire) => wire.to.box !== to.box || wire.to.port !== to.port),
   });
 
@@ -97,6 +130,7 @@ export const disconnect =
 export const rename =
   (id: string, name: string) =>
   (design: Theory.Design): Theory.Design => ({
+    ...design,
     boxes: design.boxes.map((box) =>
       box.id !== id
         ? box
@@ -104,25 +138,34 @@ export const rename =
           ? Struct.omit(box, ['name'])
           : { ...box, name: name.trim() },
     ),
-    wires: design.wires,
   });
 
 /** The design with a parameter of the box of an id written anew. */
 export const setParameter =
   (id: string, name: string, value: string) =>
   (design: Theory.Design): Theory.Design => ({
+    ...design,
     boxes: design.boxes.map((box) =>
       box.id === id ? { ...box, parameters: { ...box.parameters, [name]: value } } : box,
     ),
-    wires: design.wires,
   });
 
 /** The design with the value of a parameter of the box of an id given anew. */
 export const setValue =
   (id: string, name: string, value: Value.Value) =>
   (design: Theory.Design): Theory.Design => ({
+    ...design,
     boxes: design.boxes.map((box) =>
       box.id === id ? { ...box, values: { ...box.values, [name]: value } } : box,
     ),
-    wires: design.wires,
   });
+
+/**
+ * The design with its package of npm chosen, or with none where none is given.
+ *
+ * @param chosen The name and the kind of the package, or none.
+ */
+export const setPackage =
+  (chosen: Theory.Package | null) =>
+  (design: Theory.Design): Theory.Design =>
+    chosen === null ? Struct.omit(design, ['package']) : { ...design, package: chosen };

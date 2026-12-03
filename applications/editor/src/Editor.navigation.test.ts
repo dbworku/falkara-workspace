@@ -185,7 +185,7 @@ describe('clear', () => {
   });
 
   it.effect(
-    'clears every box and wire in one step, which undo brings back exactly, the file keeping its name',
+    'clears every box and wire in one step, which undo brings back exactly, the file keeping its name and the design its package',
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
@@ -198,7 +198,10 @@ describe('clear', () => {
 
         story.send(EditorMessage.ClickedClear());
 
-        expect(story.model.design).toStrictEqual(Design.empty);
+        expect(story.model.design).toStrictEqual({
+          ...Design.empty,
+          package: { name: 'accumulator', kind: 'library' },
+        });
         expect(story.model.selected).toBeNull();
         expect(story.model.check).toBeNull();
         expect(story.model.file?.name).toBe('Accumulator.wiring.json');

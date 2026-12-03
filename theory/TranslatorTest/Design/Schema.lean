@@ -165,9 +165,14 @@ open Translator Translator.Schema
     let reads := (Design.read name (withoutField field.name path json).compress).toOption.isSome
     if reads == field.optional then none
     else some s!"{name}: without `{field.name}` at {path}, the reading reads {reads}"
-  -- The samples hold an object of every definition of the form.
-  let unheld := (design.definitions.map (·.name)).filter fun name ↦
-    !objects.any fun (_, _, _, definition, _) ↦ definition == name
+  -- The samples hold an object of every definition of the form, and a field of every list of names.
+  let unheld := design.definitions.filterMap fun
+    | .literals name .. =>
+      if objects.any fun (_, _, _, _, fields) ↦ fields.any (·.shape == .literal name) then none
+      else some name
+    | definition =>
+      if objects.any fun (_, _, _, held, _) ↦ held == definition.name then none
+      else some definition.name
   -- The diagnostics take the form, with no field that the form lacks.
   let unwritten := diagnostics.flatMap fun diagnostics ↦
     match Lean.Json.parse diagnostics.render with
