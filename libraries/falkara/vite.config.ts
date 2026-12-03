@@ -8,6 +8,8 @@ export default defineConfig({
       { from: '../../applications/checker/build/checker.mjs', to: 'dist/checker' },
       { from: '../../applications/checker/build/checker.wasm', to: 'dist/checker' },
       { from: '../../applications/checker/assets/Simulation.export', to: 'dist/checker' },
+      // The command `edit` serves the editor and its checker for workerd, which `applications/checker/scripts/SelfHosted.ts` writes after the editor is built.
+      { from: '../../applications/checker/build/self-hosted', to: 'dist' },
     ],
   },
   test: {
