@@ -1,7 +1,7 @@
 import { DevToolsVite } from '@effect/ui-devtools/node';
-import * as HtmlServerVite from '@effect/ui/html/HtmlServerVite';
 import stylex from '@stylexjs/unplugin';
 import { Effect } from 'effect';
+import * as HtmlServerVite from 'effect/ui/html/HtmlServerVite';
 import { defineConfig } from 'vite-plus';
 
 import * as CheckDesignVite from './CheckDesignVite';

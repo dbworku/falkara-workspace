@@ -1,6 +1,6 @@
-import { Command } from '@effect/ui';
-import { HtmlCommand } from '@effect/ui/html';
 import { Array, Option } from 'effect';
+import { Command } from 'effect/ui';
+import { HtmlCommand } from 'effect/ui/html';
 
 import { canvas } from '#src/CanvasView';
 import { fitting, gliding, selecting, undone, withoutEverything } from '#src/Changes';

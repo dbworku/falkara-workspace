@@ -1,9 +1,9 @@
-// @vitest-environment happy-dom
-import { HtmlCommand, HtmlFiles } from '@effect/ui/html';
-import { HtmlLocator, HtmlScene, ssr } from '@effect/ui/html/testing';
-import { Locator, Story, TestHost } from '@effect/ui/testing';
 import { afterEach, describe, expect, it } from '@effect/vitest';
 import { Effect, Exit, Rational, Schema } from 'effect';
+// @vitest-environment happy-dom
+import { HtmlCommand, HtmlFiles } from 'effect/ui/html';
+import { HtmlLocator, HtmlScene, ssr } from 'effect/ui/html/testing';
+import { Locator, Story, TestHost } from 'effect/ui/testing';
 
 import * as Design from '#src/Design';
 import { Editor } from '#src/Editor';

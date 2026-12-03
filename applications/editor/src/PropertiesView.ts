@@ -1,6 +1,6 @@
-import { Button, Checkbox, Field, Input } from '@effect/ui-kit';
 import * as stylex from '@stylexjs/stylex';
 import { Array, Function, HashMap, Option, Predicate, Rational, Record, Result } from 'effect';
+import { Button, Checkbox, Field, Input } from 'effect/ui/kit';
 
 import type * as Design from '#src/Design';
 import type * as Diagnostics from '#src/Diagnostics';

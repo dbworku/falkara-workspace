@@ -1,8 +1,8 @@
 import { Clipboard } from '@effect/platform-browser';
-import { Component, Head, Subscription } from '@effect/ui';
-import { HtmlSubscription } from '@effect/ui/html';
 import { Clock, Duration, Effect, Exit, Layer, Option, Schema, Stream } from 'effect';
 import { FetchHttpClient } from 'effect/http';
+import { Component, Head, Subscription } from 'effect/ui';
+import { HtmlSubscription } from 'effect/ui/html';
 
 import { boxUpdate } from '#src/BoxUpdate';
 import { canvasUpdate } from '#src/CanvasUpdate';

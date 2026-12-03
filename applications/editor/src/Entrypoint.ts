@@ -1,5 +1,5 @@
-import { BrowserHost, HtmlHydrate } from '@effect/ui/html';
 import { Effect, Layer, Option, Schema } from 'effect';
+import { BrowserHost, HtmlHydrate } from 'effect/ui/html';
 
 import { Editor } from '#src/Editor';
 

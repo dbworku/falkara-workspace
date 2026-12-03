@@ -1,7 +1,7 @@
-import { HtmlServer } from '@effect/ui/html';
 import { Effect } from 'effect';
 import { HttpRouter, HttpServerResponse } from 'effect/http';
-import { document } from 'virtual:@effect/ui/document';
+import { HtmlServer } from 'effect/ui/html';
+import { document } from 'virtual:effect/ui/document';
 
 import { Editor } from '#src/Editor';
 

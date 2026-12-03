@@ -1,6 +1,6 @@
-import { Button } from '@effect/ui-kit';
 import * as stylex from '@stylexjs/stylex';
 import { Array, Option } from 'effect';
+import { Button } from 'effect/ui/kit';
 
 import {
   EditorDef,

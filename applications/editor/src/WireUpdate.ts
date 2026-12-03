@@ -1,6 +1,6 @@
-import { Command, UiStruct } from '@effect/ui';
-import { HtmlCommand } from '@effect/ui/html';
 import { Option, Result } from 'effect';
+import { Command, UiStruct } from 'effect/ui';
+import { HtmlCommand } from 'effect/ui/html';
 
 import { canvas, refusalOf } from '#src/CanvasView';
 import { recorded, selecting, withToast } from '#src/Changes';

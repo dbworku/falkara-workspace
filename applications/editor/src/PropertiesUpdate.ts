@@ -1,6 +1,6 @@
-import { Command } from '@effect/ui';
-import { HtmlCommand } from '@effect/ui/html';
 import { Array, Option, Predicate, Schema, Struct } from 'effect';
+import { Command } from 'effect/ui';
+import { HtmlCommand } from 'effect/ui/html';
 
 import { canvas } from '#src/CanvasView';
 import { copyOf, recorded, selecting, withCopy, withoutSelection } from '#src/Changes';

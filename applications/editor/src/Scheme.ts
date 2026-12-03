@@ -1,8 +1,8 @@
-import { Command, Component, UiSchema } from '@effect/ui';
-import { Html, HtmlCommand, HtmlHead } from '@effect/ui/html';
 import * as stylex from '@stylexjs/stylex';
 import { Effect, Layer, Schema } from 'effect';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
+import { Command, Component, UiSchema } from 'effect/ui';
+import { Html, HtmlCommand, HtmlHead } from 'effect/ui/html';
 
 import { localStorage } from '#src/Storage';
 import { styled } from '#src/Styled';

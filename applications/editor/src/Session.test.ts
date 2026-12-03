@@ -1,8 +1,8 @@
-import { Story } from '@effect/ui/testing';
 import { describe, expect, it } from '@effect/vitest';
 import { Effect, Fiber, Layer } from 'effect';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
 import { TestClock } from 'effect/testing';
+import { Story } from 'effect/ui/testing';
 
 import * as Geometry from '#src/Geometry';
 import {

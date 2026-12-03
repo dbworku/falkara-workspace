@@ -1,8 +1,8 @@
-import { HtmlCommand } from '@effect/ui/html';
-import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing';
-import { Locator, Story } from '@effect/ui/testing';
 import { describe, expect, it } from '@effect/vitest';
 import { Effect, Option } from 'effect';
+import { HtmlCommand } from 'effect/ui/html';
+import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing';
+import { Locator, Story } from 'effect/ui/testing';
 
 import { Editor } from '#src/Editor';
 import { EditorMessage, outlineActiveOf } from '#src/EditorDefinition';

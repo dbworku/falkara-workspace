@@ -1,6 +1,6 @@
-import { Button, Field, Input, RadioGroup } from '@effect/ui-kit';
 import * as stylex from '@stylexjs/stylex';
 import { Cause, Exit, Option } from 'effect';
+import { Button, Field, Input, RadioGroup } from 'effect/ui/kit';
 
 import * as Design from '#src/Design';
 import {

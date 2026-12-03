@@ -1,7 +1,7 @@
-import { Command } from '@effect/ui';
-import { HtmlFiles } from '@effect/ui/html';
 import { Effect, Option, Schema } from 'effect';
 import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
+import { Command } from 'effect/ui';
+import { HtmlFiles } from 'effect/ui/html';
 
 import { withProblem, withToast } from '#src/Changes';
 import * as Design from '#src/Design';

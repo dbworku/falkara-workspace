@@ -1,6 +1,6 @@
-import { Field, Input } from '@effect/ui-kit';
-import { Html } from '@effect/ui/html';
 import * as stylex from '@stylexjs/stylex';
+import { Html } from 'effect/ui/html';
+import { Field, Input } from 'effect/ui/kit';
 
 import {
   EditorDef,

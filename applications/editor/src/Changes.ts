@@ -1,6 +1,6 @@
-import { UiStruct } from '@effect/ui';
-import { HtmlCommand } from '@effect/ui/html';
 import { Array, Option } from 'effect';
+import { UiStruct } from 'effect/ui';
+import { HtmlCommand } from 'effect/ui/html';
 
 import { canvas } from '#src/CanvasView';
 import * as Design from '#src/Design';

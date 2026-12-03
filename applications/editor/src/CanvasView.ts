@@ -1,7 +1,7 @@
-import { Button, Input, Toggle } from '@effect/ui-kit';
-import { Html } from '@effect/ui/html';
 import * as stylex from '@stylexjs/stylex';
 import { Array, HashMap, Option, Result, Schema } from 'effect';
+import { Html } from 'effect/ui/html';
+import { Button, Input, Toggle } from 'effect/ui/kit';
 
 import { checkChip, checkStatusOf } from '#src/CheckView';
 import type * as Design from '#src/Design';
@@ -830,7 +830,7 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
           ? undefined
           : EditorMessage.CancelledCanvas({ pointer: pointerId }),
       )
-      .on('mouseleave', EditorMessage.LeftCanvas())
+      .on('pointerleave', EditorMessage.LeftCanvas())
       // The arrows pan the view; Tab steps through the boxes, but Shift and Tab with nothing selected leaves the canvas, as focus would; the key of the context menu, or Shift and F10, opens it.
       .on(
         'keydown',
@@ -929,8 +929,13 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
                       EditorMessage.OpenedMenu({ x, y, target: { _tag: 'Wire', to: wire.to } }),
                     { preventDefault: true },
                   )
-                  .on('mouseenter', EditorMessage.EnteredWire({ to: wire.to }))
-                  .on('mouseleave', EditorMessage.LeftWire()),
+                  // A mouse or a pen rests on a wire; a touch taps it, which selects it rather than hovers.
+                  .on('pointerenter', ({ pointerType }) =>
+                    pointerType === 'touch'
+                      ? undefined
+                      : EditorMessage.EnteredWire({ to: wire.to }),
+                  )
+                  .on('pointerleave', EditorMessage.LeftWire()),
               ];
             }),
             // The wire a drag draws, from its output port to the input port it snaps to, or to the pointer, in the danger over a port that does not take it.
@@ -1425,8 +1430,13 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
               common.toast,
               toast.kind === 'error' && styles.toastError,
             )
-              .on('mouseenter', EditorMessage.HoveredToast({ id: toast.id, paused: true }))
-              .on('mouseleave', EditorMessage.HoveredToast({ id: toast.id, paused: false }))
+              // A mouse or a pen resting on the notification holds it; a touch only taps it.
+              .on('pointerenter', ({ pointerType }) =>
+                pointerType === 'touch'
+                  ? undefined
+                  : EditorMessage.HoveredToast({ id: toast.id, paused: true }),
+              )
+              .on('pointerleave', EditorMessage.HoveredToast({ id: toast.id, paused: false }))
               .on('pointerdown', () => undefined)
               .on('click', () => undefined)
               .on('dblclick', () => undefined)

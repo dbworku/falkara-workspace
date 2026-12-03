@@ -1,6 +1,6 @@
-import { Command, UiStruct } from '@effect/ui';
-import { HtmlCommand } from '@effect/ui/html';
 import { Array, Option, Schema } from 'effect';
+import { Command, UiStruct } from 'effect/ui';
+import { HtmlCommand } from 'effect/ui/html';
 
 import { boxElement, canvas, firstPort, renameField } from '#src/CanvasView';
 import {

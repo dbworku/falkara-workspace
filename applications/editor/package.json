@@ -10,18 +10,16 @@
     "#src/*": "./src/*.ts"
   },
   "dependencies": {
-    "@effect/platform-browser": "4.1.6",
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@e0b7cec",
-    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@e0b7cec",
+    "@effect/platform-browser": "4.2.0",
     "@falkara/presentation": "*",
     "@falkara/simulation": "*",
     "@stylexjs/stylex": "0.19.2",
-    "effect": "4.1.6"
+    "effect": "4.2.0"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.1.6",
-    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@e0b7cec",
-    "@effect/vitest": "4.1.6",
+    "@effect/platform-node": "4.2.0",
+    "@effect/ui-devtools": "4.2.0",
+    "@effect/vitest": "4.2.0",
     "@stylexjs/unplugin": "0.19.2",
     "happy-dom": "21.0.4",
     "vitest": "5.1.1"

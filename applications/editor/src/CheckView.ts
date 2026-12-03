@@ -1,6 +1,6 @@
-import { Button } from '@effect/ui-kit';
 import * as stylex from '@stylexjs/stylex';
 import { Option } from 'effect';
+import { Button } from 'effect/ui/kit';
 
 import { EditorDef, EditorMessage, type EditorModel, isStale } from '#src/EditorDefinition';
 import * as Glyph from '#src/Glyph';

@@ -6,7 +6,7 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        // The modules Effect still marks unstable that the build and the development server of the editor rest on by choice: the rational numbers the values of the design language are worked out in and a value of a parameter holds, with their schema, and the services of Node.js, the files, the paths, the child processes, and the HTTP request and response with which the development server has the program `design` check a design.
+        // The modules Effect still marks unstable that the build and the development server of the editor rest on by choice: the rational numbers the values of the design language are worked out in and a value of a parameter holds, with their schema, and the services of Node.js, the files, the paths, the child processes, and the HTTP request and response with which the development server has the program `design` check a design, and the Vite plugin of Effect UI, which prerenders the document of the editor.
         "allowedUnstableApis": [
           "effect/Rational",
           "effect/Schema#Rational",
@@ -14,10 +14,11 @@
           "effect/FileSystem",
           "effect/Path",
           "effect/process",
-          "effect/http"
+          "effect/http",
+          "effect/ui"
         ],
-        // The packages marked experimental that the build of the editor rests on by choice: the Vite plugin of Effect UI and its devtools, every API of which is experimental.
-        "allowedExperimentalApis": ["@effect/ui", "@effect/ui-devtools"]
+        // The package marked experimental that the build of the editor rests on by choice: the devtools of Effect UI, every API of which is experimental.
+        "allowedExperimentalApis": ["@effect/ui-devtools"]
       }
     ], // Effect rules checked by the Effect language service on top of TypeScript.
     "types": ["node"] // Host API checked against Node.js 22.

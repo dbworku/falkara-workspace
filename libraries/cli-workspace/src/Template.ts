@@ -1,5 +1,5 @@
 import type { Files } from '@falkara/cli-core';
-import { Effect, FileSystem, Path } from 'effect';
+import { Effect, FileSystem, Path, PathFilter } from 'effect';
 
 import * as Package from '#src/Package';
 
@@ -42,7 +42,8 @@ export const forWorkspace = Effect.fnUntraced(function* (workspace: Workspace) {
       const files: Array<Files.File> = [];
       for (const template of ['common', workspace.kind]) {
         const root = yield* path.fromFileUrl(new URL(`templates/${template}/`, import.meta.url));
-        const entries = yield* fileSystem.glob('**', { root, dot: true });
+        // Every file of the template, those whose names start with a dot included.
+        const entries = yield* fileSystem.glob(PathFilter.select('**', { dot: true }), { root });
         for (const entry of entries) {
           const absolute = path.join(root, entry);
           const info = yield* fileSystem.stat(absolute);

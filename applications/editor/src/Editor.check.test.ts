@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { Clipboard } from '@effect/platform-browser';
-import { Component } from '@effect/ui';
-import { HtmlLocator, HtmlScene, ssr } from '@effect/ui/html/testing';
-import { Locator, Story, TestHost } from '@effect/ui/testing';
 import { afterEach, describe, expect, it } from '@effect/vitest';
 import { Effect, Layer, Option, Rational, Schema } from 'effect';
 import { HttpClient, HttpClientResponse } from 'effect/http';
+import { Component } from 'effect/ui';
+import { HtmlLocator, HtmlScene, ssr } from 'effect/ui/html/testing';
+import { Locator, Story, TestHost } from 'effect/ui/testing';
 
 import * as Capabilities from '#src/Capabilities';
 import { CheckDesign, ExportProgram } from '#src/CheckUpdate';

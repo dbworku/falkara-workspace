@@ -1,5 +1,5 @@
-import { Button } from '@effect/ui-kit';
 import * as stylex from '@stylexjs/stylex';
+import { Button } from 'effect/ui/kit';
 
 import { EditorDef, EditorMessage, type EditorModel, selectedBoxesOf } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';

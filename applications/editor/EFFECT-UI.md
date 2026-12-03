@@ -1,6 +1,6 @@
 # Limitations of Effect UI met in the editor
 
-Every limitation of `@effect/ui`, `@effect/ui-kit` and `@effect/ui-devtools` met while building the editor, as it was met. Each entry says what was tried, what happened, the workaround, and where the source shows it. Source paths are those of the Effect-TS/ui repository at commit `e0b7cec`, the snapshot the editor installs.
+Every limitation of Effect UI met while building the editor, as it was met. Each entry says what was tried, what happened, the workaround, and where the source shows it. The editor first installed `@effect/ui`, `@effect/ui-kit` and `@effect/ui-devtools` from commit `e0b7cec` of the Effect-TS/ui repository, and the source paths of the entries are of that snapshot. Since Effect 4.2.0, which the editor installs now, the framework is `effect/ui` and the kit `effect/ui/kit`, their source under `packages/effect/src/ui` of the Effect repository, and the devtools are `@effect/ui-devtools` 4.2.0 on npm. An entry that names 4.2.0 was read again against it; the figures of size are of the snapshot and were not measured again.
 
 Nothing here was run in a browser: the editor is verified by `vp check`, `vp test` and `vp build` alone, so every entry rests on the source, the types and the test harnesses.
 
@@ -12,6 +12,7 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** every use is the error `TS377135 … is an experimental API. effect(experimentalApiUsage)`, 18 errors on the first check, as every export carries `@stability experimental`.
 - **Workaround:** `allowedExperimentalApis` lists the packages in each `tsconfig.*.json` of the editor. `plugins` is an array, which `extends` replaces whole, so each config repeats the plugin entry of `tsconfig.base.json` with the unstable modules it needs.
 - **Source:** `packages/ui/src/html/Html.ts` (66 `@stability experimental` tags), `packages/ui/src/Component.ts` (115), `packages/ui-kit/src/Button.ts:77`.
+- **Effect 4.2.0:** resolved in part. `effect/ui` is marked unstable, not experimental, and is allowed in `allowedUnstableApis` like the other unstable modules of Effect; only `@effect/ui-devtools` stays in `allowedExperimentalApis`, in `tsconfig.node.json`.
 
 ### 2. The packages are only on pkg.pr.new, all at version 0.0.0
 
@@ -19,6 +20,7 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** npm 12 refused with `EALLOWREMOTE`, as the workspace's `.npmrc` did not allow remote tarballs. Every snapshot is version `0.0.0`, so the version says nothing about the commit, and the lockfile tells snapshots apart by URL alone.
 - **Workaround:** `allow-remote=root` in the workspace `.npmrc`.
 - **Source:** `packages/ui/package.json:4`, `packages/ui-kit/package.json:4`, `packages/ui-devtools/package.json:4`.
+- **Effect 4.2.0:** resolved. The framework and the kit ship inside `effect`, and `@effect/ui-devtools` is on npm at 4.2.0, so `allow-remote=root` is gone from `.npmrc`.
 
 ### 3. The kit asks for a newer Effect than the framework it builds on
 
@@ -26,6 +28,7 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** `@effect/ui` and `@effect/ui-devtools` accept `effect ^4.1.4`, `@effect/ui-kit` needs `^4.1.6`, so the kit alone forces the move.
 - **Workaround:** the workspace moved to `effect` 4.1.6.
 - **Source:** `packages/ui/package.json:110`, `packages/ui-devtools/package.json:87`, `packages/ui-kit/package.json:69`.
+- **Effect 4.2.0:** resolved. The kit and the framework are one release of `effect`.
 
 ### 4. Nothing ties the kit to the snapshot of the framework it was built against
 
@@ -33,6 +36,7 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** published, its peer range is `"@effect/ui": "^0.0.0"`, which every snapshot satisfies, so a kit and a framework of different commits install without a warning.
 - **Workaround:** the same commit is written by hand in all three URLs of `package.json`.
 - **Source:** `packages/ui-kit/package.json:68` (`workspace:^`, published as `^0.0.0`).
+- **Effect 4.2.0:** resolved. The kit is a module of `effect`, so no range is left to drift.
 
 ## Events
 
@@ -134,6 +138,7 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** the README says to add the plugin "and keep `DevTools.layer()` in the app"; the plugin's own documentation says "No changes to the app's entry module are needed in development", and its `overlay` option, on by default, mounts the overlay itself.
 - **Workaround:** the editor follows the source and mounts nothing in its entry module. Not verified, as no development server was run.
 - **Source:** `packages/ui-devtools/README.md:67`, `packages/ui-devtools/src/node/DevToolsVite.ts:17`, `packages/ui-devtools/src/node/DevToolsVite.ts:63-68`.
+- **Effect 4.2.0:** resolved. The README of `@effect/ui-devtools` 4.2.0 says the plugin mounts the overlay "with no change to the app's entry module", as the plugin does.
 
 ## Size
 
@@ -205,6 +210,7 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** the output port holds the pointer for the drag, as entry 7 and entry 8 leave no other way to follow it, so no other element gets an event or a hover from it. The events have no `pointerenter` or `pointerover`, a payload names no element under the pointer, and a handler cannot ask the document for one.
 - **Workaround:** the port under the pointer is worked out from the geometry of the boxes in the Model (`aimedOf` in `src/EditorDefinition.ts`), and is styled from the Model rather than by `:hover`. That needs the pointer on the canvas, which entry 5 withholds: as a press becomes a drag the canvas is measured with `HtmlCommand.measure`, one round trip through `update`, and a drag released before the measurement returns draws nothing. The canvas scrolling under a drag is not followed.
 - **Source:** `packages/ui/src/html/Html.ts:768-795`, `packages/ui/src/html/Html.ts:649-667`, `packages/ui/src/html/HtmlCommand.ts:301-312`.
+- **Effect 4.2.0:** still holds. The events now have `pointerenter` and `pointerleave`, with a `PointerPayload`, in place of `mouseenter` and `mouseleave`, which the editor took up for the hover of a wire and of a row of the outline; a captured pointer still sends them to no other element.
 
 ## The design file
 
@@ -253,6 +259,7 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** no event or Subscription says the size of an element or of the window, as `HtmlSubscription.WindowEvents` has `focus` and `blur` alone and a view cannot read layout (entry 12), and a size kept in the Model would go stale as the window is resized.
 - **Workaround:** every zoom by a button or a key, every choice in the inspector and the second finger of a pinch measure the panel with `HtmlCommand.measure`, one round trip through `update` each; a measurement that finds no panel zooms about its corner and brings nothing into view. Every Story and Scene step that zooms resolves the measurement.
 - **Source:** `packages/ui/src/html/HtmlSubscription.ts:80-83`, `packages/ui/src/html/HtmlCommand.ts:294-312`.
+- **Effect 4.2.0:** still holds for the panel. `HtmlSubscription.WindowEvents` now has `resize` and `scroll`, the size of the window alone, which says nothing of a panel that folds.
 
 ### 33. All the keys the document hears go through one handler
 
@@ -260,6 +267,7 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** an instance has one listener per document event and phase, keyed `@effect/ui/html/document:"keydown"`, and listing a second fails the instance as a duplicate key.
 - **Workaround:** one `HtmlSubscription.shortcuts` table, whose rows for Escape and Delete the Model adds and drops. The editor therefore always has a document Subscription, where before it had none while nothing was selected, and the test of that became a Scene test that Escape is ignored.
 - **Source:** `packages/ui/src/html/HtmlSubscription.ts:274-279`, `packages/ui/src/html/HtmlSubscription.ts:336-340`.
+- **Effect 4.2.0:** still holds, the key now `effect/ui/html/document:"keydown"` (`src/ui/html/HtmlSubscription.ts:296`).
 
 ## Dragging from the palette
 
@@ -379,6 +387,7 @@ Nothing here was run in a browser: the editor is verified by `vp check`, `vp tes
 - **Happened:** `HtmlSubscription.shortcuts` listens for `keydown`, and an instance has one `keydown` listener on the document, so a second `onDocument("keydown", …)` beside the table would replace it.
 - **Workaround:** Space going down is a row of the table, offered only while the pointer is over the canvas, and Space coming up is an `onDocument("keyup", …)` of its own, offered only while Space is held.
 - **Source:** `packages/ui/src/html/HtmlSubscription.ts:353-358`.
+- **Effect 4.2.0:** still holds (`src/ui/html/HtmlSubscription.ts:350`).
 
 ## The inspector as an inspector
 

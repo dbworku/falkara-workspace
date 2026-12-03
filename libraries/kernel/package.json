@@ -10,6 +10,6 @@
     ".": "./src/Kernel.ts"
   },
   "dependencies": {
-    "effect": "4.1.6"
+    "effect": "4.2.0"
   }
 }

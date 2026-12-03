@@ -1,6 +1,6 @@
-import { UiSchema } from '@effect/ui';
-import { Html } from '@effect/ui/html';
 import { Array, HashMap, Option, Result, Schema } from 'effect';
+import { UiSchema } from 'effect/ui';
+import { Html } from 'effect/ui/html';
 
 import * as Capabilities from '#src/Capabilities';
 import {

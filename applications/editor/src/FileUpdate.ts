@@ -1,7 +1,7 @@
 import { Clipboard } from '@effect/platform-browser';
-import { Command } from '@effect/ui';
-import { HtmlCommand, HtmlFiles } from '@effect/ui/html';
 import { Array, Effect, Exit, Option, Result, Schema } from 'effect';
+import { Command } from 'effect/ui';
+import { HtmlCommand, HtmlFiles } from 'effect/ui/html';
 
 import { recorded, selecting, withToast } from '#src/Changes';
 import * as Design from '#src/Design';

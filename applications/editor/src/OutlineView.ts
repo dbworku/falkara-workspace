@@ -1,6 +1,6 @@
-import { Input } from '@effect/ui-kit';
-import { Html } from '@effect/ui/html';
 import * as stylex from '@stylexjs/stylex';
+import { Html } from 'effect/ui/html';
+import { Input } from 'effect/ui/kit';
 
 import {
   EditorDef,
@@ -141,7 +141,7 @@ export const outline = EditorDef.fragment((h, model: EditorModel) => {
                     : undefined,
               { preventDefault: true },
             )
-            .on('mouseleave', EditorMessage.HoveredOutline({ entity: null }))
+            .on('pointerleave', EditorMessage.HoveredOutline({ entity: null }))
             .children(
               rows.map(({ key, entity, box }) => {
                 const isSelected =
@@ -162,7 +162,10 @@ export const outline = EditorDef.fragment((h, model: EditorModel) => {
                   })
                   .on('click', EditorMessage.ClickedOutlineRow({ key }))
                   .on('focusin', EditorMessage.FocusedOutlineRow({ key }))
-                  .on('mouseenter', EditorMessage.HoveredOutline({ entity }));
+                  // A mouse or a pen resting on the row highlights what it shows; a touch taps it, which selects.
+                  .on('pointerenter', ({ pointerType }) =>
+                    pointerType === 'touch' ? undefined : EditorMessage.HoveredOutline({ entity }),
+                  );
                 if (entity._tag === 'Box') {
                   const messages = refusals
                     .filter((refusal) => refusal.box === box.id)

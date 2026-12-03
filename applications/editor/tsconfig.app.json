@@ -6,19 +6,18 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        // The modules Effect still marks unstable that the editor builds on by choice: the rational numbers the values of the design language are worked out in and a value of a parameter holds, with their schema, the HTTP router and response the prerendered document is answered with and the HTTP client the design is posted to the translator with, the clipboard of the browser the design file is copied to, and the key-value store the chosen color scheme is kept in.
+        // The modules Effect still marks unstable that the editor builds on by choice: the rational numbers the values of the design language are worked out in and a value of a parameter holds, with their schema, the HTTP router and response the prerendered document is answered with and the HTTP client the design is posted to the translator with, the clipboard of the browser the design file is copied to, the key-value store the chosen color scheme is kept in, and Effect UI with its kit, which the editor is built with.
         "allowedUnstableApis": [
           "effect/Rational",
           "effect/Schema#Rational",
           "effect/http",
           "@effect/platform-browser",
-          "effect/persistence"
-        ],
-        // The packages marked experimental that the editor builds on by choice: Effect UI and its kit, every API of which is experimental.
-        "allowedExperimentalApis": ["@effect/ui", "@effect/ui-kit"]
+          "effect/persistence",
+          "effect/ui"
+        ]
       }
     ], // Effect rules checked by the Effect language service on top of TypeScript.
-    "types": ["vite-plus/client", "@effect/ui/html/HtmlServerViteDocument"] // Host API checked against the client of Vite+ and the document module of the Vite plugin of Effect UI.
+    "types": ["vite-plus/client", "effect/ui/html/HtmlServerViteDocument"] // Host API checked against the client of Vite+ and the document module of the Vite plugin of Effect UI.
   },
   "include": ["src/**/*.ts"],
   "exclude": ["src/**/*.test.ts"]

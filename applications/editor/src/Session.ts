@@ -1,8 +1,8 @@
-import { Command, Component, UiSchema } from '@effect/ui';
-import { Html } from '@effect/ui/html';
 import * as stylex from '@stylexjs/stylex';
 import { Effect, Exit, Layer, Schema } from 'effect';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
+import { Command, Component, UiSchema } from 'effect/ui';
+import { Html } from 'effect/ui/html';
 
 import { Design } from '#src/Design';
 import { DesignFile, Group, View } from '#src/EditorDefinition';

@@ -1,9 +1,9 @@
-import { HtmlHead } from '@effect/ui/html';
-import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing';
-import { Locator, Story } from '@effect/ui/testing';
 import { describe, expect, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import * as KeyValueStore from 'effect/persistence/KeyValueStore';
+import { HtmlHead } from 'effect/ui/html';
+import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing';
+import { Locator, Story } from 'effect/ui/testing';
 
 import {
   ReadScheme,

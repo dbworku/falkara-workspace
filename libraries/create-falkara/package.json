@@ -34,8 +34,8 @@
     "prepack": "vp pack"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.1.6",
-    "effect": "4.1.6"
+    "@effect/platform-node": "4.2.0",
+    "effect": "4.2.0"
   },
   "engines": {
     "node": "^22.11.0 || ^24.11.0 || ^26.13.0"
