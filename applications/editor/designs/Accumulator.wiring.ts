@@ -13,21 +13,17 @@ export const machine = MealyMachine.feedback(
   MealyMachine.series(
     MealyMachine.series(
       MealyMachine.ofFunction(
-        (value: readonly [Rational.Rational, Rational.Rational]) =>
-          [value, [value[0], value[1]] as const] as const,
+        (value: readonly [Rational.Rational, Rational.Rational]) => [value[0], value[1]] as const,
       ),
-      MealyMachine.parallel(MealyMachine.identity(), box3),
+      box3,
     ),
-    MealyMachine.ofFunction(
-      (value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) =>
-        [value[1], value[1]] as const,
-    ),
+    MealyMachine.ofFunction((value: Rational.Rational) => [value, value] as const),
   ),
 );
 
 /** The term of the box `state` of the design, which the kernel of Lean checks. */
 export const state = [
-  [[undefined, [undefined, undefined] as const] as const, undefined] as const,
+  [[undefined, undefined] as const, undefined] as const,
   Rational.fromBigInt(0n),
 ] as const;
 

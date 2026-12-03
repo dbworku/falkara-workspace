@@ -5,7 +5,7 @@
   "types": {
     "box-3": "MealyMachine (Rat × Rat) Rat Id",
     "machine": "MealyMachine Rat Rat Id",
-    "state": "((PUnit.{1} × PUnit.{1} × PUnit.{1}) × PUnit.{1}) × Rat",
+    "state": "((PUnit.{1} × PUnit.{1}) × PUnit.{1}) × Rat",
     "inputs": "Stream' Rat",
     "outputs": "Stream' Rat"
   },
@@ -16,13 +16,13 @@
       "binding": "box3"
     },
     "machine": {
-      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1, value.2))\n      (MealyMachine.parallel MealyMachine.identity box3))\n    (MealyMachine.ofFunction fun value ↦ (value.2, value.2)))",
-      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value, [value[0], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box3)), MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) => [value[1], value[1]] as const)))",
+      "lean": "MealyMachine.feedback\n  (MealyMachine.series (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value.1, value.2)) box3)\n    (MealyMachine.ofFunction fun value ↦ (value, value)))",
+      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value[0], value[1]] as const), box3), MealyMachine.ofFunction((value: Rational.Rational) => [value, value] as const)))",
       "binding": "machine"
     },
     "state": {
-      "lean": "(((PUnit.unit, PUnit.unit, PUnit.unit), PUnit.unit), 0)",
-      "effect": "[[[undefined, [undefined, undefined] as const] as const, undefined] as const, Rational.fromBigInt(0n)] as const",
+      "lean": "(((PUnit.unit, PUnit.unit), PUnit.unit), 0)",
+      "effect": "[[[undefined, undefined] as const, undefined] as const, Rational.fromBigInt(0n)] as const",
       "binding": "state"
     },
     "inputs": {
@@ -52,11 +52,7 @@
         "first": {
           "_tag": "Pair",
           "first": { "_tag": "Unit" },
-          "second": {
-            "_tag": "Pair",
-            "first": { "_tag": "Unit" },
-            "second": { "_tag": "Box", "id": "box-3" }
-          }
+          "second": { "_tag": "Box", "id": "box-3" }
         },
         "second": { "_tag": "Unit" }
       },
@@ -77,42 +73,19 @@
             },
             "selection": {
               "_tag": "Pair",
-              "first": { "_tag": "Whole" },
-              "second": {
-                "_tag": "Pair",
-                "first": { "_tag": "First", "of": { "_tag": "Whole" } },
-                "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
-              }
+              "first": { "_tag": "First", "of": { "_tag": "Whole" } },
+              "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
             }
           },
-          "second": {
-            "_tag": "Parallel",
-            "first": {
-              "_tag": "Identity",
-              "type": {
-                "_tag": "Pair",
-                "first": { "_tag": "Rational" },
-                "second": { "_tag": "Rational" }
-              }
-            },
-            "second": { "_tag": "Box", "id": "box-3" }
-          }
+          "second": { "_tag": "Box", "id": "box-3" }
         },
         "second": {
           "_tag": "OfFunction",
-          "domain": {
-            "_tag": "Pair",
-            "first": {
-              "_tag": "Pair",
-              "first": { "_tag": "Rational" },
-              "second": { "_tag": "Rational" }
-            },
-            "second": { "_tag": "Rational" }
-          },
+          "domain": { "_tag": "Rational" },
           "selection": {
             "_tag": "Pair",
-            "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
-            "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
+            "first": { "_tag": "Whole" },
+            "second": { "_tag": "Whole" }
           }
         }
       }

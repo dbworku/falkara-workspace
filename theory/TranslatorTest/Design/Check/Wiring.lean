@@ -47,7 +47,7 @@ info: {
   "types": {
     "box-3": "MealyMachine (Rat × Rat) Rat Id",
     "machine": "MealyMachine Rat Rat Id",
-    "state": "((PUnit.{1} × PUnit.{1} × PUnit.{1}) × PUnit.{1}) × Rat",
+    "state": "((PUnit.{1} × PUnit.{1}) × PUnit.{1}) × Rat",
     "inputs": "Stream' Rat",
     "outputs": "Stream' Rat"
   },
@@ -58,13 +58,13 @@ info: {
       "binding": "box3"
     },
     "machine": {
-      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1, value.2))\n      (MealyMachine.parallel MealyMachine.identity box3))\n    (MealyMachine.ofFunction fun value ↦ (value.2, value.2)))",
-      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value, [value[0], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box3)), MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) => [value[1], value[1]] as const)))",
+      "lean": "MealyMachine.feedback\n  (MealyMachine.series (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value.1, value.2)) box3)\n    (MealyMachine.ofFunction fun value ↦ (value, value)))",
+      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value[0], value[1]] as const), box3), MealyMachine.ofFunction((value: Rational.Rational) => [value, value] as const)))",
       "binding": "machine"
     },
     "state": {
-      "lean": "(((PUnit.unit, PUnit.unit, PUnit.unit), PUnit.unit), 0)",
-      "effect": "[[[undefined, [undefined, undefined] as const] as const, undefined] as const, Rational.fromBigInt(0n)] as const",
+      "lean": "(((PUnit.unit, PUnit.unit), PUnit.unit), 0)",
+      "effect": "[[[undefined, undefined] as const, undefined] as const, Rational.fromBigInt(0n)] as const",
       "binding": "state"
     },
     "inputs": {
@@ -78,7 +78,7 @@ info: {
       "binding": "outputs"
     }
   },
-  "run": {"inputs":["box-1"],"outputs":[{"denominator":"1","numerator":"1"},{"denominator":"1","numerator":"3"},{"denominator":"1","numerator":"5"},{"denominator":"1","numerator":"7"},{"denominator":"1","numerator":"9"}],"state":{"_tag":"Pair","first":{"_tag":"Pair","first":{"_tag":"Pair","first":{"_tag":"Unit"},"second":{"_tag":"Pair","first":{"_tag":"Unit"},"second":{"_tag":"Box","id":"box-3"}}},"second":{"_tag":"Unit"}},"second":{"_tag":"Delay","id":"box-2"}},"term":{"_tag":"Feedback","body":{"_tag":"Series","first":{"_tag":"Series","first":{"_tag":"OfFunction","domain":{"_tag":"Pair","first":{"_tag":"Rational"},"second":{"_tag":"Rational"}},"selection":{"_tag":"Pair","first":{"_tag":"Whole"},"second":{"_tag":"Pair","first":{"_tag":"First","of":{"_tag":"Whole"}},"second":{"_tag":"Second","of":{"_tag":"Whole"}}}}},"second":{"_tag":"Parallel","first":{"_tag":"Identity","type":{"_tag":"Pair","first":{"_tag":"Rational"},"second":{"_tag":"Rational"}}},"second":{"_tag":"Box","id":"box-3"}}},"second":{"_tag":"OfFunction","domain":{"_tag":"Pair","first":{"_tag":"Pair","first":{"_tag":"Rational"},"second":{"_tag":"Rational"}},"second":{"_tag":"Rational"}},"selection":{"_tag":"Pair","first":{"_tag":"Second","of":{"_tag":"Whole"}},"second":{"_tag":"Second","of":{"_tag":"Whole"}}}}}}}
+  "run": {"inputs":["box-1"],"outputs":[{"denominator":"1","numerator":"1"},{"denominator":"1","numerator":"3"},{"denominator":"1","numerator":"5"},{"denominator":"1","numerator":"7"},{"denominator":"1","numerator":"9"}],"state":{"_tag":"Pair","first":{"_tag":"Pair","first":{"_tag":"Pair","first":{"_tag":"Unit"},"second":{"_tag":"Box","id":"box-3"}},"second":{"_tag":"Unit"}},"second":{"_tag":"Delay","id":"box-2"}},"term":{"_tag":"Feedback","body":{"_tag":"Series","first":{"_tag":"Series","first":{"_tag":"OfFunction","domain":{"_tag":"Pair","first":{"_tag":"Rational"},"second":{"_tag":"Rational"}},"selection":{"_tag":"Pair","first":{"_tag":"First","of":{"_tag":"Whole"}},"second":{"_tag":"Second","of":{"_tag":"Whole"}}}},"second":{"_tag":"Box","id":"box-3"}},"second":{"_tag":"OfFunction","domain":{"_tag":"Rational"},"selection":{"_tag":"Pair","first":{"_tag":"Whole"},"second":{"_tag":"Whole"}}}}}}
 }
 // Written by the design program from the design `Accumulator`, so every change by hand is lost when the design program runs.
 import { MealyMachine } from '@falkara/simulation';
@@ -88,10 +88,10 @@ import { Rational, Stream } from 'effect';
 export const box3 = MealyMachine.ofFunction((operands: readonly [Rational.Rational, Rational.Rational]) => Rational.sum(operands[0], operands[1]));
 
 /** The term of the box `machine` of the design, which the kernel of Lean checks. */
-export const machine = MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value, [value[0], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box3)), MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) => [value[1], value[1]] as const)));
+export const machine = MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value[0], value[1]] as const), box3), MealyMachine.ofFunction((value: Rational.Rational) => [value, value] as const)));
 
 /** The term of the box `state` of the design, which the kernel of Lean checks. */
-export const state = [[[undefined, [undefined, undefined] as const] as const, undefined] as const, Rational.fromBigInt(0n)] as const;
+export const state = [[[undefined, undefined] as const, undefined] as const, Rational.fromBigInt(0n)] as const;
 
 /** The term of the box `inputs` of the design, which the kernel of Lean checks. */
 export const inputs = Stream.prepend(Stream.forever(Stream.succeed(Rational.fromBigInt(2n))), [Rational.fromBigInt(1n)]);

@@ -7,7 +7,7 @@
     "box-5": "MealyMachine (Rat × Rat) Bool Id",
     "box-7": "MealyMachine (Bool × Rat × Rat) Rat Id",
     "machine": "MealyMachine Rat Rat Id",
-    "state": "((PUnit.{1} × PUnit.{1} × PUnit.{1}) ×\n    (PUnit.{1} × PUnit.{1} × PUnit.{1}) × (PUnit.{1} × PUnit.{1} × PUnit.{1}) × PUnit.{1}) ×\n  Rat",
+    "state": "((PUnit.{1} × PUnit.{1}) × (PUnit.{1} × PUnit.{1} × PUnit.{1}) × (PUnit.{1} × PUnit.{1}) × PUnit.{1}) × Rat",
     "inputs": "Stream' Rat",
     "outputs": "Stream' Rat"
   },
@@ -28,13 +28,13 @@
       "binding": "box7"
     },
     "machine": {
-      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1, value.2))\n      (MealyMachine.parallel MealyMachine.identity box3))\n    (MealyMachine.series\n      (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, 5, value.2))\n        (MealyMachine.parallel MealyMachine.identity box5))\n      (MealyMachine.series\n        (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.2, 0, value.1.2))\n          (MealyMachine.parallel MealyMachine.identity box7))\n        (MealyMachine.ofFunction fun value ↦ (value.2, value.2)))))",
-      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value, [value[0], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box3)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational]) => [value, [Rational.fromBigInt(5n), value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box5)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational], boolean]) => [value, [value[1], [Rational.fromBigInt(0n), value[0][1]] as const] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box7)), MealyMachine.ofFunction((value: readonly [readonly [readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational], boolean], Rational.Rational]) => [value[1], value[1]] as const)))))",
+      "lean": "MealyMachine.feedback\n  (MealyMachine.series (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value.1, value.2)) box3)\n    (MealyMachine.series\n      (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, 5, value))\n        (MealyMachine.parallel MealyMachine.identity box5))\n      (MealyMachine.series (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value.2, 0, value.1)) box7)\n        (MealyMachine.ofFunction fun value ↦ (value, value)))))",
+      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, Rational.Rational]) => [value[0], value[1]] as const), box3), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: Rational.Rational) => [value, [Rational.fromBigInt(5n), value] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box5)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [Rational.Rational, boolean]) => [value[1], [Rational.fromBigInt(0n), value[0]] as const] as const), box7), MealyMachine.ofFunction((value: Rational.Rational) => [value, value] as const)))))",
       "binding": "machine"
     },
     "state": {
-      "lean": "(((PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit),\n    PUnit.unit),\n  0)",
-      "effect": "[[[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, undefined] as const] as const] as const, Rational.fromBigInt(0n)] as const",
+      "lean": "(((PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit), PUnit.unit), 0)",
+      "effect": "[[[undefined, undefined] as const, [[undefined, [undefined, undefined] as const] as const, [[undefined, undefined] as const, undefined] as const] as const] as const, Rational.fromBigInt(0n)] as const",
       "binding": "state"
     },
     "inputs": {
@@ -64,11 +64,7 @@
         "first": {
           "_tag": "Pair",
           "first": { "_tag": "Unit" },
-          "second": {
-            "_tag": "Pair",
-            "first": { "_tag": "Unit" },
-            "second": { "_tag": "Box", "id": "box-3" }
-          }
+          "second": { "_tag": "Box", "id": "box-3" }
         },
         "second": {
           "_tag": "Pair",
@@ -86,11 +82,7 @@
             "first": {
               "_tag": "Pair",
               "first": { "_tag": "Unit" },
-              "second": {
-                "_tag": "Pair",
-                "first": { "_tag": "Unit" },
-                "second": { "_tag": "Box", "id": "box-7" }
-              }
+              "second": { "_tag": "Box", "id": "box-7" }
             },
             "second": { "_tag": "Unit" }
           }
@@ -113,26 +105,11 @@
             },
             "selection": {
               "_tag": "Pair",
-              "first": { "_tag": "Whole" },
-              "second": {
-                "_tag": "Pair",
-                "first": { "_tag": "First", "of": { "_tag": "Whole" } },
-                "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
-              }
+              "first": { "_tag": "First", "of": { "_tag": "Whole" } },
+              "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
             }
           },
-          "second": {
-            "_tag": "Parallel",
-            "first": {
-              "_tag": "Identity",
-              "type": {
-                "_tag": "Pair",
-                "first": { "_tag": "Rational" },
-                "second": { "_tag": "Rational" }
-              }
-            },
-            "second": { "_tag": "Box", "id": "box-3" }
-          }
+          "second": { "_tag": "Box", "id": "box-3" }
         },
         "second": {
           "_tag": "Series",
@@ -140,39 +117,20 @@
             "_tag": "Series",
             "first": {
               "_tag": "OfFunction",
-              "domain": {
-                "_tag": "Pair",
-                "first": {
-                  "_tag": "Pair",
-                  "first": { "_tag": "Rational" },
-                  "second": { "_tag": "Rational" }
-                },
-                "second": { "_tag": "Rational" }
-              },
+              "domain": { "_tag": "Rational" },
               "selection": {
                 "_tag": "Pair",
                 "first": { "_tag": "Whole" },
                 "second": {
                   "_tag": "Pair",
                   "first": { "_tag": "Constant", "id": "box-4" },
-                  "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
+                  "second": { "_tag": "Whole" }
                 }
               }
             },
             "second": {
               "_tag": "Parallel",
-              "first": {
-                "_tag": "Identity",
-                "type": {
-                  "_tag": "Pair",
-                  "first": {
-                    "_tag": "Pair",
-                    "first": { "_tag": "Rational" },
-                    "second": { "_tag": "Rational" }
-                  },
-                  "second": { "_tag": "Rational" }
-                }
-              },
+              "first": { "_tag": "Identity", "type": { "_tag": "Rational" } },
               "second": { "_tag": "Box", "id": "box-5" }
             }
           },
@@ -184,78 +142,28 @@
                 "_tag": "OfFunction",
                 "domain": {
                   "_tag": "Pair",
-                  "first": {
-                    "_tag": "Pair",
-                    "first": {
-                      "_tag": "Pair",
-                      "first": { "_tag": "Rational" },
-                      "second": { "_tag": "Rational" }
-                    },
-                    "second": { "_tag": "Rational" }
-                  },
+                  "first": { "_tag": "Rational" },
                   "second": { "_tag": "Boolean" }
                 },
                 "selection": {
                   "_tag": "Pair",
-                  "first": { "_tag": "Whole" },
+                  "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
                   "second": {
                     "_tag": "Pair",
-                    "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
-                    "second": {
-                      "_tag": "Pair",
-                      "first": { "_tag": "Constant", "id": "box-6" },
-                      "second": {
-                        "_tag": "Second",
-                        "of": { "_tag": "First", "of": { "_tag": "Whole" } }
-                      }
-                    }
+                    "first": { "_tag": "Constant", "id": "box-6" },
+                    "second": { "_tag": "First", "of": { "_tag": "Whole" } }
                   }
                 }
               },
-              "second": {
-                "_tag": "Parallel",
-                "first": {
-                  "_tag": "Identity",
-                  "type": {
-                    "_tag": "Pair",
-                    "first": {
-                      "_tag": "Pair",
-                      "first": {
-                        "_tag": "Pair",
-                        "first": { "_tag": "Rational" },
-                        "second": { "_tag": "Rational" }
-                      },
-                      "second": { "_tag": "Rational" }
-                    },
-                    "second": { "_tag": "Boolean" }
-                  }
-                },
-                "second": { "_tag": "Box", "id": "box-7" }
-              }
+              "second": { "_tag": "Box", "id": "box-7" }
             },
             "second": {
               "_tag": "OfFunction",
-              "domain": {
-                "_tag": "Pair",
-                "first": {
-                  "_tag": "Pair",
-                  "first": {
-                    "_tag": "Pair",
-                    "first": {
-                      "_tag": "Pair",
-                      "first": { "_tag": "Rational" },
-                      "second": { "_tag": "Rational" }
-                    },
-                    "second": { "_tag": "Rational" }
-                  },
-                  "second": { "_tag": "Boolean" }
-                },
-                "second": { "_tag": "Rational" }
-              },
+              "domain": { "_tag": "Rational" },
               "selection": {
                 "_tag": "Pair",
-                "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
-                "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
+                "first": { "_tag": "Whole" },
+                "second": { "_tag": "Whole" }
               }
             }
           }

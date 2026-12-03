@@ -21,14 +21,14 @@ the operation to the operands at its input ports, every constant, which gives th
 parameter at every step, and the plumbing of pairs, each a step of the signals, and every delay,
 which gives at every step the value that its input took at the step before, from an initial value.
 The term of a diagram is the feedback of all its delays around the machine of one step, which runs
-the leaves one after another, every leaf beside the environment of the signals before it, the
-inputs, the values that the delays give, and the outputs of the leaves before it, and gives the
-outputs of the diagram and the next values of its delays, or that machine alone where the diagram
-has no delay. The compiler refuses a box of an unknown primitive, a wire to an unknown port, an
-input port without a wire, a diagram without an input or without an output, a loop of wires through
-no delay, a type that no wire fixes, a component of a value that is no pair, and a wire that carries
-a type that the port of its leaf does not take. The module defines as well the term of Lean of a
-value of a parameter, by the constants of the values that the grammar holds, the entries of the
+the leaves one after another, every leaf beside the environment of the signals before it that are
+still read, of the inputs, the values that the delays give, and the outputs of the leaves before it,
+and gives the outputs of the diagram and the next values of its delays, or that machine alone where
+the diagram has no delay. The compiler refuses a box of an unknown primitive, a wire to an unknown
+port, an input port without a wire, a diagram without an input or without an output, a loop of wires
+through no delay, a type that no wire fixes, a component of a value that is no pair, and a wire that
+carries a type that the port of its leaf does not take. The module defines as well the term of Lean
+of a value of a parameter, by the constants of the values that the grammar holds, the entries of the
 grammar, by which the image of the checker holds it as definitions, and the JSON of a term and of a
 state without their types, which the editor runs.
 
@@ -47,11 +47,17 @@ round of the order, which is the order of their effects in a monad. A shorter te
 behavior exists, and the laws of the identity machine and of the series make any two such terms
 behave alike.
 
-The environment is the right-nested product of the inputs, of the values of the delays, and of the
-output of every leaf in its order, each grouping taking the boxes in the order of the file, and the
-state of the term is the unit for every machine of a function and every identity, the state of a
-box for a leaf, a pair for two machines in series or side by side, and the pair of the state of the
-machine of one step and the initial values of the delays for the feedback.
+The environment is the right-nested product of the inputs and of the values of the delays, and after
+every leaf the pair of the signals that a box after the leaf or the end reads, and of the output of
+the leaf, or that output alone where none is read, each grouping taking the boxes in the order of
+the file. The signals that nothing reads any more are dropped once they outnumber those that are
+read, as a drop writes every signal it keeps anew, so that the environment stays within twice as
+wide as the signals that live across a leaf, rather than as long as the leaves before it, and a
+diagram whose signals live briefly takes a term that grows with the diagram rather than with its
+square. The state of the term is the unit for every
+machine of a function and every identity, the state of a box for a leaf, a pair for two machines in
+series or side by side, and the pair of the state of the machine of one step and the initial values
+of the delays for the feedback.
 -/
 
 public section
@@ -398,6 +404,13 @@ def Selection.pairOf : List Selection → Option Selection
   | [selection] => some selection
   | selection :: rest => (Selection.pairOf rest).map (.pair selection)
 
+/-- Tells whether a selection reads its argument, as every selection but the value of a constant
+box, and a pair of them, does. -/
+def Selection.readsArgument : Selection → Bool
+  | .whole | .first _ | .second _ => true
+  | .pair left right => left.readsArgument || right.readsArgument
+  | .constant _ => false
+
 /-- Gives the selection that a selection gives where its argument is what another selection gives,
 as the selections of the environment become once a leaf extends it. -/
 def Selection.rebase (base : Selection) : Selection → Selection
@@ -625,9 +638,13 @@ def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Ref
       fun (box, selection) ↦ ((box.id, "output"), selection)
   -- Every box in its order extends the selections of the environment, a leaf by a step that runs
   -- it beside the environment.
-  let (environment, selections, steps) ← (ordered.drop (inputs.length + delays.length)).foldlM
+  -- The signals that the end reads: every output of the diagram, and the next value of every delay.
+  let ending := (outputs.filterMap fun box ↦ (sourceOf box "signal").toOption) ++
+    delays.filterMap fun box ↦ (sourceOf box "input").toOption
+  let rest := ordered.drop (inputs.length + delays.length)
+  let (environment, selections, steps) ← rest.zipIdx.foldlM
     (init := (environment, initial, ([] : List Term)))
-    fun (environment, selections, steps) box ↦ do
+    fun (environment, selections, steps) (box, index) ↦ do
       let selectionAt := fun (port : String) ↦ (do
         let source ← sourceOf box port
         match selections.lookup source with
@@ -647,13 +664,39 @@ def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Ref
           unless actual == expected do throw (.wireMismatch box.id port actual expected)
         let some selection := Selection.pairOf (← ports.mapM (selectionAt ·.1))
           | throw (Refusal.design (.missingInput box.id "input"))
-        let step := Term.series (.ofFunction environment (.pair .whole selection))
-          (.parallel (.identity environment) (.box box.id))
-        return (Lean.mkApp2 grammar.product environment leaf.output,
-          ((box.id, "output"), Selection.second .whole) ::
-            selections.map fun (port, selection) ↦
-              (port, Selection.rebase (.first .whole) selection),
-          steps ++ [step])
+        -- The signals that a box after this one or the end reads, which the environment keeps; the
+        -- value of a constant box is no signal of it.
+        let read := ((rest.drop (index + 1)).flatMap fun later ↦
+            (((kinds.lookup later.id).map Kind.inputs).getD []).filterMap fun port ↦
+              (sourceOf later port).toOption) ++ ending
+        let constants := selections.filter (!·.2.readsArgument)
+        let signals := selections.filter (·.2.readsArgument)
+        let kept := signals.filter fun (port, _) ↦ read.contains port
+        let keptTypes ← kept.mapM fun (port, _) ↦ match types.lookup port with
+          | some type => pure type
+          | none => throw (Refusal.design (.undeterminedType port.1 port.2))
+        -- The environment drops the signals that nothing reads any more once they outnumber those
+        -- it keeps, as a drop writes every signal it keeps anew, and passes on whole otherwise.
+        if signals.length - kept.length ≤ kept.length then
+          return (Lean.mkApp2 grammar.product environment leaf.output,
+            ((box.id, "output"), Selection.second .whole) ::
+              selections.map fun (port, selection) ↦
+                (port, Selection.rebase (.first .whole) selection),
+            steps ++ [.series (.ofFunction environment (.pair .whole selection))
+              (.parallel (.identity environment) (.box box.id))])
+        match grammar.productOf keptTypes, Selection.pairOf (kept.map (·.2)) with
+        | some keptType, some keptSelection =>
+          return (Lean.mkApp2 grammar.product keptType leaf.output,
+            ((box.id, "output"), Selection.second .whole) ::
+              (kept.zip (Selection.componentsOf kept.length .whole)).map
+                (fun ((port, _), component) ↦ (port, Selection.rebase (.first .whole) component)) ++
+              constants,
+            steps ++ [.series (.ofFunction environment (.pair keptSelection selection))
+              (.parallel (.identity keptType) (.box box.id))])
+        | _, _ =>
+          -- Nothing is kept beside the output of the box, which is then the whole environment.
+          return (leaf.output, ((box.id, "output"), Selection.whole) :: constants,
+            steps ++ [.series (.ofFunction environment selection) (.box box.id)])
       | some .constant =>
         return (environment, ((box.id, "output"), .constant box.id) :: selections, steps)
       | some .pair =>

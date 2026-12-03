@@ -26,19 +26,15 @@ export const machine = MealyMachine.feedback(
     MealyMachine.series(
       MealyMachine.ofFunction(
         (value: readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]]) =>
-          [value, [value[0], value[1][0]] as const] as const,
+          [value[1][1], [value[0], value[1][0]] as const] as const,
       ),
       MealyMachine.parallel(MealyMachine.identity(), box3),
     ),
     MealyMachine.series(
       MealyMachine.series(
         MealyMachine.ofFunction(
-          (
-            value: readonly [
-              readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]],
-              Rational.Rational,
-            ],
-          ) => [value, [value[1], value[0][1][1]] as const] as const,
+          (value: readonly [Rational.Rational, Rational.Rational]) =>
+            [value, [value[1], value[0]] as const] as const,
         ),
         MealyMachine.parallel(MealyMachine.identity(), box5),
       ),
@@ -46,13 +42,7 @@ export const machine = MealyMachine.feedback(
         MealyMachine.series(
           MealyMachine.ofFunction(
             (
-              value: readonly [
-                readonly [
-                  readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]],
-                  Rational.Rational,
-                ],
-                Rational.Rational,
-              ],
+              value: readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational],
             ) => [value, [value[1], Rational.fromBigInt(2n)] as const] as const,
           ),
           MealyMachine.parallel(MealyMachine.identity(), box6),
@@ -60,13 +50,7 @@ export const machine = MealyMachine.feedback(
         MealyMachine.ofFunction(
           (
             value: readonly [
-              readonly [
-                readonly [
-                  readonly [Rational.Rational, readonly [Rational.Rational, Rational.Rational]],
-                  Rational.Rational,
-                ],
-                Rational.Rational,
-              ],
+              readonly [readonly [Rational.Rational, Rational.Rational], Rational.Rational],
               Rational.Rational,
             ],
           ) => [value[1], [value[0][0][1], value[0][1]] as const] as const,

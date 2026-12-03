@@ -32,11 +32,11 @@ Mathlib refuses.
 open Translator Translator.Wiring
 
 /--
-info: feedback (series (series (ofFunction (Rat × Rat) (x, (x.1, x.2))) (parallel (identity (Rat × Rat)) (box-4))) (ofFunction ((Rat × Rat) × Rat) (x.2, x.2)))
-state: (((unit, (unit, box-4)), unit), delay box-2)
+info: feedback (series (series (ofFunction (Rat × Rat) (x.1, x.2)) (box-4)) (ofFunction Rat (x, x)))
+state: (((unit, box-4), unit), delay box-2)
 input: Rat, output: Rat, inputs: box-1, delays: box-2 Rat
-series (series (ofFunction Rat (x, x)) (parallel (identity Rat) (box-4))) (ofFunction (Rat × Rat) x.2)
-state: ((unit, (unit, box-4)), unit)
+series (series (ofFunction Rat x) (box-4)) (ofFunction Rat x)
+state: ((unit, box-4), unit)
 input: Rat, output: Rat, inputs: box-1, delays: none
 -/
 #guard_msgs in
