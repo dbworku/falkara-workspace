@@ -472,7 +472,7 @@ def Term.type? (context : Context) : Term → Option SemanticType
     | _ => none
   | .call function arguments => do
     Term.argumentsType? context (← Term.type? context function) arguments
-  | .lambda binder body => do
+  | .lambda binder body _ => do
     let domain ← (← binder.type).semantic? {}
     let ⟨extended, _⟩ ← binder.pattern.extend? interpretation.types domain context
     return .function domain (← Term.type? extended body)
@@ -609,7 +609,7 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
     let functionType ← Term.type? interpretation context function
     let functionValue ← Term.denote context function functionType
     Term.denoteArguments context arguments functionType type functionValue
-  | .lambda binder body, .function domain codomain => do
+  | .lambda binder body _, .function domain codomain => do
     unless binder.type.all (·.semantic? {} == some domain) do none
     let ⟨extended, binding⟩ ← binder.pattern.extend? interpretation.types domain context
     let bodyValue ← Term.denote extended body codomain

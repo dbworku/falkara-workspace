@@ -89,6 +89,7 @@ def layers : List (String × List Name) := [
   ("Simulation", [`Falkara.Simulation]),
   ("Presentation", [`Falkara.Presentation]),
   ("Cli", [`Falkara.Cli]),
+  ("Circuits", [`Falkara.Circuits]),
   ("Translation", [`Translation]),
   ("Binding", [`Binding]),
   ("TypeScript", [`TypeScript]),

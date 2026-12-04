@@ -98,7 +98,7 @@ def Core.Term.mentions : Nat → String → Core.Term → Bool
       Core.Term.mentions fuel name inner
     | .pair _ first second | .apply first second | .applyMorphism first second =>
       Core.Term.mentions fuel name first || Core.Term.mentions fuel name second
-    | .lambda _ body => Core.Term.mentions fuel name body
+    | .lambda _ body _ => Core.Term.mentions fuel name body
     | .bind bound value body =>
       bound == name || Core.Term.mentions fuel name value || Core.Term.mentions fuel name body
     | .construct _ _ fields => fields.any fun (_, value) ↦ Core.Term.mentions fuel name value
@@ -128,7 +128,7 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
     | .functorMap functor morphism => return .functorMap functor (← erase morphism)
     | .applyMorphism morphism argument =>
       return .applyMorphism (← erase morphism) (← erase argument)
-    | .lambda binder body => return .lambda binder (← erase body)
+    | .lambda binder body result => return .lambda binder (← erase body) result
     | .bind bound value body => return .bind bound (← erase value) (← erase body)
     | .construct reference carrier fields =>
       return .construct reference carrier (← fields.mapM fun (field, value) ↦ do
@@ -138,7 +138,7 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
     | .primitive .monadMap [function, value] | .primitive .monadBind [value, function] => do
       let value ← erase value
       match ← erase function with
-      | .lambda { pattern := .name bound, .. } body => return .bind bound value body
+      | .lambda { pattern := .name bound, .. } body _ => return .bind bound value body
       | function => return .apply function value
     | .primitive .monadMap₂ [function, first, second] => do
       let first ← erase first
@@ -147,7 +147,7 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
       -- second value names no variable of the name of the first.
       match ← erase function with
       | function@(.lambda { pattern := .name firstBound, .. }
-          (.lambda { pattern := .name secondBound, .. } body)) =>
+          (.lambda { pattern := .name secondBound, .. } body _) _) =>
         if Core.Term.mentions fuel firstBound second then
           return .apply (.apply function first) second
         else return .bind firstBound first (.bind secondBound second body)
@@ -179,7 +179,9 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
     | .call function arguments _ => do
       arguments.foldlM (fun applied argument ↦ return .apply applied (← translate argument))
         (← translate function)
-    | .lambda name domain used body source =>
+    | .lambda name domain used body codomain source =>
+      -- The type of the value, where the reading types the type that the expected type gives.
+      let result := codomain.bind (context.types.lookup ·)
       match body with
       | .destructure (.bound pair _) fields first second inner _ =>
         if pair != name.toString then throw (.unboundPattern body.source)
@@ -188,14 +190,15 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
           let names := fields.bind fun names ↦ do
             return (← names.lookup `fst, ← names.lookup `snd)
           return .lambda ⟨.pair names (.name first.toString) (.name second.toString),
-            context.types.lookup domain⟩ (← translate inner)
+            context.types.lookup domain⟩ (← translate inner) result
       | body =>
         let isUnit := match domain with
           | .const unit _ => Translation.formerOf? context.rules unit == some .unit
           | _ => false
-        if isUnit && !used then return .lambda ⟨.unit, none⟩ (← translate body)
+        if isUnit && !used then return .lambda ⟨.unit, none⟩ (← translate body) result
         else if name.hasMacroScopes then throw (.unnamedBinder source)
-        else return .lambda ⟨.name name.toString, context.types.lookup domain⟩ (← translate body)
+        else
+          return .lambda ⟨.name name.toString, context.types.lookup domain⟩ (← translate body) result
     | .bind name value body source =>
       if name.hasMacroScopes then throw (.unnamedBinder source)
       else return .bind name.toString (← translate value) (← translate body)

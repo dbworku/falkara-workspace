@@ -1,5 +1,6 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
+public import Falkara.Circuits.Parity
 public import Falkara.Cli.Filename
 public import Falkara.Linter
 public import Falkara.Linter.Bibliography

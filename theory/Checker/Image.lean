@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public import Checker.Design.Derived
 public import Checker.Design.Diagnostics
 public import Lean.Environment
 
@@ -498,7 +499,7 @@ def Image.diagramOf (image : Image) (design : Design) :
 /-- Gives the diagnostics of a diagram of signals of a name whose file holds a text, checked against
 the image. -/
 def Image.check (image : Image) (name text : String) : Design.Diagnostics :=
-  match Design.read name text with
+  match (Design.read name text).map Design.unfold with
   | .error refusal => { design := name, refusals := [refusal], types := [], terms := [] }
   | .ok design => match image.diagramOf design with
     | .ok diagram =>

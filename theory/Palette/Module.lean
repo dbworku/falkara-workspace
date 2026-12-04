@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public import Checker.Design.Derived
 public import Palette.Primitive
 public import TypeScript.Syntax
 
@@ -21,8 +22,11 @@ diagram of signals where they differ from its own, every type of a port or a par
 that names its case by {lit}`_tag`, as a tagged union of Effect does, and every text of a source as
 a string of lines, the constant {lit}`plumbing`, the plumbing of a diagram of signals as primitives
 of the same type, the constant {lit}`operations`, the operations of the type {lit}`Operation` of
-the module {lit}`Palette`, each its primitive with the function that computes it, and the constant
-{lit}`image`, the identity of the image of the checker that the palette goes with.
+the module {lit}`Palette`, each its primitive with the function that computes it, the constant
+{lit}`derived`, the derived forms of the type {lit}`Derived` of the module {lit}`Palette`, each its
+primitive with the boxes and the wires of its diagram, every value as the schema {lit}`Value` of the
+editor encodes it, and the constant {lit}`image`, the identity of the image of the checker that the
+palette goes with.
 
 ## Implementation Notes
 
@@ -117,13 +121,57 @@ def primitiveExpressionOf (primitive : Primitive) : TypeScript.Expression :=
       .mk none "lean" (.literal (.template primitive.source.lean)),
       .mk none "effect" (.literal (.template primitive.source.effect))])]
 
+mutual
+
+/-- Gives the expression of TypeScript that a value takes, as the schema {lit}`Value` of the editor
+encodes it: a rational number by the decimal digits of its numerator and its denominator, a boolean,
+a pair by its components, and a stream by its opening values and the value that goes on. -/
+def valueExpressionOf : Value → TypeScript.Expression
+  | .rational numerator denominator =>
+    .object [.mk none "numerator" (.literal (.string (toString numerator))),
+      .mk none "denominator" (.literal (.string (toString denominator)))]
+  | .boolean value => .literal (.boolean value)
+  | .pair first second =>
+    .object [.mk none "first" (valueExpressionOf first),
+      .mk none "second" (valueExpressionOf second)]
+  | .stream opening rest =>
+    .object [.mk none "opening" (.array (valueExpressionsOf opening)),
+      .mk none "rest" (valueExpressionOf rest)]
+
+/-- Gives the expressions of TypeScript that values take, in their order. -/
+def valueExpressionsOf : List Value → List TypeScript.Expression
+  | [] => []
+  | value :: rest => valueExpressionOf value :: valueExpressionsOf rest
+
+end
+
+/-- Gives the expression of TypeScript that a port of a design takes, its box and its name. -/
+def designPortExpressionOf (port : Design.Port) : TypeScript.Expression :=
+  .object [.mk none "box" (.literal (.string port.box)),
+    .mk none "port" (.literal (.string port.port))]
+
+/-- Gives the expression of TypeScript that a derived form takes, an object of the type
+{lit}`Derived` of the editor: its primitive, and the boxes and the wires of its diagram, every box
+by its id, its primitive, and the values of its parameters. -/
+def derivedExpressionOf (primitive : Primitive) (form : Design.Derived) : TypeScript.Expression :=
+  .object [.mk none "primitive" (primitiveExpressionOf primitive),
+    .mk none "boxes" (.array (form.design.boxes.map fun box ↦ .object [
+      .mk none "id" (.literal (.string box.id)),
+      .mk none "primitive" (.literal (.string box.primitive)),
+      .mk none "values" (.object (box.values.map fun (name, value) ↦
+        .mk none name (valueExpressionOf value)))])),
+    .mk none "wires" (.array (form.design.wires.map fun wire ↦ .object [
+      .mk none "from" (designPortExpressionOf wire.from),
+      .mk none "to" (designPortExpressionOf wire.to)]))]
+
 /-- Gives the module of TypeScript that holds the primitives of modules of the theory, the constant
 {lit}`primitives` of the type that the module {lit}`Palette` of the editor gives, which the module
 imports as a type alone, the plumbing of a diagram of signals of the same type, the operations,
 each its primitive with the word of its category and the function of TypeScript that computes it,
 and the identity of the image of the checker. -/
 def moduleOf (modules : List Lean.Name) (image : String) (primitives : List Primitive)
-    (operations : List (Primitive × String × TypeScript.Expression)) : TypeScript.Module :=
+    (operations : List (Primitive × String × TypeScript.Expression))
+    (derived : List (Primitive × Design.Derived)) : TypeScript.Module :=
   let named := ", ".intercalate (modules.map (s!"`{·}`"))
   let primitiveArray := some (.reference (.identifier "ReadonlyArray")
     [.reference (.symbol (.package "Palette" "Palette" "Primitive")) []])
@@ -148,6 +196,14 @@ def moduleOf (modules : List Lean.Name) (image : String) (primitives : List Prim
         .object [.mk none "primitive" (primitiveExpressionOf primitive),
           .mk none "category" (.literal (.string category)),
           .mk none "operate" operate])),
+    .constant
+      (some { text := "The derived forms of a diagram of signals, each its primitive with the \
+        diagram that its box stands for, which the checker unfolds before it compiles a \
+        design.", addresses := [] })
+      true "derived"
+      (some (.reference (.identifier "ReadonlyArray")
+        [.reference (.symbol (.package "Palette" "Palette" "Derived")) []]))
+      (.array (derived.map fun (primitive, form) ↦ derivedExpressionOf primitive form)),
     .constant
       (some { text := "The identity of the image of the checker that the primitives go with, \
         which the checker gives on `/design/capabilities`.", addresses := [] })

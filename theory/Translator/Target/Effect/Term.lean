@@ -122,6 +122,24 @@ def statementsOf : TypeScript.Body → List TypeScript.Statement
   | .expression expression => [.«return» expression]
   | .block statements => statements
 
+mutual
+
+/-- Tells whether TypeScript types a value of a type as the literal it is written as, rather than
+as the type, where a tuple of constants holds it: a boolean, a natural number, a string, a
+character, or a product of which a field is one, as {lit}`[value, true] as const` gives the type
+{lit}`readonly [boolean, true]`. -/
+def literalTyped : Core.TypeTerm → Bool
+  | .boolean | .natural | .string | .character => true
+  | .product _ fields => literalTypedFields fields
+  | _ => false
+
+/-- Tells whether TypeScript types a value of a field of fields as the literal it is written as. -/
+def literalTypedFields : List Core.NamedType → Bool
+  | [] => false
+  | .mk _ type :: rest => literalTyped type || literalTypedFields rest
+
+end
+
 /-- Gives the body that an arrow function takes to give what a body gives: an object between
 parentheses, which JavaScript would read as a block without them, and every other body itself. -/
 def arrowBodyOf : TypeScript.Body → TypeScript.Body
@@ -166,18 +184,24 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
       (← lowerTerms context arguments))
   -- The one value of the type of one value is the name `undefined`, which a binder of that name
   -- would capture.
-  | .lambda binder body =>
+  | .lambda binder body result =>
     if (boundOf binder.pattern).contains "undefined" then throw .undefinedBinder else do
+    let typeContext : Context :=
+      { theory := context.theory, mainModule := Lean.Name.anonymous, channels := false }
     let parameters ← match binder.pattern with
       | .unit => pure []
       | pattern => do
         pure [TypeScript.Parameter.mk (← bindingOf pattern) (binder.type.map
-          (lowerType { theory := context.theory, mainModule := .anonymous, channels := false }))]
+          (lowerType typeContext))]
     -- Every name that the pattern binds shadows a variable of the same name.
     let bound := boundOf binder.pattern
     let body ← lowerBody { context with readers := context.readers.filter (!bound.contains ·.1) }
       body
-    return .expression (.arrow [] parameters .inline none (arrowBodyOf body))
+    -- The type of the value is written only where TypeScript would infer the literal in its place,
+    -- a tuple of constants, as it widens a literal that a function gives alone.
+    return .expression (.arrow [] parameters .inline
+      ((result.filter fun type ↦ type matches .product .. && literalTyped type).map
+        (lowerType typeContext)) (arrowBodyOf body))
   | .bind name value body =>
     if name = "undefined" then throw .undefinedBinder else do
     -- The name shadows a variable of the same name.

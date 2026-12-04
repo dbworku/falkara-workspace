@@ -80,7 +80,7 @@ def Term.covered : Term → Bool
   | .bind _ first second => first.covered && second.covered
   | .pair (some (firstName, secondName)) first second =>
     firstName != secondName && first.covered && second.covered
-  | .lambda binder body => binder.pattern.covered && body.covered
+  | .lambda binder body _ => binder.pattern.covered && body.covered
   | .construct _ _ fields => decide (fields.map (·.1)).Nodup && Term.coveredFields fields
   | .global _ arguments => Term.coveredAll arguments
   | .call (.global _ []) [] => true
@@ -106,7 +106,7 @@ mutual
 /-- Gives every primitive that a term applies, in order. -/
 def Term.primitives : Term → List Primitive
   | .array terms | .global _ terms => Term.primitivesAll terms
-  | .element term _ | .field term _ | .morphism term | .functorMap _ term | .lambda _ term =>
+  | .element term _ | .field term _ | .morphism term | .functorMap _ term | .lambda _ term _ =>
     term.primitives
   | .pair _ first second | .apply first second | .applyMorphism first second
   | .bind _ first second => first.primitives ++ second.primitives
@@ -133,7 +133,7 @@ mutual
 that the term calls it with at once, or none where the term names it without a call, in order. -/
 def Term.globals : Term → List (Reference × Option ℕ)
   | .array terms | .primitive _ terms => Term.globalsAll terms
-  | .element term _ | .field term _ | .morphism term | .functorMap _ term | .lambda _ term =>
+  | .element term _ | .field term _ | .morphism term | .functorMap _ term | .lambda _ term _ =>
     term.globals
   | .pair _ first second | .apply first second | .applyMorphism first second
   | .bind _ first second => first.globals ++ second.globals
@@ -168,7 +168,7 @@ def Term.boundNames : Term → List String
   | .pair _ first second | .apply first second | .applyMorphism first second =>
     first.boundNames ++ second.boundNames
   | .call function arguments => function.boundNames ++ Term.boundNamesAll arguments
-  | .lambda binder body => Effect.boundOf binder.pattern ++ body.boundNames
+  | .lambda binder body _ => Effect.boundOf binder.pattern ++ body.boundNames
   | .bind name value body => name :: (value.boundNames ++ body.boundNames)
   | .construct _ _ fields => Term.boundNamesFields fields
   | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ | .unit => []
@@ -1204,11 +1204,11 @@ gives an arrow function of the parameter that its pattern binds, or of none for 
 type of one value, whose body gives what the expression of the lowered body of the function
 evaluates to. -/
 theorem lowerBody_lambda {lowering : Effect.TermContext} (readers : lowering.readers = [])
-    {binder : Binder} {term : Term} {result : TypeScript.Body}
-    (lowered : Effect.lowerBody lowering (.lambda binder term) = .ok result) :
+    {binder : Binder} {term : Term} {resultType : Option TypeTerm} {result : TypeScript.Body}
+    (lowered : Effect.lowerBody lowering (.lambda binder term resultType) = .ok result) :
     "undefined" ∉ Effect.boundOf binder.pattern ∧
-    ∃ parameters inner arrowBody, Effect.lowerBody lowering term = .ok inner ∧
-      result = .expression (.arrow [] parameters .inline none arrowBody) ∧
+    ∃ parameters inner arrowBody returnType, Effect.lowerBody lowering term = .ok inner ∧
+      result = .expression (.arrow [] parameters .inline returnType arrowBody) ∧
       (∀ environment value, Evaluates host environment (Effect.expressionOf inner) value →
         EvaluatesBody host environment arrowBody value) ∧
       ((binder.pattern = .unit ∧ parameters = []) ∨
@@ -1231,20 +1231,21 @@ theorem lowerBody_lambda {lowering : Effect.TermContext} (readers : lowering.rea
       split at lowered
       · simp only [pure, Except.pure, Except.ok.injEq] at lowered
         subst lowered
-        exact ⟨[], _, _, rfl, rfl, fun _ _ ↦ evaluatesBody_arrowBodyOf host, .inl ⟨rfl, rfl⟩⟩
+        exact ⟨[], _, _, _, rfl, rfl, fun _ _ ↦ evaluatesBody_arrowBodyOf host, .inl ⟨rfl, rfl⟩⟩
       · rename_i notUnit
         exact absurd rfl notUnit
     | name name =>
       simp only [Effect.bindingOf, pure, Except.pure, Except.ok.injEq] at lowered
       subst lowered
-      exact ⟨_, _, _, rfl, rfl, fun _ _ ↦ evaluatesBody_arrowBodyOf host, .inr ⟨_, _, rfl, rfl⟩⟩
+      exact ⟨_, _, _, _, rfl, rfl, fun _ _ ↦ evaluatesBody_arrowBodyOf host,
+        .inr ⟨_, _, rfl, rfl⟩⟩
     | pair fields first second =>
       cases bound : Effect.bindingOf (.pair fields first second) with
       | error _ => simp [bound] at lowered
       | ok binding =>
         simp only [bound, pure, Except.pure, Except.ok.injEq] at lowered
         subst lowered
-        exact ⟨_, _, _, rfl, rfl, fun _ _ ↦ evaluatesBody_arrowBodyOf host,
+        exact ⟨_, _, _, _, rfl, rfl, fun _ _ ↦ evaluatesBody_arrowBodyOf host,
           .inr ⟨_, _, rfl, rfl⟩⟩
 
 mutual
@@ -1539,9 +1540,9 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     -- The morphism that a function gives is applied as the function.
     exact sound primitives globals names environment primitivesSub globalsSub namesSub assumed
       named structured context values represented unbound _ _ functionDenoted
-  | .lambda binder term, _, covered, lowered => by
+  | .lambda binder term _, _, covered, lowered => by
     simp only [Term.covered, Bool.and_eq_true] at covered
-    obtain ⟨free, parameters, inner, arrowBody, loweredTerm, rfl, evaluatesBody, shape⟩ :=
+    obtain ⟨free, parameters, inner, arrowBody, _, loweredTerm, rfl, evaluatesBody, shape⟩ :=
       lowerBody_lambda host readers lowered
     have sound := sound_of_lowerBody readers term inner covered.2 loweredTerm
     intro primitives globals names environment primitivesSub globalsSub namesSub assumed named

@@ -228,7 +228,9 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
           | none => pure none
         return .lambda name domain (body.hasLooseBVar 0)
           (← reifyTerm rules packageNamespace fuel codomain (body.instantiate1 parameter))
-          expression
+          -- The type of the value, where it names no parameter, as a closed type the reading can
+          -- type.
+          (codomain.filter (!·.containsFVar parameter.fvarId!)) expression
     | .letE name type value body _ =>
       let tree ← reifyTerm rules packageNamespace fuel (some type) value
       Lean.Meta.withLetDecl name type value fun binding ↦ do

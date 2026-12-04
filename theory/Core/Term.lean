@@ -107,8 +107,10 @@ inductive Term where
   | morphism (function : Term)
   /-- The application of a morphism of the category of types to an argument. -/
   | applyMorphism (morphism argument : Term)
-  /-- A function of one parameter by its binder. -/
-  | lambda (binder : Binder) (body : Term)
+  /-- A function of one parameter by its binder, and the type of its value, where a target cannot
+  infer it, as TypeScript infers the type of a literal itself, rather than of its type, in a tuple of
+  constants. -/
+  | lambda (binder : Binder) (body : Term) (result : Option TypeTerm := none)
   /-- A value bound to a name in a body. -/
   | bind (name : String) (value body : Term)
   /-- A structure of the theory by its carrier, where a target cannot infer it, and the value of

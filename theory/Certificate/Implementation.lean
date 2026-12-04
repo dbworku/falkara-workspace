@@ -97,7 +97,8 @@ theorem lowerBody_arrowsOf {lowering : Effect.TermContext} (readers : lowering.r
     simp only [List.mem_cons, not_or] at unnamed
     simp only [List.foldr_cons, Effect.lowerBody, filter_readers readers, Effect.boundOf,
       List.contains_cons, List.contains_nil, Bool.or_false, beq_iff_eq, unnamed.1, ↓reduceIte,
-      Effect.bindingOf, Option.map_none, lowerBody_arrowsOf readers lowered unnamed.2, bind,
+      Effect.bindingOf, Option.filter_none, Option.map_none,
+      lowerBody_arrowsOf readers lowered unnamed.2, bind,
       Except.bind, pure, Except.pure, arrowsOf]
 
 /-- The patterns of parameters that bind names in order. -/

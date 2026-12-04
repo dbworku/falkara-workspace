@@ -213,7 +213,7 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
     | .functorMap functor morphism => do
       return s!"({← constantOf context.toContext (.structural .functorMap)} {functor} \
         {← print morphism})"
-    | .lambda binder body => do
+    | .lambda binder body _ => do
       return s!"(fun {← Binder.toLean context.toContext binder} ↦ {← print body})"
     | .bind name value body => return s!"(let {name} := {← print value}; {← print body})"
     | .construct reference carrier fields => do

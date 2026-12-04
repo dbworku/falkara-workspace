@@ -8,6 +8,7 @@ module
 public import Design.Elaborate
 
 import Binding.Effect.Rules
+import Checker.Design.Derived
 import Design.Elaborate.Wiring
 import Design.Program
 import Palette.Operation
@@ -146,7 +147,7 @@ outputs of the diagram are the behavior of its machine, the primitive {lit}`Meal
 of the palette, as a design names it. -/
 def wiringOf (theory : Lean.Name) (package : String) (sources : List (Lean.Name × String))
     (name text : String) : Lean.MetaM (String × Option (String × Option String)) := do
-  match Design.read name text with
+  match (Design.read name text).map Design.unfold with
   | .error refusal =>
     return ({ design := name, refusals := [refusal], types := [], terms := [] :
       Design.Diagnostics }.render, none)

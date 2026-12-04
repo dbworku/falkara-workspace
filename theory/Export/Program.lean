@@ -113,10 +113,35 @@ def selectionTermOf (constants : List (String × Core.Term)) (value : Core.Term)
     | some term => pure term
     | none => throw s!"The constant box `{id}` has no term."
 
+/-- Gives the type of the values of the plumbing that a value of a constant takes, or none for a
+stream, which no constant gives. -/
+def valueTypeOf : Value → Option Wiring.ValueType
+  | .rational .. => some .rational
+  | .boolean _ => some .boolean
+  | .pair first second => return .pair (← valueTypeOf first) (← valueTypeOf second)
+  | .stream .. => none
+
+/-- Gives the type of the values of a selection of a value of a type, given the type of the value
+of every constant box by its id, or none where the selection takes a component of no pair or names
+a constant box of no type. -/
+def selectionTypeOf (constantTypes : List (String × Wiring.ValueType)) (type : Wiring.ValueType) :
+    Wiring.Selection → Option Wiring.ValueType
+  | .whole => some type
+  | .first of => match selectionTypeOf constantTypes type of with
+    | some (.pair first _) => some first
+    | _ => none
+  | .second of => match selectionTypeOf constantTypes type of with
+    | some (.pair _ second) => some second
+    | _ => none
+  | .pair first second =>
+    return .pair (← selectionTypeOf constantTypes type first)
+      (← selectionTypeOf constantTypes type second)
+  | .constant id => constantTypes.lookup id
+
 /-- What the term of the core of the machine of a diagram names: the reference to the combinator of
 every field of the grammar that names one, the type of the values of every type of the plumbing,
-the term of the value of every constant box, and the name of the binding of every leaf box, each by
-its id. -/
+the term and the type of the value of every constant box, and the name of the binding of every leaf
+box, each by its id. -/
 structure Names where
   /-- The reference to the combinator of every field of the grammar that names one. -/
   references : List (String × Core.Reference)
@@ -124,6 +149,8 @@ structure Names where
   valueTypes : List (Lean.Expr × Wiring.ValueType)
   /-- The term of the value of every constant box by its id. -/
   constants : List (String × Core.Term)
+  /-- The type of the value of every constant box by its id. -/
+  constantTypes : List (String × Wiring.ValueType)
   /-- The name of the binding of every leaf box by its id. -/
   leaves : List (String × String)
 
@@ -145,9 +172,12 @@ def machineTermOf (names : Names) : Wiring.Term → Except String Core.Term
   | .ofFunction domain selection => do
     let some type := names.valueTypes.lookup domain
       | throw "A function of the plumbing takes a type that carries no values of a signal."
+    -- The type of the value of the function, as the reading of the theory gives the function of
+    -- the term of Lean.
     return .global (← names.referenceOf "ofFunction")
       [.lambda { pattern := .name "value", type := some (typeTermOf type) }
-        (← selectionTermOf names.constants (.bound "value") selection)]
+        (← selectionTermOf names.constants (.bound "value") selection)
+        ((selectionTypeOf names.constantTypes type selection).map typeTermOf)]
   | .series first second =>
     return .global (← names.referenceOf "series")
       [← machineTermOf names first, ← machineTermOf names second]
@@ -207,11 +237,13 @@ def designOf (image : Image) (design : Design) (diagram : Image.Diagram) :
     | none => throw (DesignRefusal.missingParameter id parameter)
   let constants ← (design.boxes.filter (·.primitive == "Wiring.constant")).mapM fun box ↦ do
     return (box.id, ← parameterOf box.id "value")
+  let constantTypes := (design.boxes.filter (·.primitive == "Wiring.constant")).filterMap fun box ↦
+    (box.values.lookup "value" >>= valueTypeOf).map (box.id, ·)
   let initials ← diagram.compiled.delays.mapM fun (id, _) ↦ do
     return (id, ← parameterOf id "initial")
   let streams ← diagram.compiled.inputs.mapM (parameterOf · "inputs")
   let names : Names := {
-    references, valueTypes := diagram.run.valueTypes, constants
+    references, valueTypes := diagram.run.valueTypes, constants, constantTypes
     leaves := operations.map fun binding ↦ (binding.box, binding.name) }
   let machine ← (machineTermOf names diagram.compiled.term).mapError
     (DesignRefusal.untranslatable "machine" ·)
@@ -246,7 +278,7 @@ program, the texts that the program {lit}`design` writes to {lit}`<Name>.wiring.
 def programOf (image : Image) (name text : String) :
     IO (Except (List DesignRefusal) (String × String)) := do
   let core := do
-    let design ← (Design.read name text).mapError ([·])
+    let design ← ((Design.read name text).map Design.unfold).mapError ([·])
     (designOf image design (← image.diagramOf design)).mapError ([·])
   match core with
   | .error refusals => return .error refusals

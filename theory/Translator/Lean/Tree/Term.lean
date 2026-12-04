@@ -78,9 +78,9 @@ inductive TermTree where
   /-- An application of a local function to its arguments. -/
   | call (function : TermTree) (arguments : List TermTree) (source : Lean.Expr)
   /-- A function of one parameter by the name of its binder, the type of the parameter, whether the
-  body uses the parameter, and the body. -/
+  body uses the parameter, the body, and the type of its value, where the expected type gives it. -/
   | lambda (name : Lean.Name) (domain : Lean.Expr) (used : Bool) (body : TermTree)
-      (source : Lean.Expr)
+      (codomain : Option Lean.Expr) (source : Lean.Expr)
   /-- A value bound to a name in a body. -/
   | bind (name : Lean.Name) (value body : TermTree) (source : Lean.Expr)
   /-- A pair taken apart into its two components by the names that the body binds them to, with
@@ -102,7 +102,7 @@ deriving instance Repr, BEq for TermTree, TermArgument
 /-- Gives the expression of Lean that a term tree reads. -/
 def TermTree.source : TermTree → Lean.Expr
   | .bound _ source | .literal _ source | .text _ source | .apply _ _ _ _ source | .call _ _ source
-  | .lambda _ _ _ _ source | .bind _ _ _ source | .destructure _ _ _ _ _ source
+  | .lambda _ _ _ _ _ source | .bind _ _ _ source | .destructure _ _ _ _ _ source
   | .other source => source
 
 /-- The tree of a theorem: the data that a test draws for its variables, its hypotheses, the leading

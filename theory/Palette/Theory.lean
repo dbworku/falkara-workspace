@@ -5,6 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
+public import Checker.Design.Derived
 public import Lean.Meta.Basic
 public import Palette.Primitive
 
@@ -64,6 +65,41 @@ def modulePrimitivesOf (theory packageNamespace module : Lean.Name) (text : Stri
   | .ok primitives => return primitives
   | .error refusal => Lean.throwError refusal.render
 
+/-- Gives the primitive of a derived form and the form, given the primitives that its diagram may
+hold: an input port for every input of the diagram and an output port for every output, each by
+the id of its box and of the type of the port of the diagram that it is wired to, or fails where an
+input or an output is wired to no port of a primitive that the diagram may hold. -/
+def derivedPrimitiveOf (known : List Palette.Primitive) (form : Design.Derived) :
+    Lean.MetaM (Palette.Primitive × Design.Derived) := do
+  -- The type of a port of the diagram, among the inputs or the outputs of the primitive of its box.
+  let typeAt := fun (port : Design.Port) (isInput : Bool) ↦ do
+    let some type := (form.design.boxes.find? (·.id == port.box)).bind fun box ↦
+        (known.find? (·.name == box.primitive)).bind fun primitive ↦
+          ((if isInput then primitive.inputs else primitive.outputs).find?
+            (·.name == port.port)).map (·.type)
+      | Lean.throwError m!"The derived form `{form.name}` wires its port to `{port.box}` \
+          `{port.port}`, which no primitive gives."
+    pure type
+  let inputs ← form.inputs.mapM fun box ↦ do
+    let some wire := form.design.wires.find? (·.from.box == box.id)
+      | Lean.throwError m!"The input `{box.id}` of the derived form `{form.name}` feeds no box."
+    return ({ name := box.id, type := ← typeAt wire.to true } : Palette.Port)
+  let outputs ← form.outputs.mapM fun box ↦ do
+    let some wire := form.design.wires.find? (·.to.box == box.id)
+      | Lean.throwError m!"The output `{box.id}` of the derived form `{form.name}` takes no wire."
+    return ({ name := box.id, type := ← typeAt wire.from false } : Palette.Port)
+  let primitive : Palette.Primitive := {
+    name := form.primitive
+    declaration := Lean.Name.anonymous
+    title := Palette.titleOf form.name
+    description := form.description
+    typeParameters := []
+    inputs
+    outputs
+    parameters := []
+    source := { lean := "", effect := "" } }
+  return (primitive, form)
+
 /-- Gives the file of TypeScript that holds the palette of the editor that modules of the theory of
 a package take, given the namespaces of the theory and of the package, the text of the file of every
 module, and the identity of the image of the checker, or fails with the reason of the first
@@ -75,12 +111,17 @@ def paletteOf (theory packageNamespace : Lean.Name) (modules : List (Lean.Name �
   -- give.
   let typeOf := fun (former : Translator.Core.Former) ↦
     ((Falkara.Translation.constantsOf rules (.type former)).take 1).map (Lean.mkConst ·)
+  let operations ← ((typeOf .rational).zip (typeOf .boolean)).flatMapM fun (rational, boolean) ↦
+    Palette.operations.mapM fun operation ↦ do
+      let (primitive, operate) ← operation.primitiveOf rules rational boolean
+      return (primitive, operation.category.word, operate)
   return (Palette.moduleOf (modules.map (·.1)) image (← modules.flatMapM fun (module, text) ↦
-      modulePrimitivesOf theory packageNamespace module text)
-    (← ((typeOf .rational).zip (typeOf .boolean)).flatMapM fun (rational, boolean) ↦
-      Palette.operations.mapM fun operation ↦ do
-        let (primitive, operate) ← operation.primitiveOf rules rational boolean
-        return (primitive, operation.category.word, operate))).print
+      modulePrimitivesOf theory packageNamespace module text) operations
+    -- A form may hold the boxes of a form before it, so every form knows the primitives of those.
+    (← Design.derivedForms.foldlM (fun derived form ↦ do
+        let known := Palette.plumbing ++ operations.map (·.1) ++ derived.map (·.1)
+        return derived ++ [← derivedPrimitiveOf known form])
+      [])).print
 
 /-- Gives the environment with the definitions of the image of the checker, every field of the
 grammar of the wiring of machines at the identity monad and the namespace of the boxes, and the
