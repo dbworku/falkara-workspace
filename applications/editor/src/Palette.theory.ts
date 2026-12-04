@@ -731,7 +731,7 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
   },
 ];
 
-/** The operations of the field of the rational numbers, each its primitive with the function that computes it, as the target Effect writes it. */
+/** The operations upon signals, each its primitive with the structure of Mathlib that it belongs to and the function that computes it, as the target Effect writes it. */
 export const operations: ReadonlyArray<Palette.Operation> = [
   {
     primitive: {
@@ -750,6 +750,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first + second`, effect: `Rational.sum(first, second)` },
     },
+    category: 'field',
     operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
       Rational.sum(first, second),
   },
@@ -770,6 +771,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first - second`, effect: `Rational.subtract(first, second)` },
     },
+    category: 'field',
     operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
       Rational.subtract(first, second),
   },
@@ -790,6 +792,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first * second`, effect: `Rational.multiply(first, second)` },
     },
+    category: 'field',
     operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
       Rational.multiply(first, second),
   },
@@ -814,6 +817,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
         effect: `Option.getOrElse(Rational.divide(first, second), Function.constant(Rational.fromBigInt(0n)))`,
       },
     },
+    category: 'field',
     operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
       Option.getOrElse(Rational.divide(first, second), Function.constant(Rational.fromBigInt(0n))),
   },
@@ -834,6 +838,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first ⊓ second`, effect: `Rational.min(first, second)` },
     },
+    category: 'order',
     operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
       Rational.min(first, second),
   },
@@ -854,6 +859,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first ⊔ second`, effect: `Rational.max(first, second)` },
     },
+    category: 'order',
     operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
       Rational.max(first, second),
   },
@@ -874,6 +880,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `decide (first < second)`, effect: `Rational.isLessThan(first, second)` },
     },
+    category: 'order',
     operate: (first: Rational.Rational, second: Rational.Rational): boolean =>
       Rational.isLessThan(first, second),
   },
@@ -897,6 +904,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
         effect: `Rational.isLessThanOrEqualTo(first, second)`,
       },
     },
+    category: 'order',
     operate: (first: Rational.Rational, second: Rational.Rational): boolean =>
       Rational.isLessThanOrEqualTo(first, second),
   },
@@ -917,6 +925,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `decide (first = second)`, effect: `Rational.equals(first, second)` },
     },
+    category: 'order',
     operate: (first: Rational.Rational, second: Rational.Rational): boolean =>
       Rational.equals(first, second),
   },
@@ -937,6 +946,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first && second`, effect: `first && second` },
     },
+    category: 'booleanAlgebra',
     operate: (first: boolean, second: boolean): boolean => first && second,
   },
   {
@@ -956,6 +966,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `first || second`, effect: `first || second` },
     },
+    category: 'booleanAlgebra',
     operate: (first: boolean, second: boolean): boolean => first || second,
   },
   {
@@ -972,7 +983,68 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: { lean: `!value`, effect: `!value` },
     },
+    category: 'booleanAlgebra',
     operate: (value: boolean): boolean => !value,
+  },
+  {
+    primitive: {
+      name: 'Operation.implies',
+      declaration: 'HImp.himp',
+      title: 'Implies',
+      description: 'Whether the first boolean implies the second, their material implication.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Boolean' } },
+        { name: 'second', type: { _tag: 'Boolean' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `first ⇨ second`, effect: `!first || second` },
+    },
+    category: 'booleanAlgebra',
+    operate: (first: boolean, second: boolean): boolean => !first || second,
+  },
+  {
+    primitive: {
+      name: 'Operation.exclusiveOr',
+      declaration: 'symmDiff',
+      title: 'Exclusive or',
+      description: 'Whether exactly one of the booleans holds, their exclusive or.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Boolean' } },
+        { name: 'second', type: { _tag: 'Boolean' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `symmDiff first second`, effect: `first !== second` },
+    },
+    category: 'booleanAlgebra',
+    operate: (first: boolean, second: boolean): boolean => first !== second,
+  },
+  {
+    primitive: {
+      name: 'Operation.equivalent',
+      declaration: 'bihimp',
+      title: 'Equivalent',
+      description: 'Whether the booleans both hold or neither does, their equivalence.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Boolean' } },
+        { name: 'second', type: { _tag: 'Boolean' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `bihimp first second`, effect: `first === second` },
+    },
+    category: 'booleanAlgebra',
+    operate: (first: boolean, second: boolean): boolean => first === second,
   },
   {
     primitive: {
@@ -996,6 +1068,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
         effect: `condition ? then : otherwise`,
       },
     },
+    category: 'conditional',
     operate: (
       condition: boolean,
       then: Rational.Rational,
@@ -1005,4 +1078,4 @@ export const operations: ReadonlyArray<Palette.Operation> = [
 ];
 
 /** The identity of the image of the checker that the primitives go with, which the checker gives on `/design/capabilities`. */
-export const image = 'e93c835d0ef491df';
+export const image = '0f5baf748481e06b';

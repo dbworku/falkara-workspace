@@ -142,10 +142,23 @@ export const Primitive = Schema.Struct({
 /** A primitive of the theory as the editor offers it. */
 export type Primitive = typeof Primitive.Type;
 
-/** An operation upon signals as the editor offers it: its primitive, a box that takes its operands at its input ports and gives the value at `output`, and the function that computes it, as the target Effect writes it. */
+/** A schema of the structures of Mathlib that the operations belong to, which the palette groups them by: the field of the rational numbers, their linear order and decided equality, the Boolean algebra of the booleans, and the choice of a value by a boolean. */
+export const OperationCategory = Schema.Literals([
+  'field',
+  'order',
+  'booleanAlgebra',
+  'conditional',
+]);
+
+/** A structure of Mathlib that an operation belongs to. */
+export type OperationCategory = typeof OperationCategory.Type;
+
+/** An operation upon signals as the editor offers it: its primitive, a box that takes its operands at its input ports and gives the value at `output`, the structure of Mathlib it belongs to, and the function that computes it, as the target Effect writes it. */
 export type Operation = {
   /** The primitive of the operation. */
   readonly primitive: Primitive;
+  /** The structure of Mathlib the operation belongs to, which the program `palette` writes from the theory. */
+  readonly category: OperationCategory;
   /** The value of the operation at its operands, one to each input port of its primitive, in their order, each of the type of its port; the type takes every function the program `palette` writes, so a caller checks the operands against the ports. */
   readonly operate: (...operands: never) => Rational.Rational | boolean;
 };
@@ -163,7 +176,7 @@ export { primitives } from '#src/Palette.theory';
 export { plumbing } from '#src/Palette.theory';
 
 /**
- * The operations upon signals: of the field of the rational numbers, the addition, the subtraction, the multiplication and the division, and of their order, the minimum and the maximum, each the function of Mathlib at the rational numbers, the division 0 where the divisor is 0, as Mathlib states it; the comparisons of two rational numbers, less than, at most and equal, each a boolean; the conjunction, the disjunction and the negation of booleans; and If, which gives the first of two rational numbers where a boolean holds and the second where it does not. A box of an operation takes its operands at its input ports, `first` and `second` for two, and gives the value at `output`, and the checker compiles it into the machine of the function that applies the operation to them, `theory/Checker/Design/Wiring.lean`; its text in Lean is the operation at the operands, and its text in Effect the function that the target Effect writes for it, which a run computes it by.
+ * The operations upon signals: of the field of the rational numbers, the addition, the subtraction, the multiplication and the division, and of their order, the minimum and the maximum, each the function of Mathlib at the rational numbers, the division 0 where the divisor is 0, as Mathlib states it; the comparisons of two rational numbers, less than, at most and equal, each a boolean; of the Boolean algebra of the booleans, the conjunction, the disjunction and the negation, and the material implication, the exclusive or and the equivalence, the Heyting implication, the symmetric difference and the bi-implication of Mathlib; and If, which gives the first of two rational numbers where a boolean holds and the second where it does not. A box of an operation takes its operands at its input ports, `first` and `second` for two, and gives the value at `output`, and the checker compiles it into the machine of the function that applies the operation to them, `theory/Checker/Design/Wiring.lean`; its text in Lean is the operation at the operands, and its text in Effect the function that the target Effect writes for it, which a run computes it by.
  */
 export { operations } from '#src/Palette.theory';
 
@@ -221,9 +234,9 @@ export const ofBox = (
         },
   );
 
-/** A schema of the categories the palette groups the primitives in: first the operations upon the signals of a diagram, which a diagram takes most, then in the order a design flows the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, and the plumbing of the signals of a diagram. */
+/** A schema of the categories the palette groups the primitives in: first the operations upon the signals of a diagram, which a diagram takes most, by the structure of Mathlib they belong to, then in the order a design flows the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, and the plumbing of the signals of a diagram. */
 export const Category = Schema.Literals([
-  'operations',
+  ...OperationCategory.literals,
   'machines',
   'transformations',
   'compositions',
@@ -236,7 +249,10 @@ export type Category = typeof Category.Type;
 
 /** The categories in the order the palette shows them, each with its title. */
 export const categories: ReadonlyArray<{ readonly category: Category; readonly title: string }> = [
-  { category: 'operations', title: 'Operations' },
+  { category: 'field', title: 'Field' },
+  { category: 'order', title: 'Order' },
+  { category: 'booleanAlgebra', title: 'Boolean algebra' },
+  { category: 'conditional', title: 'Conditional' },
   { category: 'machines', title: 'Machines' },
   { category: 'transformations', title: 'Transformations' },
   { category: 'compositions', title: 'Compositions' },
@@ -251,14 +267,15 @@ export const matches = (primitive: Primitive, search: string): boolean =>
     categories.find(({ category }) => category === categoryOf(primitive))?.title ?? '',
   ].some((text) => text.toLowerCase().includes(search.trim().toLowerCase()));
 
-/** The category of a primitive, read from the types of its ports as the theory states them, whatever ports a diagram of signals gives a box of it, so that no file of the editor names a primitive: the signals where it is of the plumbing, an operation where it is one, else a run where an output is a stream, else by how many inputs it takes, a machine where none, a transformation where one, and a composition where more. */
+/** The category of a primitive, as the theory states it, whatever ports a diagram of signals gives a box of it, so that no file of the editor names a primitive: the signals where it is of the plumbing, the structure of Mathlib an operation belongs to, as the program `palette` writes it, else, read from the types of its ports, a run where an output is a stream, else by how many inputs it takes, a machine where none, a transformation where one, and a composition where more. */
 export const categoryOf = (primitive: Primitive): Category => {
   // The primitive as the theory states it, a primitive the palette lacks as it is.
   const stated = Option.getOrElse(find(primitive.name), () => primitive);
+  const operation = Theory.operations.find((operation) => operation.primitive.name === stated.name);
   return Theory.plumbing.some((plumbing) => plumbing.name === stated.name)
     ? 'signals'
-    : Theory.operations.some((operation) => operation.primitive.name === stated.name)
-      ? 'operations'
+    : operation !== undefined
+      ? operation.category
       : stated.outputs.some((port) => port.type._tag === 'Stream')
         ? 'runs'
         : stated.inputs.length === 0

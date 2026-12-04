@@ -384,10 +384,25 @@ export const groupColors = stylex.create({
     [category.tint]: stylex.env.color.runsTint,
     [category.ink]: stylex.env.color.runsInk,
   },
-  operations: {
-    [category.surface]: stylex.env.color.operationsSurface,
-    [category.tint]: stylex.env.color.operationsTint,
-    [category.ink]: stylex.env.color.operationsInk,
+  field: {
+    [category.surface]: stylex.env.color.fieldSurface,
+    [category.tint]: stylex.env.color.fieldTint,
+    [category.ink]: stylex.env.color.fieldInk,
+  },
+  order: {
+    [category.surface]: stylex.env.color.orderSurface,
+    [category.tint]: stylex.env.color.orderTint,
+    [category.ink]: stylex.env.color.orderInk,
+  },
+  booleanAlgebra: {
+    [category.surface]: stylex.env.color.booleanAlgebraSurface,
+    [category.tint]: stylex.env.color.booleanAlgebraTint,
+    [category.ink]: stylex.env.color.booleanAlgebraInk,
+  },
+  conditional: {
+    [category.surface]: stylex.env.color.conditionalSurface,
+    [category.tint]: stylex.env.color.conditionalTint,
+    [category.ink]: stylex.env.color.conditionalInk,
   },
   signals: {
     [category.surface]: stylex.env.color.signalsSurface,

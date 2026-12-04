@@ -329,6 +329,12 @@ inductive Primitive where
   | booleanAnd
   /-- Whether a boolean does not hold. -/
   | booleanNot
+  /-- Whether a boolean implies another, their material implication. -/
+  | booleanImplies
+  /-- Whether exactly one of two booleans holds, their exclusive or. -/
+  | booleanExclusiveOr
+  /-- Whether two booleans are equivalent, both holding or neither. -/
+  | booleanEquivalent
   /-- Whether a predicate holds of every element of a list. -/
   | arrayEvery
   /-- Whether a value is an element of a list. -/
@@ -364,8 +370,9 @@ def Primitive.all : List Primitive :=
     .booleanOr, .booleanCond, .optionMap₂, .monadMap₂,
     .resumptionOutputs, .monadicResumptionOutputs, .booleanTrue, .booleanFalse,
     .stringCharacters, .stringOfCharacters, .arrayLength, .naturalLessEqual, .booleanAnd,
-    .booleanNot, .arrayEvery, .arrayContains, .arrayHead, .arrayLast, .optionAny, .arrayTakeWhile,
-    .arrayMap, .characterToUpper, .characterEquals, .characterNotEquals]
+    .booleanNot, .booleanImplies, .booleanExclusiveOr, .booleanEquivalent, .arrayEvery,
+    .arrayContains, .arrayHead, .arrayLast, .optionAny, .arrayTakeWhile, .arrayMap,
+    .characterToUpper, .characterEquals, .characterNotEquals]
 
 /-- Gives the word that names a primitive in a rule. -/
 def Primitive.word : Primitive → String
@@ -427,6 +434,9 @@ def Primitive.word : Primitive → String
   | .naturalLessEqual => "naturalLessEqual"
   | .booleanAnd => "booleanAnd"
   | .booleanNot => "booleanNot"
+  | .booleanImplies => "booleanImplies"
+  | .booleanExclusiveOr => "booleanExclusiveOr"
+  | .booleanEquivalent => "booleanEquivalent"
   | .arrayEvery => "arrayEvery"
   | .arrayContains => "arrayContains"
   | .arrayHead => "arrayHead"

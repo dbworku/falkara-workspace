@@ -374,6 +374,27 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Assumes: `!a` holds where `a` does not
 - Vectors: `Falkara.Translation.Vectors.booleanNot`
 
+### `booleanImplies`
+
+- Read from: `HImp.himp` at `Bool`
+- Written as: `!$0 || $1`
+- Assumes: `!a || b` holds where `a` implies `b`
+- Vectors: `Falkara.Translation.Vectors.booleanImplies`
+
+### `booleanExclusiveOr`
+
+- Read from: `symmDiff` at `Bool`
+- Written as: `$0 !== $1`
+- Assumes: `a !== b` holds where exactly one of the booleans `a` and `b` holds
+- Vectors: `Falkara.Translation.Vectors.booleanExclusiveOr`
+
+### `booleanEquivalent`
+
+- Read from: `bihimp` at `Bool`
+- Written as: `$0 === $1`
+- Assumes: `a === b` holds where the booleans `a` and `b` both hold or neither does
+- Vectors: `Falkara.Translation.Vectors.booleanEquivalent`
+
 ### `arrayEvery`
 
 - Read from: `List.all`

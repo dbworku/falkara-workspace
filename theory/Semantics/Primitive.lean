@@ -8,6 +8,7 @@ module
 public import Core.Vocabulary
 public import Falkara.Presentation.Rational
 public import Falkara.Simulation.MonadicResumption
+public import Mathlib.Order.SymmDiff
 
 /-!
 # Primitive
@@ -37,6 +38,10 @@ more.
 
 Whether a natural number is at most another means the proposition, as Lean states the order of the
 natural numbers by a proposition that a reading decides.
+
+The material implication, the exclusive or, and the equivalence of two booleans mean the Heyting
+implication, the symmetric difference, and the bi-implication of the Boolean algebra of the
+booleans of Mathlib, which are those of logic at the booleans.
 
 The map of a sum is the map of the functor of the sums of Mathlib, rather than the map of both
 summands, {name}`Sum.map`, with the identity on the left summand, as the two are equal at every
@@ -120,6 +125,9 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .naturalLessEqual => ULift (ℕ → ℕ → Prop)
   | .booleanAnd => ULift (Bool → Bool → Bool)
   | .booleanNot => ULift (Bool → Bool)
+  | .booleanImplies => ULift (Bool → Bool → Bool)
+  | .booleanExclusiveOr => ULift (Bool → Bool → Bool)
+  | .booleanEquivalent => ULift (Bool → Bool → Bool)
   | .arrayEvery => (α : Type u) → List α → (α → Bool) → Bool
   | .arrayContains => (α : Type u) → [BEq α] → List α → α → Bool
   | .arrayHead => (α : Type u) → List α → Option α
@@ -191,6 +199,9 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .naturalLessEqual => ULift.up fun a b ↦ a ≤ b
   | .booleanAnd => ULift.up fun a b ↦ a && b
   | .booleanNot => ULift.up fun a ↦ !a
+  | .booleanImplies => ULift.up fun a b ↦ a ⇨ b
+  | .booleanExclusiveOr => ULift.up fun a b ↦ symmDiff a b
+  | .booleanEquivalent => ULift.up fun a b ↦ bihimp a b
   | .arrayEvery => @List.all
   | .arrayContains => @List.contains
   | .arrayHead => @List.head?

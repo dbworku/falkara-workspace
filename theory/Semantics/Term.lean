@@ -493,7 +493,8 @@ def Term.type? (context : Context) : Term → Option SemanticType
   | .primitive .booleanNot _ | .primitive .naturalLessEqual _ | .primitive .characterEquals _
   | .primitive .characterNotEquals _ | .primitive .arrayEvery _ | .primitive .arrayContains _
   | .primitive .optionAny _ | .primitive .rationalLessThan _ | .primitive .rationalLessEqual _
-  | .primitive .rationalEquals _ | .primitive .booleanOr _ => some .boolean
+  | .primitive .rationalEquals _ | .primitive .booleanOr _ | .primitive .booleanImplies _
+  | .primitive .booleanExclusiveOr _ | .primitive .booleanEquivalent _ => some .boolean
   | .primitive .booleanCond [_, whenTrue, _] => Term.type? context whenTrue
   | .primitive .stringCharacters _ => some (.array .character)
   | .primitive .stringOfCharacters _ => some .string
@@ -737,6 +738,21 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
     let rightValue ← Term.denote context right .boolean
     return fun values ↦
       (Primitive.denote.{0} .booleanOr).down (leftValue values) (rightValue values)
+  | .primitive .booleanImplies [left, right], .boolean => do
+    let leftValue ← Term.denote context left .boolean
+    let rightValue ← Term.denote context right .boolean
+    return fun values ↦
+      (Primitive.denote.{0} .booleanImplies).down (leftValue values) (rightValue values)
+  | .primitive .booleanExclusiveOr [left, right], .boolean => do
+    let leftValue ← Term.denote context left .boolean
+    let rightValue ← Term.denote context right .boolean
+    return fun values ↦
+      (Primitive.denote.{0} .booleanExclusiveOr).down (leftValue values) (rightValue values)
+  | .primitive .booleanEquivalent [left, right], .boolean => do
+    let leftValue ← Term.denote context left .boolean
+    let rightValue ← Term.denote context right .boolean
+    return fun values ↦
+      (Primitive.denote.{0} .booleanEquivalent).down (leftValue values) (rightValue values)
   | .primitive .rationalLessThan [left, right], .boolean => do
     let leftValue ← Term.denote context left .rational
     let rightValue ← Term.denote context right .rational

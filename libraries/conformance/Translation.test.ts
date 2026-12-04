@@ -1471,6 +1471,51 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that `!a || b` holds where `a` implies `b`. */
+  it('booleanImplies', () => {
+    const actual = Array.map(
+      [
+        [false, false] as const,
+        [false, true] as const,
+        [true, false] as const,
+        [true, true] as const,
+      ],
+      ([first, second]: readonly [boolean, boolean]) => !first || second,
+    );
+    const expected = [true, true, false, true];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a !== b` holds where exactly one of the booleans `a` and `b` holds. */
+  it('booleanExclusiveOr', () => {
+    const actual = Array.map(
+      [
+        [false, false] as const,
+        [false, true] as const,
+        [true, false] as const,
+        [true, true] as const,
+      ],
+      ([first, second]: readonly [boolean, boolean]) => first !== second,
+    );
+    const expected = [false, true, true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a === b` holds where the booleans `a` and `b` both hold or neither does. */
+  it('booleanEquivalent', () => {
+    const actual = Array.map(
+      [
+        [false, false] as const,
+        [false, true] as const,
+        [true, false] as const,
+        [true, true] as const,
+      ],
+      ([first, second]: readonly [boolean, boolean]) => first === second,
+    );
+    const expected = [true, false, false, true];
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that `Array.every(xs, p)` holds where `p` holds of every element of `xs`. */
   it('arrayEvery', () => {
     const actual = Array.map([['a', 'b'], ['a', '.'], []], (characters: ReadonlyArray<string>) =>

@@ -7,6 +7,7 @@ module
 
 public import Falkara.Presentation.Rational
 public import Falkara.Simulation.MonadicResumption
+public import Mathlib.Order.SymmDiff
 
 import Translation.Command
 
@@ -422,6 +423,21 @@ def booleanAnd : List Bool :=
 /-- Whether two booleans do not hold. -/
 def booleanNot : List Bool := [true, false].map fun (value : Bool) ↦ !value
 
+/-- Whether the first of two booleans implies the second, for every pair of them. -/
+def booleanImplies : List Bool :=
+  [(false, false), (false, true), (true, false), (true, true)].map
+    fun ((first, second) : Bool × Bool) ↦ first ⇨ second
+
+/-- Whether exactly one of two booleans holds, for every pair of them. -/
+def booleanExclusiveOr : List Bool :=
+  [(false, false), (false, true), (true, false), (true, true)].map
+    fun ((first, second) : Bool × Bool) ↦ symmDiff first second
+
+/-- Whether two booleans are equivalent, for every pair of them. -/
+def booleanEquivalent : List Bool :=
+  [(false, false), (false, true), (true, false), (true, true)].map
+    fun ((first, second) : Bool × Bool) ↦ bihimp first second
+
 /-- Whether every character of three lists is no period: of a list without one, of a list that
 ends with one, and of the empty list. -/
 def arrayEvery : List Bool :=
@@ -534,6 +550,9 @@ translation_vector arrayLength Falkara.Translation.Vectors.arrayLength
 translation_vector naturalLessEqual Falkara.Translation.Vectors.naturalLessEqual
 translation_vector booleanAnd Falkara.Translation.Vectors.booleanAnd
 translation_vector booleanNot Falkara.Translation.Vectors.booleanNot
+translation_vector booleanImplies Falkara.Translation.Vectors.booleanImplies
+translation_vector booleanExclusiveOr Falkara.Translation.Vectors.booleanExclusiveOr
+translation_vector booleanEquivalent Falkara.Translation.Vectors.booleanEquivalent
 translation_vector arrayEvery Falkara.Translation.Vectors.arrayEvery
 translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsString
 translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsCharacter

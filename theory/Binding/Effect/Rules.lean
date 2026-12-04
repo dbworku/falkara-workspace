@@ -352,6 +352,15 @@ def rule : Core.Primitive → Target.Rule
       (.assumption "`a && b` holds where both hold")
   | .booleanNot =>
     .implemented (.not (.argument 0)) (.assumption "`!a` holds where `a` does not")
+  | .booleanImplies =>
+    .implemented (.binary .or (.not (.argument 0)) (.argument 1))
+      (.assumption "`!a || b` holds where `a` implies `b`")
+  | .booleanExclusiveOr =>
+    .implemented (.binary .strictNotEquals (.argument 0) (.argument 1))
+      (.assumption "`a !== b` holds where exactly one of the booleans `a` and `b` holds")
+  | .booleanEquivalent =>
+    .implemented (.binary .strictEquals (.argument 0) (.argument 1))
+      (.assumption "`a === b` holds where the booleans `a` and `b` both hold or neither does")
   | .booleanOr =>
     .implemented (.binary .or (.argument 0) (.argument 1))
       (.assumption "`a || b` holds where either holds")

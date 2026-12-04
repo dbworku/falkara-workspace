@@ -329,6 +329,20 @@ theorem denote_booleanAnd : (denote.{u} .booleanAnd).down = fun a b ↦ a && b :
 theorem denote_booleanNot : (denote.{u} .booleanNot).down = fun a ↦ !a :=
   rfl
 
+/-- Whether a boolean implies another is the Heyting implication of Mathlib, $`a \Rightarrow b`. -/
+theorem denote_booleanImplies : (denote.{u} .booleanImplies).down = fun a b ↦ a ⇨ b :=
+  rfl
+
+/-- Whether exactly one of two booleans holds is the symmetric difference of Mathlib,
+$`a \mathbin{\triangle} b`. -/
+theorem denote_booleanExclusiveOr :
+    (denote.{u} .booleanExclusiveOr).down = fun a b ↦ symmDiff a b :=
+  rfl
+
+/-- Whether two booleans are equivalent is the bi-implication of Mathlib, $`a \Leftrightarrow b`. -/
+theorem denote_booleanEquivalent : (denote.{u} .booleanEquivalent).down = fun a b ↦ bihimp a b :=
+  rfl
+
 /-- Whether a predicate holds of every element of a list is the test of the lists of Lean. -/
 theorem denote_arrayEvery (α : Type u) : denote .arrayEvery α = fun l p ↦ List.all l p :=
   rfl

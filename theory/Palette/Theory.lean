@@ -78,7 +78,9 @@ def paletteOf (theory packageNamespace : Lean.Name) (modules : List (Lean.Name �
   return (Palette.moduleOf (modules.map (·.1)) image (← modules.flatMapM fun (module, text) ↦
       modulePrimitivesOf theory packageNamespace module text)
     (← ((typeOf .rational).zip (typeOf .boolean)).flatMapM fun (rational, boolean) ↦
-      Palette.operations.mapM (·.primitiveOf rules rational boolean))).print
+      Palette.operations.mapM fun operation ↦ do
+        let (primitive, operate) ← operation.primitiveOf rules rational boolean
+        return (primitive, operation.category.word, operate))).print
 
 /-- Gives the environment with the definitions of the image of the checker, every field of the
 grammar of the wiring of machines at the identity monad and the namespace of the boxes, and the

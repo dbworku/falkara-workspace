@@ -364,6 +364,24 @@ def Assumption : Primitive → Prop
     Writes .booleanNot [boolean] expression →
     Computes host representation environment expression .boolean
       ((Primitive.denote.{0} .booleanNot).down x)
+  | .booleanImplies => ∀ environment left right x y expression,
+    Computes host representation environment left .boolean x →
+    Computes host representation environment right .boolean y →
+    Writes .booleanImplies [left, right] expression →
+    Computes host representation environment expression .boolean
+      ((Primitive.denote.{0} .booleanImplies).down x y)
+  | .booleanExclusiveOr => ∀ environment left right x y expression,
+    Computes host representation environment left .boolean x →
+    Computes host representation environment right .boolean y →
+    Writes .booleanExclusiveOr [left, right] expression →
+    Computes host representation environment expression .boolean
+      ((Primitive.denote.{0} .booleanExclusiveOr).down x y)
+  | .booleanEquivalent => ∀ environment left right x y expression,
+    Computes host representation environment left .boolean x →
+    Computes host representation environment right .boolean y →
+    Writes .booleanEquivalent [left, right] expression →
+    Computes host representation environment expression .boolean
+      ((Primitive.denote.{0} .booleanEquivalent).down x y)
   | .naturalLessEqual => ∀ environment left right x y expression,
     Computes host representation environment left .natural x →
     Computes host representation environment right .natural y →
@@ -634,6 +652,48 @@ theorem assumption_booleanNot : Assumption host representation .booleanNot := by
   cases instantiated
   obtain rfl : value = .boolean x := represents
   exact ⟨_, .not evaluates, rfl⟩
+
+/-- The rule of the material implication of two booleans writes {lit}`!a || b`, so its assumption
+holds in the model. -/
+theorem assumption_booleanImplies : Assumption host representation .booleanImplies := by
+  intro environment left right x y expression ⟨leftValue, leftEvaluates, leftRepresents⟩
+    ⟨rightValue, rightEvaluates, rightRepresents⟩ ⟨template, trust, ruled, instantiated⟩
+  simp only [Effect.rule, Target.Rule.implemented.injEq] at ruled
+  obtain ⟨rfl, rfl⟩ := ruled
+  cases instantiated
+  obtain rfl : leftValue = .boolean x := leftRepresents
+  obtain rfl : rightValue = .boolean y := rightRepresents
+  cases x
+  · exact ⟨_, .orTrue (.not leftEvaluates),
+      congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
+  · exact ⟨_, .orFalse (.not leftEvaluates) rightEvaluates,
+      congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
+
+/-- The rule of the exclusive or of two booleans writes {lit}`!==`, so its assumption holds in the
+model. -/
+theorem assumption_booleanExclusiveOr : Assumption host representation .booleanExclusiveOr := by
+  intro environment left right x y expression ⟨leftValue, leftEvaluates, leftRepresents⟩
+    ⟨rightValue, rightEvaluates, rightRepresents⟩ ⟨template, trust, ruled, instantiated⟩
+  simp only [Effect.rule, Target.Rule.implemented.injEq] at ruled
+  obtain ⟨rfl, rfl⟩ := ruled
+  cases instantiated
+  obtain rfl : leftValue = .boolean x := leftRepresents
+  obtain rfl : rightValue = .boolean y := rightRepresents
+  exact ⟨_, .compare leftEvaluates rightEvaluates rfl,
+    congrArg JavaScript.Value.boolean (by cases x <;> cases y <;> decide)⟩
+
+/-- The rule of the equivalence of two booleans writes {lit}`===`, so its assumption holds in the
+model. -/
+theorem assumption_booleanEquivalent : Assumption host representation .booleanEquivalent := by
+  intro environment left right x y expression ⟨leftValue, leftEvaluates, leftRepresents⟩
+    ⟨rightValue, rightEvaluates, rightRepresents⟩ ⟨template, trust, ruled, instantiated⟩
+  simp only [Effect.rule, Target.Rule.implemented.injEq] at ruled
+  obtain ⟨rfl, rfl⟩ := ruled
+  cases instantiated
+  obtain rfl : leftValue = .boolean x := leftRepresents
+  obtain rfl : rightValue = .boolean y := rightRepresents
+  exact ⟨_, .compare leftEvaluates rightEvaluates rfl,
+    congrArg JavaScript.Value.boolean (by cases x <;> cases y <;> decide)⟩
 
 /-- The rule of the order of two natural numbers writes {lit}`<=`, so its assumption holds in the
 model. -/

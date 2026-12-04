@@ -9,6 +9,7 @@ import Aesop.BuiltinRules
 import Falkara.Presentation.Rational
 import Falkara.Simulation.Coalgebra.MealyMachine
 import Falkara.Simulation.MonadicResumption
+import Mathlib.Order.SymmDiff
 import Translation.Command
 
 /-!
@@ -205,6 +206,9 @@ translation_rule LE.le 4 at Nat primitive naturalLessEqual
 translation_rule Bool.and 2 primitive booleanAnd
 translation_rule Bool.not 1 primitive booleanNot
 translation_rule Bool.or 2 primitive booleanOr
+translation_rule HImp.himp 4 at Bool primitive booleanImplies
+translation_rule symmDiff 5 at Bool primitive booleanExclusiveOr
+translation_rule bihimp 5 at Bool primitive booleanEquivalent
 translation_rule cond 4 primitive booleanCond
 translation_rule LT.lt 4 at Rat primitive rationalLessThan
 translation_rule LE.le 4 at Rat primitive rationalLessEqual

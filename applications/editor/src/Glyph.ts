@@ -24,13 +24,21 @@ export const controls = {
   fit: ['M2.5 6V2.5H6', 'M10 2.5h3.5V6', 'M13.5 10v3.5H10', 'M6 13.5H2.5V10', 'M5.5 5.5h5v5h-5z'],
 } satisfies Record<string, ReadonlyArray<string>>;
 
-/** The glyph of every category, which a primitive with no glyph of its own takes: a square that holds its state, the arrow that maps a value to another, two squares joined, values that flow on, the dot in a circle of an operation, and two wires that cross. */
+/** The glyph of every category, which a primitive with no glyph of its own takes: of the operations, each in the circle of an operation, the dot of a value of the field, the angle of the order, the wedge of the Boolean algebra and the fork of the conditional; a square that holds its state, the arrow that maps a value to another, two squares joined, values that flow on, and two wires that cross. */
 const categories: Record<Palette.Category, ReadonlyArray<string>> = {
+  field: ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M8 8h.01'],
+  order: ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M9.5 6l-3 2 3 2'],
+  booleanAlgebra: ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 10l2-4 2 4'],
+  conditional: [
+    'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',
+    'M5.5 8h2',
+    'M7.5 8l2.5-2',
+    'M7.5 8l2.5 2',
+  ],
   machines: ['M2.5 2.5h11v11h-11z', 'M8 7v2', 'M7 8h2'],
   transformations: ['M2.5 5v6', 'M2.5 8h10', 'M10 5.5l2.5 2.5-2.5 2.5'],
   compositions: ['M1.5 5h5v6h-5z', 'M9.5 5h5v6h-5z', 'M6.5 8h3'],
   runs: ['M2 8h.01', 'M5.5 8h.01', 'M9 8h4.5', 'M11.5 6l2 2-2 2'],
-  operations: ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M8 8h.01'],
   signals: ['M1.5 4.5h3l7 7h3', 'M1.5 11.5h3l7-7h3'],
 };
 
@@ -91,6 +99,21 @@ const primitives: Record<string, ReadonlyArray<string>> = {
   'Operation.or': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 6l2 4 2-4'],
   // Not: the hook of the negation in a circle, as logic writes it, `¬`.
   'Operation.not': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 7h4v2'],
+  // Implies: the arrow of the material implication in a circle, as logic writes it, `→`.
+  'Operation.implies': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M5.5 8h5', 'M8.5 6l2 2-2 2'],
+  // Exclusive or: the vee of the disjunction over a bar in a circle, as logic writes the exclusive or, `⊻`.
+  'Operation.exclusiveOr': [
+    'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',
+    'M6 5.75l2 3.5 2-3.5',
+    'M6 10.5h4',
+  ],
+  // Equivalent: the double arrow of the equivalence in a circle, as logic writes it, `↔`.
+  'Operation.equivalent': [
+    'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',
+    'M5.5 8h5',
+    'M7 6.5l-1.5 1.5 1.5 1.5',
+    'M9 6.5l1.5 1.5-1.5 1.5',
+  ],
   // If: a fork in a circle, one line splitting in two, as the condition chooses one of two values.
   'Operation.if': [
     'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',

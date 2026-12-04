@@ -98,6 +98,9 @@ describe('offered', () => {
       'Operation.and',
       'Operation.or',
       'Operation.not',
+      'Operation.implies',
+      'Operation.exclusiveOr',
+      'Operation.equivalent',
       'Operation.if',
       ...Palette.plumbing.map((primitive) => primitive.name),
     ]);
@@ -106,7 +109,15 @@ describe('offered', () => {
     );
     expect(
       Option.map(Palette.find('Operation.add'), (primitive) => Palette.categoryOf(primitive)),
-    ).toStrictEqual(Option.some('operations'));
+    ).toStrictEqual(Option.some('field'));
+    expect(
+      Option.map(Palette.find('Operation.exclusiveOr'), (primitive) =>
+        Palette.categoryOf(primitive),
+      ),
+    ).toStrictEqual(Option.some('booleanAlgebra'));
+    expect(
+      Option.map(Palette.find('Operation.if'), (primitive) => Palette.categoryOf(primitive)),
+    ).toStrictEqual(Option.some('conditional'));
   });
 });
 
