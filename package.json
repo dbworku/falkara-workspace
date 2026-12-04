@@ -17,7 +17,7 @@
     "test": "vp test"
   },
   "devDependencies": {
-    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "@changesets/changelog-github": "1.0.1",
     "@changesets/cli": "3.0.3",
     "@commitlint/cli": "21.2.3",
@@ -27,7 +27,7 @@
     "@falkara/kernel": "*",
     "@types/node": "22.20.5",
     "ajv": "8.20.0",
-    "alchemy": "2.0.0-beta.87",
+    "alchemy": "2.0.0-beta.88",
     "effect": "4.2.0",
     "typescript": "7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
