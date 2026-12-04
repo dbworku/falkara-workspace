@@ -221,11 +221,11 @@ def designOf (image : Image) (design : Design) (diagram : Image.Diagram) :
     | throw (.untranslatable "inputs" s!"`{design.name}` has no input box.")
   let behavior ← (names.referenceOf "behavior").mapError (DesignRefusal.untranslatable "outputs" ·)
   -- The first values of the inputs and the outputs that the kernel of Lean computes.
-  let inputValues ← (List.range checkedCount).mapM fun index ↦
-    (image.valueOf Value.depth diagram.compiled.input
-        (Lean.mkApp diagram.inputs (Lean.mkNatLit index)) >>= coreValueOf).mapError
-      fun reason ↦ DesignRefusal.untranslatable "inputs"
-        s!"The kernel of Lean computes no value of the inputs: {reason}."
+  let inputValues ← (image.valuesOf Value.depth diagram.compiled.input
+        ((List.range checkedCount).map fun index ↦ Lean.mkApp diagram.inputs (Lean.mkNatLit index))
+      >>= (·.mapM coreValueOf)).mapError
+    fun reason ↦ DesignRefusal.untranslatable "inputs"
+      s!"The kernel of Lean computes no value of the inputs: {reason}."
   let outputValues ← (diagram.run.outputs.mapM coreValueOf).mapError
     (DesignRefusal.untranslatable "outputs" ·)
   return {

@@ -43,7 +43,7 @@ takes its type from its value, whose term the grammar gives, as the checker give
 The grammar is the one of {module}`Palette.Grammar`, which the image of the checker holds as well,
 so the checker and the program {lit}`design` build the same terms.
 
-The run takes its first values by the reading of the checker, {name}`Translator.Image.valueOf`, so
+The run takes its first values by the reading of the checker, {name}`Translator.Image.valuesOf`, so
 that the first values of the run that the program {lit}`design` writes are the ones that the
 checker gives.
 
@@ -292,8 +292,8 @@ def bindingsOf (rules : List Translation.Rule)
   -- The first values of the outputs, read as the checker reads them.
   let environment ← Lean.getEnv
   let image : Image := { environment, grammar, package := .anonymous, identity := "" }
-  let values ← match (List.range 5).mapM fun index ↦
-      image.valueOf Value.depth output (Lean.mkApp outputs (Lean.mkNatLit index)) with
+  let values ← match image.valuesOf Value.depth output
+      ((List.range 5).map fun index ↦ Lean.mkApp outputs (Lean.mkNatLit index)) with
     | .ok values => pure values
     | .error reason => throwThe (List DesignRefusal) [.untranslatable "outputs"
         s!"The kernel of Lean computes no value of the outputs: {reason}."]
