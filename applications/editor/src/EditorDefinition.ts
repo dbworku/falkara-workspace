@@ -13,10 +13,12 @@ import {
   add,
   connect,
   isSameElaboration,
+  ownerOf,
 } from '#src/Design';
 import * as Diagnostics from '#src/Diagnostics';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
+import { Provider, Repository } from '#src/Repositories';
 import * as Typing from '#src/Typing';
 
 /** A schema of how the canvas is shown in its panel: where the origin of the canvas lies in the panel, in CSS pixels of the panel, and the factor the canvas is drawn larger or smaller by. A point of the canvas lies in the panel at the point times the zoom, plus the origin. The canvas has no edge, so the view pans without limit. */
@@ -108,19 +110,78 @@ export const Check = Schema.Union([
 /** The last check of the design by Lean. */
 export type Check = typeof Check.Type;
 
-/** A schema of the design file the design was last opened from or saved to: its name, and the design it holds, which tells whether the design changed since and has changes the file does not keep. */
+/** A schema of where a design file was opened from: the provider and the full name of the repository, as `falkara/workspace`. */
+export const Origin = Schema.Struct({
+  provider: Provider,
+  repository: Schema.String,
+});
+
+/** Where a design file was opened from. */
+export type Origin = typeof Origin.Type;
+
+/** A schema of the design file the design was last opened from or saved to: its name, the design it holds, which tells whether the design changed since and has changes the file does not keep, and the repository it was opened from, where it was. */
 export const DesignFile = Schema.Struct({
   /** The name of the file, as `Twice.design.json`. */
   name: Schema.String,
   /** The design the file holds. */
   design: Design,
+  /** The repository the file was opened from, where it was; none for a file opened from the disk, an example or one saved. */
+  origin: Schema.optionalKey(Origin),
 });
+
+/** A schema of the repositories of a provider as the picker loads them: being loaded, loaded, or failed with what failed. */
+export const RepositoriesLoad = Schema.Union([
+  Schema.TaggedStruct('Loading', {}),
+  Schema.TaggedStruct('Loaded', { repositories: Schema.Array(Repository) }),
+  Schema.TaggedStruct('Failed', { reason: Schema.String }),
+]);
+
+/** A schema of the design files of a branch of a repository as the picker loads them: being loaded, loaded, or failed with what failed. */
+export const FilesLoad = Schema.Union([
+  Schema.TaggedStruct('Loading', {}),
+  Schema.TaggedStruct('Loaded', { paths: Schema.Array(Schema.String) }),
+  Schema.TaggedStruct('Failed', { reason: Schema.String }),
+]);
+
+/** A schema of the picker of a design from a repository of a provider: the search that filters its rows, the row the keyboard is on, and what it shows, the repositories, or the design files of a branch of one, with the branches it has and the repositories to go back to. */
+export const Picker = Schema.Struct({
+  provider: Provider,
+  query: Schema.String,
+  active: Schema.Finite,
+  view: Schema.Union([
+    Schema.TaggedStruct('Repositories', { load: RepositoriesLoad }),
+    Schema.TaggedStruct('Files', {
+      repository: Repository,
+      repositories: Schema.Array(Repository),
+      branch: Schema.String,
+      branches: Schema.Array(Schema.String),
+      load: FilesLoad,
+    }),
+  ]),
+});
+
+/** The picker of a design from a repository. */
+export type Picker = typeof Picker.Type;
+
+/** A schema of a connection to a provider: the provider and the name of the account. */
+export const Connection = Schema.Struct({ provider: Provider, account: Schema.String });
+
+/** A connection to a provider. */
+export type Connection = typeof Connection.Type;
 
 /** The design file the design was last opened from or saved to. */
 export type DesignFile = typeof DesignFile.Type;
 
-/** A schema of the items of the menu of the design file: open a file, save the design to its file, copy its text, view its text, and the sheet of every key of the editor. */
-export const FileItem = Schema.Literals(['open', 'save', 'package', 'copy', 'json', 'shortcuts']);
+/** A schema of the items of the menu of the design file: a new design, open a file, save the design to its file, copy its text, view its text, and the sheet of every key of the editor. */
+export const FileItem = Schema.Literals([
+  'new',
+  'open',
+  'save',
+  'package',
+  'copy',
+  'json',
+  'shortcuts',
+]);
 
 /** An item of the menu of the design file. */
 export type FileItem = typeof FileItem.Type;
@@ -160,9 +221,10 @@ export const ZoomChoice = Schema.Union([Schema.Literals(['fit', 'selection']), S
 /** A choice of the zoom menu. */
 export type ZoomChoice = typeof ZoomChoice.Type;
 
-/** A schema of the items of the context menu: of a box, its renaming, its duplicate, the removal of its wires and its deletion; of a wire, its deletion; and of the canvas, a primitive added where the menu was opened, the boxes copied last pasted there, and the view fitted to every box. */
+/** A schema of the items of the context menu: of a box, its renaming, the expansion of a derived box into the boxes of its diagram, its duplicate, the removal of its wires and its deletion; of a wire, its deletion; and of the canvas, a primitive added where the menu was opened, the boxes copied last pasted there, and the view fitted to every box. */
 export const MenuItem = Schema.Literals([
   'rename',
+  'expand',
   'duplicate',
   'disconnect',
   'delete',
@@ -275,6 +337,8 @@ export const EditorModel = Schema.Struct({
       panel: Schema.NullOr(Rectangle),
     }),
   ),
+  /** The mode of the editor, the domain a diagram is built in, whose boxes alone the palette offers, `Palette.isOfMode`. */
+  mode: Palette.Mode,
   /** The text the palette is searched by, which shows only the primitives whose title or category holds it, every group open; the whole palette while it is empty. */
   search: Schema.String,
   /** The groups of the palette the person closed, which stay closed until they are opened again, unless a search shows them. */
@@ -291,6 +355,10 @@ export const EditorModel = Schema.Struct({
   resizing: Schema.NullOr(Schema.Struct({ pointer: Schema.Finite, from: Schema.Finite })),
   /** The rectangle of the canvas panel in the viewport as the browser last gave it, which places a box chosen in the palette in the middle of the view, fits the view to the boxes, and places a pointer on the canvas; unknown until the browser gives it. */
   panel: Schema.NullOr(Rectangle),
+  /** The size of the window as the browser last gave it, which the start screen is laid out in; unknown until the browser gives it. */
+  viewport: Schema.NullOr(Schema.Struct({ width: Schema.Finite, height: Schema.Finite })),
+  /** Whether the session the browser keeps has been read, or found to be none, so that the root of the document says from then on whether the start screen shows. */
+  restored: Schema.Boolean,
   /** The box placed last from the palette, which the canvas highlights as it appears, so that the eye finds it. */
   inserted: Schema.NullOr(Schema.String),
   /** The designs before the one on the canvas, the last the latest, which undo goes back to, and those after it, the first the next, which redo goes forward to. */
@@ -336,6 +404,20 @@ export const EditorModel = Schema.Struct({
   inspectorWidth: Schema.Finite,
   /** Whether the inspector is folded to its rail. */
   inspectorFolded: Schema.Boolean,
+  /** Whether the person has left the start screen, by Start your own, Escape, a design opened or any change of the design, so that an empty design is a blank canvas to draw on; New design brings the start screen back. */
+  started: Schema.Boolean,
+  /** The providers of repositories the editor offers, as `Repositories` says as the editor starts, none until then. */
+  sources: Schema.Array(Provider),
+  /** The providers the person is connected to, with the name of each account, which outlast a reload. */
+  connections: Schema.Array(Connection),
+  /** The provider whose sign-in is open, while it is. */
+  signingIn: Schema.NullOr(Provider),
+  /** The provider whose menu is open, by the chevron of its source, while it is. */
+  sourceMenu: Schema.NullOr(Provider),
+  /** The picker of a design from a repository, while it is open. */
+  picker: Schema.NullOr(Picker),
+  /** The repositories designs were opened from, by provider and full name, the latest first, which the picker lists first and which outlast a reload. */
+  recent: Schema.Array(Origin),
   /** The drag of the edge of the inspector: where the pointer pressed it, in the viewport, and the width of the inspector then. */
   resizingInspector: Schema.NullOr(Schema.Struct({ pointer: Schema.Finite, from: Schema.Finite })),
   /** The last wire refused as its types do not unify with those of the design, or as it closes a loop through no delay, which the canvas announces and the inspector shows until a wire is drawn or started anew. */
@@ -411,6 +493,14 @@ export const isRunOffered = (model: EditorModel): boolean => model.capabilities?
 export const isProgramOffered = (model: EditorModel): boolean =>
   model.capabilities?.program === true;
 
+/** Whether the canvas shows the start screen: the person has not left it, the design holds no box, and none is being placed from the palette. */
+export const isStarting = (model: EditorModel): boolean =>
+  !model.started && model.design.boxes.length === 0 && model.placing === null;
+
+/** Whether the canvas is blank: an empty design the person chose to draw on, with no box being placed from the palette. */
+export const isBlank = (model: EditorModel): boolean =>
+  model.started && model.design.boxes.length === 0 && model.placing === null;
+
 /** The type a parameter of a box of a design takes, as the wires of the design solve it by whether the checker elaborates the texts of Lean, in the type parameters of the box, if the design has the box and the palette its primitive and the parameter; as its primitive states it where the types of the design do not unify. */
 export const parameterTypeOf = (
   design: Design,
@@ -445,13 +535,25 @@ export const isFlowing = (model: EditorModel): boolean =>
     ? model.check.run
     : model.check?._tag === 'Checked' && model.check.outputs !== null && !isStale(model);
 
-/** The diagnostics of the design as it stands: those of the last check, if it is done and the design has not changed since in a way Lean reads. */
+/** The diagnostics of the design as it stands: those of the last check, if it is done and the design has not changed since in a way Lean reads, every refusal of a box of the diagram of a derived box said of the derived box, without the port, which the derived box need not have, as the checker refuses the design unfolded. */
 export const diagnosticsOf = (model: EditorModel): Option.Option<Diagnostics.Diagnostics> =>
   model.check?._tag === 'Checked' && !isStale(model)
-    ? Option.some(model.check.diagnostics)
+    ? Option.some({
+        ...model.check.diagnostics,
+        refusals: model.check.diagnostics.refusals.map((refusal) => {
+          const owner = refusal.box === undefined ? undefined : ownerOf(model.design, refusal.box);
+          if (owner === undefined || owner === refusal.box) return refusal;
+          const { port: _port, ...rest } = refusal;
+          return { ...rest, box: owner };
+        }),
+      })
     : Option.none();
 
-/** The groups of the palette, in the order it shows them, each with its title and the primitives of it that the search shows, of those the palette offers by what the checker does, `Palette.offered`: first the primitives the person pinned, in the order they were pinned, then every category with its primitives in the order of the theory. */
+/** The primitives the palette offers in the mode of the editor, of those it offers by what the checker does, `Palette.offered`. */
+export const offeredOf = (model: EditorModel): ReadonlyArray<Palette.Primitive> =>
+  Palette.offered(isExpert(model)).filter((primitive) => Palette.isOfMode(model.mode, primitive));
+
+/** The groups of the palette, in the order it shows them, each with its title and the primitives of it that the search shows, of those the palette offers in the mode of the editor, `offeredOf`: first the primitives the person pinned, in the order they were pinned, then every category with its primitives in the order of the theory. */
 export const groupsOf = (
   model: EditorModel,
 ): ReadonlyArray<{
@@ -465,12 +567,12 @@ export const groupsOf = (
       title: 'Pinned',
       primitives: model.pinned
         .flatMap((name) => Option.toArray(Palette.find(name)))
-        .filter((primitive) => Palette.offered(isExpert(model)).includes(primitive)),
+        .filter((primitive) => offeredOf(model).includes(primitive)),
     },
     ...Palette.categories.map(({ category, title }) => ({
       group: category,
       title,
-      primitives: Palette.offered(isExpert(model)).filter(
+      primitives: offeredOf(model).filter(
         (primitive) => Palette.categoryOf(primitive) === category,
       ),
     })),
@@ -698,13 +800,13 @@ export const fitOf = (
     ),
   );
 
-/** The primitives the quick search offers, each with the input port of it a wire released on the canvas would enter: those whose title or category holds the search, as the palette shows them; and where a wire was released, only those with an input port that takes it, as a box of the primitive placed where the search was opened. */
+/** The primitives the quick search offers, each with the input port of it a wire released on the canvas would enter: those of the mode of the editor whose title or category holds the search, as the palette shows them; and where a wire was released, only those with an input port that takes it, as a box of the primitive placed where the search was opened. */
 export const quickOptionsOf = (
   model: EditorModel,
 ): ReadonlyArray<{ readonly primitive: Palette.Primitive; readonly port: string | null }> =>
   model.quickAdd === null
     ? []
-    : Palette.offered(isExpert(model))
+    : offeredOf(model)
         .filter((primitive) => Palette.matches(primitive, model.quickAdd?.query ?? ''))
         .flatMap(
           (primitive): ReadonlyArray<{ primitive: Palette.Primitive; port: string | null }> => {
@@ -805,6 +907,8 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ReleasedPrimitive: { x: Schema.Finite, y: Schema.Finite },
   /** The press on a primitive was taken over by the browser, as by a scroll of the palette. */
   CancelledPrimitive: {},
+  /** A mode was chosen in the switch of the palette. */
+  ChoseMode: { mode: Palette.Mode },
   /** The search of the palette was written. */
   UpdatedSearch: { search: Schema.String },
   /** A key that goes to the search was pressed: `/` anywhere in the document but in a field, or Command-K or Control-K anywhere. */
@@ -836,6 +940,10 @@ export const EditorMessage = UiSchema.TaggedEnum({
   /** The palette was folded to its rail or unfolded, by its button or its key. */
   ToggledRail: {},
   /** The browser gave the rectangle of the canvas panel in the viewport, as it was first drawn or as it changed. */
+  /** The window was laid out at a size, as the editor starts and as it is resized. */
+  ResizedWindow: { width: Schema.Finite, height: Schema.Finite },
+  /** The browser keeps no session the editor reads. */
+  FoundNoSession: {},
   ResizedCanvas: {
     x: Schema.Finite,
     y: Schema.Finite,
@@ -982,10 +1090,65 @@ export const EditorMessage = UiSchema.TaggedEnum({
   PressedRedo: {},
   /** Clear canvas was chosen, in the navigation, the menu of the design file or the context menu of the canvas. */
   ClickedClear: {},
+  /** Start your own was pressed on the start screen. */
+  ClickedStartOwn: {},
+  /** `Repositories` said which providers it offers, as the editor starts. */
+  AnsweredSources: { providers: Schema.Array(Provider) },
+  /** A source of a provider was pressed, on the start screen or in the menu of the design file: it connects where the person is not connected, and opens the picker where they are. */
+  ClickedSource: { provider: Provider },
+  /** The sign-in of a provider connected the person, to the account of a name. */
+  SucceededConnectSource: { provider: Provider, account: Schema.String },
+  /** The sign-in of a provider was closed or refused. */
+  RefusedConnectSource: { provider: Provider },
+  /** The chevron of a connected source was pressed, which opens its menu, or closes it. */
+  ToggledSourceMenu: { provider: Provider },
+  /** An item of the menu of a connected source was chosen: the picker, or the end of the connection. */
+  ChoseSourceItem: { provider: Provider, item: Schema.Literals(['choose', 'disconnect']) },
+  /** The repositories of a provider came. */
+  SucceededListRepositories: { provider: Provider, repositories: Schema.Array(Repository) },
+  /** The repositories of a provider could not be listed. */
+  FailedListRepositories: { provider: Provider, reason: Schema.String },
+  /** A repository was chosen in the picker, by its full name. */
+  ChoseRepository: { repository: Schema.String },
+  /** A branch was chosen in the picker. */
+  ChoseBranch: { branch: Schema.String },
+  /** The design files of a branch of a repository came, with the branches of the repository. */
+  SucceededListFiles: {
+    repository: Schema.String,
+    branch: Schema.String,
+    branches: Schema.Array(Schema.String),
+    paths: Schema.Array(Schema.String),
+  },
+  /** The design files of a branch of a repository could not be listed. */
+  FailedListFiles: { repository: Schema.String, branch: Schema.String, reason: Schema.String },
+  /** A design file was chosen in the picker, by its path. */
+  ChoseSourceFile: { path: Schema.String },
+  /** The text of a design file of a repository came. */
+  SucceededReadSource: {
+    provider: Provider,
+    repository: Schema.String,
+    path: Schema.String,
+    text: Schema.String,
+  },
+  /** The text of a design file of a repository could not be read. */
+  FailedReadSource: { path: Schema.String, reason: Schema.String },
+  /** The search of the picker was written. */
+  UpdatedPickerQuery: { query: Schema.String },
+  /** A key that moves through the rows of the picker, or chooses one, was pressed. */
+  PressedPickerKey: { key: Schema.Literals(['ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter']) },
+  /** The back control of the picker was pressed, or Escape over its files. */
+  PressedPickerBack: {},
+  /** Retry was pressed after the picker failed. */
+  RetriedPicker: {},
+  /** Escape was pressed in the picker: it goes back from the files, and closes over the repositories. */
+  PressedPickerEscape: {},
+  /** The picker was closed by its button. */
+  ClosedPicker: {},
   /** The browser gave the session it keeps, as the editor starts: the design, how the canvas is shown, the closed groups of the palette, the pinned primitives, and the width and the fold of the palette. */
   RestoredSession: {
     design: Design,
     view: View,
+    mode: Palette.Mode,
     collapsed: Schema.Array(Group),
     pinned: Schema.Array(Schema.String),
     paletteWidth: Schema.Finite,
@@ -993,6 +1156,9 @@ export const EditorMessage = UiSchema.TaggedEnum({
     inspectorWidth: Schema.Finite,
     inspectorFolded: Schema.Boolean,
     file: Schema.NullOr(DesignFile),
+    started: Schema.Boolean,
+    connections: Schema.Array(Connection),
+    recent: Schema.Array(Origin),
   },
   /** A box was clicked anywhere but on a port, with Shift held or not. */
   ClickedBox: { id: Schema.String, shift: Schema.Boolean },
@@ -1079,7 +1245,7 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ClickedOpen: {},
   /** The file picker settled, with the files chosen, none when it was dismissed or the browser did not open it. */
   PickedDesignFile: { files: Schema.Array(Schema.instanceOf(File)) },
-  /** An example was chosen, on the empty canvas or in the menu of the design file, by the name of its file. */
+  /** An example was chosen, on the start screen or in the menu of the design file, by the name of its file. */
   ChoseExample: { name: Schema.String },
   /** A design file was read and held a design the editor could have made, by the name of the file. */
   OpenedDesign: { name: Schema.String, design: Design },

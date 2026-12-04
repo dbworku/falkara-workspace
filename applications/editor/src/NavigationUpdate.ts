@@ -98,6 +98,7 @@ export const navigationUpdate = {
             future: $.model.history.future.slice(1),
           },
           edit: null,
+          started: true,
           ...selecting(null),
           connecting: null,
           renaming: null,

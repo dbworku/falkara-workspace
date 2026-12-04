@@ -2,7 +2,7 @@ import * as Palette from '#src/Palette';
 
 // The glyphs of the editor, each the paths of a drawing on a square of sixteen, stroked in the color of the text around it with round ends, so that a path of no length is a dot. A glyph is for the eye alone: the words beside it, or the label of its control, say the same.
 
-/** The glyphs of the controls of the editor: the pin of a primitive, filled once it is pinned; the lens of the search and the cross that clears it and dismisses a notification; the chevron of a group; the panel with the side the palette folds, the left, and its mirror for the inspector, which folds the right; the tick of the check and of a design Lean accepts, the triangle of the run and the square that stops it; the warning of a problem; the arrows of undo and redo; the bin that clears the canvas; the minus and the plus of the zoom and the corners of a fitted view; and the arrow back to the outline and the three dots of the menu of the design file. */
+/** The glyphs of the controls of the editor: the pin of a primitive, filled once it is pinned; the lens of the search and the cross that clears it and dismisses a notification; the chevron of a group; the panel with the side the palette folds, the left, and its mirror for the inspector, which folds the right; the tick of the check and of a design Lean accepts, the triangle of the run and the square that stops it; the warning of a problem; the arrows of undo and redo; the bin that clears the canvas; the minus and the plus of the zoom and the corners of a fitted view; and the arrow back to the outline and the three dots of the menu of the design file; and on the start screen the document of Open a file, the box and the wire that count an example, the arrow that opens it, and the plus of Start your own. */
 export const controls = {
   pin: ['M6 2h4', 'M7 2v4l-2 3h6l-2-3V2z', 'M8 9v5'],
   sidebar: ['M2.5 2.5h11v11h-11z', 'M6.5 2.5v11'],
@@ -22,9 +22,14 @@ export const controls = {
   zoomIn: ['M3.5 8h9', 'M8 3.5v9'],
   clearCanvas: ['M2.5 4.5h11', 'M6.5 4.5V2.5h3v2', 'M4 4.5l.5 9h7l.5-9', 'M6.75 7v4', 'M9.25 7v4'],
   fit: ['M2.5 6V2.5H6', 'M10 2.5h3.5V6', 'M13.5 10v3.5H10', 'M6 13.5H2.5V10', 'M5.5 5.5h5v5h-5z'],
+  document: ['M4 2.5h5l3 3v8H4z', 'M9 2.5v3h3'],
+  box: ['M2.5 4.5h11v7h-11z', 'M2.5 7h11'],
+  wire: ['M2 11.5h3c2 0 2-7 4-7h5'],
+  open: ['M3 8h10', 'M9 4l4 4-4 4'],
+  plus: ['M8 3.5v9', 'M3.5 8h9'],
 } satisfies Record<string, ReadonlyArray<string>>;
 
-/** The glyph of every category, which a primitive with no glyph of its own takes: of the operations, each in the circle of an operation, the dot of a value of the field, the angle of the order, the wedge of the Boolean algebra and the fork of the conditional; a square that holds its state, the arrow that maps a value to another, two squares joined, values that flow on, and two wires that cross. */
+/** The glyph of every category, which a primitive with no glyph of its own takes: of the operations, each in the circle of an operation, the dot of a value of the field, the angle of the order, the wedge of the Boolean algebra and the fork of the conditional; a square of three boxes in one for a derived form; a square that holds its state, the arrow that maps a value to another, two squares joined, values that flow on, and two wires that cross. */
 const categories: Record<Palette.Category, ReadonlyArray<string>> = {
   field: ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M8 8h.01'],
   order: ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M9.5 6l-3 2 3 2'],
@@ -35,6 +40,7 @@ const categories: Record<Palette.Category, ReadonlyArray<string>> = {
     'M7.5 8l2.5-2',
     'M7.5 8l2.5 2',
   ],
+  derived: ['M2.5 2.5h11v11h-11z', 'M4.5 6h3v4h-3z', 'M9.5 5h2v2h-2z', 'M9.5 9h2v2h-2z'],
   machines: ['M2.5 2.5h11v11h-11z', 'M8 7v2', 'M7 8h2'],
   transformations: ['M2.5 5v6', 'M2.5 8h10', 'M10 5.5l2.5 2.5-2.5 2.5'],
   compositions: ['M1.5 5h5v6h-5z', 'M9.5 5h5v6h-5z', 'M6.5 8h3'],
@@ -99,6 +105,8 @@ const primitives: Record<string, ReadonlyArray<string>> = {
   'Operation.or': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 6l2 4 2-4'],
   // Not: the hook of the negation in a circle, as logic writes it, `¬`.
   'Operation.not': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6 7h4v2'],
+  // Accumulator: the sigma of a sum in a square of a derived form, `Σ`.
+  'Derived.accumulator': ['M2.5 2.5h11v11h-11z', 'M10.5 5h-5l3 3-3 3h5'],
   // Implies: the arrow of the material implication in a circle, as logic writes it, `→`.
   'Operation.implies': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M5.5 8h5', 'M8.5 6l2 2-2 2'],
   // Exclusive or: the vee of the disjunction over a bar in a circle, as logic writes the exclusive or, `⊻`.

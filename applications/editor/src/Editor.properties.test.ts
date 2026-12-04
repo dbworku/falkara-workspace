@@ -169,7 +169,9 @@ describe('signals', () => {
 describe('view', () => {
   it.effect('shows the type of every port of the selected box as the wires solve it', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Series' }))
@@ -203,7 +205,9 @@ describe('view', () => {
     'writes a parameter of the selected box from its field as Enter takes it, and shows it in the text of the design file',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription('capabilities', development);
         scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
         scene
@@ -223,12 +227,14 @@ describe('view', () => {
     'writes the value of a parameter in the fields of its type, with no text of Lean beside the checker of production, and marks a field that holds no part of a value',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription(
-          'capabilities',
-          EditorMessage.AnsweredCapabilities({
-            offer: { check: true, run: true, expert: false, image: Palette.image },
-          }),
-        );
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription(
+            'capabilities',
+            EditorMessage.AnsweredCapabilities({
+              offer: { check: true, run: true, expert: false, image: Palette.image },
+            }),
+          );
         const numerator = HtmlLocator.role('textbox', { name: 'Numerator' });
         const denominator = HtmlLocator.role('textbox', { name: 'Denominator' });
 
@@ -276,12 +282,14 @@ describe('view', () => {
     'writes a boolean of a parameter with a checkbox, ticked or unticked at once, and shows it in the text of the design file',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription(
-          'capabilities',
-          EditorMessage.AnsweredCapabilities({
-            offer: { check: true, run: true, expert: false, image: Palette.image },
-          }),
-        );
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription(
+            'capabilities',
+            EditorMessage.AnsweredCapabilities({
+              offer: { check: true, run: true, expert: false, image: Palette.image },
+            }),
+          );
         const initial = HtmlLocator.role('checkbox', { name: 'Initial' });
 
         scene
@@ -310,12 +318,14 @@ describe('view', () => {
 
   it.effect('says that a value waits for a wire to give its type', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription(
-        'capabilities',
-        EditorMessage.AnsweredCapabilities({
-          offer: { check: true, run: true, expert: false, image: Palette.image },
-        }),
-      );
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription(
+          'capabilities',
+          EditorMessage.AnsweredCapabilities({
+            offer: { check: true, run: true, expert: false, image: Palette.image },
+          }),
+        );
 
       scene
         .click(HtmlLocator.role('button', { name: 'Delay' }))
@@ -330,7 +340,9 @@ describe('view', () => {
 
   it.effect('deletes the selected box from the inspector and moves focus to the canvas', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
       scene

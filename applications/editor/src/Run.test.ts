@@ -7,6 +7,8 @@ import * as Run from '#src/Run';
 
 import accumulatorDiagnostics from '../designs/Accumulator.wiring.diagnostics.json';
 import accumulatorFile from '../designs/Accumulator.wiring.json';
+import parityDiagnostics from '../designs/Parity.wiring.diagnostics.json';
+import parityFile from '../designs/Parity.wiring.json';
 import thresholdDiagnostics from '../designs/Threshold.wiring.diagnostics.json';
 import thresholdFile from '../designs/Threshold.wiring.json';
 import twiceDiagnostics from '../designs/Twice.wiring.diagnostics.json';
@@ -31,6 +33,12 @@ describe('run', () => {
       file: thresholdFile,
       diagnostics: thresholdDiagnostics,
       expected: ['1', '3', '5', '0', '2'],
+    },
+    {
+      name: 'Parity',
+      file: parityFile,
+      diagnostics: parityDiagnostics,
+      expected: ['true', 'false', 'true', 'true', 'false'],
     },
   ])(
     'runs the term of $name by Falkara Simulation and gives the outputs the kernel of Lean gives, by its output box',

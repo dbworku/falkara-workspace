@@ -102,10 +102,19 @@ describe('offered', () => {
       'Operation.exclusiveOr',
       'Operation.equivalent',
       'Operation.if',
+      'Derived.accumulator',
+      'Derived.nand',
+      'Derived.nor',
+      'Derived.multiplexer',
+      'Derived.halfAdder',
+      'Derived.fullAdder',
       ...Palette.plumbing.map((primitive) => primitive.name),
     ]);
     expect(Palette.offered(true)).toHaveLength(
-      Palette.primitives.length + Palette.operations.length + Palette.plumbing.length,
+      Palette.primitives.length +
+        Palette.operations.length +
+        Palette.derived.length +
+        Palette.plumbing.length,
     );
     expect(
       Option.map(Palette.find('Operation.add'), (primitive) => Palette.categoryOf(primitive)),
@@ -172,5 +181,42 @@ describe('delay', () => {
         .filter((primitive) => primitive.delay)
         .map((primitive) => primitive.title),
     ).toStrictEqual(['Delay']);
+  });
+});
+
+describe('isOfMode', () => {
+  it('offers in Circuits the plumbing, the Boolean algebra and the gates and adders built of it alone', () => {
+    expect(
+      Palette.offered(true)
+        .filter((primitive) => Palette.isOfMode('circuits', primitive))
+        .map((primitive) => primitive.name),
+    ).toStrictEqual([
+      'Operation.and',
+      'Operation.or',
+      'Operation.not',
+      'Operation.implies',
+      'Operation.exclusiveOr',
+      'Operation.equivalent',
+      'Derived.nand',
+      'Derived.nor',
+      'Derived.multiplexer',
+      'Derived.halfAdder',
+      'Derived.fullAdder',
+      ...Palette.plumbing.map((primitive) => primitive.name),
+    ]);
+  });
+
+  it('offers in Signals every primitive but the gates and adders that only a circuit takes', () => {
+    expect(
+      Palette.offered(true)
+        .filter((primitive) => !Palette.isOfMode('signals', primitive))
+        .map((primitive) => primitive.name),
+    ).toStrictEqual([
+      'Derived.nand',
+      'Derived.nor',
+      'Derived.multiplexer',
+      'Derived.halfAdder',
+      'Derived.fullAdder',
+    ]);
   });
 });

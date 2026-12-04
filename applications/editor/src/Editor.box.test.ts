@@ -190,7 +190,9 @@ describe('update', () => {
 describe('view', () => {
   it.effect('drags a box by its header, which hears the pointer move only from the press on', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
       const header = Locator.inside(
         HtmlLocator.role('group', { name: 'Mealy machine 1' }),
@@ -215,7 +217,9 @@ describe('view', () => {
     'keeps a box selected on a click within it, and deselects it on a click on the canvas',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription('capabilities', development);
         scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
         scene
@@ -230,7 +234,9 @@ describe('view', () => {
 
   it.effect('moves a box by the arrow keys without scrolling the page', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
       scene
@@ -243,7 +249,9 @@ describe('view', () => {
 
   it.effect('leaves a key that does nothing to a box to the browser', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
 
       scene
@@ -255,7 +263,9 @@ describe('view', () => {
 
   it.effect('shows every port by a handle beside its name, and names it by its label alone', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Series' }));
 
       scene

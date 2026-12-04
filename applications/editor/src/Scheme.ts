@@ -102,7 +102,7 @@ export class WriteScheme extends Command.Service<WriteScheme>()('editor/WriteSch
 }
 
 /** The schemes the switch offers, in its order, each with its label, which names its button, and its glyph, drawn on a square of sixteen: a screen for the scheme of the system, a sun for the light, and a moon for the dark. */
-const schemes: ReadonlyArray<{
+export const schemes: ReadonlyArray<{
   readonly scheme: SchemeChoice;
   readonly label: string;
   readonly glyph: ReadonlyArray<string>;
@@ -144,9 +144,10 @@ const styles = stylex.create({
     paddingBlock: stylex.env.space.half,
     paddingInline: stylex.env.space.one,
     color: stylex.env.color.mutedText,
-    fontSize: stylex.env.fontSize.small,
-    fontWeight: 600,
-    letterSpacing: '0.03em',
+    fontFamily: stylex.env.font.mono,
+    fontSize: `calc(${stylex.env.fontSize.small} * 0.9)`,
+    fontWeight: 500,
+    letterSpacing: '0.08em',
     textTransform: 'uppercase',
   },
   // A scheme is an item of the menu: the tick where it is chosen, its glyph and its label, washed under the pointer and the keyboard's focus, with a ring of the accent under the keyboard's focus.

@@ -14,6 +14,14 @@ export const gridStep = Rational.toNumberUnsafe(
 /** The closest the dots of the grid are drawn to one another on the screen: the spacing unit of Falkara Presentation, half a step of the grid. Zoomed out further, the view draws the dot of every second line of the grid, or of every fourth and so on, so that the grid stays a grid rather than a haze, every dot still where lines of the grid cross. */
 export const minimumDotSpacing = Rational.toNumberUnsafe(Space.spacingUnit);
 
+/**
+ * How far apart the dots of the grid lie on the screen at a zoom: a step of the grid at the zoom, times the fewest doublings, none at most zooms, that keep them at `minimumDotSpacing` or farther, so that every dot drawn lies where lines of the grid cross.
+ *
+ * @param zoom The zoom of the view.
+ */
+export const dotSpacingOf = (zoom: number): number =>
+  gridStep * zoom * 2 ** Math.max(Math.ceil(Math.log2(minimumDotSpacing / (gridStep * zoom))), 0);
+
 /** The width of a box, thirteen steps of the grid, which fits the longest title of the palette and a port name on either side. */
 export const boxWidth = gridStep * 13;
 
@@ -53,6 +61,9 @@ export const paletteWidths = {
 
 /** The width of the rail the palette folds to: four steps of the grid, a glyph and the room around it. */
 export const railWidth = gridStep * 4;
+
+/** The space between the panels of the editor and the canvas, half the spacing unit of Falkara Presentation, `space.half` of the grid of `src/EditorView.ts`, which the start screen counts to find where the canvas lies. */
+export const panelGap = Rational.toNumberUnsafe(Space.spacingUnit) / 2;
 
 /** How many boxes the outline lists before it offers a filter: a dozen, about as many as a glance over the list takes in. */
 export const outlineFilterCount = 12;

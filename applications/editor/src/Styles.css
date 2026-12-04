@@ -18,3 +18,77 @@ body,
 :root[data-scheme='dark'] {
   color-scheme: dark;
 }
+
+/* The glyph of the button of the theme on the start screen, a sun for the light scheme and a moon for the dark, whichever the document is drawn in: the one chosen, or the one the system prefers while the person follows it. Both are drawn, as the editor knows no more of the scheme of the system than CSS does, and the one of the other scheme is hidden. */
+[data-theme-glyph] {
+  display: contents;
+}
+
+:root[data-scheme='light'] [data-theme-glyph='dark'],
+:root[data-scheme='dark'] [data-theme-glyph='light'] {
+  display: none;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-scheme='dark']) [data-theme-glyph='dark'] {
+    display: none;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme='light']) [data-theme-glyph='light'] {
+    display: none;
+  }
+}
+
+/* The editor before it has read the session, where the session the browser keeps holds a design: the root says so, `data-view`, from the inline script of index.html before the first paint, and the prerendered document, which holds the start screen, shows the editor at once instead, its panels and clusters in place and the start screen away, with nothing moving. Once the editor has read the session, it draws the same state itself and keeps the root saying it, so that these rules never disagree with it. */
+:root[data-view='editor'] [data-start-screen] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: none !important;
+}
+
+:root[data-view='editor'] [data-away] {
+  opacity: 1 !important;
+  transform: none !important;
+  visibility: visible !important;
+  transition: none !important;
+}
+
+/* The two faces the editor serves itself, beside the face of the system it sets the interface in, `stylex.env.font` of Environment.ts: STIX Two Text, the serif of the names of things, and JetBrains Mono, the mono of what is measured, typed or pressed, each the variable font of its latin subset from Fontsource, under the SIL Open Font License, so that no third party is asked. A face that has not arrived within the short wait the browser gives it is not swapped in later for that view, so that no text flashes or moves as the fonts load. */
+@font-face {
+  font-family: 'STIX Two Text';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: optional;
+  src: url('../node_modules/@fontsource-variable/stix-two-text/files/stix-two-text-latin-wght-normal.woff2')
+    format('woff2-variations');
+}
+
+/* The true italic of STIX Two Text, drawn as its own face rather than the roman slanted, which the question of the start screen sets one word in. */
+@font-face {
+  font-family: 'STIX Two Text';
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: optional;
+  src: url('../node_modules/@fontsource-variable/stix-two-text/files/stix-two-text-latin-wght-italic.woff2')
+    format('woff2-variations');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: optional;
+  src: url('../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
+    format('woff2-variations');
+}
+
+/* OpenMono, the face of the wordmark alone, Falkara Workspace in the top row of the start screen: its Medium at its normal width, subset to its Latin characters, served with the editor from fonts/openmono with its license, under the SIL Open Font License. index.html asks for it before the stylesheet does, so that it has arrived for the first paint and the wordmark never shows another face first. */
+@font-face {
+  font-family: 'OpenMono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: optional;
+  src: url('../fonts/openmono/openmono-latin-500-normal.woff2') format('woff2');
+}

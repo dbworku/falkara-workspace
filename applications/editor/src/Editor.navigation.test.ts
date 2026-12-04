@@ -8,6 +8,7 @@ import { Locator, Story, TestHost } from 'effect/ui/testing';
 import * as Design from '#src/Design';
 import { Editor } from '#src/Editor';
 import { EditorMessage, boundsOfBox } from '#src/EditorDefinition';
+import * as Examples from '#src/Examples';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
 import { schemeKey } from '#src/Scheme';
@@ -156,8 +157,13 @@ describe('view', () => {
         const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
 
         scene
+          // Escape leaves the start screen, and on the blank canvas has nothing to give up.
+          .fireDocument('keydown', { key: 'Escape' })
+          .expect(HtmlLocator.role('button', { name: 'Zoom in' }))
+          .toExist()
           .fireDocument('keydown', { key: 'Escape' })
           .expectIgnored()
+          .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
           .click(HtmlLocator.role('button', { name: 'Zoom in' }))
           .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)))
           .expect(HtmlLocator.role('button', { name: 'Zoom 110%' }))
@@ -247,24 +253,33 @@ describe('clear', () => {
   );
 
   it.effect(
-    'is offered disabled on the empty canvas, and clears from the navigation and the menu of the file',
+    'is away with the clusters on the start screen, and clears from the navigation and the menu of the file to a blank canvas',
     () =>
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(Editor, {});
         const clear = HtmlLocator.role('button', { name: 'Clear canvas' });
-        const examples = HtmlLocator.role('group', { name: 'Examples' });
+        const examples = HtmlLocator.role('group', { name: 'Starting points in Signals' });
 
         scene
           .expect(clear)
-          .toHaveAttributes({
-            'aria-disabled': 'true',
-            title: 'Clear canvas: the canvas holds no box',
-          })
-          .click(Locator.inside(examples, HtmlLocator.role('button', { name: 'Twice' })))
+          .toHaveCount(0)
+          .click(
+            Locator.inside(
+              examples,
+              HtmlLocator.role('button', {
+                name: Examples.labelOf(Option.getOrThrow(Examples.named('Twice.wiring.json'))),
+              }),
+            ),
+          )
           .expect(clear)
           .toHaveAttributes({ 'aria-disabled': false, title: 'Clear canvas' })
           .click(clear)
+          // A clear leaves a blank canvas, its clusters in place, the start screen away.
           .expect(examples)
+          .toHaveCount(0)
+          .expect(clear)
+          .toHaveAttributes({ 'aria-disabled': 'true' })
+          .expect(Locator.text('to add a box'))
           .toExist()
           .expect(HtmlLocator.role('img', { name: 'Unsaved changes' }))
           .toHaveCount(1)
@@ -274,13 +289,15 @@ describe('clear', () => {
               HtmlLocator.role('button', { name: 'Undo' }),
             ),
           )
-          .expect(examples)
+          .expect(Locator.text('to add a box'))
           .toHaveCount(0)
           .click(HtmlLocator.role('button', { name: 'File' }))
           .resolve(HtmlCommand.Focus, { found: true })
           .click(HtmlLocator.role('menuitem', { name: 'Clear canvas' }))
           .resolve(HtmlCommand.Focus, { found: true })
           .expect(examples)
+          .toHaveCount(0)
+          .expect(Locator.text('to add a box'))
           .toExist();
       }),
   );
@@ -301,6 +318,10 @@ describe('clear', () => {
           .querySelector('[aria-label="Navigation"] button[aria-label="Clear canvas"]')
           ?.getAttribute('aria-disabled'),
       ).toBe('true');
+      // On the empty canvas the clusters are away, inert, so that neither the pointer, focus nor assistive technology finds them.
+      expect(
+        rendered.container.querySelector('[aria-label="Navigation"]')?.closest('[inert]'),
+      ).not.toBe(null);
     }).pipe(Effect.provide(TestHost.layer())),
   );
 });

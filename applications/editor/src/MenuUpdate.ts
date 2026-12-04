@@ -197,6 +197,20 @@ export const menuUpdate = {
           ),
         },
       }).run(HtmlCommand.Focus.make({ ref: renameField }).pipe(Command.asNoop));
+    // A derived box gives way to the boxes of its diagram, laid out in a row from where it lay, one step of the history that undo takes back.
+    if (item === 'expand' && target?._tag === 'Box')
+      return done(
+        UiStruct.evolve(closed, {
+          ...recorded($.model, null),
+          design: Design.unfoldOnce(Palette.derived, target.id, (box, index) =>
+            Geometry.snap({
+              x: box.position.x + index * (Geometry.boxWidth + Geometry.gridStep * 2),
+              y: box.position.y,
+            }),
+          ),
+          ...selecting(null),
+        }),
+      );
     if (item === 'duplicate' && target?._tag === 'Box')
       return done(withCopy(closed, copyOf($.model.design, selectedBoxesOf($.model)), null));
     if (item === 'disconnect' && target?._tag === 'Box')

@@ -5,20 +5,23 @@ import { Command, Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 
 import { Design } from '#src/Design';
-import { DesignFile, Group, View } from '#src/EditorDefinition';
+import { Connection, DesignFile, Group, Origin, View } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
+import * as Palette from '#src/Palette';
 import { localStorage } from '#src/Storage';
 import { styled } from '#src/Styled';
 
 /** The key the browser keeps the session of the editor under in its local storage. */
 export const sessionKey = 'falkara-editor/session';
 
-/** A schema of what the editor keeps of a session for the next visit, everything a person made or set rather than did for a moment: the design, the parameters written in the inspector included, how the canvas is shown, the groups of the palette they closed, the primitives they pinned, the width and the fold of the palette and of the inspector, and the file of the design. */
+/** A schema of what the editor keeps of a session for the next visit, everything a person made or set rather than did for a moment: the design, the parameters written in the inspector included, how the canvas is shown, the mode of the editor, the groups of the palette they closed, the primitives they pinned, the width and the fold of the palette and of the inspector, the file of the design, whether the start screen was left, the providers they are connected to and the repositories they opened designs from. */
 export const Kept = Schema.Struct({
   /** The design on the canvas. */
   design: Design,
   /** How the canvas is shown in its panel. */
   view: View,
+  /** The mode of the editor, which a session kept before the modes reads as Signals, the one domain the editor had. */
+  mode: Palette.Mode.pipe(Schema.withDecodingDefaultKey(Effect.succeed('signals' as const))),
   /** The groups of the palette that are closed. */
   collapsed: Schema.Array(Group),
   /** The pinned primitives, by name, in the order they were pinned. */
@@ -37,6 +40,12 @@ export const Kept = Schema.Struct({
   inspectorFolded: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   /** The design file the design was last opened from or saved to, which a session kept before reads as none, the design untitled. */
   file: Schema.NullOr(DesignFile).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** Whether the person had left the start screen, which a session kept before the start screen reads as not, so that an empty design shows the start screen. */
+  started: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  /** The providers the person is connected to, which a session kept before the providers reads as none. */
+  connections: Schema.Array(Connection).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  /** The repositories designs were opened from, the latest first, which a session kept before the providers reads as none. */
+  recent: Schema.Array(Origin).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
 });
 
 /** What the editor keeps of a session. */
@@ -60,6 +69,8 @@ export type SessionMessage = typeof SessionMessage.Type;
 export const SessionEvents = UiSchema.TaggedEnum({
   /** The browser gave a session it keeps, which the editor takes up. */
   RestoredSession: { kept: Kept },
+  /** The browser keeps no session the editor reads, or refused to read its storage, so that the editor starts as it is. */
+  FoundNoSession: {},
 });
 
 /** The reading of the session, as a component of its own, apart from the editor, which holds the session: it reads it as it starts and tells the editor, and says when the browser keeps nothing, so that the session lasts only as long as the page. */
@@ -128,12 +139,12 @@ export const SessionNoDeps = SessionDef.make({
   update: {
     SucceededReadSession: ($, { stored }) =>
       stored === null
-        ? $.model
+        ? $.emit(SessionEvents.FoundNoSession())
         : Exit.match(Schema.decodeExit(KeptJson)(stored), {
-            onFailure: () => $.model,
+            onFailure: () => $.emit(SessionEvents.FoundNoSession()),
             onSuccess: (kept) => $.emit(SessionEvents.RestoredSession({ kept })),
           }),
-    FailedReadSession: ($) => $.evolve({ forgotten: true }),
+    FailedReadSession: ($) => $.evolve({ forgotten: true }).emit(SessionEvents.FoundNoSession()),
   },
   view: (h, model) =>
     styled(h.p.attr('role', 'status'), model.forgotten ? styles.status : styles.unseen).children(

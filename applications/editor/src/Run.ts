@@ -2,7 +2,7 @@ import { type EffectFunctor, MealyMachine } from '@falkara/simulation';
 import * as Simulation from '@falkara/simulation';
 import { Array, Data, Effect, Option, Predicate, Rational, Record, Stream } from 'effect';
 
-import type * as Design from '#src/Design';
+import * as Design from '#src/Design';
 import type * as Diagnostics from '#src/Diagnostics';
 import * as Palette from '#src/Palette';
 import type * as Value from '#src/Value';
@@ -360,11 +360,13 @@ export const run = (
       ),
     );
     const noValue = new Fault({ reason: 'A box of the run takes no value of its parameter.' });
-    const machine = yield* machineOf(design, given.term);
-    const state = yield* Effect.fromOption(stateOf(design, given.state)).pipe(
+    // The term names the boxes of the diagrams of derived boxes, as the checker unfolds them before it compiles the design.
+    const unfolded = Design.unfold(Palette.derived)(design);
+    const machine = yield* machineOf(unfolded, given.term);
+    const state = yield* Effect.fromOption(stateOf(unfolded, given.state)).pipe(
       Effect.mapError(() => noValue),
     );
-    const inputs = yield* Effect.fromOption(inputsOf(design, given.inputs, kernel.length)).pipe(
+    const inputs = yield* Effect.fromOption(inputsOf(unfolded, given.inputs, kernel.length)).pipe(
       Effect.mapError(() => noValue),
     );
     const outputs = yield* Stream.runCollect(

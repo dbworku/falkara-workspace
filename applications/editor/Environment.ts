@@ -12,51 +12,64 @@ const scaleOptions = {
 };
 
 /**
- * The colors of the editor, the one decision of the design language that Falkara Presentation leaves to a project, each in the light scheme and in the dark, written in oklch() as the library reads it. They share the hue of the accent, save the danger, so that the grays read as one family with it.
+ * The colors of the editor, the one decision of the design language that Falkara Presentation leaves to a project, each in the light scheme and in the dark, written in oklch() as the library reads it. The language is ink, paper and proof: the interface itself is monochrome, and color is kept for the mathematics, the hues of the categories, and for what Lean says, the green of what it proved and the red of what it refused.
  *
- * The backgrounds are three levels: the ground, which the canvas and the gaps between the panels show; the panel, which the palette and the inspector lie on; and the raised surface of what lies on them, a box, a button, the bars over the canvas. In the light scheme the panel and the raised surface are both white, as a border and a shadow lift a box off the grey ground; in the dark scheme light is what lifts, so each level is lighter than the one under it, the ground darkest. The colors drawn on them are the text and the quieter text of descriptions, the border of a box, a button, a field and a port, the accent of what is selected, focused or being connected, and the danger of a deletion and of what the editor or Lean refuses. The dark scheme keeps the hue of each and lowers the chroma of the accent and the danger, so that they read as the same colors on a dark ground without glaring. Two quieter backgrounds lie on a panel: the wash of an item under the pointer, a step off the panel toward the ground in the light scheme and toward the raised surface in the dark; and the tint of the accent that a tile being dragged takes. Every category of the palette has three colors of a hue of its own, one hue apart from another by a quarter of the circle or so, the blue of machines near the accent, the teal of transformations, the violet of compositions, the amber of runs, the green of the signals, between the amber and the teal, and the four of the operations by the structure of Mathlib they belong to, the rose of the field, between the violet and the danger, the sky of the order, between the teal and the blue, the olive of the Boolean algebra, between the amber and the green, and the orange of the conditional, between the danger and the amber: a surface a step off the panel, a tint a step further, and an ink as dark as the accent in the light scheme and as light in the dark. The text of a design file in View JSON is written in two more colors, set on the raised surface of its dialog: the green of a string and the amber of a number, a literal or a key being the text and its punctuation the quieter text. The dots of the grid are the one color drawn for the eye alone, as a box placed anywhere rests on the grid whether it shows or not: barely off the ground, so that the grid is felt rather than seen and never competes with the wires, and held to no contrast.
+ * The neutrals are warm and nearly without chroma, of a hue between 75 and 85 at a chroma of 0.008 at most: in the dark scheme ink, the ground a warm near-black, the panel a step lighter and the raised surface a step lighter again, and the lifted surface of a card under the pointer once more; in the light scheme paper, the ground a warm off-white, the panel lighter and the raised and lifted surfaces white, as a shadow lifts them. The text is a slightly warm near-black on paper and near-white on ink, and the quieter text keeps its role. The accent is ink, the color of text at full strength: what is selected, focused or primary is drawn in ink, Run alone filled with it, its words in the color of the ground, a black button on paper and a white one on ink. As the accent is no hue, nothing tells it from text by color alone: a wire at rest is drawn in the quieter text and one under the pointer or selected in ink and thicker, a selected box is ringed, and a wired port glows under the pointer. The tint, which a tile being dragged or a button under the pointer takes, is a film of ink about ten percent over the panel, and the wash of an item under the pointer a step off the panel toward the ground in the light scheme and toward the raised surface in the dark. The proved green is for what Lean accepted alone, No problems of the chip of the check, and the danger red for a deletion and for what the editor or Lean refuses.
+ *
+ * Every category of the palette has three colors of a hue of its own, a surface a step off the panel, a tint a step further and an ink as dark as text in the light scheme and as light in the dark, and they are the only hues of the editor at rest. Their hues lie about thirty degrees apart around the circle, with the danger and the proved green among them: the rose of the field, the danger, the orange of the conditional, the amber of runs, the olive of the Boolean algebra, the proved green, the green of signals, the teal of transformations, the sky of the order, the blue of machines and the violet of compositions. Each is as saturated as sRGB holds at its lightness, so that it sings against the neutral chrome, its surfaces in the light scheme held back by the gamut more than its inks.
+ *
+ * The start screen lies on a living background that drifts between the ground and three colors close to it, the drift colors: a warm paper and two hues of the categories the chosen mode offers, the rose of the field and the sky of the order for Signals, and the olive of the Boolean algebra and the green of signals for Circuits, each at a low chroma and a few points of lightness off the ground, so that the field stays within a narrow band around it. The text of a design file in View JSON is in ink, its keys in weight 600 and its punctuation in the quieter text. The dots of the grid are the one color drawn for the eye alone, as a box placed anywhere rests on the grid whether it shows or not: barely off the ground, so that the grid is felt rather than seen and never competes with the wires, and held to no contrast.
  */
 const colors = {
-  ground: { light: 'oklch(96% 0.006 265)', dark: 'oklch(16% 0.012 265)' },
-  panel: { light: 'oklch(100% 0 0)', dark: 'oklch(21% 0.014 265)' },
-  raised: { light: 'oklch(100% 0 0)', dark: 'oklch(27% 0.016 265)' },
-  text: { light: 'oklch(24% 0.02 265)', dark: 'oklch(95% 0.008 265)' },
-  mutedText: { light: 'oklch(42% 0.02 265)', dark: 'oklch(80% 0.015 265)' },
-  border: { light: 'oklch(55% 0.02 265)', dark: 'oklch(62% 0.02 265)' },
-  grid: { light: 'oklch(84% 0.012 265)', dark: 'oklch(29% 0.016 265)' },
-  accent: { light: 'oklch(40% 0.19 265)', dark: 'oklch(78% 0.1 265)' },
-  danger: { light: 'oklch(42% 0.16 27)', dark: 'oklch(78% 0.12 27)' },
-  wash: { light: 'oklch(96% 0.012 265)', dark: 'oklch(27% 0.02 265)' },
-  syntaxString: { light: 'oklch(42% 0.08 150)', dark: 'oklch(82% 0.08 150)' },
-  syntaxNumber: { light: 'oklch(44% 0.08 60)', dark: 'oklch(83% 0.07 70)' },
-  tint: { light: 'oklch(93% 0.03 265)', dark: 'oklch(32% 0.045 265)' },
-  machinesSurface: { light: 'oklch(97.5% 0.012 245)', dark: 'oklch(24% 0.022 245)' },
-  machinesTint: { light: 'oklch(92% 0.04 245)', dark: 'oklch(33% 0.05 245)' },
-  machinesInk: { light: 'oklch(45% 0.11 245)', dark: 'oklch(82% 0.09 245)' },
-  transformationsSurface: { light: 'oklch(97.5% 0.014 180)', dark: 'oklch(24% 0.022 180)' },
-  transformationsTint: { light: 'oklch(92% 0.045 180)', dark: 'oklch(33% 0.05 180)' },
-  transformationsInk: { light: 'oklch(45% 0.08 180)', dark: 'oklch(82% 0.09 180)' },
-  compositionsSurface: { light: 'oklch(97.5% 0.014 310)', dark: 'oklch(24% 0.024 310)' },
-  compositionsTint: { light: 'oklch(92% 0.045 310)', dark: 'oklch(33% 0.055 310)' },
-  compositionsInk: { light: 'oklch(45% 0.15 310)', dark: 'oklch(82% 0.09 310)' },
-  runsSurface: { light: 'oklch(97.5% 0.016 75)', dark: 'oklch(24% 0.022 75)' },
-  runsTint: { light: 'oklch(92% 0.05 75)', dark: 'oklch(33% 0.05 75)' },
-  runsInk: { light: 'oklch(45% 0.09 75)', dark: 'oklch(82% 0.1 75)' },
-  signalsSurface: { light: 'oklch(97.5% 0.016 130)', dark: 'oklch(24% 0.022 130)' },
-  signalsTint: { light: 'oklch(92% 0.05 130)', dark: 'oklch(33% 0.05 130)' },
-  signalsInk: { light: 'oklch(45% 0.09 130)', dark: 'oklch(82% 0.1 130)' },
-  fieldSurface: { light: 'oklch(97.5% 0.014 350)', dark: 'oklch(24% 0.024 350)' },
-  fieldTint: { light: 'oklch(92% 0.045 350)', dark: 'oklch(33% 0.055 350)' },
-  fieldInk: { light: 'oklch(45% 0.14 350)', dark: 'oklch(82% 0.09 350)' },
-  orderSurface: { light: 'oklch(97.5% 0.014 215)', dark: 'oklch(24% 0.022 215)' },
-  orderTint: { light: 'oklch(92% 0.045 215)', dark: 'oklch(33% 0.05 215)' },
-  orderInk: { light: 'oklch(45% 0.075 215)', dark: 'oklch(82% 0.08 215)' },
-  booleanAlgebraSurface: { light: 'oklch(97.5% 0.016 100)', dark: 'oklch(24% 0.022 100)' },
-  booleanAlgebraTint: { light: 'oklch(92% 0.05 100)', dark: 'oklch(33% 0.05 100)' },
-  booleanAlgebraInk: { light: 'oklch(45% 0.09 100)', dark: 'oklch(82% 0.1 100)' },
-  conditionalSurface: { light: 'oklch(97.5% 0.01 50)', dark: 'oklch(24% 0.022 50)' },
-  conditionalTint: { light: 'oklch(92% 0.04 50)', dark: 'oklch(33% 0.05 50)' },
-  conditionalInk: { light: 'oklch(45% 0.11 50)', dark: 'oklch(82% 0.09 50)' },
+  ground: { light: 'oklch(96.5% 0.007 85)', dark: 'oklch(15% 0.004 75)' },
+  panel: { light: 'oklch(99% 0.003 85)', dark: 'oklch(19.5% 0.005 75)' },
+  raised: { light: 'oklch(100% 0 0)', dark: 'oklch(24.5% 0.006 75)' },
+  // The solid track of the slider of the mode and the keycaps on the start screen, a small step lighter than the ground, so that no dot of the grid and nothing of the living background shows through them, and a step under the raised surface of the thumb.
+  track: { light: 'oklch(98.2% 0.005 85)', dark: 'oklch(18.5% 0.005 75)' },
+  lifted: { light: 'oklch(100% 0 0)', dark: 'oklch(28.5% 0.007 75)' },
+  driftPaper: { light: 'oklch(94% 0.008 80)', dark: 'oklch(19% 0.008 75)' },
+  driftField: { light: 'oklch(95% 0.02 355)', dark: 'oklch(18% 0.03 355)' },
+  driftOrder: { light: 'oklch(97% 0.012 235)', dark: 'oklch(13.5% 0.02 235)' },
+  driftBooleanAlgebra: { light: 'oklch(95% 0.025 115)', dark: 'oklch(18% 0.03 115)' },
+  driftSignals: { light: 'oklch(97% 0.016 175)', dark: 'oklch(13.5% 0.02 175)' },
+  text: { light: 'oklch(20% 0.006 75)', dark: 'oklch(95% 0.006 85)' },
+  mutedText: { light: 'oklch(42% 0.008 75)', dark: 'oklch(78% 0.008 80)' },
+  // A step quieter than the quieter text where the contrast allows it, in the dark scheme; in the light one the quieter text is already at the least contrast WCAG 2.2 Contrast (Enhanced) allows on the wash and the paper, so the two are one.
+  faintText: { light: 'oklch(42% 0.008 75)', dark: 'oklch(75.5% 0.008 80)' },
+  border: { light: 'oklch(56% 0.008 75)', dark: 'oklch(60% 0.008 80)' },
+  grid: { light: 'oklch(85% 0.007 80)', dark: 'oklch(27.5% 0.006 75)' },
+  accent: { light: 'oklch(20% 0.006 75)', dark: 'oklch(95% 0.006 85)' },
+  danger: { light: 'oklch(43% 0.17 27)', dark: 'oklch(77% 0.13 27)' },
+  proved: { light: 'oklch(40% 0.108 150)', dark: 'oklch(81% 0.15 150)' },
+  wash: { light: 'oklch(95% 0.006 80)', dark: 'oklch(26% 0.006 75)' },
+  tint: { light: 'oklch(90.5% 0.007 75)', dark: 'oklch(29.5% 0.006 80)' },
+  fieldSurface: { light: 'oklch(97.5% 0.012 355)', dark: 'oklch(24% 0.028 355)' },
+  fieldTint: { light: 'oklch(92% 0.043 355)', dark: 'oklch(33% 0.065 355)' },
+  fieldInk: { light: 'oklch(45% 0.16 355)', dark: 'oklch(82% 0.1 355)' },
+  conditionalSurface: { light: 'oklch(97.5% 0.013 55)', dark: 'oklch(24% 0.026 55)' },
+  conditionalTint: { light: 'oklch(92% 0.046 55)', dark: 'oklch(33% 0.06 55)' },
+  conditionalInk: { light: 'oklch(45% 0.108 55)', dark: 'oklch(82% 0.1 55)' },
+  runsSurface: { light: 'oklch(97.5% 0.02 85)', dark: 'oklch(24% 0.026 85)' },
+  runsTint: { light: 'oklch(92% 0.06 85)', dark: 'oklch(33% 0.06 85)' },
+  runsInk: { light: 'oklch(45% 0.09 85)', dark: 'oklch(82% 0.11 85)' },
+  booleanAlgebraSurface: { light: 'oklch(97.5% 0.02 115)', dark: 'oklch(24% 0.026 115)' },
+  booleanAlgebraTint: { light: 'oklch(92% 0.06 115)', dark: 'oklch(33% 0.06 115)' },
+  booleanAlgebraInk: { light: 'oklch(45% 0.095 115)', dark: 'oklch(82% 0.11 115)' },
+  signalsSurface: { light: 'oklch(97.5% 0.02 175)', dark: 'oklch(24% 0.026 175)' },
+  signalsTint: { light: 'oklch(92% 0.06 175)', dark: 'oklch(33% 0.055 175)' },
+  signalsInk: { light: 'oklch(45% 0.082 175)', dark: 'oklch(82% 0.1 175)' },
+  transformationsSurface: { light: 'oklch(97.5% 0.018 205)', dark: 'oklch(24% 0.026 205)' },
+  transformationsTint: { light: 'oklch(92% 0.05 205)', dark: 'oklch(33% 0.05 205)' },
+  transformationsInk: { light: 'oklch(45% 0.074 205)', dark: 'oklch(82% 0.09 205)' },
+  orderSurface: { light: 'oklch(97.5% 0.012 235)', dark: 'oklch(24% 0.026 235)' },
+  orderTint: { light: 'oklch(92% 0.043 235)', dark: 'oklch(33% 0.055 235)' },
+  orderInk: { light: 'oklch(45% 0.093 235)', dark: 'oklch(82% 0.09 235)' },
+  machinesSurface: { light: 'oklch(97.5% 0.01 265)', dark: 'oklch(24% 0.028 265)' },
+  machinesTint: { light: 'oklch(92% 0.036 265)', dark: 'oklch(33% 0.065 265)' },
+  machinesInk: { light: 'oklch(45% 0.15 265)', dark: 'oklch(82% 0.087 265)' },
+  compositionsSurface: { light: 'oklch(97.5% 0.016 315)', dark: 'oklch(24% 0.028 315)' },
+  compositionsTint: { light: 'oklch(92% 0.055 315)', dark: 'oklch(33% 0.065 315)' },
+  compositionsInk: { light: 'oklch(45% 0.16 315)', dark: 'oklch(82% 0.1 315)' },
 };
 
 /** The categories of the palette, each with three colors of its own hue, so that a person tells the categories apart, in the palette and on the canvas, by more than their glyphs: the surface of its group in the palette, the tint its glyph and the header of a box of it sit on, and the ink of its glyph. */
@@ -72,7 +85,7 @@ const categories = [
   'signals',
 ] as const;
 
-/** Every color of text against every background it is set on, by the names of the colors: text, quieter text, the accent of a selected item or port, and the danger of a deletion and of what the editor or Lean refuses, on the ground, a panel and a raised surface; and the text and the quieter text of a tile of the palette or a button on its wash, and the text of a tile being dragged or a button under the pointer on its tint; the color of the panel as the text of the primary button, which is filled with the accent; the danger of a deletion on the wash of its button under the pointer; the colors of a string and of a number of View JSON on the raised surface of its dialog; and of every category, the text and the quieter text on the surface of its group, and the text of the header of a box of it on its tint. */
+/** Every color of text against every background it is set on, by the names of the colors: text, quieter text, the faint text a step quieter still of the second line of a mode not chosen on the start screen, on the ground, the wash, every color the living background drifts through and the solid track of the slider, which the text and the quieter text are set on too, the accent of a selected item or port, and the danger of a deletion and of what the editor or Lean refuses, on the ground, a panel and a raised surface; the proved green of No problems on the raised surface of its cluster and on the wash of its chip under the pointer; the text and the quieter text of a surface of the start screen under the pointer, lifted; the text of the chosen mode on the tint; the text and the quieter text of the start screen on every color its living background drifts through, the lightest and the darkest among them, as the background blends between them and the ground; and the text and the quieter text of a tile of the palette or a button on its wash, and the text of a tile being dragged or a button under the pointer on its tint; the color of the ground as the text of Run, which is filled with the accent; the danger of a deletion on the wash of its button under the pointer; and of every category, the text and the quieter text on the surface of its group, and the text of the header of a box of it on its tint. */
 const pairs: ReadonlyArray<{
   readonly text: keyof typeof colors;
   readonly background: keyof typeof colors;
@@ -83,17 +96,39 @@ const pairs: ReadonlyArray<{
   { text: 'mutedText', background: 'ground' },
   { text: 'mutedText', background: 'panel' },
   { text: 'mutedText', background: 'raised' },
+  { text: 'text', background: 'lifted' },
+  { text: 'mutedText', background: 'lifted' },
+  { text: 'text', background: 'driftPaper' },
+  { text: 'mutedText', background: 'driftPaper' },
+  { text: 'text', background: 'driftField' },
+  { text: 'mutedText', background: 'driftField' },
+  { text: 'text', background: 'driftOrder' },
+  { text: 'mutedText', background: 'driftOrder' },
+  { text: 'text', background: 'driftBooleanAlgebra' },
+  { text: 'mutedText', background: 'driftBooleanAlgebra' },
+  { text: 'text', background: 'driftSignals' },
+  { text: 'mutedText', background: 'driftSignals' },
+  { text: 'text', background: 'track' },
+  { text: 'mutedText', background: 'track' },
+  { text: 'faintText', background: 'track' },
+  { text: 'faintText', background: 'ground' },
+  { text: 'faintText', background: 'wash' },
+  { text: 'faintText', background: 'driftPaper' },
+  { text: 'faintText', background: 'driftField' },
+  { text: 'faintText', background: 'driftOrder' },
+  { text: 'faintText', background: 'driftBooleanAlgebra' },
+  { text: 'faintText', background: 'driftSignals' },
   { text: 'accent', background: 'panel' },
   { text: 'accent', background: 'raised' },
   { text: 'danger', background: 'panel' },
   { text: 'danger', background: 'raised' },
+  { text: 'proved', background: 'raised' },
+  { text: 'proved', background: 'wash' },
   { text: 'text', background: 'wash' },
   { text: 'mutedText', background: 'wash' },
   { text: 'text', background: 'tint' },
-  { text: 'panel', background: 'accent' },
+  { text: 'ground', background: 'accent' },
   { text: 'danger', background: 'wash' },
-  { text: 'syntaxString', background: 'raised' },
-  { text: 'syntaxNumber', background: 'raised' },
   ...categories.flatMap((category) => [
     { text: 'text', background: `${category}Surface` } as const,
     { text: 'mutedText', background: `${category}Surface` } as const,
@@ -104,7 +139,7 @@ const pairs: ReadonlyArray<{
 /** The contrast ratio WCAG 2.2 Non-text Contrast requires of a component's boundary or state and of a graphic that tells something, against what lies next to it. */
 const nonTextContrastRatio = Rational.fromBigInt(3n);
 
-/** Every color drawn as a boundary, a state or a graphic against every background it lies on, by the names of the colors: the border of a box, a button, a field and a port on each level; the accent of a selected box on its surface, of a selected wire on the ground and of focus on a panel; a wire, drawn in the color of text, on the ground; and the danger of the outline of a box Lean refuses on its surface and of a wire Lean refuses on the ground; and the accent of a glyph of the palette on its tint, and of a pin on the wash of its tile; the danger of the edge of a deletion on its panel; and of every category, the ink of its glyph on its tint and on the surface of its group, and the accent of focus on that surface. */
+/** Every color drawn as a boundary, a state or a graphic against every background it lies on, by the names of the colors: the border of a box, a button, a field and a port on each level; the accent of a selected box on its surface, of a selected wire on the ground and of focus on a panel; a wire under the pointer, drawn in the color of text, and a wire at rest, drawn in the quieter text, on the ground; and the danger of the outline of a box Lean refuses on its surface and of a wire Lean refuses on the ground; and the accent of a glyph of the palette and of the chosen mode on the tint, of a pin on the wash of its tile, and of the edge of a surface of the start screen under the pointer, lifted; the danger of the edge of a deletion on its panel; and of every category, the ink of its glyph on its tint and on the surface of its group, and the accent of focus on that surface. */
 const boundaries: ReadonlyArray<{
   readonly element: keyof typeof colors;
   readonly background: keyof typeof colors;
@@ -116,10 +151,12 @@ const boundaries: ReadonlyArray<{
   { element: 'accent', background: 'ground' },
   { element: 'accent', background: 'panel' },
   { element: 'text', background: 'ground' },
+  { element: 'mutedText', background: 'ground' },
   { element: 'danger', background: 'raised' },
   { element: 'danger', background: 'ground' },
   { element: 'accent', background: 'tint' },
   { element: 'accent', background: 'wash' },
+  { element: 'accent', background: 'lifted' },
   { element: 'danger', background: 'panel' },
   ...categories.flatMap((category) => [
     { element: `${category}Ink`, background: `${category}Tint` } as const,
@@ -142,6 +179,7 @@ export const environment = Effect.gen(function* () {
   const small = yield* Effect.fromOption(Array.findFirst(steps, (step) => step.position === -1));
   const body = yield* Effect.fromOption(Array.findFirst(steps, (step) => step.position === 0));
   const heading = yield* Effect.fromOption(Array.findFirst(steps, (step) => step.position === 1));
+  const display = yield* Effect.fromOption(Array.findFirst(steps, (step) => step.position === 2));
   const space = yield* Effect.forEach(
     yield* Space.scale({ maximumBodyFontSize: scaleOptions.maximumBodyFontSize }),
     Fluid.clamp,
@@ -177,11 +215,19 @@ export const environment = Effect.gen(function* () {
     ),
   );
   return {
-    /** The steps of the type scale the editor sets text in: the small text of descriptions and ports, body text, and the headings of the panels. */
+    /** The steps of the type scale the editor sets text in: the small text of descriptions and ports, body text, the headings of the panels, and the titles of display, a step above them. */
     fontSize: {
       small: yield* Fluid.clamp(small),
       body: yield* Fluid.clamp(body),
       heading: yield* Fluid.clamp(heading),
+      display: yield* Fluid.clamp(display),
+    },
+    /** The three voices of the type, each with one job: the serif, STIX Two Text, of the names of things, a panel, a design, a box, a dialog and the titles of the start screen; the sans, the face of the system, of everything operated or read as running text; and the mono, JetBrains Mono, of everything measured, typed or pressed, a type, a coordinate, a count, a key, the code of Lean and Effect. Beside them the one exception, the face of the wordmark, OpenMono, which sets the name Falkara Workspace on the start screen and nothing else, as it is the mark of the brand rather than the name of anything in a design. The faces the editor serves itself are declared in `src/Styles.css`, each after a fallback of the system that stands in until it arrives. */
+    font: {
+      serif: "'STIX Two Text', 'STIX Two', Georgia, serif",
+      sans: 'system-ui, sans-serif',
+      mono: "'JetBrains Mono', ui-monospace, monospace",
+      wordmark: "'OpenMono', 'JetBrains Mono', ui-monospace, monospace",
     },
     /** The line height of text as a factor of its font size, written as the division it is, which CSS computes to the number. */
     lineHeight: `calc(${Rational.format(Typography.lineHeightFactor)})`,

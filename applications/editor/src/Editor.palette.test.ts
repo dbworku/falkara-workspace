@@ -5,7 +5,7 @@ import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing';
 import { Locator, Story } from 'effect/ui/testing';
 
 import { Editor } from '#src/Editor';
-import { EditorMessage, activeOf } from '#src/EditorDefinition';
+import { EditorMessage, activeOf, groupsOf } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
 
@@ -330,6 +330,25 @@ describe('update', () => {
       );
     }),
   );
+
+  it.effect('offers the boxes of the mode chosen alone, and keeps every box the design holds', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+      story
+        .send(development)
+        .send(EditorMessage.ClickedPrimitive({ primitive: 'Operation.add', pointer: false }));
+      expect(groupsOf(story.model).map(({ group }) => group)).toContain('field');
+
+      story.send(EditorMessage.ChoseMode({ mode: 'circuits' }));
+      expect(story.model.mode).toBe('circuits');
+      expect(groupsOf(story.model).map(({ group }) => group)).toStrictEqual([
+        'booleanAlgebra',
+        'derived',
+        'signals',
+      ]);
+      expect(story.model.design.boxes.map((box) => box.primitive)).toStrictEqual(['Operation.add']);
+    }),
+  );
 });
 
 describe('view', () => {
@@ -337,7 +356,9 @@ describe('view', () => {
     'places a primitive dragged from the palette where it is released on the canvas, its box following the pointer',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription('capabilities', development);
         const tile = HtmlLocator.role('button', { name: 'Series' });
         const position = Geometry.attract({
           x: 300 - Geometry.boxWidth / 2,
@@ -369,7 +390,9 @@ describe('view', () => {
     'groups the palette by category, pins a primitive to a first group shown only while it holds one, and searches by title and category',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription('capabilities', development);
         const palette = HtmlLocator.role('complementary', { name: 'Palette' });
         const search = HtmlLocator.role('searchbox', { name: 'Search' });
 
@@ -456,7 +479,9 @@ describe('view', () => {
 
   it.effect('places a box from the palette and shows it in the inspector', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
 
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))

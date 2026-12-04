@@ -14,6 +14,7 @@ import {
   type View,
   boundsOf,
   isExpert,
+  isStarting,
   marqueedOf,
   selectedBoxesOf,
   toCanvas,
@@ -296,22 +297,30 @@ export const canvasUpdate = {
   ),
   // Escape closes what is open over the canvas first, the quick search, a menu or the name being written, focus going back to the canvas; then gives up a box dragged from the palette, a marquee, or the wire being drawn, by either way; and deselects only when none of them is.
   PressedEscape: EditorDef.update('PressedEscape', ($) =>
-    $.model.fileMenu
-      ? $.evolve({ fileMenu: false })
-      : $.model.quickAdd !== null ||
-          $.model.menu !== null ||
-          $.model.zoomMenu ||
-          $.model.renaming !== null
-        ? $.evolve({ quickAdd: null, menu: null, zoomMenu: false, renaming: null }).run(
-            HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop),
-          )
-        : $.model.placing !== null
-          ? $.evolve({ placing: null, dragged: false })
-          : $.model.marquee !== null
-            ? $.evolve({ marquee: null })
-            : $.model.connecting === null && $.model.drawing === null
-              ? $.evolve(selecting(null))
-              : $.evolve({ connecting: null, drawing: null }),
+    $.model.sourceMenu !== null
+      ? $.evolve({ sourceMenu: null })
+      : $.model.fileMenu
+        ? $.evolve({ fileMenu: false })
+        : $.model.quickAdd !== null ||
+            $.model.menu !== null ||
+            $.model.zoomMenu ||
+            $.model.renaming !== null
+          ? $.evolve({ quickAdd: null, menu: null, zoomMenu: false, renaming: null }).run(
+              HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop),
+            )
+          : $.model.placing !== null
+            ? $.evolve({ placing: null, dragged: false })
+            : $.model.marquee !== null
+              ? $.evolve({ marquee: null })
+              : isStarting($.model)
+                ? $.evolve({ started: true })
+                : $.model.connecting === null && $.model.drawing === null
+                  ? $.evolve(selecting(null))
+                  : $.evolve({ connecting: null, drawing: null }),
+  ),
+  // Start your own leaves the start screen for a blank canvas in the mode chosen; focus, which was on the button that goes with the start screen, goes to the canvas.
+  ClickedStartOwn: EditorDef.update('ClickedStartOwn', ($) =>
+    $.evolve({ started: true }).run(HtmlCommand.Focus.make({ ref: canvas }).pipe(Command.asNoop)),
   ),
   // The selected boxes or the selected wire are deleted, in one step of the history. Focus may have been on what is gone, a box or the item of the inspector that named it, so it goes to the canvas rather than be lost to the document.
   PressedDelete: EditorDef.update('PressedDelete', ($) =>

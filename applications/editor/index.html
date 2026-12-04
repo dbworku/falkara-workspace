@@ -10,7 +10,20 @@
         if (scheme === 'light' || scheme === 'dark')
           document.documentElement.dataset.scheme = scheme;
       } catch {}
+      // Whether the session the browser keeps under the key `sessionKey` of src/Session.ts holds a design or left the start screen, said on the root as `data-view` before the document is first drawn, so that src/Styles.css shows the editor at once rather than the start screen the prerendered document holds; nothing is said where the browser keeps none or refuses its storage, and the editor says the same itself once it has read the session.
+      try {
+        const kept = JSON.parse(localStorage.getItem('falkara-editor/session') ?? 'null');
+        if (kept !== null && (kept.started === true || kept.design?.boxes?.length > 0))
+          document.documentElement.dataset.view = 'editor';
+      } catch {}
     </script>
+    <link
+      href="/fonts/openmono/openmono-latin-500-normal.woff2"
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link href="/src/Styles.css" rel="stylesheet" />
   </head>
   <body>

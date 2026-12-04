@@ -21,6 +21,10 @@ const styles = stylex.create({
   chipProblem: {
     color: stylex.env.color.danger,
   },
+  // No problems, while it is the result of the design as it stands, in the green of what Lean has proved, the one green of the editor, with its tick besides the color.
+  chipProved: {
+    color: stylex.env.color.proved,
+  },
   // A result of an earlier design: a dot at the end of the chip, so that it reads as no longer current by a shape besides its title.
   staleDot: {
     flexShrink: 0,
@@ -53,7 +57,7 @@ export const checkStatusOf = (model: EditorModel): Option.Option<string> =>
               );
 
 /**
- * The chip of the check, which says how the last check of the design stands and is its one control. A check of a typical design takes Lean about two seconds once it is warm and ten as it starts, far more than a check after every change could take without lagging the person, so the check runs only when asked, and the chip keeps its last result: Check while the design was never checked; the work going on while it is checked; No problems where Lean accepts it; the count of the problems where Lean refuses it, in the danger with the warning, which steps through them; and Check failed where no answer came. Where the design changed since that result, the chip keeps saying it, with a dot that marks it as of an earlier design, and checks again.
+ * The chip of the check, which says how the last check of the design stands and is its one control. A check of a typical design takes Lean about two seconds once it is warm and ten as it starts, far more than a check after every change could take without lagging the person, so the check runs only when asked, and the chip keeps its last result: Check while the design was never checked; the work going on while it is checked; No problems where Lean accepts it, in the green of what is proved while it is the result of the design as it stands; the count of the problems where Lean refuses it, in the danger with the warning, which steps through them; and Check failed where no answer came. Where the design changed since that result, the chip keeps saying it, with a dot that marks it as of an earlier design, and checks again.
  */
 export const checkChip = EditorDef.fragment((h, model: EditorModel) => {
   const stale = isStale(model);
@@ -103,6 +107,10 @@ export const checkChip = EditorDef.fragment((h, model: EditorModel) => {
     styles.chip,
     common.snug,
     problem && styles.chipProblem,
+    model.check?._tag === 'Checked' &&
+      model.check.diagnostics.refusals.length === 0 &&
+      !stale &&
+      styles.chipProved,
   ).children(
     glyph === null ? styled(h.span.attr('aria-hidden', 'true'), common.spinner) : icon(h, glyph),
     label,

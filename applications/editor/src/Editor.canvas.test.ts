@@ -376,6 +376,41 @@ describe('update', () => {
         });
       }),
   );
+
+  it.effect(
+    'expands a derived box into the boxes of its diagram from its context menu, which undo takes back',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        story
+          .send(development)
+          .send(EditorMessage.ClickedPrimitive({ primitive: 'Wiring.input', pointer: false }))
+          .send(
+            EditorMessage.ClickedPrimitive({ primitive: 'Derived.accumulator', pointer: false }),
+          )
+          .send(EditorMessage.ClickedOutput({ box: 'box-1', port: 'signal', pointer: false }))
+          .send(EditorMessage.ClickedInput({ box: 'box-2', port: 'input' }));
+        const before = story.model.design;
+
+        story
+          .send(EditorMessage.OpenedMenu({ x: 100, y: 100, target: { _tag: 'Box', id: 'box-2' } }))
+          .resolve(HtmlCommand.Focus, { found: true })
+          .send(EditorMessage.ChoseMenuItem({ item: 'expand' }))
+          .resolve(HtmlCommand.Focus, { found: true });
+        expect(story.model.design.boxes.map((box) => box.id)).toStrictEqual([
+          'box-1',
+          'box-2-previous',
+          'box-2-sum',
+        ]);
+        expect(story.model.design.wires).toContainEqual({
+          from: { box: 'box-1', port: 'signal' },
+          to: { box: 'box-2-sum', port: 'first' },
+        });
+
+        story.send(EditorMessage.PressedUndo());
+        expect(story.model.design).toStrictEqual(before);
+      }),
+  );
 });
 
 describe('view', () => {
@@ -383,7 +418,9 @@ describe('view', () => {
     'pans by a touch or the middle button on the canvas, not by a press on a box, and by the arrow keys on the canvas',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription('capabilities', development);
         scene.click(HtmlLocator.role('button', { name: 'Mealy machine' }));
         const region = HtmlLocator.role('region', { name: 'Canvas' });
         const box = HtmlLocator.role('group', { name: 'Mealy machine 1' });
@@ -478,7 +515,9 @@ describe('view', () => {
     'draws the grid as the background of the whole panel, from the origin of the view, its dots no closer than the closest spacing',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription('capabilities', development);
         const region = HtmlLocator.role('region', { name: 'Canvas' });
 
         scene
@@ -496,7 +535,9 @@ describe('view', () => {
           .fire(region, 'pointermove', { pointerId: 1, x: -2900, y: 3100 })
           .fire(region, 'pointerup', { pointerId: 1 })
           .expect(region)
-          .toHaveAttribute('style', /--x-backgroundPosition:-3008px 2992px/);
+          .toHaveAttribute('style', /--x-backgroundPosition:-3008px 2992px/)
+          // The clusters come in with the first box.
+          .click(HtmlLocator.role('button', { name: 'Mealy machine' }));
         // Seven levels lie below the size of the canvas itself.
         Array.from({ length: 7 }).forEach(() => {
           scene
@@ -510,7 +551,9 @@ describe('view', () => {
 
   it.effect('deletes the selected wire by Delete anywhere but in a field', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Map output' }))

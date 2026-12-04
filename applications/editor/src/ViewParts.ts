@@ -1,8 +1,9 @@
 import * as stylex from '@stylexjs/stylex';
 import { Array, Option } from 'effect';
+import { makeRadioGroup } from 'effect/ui/kit';
 
 import type * as Design from '#src/Design';
-import { EditorDef, boxName } from '#src/EditorDefinition';
+import { EditorDef, EditorMessage, boxName } from '#src/EditorDefinition';
 import * as Glyph from '#src/Glyph';
 import * as Palette from '#src/Palette';
 import { type Style, styled } from '#src/Styled';
@@ -67,21 +68,24 @@ export const common = stylex.create({
       ':hover': stylex.env.color.accent,
     },
   },
-  // A section of a panel is named by a quiet label in capitals, as a group of the palette is, so that the panels read alike.
+  // A section of a panel is named by a quiet label in capitals, as a group of the palette is, so that the panels read alike: in the mono, a little smaller than small text, widely tracked.
   subheading: {
     marginBlockStart: stylex.env.space.three,
     marginBlockEnd: 0,
     color: stylex.env.color.mutedText,
-    fontSize: stylex.env.fontSize.small,
-    fontWeight: 600,
-    letterSpacing: '0.03em',
+    fontFamily: stylex.env.font.mono,
+    fontSize: `calc(${stylex.env.fontSize.small} * 0.9)`,
+    fontWeight: 500,
+    letterSpacing: '0.08em',
     textTransform: 'uppercase',
   },
-  // The name of what the inspector shows, the one large title of the panel.
+  // The name of what the inspector shows, the one large title of the panel, in the serif of names, slightly tight.
   title: {
     marginBlock: 0,
+    fontFamily: stylex.env.font.serif,
     fontSize: stylex.env.fontSize.heading,
-    fontWeight: 700,
+    fontWeight: 600,
+    letterSpacing: '-0.01em',
   },
   // What is read aloud and not seen, as the label of the search, which its glyph and its placeholder show.
   unseen: {
@@ -239,7 +243,8 @@ export const common = stylex.create({
   // The key of an item or of a control, quiet, in the type of code.
   keys: {
     color: stylex.env.color.mutedText,
-    fontFamily: 'ui-monospace, monospace',
+    fontFamily: stylex.env.font.mono,
+    fontVariantNumeric: 'tabular-nums',
     fontSize: stylex.env.fontSize.small,
   },
   hintText: {
@@ -404,6 +409,12 @@ export const groupColors = stylex.create({
     [category.tint]: stylex.env.color.conditionalTint,
     [category.ink]: stylex.env.color.conditionalInk,
   },
+  // A derived form takes the neutral colors of the editor, as it is built of boxes of every other category.
+  derived: {
+    [category.surface]: stylex.env.color.wash,
+    [category.tint]: stylex.env.color.tint,
+    [category.ink]: stylex.env.color.accent,
+  },
   signals: {
     [category.surface]: stylex.env.color.signalsSurface,
     [category.tint]: stylex.env.color.signalsTint,
@@ -435,6 +446,118 @@ export const marked = EditorDef.fragment((h, title: string, search: string) => {
         title.slice(start + query.length),
       ];
 });
+
+/** The count of the boxes and the wires of a design, as the outline sums a design up: `8 boxes, 9 wires`. */
+export const tallyOf = (boxes: number, wires: number): string =>
+  `${boxes} ${boxes === 1 ? 'box' : 'boxes'}, ${wires} ${wires === 1 ? 'wire' : 'wires'}`;
+
+/** The radio group of the kit typed by the modes of the editor, made once, as every call makes a component, which a test names to stand in for its events. */
+export const ModeRadioGroup = makeRadioGroup({ value: Palette.Mode });
+
+/** The cards of the start screen, which float over the canvas: the mode, Start your own and the examples. */
+export const cardStyles = stylex.create({
+  // A card lifted off the canvas, on the raised surface with no edge at rest: in the light scheme by a soft, wide shadow, and in the dark by its lighter fill, a faint wide shadow and a highlight of a pixel along its top. Under the pointer it rises 2 pixels more, its shadow widens and its edge takes the accent, in 120 milliseconds, and pressed it settles back; it does not move where the person asks for less motion. Focus rings it in the accent.
+  card: {
+    minWidth: 0,
+    borderWidth: 0,
+    borderRadius: 18,
+    backgroundColor: stylex.env.color.raised,
+    boxShadow: {
+      default:
+        '0 10px 30px -12px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.5)), 0 1px 3px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.07))',
+      ':hover': `0 16px 40px -12px light-dark(rgb(0 0 0 / 0.26), rgb(0 0 0 / 0.6)), 0 2px 6px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35)), inset 0 0 0 1px ${stylex.env.color.accent}`,
+      ':active': `0 10px 30px -12px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.5)), inset 0 0 0 1px ${stylex.env.color.accent}`,
+    },
+    color: stylex.env.color.text,
+    cursor: 'pointer',
+    font: 'inherit',
+    textAlign: 'start',
+    transform: {
+      default: 'none',
+      ':hover': { default: 'translateY(-2px)', '@media (prefers-reduced-motion: reduce)': 'none' },
+      ':active': 'none',
+    },
+    transitionDuration: { default: '120ms', '@media (prefers-reduced-motion: reduce)': '0s' },
+    transitionProperty: 'box-shadow, transform, background-color',
+    transitionTimingFunction: 'ease-out',
+    outlineColor: stylex.env.color.accent,
+    outlineOffset: 3,
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
+    outlineWidth: 2,
+  },
+  // The chosen mode: the tint of the accent as its surface, edged in the accent, still lifted.
+  chosen: {
+    backgroundColor: stylex.env.color.tint,
+    boxShadow: {
+      default: `0 10px 30px -12px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.5)), inset 0 0 0 1px ${stylex.env.color.accent}`,
+      ':hover': `0 16px 40px -12px light-dark(rgb(0 0 0 / 0.26), rgb(0 0 0 / 0.6)), inset 0 0 0 1px ${stylex.env.color.accent}`,
+    },
+  },
+});
+
+const modeStyles = stylex.create({
+  // The segmented control of the palette: its segments side by side, each of an equal share of the width, within one edge, a hairline on the wash.
+  modes: {
+    display: 'grid',
+    gridAutoColumns: '1fr',
+    gridAutoFlow: 'column',
+    gap: 2,
+    padding: 2,
+    borderRadius: stylex.env.space.one,
+    backgroundColor: stylex.env.color.wash,
+    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 35%, transparent)`,
+  },
+  // A segment of the palette, quiet text until it is chosen, with a ring of the accent under the keyboard's focus.
+  mode: {
+    minHeight: 28,
+    paddingInline: stylex.env.space.one,
+    borderWidth: 0,
+    borderRadius: `calc(${stylex.env.space.one} - 2px)`,
+    backgroundColor: 'transparent',
+    color: { default: stylex.env.color.mutedText, ':hover': stylex.env.color.text },
+    cursor: 'pointer',
+    font: 'inherit',
+    fontSize: stylex.env.fontSize.small,
+    outlineColor: stylex.env.color.accent,
+    outlineOffset: 1,
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
+    outlineWidth: 2,
+    transitionDuration: { default: '150ms', '@media (prefers-reduced-motion: reduce)': '0s' },
+    transitionProperty: 'background-color, box-shadow, color',
+  },
+  // The chosen mode, as a card of the start screen draws it too: the tint as its surface, edged in ink, its text the color of text.
+  chosen: {
+    backgroundColor: { default: stylex.env.color.tint, ':hover': stylex.env.color.tint },
+    boxShadow: {
+      default: `inset 0 0 0 1px ${stylex.env.color.accent}`,
+      ':hover': `inset 0 0 0 1px ${stylex.env.color.accent}`,
+    },
+    color: { default: stylex.env.color.text, ':hover': stylex.env.color.text },
+  },
+});
+
+/**
+ * The switch of the mode in the palette, one segmented control, the radio group of the kit, so that it is one stop of the order of focus whose arrows change the mode. The start screen draws the same radio group over the same mode of the model as cards, `src/StartView.ts`, so that the two always agree, and both draw the chosen mode alike; the chosen one is drawn from the model, as StyleX selects no state the kit writes in data attributes.
+ *
+ * @param mode The mode of the editor.
+ */
+export const modeSwitch = EditorDef.fragment((h, mode: Palette.Mode) =>
+  ModeRadioGroup(h, {
+    key: 'mode',
+    props: { value: mode, items: Palette.modes.map(({ mode }) => ({ value: mode })) },
+    onEmit: { Picked: ({ value }) => EditorMessage.ChoseMode({ mode: value }) },
+    view: (radioGroup) =>
+      styled(radioGroup.root(h.div.attr('aria-label', 'Mode')), modeStyles.modes).children(
+        Palette.modes.map(({ mode: option, title }) =>
+          styled(
+            radioGroup.radio({ element: h.button, value: option }),
+            modeStyles.mode,
+            mode === option && modeStyles.chosen,
+          ).children(title),
+        ),
+      ),
+  }),
+);
 
 /** A box of a design with the primitive it is of. */
 export type Placed = { readonly box: Design.Box; readonly primitive: Palette.Primitive };
@@ -495,6 +618,7 @@ export const keysOf = {
   duplicate: '⌘D',
   paste: '⌘V',
   delete: '⌫',
+  open: '⌘O',
 };
 
 /** The chip of a box: the glyph of its primitive in the ink of its category on its tint, as a row of the palette and the header of the box show it; neutral for a primitive the palette does not offer. */

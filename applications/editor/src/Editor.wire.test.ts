@@ -351,7 +351,9 @@ describe('view', () => {
     'draws a wire that follows the pointer dragged from an output port, and ends it on an input port',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription('capabilities', development);
         scene
           .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
           .click(HtmlLocator.role('button', { name: 'Map output' }));
@@ -386,7 +388,9 @@ describe('view', () => {
 
   it.effect('draws a wire between two boxes by their ports, and names it on the input port', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Map output' }));
@@ -414,7 +418,9 @@ describe('view', () => {
 
   it.effect('selects a wire by a click on it, and removes it from the inspector', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Map output' }))
@@ -447,7 +453,9 @@ describe('view', () => {
 
   it.effect('draws no wire whose types do not unify, and announces and shows why', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       const refusal =
         'Refused the wire from behavior of Behavior 2 into machine of Map output 3: the output gives Stream ?box-1.Output, and the input takes MealyMachine ?box-3.Input ?box-3.Output ?box-3.State.';
       scene
@@ -485,7 +493,9 @@ describe('view', () => {
 
   it.effect('keeps an input port focusable and inert while no wire is drawn', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       scene.click(HtmlLocator.role('button', { name: 'Map output' }));
 
       scene
@@ -498,7 +508,9 @@ describe('view', () => {
     'offers the input ports of the other boxes while a wire is drawn, not those of its own',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription('capabilities', development);
         scene
           .click(HtmlLocator.role('button', { name: 'Map output' }))
           .click(HtmlLocator.role('button', { name: 'Map input' }));
@@ -514,7 +526,9 @@ describe('view', () => {
 
   it.effect('gives up the wire being drawn on Escape, wherever focus is', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
       scene
         .click(HtmlLocator.role('button', { name: 'Mealy machine' }))
         .click(HtmlLocator.role('button', { name: 'Output machine of Mealy machine 1' }));

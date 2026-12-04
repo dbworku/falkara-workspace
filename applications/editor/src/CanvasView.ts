@@ -14,8 +14,10 @@ import {
   boundsOfBox,
   isDirty,
   isExpert,
+  isBlank,
   isFlowing,
   isRunOffered,
+  isStarting,
   marqueedOf,
   placementOf,
   pointerOf,
@@ -25,7 +27,6 @@ import {
   sourceOf,
   takes,
 } from '#src/EditorDefinition';
-import * as Examples from '#src/Examples';
 import { fileMenuButton } from '#src/FileView';
 import * as Geometry from '#src/Geometry';
 import * as Glyph from '#src/Glyph';
@@ -66,6 +67,11 @@ const flow = stylex.keyframes({
   to: { strokeDashoffset: 0 },
 });
 
+/** What a mode chosen on the start screen brings in, its examples and the line of Start your own: faint at first. */
+const fadeIn = stylex.keyframes({
+  from: { opacity: 0 },
+});
+
 /** The styles of the canvas. Every length and color comes from `stylex.env`, which the Vite config works out with Falkara Presentation, save the geometry of the canvas, which the view passes in CSS pixels from `Geometry`, as the wires are drawn from the same numbers. */
 const styles = stylex.create({
   // A glyph in the ink of its category.
@@ -90,7 +96,7 @@ const styles = stylex.create({
     cursor: 'grabbing',
     zIndex: 1,
   },
-  // The button of what the canvas is for, the run of the design: filled with the accent, its words in the color of the panel, and glowing in the accent under the pointer, as its fill keeps the contrast its words are verified at.
+  // The button of what the canvas is for, the run of the design, the one button of solid ink in the editor: filled with the accent, its words in the color of the ground, a white button in the dark scheme and a black one in the light, and lifted by a shadow under the pointer, as its fill keeps the contrast its words are verified at.
   primary: {
     backgroundColor: {
       default: stylex.env.color.accent,
@@ -98,9 +104,9 @@ const styles = stylex.create({
     },
     boxShadow: {
       default: 'none',
-      ':hover': `0 2px 10px color-mix(in oklch, ${stylex.env.color.accent} 45%, transparent)`,
+      ':hover': '0 2px 10px light-dark(rgb(0 0 0 / 0.25), rgb(0 0 0 / 0.6))',
     },
-    color: stylex.env.color.panel,
+    color: stylex.env.color.ground,
     fontWeight: 600,
   },
   // The canvas panel is the view the canvas is panned and zoomed in, which the editor draws itself rather than scroll: what lies beyond its edges is clipped, and a press on it drags a marquee, or pans the view by a touch, rather than scroll the page. Clipped rather than hidden, as a box that overflows a hidden panel still lets the browser scroll it, as it did when focus moved within it, which shifted the clusters over the canvas and every point a pointer gives against the view. It shows the ground, the lowest level, under the panels on either side, and a ring of the accent inside its edge while it has the keyboard's focus.
@@ -148,7 +154,15 @@ const styles = stylex.create({
     alignItems: 'flex-end',
     gap: margin,
     pointerEvents: 'none',
+    transitionDuration: { default: '180ms', '@media (prefers-reduced-motion: reduce)': '0s' },
+    transitionProperty: 'opacity, transform',
+    transitionTimingFunction: 'ease-out',
   }),
+  // While the start screen shows the row is away, as nothing in it does anything there: faded out a little below its place, and inert, so that neither the pointer, the order of focus nor assistive technology finds it.
+  dockAway: {
+    opacity: 0,
+    transform: 'translateY(8px)',
+  },
   // A side of the row, as wide as the other, the start holding the navigation.
   dockSide: {
     display: 'flex',
@@ -202,6 +216,11 @@ const styles = stylex.create({
     fontSize: stylex.env.fontSize.small,
     fontWeight: 600,
   }),
+  // The name of the design on its chip, in the serif of names.
+  chipName: {
+    fontFamily: stylex.env.font.serif,
+    fontSize: stylex.env.fontSize.body,
+  },
   toastError: {
     boxShadow: `inset 3px 0 0 ${stylex.env.color.danger}, inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 35%, transparent), 0 8px 24px color-mix(in oklch, black 22%, transparent)`,
   },
@@ -227,45 +246,39 @@ const styles = stylex.create({
     },
     fontSize: stylex.env.fontSize.small,
   },
-  // What the canvas says while it holds no box: how to place the first and how to open a design file, in its middle, quiet; it takes the pointer only on its button, so that a double click on it opens the quick search as on the canvas around it.
-  hint: {
+  // The hints of the blank canvas as they come in, faint at first, at once where the person asks for less motion.
+  fading: {
+    animationDuration: { default: '150ms', '@media (prefers-reduced-motion: reduce)': '0s' },
+    animationName: fadeIn,
+    animationTimingFunction: 'ease-out',
+  },
+  // The hints of the blank canvas: one quiet line in the middle of the canvas, its hints apart by space alone, wrapped on a narrow canvas; they take no pointer, so that a double click on them adds a box as anywhere on the canvas.
+  hints: {
     position: 'absolute',
+    insetInline: stylex.env.space.two,
     insetBlockStart: '50%',
-    insetInlineStart: '50%',
-    display: 'grid',
-    gap: stylex.env.space.one,
-    justifyItems: 'center',
-    width: 'min(24rem, calc(100% - 4rem))',
-    color: stylex.env.color.mutedText,
-    textAlign: 'center',
-    pointerEvents: 'none',
-    transform: 'translate(-50%, -60%)',
-  },
-  hintTitle: {
-    color: stylex.env.color.text,
-    fontSize: stylex.env.fontSize.heading,
-    fontWeight: 700,
-  },
-  // The button of the hint lies on the ground, where the wash of a button does not show in the light scheme, so it is raised and edged as a box is.
-  hintButton: {
-    backgroundColor: {
-      default: stylex.env.color.raised,
-      ':hover': stylex.env.color.tint,
-    },
-    boxShadow: `inset 0 0 0 1px ${stylex.env.color.border}`,
-    pointerEvents: 'auto',
-  },
-  // The label of the examples, small, a little apart from the button over it.
-  hintLabel: {
-    marginBlockStart: stylex.env.space.one,
-    fontSize: stylex.env.fontSize.small,
-  },
-  // The buttons of the examples in one row, wrapped where the canvas is narrow.
-  hintExamples: {
     display: 'flex',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: stylex.env.space.one,
+    columnGap: stylex.env.space.two,
+    rowGap: stylex.env.space.half,
+    margin: 0,
+    color: stylex.env.color.mutedText,
+    fontSize: stylex.env.fontSize.small,
+    pointerEvents: 'none',
+    transform: 'translateY(-50%)',
+  },
+  // A key of a hint, drawn as a key: a hairline and a lower edge, in the face of code.
+  keycap: {
+    marginInlineEnd: stylex.env.space.half,
+    paddingInline: stylex.env.space.half,
+    borderRadius: stylex.env.space.half,
+    backgroundColor: stylex.env.color.raised,
+    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 35%, transparent), inset 0 -1px 0 color-mix(in oklch, ${stylex.env.color.border} 60%, transparent)`,
+    color: stylex.env.color.text,
+    fontFamily: stylex.env.font.mono,
+    fontVariantNumeric: 'tabular-nums',
+    fontSize: stylex.env.fontSize.small,
   },
   // What lies over the canvas while Space is held: a press anywhere on it pans the view.
   hand: {
@@ -345,15 +358,16 @@ const styles = stylex.create({
     overflow: 'visible',
     pointerEvents: 'none',
   },
+  // A wire at rest, a step quieter than ink, in the quieter color of text, so that the ink of a wire under the pointer or selected stands out by more than its weight.
   wire: {
     fill: 'none',
-    stroke: stylex.env.color.text,
+    stroke: stylex.env.color.mutedText,
     strokeWidth: 2,
     transitionDuration: {
       default: '120ms',
       '@media (prefers-reduced-motion: reduce)': '0s',
     },
-    transitionProperty: 'stroke-width',
+    transitionProperty: 'stroke, stroke-width',
   },
   // A band of the ground under every wire, wider than the wire, so that where two wires cross, the one drawn over parts the one under, and each reads on through the crossing.
   wireHalo: {
@@ -361,14 +375,15 @@ const styles = stylex.create({
     stroke: stylex.env.color.ground,
     strokeWidth: 6,
   },
-  // The wire the pointer is over, thicker, as its ends are highlighted.
+  // The wire the pointer is over, in ink and thicker, as its ends are highlighted.
   hoveredWire: {
+    stroke: stylex.env.color.text,
     strokeWidth: 3,
   },
-  // The selected wire, in the accent, thicker, and with a glow of the accent along it, so that it stands out by more than its color, as a selected box is ringed.
+  // The selected wire, in full ink, thicker still, and with a glow of ink along it, so that it stands out by its weight and its glow and not by its color alone, as a selected box is ringed.
   chosenWire: {
     stroke: stylex.env.color.accent,
-    strokeWidth: 3,
+    strokeWidth: 3.5,
     filter: `drop-shadow(0 0 3px color-mix(in oklch, ${stylex.env.color.accent} 60%, transparent))`,
   },
   // A wire whose signal flows, while the design runs and while what its run gave stands, and the wire under the pointer or selected, which shows the way its signal goes: dashed, its dashes moving toward the input it enters. It stays whole and still where the person asks for less motion, as the motion is what tells the way.
@@ -624,17 +639,14 @@ const styles = stylex.create({
       ':active': `color-mix(in oklch, ${stylex.env.color.accent} 30%, transparent)`,
     },
   },
-  // A port with a wire: its handle is filled, as the end of the wire.
+  // A port with a wire: its handle is filled, as the end of the wire, and glows under the pointer and under focus, as its fill is ink already.
   wired: {
-    [handle.fill]: {
-      default: stylex.env.color.text,
-      ':hover': stylex.env.color.accent,
-      ':focus-visible': stylex.env.color.accent,
-    },
-    [handle.ring]: {
-      default: stylex.env.color.text,
-      ':hover': stylex.env.color.accent,
-      ':focus-visible': stylex.env.color.accent,
+    [handle.fill]: stylex.env.color.text,
+    [handle.ring]: stylex.env.color.text,
+    [handle.halo]: {
+      default: 'transparent',
+      ':hover': `color-mix(in oklch, ${stylex.env.color.accent} 30%, transparent)`,
+      ':focus-visible': `color-mix(in oklch, ${stylex.env.color.accent} 30%, transparent)`,
     },
   },
   // The output port a wire is being drawn from: its handle filled with the accent and glowing, its name in the accent.
@@ -708,12 +720,28 @@ const portRow = EditorDef.fragment((h, name: string, labelled: boolean) => [
   styled(h.span, labelled ? styles.name : common.unseen).children(name),
 ]);
 
+/** The hints of the blank canvas, one quiet line in its middle until the first box: how to add a box, search and open a file, their keys drawn as keys. */
+const hints = EditorDef.fragment((h) =>
+  styled(h.p.key('hints'), styles.hints, styles.fading).children(
+    [
+      ['Double-click', 'to add a box'],
+      ['Tab', 'to search'],
+      ['Drop a file', 'to open'],
+    ].map(([key, rest]) =>
+      h.span.children(styled(h.kbd, styles.keycap).children(key ?? ''), rest ?? ''),
+    ),
+  ),
+);
+
 /**
  * The canvas: the wires, drawn under the boxes, every box with its header and its ports, and over them the guides of a drag, the marquee, what the canvas says while it holds no box, the quick search and the context menu where they were opened, the notifications in its top right corner, and the two clusters of controls along its bottom, the navigation and the actions.
  *
  * The panel takes focus, so that the arrow keys pan the view and Tab steps through the boxes, and holds the pointer that presses it where no box lies, so that a marquee or a pan follows the pointer wherever it goes; a double click there opens the quick search, and a right click the context menu. Every cluster and every card over the canvas hears its own presses, clicks and keys, so that none of them reaches the canvas.
  */
 export const stage = EditorDef.fragment((h, model: EditorModel) => {
+  // Whether the canvas shows the start screen, and whether it is blank, an empty design the person chose to draw on.
+  const starting = isStarting(model);
+  const blank = isBlank(model);
   const placed = model.design.boxes.map(placedOf(model.design, isExpert(model)));
   // The place of every box, which every wire goes around.
   const obstacles = model.design.boxes.map(boundsOfBox);
@@ -772,15 +800,8 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
       () => pointerOf(model),
     ),
   );
-  // How far apart the dots of the grid lie on the screen: a step of the grid at the zoom of the view, times the fewest doublings, none at most zooms, that keep them at the closest spacing or farther, so that every dot drawn lies where lines of the grid cross; and how much of each dot is drawn, less the further the view zooms out.
-  const spacing =
-    Geometry.gridStep *
-    model.view.zoom *
-    2 **
-      Math.max(
-        Math.ceil(Math.log2(Geometry.minimumDotSpacing / (Geometry.gridStep * model.view.zoom))),
-        0,
-      );
+  // How far apart the dots of the grid lie on the screen, `Geometry.dotSpacingOf`; and how much of each dot is drawn, less the further the view zooms out.
+  const spacing = Geometry.dotSpacingOf(model.view.zoom);
   const share = Math.min(
     Math.max(
       (model.view.zoom - Geometry.gridFadeZooms.none) /
@@ -798,7 +819,9 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
     model.hoveredWire ?? (model.highlighted?._tag === 'Wire' ? model.highlighted.to : null);
   return (
     styled(
-      h.section.ref(canvas).attrs({ 'aria-label': 'Canvas', tabindex: '0' }),
+      h.section
+        .ref(canvas)
+        .attrs({ 'aria-label': 'Canvas', tabindex: '0', inert: starting ? '' : undefined }),
       styles.stage,
       styles.grid(spacing, model.view.x, model.view.y, `${share * 100}%`),
       model.gliding && styles.glidingGrid,
@@ -1335,43 +1358,8 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
             ],
           }),
         ),
-        // What the canvas says while it holds no box: how to place the first, the button that opens a design file, and one that opens each example, which says what it computes as its title.
-        model.design.boxes.length === 0 && model.placing === null
-          ? [
-              styled(h.div.key('hint'), styles.hint).children(
-                styled(h.p, styles.hintTitle, common.hintText).children('Start a design'),
-                styled(h.p, common.hintText).children(
-                  'Click a primitive in the palette, drag one in, or double-click here to add the first box. Tab searches for one from the keyboard.',
-                ),
-                styled(
-                  Button(h, { onPress: EditorMessage.ClickedOpen() })
-                    .on('pointerdown', () => undefined)
-                    .on('dblclick', () => undefined),
-                  common.button,
-                  styles.hintButton,
-                ).children('Open a design file'),
-                styled(h.p, styles.hintLabel, common.hintText).children('Or open an example'),
-                styled(
-                  h.div.attrs({ role: 'group', 'aria-label': 'Examples' }),
-                  styles.hintExamples,
-                ).children(
-                  Examples.examples.map(({ name, title, description }) =>
-                    styled(
-                      Button(h, {
-                        element: h.button.key(name),
-                        onPress: EditorMessage.ChoseExample({ name }),
-                      })
-                        .attr('title', description)
-                        .on('pointerdown', () => undefined)
-                        .on('dblclick', () => undefined),
-                      common.button,
-                      styles.hintButton,
-                    ).children(title),
-                  ),
-                ),
-              ),
-            ]
-          : [],
+        // The hints of the blank canvas.
+        blank ? [hints(h)] : [],
         // While Space is held, a press anywhere on the canvas pans the view.
         model.spaceHeld
           ? [
@@ -1396,7 +1384,9 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
                 .on('dblclick', () => undefined)
                 .on('keydown', () => undefined)
                 .children(
-                  styled(h.span, common.cut).children(model.file?.name ?? 'Untitled design'),
+                  styled(h.span, common.cut, styles.chipName).children(
+                    model.file?.name ?? 'Untitled design',
+                  ),
                   isDirty(model)
                     ? [
                         styled(
@@ -1471,8 +1461,12 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
               ),
           ),
         ),
-        // The two clusters along the bottom of the canvas, the only controls that stay on it; the actions only where a checker of the image of the palette answers, as nothing else checks a design.
-        styled(h.div, styles.dock(Geometry.floatMargin)).children(
+        // The two clusters along the bottom of the canvas, the only controls that stay on it; the actions only where a checker of the image of the palette answers, as nothing else checks a design. While the start screen shows they are away, and come in as it is left; their keys work as ever.
+        styled(
+          h.div.attrs(starting ? { inert: '', 'data-away': '' } : {}),
+          styles.dock(Geometry.floatMargin),
+          starting && styles.dockAway,
+        ).children(
           styled(h.div, styles.dockSide).children(navigation(h, model)),
           model.capabilities?.check !== true
             ? []

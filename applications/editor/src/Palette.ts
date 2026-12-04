@@ -1,6 +1,7 @@
 import { Array, Option, type Rational, Schema } from 'effect';
 
 import * as Theory from '#src/Palette.theory';
+import type { ValueEncoded } from '#src/Value.theory';
 
 /** A type of a port or a parameter of a primitive as the theory states it, one case to each type term of the core of the translator. */
 export type Type =
@@ -180,37 +181,63 @@ export { plumbing } from '#src/Palette.theory';
  */
 export { operations } from '#src/Palette.theory';
 
+/** A derived form of a diagram of signals as the editor offers it: its primitive, a box whose input and output ports are the inputs and the outputs of its diagram, each by the id of its box there, and the boxes and the wires of the diagram that the box stands for, every value as the schema `Value` encodes it. */
+export type Derived = {
+  /** The primitive of the derived form. */
+  readonly primitive: Primitive;
+  /** The boxes of its diagram, each by its id, its primitive and the values of its parameters. */
+  readonly boxes: ReadonlyArray<{
+    readonly id: string;
+    readonly primitive: string;
+    readonly values: Readonly<Record<string, ValueEncoded>>;
+  }>;
+  /** The wires of its diagram. */
+  readonly wires: ReadonlyArray<{
+    readonly from: { readonly box: string; readonly port: string };
+    readonly to: { readonly box: string; readonly port: string };
+  }>;
+};
+
+/**
+ * The derived forms of a diagram of signals, each a box that stands for a diagram of other boxes, as a derived form of a language stands for a phrase of its core: the accumulator, the running sum of a signal of rational numbers. The theory states them in `theory/Checker/Design/Derived.lean`, where the checker unfolds every derived box before it compiles a design, and the program `palette` writes them; `Design.unfold` unfolds them the same way in the editor, where a run and the action Expand need the boxes of their diagrams.
+ */
+export { derived } from '#src/Palette.theory';
+
 /** The identity of the image of the theory that the checker of production holds, the hash of its bytes, as the program `palette` wrote the palette with it, which the checker gives at `/design/capabilities`: a checker of another image checks the designs against another theory. */
 export { image } from '#src/Palette.theory';
 
-/** Finds the primitive of a name, if the palette, the plumbing or the operations offer it. */
+/** Finds the primitive of a name, if the palette, the plumbing, the operations or the derived forms offer it. */
 export const find = (name: string): Option.Option<Primitive> =>
   Array.findFirst(
     [
       ...Theory.primitives,
       ...Theory.plumbing,
       ...Theory.operations.map((operation) => operation.primitive),
+      ...Theory.derived.map((form) => form.primitive),
     ],
     (primitive) => primitive.name === name,
   );
 
-/** The primitives the palette offers, by whether the checker elaborates the texts of Lean: every primitive, the operations and the plumbing where it does, as the program `design` does in development, and otherwise only the primitives the checker of production takes, whose every parameter is a value, the operations and the plumbing. */
+/** The primitives the palette offers, by whether the checker elaborates the texts of Lean: every primitive, the operations, the derived forms and the plumbing where it does, as the program `design` does in development, and otherwise only the primitives the checker of production takes, whose every parameter is a value, the operations, the derived forms, whose diagrams hold nothing else, and the plumbing. */
 export const offered = (expert: boolean): ReadonlyArray<Primitive> => [
   ...Theory.primitives.filter((primitive) => expert || primitive.leaf),
   ...Theory.operations.map((operation) => operation.primitive),
+  ...Theory.derived.map((form) => form.primitive),
   ...Theory.plumbing,
 ];
 
-/** Tells whether boxes, by the names of their primitives, make a diagram of signals, by whether the checker elaborates the texts of Lean: always where it does not, as in production, where every design is a diagram of signals, even before a box of the plumbing is placed; and where it does, as the program `design` does in development, whether one of them is of the plumbing or an operation, as only a diagram of signals has any. Its wires then carry signals, and a box of a machine takes and gives the signals of its machine, as `ofBox` gives it. */
+/** Tells whether boxes, by the names of their primitives, make a diagram of signals, by whether the checker elaborates the texts of Lean: always where it does not, as in production, where every design is a diagram of signals, even before a box of the plumbing is placed; and where it does, as the program `design` does in development, whether one of them is of the plumbing, an operation or a derived form, as only a diagram of signals has any. Its wires then carry signals, and a box of a machine takes and gives the signals of its machine, as `ofBox` gives it. */
 export const isSignals = (
   expert: boolean,
   boxes: ReadonlyArray<{ readonly primitive: string }>,
 ): boolean =>
   !expert ||
   boxes.some((box) =>
-    [...Theory.plumbing, ...Theory.operations.map((operation) => operation.primitive)].some(
-      (primitive) => primitive.name === box.primitive,
-    ),
+    [
+      ...Theory.plumbing,
+      ...Theory.operations.map((operation) => operation.primitive),
+      ...Theory.derived.map((form) => form.primitive),
+    ].some((primitive) => primitive.name === box.primitive),
   );
 
 /**
@@ -234,9 +261,70 @@ export const ofBox = (
         },
   );
 
-/** A schema of the categories the palette groups the primitives in: first the operations upon the signals of a diagram, which a diagram takes most, by the structure of Mathlib they belong to, then in the order a design flows the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, and the plumbing of the signals of a diagram. */
+/** A schema of the modes of the editor, each a domain that a diagram is built in, whose boxes the palette alone offers while it is chosen, so that boxes of different domains never meet in one diagram: the signals of values, rational numbers and booleans, of machines and their runs, and the circuits of bits, the gates of the Boolean algebra of the booleans, the registers that the delay gives, and the circuits built of them. */
+export const Mode = Schema.Literals(['signals', 'circuits']);
+
+/** A mode of the editor. */
+export type Mode = typeof Mode.Type;
+
+/** The modes in the order the switches show them, each with its title, what it is in a few words, as its segment on the start screen says it under its title, and a sentence of what it is for, the title of that segment for the pointer and its description. */
+export const modes: ReadonlyArray<{
+  readonly mode: Mode;
+  readonly title: string;
+  readonly summary: string;
+  readonly description: string;
+}> = [
+  {
+    mode: 'signals',
+    title: 'Signals',
+    summary: 'Numbers, step by step',
+    description: 'Values that change step by step: sums, delays and thresholds of numbers.',
+  },
+  {
+    mode: 'circuits',
+    title: 'Circuits',
+    summary: 'Bits through gates',
+    description: 'Bits through gates and registers: adders, multiplexers and parity.',
+  },
+];
+
+/**
+ * The mode a step before or after a mode in the order the switches show them, or the first or the last where the step goes past either end, as a slider stops at its ends.
+ *
+ * @param mode The mode the step starts from.
+ * @param step -1 for the mode before, 1 for the mode after.
+ */
+export const modeBeside = (mode: Mode, step: -1 | 1): Mode => {
+  const index = modes.findIndex((entry) => entry.mode === mode);
+  return modes[Math.min(Math.max(index + step, 0), modes.length - 1)]?.mode ?? mode;
+};
+
+// Whether a type carries bits alone: a boolean, a type parameter, which a wire fixes, and a pair or a stream of such.
+const isOfBits = (type: Type): boolean =>
+  type._tag === 'Boolean' ||
+  type._tag === 'Variable' ||
+  (type._tag === 'Product' && isOfBits(type.first) && isOfBits(type.second)) ||
+  (type._tag === 'Stream' && isOfBits(type.element));
+
+/** Whether a primitive is a circuit, read from the types of its ports and its parameters as the theory states them, so that no file of the editor names a primitive: whether every one of them carries bits alone, as the plumbing, the operations of the Boolean algebra and the gates and adders built of them do. */
+export const isCircuit = (primitive: Primitive): boolean =>
+  [...primitive.inputs, ...primitive.outputs, ...primitive.parameters].every((port) =>
+    isOfBits(port.type),
+  );
+
+/** Whether a mode offers a primitive: Circuits every circuit, `isCircuit`; Signals every primitive but the derived forms that are circuits, the gates and adders that only a circuit takes, while the plumbing and the Boolean algebra serve both. */
+export const isOfMode = (mode: Mode, primitive: Primitive): boolean =>
+  mode === 'circuits'
+    ? isCircuit(primitive)
+    : !(
+        isCircuit(primitive) &&
+        Theory.derived.some((form) => form.primitive.name === primitive.name)
+      );
+
+/** A schema of the categories the palette groups the primitives in: first the operations upon the signals of a diagram, which a diagram takes most, by the structure of Mathlib they belong to, and the derived forms built of them, then in the order a design flows the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, and the plumbing of the signals of a diagram. */
 export const Category = Schema.Literals([
   ...OperationCategory.literals,
+  'derived',
   'machines',
   'transformations',
   'compositions',
@@ -253,6 +341,7 @@ export const categories: ReadonlyArray<{ readonly category: Category; readonly t
   { category: 'order', title: 'Order' },
   { category: 'booleanAlgebra', title: 'Boolean algebra' },
   { category: 'conditional', title: 'Conditional' },
+  { category: 'derived', title: 'Derived' },
   { category: 'machines', title: 'Machines' },
   { category: 'transformations', title: 'Transformations' },
   { category: 'compositions', title: 'Compositions' },
@@ -267,7 +356,7 @@ export const matches = (primitive: Primitive, search: string): boolean =>
     categories.find(({ category }) => category === categoryOf(primitive))?.title ?? '',
   ].some((text) => text.toLowerCase().includes(search.trim().toLowerCase()));
 
-/** The category of a primitive, as the theory states it, whatever ports a diagram of signals gives a box of it, so that no file of the editor names a primitive: the signals where it is of the plumbing, the structure of Mathlib an operation belongs to, as the program `palette` writes it, else, read from the types of its ports, a run where an output is a stream, else by how many inputs it takes, a machine where none, a transformation where one, and a composition where more. */
+/** The category of a primitive, as the theory states it, whatever ports a diagram of signals gives a box of it, so that no file of the editor names a primitive: the signals where it is of the plumbing, the structure of Mathlib an operation belongs to, as the program `palette` writes it, the derived forms where it is one, else, read from the types of its ports, a run where an output is a stream, else by how many inputs it takes, a machine where none, a transformation where one, and a composition where more. */
 export const categoryOf = (primitive: Primitive): Category => {
   // The primitive as the theory states it, a primitive the palette lacks as it is.
   const stated = Option.getOrElse(find(primitive.name), () => primitive);
@@ -276,11 +365,13 @@ export const categoryOf = (primitive: Primitive): Category => {
     ? 'signals'
     : operation !== undefined
       ? operation.category
-      : stated.outputs.some((port) => port.type._tag === 'Stream')
-        ? 'runs'
-        : stated.inputs.length === 0
-          ? 'machines'
-          : stated.inputs.length === 1
-            ? 'transformations'
-            : 'compositions';
+      : Theory.derived.some((form) => form.primitive.name === stated.name)
+        ? 'derived'
+        : stated.outputs.some((port) => port.type._tag === 'Stream')
+          ? 'runs'
+          : stated.inputs.length === 0
+            ? 'machines'
+            : stated.inputs.length === 1
+              ? 'transformations'
+              : 'compositions';
 };

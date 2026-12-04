@@ -2,6 +2,7 @@ import { describe, expect, it } from '@effect/vitest';
 import { Exit, Rational, Schema } from 'effect';
 
 import * as Design from '#src/Design';
+import * as Palette from '#src/Palette';
 
 import accumulator from '../designs/Accumulator.wiring.json';
 import twice from '../designs/Twice.design.json';
@@ -268,6 +269,71 @@ describe('setPackage', () => {
 
   it('takes the package away where none is given', () => {
     expect('package' in Design.setPackage(null)(shipped)).toBe(false);
+  });
+});
+
+describe('unfold', () => {
+  /** Two accumulators in series between an input and an output, as `theory/TranslatorTest/Checker/Design/Derived.lean` unfolds them. */
+  const twoAccumulators: Design.Design = {
+    boxes: [
+      { id: 'values', primitive: 'Wiring.input', position: { x: 0, y: 0 }, parameters: {} },
+      { id: 'first', primitive: 'Derived.accumulator', position: { x: 0, y: 0 }, parameters: {} },
+      { id: 'second', primitive: 'Derived.accumulator', position: { x: 0, y: 0 }, parameters: {} },
+      { id: 'result', primitive: 'Wiring.output', position: { x: 0, y: 0 }, parameters: {} },
+    ],
+    wires: [
+      { from: { box: 'values', port: 'signal' }, to: { box: 'first', port: 'input' } },
+      { from: { box: 'first', port: 'output' }, to: { box: 'second', port: 'input' } },
+      { from: { box: 'second', port: 'output' }, to: { box: 'result', port: 'signal' } },
+    ],
+  };
+
+  it('unfolds every derived box into the boxes and the wires the checker unfolds it into', () => {
+    const unfolded = Design.unfold(Palette.derived)(twoAccumulators);
+
+    expect(unfolded.boxes.map((box) => `${box.id} ${box.primitive}`)).toStrictEqual([
+      'values Wiring.input',
+      'first-previous Wiring.delay',
+      'first-sum Operation.add',
+      'second-previous Wiring.delay',
+      'second-sum Operation.add',
+      'result Wiring.output',
+    ]);
+    expect(
+      unfolded.wires.map(
+        (wire) => `${wire.from.box} ${wire.from.port} → ${wire.to.box} ${wire.to.port}`,
+      ),
+    ).toStrictEqual([
+      'second-sum output → result signal',
+      'values signal → first-sum first',
+      'first-previous output → first-sum second',
+      'first-sum output → first-previous input',
+      'first-sum output → second-sum first',
+      'second-previous output → second-sum second',
+      'second-sum output → second-previous input',
+    ]);
+    expect(unfolded.boxes.find((box) => box.id === 'first-previous')?.values).toStrictEqual({
+      initial: Rational.fromBigInt(0n),
+    });
+  });
+
+  it('unfolds the one derived box it is given, and a design without one into itself', () => {
+    const unfolded = Design.unfoldOnce(Palette.derived, 'second')(twoAccumulators);
+
+    expect(unfolded.boxes.map((box) => box.id)).toStrictEqual([
+      'values',
+      'first',
+      'second-previous',
+      'second-sum',
+      'result',
+    ]);
+    expect(Design.unfold(Palette.derived)(Design.empty)).toBe(Design.empty);
+  });
+
+  it('gives the box of the design that a box of the unfolded design comes from', () => {
+    expect(
+      ['first-sum', 'values', 'elsewhere'].map((id) => Design.ownerOf(twoAccumulators, id)),
+    ).toStrictEqual(['first', 'values', undefined]);
   });
 });
 

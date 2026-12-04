@@ -11,8 +11,11 @@ import { common, icon, keysOf } from '#src/ViewParts';
 /** The styles of the cluster of the navigation. Every length and color comes from `stylex.env`, which the Vite config works out with Falkara Presentation. */
 const styles = stylex.create({
   // The zoom level is wide enough for every level, so that the cluster does not change its width as the view zooms.
+  // The zoom level, measured, in the mono, its figures of one width so that it holds its width as it changes.
   level: {
     minWidth: '4.5em',
+    fontFamily: stylex.env.font.mono,
+    fontVariantNumeric: 'tabular-nums',
   },
   // A line between the groups of a cluster.
   divider: {

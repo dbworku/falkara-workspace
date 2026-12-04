@@ -21,7 +21,9 @@ describe('view', () => {
     'shows the text of the design file in a dialog, every line numbered, in a region the keyboard reaches',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription('capabilities', development);
 
         scene
           .click(HtmlLocator.role('button', { name: 'File' }))
@@ -38,7 +40,9 @@ describe('view', () => {
 
   it.effect('copies the design file from the menu of the file and says so in a notification', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
 
       scene
         .click(HtmlLocator.role('button', { name: 'File' }))
@@ -61,7 +65,9 @@ describe('view', () => {
 
   it.effect('says when the clipboard refused the design file', () =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription('capabilities', development);
 
       scene
         .click(HtmlLocator.role('button', { name: 'File' }))
@@ -86,12 +92,14 @@ describe('export', () => {
   /** The scene with the menu of the file open, beside a checker that offers what it is given. */
   const withMenu = (program: boolean) =>
     Effect.gen(function* () {
-      const scene = (yield* HtmlScene.make(Editor, {})).subscription(
-        'capabilities',
-        EditorMessage.AnsweredCapabilities({
-          offer: { check: true, run: true, program, expert: false, image: Palette.image },
-        }),
-      );
+      const scene = (yield* HtmlScene.make(Editor, {}))
+        .fireDocument('keydown', { key: 'Escape' })
+        .subscription(
+          'capabilities',
+          EditorMessage.AnsweredCapabilities({
+            offer: { check: true, run: true, program, expert: false, image: Palette.image },
+          }),
+        );
       return scene
         .click(HtmlLocator.role('button', { name: 'File' }))
         .resolve(HtmlCommand.Focus, { found: true });
@@ -119,7 +127,9 @@ describe('export', () => {
 describe('package', () => {
   /** The scene with the dialog of the package opened from the menu of the file. */
   const withPackageDialog = Effect.gen(function* () {
-    const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+    const scene = (yield* HtmlScene.make(Editor, {}))
+      .fireDocument('keydown', { key: 'Escape' })
+      .subscription('capabilities', development);
     return scene
       .click(HtmlLocator.role('button', { name: 'File' }))
       .resolve(HtmlCommand.Focus, { found: true })

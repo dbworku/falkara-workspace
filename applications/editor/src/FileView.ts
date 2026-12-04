@@ -9,10 +9,12 @@ import {
   type EditorModel,
   isProgramOffered,
   isRunOffered,
+  isStarting,
 } from '#src/EditorDefinition';
 import * as Examples from '#src/Examples';
 import * as Glyph from '#src/Glyph';
 import { menuItems } from '#src/MenuView';
+import * as Repositories from '#src/Repositories';
 import { Scheme } from '#src/Scheme';
 import { styled } from '#src/Styled';
 import { common, icon, keysOf } from '#src/ViewParts';
@@ -68,11 +70,12 @@ const styles = stylex.create({
     color: stylex.env.color.text,
     fontWeight: 600,
   },
+  // A string and a number of the file in ink, as the interface keeps its hues for the mathematics; a key stands apart by its weight and the punctuation by the quieter text.
   syntaxString: {
-    color: stylex.env.color.syntaxString,
+    color: stylex.env.color.text,
   },
   syntaxNumber: {
-    color: stylex.env.color.syntaxNumber,
+    color: stylex.env.color.text,
   },
   // The sheet of the keys in groups, side by side where the dialog is wide enough.
   sheet: {
@@ -199,14 +202,10 @@ const styles = stylex.create({
     boxShadow: `inset 0 0 0 1px ${stylex.env.color.danger}`,
     color: stylex.env.color.danger,
   },
-  // The saving of the package, the one action of the dialog filled with the accent, as Run is on the canvas.
+  // The saving of the package, the one action of the dialog, edged in ink and in weight 600, as Run alone is filled with ink.
   saving: {
-    backgroundColor: { default: stylex.env.color.accent, ':hover': stylex.env.color.accent },
-    boxShadow: {
-      default: 'none',
-      ':hover': `0 2px 10px color-mix(in oklch, ${stylex.env.color.accent} 45%, transparent)`,
-    },
-    color: stylex.env.color.panel,
+    boxShadow: `inset 0 0 0 1px ${stylex.env.color.accent}`,
+    color: stylex.env.color.text,
     fontWeight: 600,
   },
   // The text of the design file as it is written, every line whole: a line longer than the panel scrolls rather than break within a name or a number, and a file longer than the block scrolls within it.
@@ -217,7 +216,8 @@ const styles = stylex.create({
     overflow: 'auto',
     borderRadius: stylex.env.space.one,
     backgroundColor: stylex.env.color.ground,
-    fontFamily: 'ui-monospace, monospace',
+    fontFamily: stylex.env.font.mono,
+    fontVariantNumeric: 'tabular-nums',
     fontSize: stylex.env.fontSize.small,
     whiteSpace: 'pre',
     tabSize: 2,
@@ -225,11 +225,17 @@ const styles = stylex.create({
 });
 
 /**
- * The menu of the design file: open a file, open an example, each titled by what it computes, save, copy as JSON, view JSON, the canvas cleared, the sheet of the keys, and the theme, the switch of the color scheme, a component of its own whose tick marks the scheme chosen. It lies under its button, at the end of the header of the inspector, or of the chip of the file on the canvas while the inspector is folded, anchored to it by CSS anchor positioning. It is laid out while closed, unseen, so that the switch it holds keeps setting the scheme on the document.
+ * The menu of the design file, which on the start screen lies under the button of the theme of its top row and holds the theme alone: a new design, which brings back the start screen, open a file, open from each provider of repositories offered, as its source on the start screen does, open an example, each titled by what it computes, save, copy as JSON, view JSON, the canvas cleared, the sheet of the keys, and the theme, the switch of the color scheme, a component of its own whose tick marks the scheme chosen. It lies under its button, at the end of the header of the inspector, or of the chip of the file on the canvas while the inspector is folded, anchored to it by CSS anchor positioning. It is laid out while closed, unseen, so that the switch it holds keeps setting the scheme on the document.
  */
-export const fileMenu = EditorDef.fragment((h, model: EditorModel) =>
-  styled(
-    h.div.attrs({ role: 'menu', 'aria-label': 'File' }),
+export const fileMenu = EditorDef.fragment((h, model: EditorModel) => {
+  const shortcuts = {
+    label: 'Keyboard shortcuts',
+    keys: '?',
+    message: EditorMessage.ChoseFileItem({ item: 'shortcuts' }),
+  };
+  const starting = isStarting(model);
+  return styled(
+    h.div.attrs({ role: 'menu', 'aria-label': starting ? 'Theme' : 'File' }),
     common.menu,
     styles.fileMenu,
     !model.fileMenu && styles.closedMenu,
@@ -241,56 +247,72 @@ export const fileMenu = EditorDef.fragment((h, model: EditorModel) =>
     .children(
       menuItems(
         h,
-        [
-          { label: 'Open…', keys: '⌘O', message: EditorMessage.ChoseFileItem({ item: 'open' }) },
-          ...Examples.examples.map(({ name, title, description }, index) => ({
-            label: title,
-            keys: '',
-            message: EditorMessage.ChoseExample({ name }),
-            description,
-            ...(index === 0 ? { heading: 'Open example' } : {}),
-          })),
-          {
-            label: 'Save',
-            keys: '⌘S',
-            message: EditorMessage.ChoseFileItem({ item: 'save' }),
-            divided: true,
-          },
-          {
-            label: 'Package…',
-            keys: '',
-            message: EditorMessage.ChoseFileItem({ item: 'package' }),
-          },
-          ...(isProgramOffered(model)
-            ? [
-                {
-                  label: model.exporting ? 'Exporting…' : 'Export program',
-                  keys: '',
-                  message: EditorMessage.ClickedExport(),
-                  disabled: model.design.boxes.length === 0 || model.exporting,
-                  description: 'The program of Effect and its test, checked by Lean',
-                },
-              ]
-            : []),
-          {
-            label: 'Copy as JSON',
-            keys: '',
-            message: EditorMessage.ChoseFileItem({ item: 'copy' }),
-          },
-          { label: 'View JSON', keys: '', message: EditorMessage.ChoseFileItem({ item: 'json' }) },
-          {
-            label: 'Clear canvas',
-            keys: '',
-            message: EditorMessage.ClickedClear(),
-            disabled: model.design.boxes.length === 0,
-            danger: true,
-          },
-          {
-            label: 'Keyboard shortcuts',
-            keys: '?',
-            message: EditorMessage.ChoseFileItem({ item: 'shortcuts' }),
-          },
-        ],
+        starting
+          ? []
+          : [
+              {
+                label: 'New design',
+                keys: '',
+                message: EditorMessage.ChoseFileItem({ item: 'new' }),
+              },
+              {
+                label: 'Open…',
+                keys: '⌘O',
+                message: EditorMessage.ChoseFileItem({ item: 'open' }),
+              },
+              ...model.sources.map((provider) => ({
+                label: `Open from ${Repositories.titleOf(provider)}…`,
+                keys: '',
+                message: EditorMessage.ClickedSource({ provider }),
+              })),
+              ...Examples.examples.map(({ name, title, description }, index) => ({
+                label: title,
+                keys: '',
+                message: EditorMessage.ChoseExample({ name }),
+                description,
+                ...(index === 0 ? { heading: 'Open example' } : {}),
+              })),
+              {
+                label: 'Save',
+                keys: '⌘S',
+                message: EditorMessage.ChoseFileItem({ item: 'save' }),
+                divided: true,
+              },
+              {
+                label: 'Package…',
+                keys: '',
+                message: EditorMessage.ChoseFileItem({ item: 'package' }),
+              },
+              ...(isProgramOffered(model)
+                ? [
+                    {
+                      label: model.exporting ? 'Exporting…' : 'Export program',
+                      keys: '',
+                      message: EditorMessage.ClickedExport(),
+                      disabled: model.design.boxes.length === 0 || model.exporting,
+                      description: 'The program of Effect and its test, checked by Lean',
+                    },
+                  ]
+                : []),
+              {
+                label: 'Copy as JSON',
+                keys: '',
+                message: EditorMessage.ChoseFileItem({ item: 'copy' }),
+              },
+              {
+                label: 'View JSON',
+                keys: '',
+                message: EditorMessage.ChoseFileItem({ item: 'json' }),
+              },
+              {
+                label: 'Clear canvas',
+                keys: '',
+                message: EditorMessage.ClickedClear(),
+                disabled: model.design.boxes.length === 0,
+                danger: true,
+              },
+              shortcuts,
+            ],
         true,
       ),
       Scheme(h, {
@@ -298,10 +320,10 @@ export const fileMenu = EditorDef.fragment((h, model: EditorModel) =>
         props: {},
         onEmit: { ChoseScheme: () => EditorMessage.ChoseTheme() },
       }),
-    ),
-);
+    );
+});
 
-/** The button of the menu of the design file, the anchor the menu lies under. */
+/** The button of the menu of the design file, the anchor the menu lies under but while the start screen shows, whose own button the menu lies under then. */
 export const fileMenuButton = EditorDef.fragment((h, model: EditorModel) =>
   styled(
     Button(h, { element: h.button.key('menu'), onPress: EditorMessage.ClickedFileMenu() })
@@ -311,7 +333,7 @@ export const fileMenuButton = EditorDef.fragment((h, model: EditorModel) =>
         'aria-expanded': model.fileMenu ? 'true' : 'false',
         title: 'File and theme',
       })
-      .style({ anchorName: '--file' }),
+      .style({ anchorName: isStarting(model) ? 'none' : '--file' }),
     common.button,
     common.square,
     common.flat,

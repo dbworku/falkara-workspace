@@ -33,7 +33,9 @@ describe('view', () => {
     'outlines the design while nothing is selected, unfolds the wires of a box, and selects what a row shows',
     () =>
       Effect.gen(function* () {
-        const scene = (yield* HtmlScene.make(Editor, {})).subscription('capabilities', development);
+        const scene = (yield* HtmlScene.make(Editor, {}))
+          .fireDocument('keydown', { key: 'Escape' })
+          .subscription('capabilities', development);
         const row = (name: string | RegExp) =>
           Locator.inside(inspector, HtmlLocator.role('treeitem', { name }));
         scene

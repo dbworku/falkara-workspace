@@ -48,7 +48,8 @@ const styles = stylex.create({
     borderRadius: stylex.env.space.half,
     backgroundColor: stylex.env.color.ground,
     color: stylex.env.color.text,
-    fontFamily: 'ui-monospace, monospace',
+    fontFamily: stylex.env.font.mono,
+    fontVariantNumeric: 'tabular-nums',
     fontSize: stylex.env.fontSize.small,
     overflowWrap: 'anywhere',
   },
@@ -58,9 +59,10 @@ const styles = stylex.create({
       default: stylex.env.color.mutedText,
       ':hover': stylex.env.color.text,
     },
-    fontSize: stylex.env.fontSize.small,
-    fontWeight: 600,
-    letterSpacing: '0.03em',
+    fontFamily: stylex.env.font.mono,
+    fontSize: `calc(${stylex.env.fontSize.small} * 0.9)`,
+    fontWeight: 500,
+    letterSpacing: '0.08em',
     textTransform: 'uppercase',
     cursor: 'pointer',
     userSelect: 'none',
@@ -106,6 +108,18 @@ const styles = stylex.create({
   nameField: {
     flexGrow: 1,
     marginBlockStart: 0,
+  },
+  // The name of a box, written in the serif of names, as large as the title of a panel.
+  nameInput: {
+    fontFamily: stylex.env.font.serif,
+    fontSize: stylex.env.fontSize.heading,
+    fontWeight: 600,
+    letterSpacing: '-0.01em',
+  },
+  // What is typed into a field, a coordinate, a part of a value or a text of Lean, in the mono, its figures of one width.
+  typedInput: {
+    fontFamily: stylex.env.font.mono,
+    fontVariantNumeric: 'tabular-nums',
   },
   // The label of a field, above it, quiet and small, as every label of the inspector is.
   fieldLabel: {
@@ -166,7 +180,7 @@ const styles = stylex.create({
       default: stylex.env.color.ground,
       ':is([data-checked])': stylex.env.color.accent,
     },
-    color: stylex.env.color.panel,
+    color: stylex.env.color.ground,
     cursor: 'pointer',
     outlineColor: stylex.env.color.accent,
     outlineOffset: 2,
@@ -226,7 +240,8 @@ const styles = stylex.create({
     overflow: 'auto',
     borderRadius: stylex.env.space.one,
     backgroundColor: stylex.env.color.ground,
-    fontFamily: 'ui-monospace, monospace',
+    fontFamily: stylex.env.font.mono,
+    fontVariantNumeric: 'tabular-nums',
     fontSize: stylex.env.fontSize.small,
     whiteSpace: 'pre',
     tabSize: 2,
@@ -328,6 +343,7 @@ const draftField = EditorDef.fragment(
       readonly refused?: ReadonlyArray<string>;
       readonly unseenLabel?: boolean;
       readonly style?: Style;
+      readonly name?: boolean;
     } = {},
   ) => {
     const text = model.draft?.key === key ? model.draft.value : value;
@@ -370,6 +386,7 @@ const draftField = EditorDef.fragment(
               onUpdate: ({ value: written }) => EditorMessage.UpdatedDraft({ key, value: written }),
             }),
             common.control,
+            options.name === true ? styles.nameInput : styles.typedInput,
           ),
           Option.match(Option.fromNullishOr(field.error(h.p)), {
             onNone: () => [],
@@ -531,6 +548,7 @@ export const boxProperties = EditorDef.fragment((h, model: EditorModel, found: P
       draftField(h, model, `name:${box.id}`, 'Name', name, {
         unseenLabel: true,
         style: styles.nameField,
+        name: true,
       }),
     ),
     styled(h.p.key('kind'), common.kind).children(`${primitive.title} · ${primitive.name}`),
@@ -769,7 +787,7 @@ export const wireProperties = EditorDef.fragment((h, model: EditorModel, wire: D
     styled(h.p.key('kind'), common.kind).children(wireNameOf(placed, wire)),
     styled(h.p.key('carried'), common.clamped)
       .attr('title', carried)
-      .children(`Carries ${carried}`),
+      .children('Carries ', styled(h.code, styles.typedInput).children(carried)),
     problemsOf(model)
       .filter((refusal) => refusal.box === wire.to.box && refusal.port === wire.to.port)
       .map((refusal, index) =>

@@ -29,6 +29,7 @@ const kept = {
     wires: [],
   },
   view: { x: -40, y: 12, zoom: 1.5 },
+  mode: 'circuits' as const,
   collapsed: ['runs' as const],
   pinned: ['MealyMachine.series'],
   paletteWidth: 320,
@@ -36,6 +37,9 @@ const kept = {
   inspectorWidth: 256,
   inspectorFolded: false,
   file: null,
+  started: true,
+  connections: [{ provider: 'gitlab' as const, account: 'falkara' }],
+  recent: [{ provider: 'gitlab' as const, repository: 'falkara/workspace' }],
 };
 
 describe('update', () => {
@@ -52,58 +56,73 @@ describe('update', () => {
     }),
   );
 
-  it.effect('reads a session kept before the panels were resized as one of the first widths', () =>
-    Effect.gen(function* () {
-      const story = yield* Story.make(Session, {});
-      const {
-        paletteWidth: _width,
-        rail: _rail,
-        inspectorWidth: _inspector,
-        inspectorFolded: _folded,
-        file: _file,
-        ...older
-      } = kept;
+  it.effect(
+    'reads a session kept before the panels were resized, the modes and the start screen as one of the first widths in Signals, on the start screen',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Session, {});
+        const {
+          mode: _mode,
+          paletteWidth: _width,
+          rail: _rail,
+          inspectorWidth: _inspector,
+          inspectorFolded: _folded,
+          file: _file,
+          started: _started,
+          connections: _connections,
+          recent: _recent,
+          ...older
+        } = kept;
 
-      story
-        .resolve(
-          ReadSession,
-          SessionMessage.SucceededReadSession({ stored: JSON.stringify(older) }),
-        )
-        .emitted(
-          SessionEvents.RestoredSession({
-            kept: {
-              ...older,
-              paletteWidth: Geometry.paletteWidths.initial,
-              rail: false,
-              inspectorWidth: Geometry.inspectorWidths.initial,
-              inspectorFolded: false,
-              file: null,
-            },
-          }),
-        );
-    }),
-  );
-
-  it.effect('tells nothing where the browser keeps no session, or keeps no session it reads', () =>
-    Effect.gen(function* () {
-      const none = yield* Story.make(Session, {});
-      const garbled = yield* Story.make(Session, {});
-
-      none.resolve(ReadSession, SessionMessage.SucceededReadSession({ stored: null }));
-      garbled.resolve(ReadSession, SessionMessage.SucceededReadSession({ stored: '{"design":1}' }));
-
-      expect(none.current.emitted).toStrictEqual([]);
-      expect(garbled.current.emitted).toStrictEqual([]);
-    }),
+        story
+          .resolve(
+            ReadSession,
+            SessionMessage.SucceededReadSession({ stored: JSON.stringify(older) }),
+          )
+          .emitted(
+            SessionEvents.RestoredSession({
+              kept: {
+                ...older,
+                mode: 'signals',
+                paletteWidth: Geometry.paletteWidths.initial,
+                rail: false,
+                inspectorWidth: Geometry.inspectorWidths.initial,
+                inspectorFolded: false,
+                file: null,
+                started: false,
+                connections: [],
+                recent: [],
+              },
+            }),
+          );
+      }),
   );
 
   it.effect(
-    'says the session lasts only as long as the page where the browser refuses to read',
+    'tells the editor there is none where the browser keeps no session, or keeps no session it reads',
+    () =>
+      Effect.gen(function* () {
+        const none = yield* Story.make(Session, {});
+        const garbled = yield* Story.make(Session, {});
+
+        none
+          .resolve(ReadSession, SessionMessage.SucceededReadSession({ stored: null }))
+          .emitted(SessionEvents.FoundNoSession());
+        garbled
+          .resolve(ReadSession, SessionMessage.SucceededReadSession({ stored: '{"design":1}' }))
+          .emitted(SessionEvents.FoundNoSession());
+      }),
+  );
+
+  it.effect(
+    'says the session lasts only as long as the page where the browser refuses to read, and that there is none',
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Session, {});
 
-        story.resolve(ReadSession, SessionMessage.FailedReadSession());
+        story
+          .resolve(ReadSession, SessionMessage.FailedReadSession())
+          .emitted(SessionEvents.FoundNoSession());
 
         expect(story.model.forgotten).toBe(true);
       }),

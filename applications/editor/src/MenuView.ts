@@ -69,9 +69,10 @@ const styles = stylex.create({
     paddingBlock: stylex.env.space.half,
     paddingInline: stylex.env.space.one,
     color: stylex.env.color.mutedText,
-    fontSize: stylex.env.fontSize.small,
-    fontWeight: 600,
-    letterSpacing: '0.03em',
+    fontFamily: stylex.env.font.mono,
+    fontSize: `calc(${stylex.env.fontSize.small} * 0.9)`,
+    fontWeight: 500,
+    letterSpacing: '0.08em',
     textTransform: 'uppercase',
   },
   menuDanger: {
@@ -302,6 +303,16 @@ export const contextMenu = EditorDef.fragment(
     if (open === null) return [];
     const at = cardAt(open.at, 208);
     const count = open.target?._tag === 'Box' ? selectedBoxesOf(model).length : 1;
+    const target = open.target;
+    // A derived box alone expands into the boxes of its diagram, one at a time.
+    const isDerived =
+      count === 1 &&
+      target?._tag === 'Box' &&
+      model.design.boxes.some(
+        (box) =>
+          box.id === target.id &&
+          Palette.derived.some((form) => form.primitive.name === box.primitive),
+      );
     const items =
       open.target === null
         ? [
@@ -345,6 +356,15 @@ export const contextMenu = EditorDef.fragment(
                 keys: '',
                 message: EditorMessage.ChoseMenuItem({ item: 'rename' }),
               },
+              ...(isDerived
+                ? [
+                    {
+                      label: 'Expand',
+                      keys: '',
+                      message: EditorMessage.ChoseMenuItem({ item: 'expand' }),
+                    },
+                  ]
+                : []),
               {
                 label: count > 1 ? `Duplicate ${count} boxes` : 'Duplicate',
                 keys: keysOf.duplicate,

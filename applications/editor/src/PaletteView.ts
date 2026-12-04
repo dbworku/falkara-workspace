@@ -17,7 +17,7 @@ import * as Glyph from '#src/Glyph';
 import * as Palette from '#src/Palette';
 import { Session } from '#src/Session';
 import { styled } from '#src/Styled';
-import { common, groupColors, icon, listKeys, marked } from '#src/ViewParts';
+import { common, groupColors, icon, listKeys, marked, modeSwitch } from '#src/ViewParts';
 
 // Relative, as StyleX finds variables by the path of the module that defines them.
 import { category } from './Category.stylex';
@@ -59,7 +59,8 @@ const styles = stylex.create({
     borderRadius: stylex.env.space.half,
     boxShadow: `inset 0 0 0 1px ${stylex.env.color.border}`,
     color: stylex.env.color.mutedText,
-    fontFamily: 'ui-monospace, monospace',
+    fontFamily: stylex.env.font.mono,
+    fontVariantNumeric: 'tabular-nums',
     fontSize: stylex.env.fontSize.small,
     lineHeight: 1.4,
     pointerEvents: 'none',
@@ -152,9 +153,10 @@ const styles = stylex.create({
       default: stylex.env.color.mutedText,
       ':hover': stylex.env.color.text,
     },
-    fontSize: stylex.env.fontSize.small,
-    fontWeight: 600,
-    letterSpacing: '0.03em',
+    fontFamily: stylex.env.font.mono,
+    fontSize: `calc(${stylex.env.fontSize.small} * 0.9)`,
+    fontWeight: 500,
+    letterSpacing: '0.08em',
     textTransform: 'uppercase',
     listStyleType: 'none',
     cursor: 'pointer',
@@ -332,7 +334,8 @@ const styles = stylex.create({
   },
   // The ports of the primitive, its inputs before the arrow and its outputs after it, in the type of code.
   cardPorts: {
-    fontFamily: 'ui-monospace, monospace',
+    fontFamily: stylex.env.font.mono,
+    fontVariantNumeric: 'tabular-nums',
   },
 });
 
@@ -421,6 +424,8 @@ export const palette = EditorDef.fragment((h, model: EditorModel) => {
         styles.folding,
       ).children(icon(h, Glyph.controls.sidebar)),
     ),
+    // The switch of the mode, the same switch the start screen shows as tiles, over the same mode.
+    model.rail ? [] : [modeSwitch(h, model.mode)],
     query !== '' && groups.length === 0
       ? [styled(h.p.key('no-match'), common.empty).children(`No primitive matches “${query}”.`)]
       : [],
@@ -607,7 +612,10 @@ export const palette = EditorDef.fragment((h, model: EditorModel) => {
     Session(h, {
       key: 'session',
       props: {},
-      onEmit: { RestoredSession: ({ kept }) => EditorMessage.RestoredSession(kept) },
+      onEmit: {
+        RestoredSession: ({ kept }) => EditorMessage.RestoredSession(kept),
+        FoundNoSession: () => EditorMessage.FoundNoSession(),
+      },
     }),
   );
 });

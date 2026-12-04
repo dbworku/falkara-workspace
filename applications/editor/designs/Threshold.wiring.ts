@@ -39,7 +39,9 @@ export const machine = MealyMachine.feedback(
       MealyMachine.series(
         MealyMachine.series(
           MealyMachine.ofFunction(
-            (value: readonly [Rational.Rational, boolean]) =>
+            (
+              value: readonly [Rational.Rational, boolean],
+            ): readonly [boolean, readonly [Rational.Rational, Rational.Rational]] =>
               [value[1], [Rational.fromBigInt(0n), value[0]] as const] as const,
           ),
           box7,

@@ -1,0 +1,742 @@
+{
+  "design": "Parity",
+  "accepted": true,
+  "refusals": [],
+  "types": {
+    "box-3": "MealyMachine Bool Bool Id",
+    "box-4-negation": "MealyMachine Bool Bool Id",
+    "box-4-chosen": "MealyMachine (Bool × Bool) Bool Id",
+    "box-4-otherwise": "MealyMachine (Bool × Bool) Bool Id",
+    "box-4-or": "MealyMachine (Bool × Bool) Bool Id",
+    "box-7-negation": "MealyMachine Bool Bool Id",
+    "box-7-chosen": "MealyMachine (Bool × Bool) Bool Id",
+    "box-7-otherwise": "MealyMachine (Bool × Bool) Bool Id",
+    "box-7-or": "MealyMachine (Bool × Bool) Bool Id",
+    "machine": "MealyMachine Bool Bool Id",
+    "state": "((PUnit.{1} × PUnit.{1} × PUnit.{1}) ×\n    (PUnit.{1} × PUnit.{1} × PUnit.{1}) ×\n      (PUnit.{1} × PUnit.{1} × PUnit.{1}) ×\n        (PUnit.{1} × PUnit.{1} × PUnit.{1}) ×\n          (PUnit.{1} × PUnit.{1} × PUnit.{1}) ×\n            (PUnit.{1} × PUnit.{1} × PUnit.{1}) ×\n              (PUnit.{1} × PUnit.{1} × PUnit.{1}) ×\n                (PUnit.{1} × PUnit.{1} × PUnit.{1}) × (PUnit.{1} × PUnit.{1}) × PUnit.{1}) ×\n  Bool × Bool",
+    "inputs": "Stream' Bool",
+    "outputs": "Stream' Bool"
+  },
+  "terms": {
+    "box-3": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ !operands",
+      "effect": "MealyMachine.ofFunction((operands: boolean) => !operands)",
+      "binding": "box3"
+    },
+    "box-4-negation": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ !operands",
+      "effect": "MealyMachine.ofFunction((operands: boolean) => !operands)",
+      "binding": "box4Negation"
+    },
+    "box-4-chosen": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 && operands.2",
+      "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] && operands[1])",
+      "binding": "box4Chosen"
+    },
+    "box-4-otherwise": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 && operands.2",
+      "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] && operands[1])",
+      "binding": "box4Otherwise"
+    },
+    "box-4-or": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 || operands.2",
+      "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] || operands[1])",
+      "binding": "box4Or"
+    },
+    "box-7-negation": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ !operands",
+      "effect": "MealyMachine.ofFunction((operands: boolean) => !operands)",
+      "binding": "box7Negation"
+    },
+    "box-7-chosen": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 && operands.2",
+      "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] && operands[1])",
+      "binding": "box7Chosen"
+    },
+    "box-7-otherwise": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 && operands.2",
+      "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] && operands[1])",
+      "binding": "box7Otherwise"
+    },
+    "box-7-or": {
+      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 || operands.2",
+      "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] || operands[1])",
+      "binding": "box7Or"
+    },
+    "machine": {
+      "lean": "MealyMachine.feedback\n  (MealyMachine.series\n    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.2.1))\n      (MealyMachine.parallel MealyMachine.identity box3))\n    (MealyMachine.series\n      (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1.1))\n        (MealyMachine.parallel MealyMachine.identity box4Negation))\n      (MealyMachine.series\n        (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1.1.2.2))\n          (MealyMachine.parallel MealyMachine.identity box7Negation))\n        (MealyMachine.series\n          (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1.1.1.1, value.1.1.2))\n            (MealyMachine.parallel MealyMachine.identity box4Chosen))\n          (MealyMachine.series\n            (MealyMachine.series\n              (MealyMachine.ofFunction fun value ↦\n                ((value.2, value.1.2, value.1.1.1.1.2.2), value.1.1.2, value.1.1.1.1.2.1))\n              (MealyMachine.parallel MealyMachine.identity box4Otherwise))\n            (MealyMachine.series\n              (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value, value.1.2.1, true))\n                (MealyMachine.parallel MealyMachine.identity box7Otherwise))\n              (MealyMachine.series\n                (MealyMachine.series\n                  (MealyMachine.ofFunction fun value ↦ ((value.2, value.1.1.2.2), value.1.1.1, value.1.2))\n                  (MealyMachine.parallel MealyMachine.identity box4Or))\n                (MealyMachine.series\n                  (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value.1.1, value.1.2, value.2))\n                    (MealyMachine.parallel MealyMachine.identity box7Chosen))\n                  (MealyMachine.series\n                    (MealyMachine.series (MealyMachine.ofFunction fun value ↦ (value.2, value.1)) box7Or)\n                    (MealyMachine.ofFunction fun value ↦ (value, value, true)))))))))))",
+      "effect": "MealyMachine.feedback(MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [boolean, readonly [boolean, boolean]]): readonly [readonly [boolean, readonly [boolean, boolean]], boolean] => [value, value[1][0]] as const), MealyMachine.parallel(MealyMachine.identity(), box3)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [boolean, readonly [boolean, boolean]], boolean]): readonly [readonly [readonly [boolean, readonly [boolean, boolean]], boolean], boolean] => [value, value[0][0]] as const), MealyMachine.parallel(MealyMachine.identity(), box4Negation)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [readonly [boolean, readonly [boolean, boolean]], boolean], boolean]): readonly [readonly [readonly [readonly [boolean, readonly [boolean, boolean]], boolean], boolean], boolean] => [value, value[0][0][1][1]] as const), MealyMachine.parallel(MealyMachine.identity(), box7Negation)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [readonly [readonly [boolean, readonly [boolean, boolean]], boolean], boolean], boolean]): readonly [readonly [readonly [readonly [readonly [boolean, readonly [boolean, boolean]], boolean], boolean], boolean], readonly [boolean, boolean]] => [value, [value[0][0][0][0], value[0][0][1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box4Chosen)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [readonly [readonly [readonly [boolean, readonly [boolean, boolean]], boolean], boolean], boolean], boolean]): readonly [readonly [boolean, readonly [boolean, boolean]], readonly [boolean, boolean]] => [[value[1], [value[0][1], value[0][0][0][0][1][1]] as const] as const, [value[0][0][1], value[0][0][0][0][1][0]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box4Otherwise)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [boolean, readonly [boolean, boolean]], boolean]): readonly [readonly [readonly [boolean, readonly [boolean, boolean]], boolean], readonly [boolean, boolean]] => [value, [value[0][1][0], true] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box7Otherwise)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [readonly [boolean, readonly [boolean, boolean]], boolean], boolean]): readonly [readonly [boolean, boolean], readonly [boolean, boolean]] => [[value[1], value[0][0][1][1]] as const, [value[0][0][0], value[0][1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box4Or)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [readonly [boolean, boolean], boolean]): readonly [boolean, readonly [boolean, boolean]] => [value[0][0], [value[0][1], value[1]] as const] as const), MealyMachine.parallel(MealyMachine.identity(), box7Chosen)), MealyMachine.series(MealyMachine.series(MealyMachine.ofFunction((value: readonly [boolean, boolean]): readonly [boolean, boolean] => [value[1], value[0]] as const), box7Or), MealyMachine.ofFunction((value: boolean): readonly [boolean, readonly [boolean, boolean]] => [value, [value, true] as const] as const)))))))))))",
+      "binding": "machine"
+    },
+    "state": {
+      "lean": "(((PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit),\n    (PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit),\n    (PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit, PUnit.unit), (PUnit.unit, PUnit.unit), PUnit.unit),\n  false, false)",
+      "effect": "[[[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, [[undefined, [undefined, undefined] as const] as const, [[undefined, undefined] as const, undefined] as const] as const] as const] as const] as const] as const] as const] as const] as const, [false, false] as const] as const",
+      "binding": "state"
+    },
+    "inputs": {
+      "lean": "Stream'.cons false\n  (Stream'.cons true (Stream'.cons true (Stream'.cons false (Stream'.cons true (Stream'.const false)))))",
+      "effect": "Stream.prepend(Stream.prepend(Stream.prepend(Stream.prepend(Stream.prepend(Stream.forever(Stream.succeed(false)), [true]), [false]), [true]), [true]), [false])",
+      "binding": "inputs"
+    },
+    "outputs": {
+      "lean": "MealyMachine.behavior machine state inputs",
+      "effect": "MealyMachine.behavior(machine, state, inputs)",
+      "binding": "outputs"
+    }
+  },
+  "run": {
+    "inputs": ["box-1"],
+    "outputs": [true, false, true, true, false],
+    "state": {
+      "_tag": "Pair",
+      "first": {
+        "_tag": "Pair",
+        "first": {
+          "_tag": "Pair",
+          "first": { "_tag": "Unit" },
+          "second": {
+            "_tag": "Pair",
+            "first": { "_tag": "Unit" },
+            "second": { "_tag": "Box", "id": "box-3" }
+          }
+        },
+        "second": {
+          "_tag": "Pair",
+          "first": {
+            "_tag": "Pair",
+            "first": { "_tag": "Unit" },
+            "second": {
+              "_tag": "Pair",
+              "first": { "_tag": "Unit" },
+              "second": { "_tag": "Box", "id": "box-4-negation" }
+            }
+          },
+          "second": {
+            "_tag": "Pair",
+            "first": {
+              "_tag": "Pair",
+              "first": { "_tag": "Unit" },
+              "second": {
+                "_tag": "Pair",
+                "first": { "_tag": "Unit" },
+                "second": { "_tag": "Box", "id": "box-7-negation" }
+              }
+            },
+            "second": {
+              "_tag": "Pair",
+              "first": {
+                "_tag": "Pair",
+                "first": { "_tag": "Unit" },
+                "second": {
+                  "_tag": "Pair",
+                  "first": { "_tag": "Unit" },
+                  "second": { "_tag": "Box", "id": "box-4-chosen" }
+                }
+              },
+              "second": {
+                "_tag": "Pair",
+                "first": {
+                  "_tag": "Pair",
+                  "first": { "_tag": "Unit" },
+                  "second": {
+                    "_tag": "Pair",
+                    "first": { "_tag": "Unit" },
+                    "second": { "_tag": "Box", "id": "box-4-otherwise" }
+                  }
+                },
+                "second": {
+                  "_tag": "Pair",
+                  "first": {
+                    "_tag": "Pair",
+                    "first": { "_tag": "Unit" },
+                    "second": {
+                      "_tag": "Pair",
+                      "first": { "_tag": "Unit" },
+                      "second": { "_tag": "Box", "id": "box-7-otherwise" }
+                    }
+                  },
+                  "second": {
+                    "_tag": "Pair",
+                    "first": {
+                      "_tag": "Pair",
+                      "first": { "_tag": "Unit" },
+                      "second": {
+                        "_tag": "Pair",
+                        "first": { "_tag": "Unit" },
+                        "second": { "_tag": "Box", "id": "box-4-or" }
+                      }
+                    },
+                    "second": {
+                      "_tag": "Pair",
+                      "first": {
+                        "_tag": "Pair",
+                        "first": { "_tag": "Unit" },
+                        "second": {
+                          "_tag": "Pair",
+                          "first": { "_tag": "Unit" },
+                          "second": { "_tag": "Box", "id": "box-7-chosen" }
+                        }
+                      },
+                      "second": {
+                        "_tag": "Pair",
+                        "first": {
+                          "_tag": "Pair",
+                          "first": { "_tag": "Unit" },
+                          "second": { "_tag": "Box", "id": "box-7-or" }
+                        },
+                        "second": { "_tag": "Unit" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "second": {
+        "_tag": "Pair",
+        "first": { "_tag": "Delay", "id": "box-2" },
+        "second": { "_tag": "Delay", "id": "box-6" }
+      }
+    },
+    "term": {
+      "_tag": "Feedback",
+      "body": {
+        "_tag": "Series",
+        "first": {
+          "_tag": "Series",
+          "first": {
+            "_tag": "OfFunction",
+            "domain": {
+              "_tag": "Pair",
+              "first": { "_tag": "Boolean" },
+              "second": {
+                "_tag": "Pair",
+                "first": { "_tag": "Boolean" },
+                "second": { "_tag": "Boolean" }
+              }
+            },
+            "selection": {
+              "_tag": "Pair",
+              "first": { "_tag": "Whole" },
+              "second": { "_tag": "First", "of": { "_tag": "Second", "of": { "_tag": "Whole" } } }
+            }
+          },
+          "second": {
+            "_tag": "Parallel",
+            "first": {
+              "_tag": "Identity",
+              "type": {
+                "_tag": "Pair",
+                "first": { "_tag": "Boolean" },
+                "second": {
+                  "_tag": "Pair",
+                  "first": { "_tag": "Boolean" },
+                  "second": { "_tag": "Boolean" }
+                }
+              }
+            },
+            "second": { "_tag": "Box", "id": "box-3" }
+          }
+        },
+        "second": {
+          "_tag": "Series",
+          "first": {
+            "_tag": "Series",
+            "first": {
+              "_tag": "OfFunction",
+              "domain": {
+                "_tag": "Pair",
+                "first": {
+                  "_tag": "Pair",
+                  "first": { "_tag": "Boolean" },
+                  "second": {
+                    "_tag": "Pair",
+                    "first": { "_tag": "Boolean" },
+                    "second": { "_tag": "Boolean" }
+                  }
+                },
+                "second": { "_tag": "Boolean" }
+              },
+              "selection": {
+                "_tag": "Pair",
+                "first": { "_tag": "Whole" },
+                "second": { "_tag": "First", "of": { "_tag": "First", "of": { "_tag": "Whole" } } }
+              }
+            },
+            "second": {
+              "_tag": "Parallel",
+              "first": {
+                "_tag": "Identity",
+                "type": {
+                  "_tag": "Pair",
+                  "first": {
+                    "_tag": "Pair",
+                    "first": { "_tag": "Boolean" },
+                    "second": {
+                      "_tag": "Pair",
+                      "first": { "_tag": "Boolean" },
+                      "second": { "_tag": "Boolean" }
+                    }
+                  },
+                  "second": { "_tag": "Boolean" }
+                }
+              },
+              "second": { "_tag": "Box", "id": "box-4-negation" }
+            }
+          },
+          "second": {
+            "_tag": "Series",
+            "first": {
+              "_tag": "Series",
+              "first": {
+                "_tag": "OfFunction",
+                "domain": {
+                  "_tag": "Pair",
+                  "first": {
+                    "_tag": "Pair",
+                    "first": {
+                      "_tag": "Pair",
+                      "first": { "_tag": "Boolean" },
+                      "second": {
+                        "_tag": "Pair",
+                        "first": { "_tag": "Boolean" },
+                        "second": { "_tag": "Boolean" }
+                      }
+                    },
+                    "second": { "_tag": "Boolean" }
+                  },
+                  "second": { "_tag": "Boolean" }
+                },
+                "selection": {
+                  "_tag": "Pair",
+                  "first": { "_tag": "Whole" },
+                  "second": {
+                    "_tag": "Second",
+                    "of": {
+                      "_tag": "Second",
+                      "of": {
+                        "_tag": "First",
+                        "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                      }
+                    }
+                  }
+                }
+              },
+              "second": {
+                "_tag": "Parallel",
+                "first": {
+                  "_tag": "Identity",
+                  "type": {
+                    "_tag": "Pair",
+                    "first": {
+                      "_tag": "Pair",
+                      "first": {
+                        "_tag": "Pair",
+                        "first": { "_tag": "Boolean" },
+                        "second": {
+                          "_tag": "Pair",
+                          "first": { "_tag": "Boolean" },
+                          "second": { "_tag": "Boolean" }
+                        }
+                      },
+                      "second": { "_tag": "Boolean" }
+                    },
+                    "second": { "_tag": "Boolean" }
+                  }
+                },
+                "second": { "_tag": "Box", "id": "box-7-negation" }
+              }
+            },
+            "second": {
+              "_tag": "Series",
+              "first": {
+                "_tag": "Series",
+                "first": {
+                  "_tag": "OfFunction",
+                  "domain": {
+                    "_tag": "Pair",
+                    "first": {
+                      "_tag": "Pair",
+                      "first": {
+                        "_tag": "Pair",
+                        "first": {
+                          "_tag": "Pair",
+                          "first": { "_tag": "Boolean" },
+                          "second": {
+                            "_tag": "Pair",
+                            "first": { "_tag": "Boolean" },
+                            "second": { "_tag": "Boolean" }
+                          }
+                        },
+                        "second": { "_tag": "Boolean" }
+                      },
+                      "second": { "_tag": "Boolean" }
+                    },
+                    "second": { "_tag": "Boolean" }
+                  },
+                  "selection": {
+                    "_tag": "Pair",
+                    "first": { "_tag": "Whole" },
+                    "second": {
+                      "_tag": "Pair",
+                      "first": {
+                        "_tag": "First",
+                        "of": {
+                          "_tag": "First",
+                          "of": {
+                            "_tag": "First",
+                            "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                          }
+                        }
+                      },
+                      "second": {
+                        "_tag": "Second",
+                        "of": {
+                          "_tag": "First",
+                          "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                        }
+                      }
+                    }
+                  }
+                },
+                "second": {
+                  "_tag": "Parallel",
+                  "first": {
+                    "_tag": "Identity",
+                    "type": {
+                      "_tag": "Pair",
+                      "first": {
+                        "_tag": "Pair",
+                        "first": {
+                          "_tag": "Pair",
+                          "first": {
+                            "_tag": "Pair",
+                            "first": { "_tag": "Boolean" },
+                            "second": {
+                              "_tag": "Pair",
+                              "first": { "_tag": "Boolean" },
+                              "second": { "_tag": "Boolean" }
+                            }
+                          },
+                          "second": { "_tag": "Boolean" }
+                        },
+                        "second": { "_tag": "Boolean" }
+                      },
+                      "second": { "_tag": "Boolean" }
+                    }
+                  },
+                  "second": { "_tag": "Box", "id": "box-4-chosen" }
+                }
+              },
+              "second": {
+                "_tag": "Series",
+                "first": {
+                  "_tag": "Series",
+                  "first": {
+                    "_tag": "OfFunction",
+                    "domain": {
+                      "_tag": "Pair",
+                      "first": {
+                        "_tag": "Pair",
+                        "first": {
+                          "_tag": "Pair",
+                          "first": {
+                            "_tag": "Pair",
+                            "first": {
+                              "_tag": "Pair",
+                              "first": { "_tag": "Boolean" },
+                              "second": {
+                                "_tag": "Pair",
+                                "first": { "_tag": "Boolean" },
+                                "second": { "_tag": "Boolean" }
+                              }
+                            },
+                            "second": { "_tag": "Boolean" }
+                          },
+                          "second": { "_tag": "Boolean" }
+                        },
+                        "second": { "_tag": "Boolean" }
+                      },
+                      "second": { "_tag": "Boolean" }
+                    },
+                    "selection": {
+                      "_tag": "Pair",
+                      "first": {
+                        "_tag": "Pair",
+                        "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
+                        "second": {
+                          "_tag": "Pair",
+                          "first": {
+                            "_tag": "Second",
+                            "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                          },
+                          "second": {
+                            "_tag": "Second",
+                            "of": {
+                              "_tag": "Second",
+                              "of": {
+                                "_tag": "First",
+                                "of": {
+                                  "_tag": "First",
+                                  "of": {
+                                    "_tag": "First",
+                                    "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "second": {
+                        "_tag": "Pair",
+                        "first": {
+                          "_tag": "Second",
+                          "of": {
+                            "_tag": "First",
+                            "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                          }
+                        },
+                        "second": {
+                          "_tag": "First",
+                          "of": {
+                            "_tag": "Second",
+                            "of": {
+                              "_tag": "First",
+                              "of": {
+                                "_tag": "First",
+                                "of": {
+                                  "_tag": "First",
+                                  "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "second": {
+                    "_tag": "Parallel",
+                    "first": {
+                      "_tag": "Identity",
+                      "type": {
+                        "_tag": "Pair",
+                        "first": { "_tag": "Boolean" },
+                        "second": {
+                          "_tag": "Pair",
+                          "first": { "_tag": "Boolean" },
+                          "second": { "_tag": "Boolean" }
+                        }
+                      }
+                    },
+                    "second": { "_tag": "Box", "id": "box-4-otherwise" }
+                  }
+                },
+                "second": {
+                  "_tag": "Series",
+                  "first": {
+                    "_tag": "Series",
+                    "first": {
+                      "_tag": "OfFunction",
+                      "domain": {
+                        "_tag": "Pair",
+                        "first": {
+                          "_tag": "Pair",
+                          "first": { "_tag": "Boolean" },
+                          "second": {
+                            "_tag": "Pair",
+                            "first": { "_tag": "Boolean" },
+                            "second": { "_tag": "Boolean" }
+                          }
+                        },
+                        "second": { "_tag": "Boolean" }
+                      },
+                      "selection": {
+                        "_tag": "Pair",
+                        "first": { "_tag": "Whole" },
+                        "second": {
+                          "_tag": "Pair",
+                          "first": {
+                            "_tag": "First",
+                            "of": {
+                              "_tag": "Second",
+                              "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                            }
+                          },
+                          "second": { "_tag": "Constant", "id": "box-5" }
+                        }
+                      }
+                    },
+                    "second": {
+                      "_tag": "Parallel",
+                      "first": {
+                        "_tag": "Identity",
+                        "type": {
+                          "_tag": "Pair",
+                          "first": {
+                            "_tag": "Pair",
+                            "first": { "_tag": "Boolean" },
+                            "second": {
+                              "_tag": "Pair",
+                              "first": { "_tag": "Boolean" },
+                              "second": { "_tag": "Boolean" }
+                            }
+                          },
+                          "second": { "_tag": "Boolean" }
+                        }
+                      },
+                      "second": { "_tag": "Box", "id": "box-7-otherwise" }
+                    }
+                  },
+                  "second": {
+                    "_tag": "Series",
+                    "first": {
+                      "_tag": "Series",
+                      "first": {
+                        "_tag": "OfFunction",
+                        "domain": {
+                          "_tag": "Pair",
+                          "first": {
+                            "_tag": "Pair",
+                            "first": {
+                              "_tag": "Pair",
+                              "first": { "_tag": "Boolean" },
+                              "second": {
+                                "_tag": "Pair",
+                                "first": { "_tag": "Boolean" },
+                                "second": { "_tag": "Boolean" }
+                              }
+                            },
+                            "second": { "_tag": "Boolean" }
+                          },
+                          "second": { "_tag": "Boolean" }
+                        },
+                        "selection": {
+                          "_tag": "Pair",
+                          "first": {
+                            "_tag": "Pair",
+                            "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
+                            "second": {
+                              "_tag": "Second",
+                              "of": {
+                                "_tag": "Second",
+                                "of": {
+                                  "_tag": "First",
+                                  "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                                }
+                              }
+                            }
+                          },
+                          "second": {
+                            "_tag": "Pair",
+                            "first": {
+                              "_tag": "First",
+                              "of": {
+                                "_tag": "First",
+                                "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                              }
+                            },
+                            "second": {
+                              "_tag": "Second",
+                              "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                            }
+                          }
+                        }
+                      },
+                      "second": {
+                        "_tag": "Parallel",
+                        "first": {
+                          "_tag": "Identity",
+                          "type": {
+                            "_tag": "Pair",
+                            "first": { "_tag": "Boolean" },
+                            "second": { "_tag": "Boolean" }
+                          }
+                        },
+                        "second": { "_tag": "Box", "id": "box-4-or" }
+                      }
+                    },
+                    "second": {
+                      "_tag": "Series",
+                      "first": {
+                        "_tag": "Series",
+                        "first": {
+                          "_tag": "OfFunction",
+                          "domain": {
+                            "_tag": "Pair",
+                            "first": {
+                              "_tag": "Pair",
+                              "first": { "_tag": "Boolean" },
+                              "second": { "_tag": "Boolean" }
+                            },
+                            "second": { "_tag": "Boolean" }
+                          },
+                          "selection": {
+                            "_tag": "Pair",
+                            "first": {
+                              "_tag": "First",
+                              "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                            },
+                            "second": {
+                              "_tag": "Pair",
+                              "first": {
+                                "_tag": "Second",
+                                "of": { "_tag": "First", "of": { "_tag": "Whole" } }
+                              },
+                              "second": { "_tag": "Second", "of": { "_tag": "Whole" } }
+                            }
+                          }
+                        },
+                        "second": {
+                          "_tag": "Parallel",
+                          "first": { "_tag": "Identity", "type": { "_tag": "Boolean" } },
+                          "second": { "_tag": "Box", "id": "box-7-chosen" }
+                        }
+                      },
+                      "second": {
+                        "_tag": "Series",
+                        "first": {
+                          "_tag": "Series",
+                          "first": {
+                            "_tag": "OfFunction",
+                            "domain": {
+                              "_tag": "Pair",
+                              "first": { "_tag": "Boolean" },
+                              "second": { "_tag": "Boolean" }
+                            },
+                            "selection": {
+                              "_tag": "Pair",
+                              "first": { "_tag": "Second", "of": { "_tag": "Whole" } },
+                              "second": { "_tag": "First", "of": { "_tag": "Whole" } }
+                            }
+                          },
+                          "second": { "_tag": "Box", "id": "box-7-or" }
+                        },
+                        "second": {
+                          "_tag": "OfFunction",
+                          "domain": { "_tag": "Boolean" },
+                          "selection": {
+                            "_tag": "Pair",
+                            "first": { "_tag": "Whole" },
+                            "second": {
+                              "_tag": "Pair",
+                              "first": { "_tag": "Whole" },
+                              "second": { "_tag": "Constant", "id": "box-5" }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

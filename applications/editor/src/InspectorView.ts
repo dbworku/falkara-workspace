@@ -15,6 +15,7 @@ import * as Geometry from '#src/Geometry';
 import * as Glyph from '#src/Glyph';
 import { outline } from '#src/OutlineView';
 import { back, boxActions, boxProperties, wireProperties } from '#src/PropertiesView';
+import { origin } from '#src/SourceView';
 import { styled } from '#src/Styled';
 import { common, icon, nameOf, placedOf } from '#src/ViewParts';
 
@@ -50,12 +51,20 @@ const styles = stylex.create({
     paddingBlock: stylex.env.space.two,
     paddingInline: stylex.env.space.two,
   },
+  // The repository the design file came from over its name, both cut short rather than push the controls of the header away.
+  fileTitle: {
+    display: 'grid',
+    minWidth: 0,
+  },
+  // The name of the design, the title of the inspector, in the serif of names.
   fileName: {
     minWidth: 0,
     marginBlock: 0,
     overflow: 'hidden',
-    fontSize: stylex.env.fontSize.body,
+    fontFamily: stylex.env.font.serif,
+    fontSize: stylex.env.fontSize.heading,
     fontWeight: 600,
+    letterSpacing: '-0.01em',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
@@ -81,11 +90,14 @@ const styles = stylex.create({
   },
 });
 
-/** The header of the inspector, the design file: its name, untitled while the design has none, a dot while the design has changes no file keeps, the menu of the file, and the fold of the inspector. */
+/** The header of the inspector, the design file: the repository it was opened from, where it was, the mark of its provider and its full name in quiet mono; its name, untitled while the design has none; a dot while the design has changes no file keeps; the menu of the file; and the fold of the inspector. */
 const fileHeader = EditorDef.fragment((h, model: EditorModel) =>
   styled(h.div.key('file'), styles.fileHeader).children(
-    styled(h.h2.attr('title', model.file?.name ?? 'Untitled design'), styles.fileName).children(
-      model.file?.name ?? 'Untitled design',
+    styled(h.div, styles.fileTitle).children(
+      model.file?.origin === undefined ? [] : [origin(h, model.file.origin)],
+      styled(h.h2.attr('title', model.file?.name ?? 'Untitled design'), styles.fileName).children(
+        model.file?.name ?? 'Untitled design',
+      ),
     ),
     isDirty(model)
       ? [

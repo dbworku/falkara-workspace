@@ -12,7 +12,9 @@ import { CheckDesign, ExportProgram } from '#src/CheckUpdate';
 import { Editor, EditorNoDeps } from '#src/Editor';
 import { CopyDesign } from '#src/FileUpdate';
 import * as Palette from '#src/Palette';
+import { Repositories } from '#src/Repositories';
 import { schemeKey } from '#src/Scheme';
+import { sourceLayer } from '#src/SourceUpdate';
 import { localStorage } from '#src/Storage';
 
 describe('prerendering', () => {
@@ -30,7 +32,7 @@ describe('prerendering', () => {
   );
 
   it.effect(
-    'hydrates what it rendered without a mismatch, the editor, its switch of the color scheme, and the fields of the dialog of the package adopting their elements',
+    'hydrates what it rendered without a mismatch, the editor, its switch of the mode and of the color scheme, and the fields of the dialog of the package adopting their elements',
     () =>
       Effect.gen(function* () {
         const rendered = yield* ssr(Editor, {}, { static: true });
@@ -38,7 +40,10 @@ describe('prerendering', () => {
         expect(rendered.adopted).toStrictEqual([
           '/Editor',
           '/Editor/Field[search]',
+          '/Editor/RadioGroup[mode]',
           '/Editor/Session[session]',
+          '/Editor/Backdrop[backdrop]',
+          '/Editor/RadioGroup[startMode]',
           '/Editor/Scheme[scheme]',
           '/Editor/Field[name]',
           '/Editor/RadioGroup[kind]',
@@ -109,6 +114,7 @@ describe('color scheme', () => {
                 ),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
+                sourceLayer.pipe(Layer.provideMerge(Repositories.layerNone)),
               ),
             ),
           ),

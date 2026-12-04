@@ -13,8 +13,11 @@
     "@effect/platform-browser": "4.2.0",
     "@falkara/presentation": "*",
     "@falkara/simulation": "*",
+    "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "@fontsource-variable/stix-two-text": "5.3.0",
     "@stylexjs/stylex": "0.19.2",
-    "effect": "4.2.0"
+    "effect": "4.2.0",
+    "shaders": "5.0.0"
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",

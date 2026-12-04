@@ -1,0 +1,78 @@
+{
+  "boxes": [
+    {
+      "id": "box-1",
+      "primitive": "Wiring.input",
+      "name": "Input",
+      "position": { "x": 32, "y": 32 },
+      "parameters": {},
+      "values": {
+        "inputs": { "opening": [false, true, true, false, true], "rest": false }
+      }
+    },
+    {
+      "id": "box-2",
+      "primitive": "Wiring.delay",
+      "name": "Stored parity",
+      "position": { "x": 32, "y": 224 },
+      "parameters": {},
+      "values": { "initial": false }
+    },
+    {
+      "id": "box-3",
+      "primitive": "Operation.not",
+      "name": "Complement",
+      "position": { "x": 320, "y": 224 },
+      "parameters": {}
+    },
+    {
+      "id": "box-4",
+      "primitive": "Derived.multiplexer",
+      "name": "Choose by input",
+      "position": { "x": 608, "y": 128 },
+      "parameters": {}
+    },
+    {
+      "id": "box-5",
+      "primitive": "Wiring.constant",
+      "name": "One",
+      "position": { "x": 320, "y": 416 },
+      "parameters": {},
+      "values": { "value": true }
+    },
+    {
+      "id": "box-6",
+      "primitive": "Wiring.delay",
+      "name": "Started",
+      "position": { "x": 608, "y": 416 },
+      "parameters": {},
+      "values": { "initial": false }
+    },
+    {
+      "id": "box-7",
+      "primitive": "Derived.multiplexer",
+      "name": "Choose at start",
+      "position": { "x": 896, "y": 224 },
+      "parameters": {}
+    },
+    {
+      "id": "box-8",
+      "primitive": "Wiring.output",
+      "name": "Parity",
+      "position": { "x": 1184, "y": 224 },
+      "parameters": {}
+    }
+  ],
+  "wires": [
+    { "from": { "box": "box-1", "port": "signal" }, "to": { "box": "box-4", "port": "selector" } },
+    { "from": { "box": "box-2", "port": "output" }, "to": { "box": "box-3", "port": "value" } },
+    { "from": { "box": "box-3", "port": "output" }, "to": { "box": "box-4", "port": "first" } },
+    { "from": { "box": "box-2", "port": "output" }, "to": { "box": "box-4", "port": "second" } },
+    { "from": { "box": "box-5", "port": "output" }, "to": { "box": "box-6", "port": "input" } },
+    { "from": { "box": "box-6", "port": "output" }, "to": { "box": "box-7", "port": "selector" } },
+    { "from": { "box": "box-4", "port": "output" }, "to": { "box": "box-7", "port": "first" } },
+    { "from": { "box": "box-5", "port": "output" }, "to": { "box": "box-7", "port": "second" } },
+    { "from": { "box": "box-7", "port": "output" }, "to": { "box": "box-2", "port": "input" } },
+    { "from": { "box": "box-7", "port": "output" }, "to": { "box": "box-8", "port": "signal" } }
+  ]
+}

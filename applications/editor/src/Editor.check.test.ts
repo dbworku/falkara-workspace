@@ -15,7 +15,9 @@ import { Editor, EditorNoDeps } from '#src/Editor';
 import { EditorMessage, diagnosticsOf, isFlowing, isStale } from '#src/EditorDefinition';
 import { CopyDesign } from '#src/FileUpdate';
 import * as Palette from '#src/Palette';
+import { Repositories } from '#src/Repositories';
 import { schemeKey } from '#src/Scheme';
+import { sourceLayer } from '#src/SourceUpdate';
 import { localStorage } from '#src/Storage';
 
 import accumulatorDiagnostics from '../designs/Accumulator.wiring.diagnostics.json';
@@ -360,7 +362,9 @@ describe('view', () => {
     'shows the definition and the signature of the primitive of the selected box, and no term before a check',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).fireDocument('keydown', {
+          key: 'Escape',
+        });
 
         scene
           .subscription('capabilities', answered(development))
@@ -378,7 +382,9 @@ describe('view', () => {
     'shows what an output box gave in a run of production without texts of Lean or Effect, and says why a leaf has no term',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).fireDocument('keydown', {
+          key: 'Escape',
+        });
         const diagnostics = yield* Schema.decodeUnknownEffect(Diagnostics.Diagnostics)(
           accumulatorDiagnostics,
         );
@@ -420,7 +426,9 @@ describe('view', () => {
     'runs the design, announces that its program ran, and shows the outputs of the selected box',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).fireDocument('keydown', {
+          key: 'Escape',
+        });
         const message = yield* CheckDesign.make({
           design: Design.empty,
           run: true,
@@ -470,7 +478,9 @@ describe('view', () => {
     'announces that Lean accepts the design and shows the checked term and expression of the selected box',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).fireDocument('keydown', {
+          key: 'Escape',
+        });
         const message = yield* checkedWith(accepted);
         scene
           .subscription('capabilities', answered(development))
@@ -507,7 +517,9 @@ describe('view', () => {
     'keeps the check through a move of a box, and says the design changed since once a parameter is written',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).fireDocument('keydown', {
+          key: 'Escape',
+        });
         const message = yield* checkedWith(accepted);
         scene
           .subscription('capabilities', answered(development))
@@ -543,7 +555,9 @@ describe('view', () => {
     'marks a wire whose types Lean refuses, and the box it enters, and says why beside the input',
     () =>
       Effect.gen(function* () {
-        const scene = yield* HtmlScene.make(Editor, {});
+        const scene = (yield* HtmlScene.make(Editor, {})).fireDocument('keydown', {
+          key: 'Escape',
+        });
         const message = yield* checkedWith(wireMismatch);
         const refusal = wireMismatch.refusals[0]?.message ?? '';
         scene
@@ -573,7 +587,7 @@ describe('view', () => {
 
   it.effect('marks a parameter Lean refuses as invalid, and says why beside its field', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).fireDocument('keydown', { key: 'Escape' });
       const message = yield* checkedWith(parameterType);
       const refusal = parameterType.refusals[0]?.message ?? '';
       scene
@@ -597,7 +611,7 @@ describe('view', () => {
 
   it.effect('marks a box with an input Lean finds no wire in, and says why beside the input', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).fireDocument('keydown', { key: 'Escape' });
       const message = yield* checkedWith(missingInput);
       const refusal = missingInput.refusals[0]?.message ?? '';
       scene
@@ -618,10 +632,12 @@ describe('view', () => {
 
   it.effect('says why a check brought back no diagnostics', () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(Editor, {});
+      const scene = (yield* HtmlScene.make(Editor, {})).fireDocument('keydown', { key: 'Escape' });
 
       scene
         .subscription('capabilities', answered(production))
+        // The clusters come in with the first box.
+        .click(HtmlLocator.role('button', { name: 'Add' }))
         .click(HtmlLocator.role('button', { name: 'Check' }))
         .resolve(
           CheckDesign,
@@ -1026,6 +1042,7 @@ describe('color scheme', () => {
                 Capabilities.Capabilities.layerTest(Option.some(production)),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
+                sourceLayer.pipe(Layer.provideMerge(Repositories.layerNone)),
               ),
             ),
           ),
@@ -1104,6 +1121,7 @@ describe('color scheme', () => {
                 Capabilities.Capabilities.layerTest(Option.some(development)),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
+                sourceLayer.pipe(Layer.provideMerge(Repositories.layerNone)),
               ),
             ),
           ),
@@ -1211,6 +1229,7 @@ describe('color scheme', () => {
                 Capabilities.Capabilities.layerTest(offer),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
+                sourceLayer.pipe(Layer.provideMerge(Repositories.layerNone)),
               ),
             ),
           ),
@@ -1261,6 +1280,7 @@ describe('color scheme', () => {
                 Capabilities.Capabilities.layerTest(Option.some(offer)),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
+                sourceLayer.pipe(Layer.provideMerge(Repositories.layerNone)),
               ),
             ),
           ),
@@ -1329,6 +1349,7 @@ describe('color scheme', () => {
                 Capabilities.Capabilities.layerTest(Option.some(offer)),
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
+                sourceLayer.pipe(Layer.provideMerge(Repositories.layerNone)),
               ),
             ),
           ),

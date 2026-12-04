@@ -14,6 +14,7 @@ import {
   EditorMessage,
   isDirty,
   isRunOffered,
+  isStarting,
   selectedBoxesOf,
 } from '#src/EditorDefinition';
 import { view } from '#src/EditorView';
@@ -26,7 +27,9 @@ import { outlineUpdate } from '#src/OutlineUpdate';
 import * as Palette from '#src/Palette';
 import { paletteUpdate } from '#src/PaletteUpdate';
 import { propertiesUpdate } from '#src/PropertiesUpdate';
+import { Repositories } from '#src/Repositories';
 import { KeptJson, keep } from '#src/Session';
+import { sourceLayer, sourceUpdate } from '#src/SourceUpdate';
 import { localStorage } from '#src/Storage';
 import { toastUpdate } from '#src/ToastUpdate';
 import { wireUpdate } from '#src/WireUpdate';
@@ -59,6 +62,7 @@ export const EditorNoDeps = EditorDef.make({
     drawing: null,
     dragged: false,
     placing: null,
+    mode: 'signals',
     search: '',
     collapsed: [],
     pinned: [],
@@ -84,6 +88,15 @@ export const EditorNoDeps = EditorDef.make({
     draft: null,
     inspectorWidth: Geometry.inspectorWidths.initial,
     inspectorFolded: false,
+    started: false,
+    sources: [],
+    connections: [],
+    signingIn: null,
+    viewport: null,
+    restored: false,
+    sourceMenu: null,
+    picker: null,
+    recent: [],
     resizingInspector: null,
     refused: null,
     check: null,
@@ -102,12 +115,16 @@ export const EditorNoDeps = EditorDef.make({
     ...propertiesUpdate,
     ...inspectorUpdate,
     ...fileUpdate,
+    ...sourceUpdate,
+    FoundNoSession: ($) => $.evolve({ restored: true }),
+    ResizedWindow: ($, viewport) => $.evolve({ viewport }),
     // The session the browser keeps is taken up as the editor starts: its design and its view, unless a box was placed before the browser answered, which the person is working on; and its closed groups and its pins, those the palette still offers, first, before every pin made meanwhile, and the width and the fold of the palette. A box placed next is numbered after the highest number the design gives a box, so that no id is given twice.
     RestoredSession: (
       $,
       {
         design,
         view,
+        mode,
         collapsed,
         pinned,
         paletteWidth,
@@ -115,15 +132,22 @@ export const EditorNoDeps = EditorDef.make({
         inspectorWidth,
         inspectorFolded,
         file,
+        started,
+        connections,
+        recent,
       },
     ) =>
       $.evolve({
+        restored: true,
+        connections,
+        recent,
         ...($.model.design.boxes.length > 0
           ? {}
           : {
               design,
               view,
               file,
+              started: (current) => current || started,
               placed: Math.max(
                 0,
                 ...design.boxes.map((box) =>
@@ -131,6 +155,7 @@ export const EditorNoDeps = EditorDef.make({
                 ),
               ),
             }),
+        mode,
         collapsed: (current) => [...new Set([...collapsed, ...current])],
         pinned: (current) => [
           ...pinned.filter((name) => Option.isSome(Palette.find(name))),
@@ -160,83 +185,102 @@ export const EditorNoDeps = EditorDef.make({
       model.menu !== null ||
       model.zoomMenu ||
       model.fileMenu ||
-      model.renaming !== null
+      model.renaming !== null ||
+      model.sourceMenu !== null ||
+      isStarting(model)
         ? [{ key: 'Escape', message: EditorMessage.PressedEscape(), whileTyping: true }]
         : []),
       { key: 'o', mod: true, message: EditorMessage.ClickedOpen(), whileTyping: true },
-      { key: 's', mod: true, message: EditorMessage.PressedSave(), whileTyping: true },
       { key: '?', message: EditorMessage.PressedShortcutsKey() },
-      ...['b', 'B'].map((key) => ({
-        key,
-        mod: true,
-        shift: true,
-        message: EditorMessage.ToggledInspector(),
-      })),
-      ...(model.selected === null
-        ? []
-        : [
-            { key: 'Delete', message: EditorMessage.PressedDelete() },
-            { key: 'Backspace', message: EditorMessage.PressedDelete() },
-          ]),
-      ...(selectedBoxesOf(model).length === 0
-        ? []
-        : [
-            { key: 'c', mod: true, message: EditorMessage.PressedCopy() },
-            { key: 'd', mod: true, message: EditorMessage.PressedDuplicate() },
-          ]),
-      ...(model.clipboard === null
-        ? []
-        : [{ key: 'v', mod: true, message: EditorMessage.PressedPaste() }]),
-      ...(model.design.boxes.length === 0
-        ? []
-        : [{ key: 'a', mod: true, message: EditorMessage.PressedSelectAll() }]),
-      ...(model.cursor === null || model.spaceHeld
-        ? []
-        : [{ key: ' ', message: EditorMessage.PressedSpace() }]),
-      { key: '/', message: EditorMessage.PressedSearchKey() },
-      { key: 'k', mod: true, message: EditorMessage.PressedSearchKey(), whileTyping: true },
-      { key: 'b', mod: true, shift: false, message: EditorMessage.ToggledRail() },
-      { key: 'z', mod: true, shift: true, message: EditorMessage.PressedRedo() },
-      { key: 'z', mod: true, shift: false, message: EditorMessage.PressedUndo() },
-      { key: 'y', ctrl: true, message: EditorMessage.PressedRedo() },
-      ...(model.capabilities?.check === true
+      // On the start screen Left and Right answer its question where nothing has focus, choosing the mode before or after the one chosen, as the slider does under focus; a control that has focus keeps them, `src/StartView.ts`. The keys of what is not there are not heard: save, the folds of the panels, the selection and the clipboard, the search of the palette, undo and redo, Check and Run, and the zoom.
+      ...(isStarting(model)
         ? [
             {
-              key: 'Enter',
+              key: 'ArrowLeft',
+              message: EditorMessage.ChoseMode({ mode: Palette.modeBeside(model.mode, -1) }),
+            },
+            {
+              key: 'ArrowRight',
+              message: EditorMessage.ChoseMode({ mode: Palette.modeBeside(model.mode, 1) }),
+            },
+          ]
+        : []),
+      ...(isStarting(model)
+        ? []
+        : [
+            { key: 's', mod: true, message: EditorMessage.PressedSave(), whileTyping: true },
+            ...['b', 'B'].map((key) => ({
+              key,
               mod: true,
               shift: true,
-              message: EditorMessage.ClickedCheck(),
-              whileTyping: true,
-            },
-          ]
-        : []),
-      ...(isRunOffered(model)
-        ? [
-            {
-              key: 'Enter',
-              mod: true,
-              shift: false,
-              message: EditorMessage.ClickedRun(),
-              whileTyping: true,
-            },
-          ]
-        : []),
-      ...([false, true] as const).flatMap((mod) => [
-        { key: '+', mod, message: EditorMessage.PressedZoom({ direction: 'in' }) },
-        { key: '=', mod, message: EditorMessage.PressedZoom({ direction: 'in' }) },
-        { key: '-', mod, message: EditorMessage.PressedZoom({ direction: 'out' }) },
-        { key: '0', mod, message: EditorMessage.PressedZoom({ direction: 'reset' }) },
-      ]),
-      ...['!', '1'].map((key) => ({
-        key,
-        shift: true,
-        message: EditorMessage.ChoseZoom({ choice: 'fit' }),
-      })),
-      ...['@', '2'].map((key) => ({
-        key,
-        shift: true,
-        message: EditorMessage.ChoseZoom({ choice: 'selection' }),
-      })),
+              message: EditorMessage.ToggledInspector(),
+            })),
+            ...(model.selected === null
+              ? []
+              : [
+                  { key: 'Delete', message: EditorMessage.PressedDelete() },
+                  { key: 'Backspace', message: EditorMessage.PressedDelete() },
+                ]),
+            ...(selectedBoxesOf(model).length === 0
+              ? []
+              : [
+                  { key: 'c', mod: true, message: EditorMessage.PressedCopy() },
+                  { key: 'd', mod: true, message: EditorMessage.PressedDuplicate() },
+                ]),
+            ...(model.clipboard === null
+              ? []
+              : [{ key: 'v', mod: true, message: EditorMessage.PressedPaste() }]),
+            ...(model.design.boxes.length === 0
+              ? []
+              : [{ key: 'a', mod: true, message: EditorMessage.PressedSelectAll() }]),
+            ...(model.cursor === null || model.spaceHeld
+              ? []
+              : [{ key: ' ', message: EditorMessage.PressedSpace() }]),
+            { key: '/', message: EditorMessage.PressedSearchKey() },
+            { key: 'k', mod: true, message: EditorMessage.PressedSearchKey(), whileTyping: true },
+            { key: 'b', mod: true, shift: false, message: EditorMessage.ToggledRail() },
+            { key: 'z', mod: true, shift: true, message: EditorMessage.PressedRedo() },
+            { key: 'z', mod: true, shift: false, message: EditorMessage.PressedUndo() },
+            { key: 'y', ctrl: true, message: EditorMessage.PressedRedo() },
+            ...(model.capabilities?.check === true
+              ? [
+                  {
+                    key: 'Enter',
+                    mod: true,
+                    shift: true,
+                    message: EditorMessage.ClickedCheck(),
+                    whileTyping: true,
+                  },
+                ]
+              : []),
+            ...(isRunOffered(model)
+              ? [
+                  {
+                    key: 'Enter',
+                    mod: true,
+                    shift: false,
+                    message: EditorMessage.ClickedRun(),
+                    whileTyping: true,
+                  },
+                ]
+              : []),
+            ...([false, true] as const).flatMap((mod) => [
+              { key: '+', mod, message: EditorMessage.PressedZoom({ direction: 'in' }) },
+              { key: '=', mod, message: EditorMessage.PressedZoom({ direction: 'in' }) },
+              { key: '-', mod, message: EditorMessage.PressedZoom({ direction: 'out' }) },
+              { key: '0', mod, message: EditorMessage.PressedZoom({ direction: 'reset' }) },
+            ]),
+            ...['!', '1'].map((key) => ({
+              key,
+              shift: true,
+              message: EditorMessage.ChoseZoom({ choice: 'fit' }),
+            })),
+            ...['@', '2'].map((key) => ({
+              key,
+              shift: true,
+              message: EditorMessage.ChoseZoom({ choice: 'selection' }),
+            })),
+          ]),
     ]),
     // Space let go ends the pan by a press it allows.
     ...(model.spaceHeld
@@ -288,6 +332,31 @@ export const EditorNoDeps = EditorDef.make({
         panel.removeEventListener('wheel', wheel);
       };
     }),
+    // The size of the window, as the browser lays the document out and as it is resized, which the start screen is laid out in; told after the layout, as the panel is, so that the hydrated document is the one the server drew.
+    Subscription.direct<null, EditorMessage>('window', undefined, null, (_, controls) => {
+      const root = globalThis.document.documentElement;
+      const observer = new ResizeObserver(() => {
+        controls.emit(
+          EditorMessage.ResizedWindow({ width: root.clientWidth, height: root.clientHeight }),
+        );
+      });
+      observer.observe(root);
+      return () => {
+        observer.disconnect();
+      };
+    }),
+    // Once the session is read, the root of the document says whether the start screen shows, `data-view`, as the inline script of index.html says it before the first paint from the session the browser keeps, so that `src/Styles.css` holds the prerendered document to it until the editor has read the session too, and agrees with the editor from then on.
+    ...(model.restored
+      ? [
+          Subscription.make('view', [isStarting(model) ? 'start' : 'editor'], ([shown]) =>
+            Stream.fromEffect(
+              Effect.sync(() => {
+                globalThis.document.documentElement.dataset['view'] = shown;
+              }),
+            ).pipe(Stream.drain),
+          ),
+        ]
+      : []),
     // Every notification of a success goes by itself once it has stayed its time, which the pointer resting on it holds and leaving it lets go on from where it was held: the clock tells when it is shown or let go, and when it is held, which takes the time between off what is left.
     ...model.toasts
       .filter((toast) => toast.kind === 'success')
@@ -327,11 +396,21 @@ export const EditorNoDeps = EditorDef.make({
         ),
       ),
     ),
+    // The providers of repositories the editor offers, asked once as the editor starts, so that a source is shown only where it can connect. A Story or a Scene runs no Subscription, so a test gives the answer itself.
+    Subscription.make(
+      'sources',
+      Stream.fromEffect(
+        Repositories.use((repositories) =>
+          Effect.succeed(EditorMessage.AnsweredSources({ providers: repositories.offered })),
+        ),
+      ),
+    ),
     // The session as the browser keeps it, keyed on its text, so that every change of the design, the view, the groups, the pins or the palette starts the keeping anew, and the browser keeps the session once it rests.
     ...Exit.match(
       Schema.encodeExit(KeptJson)({
         design: model.design,
         view: model.view,
+        mode: model.mode,
         collapsed: model.collapsed,
         pinned: model.pinned,
         paletteWidth: model.paletteWidth,
@@ -339,6 +418,9 @@ export const EditorNoDeps = EditorDef.make({
         inspectorWidth: model.inspectorWidth,
         inspectorFolded: model.inspectorFolded,
         file: model.file,
+        started: model.started,
+        connections: model.connections,
+        recent: model.recent,
       }),
       {
         onFailure: () => [],
@@ -359,7 +441,10 @@ export const EditorNoDeps = EditorDef.make({
   ],
 });
 
-/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser, the Commands that check the design and export its program and what the checker offers, over the fetch of the browser, and the local storage of the browser, which keeps the session. */
+/** The repositories of the providers: mocked in development, so that every state of the sources and the picker can be tried, and none in the build, as no provider is registered yet, so that the deployed editor offers the file alone and no control without effect. */
+const repositories = import.meta.env.DEV ? Repositories.layerMock : Repositories.layerNone;
+
+/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser, the Commands that check the design and export its program and what the checker offers, over the fetch of the browser, the Commands of the sources and what providers they offer, over `repositories`, and the local storage of the browser, which keeps the session. */
 export const Editor = EditorNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
@@ -367,6 +452,7 @@ export const Editor = EditorNoDeps.pipe(
       Layer.mergeAll(CheckDesign.layer, ExportProgram.layer, Capabilities.layer).pipe(
         Layer.provide(FetchHttpClient.layer),
       ),
+      sourceLayer.pipe(Layer.provideMerge(repositories)),
       localStorage,
     ),
   ),

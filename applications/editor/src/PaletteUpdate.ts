@@ -129,6 +129,8 @@ export const paletteUpdate = {
   CancelledPrimitive: EditorDef.update('CancelledPrimitive', ($) =>
     $.evolve({ placing: null, dragged: false }),
   ),
+  // The palette offers the boxes of the mode chosen from then on, and the design keeps every box it holds, of whatever mode, as nothing placed is taken away by a choice of the palette.
+  ChoseMode: EditorDef.update('ChoseMode', ($, { mode }) => $.evolve({ mode })),
   UpdatedSearch: EditorDef.update('UpdatedSearch', ($, { search }) => $.evolve({ search })),
   PressedSearchKey: EditorDef.update('PressedSearchKey', ($) =>
     $.run(HtmlCommand.Focus.make({ ref: searchField }).pipe(Command.asNoop)),

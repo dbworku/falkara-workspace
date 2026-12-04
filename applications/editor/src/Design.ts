@@ -1,7 +1,9 @@
-import { Equivalence, Schema, Struct } from 'effect';
+import { Equivalence, Option, Schema, Struct } from 'effect';
 
 import * as Theory from '#src/Design.theory';
+import type * as Palette from '#src/Palette';
 import type * as Value from '#src/Value';
+import * as ValueTheory from '#src/Value.theory';
 
 /**
  * A schema of a place on the canvas, from its origin, in CSS pixels.
@@ -159,6 +161,127 @@ export const setValue =
       box.id === id ? { ...box, values: { ...box.values, [name]: value } } : box,
     ),
   });
+
+// The values of a box of the diagram of a derived form, as the program `palette` encodes them; a value the editor cannot read is left out, which a check then refuses as a parameter without a value.
+const decodedValuesOf = (
+  values: Readonly<Record<string, ValueTheory.ValueEncoded>>,
+): Record<string, Value.Value> =>
+  Object.fromEntries(
+    Object.entries(values).flatMap(([name, value]): ReadonlyArray<[string, Value.Value]> =>
+      Option.match(Schema.decodeOption(ValueTheory.Value)(value), {
+        onNone: () => [],
+        onSome: (decoded) => [[name, decoded]],
+      }),
+    ),
+  );
+
+/**
+ * The design with one level of derived boxes unfolded, as `theory/Checker/Design/Derived.lean` unfolds it before the checker compiles a design: every box of the diagram of a derived box takes the id of the derived box, a hyphen and its id in the diagram, every source of an input port of the derived box is wired to the boxes that its input feeds in the diagram, and every box that an output port feeds to the source of that output in the diagram, a source that is itself an output of a derived box followed to the box that gives the value.
+ *
+ * @param forms The derived forms, as the palette offers them.
+ * @param only The id of the one derived box to unfold, or none to unfold every one.
+ * @param place Where a box of the diagram of a derived box lies, by the derived box and the place of the box among those of the diagram.
+ */
+export const unfoldOnce =
+  (
+    forms: ReadonlyArray<Palette.Derived>,
+    only?: string,
+    place: (box: Theory.Box, index: number) => Theory.Position = (box) => box.position,
+  ) =>
+  (design: Theory.Design): Theory.Design => {
+    const derived = design.boxes.flatMap((box) => {
+      const form = forms.find((form) => form.primitive.name === box.primitive);
+      return form === undefined || (only !== undefined && box.id !== only) ? [] : [{ box, form }];
+    });
+    if (derived.length === 0) return design;
+    const isOf = (form: Palette.Derived, id: string, primitive: string): boolean =>
+      form.boxes.some((box) => box.id === id && box.primitive === primitive);
+    const rebase = (box: Theory.Box, port: Theory.Port): Theory.Port => ({
+      box: `${box.id}-${port.box}`,
+      port: port.port,
+    });
+    const sourceOf = (port: Theory.Port): Theory.Port | undefined =>
+      design.wires.find((wire) => wire.to.box === port.box && wire.to.port === port.port)?.from;
+    const innerSourceOf = (
+      box: Theory.Box,
+      form: Palette.Derived,
+      port: Theory.Port,
+    ): Theory.Port | undefined =>
+      isOf(form, port.box, 'Wiring.input')
+        ? sourceOf({ box: box.id, port: port.box })
+        : rebase(box, port);
+    // Follows a source through the derived boxes that give it, a step for every box at most.
+    const resolve = (source: Theory.Port | undefined): Theory.Port | undefined =>
+      design.boxes.reduce<Theory.Port | undefined>((current) => {
+        const found =
+          current === undefined ? undefined : derived.find(({ box }) => box.id === current.box);
+        if (current === undefined || found === undefined) return current;
+        const wire = found.form.wires.find(
+          (wire) => wire.to.box === current.port && wire.to.port === 'signal',
+        );
+        return wire === undefined ? undefined : innerSourceOf(found.box, found.form, wire.from);
+      }, source);
+    const isDerived = (id: string): boolean => derived.some(({ box }) => box.id === id);
+    return {
+      ...design,
+      boxes: design.boxes.flatMap((box) => {
+        const form = derived.find((found) => found.box.id === box.id)?.form;
+        return form === undefined
+          ? [box]
+          : form.boxes
+              .filter(
+                (inner) =>
+                  inner.primitive !== 'Wiring.input' && inner.primitive !== 'Wiring.output',
+              )
+              .map((inner, index) => ({
+                id: `${box.id}-${inner.id}`,
+                primitive: inner.primitive,
+                position: place(box, index),
+                parameters: {},
+                ...(Object.keys(inner.values).length === 0
+                  ? {}
+                  : { values: decodedValuesOf(inner.values) }),
+              }));
+      }),
+      wires: [
+        ...design.wires
+          .filter((wire) => !isDerived(wire.to.box))
+          .flatMap((wire) => {
+            const from = resolve(wire.from);
+            return from === undefined ? [] : [{ ...wire, from }];
+          }),
+        ...derived.flatMap(({ box, form }) =>
+          form.wires
+            .filter((wire) => !isOf(form, wire.to.box, 'Wiring.output'))
+            .flatMap((wire) => {
+              const from = resolve(innerSourceOf(box, form, wire.from));
+              return from === undefined ? [] : [{ from, to: rebase(box, wire.to) }];
+            }),
+        ),
+      ],
+    };
+  };
+
+/** The design with every derived box unfolded, by an unfolding for every derived form and one more, as the checker unfolds it, so that the ids of its boxes are those the checker gives in its diagnostics. */
+export const unfold =
+  (forms: ReadonlyArray<Palette.Derived>) =>
+  (design: Theory.Design): Theory.Design =>
+    Array.from({ length: forms.length + 1 }).reduce<Theory.Design>(
+      (current) => unfoldOnce(forms)(current),
+      design,
+    );
+
+/** The id of the box of a design that a box of an unfolded design comes from: the box itself where the design holds it, else the derived box whose id and a hyphen start its id, the longest where several do, or none. */
+export const ownerOf = (design: Theory.Design, id: string): string | undefined =>
+  design.boxes.some((box) => box.id === id)
+    ? id
+    : design.boxes
+        .filter((box) => id.startsWith(`${box.id}-`))
+        .reduce<string | undefined>(
+          (longest, box) =>
+            longest === undefined || box.id.length > longest.length ? box.id : longest,
+          undefined,
+        );
 
 /**
  * The design with its package of npm chosen, or with none where none is given.

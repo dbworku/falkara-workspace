@@ -23,6 +23,7 @@ import {
   listKeys,
   nameOf,
   placedOf,
+  tallyOf,
   wireNameOf,
 } from '#src/ViewParts';
 
@@ -35,11 +36,14 @@ export const outlineName = Html.ref('outlineName', 'input');
 /** The styles of the outline. Every length and color comes from `stylex.env`, which the Vite config works out with Falkara Presentation. */
 const styles = stylex.create({
   // The line that sums the design up, quiet, as the label of a section is.
+  // The line that sums the design up, its counts in the mono.
   tally: {
     marginBlock: 0,
     paddingBlockEnd: stylex.env.space.one,
     color: stylex.env.color.mutedText,
+    fontFamily: stylex.env.font.mono,
     fontSize: stylex.env.fontSize.small,
+    fontVariantNumeric: 'tabular-nums',
   },
   filter: {
     marginBlockEnd: stylex.env.space.one,
@@ -103,7 +107,7 @@ export const outline = EditorDef.fragment((h, model: EditorModel) => {
     styled(h.p.key('summary'), styles.tally).children(
       boxes === 0
         ? 'Nothing placed yet'
-        : `${boxes} ${boxes === 1 ? 'box' : 'boxes'}, ${wires} ${wires === 1 ? 'wire' : 'wires'}${refusals.length === 0 ? '' : ` · ${refusals.length} ${refusals.length === 1 ? 'problem' : 'problems'}`}`,
+        : `${tallyOf(boxes, wires)}${refusals.length === 0 ? '' : ` · ${refusals.length} ${refusals.length === 1 ? 'problem' : 'problems'}`}`,
     ),
     refusals
       .filter((refusal) => refusal.box === undefined)
