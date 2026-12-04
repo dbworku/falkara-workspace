@@ -43,6 +43,22 @@ equivalents elsewhere are now redundant. A relaxed type or widened signature
 implies casts placed to satisfy the old one can go. A performance change implies
 a call pattern the package now prefers.
 
+Go through the diff once for each kind of change a release brings, and note
+every change of each kind that reaches the repository:
+
+- **Bug fixes**, and the workarounds of the repository they make redundant.
+- **Security**: vulnerabilities fixed, safer defaults, APIs deprecated as
+  unsafe.
+- **Privacy**: data that the package now collects, sends or logs, or stops
+  doing so, and options that control it.
+- **Refactoring**: renamed, moved, merged or removed APIs, and the forms that
+  replace them.
+- **Quality of life**: new APIs and options that make code of the repository
+  shorter or clearer.
+- **Developer experience**: better types, error messages, diagnostics,
+  configuration and tooling.
+- **Performance**: faster paths and the call patterns the package now prefers.
+
 Name the intent explicitly before touching anything. Every edit that follows
 should trace back to it.
 
@@ -71,6 +87,13 @@ npm run test
 
 Extend tests to cover behaviour that changed. If a test only passed because of a
 bug that this release fixes, correct the test rather than preserving it.
+
+## Deliver
+
+When the command runs in the workflow on the pull request of the update, commit
+the adoption to the branch of the pull request and push it, so that the pull
+request carries the version change and its adoption together. Run anywhere
+else, leave the changes in the working tree.
 
 ## Report
 
