@@ -1,6 +1,5 @@
 import type { Binary } from '@falkara/cli-core';
-import { Checker, Edit, Export } from '@falkara/cli-design';
-import { Create } from '@falkara/cli-workspace';
+import { Checker, Create, Edit, Export } from '@falkara/cli-workspace';
 import { Layer } from 'effect';
 import { Command } from 'effect/cli';
 

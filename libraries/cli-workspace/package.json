@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@falkara/cli-core": "*",
+    "@falkara/kernel": "*",
     "effect": "4.2.0"
   },
   "devDependencies": {

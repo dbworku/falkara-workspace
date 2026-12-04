@@ -9,7 +9,7 @@ export const workerdVersion = '1.20261202.1';
  * Where the editor that runs on one machine lies: the directory that `applications/checker/scripts/SelfHosted.ts` writes, with the Worker of the checker, the files of the editor, and the `wrangler.json` that workerd serves them by, which a binary ships beside its bundle.
  */
 export class SelfHosted extends Context.Service<SelfHosted, { readonly directory: URL }>()(
-  '@falkara/cli-design/SelfHosted',
+  '@falkara/cli-workspace/Edit/SelfHosted',
 ) {}
 
 const port = Flag.Int('port').pipe(
