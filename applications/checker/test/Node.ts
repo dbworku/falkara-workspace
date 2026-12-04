@@ -22,7 +22,7 @@ const Answer = Schema.Struct({
 const sameRun = Schema.toEquivalence(Answer);
 
 /** The diagrams of signals of the editor that the kernel checks, each beside the diagnostics that the program `design` wrote of it. */
-const samples = ['Accumulator', 'Twice', 'Threshold'];
+const samples = ['Accumulator', 'Twice', 'Threshold', 'Parity'];
 
 /** Formats a file of TypeScript by the options of oxfmt of the repository, as `vp fmt` formats the files that the program `design` writes. */
 const formatted = (fileName: string, text: string) =>

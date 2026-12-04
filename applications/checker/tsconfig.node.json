@@ -6,9 +6,12 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        // The modules Effect still marks unstable that the tests of the Worker and of the kernel in Node.js and the script of the self-hosted editor rest on by choice: the services of Node.js, the files, the paths and the child process they run workerd in.
+        // The modules Effect still marks unstable that the tests of the Worker and of the kernel in Node.js, the script of the self-hosted editor, and the benchmark rest on by choice: the services of Node.js, the files, the paths and the child process they run workerd in, and the command line, the HTTP client and the API that the benchmark calls the checker with.
         "allowedUnstableApis": [
           "@effect/platform-node",
+          "effect/cli",
+          "effect/http",
+          "effect/http-api",
           "effect/FileSystem",
           "effect/Path",
           "effect/PlatformError",
@@ -18,5 +21,5 @@
     ], // Effect rules checked by the Effect language service on top of TypeScript.
     "types": ["node"] // Host API checked against Node.js 22.
   },
-  "include": ["test/Run.ts", "test/Node.ts", "scripts/SelfHosted.ts"]
+  "include": ["test/Run.ts", "test/Node.ts", "scripts/SelfHosted.ts", "bench/*.ts"]
 }
