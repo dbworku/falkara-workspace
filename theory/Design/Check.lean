@@ -82,7 +82,7 @@ def designPrimitivesOf (theory : Lean.Name) (sources : List (Lean.Name × String
   let typeOf := fun (former : Translator.Core.Former) ↦
     ((Falkara.Translation.constantsOf rules (.type former)).take 1).map (Lean.mkConst ·)
   let operations ← ((typeOf .rational).zip (typeOf .boolean)).flatMapM
-    fun (rational, boolean) ↦ Palette.operations.mapM fun operation ↦ do
+    fun (rational, boolean) ↦ do (← Palette.operations).mapM fun operation ↦ do
       return (s!"Operation.{operation.name}",
         ← tryCatch (return Except.ok (← operation.primitiveOf rules rational boolean).1)
           fun error ↦ return .error (← error.toMessageData.toString))

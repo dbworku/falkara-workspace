@@ -974,7 +974,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       name: 'Operation.not',
       declaration: 'Workspace.Box.complement',
       title: 'Not',
-      description: 'Whether a boolean does not hold, its negation.',
+      description: 'The complement of an element.',
       typeParameters: [],
       inputs: [{ name: 'value', type: { _tag: 'Boolean' } }],
       outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],

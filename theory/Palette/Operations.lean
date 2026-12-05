@@ -21,21 +21,26 @@ the conjunction, the disjunction, and the negation, and the material implication
 the equivalence, and the difference, the Heyting implication, the symmetric difference, the
 bi-implication, and the difference of Mathlib, and the choice of one of two rational numbers by a
 boolean, {name}`cond`. An operation whose box a module of its own under {lit}`Workspace.Box` states,
-as the negation does, applies the declaration of that module, which the palette names rather than
-imports, as the palette imports no mathematical module.
+as the negation does, takes its ports and its description from the declaration of that module,
+which the palette names rather than imports, as the palette imports no mathematical module.
 -/
 
 public section
 
 namespace Translator.Palette
 
-/-- The operations that the palette offers, in the order of the palette. -/
-def operations : List Operation :=
+/-- Gives the operations that the palette offers, in the order of the palette, or fails where the
+declaration of a box is missing from the environment. -/
+def operations : Lean.MetaM (List Operation) := do
   let two := [("first", Operand.rational), ("second", Operand.rational)]
   let both := [("first", Operand.boolean), ("second", Operand.boolean)]
   let applied := Operation.applied
   let decided := Operation.decided
-  [{ name := "add", category := .field, ports := two, value := .rational,
+  -- The negation is the box of the complement, {lit}`Workspace.Box.complement`, which the rules of
+  -- the translator bring into the environment the program runs in.
+  let not ← Operation.ofBox "not" .booleanAlgebra .boolean `Workspace.Box.complement
+  return [
+    { name := "add", category := .field, ports := two, value := .rational,
       description := "The sum of two rational numbers, the addition of their field.",
       body := applied ``HAdd.hAdd },
     { name := "subtract", category := .field, ports := two, value := .rational,
@@ -69,14 +74,7 @@ def operations : List Operation :=
     { name := "or", category := .booleanAlgebra, ports := both, value := .boolean,
       description := "Whether either boolean holds, their disjunction.",
       body := applied ``Max.max },
-    -- The negation is the box of the complement in a module of its own,
-    -- {lit}`Workspace.Box.complement`, which the palette names rather than imports, as it names
-    -- every declaration of the theory, and which the rules of the translator bring into the
-    -- environment the program runs in.
-    { name := "not", category := .booleanAlgebra, ports := [("value", .boolean)],
-      value := .boolean,
-      description := "Whether a boolean does not hold, its negation.",
-      body := applied `Workspace.Box.complement },
+    not,
     { name := "implies", category := .booleanAlgebra, ports := both, value := .boolean,
       description := "Whether the first boolean implies the second, their material implication.",
       body := applied ``HImp.himp },

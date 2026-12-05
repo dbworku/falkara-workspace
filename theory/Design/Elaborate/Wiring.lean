@@ -95,7 +95,7 @@ def leafOf (rules : List Translation.Rule) (grammar : Wiring.Grammar)
   -- input, the right-nested pair of its operands, upon a state that holds nothing, as the checker
   -- builds it.
   if let some name := Wiring.operationOf? box.primitive then
-    let some operation := Palette.operations.find? (·.name == name)
+    let some operation := (← Palette.operations).find? (·.name == name)
       | throwThe DesignRefusal (.unknownPrimitive box.id box.primitive)
     let term ← operation.termOf grammar.rational grammar.boolean
     let some (machine, _, input, value) := grammar.machineOf term (← Lean.Meta.inferType term)
@@ -219,6 +219,7 @@ def bindingsOf (rules : List Translation.Rule)
   unless refusals.isEmpty do throwThe (List DesignRefusal) refusals
   let leaves := leaves.filterMap fun (id, result) ↦ result.toOption.map (id, ·)
   let inputs := inputs.filterMap fun (id, result) ↦ result.toOption.map (id, ·)
+  let offered ← Palette.operations
   let types : Wiring.Leaves := {
     machines := leaves.map fun (id, _, leaf, _) ↦ (id, leaf)
     inputs := inputs.map fun (id, _, element) ↦ (id, element)
@@ -226,7 +227,7 @@ def bindingsOf (rules : List Translation.Rule)
     -- them.
     operations := design.boxes.filterMap fun box ↦ do
       let name ← Wiring.operationOf? box.primitive
-      let operation ← Palette.operations.find? (·.name == name)
+      let operation ← offered.find? (·.name == name)
       return (box.id, operation.ports.map fun (port, operand) ↦
         (port, operand.typeOf grammar.rational grammar.boolean))
     constants := constants.filterMap fun (id, result) ↦ result.toOption.map (id, ·) }

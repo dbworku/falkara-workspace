@@ -112,7 +112,7 @@ def paletteOf (theory packageNamespace : Lean.Name) (modules : List (Lean.Name �
   let typeOf := fun (former : Translator.Core.Former) ↦
     ((Falkara.Translation.constantsOf rules (.type former)).take 1).map (Lean.mkConst ·)
   let operations ← ((typeOf .rational).zip (typeOf .boolean)).flatMapM fun (rational, boolean) ↦
-    Palette.operations.mapM fun operation ↦ do
+    do (← Palette.operations).mapM fun operation ↦ do
       let (primitive, operate) ← operation.primitiveOf rules rational boolean
       return (primitive, operation.category.word, operate)
   return (Palette.moduleOf (modules.map (·.1)) image (← modules.flatMapM fun (module, text) ↦
@@ -135,7 +135,7 @@ def imageOf (theory : Lean.Name) (modules : List (Lean.Name × String)) :
   let some grammar ← Palette.grammarOf (← rulesOf) (theory ++ `MealyMachine.behavior)
     | Lean.throwError PaletteRefusal.noGrammar.render
   let context ← contextOf theory
-  let operations ← Palette.operations.mapM fun operation ↦ do
+  let operations ← (← Palette.operations).mapM fun operation ↦ do
     let term ← operation.termOf grammar.rational grammar.boolean
     -- The machine of the operation in the core, as the program `design` reads the box of an
     -- operation.

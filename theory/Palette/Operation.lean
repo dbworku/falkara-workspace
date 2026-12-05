@@ -11,6 +11,7 @@ public import Translation.Rule
 public import TypeScript.Syntax
 
 import Binding.Effect.Rules
+import Lean.DocString
 import Lean.Meta.AppBuilder
 import Lean.Meta.FunInfo
 import TypeScript.Print
@@ -21,8 +22,9 @@ import TypeScript.Print
 The module defines what an operation of the palette of the editor is, a box of a diagram of signals
 that takes its operands at its input ports and gives the value of the operation at its output port:
 the type of its operands, the structure of Mathlib that it belongs to, which the palette groups the
-operations by, the bodies of the operations that apply a declaration or decide a relation, and the
-primitive of the palette that every operation takes, with the function of TypeScript that the
+operations by, the bodies of the operations that apply a declaration or decide a relation, the
+operation of a box, which takes its ports and its description from the declaration of the box, and
+the primitive of the palette that every operation takes, with the function of TypeScript that the
 target Effect writes for the operation. The module {lit}`Palette.Operations` lists the operations.
 
 ## Implementation Notes
@@ -110,6 +112,29 @@ structure Operation where
 as Lean finds them. -/
 def Operation.applied (function : Lean.Name) (operands : List Lean.Expr) : Lean.MetaM Lean.Expr :=
   Lean.Meta.mkAppM function operands.toArray
+
+/-- Gives the operation of a box, a declaration that a module of its own under {lit}`Workspace.Box`
+states, of a name and a category, every operand and the value of a type, given the declaration of
+the box: its ports by the number of its explicit parameters, {lit}`value` for one and
+{lit}`first` and {lit}`second` for two, its description by the first paragraph of the comment of
+the declaration, and its body by the application of the declaration. Fails where the declaration
+is missing, has no comment in the environment, or takes another number of explicit parameters. -/
+def Operation.ofBox (name : String) (category : Category) (operand : Operand)
+    (box : Lean.Name) : Lean.MetaM Operation := do
+  let arity ← Lean.Meta.forallTelescope (← Lean.getConstInfo box).type fun binders _ ↦
+    binders.foldlM (fun count binder ↦ do
+      return if (← binder.fvarId!.getBinderInfo).isExplicit then count + 1 else count) 0
+  let names ← match arity with
+    | 1 => pure ["value"]
+    | 2 => pure ["first", "second"]
+    | _ => Lean.throwError m!"The box `{box}` takes {arity} operands, where a box takes one or two."
+  -- A module reads the comment of a declaration that it imports whole alone.
+  let some comment ← Lean.findDocString? (← Lean.getEnv) box
+    | Lean.throwError m!"The box `{box}` has no comment in this environment."
+  return { name, category, value := operand
+           ports := names.map (·, operand)
+           description := ((comment.splitOn "\n\n").headD "").trimAscii.toString
+           body := Operation.applied box }
 
 /-- Gives the body of an operation that decides a relation of its operands, its instances found as
 Lean finds them. -/
