@@ -33,22 +33,64 @@ export const paletteGroup = (key: string) => Html.ref(`palette:${key}`, 'summary
 
 /** The styles of the palette. Every length and color comes from `stylex.env`, which the Vite config works out with Falkara Presentation. */
 const styles = stylex.create({
-  // The palette holds its edge, which lies on its right side.
+  // The palette stands the whole height of its room and holds its edge, which lies on its right side; its top, the way home, the search and the mode, stays where it is while its list scrolls under it.
   palette: {
     position: 'relative',
     display: 'flex',
     flexDirection: 'column',
+    flexGrow: 1,
     gap: stylex.env.space.oneAndHalf,
   },
   // The rail the palette folds to, as narrow as a glyph and the room around it.
   rail: {
     paddingInline: stylex.env.space.one,
   },
-  // The row of the search and the button that folds the palette.
+  // The row of the way home and the button that folds the palette, a column of the two on the rail.
   paletteBar: {
     display: 'flex',
+    flexShrink: 0,
     alignItems: 'center',
     gap: stylex.env.space.half,
+  },
+  railBar: {
+    flexDirection: 'column',
+  },
+  // The way home: the wordmark, Falkara Workspace, in OpenMono as on the start screen, Falkara in full ink and Workspace in the quieter color, a quiet button with no fill at rest, a film of ink under the pointer and the ring of the accent under the keyboard's focus, cut with an ellipsis on a palette too narrow for it; on the rail its mark alone, the F.
+  home: {
+    minHeight: 32,
+    minWidth: 32,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    paddingInline: stylex.env.space.one,
+    borderWidth: 0,
+    borderRadius: stylex.env.space.one,
+    backgroundColor: {
+      default: 'transparent',
+      ':hover': `color-mix(in oklch, ${stylex.env.color.text} 8%, transparent)`,
+      ':active': `color-mix(in oklch, ${stylex.env.color.text} 14%, transparent)`,
+    },
+    color: stylex.env.color.text,
+    cursor: 'pointer',
+    fontFamily: stylex.env.font.wordmark,
+    fontFeatureSettings: "'calt' 0, 'liga' 0, 'dlig' 0",
+    fontSize: stylex.env.fontSize.body,
+    fontVariantLigatures: 'none',
+    fontWeight: 500,
+    letterSpacing: '0.02em',
+    lineHeight: 1,
+    outlineColor: stylex.env.color.accent,
+    outlineOffset: 2,
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
+    outlineWidth: 2,
+  },
+  // The name of the product after the name of the company, in the quieter color, as the wordmark of the start screen sets it.
+  product: {
+    color: stylex.env.color.mutedText,
+  },
+  // The search on a row of its own under the way home.
+  searchRow: {
+    flexShrink: 0,
   },
   // The key of the search, shown at the end of the field while it is empty.
   searchHint: {
@@ -57,7 +99,7 @@ const styles = stylex.create({
     insetInlineEnd: stylex.env.space.one,
     paddingInline: stylex.env.space.half,
     borderRadius: stylex.env.space.half,
-    boxShadow: `inset 0 0 0 1px ${stylex.env.color.border}`,
+    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 35%, transparent)`,
     color: stylex.env.color.mutedText,
     fontFamily: stylex.env.font.mono,
     fontVariantNumeric: 'tabular-nums',
@@ -87,7 +129,7 @@ const styles = stylex.create({
     outlineStyle: { default: 'none', ':focus-visible': 'solid' },
     outlineWidth: 2,
   },
-  // The button that folds the palette to its rail and unfolds it, a glyph as large as a target the pointer hits.
+  // The button that folds the palette to its rail and unfolds it, a glyph as large as a target the pointer hits, at the end of the row of the way home.
   folding: {
     display: 'grid',
     flexShrink: 0,
@@ -98,7 +140,10 @@ const styles = stylex.create({
     padding: 0,
     borderWidth: 0,
     borderRadius: stylex.env.space.one,
-    backgroundColor: { default: 'transparent', ':hover': stylex.env.color.wash },
+    backgroundColor: {
+      default: 'transparent',
+      ':hover': `color-mix(in oklch, ${stylex.env.color.text} 8%, transparent)`,
+    },
     color: { default: stylex.env.color.mutedText, ':hover': stylex.env.color.text },
     cursor: 'pointer',
     outlineColor: stylex.env.color.accent,
@@ -106,10 +151,18 @@ const styles = stylex.create({
     outlineStyle: { default: 'none', ':focus-visible': 'solid' },
     outlineWidth: 2,
   },
-  // The list of the groups of the palette and their rows.
+  // The list of the groups of the palette and their rows, which scrolls inside the palette, a little wider than its column so that the ring of the keyboard's focus around a row is not cut by the edge it scrolls within.
   list: {
     display: 'grid',
+    flexGrow: 1,
+    flexShrink: 1,
     alignContent: 'start',
+    minHeight: 0,
+    marginInline: -4,
+    paddingInline: 4,
+    paddingBlockEnd: 4,
+    overflowY: 'auto',
+    scrollbarWidth: 'thin',
   },
   // The search of the palette: a field with the glyph of a lens inside its start, which takes no pointer, so that a click on it reaches the field.
   search: {
@@ -123,9 +176,12 @@ const styles = stylex.create({
     pointerEvents: 'none',
     transform: 'translateY(-50%)',
   },
+  // The field of the search: a quiet fill a step off the panel within a faint hairline, with no bright edge at rest, and the ring of the accent only under focus.
   searchField: {
     paddingInlineStart: `calc(${stylex.env.space.one} * 2 + 16px)`,
+    borderColor: `color-mix(in oklch, ${stylex.env.color.border} 30%, transparent)`,
     borderRadius: stylex.env.space.one,
+    backgroundColor: stylex.env.color.wash,
   },
   // A group of the palette lies on the panel itself, one after another in one list, set apart by space alone, so that the palette is quiet and its colors are the glyphs of its rows. It is opened and closed by its label: the whole row, a quiet label in capitals with a chevron at its end that turns as the group opens, with a ring of the accent under the keyboard's focus, as a button has. The marker the browser draws is left out, as the chevron takes its place.
   group: {
@@ -356,10 +412,41 @@ export const palette = EditorDef.fragment((h, model: EditorModel) => {
     styles.palette,
     model.rail && styles.rail,
   ).children(
-    styled(h.div, styles.paletteBar).children(
-      model.rail
-        ? []
-        : [
+    // The way home, which returns to the start screen as New design does, and the fold of the palette.
+    styled(h.div.key('bar'), styles.paletteBar, model.rail && styles.railBar).children(
+      styled(
+        h.button
+          .key('home')
+          .attrs({
+            type: 'button',
+            title: 'Back to start',
+            // The name begins with the words it shows, so that a person who speaks to the page names it by what they see.
+            'aria-label': 'Falkara Workspace: Back to start',
+          })
+          .on('click', EditorMessage.ChoseFileItem({ item: 'new' })),
+        styles.home,
+      ).children(
+        model.rail
+          ? 'F'
+          : ['Falkara ', styled(h.span.key('product'), styles.product).children('Workspace')],
+      ),
+      styled(
+        h.button
+          .attrs({
+            type: 'button',
+            'aria-label': model.rail ? 'Unfold the palette' : 'Fold the palette',
+            'aria-keyshortcuts': 'Control+B Meta+B',
+            'aria-expanded': model.rail ? 'false' : 'true',
+            title: model.rail ? 'Unfold the palette (⌘B)' : 'Fold the palette (⌘B)',
+          })
+          .on('click', EditorMessage.ToggledRail()),
+        styles.folding,
+      ).children(icon(h, Glyph.controls.sidebar)),
+    ),
+    model.rail
+      ? []
+      : [
+          styled(h.div.key('search'), styles.searchRow).children(
             Field(h, {
               key: 'search',
               view: (field) =>
@@ -410,20 +497,8 @@ export const palette = EditorDef.fragment((h, model: EditorModel) => {
                       ).children(icon(h, Glyph.controls.clear)),
                 ),
             }),
-          ],
-      styled(
-        h.button
-          .attrs({
-            type: 'button',
-            'aria-label': model.rail ? 'Unfold the palette' : 'Fold the palette',
-            'aria-keyshortcuts': 'Control+B Meta+B',
-            'aria-expanded': model.rail ? 'false' : 'true',
-            title: model.rail ? 'Unfold the palette (⌘B)' : 'Fold the palette (⌘B)',
-          })
-          .on('click', EditorMessage.ToggledRail()),
-        styles.folding,
-      ).children(icon(h, Glyph.controls.sidebar)),
-    ),
+          ),
+        ],
     // The switch of the mode, the same switch the start screen shows as tiles, over the same mode.
     model.rail ? [] : [modeSwitch(h, model.mode)],
     query !== '' && groups.length === 0

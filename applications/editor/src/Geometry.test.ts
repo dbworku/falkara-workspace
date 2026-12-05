@@ -184,15 +184,46 @@ describe('wireRoute', () => {
   });
 });
 
-describe('fit', () => {
-  it('shows the rectangle whole in the middle of the room the insets leave, never larger than the largest zoom', () => {
-    const panel = { width: 960, height: 640 };
-    const view = Geometry.fit({ x: 0, y: 0, width: 1600, height: 200 }, panel, 1);
-    const room = panel.width - Geometry.fitInsets.side * 2;
+describe('frameOf', () => {
+  it('lays the free canvas between the palette and the inspector, each a margin off the window and off the canvas', () => {
+    const frame = Geometry.frameOf(256, { width: 320, height: 100 }, 800);
 
-    expect(view.zoom).toBe(room / 1600);
-    expect(view.x).toBeCloseTo(Geometry.fitInsets.side);
-    expect(Geometry.fit({ x: 0, y: 0, width: 100, height: 100 }, panel, 1).zoom).toBe(1);
+    expect(frame.start).toBe(Geometry.floatMargin * 2 + 256);
+    expect(frame.end).toBe(Geometry.floatMargin * 2 + 320);
+  });
+
+  it('runs the row of the clusters to the edge of the window where the inspector ends above it, and to the inspector where it reaches the row', () => {
+    const height = 800;
+    const row = height - Geometry.floatMargin * 3 - Geometry.clusterHeight;
+
+    expect(Geometry.frameOf(256, { width: 320, height: row }, height).barsEnd).toBe(
+      Geometry.floatMargin,
+    );
+    expect(Geometry.frameOf(256, { width: 320, height: row + 1 }, height).barsEnd).toBe(
+      Geometry.floatMargin * 2 + 320,
+    );
+    // Until the inspector or the canvas is measured, the inspector is taken to reach the row.
+    expect(Geometry.frameOf(256, { width: 320, height: null }, height).barsEnd).toBe(
+      Geometry.floatMargin * 2 + 320,
+    );
+    expect(Geometry.frameOf(256, { width: 320, height: 100 }, null).barsEnd).toBe(
+      Geometry.floatMargin * 2 + 320,
+    );
+  });
+});
+
+describe('fit', () => {
+  it('shows the rectangle whole in the middle of the free canvas the insets leave, never larger than the largest zoom', () => {
+    const panel = { width: 1280, height: 640 };
+    const frame = Geometry.frameOf(256, { width: 320, height: 100 }, panel.height);
+    const room = Geometry.roomOf(frame, panel);
+    const view = Geometry.fit({ x: 0, y: 0, width: 1600, height: 200 }, room, 1);
+
+    expect(room.x).toBe(frame.start + Geometry.fitInsets.side);
+    expect(room.width).toBe(panel.width - frame.start - frame.end - Geometry.fitInsets.side * 2);
+    expect(view.zoom).toBe(room.width / 1600);
+    expect(view.x).toBeCloseTo(room.x);
+    expect(Geometry.fit({ x: 0, y: 0, width: 100, height: 100 }, room, 1).zoom).toBe(1);
   });
 });
 

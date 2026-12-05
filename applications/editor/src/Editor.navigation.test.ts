@@ -7,7 +7,7 @@ import { Locator, Story, TestHost } from 'effect/ui/testing';
 
 import * as Design from '#src/Design';
 import { Editor } from '#src/Editor';
-import { EditorMessage, boundsOfBox } from '#src/EditorDefinition';
+import { EditorMessage, boundsOfBox, middleOf, roomOf } from '#src/EditorDefinition';
 import * as Examples from '#src/Examples';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
@@ -69,7 +69,7 @@ describe('update', () => {
   );
 
   it.effect(
-    'zooms in and out by the levels about the centre of the panel, and back to the size of the canvas',
+    'zooms in and out by the levels about the middle of the free canvas, and back to the size of the canvas',
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
@@ -79,9 +79,10 @@ describe('update', () => {
           .expectExact(HtmlCommand.Measure)
           .resolve(HtmlCommand.Measure, Option.some(canvasAt(300, 100)));
         expect(story.model.view.zoom).toBe(1.1);
-        // The centre of the panel, half its size from its corner, lies over the same point of the canvas.
-        expect((960 / 2 - story.model.view.x) / story.model.view.zoom).toBeCloseTo(960 / 2);
-        expect((640 / 2 - story.model.view.y) / story.model.view.zoom).toBeCloseTo(640 / 2);
+        // The middle of the free canvas, between the palette and the inspector, lies over the same point of the canvas.
+        const middle = middleOf(story.model, canvasAt(300, 100));
+        expect((middle.x - story.model.view.x) / story.model.view.zoom).toBeCloseTo(middle.x);
+        expect((middle.y - story.model.view.y) / story.model.view.zoom).toBeCloseTo(middle.y);
 
         story
           .send(EditorMessage.PressedZoom({ direction: 'out' }))
@@ -120,6 +121,41 @@ describe('update', () => {
   );
 
   it.effect(
+    'folds the inspector and then the palette where the free canvas between them would be too narrow, unfolds them as the window gives room, and keeps the person’s own unfold until the window changes',
+    () =>
+      Effect.gen(function* () {
+        const story = yield* Story.make(Editor, {});
+        // A palette of 256 and an inspector of 320 leave 1000 - 280 - 344 = 376 pixels, too few, and with the inspector as its rail 632, enough.
+        story.send(EditorMessage.ResizedCanvas({ x: 0, y: 0, width: 1000, height: 800 }));
+        expect([story.model.inspectorFolded, story.model.rail]).toStrictEqual([true, false]);
+
+        // Too narrow for the palette as well.
+        story.send(EditorMessage.ResizedCanvas({ x: 0, y: 0, width: 700, height: 800 }));
+        expect([story.model.inspectorFolded, story.model.rail]).toStrictEqual([true, true]);
+
+        // The person unfolds the inspector, which holds while the window stays.
+        story.send(EditorMessage.ToggledInspector());
+        expect(story.model.inspectorFolded).toBe(false);
+
+        // A wide window unfolds the palette the window folded; the inspector the person unfolded stays unfolded.
+        story.send(EditorMessage.ResizedCanvas({ x: 0, y: 0, width: 1440, height: 900 }));
+        expect([story.model.inspectorFolded, story.model.rail]).toStrictEqual([false, false]);
+        expect(story.model.windowFolded).toStrictEqual({ palette: false, inspector: false });
+      }),
+  );
+
+  it.effect('never folds a panel the person folded back open', () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(Editor, {});
+      story
+        .send(EditorMessage.ToggledRail())
+        .send(EditorMessage.ResizedCanvas({ x: 0, y: 0, width: 1440, height: 900 }));
+
+      expect(story.model.rail).toBe(true);
+    }),
+  );
+
+  it.effect(
     'fits the view to the panel as it is measured, not as the browser last told of it, as right after a panel folds',
     () =>
       Effect.gen(function* () {
@@ -140,9 +176,11 @@ describe('update', () => {
           position: { x: Geometry.firstBoxOffset, y: Geometry.firstBoxOffset },
           parameters: { structure: '' },
         });
-        expect(story.model.view).toStrictEqual(Geometry.fit(bounds, canvasAt(200, 0), 1));
+        expect(story.model.view).toStrictEqual(
+          Geometry.fit(bounds, roomOf(story.model, canvasAt(200, 0)), 1),
+        );
         expect(story.model.view).not.toStrictEqual(
-          Geometry.fit(bounds, { width: 400, height: 640 }, 1),
+          Geometry.fit(bounds, roomOf(story.model, { width: 400, height: 640 }), 1),
         );
         expect(story.model.panel).toStrictEqual({ x: 200, y: 0, width: 960, height: 640 });
       }),
@@ -150,6 +188,23 @@ describe('update', () => {
 });
 
 describe('view', () => {
+  it.effect('returns to the start screen by the wordmark at the top of the palette', () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(Editor, {});
+
+      scene
+        .fireDocument('keydown', { key: 'Escape' })
+        .expect(HtmlLocator.role('heading', { name: 'What are you building?' }))
+        .toBeAbsent()
+        .expect(HtmlLocator.role('button', { name: 'Falkara Workspace: Back to start' }))
+        .toHaveText('Falkara Workspace')
+        .click(HtmlLocator.role('button', { name: 'Falkara Workspace: Back to start' }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .expect(HtmlLocator.role('heading', { name: 'What are you building?' }))
+        .toExist();
+    }),
+  );
+
   it.effect(
     'zooms by its buttons, and by keys anywhere but in a field, and hears Escape only while there is something to give up',
     () =>

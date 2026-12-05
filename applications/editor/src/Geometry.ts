@@ -62,9 +62,6 @@ export const paletteWidths = {
 /** The width of the rail the palette folds to: four steps of the grid, a glyph and the room around it. */
 export const railWidth = gridStep * 4;
 
-/** The space between the panels of the editor and the canvas, half the spacing unit of Falkara Presentation, `space.half` of the grid of `src/EditorView.ts`, which the start screen counts to find where the canvas lies. */
-export const panelGap = Rational.toNumberUnsafe(Space.spacingUnit) / 2;
-
 /** How many boxes the outline lists before it offers a filter: a dozen, about as many as a glance over the list takes in. */
 export const outlineFilterCount = 12;
 
@@ -134,12 +131,61 @@ export const compactCanvasWidth = gridStep * 36;
 /** How high a cluster of controls floating over the canvas is, in CSS pixels of the panel: its buttons, as high as the rows of the palette, and the padding of the cluster around them. */
 export const clusterHeight = 40;
 
-/** How far a view fitted to the boxes keeps them from every edge of the canvas panel, in CSS pixels of the panel: two steps of the grid from the top and the sides, and at the bottom clear of the clusters of controls, twice their height and margins, as they wrap to two rows in a narrow panel, so that no box ends up under them. */
+/** How far a view fitted to the boxes keeps them from every edge of the free canvas, in CSS pixels of the panel: two steps of the grid from the top and the sides, and at the bottom clear of the clusters of controls, twice their height and margins, as they wrap to two rows in a narrow canvas, so that no box ends up under them. */
 export const fitInsets = {
   top: gridStep * 2,
   side: gridStep * 2,
   bottom: (clusterHeight + floatMargin) * 2 + floatMargin,
 };
+
+/** The narrowest the free canvas between the panels may be before the panels fold to their rails, the inspector first, in CSS pixels: about thirty steps of the grid, room for a few boxes and the clusters. */
+export const narrowFreeWidth = gridStep * 30;
+
+/** How the floating frame of the editor lies over the canvas, which fills the window, in CSS pixels from the edges of the canvas panel: the free canvas, between the palette and the inspector, from `start` to `end`; and the row of the clusters along its bottom, from `start` to `barsEnd`, which reaches under the inspector to the edge of the window where the inspector ends above it. */
+export interface Frame {
+  /** How far the free canvas starts from the left edge: past the palette and a margin on either side of it. */
+  readonly start: number;
+  /** How far the free canvas ends from the right edge: short of the inspector and a margin on either side of it. */
+  readonly end: number;
+  /** How far the row of the clusters ends from the right edge. */
+  readonly barsEnd: number;
+}
+
+/**
+ * The frame of the editor over its canvas: the palette at the left and the inspector at the top right, each `floatMargin` off the edges of the window, and the free canvas between them, as `Frame` says.
+ *
+ * @param palette The width of the palette, or of its rail.
+ * @param inspector The width of the inspector, or of its rail, and its height as the browser lays it out, unknown until it is measured, when it is taken to reach the bottom.
+ * @param height The height of the canvas panel, unknown until it is measured.
+ */
+export const frameOf = (
+  palette: number,
+  inspector: { readonly width: number; readonly height: number | null },
+  height: number | null,
+): Frame => {
+  const end = floatMargin * 2 + inspector.width;
+  return {
+    start: floatMargin * 2 + palette,
+    end,
+    barsEnd:
+      height !== null &&
+      inspector.height !== null &&
+      floatMargin + inspector.height + floatMargin <= height - floatMargin - clusterHeight
+        ? floatMargin
+        : end,
+  };
+};
+
+/** The room a view fitted to boxes shows them in: the free canvas of a frame in a panel of a size, clear of `fitInsets`, in CSS pixels of the panel. */
+export const roomOf = (
+  frame: Frame,
+  panel: { readonly width: number; readonly height: number },
+): Bounds => ({
+  x: frame.start + fitInsets.side,
+  y: fitInsets.top,
+  width: Math.max(panel.width - frame.start - frame.end - fitInsets.side * 2, 1),
+  height: Math.max(panel.height - fitInsets.top - fitInsets.bottom, 1),
+});
 
 /** A rectangle of the canvas: its top left corner and its size, in CSS pixels of the canvas. */
 export interface Bounds {
@@ -168,16 +214,12 @@ export const union = (bounds: ReadonlyArray<Bounds>): Bounds | undefined =>
           Math.min(...bounds.map((each) => each.y)),
       };
 
-/** The view that shows a rectangle of the canvas whole in the middle of a panel of a size, clear of the insets of a fitted view: as large as the room allows, but no larger than a largest zoom, and no smaller than the smallest zoom of the view. */
+/** The view that shows a rectangle of the canvas whole in the middle of a room of the panel, as `roomOf` gives it: as large as the room allows, but no larger than a largest zoom, and no smaller than the smallest zoom of the view. */
 export const fit = (
   bounds: Bounds,
-  panel: { readonly width: number; readonly height: number },
+  room: Bounds,
   largest: number,
 ): { x: number; y: number; zoom: number } => {
-  const room = {
-    width: Math.max(panel.width - fitInsets.side * 2, 1),
-    height: Math.max(panel.height - fitInsets.top - fitInsets.bottom, 1),
-  };
   const zoom = Math.min(
     Math.max(
       Math.min(room.width / Math.max(bounds.width, 1), room.height / Math.max(bounds.height, 1)),
@@ -186,8 +228,8 @@ export const fit = (
     largest,
   );
   return {
-    x: fitInsets.side + room.width / 2 - (bounds.x + bounds.width / 2) * zoom,
-    y: fitInsets.top + room.height / 2 - (bounds.y + bounds.height / 2) * zoom,
+    x: room.x + room.width / 2 - (bounds.x + bounds.width / 2) * zoom,
+    y: room.y + room.height / 2 - (bounds.y + bounds.height / 2) * zoom,
     zoom,
   };
 };

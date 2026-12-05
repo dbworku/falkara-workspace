@@ -35,13 +35,11 @@ export const outlineName = Html.ref('outlineName', 'input');
 
 /** The styles of the outline. Every length and color comes from `stylex.env`, which the Vite config works out with Falkara Presentation. */
 const styles = stylex.create({
-  // The line that sums the design up, quiet, as the label of a section is.
-  // The line that sums the design up, its counts in the mono.
+  // The line that sums the design up, quiet, a sentence in the sans, its figures of one width.
   tally: {
     marginBlock: 0,
     paddingBlockEnd: stylex.env.space.one,
     color: stylex.env.color.mutedText,
-    fontFamily: stylex.env.font.mono,
     fontSize: stylex.env.fontSize.small,
     fontVariantNumeric: 'tabular-nums',
   },

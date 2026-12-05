@@ -14,13 +14,14 @@ import {
   groupsOf,
   isOpen,
   itemsOf,
+  middleOf,
   placementOf,
 } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
 import { paletteItem, searchField } from '#src/PaletteView';
 
-/** Where a box of a primitive chosen in the palette is placed: in the middle of the view where the browser has given the size of the canvas panel, else a little down and to the right of the last from the top left corner of the view; on the grid, and moved down and to the right by two steps until no box of the design lies exactly there, so that it never hides one. */
+/** Where a box of a primitive chosen in the palette is placed: in the middle of the free canvas, `middleOf`, where the browser has given the size of the canvas panel, else a little down and to the right of the last from the top left corner of the view; on the grid, and moved down and to the right by two steps until no box of the design lies exactly there, so that it never hides one. */
 const insertionOf = (model: EditorModel, primitive: Palette.Primitive): Design.Position => {
   const start = Geometry.snap(
     model.panel === null
@@ -35,9 +36,11 @@ const insertionOf = (model: EditorModel, primitive: Palette.Primitive): Design.P
             Geometry.nextBoxOffset * (model.placed % Geometry.nextBoxCount),
         }
       : {
-          x: (model.panel.width / 2 - model.view.x) / model.view.zoom - Geometry.boxWidth / 2,
+          x:
+            (middleOf(model, model.panel).x - model.view.x) / model.view.zoom -
+            Geometry.boxWidth / 2,
           y:
-            (model.panel.height / 2 - model.view.y) / model.view.zoom -
+            (middleOf(model, model.panel).y - model.view.y) / model.view.zoom -
             (Geometry.headerHeight +
               Geometry.portHeight * Math.max(primitive.inputs.length, primitive.outputs.length)) /
               2,
@@ -276,5 +279,11 @@ export const paletteUpdate = {
         })
       : $.model,
   ),
-  ToggledRail: EditorDef.update('ToggledRail', ($) => $.evolve({ rail: (rail) => !rail })),
+  // The person's own fold or unfold, which the window no longer undoes, `windowFolded`.
+  ToggledRail: EditorDef.update('ToggledRail', ($) =>
+    $.evolve({
+      rail: (rail) => !rail,
+      windowFolded: (folded) => ({ ...folded, palette: false }),
+    }),
+  ),
 };

@@ -16,6 +16,14 @@
         if (kept !== null && (kept.started === true || kept.design?.boxes?.length > 0))
           document.documentElement.dataset.view = 'editor';
       } catch {}
+      // The short form of the last count of the stars of the repository, which the browser keeps under the key `starsKey` of src/Stars.ts from a visit before, set on the root as `--stars` before the document is first drawn, so that src/Styles.css shows it in place of the word Star the prerendered document holds; nothing is set where the browser keeps none, or holds a short form not of figures with a point and a k or an M, and the editor shows the same count itself once it runs.
+      try {
+        const kept = JSON.parse(localStorage.getItem('falkara-editor/stars') ?? 'null');
+        if (typeof kept?.short === 'string' && /^\d+(\.\d)?[kM]?$/.test(kept.short)) {
+          document.documentElement.style.setProperty('--stars', JSON.stringify(kept.short));
+          document.documentElement.dataset.stars = 'kept';
+        }
+      } catch {}
     </script>
     <link
       href="/fonts/openmono/openmono-latin-500-normal.woff2"

@@ -64,9 +64,12 @@ describe('find', () => {
     expect(Palette.find('MealyMachine.unknown')).toStrictEqual(Option.none());
   });
 
-  it('finds a box of the plumbing by its name', () => {
+  it('finds a box of the plumbing by its name, the product of the core in a group of its own', () => {
     expect(
       Option.map(Palette.find('Wiring.pair'), (primitive) => Palette.categoryOf(primitive)),
+    ).toStrictEqual(Option.some('product'));
+    expect(
+      Option.map(Palette.find('Wiring.delay'), (primitive) => Palette.categoryOf(primitive)),
     ).toStrictEqual(Option.some('signals'));
   });
 });
@@ -101,6 +104,7 @@ describe('offered', () => {
       'Operation.implies',
       'Operation.exclusiveOr',
       'Operation.equivalent',
+      'Operation.difference',
       'Operation.if',
       'Derived.accumulator',
       'Derived.nand',
@@ -197,6 +201,7 @@ describe('isOfMode', () => {
       'Operation.implies',
       'Operation.exclusiveOr',
       'Operation.equivalent',
+      'Operation.difference',
       'Derived.nand',
       'Derived.nor',
       'Derived.multiplexer',

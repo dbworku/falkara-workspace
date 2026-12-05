@@ -18,6 +18,7 @@ import * as Palette from '#src/Palette';
 import { Repositories } from '#src/Repositories';
 import { schemeKey } from '#src/Scheme';
 import { sourceLayer } from '#src/SourceUpdate';
+import { Stars } from '#src/Stars';
 import { localStorage } from '#src/Storage';
 
 import accumulatorDiagnostics from '../designs/Accumulator.wiring.diagnostics.json';
@@ -1043,6 +1044,7 @@ describe('color scheme', () => {
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
                 sourceLayer.pipe(Layer.provideMerge(Repositories.layerNone)),
+                Stars.layerTest([]),
               ),
             ),
           ),
@@ -1122,6 +1124,7 @@ describe('color scheme', () => {
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
                 sourceLayer.pipe(Layer.provideMerge(Repositories.layerNone)),
+                Stars.layerTest([]),
               ),
             ),
           ),
@@ -1230,6 +1233,7 @@ describe('color scheme', () => {
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
                 sourceLayer.pipe(Layer.provideMerge(Repositories.layerNone)),
+                Stars.layerTest([]),
               ),
             ),
           ),
@@ -1281,6 +1285,7 @@ describe('color scheme', () => {
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
                 sourceLayer.pipe(Layer.provideMerge(Repositories.layerNone)),
+                Stars.layerTest([]),
               ),
             ),
           ),
@@ -1350,6 +1355,7 @@ describe('color scheme', () => {
                 CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
                 localStorage,
                 sourceLayer.pipe(Layer.provideMerge(Repositories.layerNone)),
+                Stars.layerTest([]),
               ),
             ),
           ),

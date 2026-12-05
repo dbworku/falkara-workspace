@@ -19,6 +19,7 @@ import {
   boundsOfBox,
   selectedBoxesOf,
   toCanvas,
+  viewportMiddleOf,
 } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 import { quickAddField } from '#src/MenuView';
@@ -34,10 +35,7 @@ export const boxUpdate = {
     if ($.model.selected === null && !shift)
       return $.evolve({
         quickAdd: {
-          at: toCanvas($.model, {
-            x: ($.model.panel?.x ?? 0) + ($.model.panel?.width ?? 0) / 2,
-            y: ($.model.panel?.y ?? 0) + ($.model.panel?.height ?? 0) / 2,
-          }),
+          at: toCanvas($.model, viewportMiddleOf($.model)),
           query: '',
           active: 0,
           from: null,

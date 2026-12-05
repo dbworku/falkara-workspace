@@ -29,7 +29,7 @@ export const controls = {
   plus: ['M8 3.5v9', 'M3.5 8h9'],
 } satisfies Record<string, ReadonlyArray<string>>;
 
-/** The glyph of every category, which a primitive with no glyph of its own takes: of the operations, each in the circle of an operation, the dot of a value of the field, the angle of the order, the wedge of the Boolean algebra and the fork of the conditional; a square of three boxes in one for a derived form; a square that holds its state, the arrow that maps a value to another, two squares joined, values that flow on, and two wires that cross. */
+/** The glyph of every category, which a primitive with no glyph of its own takes: of the operations, each in the circle of an operation, the dot of a value of the field, the angle of the order, the wedge of the Boolean algebra and the fork of the conditional; a square of three boxes in one for a derived form; a square that holds its state, the arrow that maps a value to another, two squares joined, values that flow on, two wires that join into one for the product, and two wires that cross. */
 const categories: Record<Palette.Category, ReadonlyArray<string>> = {
   field: ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M8 8h.01'],
   order: ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M9.5 6l-3 2 3 2'],
@@ -45,6 +45,7 @@ const categories: Record<Palette.Category, ReadonlyArray<string>> = {
   transformations: ['M2.5 5v6', 'M2.5 8h10', 'M10 5.5l2.5 2.5-2.5 2.5'],
   compositions: ['M1.5 5h5v6h-5z', 'M9.5 5h5v6h-5z', 'M6.5 8h3'],
   runs: ['M2 8h.01', 'M5.5 8h.01', 'M9 8h4.5', 'M11.5 6l2 2-2 2'],
+  product: ['M1.5 4.5h4l3 3.5', 'M1.5 11.5h4l3-3.5', 'M8.5 8h6'],
   signals: ['M1.5 4.5h3l7 7h3', 'M1.5 11.5h3l7-7h3'],
 };
 
@@ -122,6 +123,8 @@ const primitives: Record<string, ReadonlyArray<string>> = {
     'M7 6.5l-1.5 1.5 1.5 1.5',
     'M9 6.5l1.5 1.5-1.5 1.5',
   ],
+  // Difference: the backslash of the difference in a circle, as Mathlib writes it, `\`.
+  'Operation.difference': ['M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9', 'M6.25 5.5l3.5 5'],
   // If: a fork in a circle, one line splitting in two, as the condition chooses one of two values.
   'Operation.if': [
     'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9',

@@ -13,6 +13,7 @@ import {
   type Pointer,
   type View,
   boundsOf,
+  frameOf,
   isExpert,
   isStarting,
   marqueedOf,
@@ -66,9 +67,39 @@ const pannedView = (
   };
 };
 
+/** The folds of the panels for a window of a width: the panels a narrower window folded unfold as far as the free canvas keeps `Geometry.narrowFreeWidth` between them, and where it would be narrower, the inspector folds to its rail, and then the palette, each marked as folded by the window rather than the person. */
+const foldsOf = (model: EditorModel, width: number) => {
+  const unfolded = {
+    ...model,
+    rail: model.rail && !model.windowFolded.palette,
+    inspectorFolded: model.inspectorFolded && !model.windowFolded.inspector,
+  };
+  const freeOf = (folded: EditorModel) => {
+    const frame = frameOf(folded);
+    return width - frame.start - frame.end;
+  };
+  const inspectorFolds = !unfolded.inspectorFolded && freeOf(unfolded) < Geometry.narrowFreeWidth;
+  const withInspector = {
+    ...unfolded,
+    inspectorFolded: unfolded.inspectorFolded || inspectorFolds,
+  };
+  const paletteFolds = !withInspector.rail && freeOf(withInspector) < Geometry.narrowFreeWidth;
+  return {
+    rail: withInspector.rail || paletteFolds,
+    inspectorFolded: withInspector.inspectorFolded,
+    windowFolded: { palette: paletteFolds, inspector: inspectorFolds },
+  };
+};
+
 /** The update of the canvas: its size, the wheel and Space over it, the pointer over it, a click, a press that pans, pinches or drags a marquee, the arrow keys, an entity chosen in the inspector and brought into view, Escape and Delete. */
 export const canvasUpdate = {
-  ResizedCanvas: EditorDef.update('ResizedCanvas', ($, panel) => $.evolve({ panel })),
+  // The canvas fills the window, so a change of its size is a change of the window, which folds or unfolds the panels it folded, `foldsOf`; the person's own fold or unfold holds until the window changes again.
+  ResizedCanvas: EditorDef.update('ResizedCanvas', ($, panel) =>
+    $.evolve({ panel, ...foldsOf($.model, panel.width) }),
+  ),
+  ResizedInspector: EditorDef.update('ResizedInspector', ($, { height }) =>
+    $.evolve({ inspectorHeight: height }),
+  ),
   // A wheel with Command or Control, or a pinch of a trackpad, zooms the view about the point under the pointer, within the smallest and the largest zoom; a wheel alone, or two fingers on a trackpad, pans it, as a page scrolls. Either follows the hand at once.
   WheeledCanvas: EditorDef.update('WheeledCanvas', ($, { x, y, dx, dy, zoom }) =>
     $.evolve({

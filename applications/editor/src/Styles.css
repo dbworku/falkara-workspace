@@ -41,6 +41,15 @@ body,
   }
 }
 
+/* The count of the stars of the repository beside the wordmark before the editor has read it, where the browser kept one from a visit before: the root holds its short form, `--stars`, from the inline script of index.html before the first paint, and the label of the link, which the prerendered document holds as the word Star, `data-stars`, shows the count in its place, in the mono of the label, until the editor draws the count itself. */
+:root[data-stars='kept'] [data-stars='waiting'] > span {
+  display: none;
+}
+
+:root[data-stars='kept'] [data-stars='waiting']::before {
+  content: var(--stars);
+}
+
 /* The editor before it has read the session, where the session the browser keeps holds a design: the root says so, `data-view`, from the inline script of index.html before the first paint, and the prerendered document, which holds the start screen, shows the editor at once instead, its panels and clusters in place and the start screen away, with nothing moving. Once the editor has read the session, it draws the same state itself and keeps the root saying it, so that these rules never disagree with it. */
 :root[data-view='editor'] [data-start-screen] {
   opacity: 0 !important;

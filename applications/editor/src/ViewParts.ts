@@ -24,11 +24,17 @@ const slideIn = stylex.keyframes({
 
 /** The styles more than one panel of the editor draws with. Every length and color comes from `stylex.env`, which the Vite config works out with Falkara Presentation. */
 export const common = stylex.create({
+  // A panel floating over the canvas, the palette or the inspector, or the rail either folds to, in the family of the cards of the start screen: on the raised surface, solid, so that no dot of the grid shows through it, with their corners, a faint hairline and their soft shadow, in the dark scheme its lighter fill doing the lifting with a fainter shadow and a highlight of a pixel along its top. What it holds scrolls inside it.
   panel: {
+    boxSizing: 'border-box',
     minWidth: 0,
+    minHeight: 0,
     padding: stylex.env.space.two,
-    overflow: 'auto',
-    backgroundColor: stylex.env.color.panel,
+    overflow: 'hidden',
+    borderRadius: 18,
+    backgroundColor: stylex.env.color.raised,
+    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 30%, transparent), 0 10px 30px -12px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.5)), 0 1px 3px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.07))`,
+    pointerEvents: 'auto',
   },
   // What the palette says where the search matches no primitive.
   empty: {
@@ -45,10 +51,10 @@ export const common = stylex.create({
     textDecorationThickness: 2,
     textUnderlineOffset: 3,
   },
-  // The edge of the palette, a strip along its right side that shows where it is dragged, in the accent under the pointer, while dragged, and under the keyboard's focus.
+  // The edge of a panel, a strip along its inner side that shows where it is dragged, the right side of the palette and the left of the inspector, unseen at rest and in the accent under the pointer, while dragged, and under the keyboard's focus; it stops short of the rounded corners.
   edge: {
     position: 'absolute',
-    insetBlock: 0,
+    insetBlock: 18,
     insetInlineEnd: 0,
     width: 6,
     backgroundColor: {
@@ -155,16 +161,16 @@ export const common = stylex.create({
     },
     transitionProperty: 'background-color',
   },
-  // A cluster of controls: a raised bar with rounded corners, lifted off the canvas by a soft shadow, its controls close together, holding the menu of the zoom above it.
+  // A cluster of controls, in the shell of the floating panels, `panel`: the raised surface, solid, a faint hairline and the soft shadow of the cards, its corners of the same family, its controls close together, holding the menu of the zoom above it.
   cluster: {
     position: 'relative',
     display: 'flex',
     alignItems: 'center',
     gap: 2,
     padding: stylex.env.space.half,
-    borderRadius: stylex.env.space.oneAndHalf,
+    borderRadius: 14,
     backgroundColor: stylex.env.color.raised,
-    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 35%, transparent), 0 4px 16px color-mix(in oklch, black 18%, transparent)`,
+    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 30%, transparent), 0 10px 30px -12px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.5)), 0 1px 3px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.07))`,
     cursor: 'default',
     pointerEvents: 'auto',
   },
@@ -409,6 +415,12 @@ export const groupColors = stylex.create({
     [category.tint]: stylex.env.color.conditionalTint,
     [category.ink]: stylex.env.color.conditionalInk,
   },
+  // The product of the core takes the neutral colors of the editor, as every other box is built upon it and it belongs to no domain.
+  product: {
+    [category.surface]: stylex.env.color.wash,
+    [category.tint]: stylex.env.color.tint,
+    [category.ink]: stylex.env.color.accent,
+  },
   // A derived form takes the neutral colors of the editor, as it is built of boxes of every other category.
   derived: {
     [category.surface]: stylex.env.color.wash,
@@ -496,19 +508,38 @@ export const cardStyles = stylex.create({
 });
 
 const modeStyles = stylex.create({
-  // The segmented control of the palette: its segments side by side, each of an equal share of the width, within one edge, a hairline on the wash.
+  // The slider of the palette, the compact one-line form of the slider of the start screen: its segments side by side, each of an equal share of the width, on a solid track a step off the panel within a faint hairline.
   modes: {
+    position: 'relative',
     display: 'grid',
+    flexShrink: 0,
     gridAutoColumns: '1fr',
     gridAutoFlow: 'column',
-    gap: 2,
     padding: 2,
     borderRadius: stylex.env.space.one,
     backgroundColor: stylex.env.color.wash,
-    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 35%, transparent)`,
+    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 30%, transparent)`,
   },
-  // A segment of the palette, quiet text until it is chosen, with a ring of the accent under the keyboard's focus.
+  // The one thumb, a raised surface with a hairline and a soft shadow under the chosen segment, which slides to the segment chosen in 220 milliseconds with a slight ease out, at once where the person asks for less motion; it takes no pointer.
+  thumb: {
+    position: 'absolute',
+    insetBlock: 2,
+    insetInlineStart: 2,
+    width: 'calc((100% - 4px) / 2)',
+    borderRadius: `calc(${stylex.env.space.one} - 2px)`,
+    backgroundColor: stylex.env.color.raised,
+    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 30%, transparent), 0 1px 3px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.4))`,
+    pointerEvents: 'none',
+    transitionDuration: { default: '220ms', '@media (prefers-reduced-motion: reduce)': '0s' },
+    transitionProperty: 'transform',
+    transitionTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)',
+  },
+  thumbAt: (index: number) => ({
+    transform: `translateX(${index * 100}%)`,
+  }),
+  // A segment of the palette, its name quiet until it is chosen and rising to ink under the pointer, over the thumb; selection is the thumb and ink against quiet, never an edge or a weight. The ring of the accent lies around the whole slider under the keyboard's focus.
   mode: {
+    position: 'relative',
     minHeight: 28,
     paddingInline: stylex.env.space.one,
     borderWidth: 0,
@@ -523,21 +554,16 @@ const modeStyles = stylex.create({
     outlineStyle: { default: 'none', ':focus-visible': 'solid' },
     outlineWidth: 2,
     transitionDuration: { default: '150ms', '@media (prefers-reduced-motion: reduce)': '0s' },
-    transitionProperty: 'background-color, box-shadow, color',
+    transitionProperty: 'color',
   },
-  // The chosen mode, as a card of the start screen draws it too: the tint as its surface, edged in ink, its text the color of text.
+  // The chosen mode, its name in ink over the thumb.
   chosen: {
-    backgroundColor: { default: stylex.env.color.tint, ':hover': stylex.env.color.tint },
-    boxShadow: {
-      default: `inset 0 0 0 1px ${stylex.env.color.accent}`,
-      ':hover': `inset 0 0 0 1px ${stylex.env.color.accent}`,
-    },
     color: { default: stylex.env.color.text, ':hover': stylex.env.color.text },
   },
 });
 
 /**
- * The switch of the mode in the palette, one segmented control, the radio group of the kit, so that it is one stop of the order of focus whose arrows change the mode. The start screen draws the same radio group over the same mode of the model as cards, `src/StartView.ts`, so that the two always agree, and both draw the chosen mode alike; the chosen one is drawn from the model, as StyleX selects no state the kit writes in data attributes.
+ * The switch of the mode in the palette, the compact one-line form of the slider of the start screen, the radio group of the kit, so that it is one stop of the order of focus whose arrows change the mode. The start screen draws the same radio group over the same mode of the model, `src/StartView.ts`, so that the two always agree, and both show the chosen mode by a thumb that slides under it and ink against quiet; the chosen one is drawn from the model, as StyleX selects no state the kit writes in data attributes.
  *
  * @param mode The mode of the editor.
  */
@@ -548,6 +574,11 @@ export const modeSwitch = EditorDef.fragment((h, mode: Palette.Mode) =>
     onEmit: { Picked: ({ value }) => EditorMessage.ChoseMode({ mode: value }) },
     view: (radioGroup) =>
       styled(radioGroup.root(h.div.attr('aria-label', 'Mode')), modeStyles.modes).children(
+        styled(
+          h.span.key('thumb').attr('aria-hidden', 'true'),
+          modeStyles.thumb,
+          modeStyles.thumbAt(Palette.modes.findIndex((each) => each.mode === mode)),
+        ),
         Palette.modes.map(({ mode: option, title }) =>
           styled(
             radioGroup.radio({ element: h.button, value: option }),

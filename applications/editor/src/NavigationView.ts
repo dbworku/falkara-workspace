@@ -1,7 +1,13 @@
 import * as stylex from '@stylexjs/stylex';
 import { Button } from 'effect/ui/kit';
 
-import { EditorDef, EditorMessage, type EditorModel, selectedBoxesOf } from '#src/EditorDefinition';
+import {
+  EditorDef,
+  EditorMessage,
+  type EditorModel,
+  frameOf,
+  selectedBoxesOf,
+} from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 import * as Glyph from '#src/Glyph';
 import { menu } from '#src/MenuView';
@@ -33,9 +39,12 @@ const styles = stylex.create({
   },
 });
 
-/** The cluster of the navigation at the bottom left of the canvas: undo and redo, the clear of the canvas, the zoom out, the zoom level, which opens the menu of the zoom levels above it, the zoom in, and the fit of the view to every box, each with its keys in its title. On a canvas narrower than `Geometry.compactCanvasWidth`, where it would meet the actions, it keeps the zoom level and the fit alone, undo, redo and the steps of the zoom left to their keys, and the clear to the menus. */
+/** The cluster of the navigation at the start of the free canvas, along its bottom: undo and redo, the clear of the canvas, the zoom out, the zoom level, which opens the menu of the zoom levels above it, the zoom in, and the fit of the view to every box, each with its keys in its title. On a row of the clusters narrower than `Geometry.compactCanvasWidth`, where it would meet the actions, it keeps the zoom level and the fit alone, undo, redo and the steps of the zoom left to their keys, and the clear to the menus. */
 export const navigation = EditorDef.fragment((h, model: EditorModel) => {
-  const compact = model.panel !== null && model.panel.width < Geometry.compactCanvasWidth;
+  const frame = frameOf(model);
+  const compact =
+    model.panel !== null &&
+    model.panel.width - frame.start - frame.barsEnd < Geometry.compactCanvasWidth;
   return styled(h.div.attrs({ role: 'group', 'aria-label': 'Navigation' }), common.cluster)
     .on('pointerdown', () => undefined)
     .on('click', () => undefined)

@@ -21,6 +21,7 @@ import { view } from '#src/EditorView';
 import { CopyDesign, fileUpdate } from '#src/FileUpdate';
 import * as Geometry from '#src/Geometry';
 import { inspectorUpdate } from '#src/InspectorUpdate';
+import { inspectorHeightOf } from '#src/InspectorView';
 import { menuUpdate } from '#src/MenuUpdate';
 import { navigationUpdate } from '#src/NavigationUpdate';
 import { outlineUpdate } from '#src/OutlineUpdate';
@@ -30,6 +31,7 @@ import { propertiesUpdate } from '#src/PropertiesUpdate';
 import { Repositories } from '#src/Repositories';
 import { KeptJson, keep } from '#src/Session';
 import { sourceLayer, sourceUpdate } from '#src/SourceUpdate';
+import { rollDuration, Stars } from '#src/Stars';
 import { localStorage } from '#src/Storage';
 import { toastUpdate } from '#src/ToastUpdate';
 import { wireUpdate } from '#src/WireUpdate';
@@ -88,6 +90,8 @@ export const EditorNoDeps = EditorDef.make({
     draft: null,
     inspectorWidth: Geometry.inspectorWidths.initial,
     inspectorFolded: false,
+    inspectorHeight: null,
+    windowFolded: { palette: false, inspector: false },
     started: false,
     sources: [],
     connections: [],
@@ -101,6 +105,7 @@ export const EditorNoDeps = EditorDef.make({
     refused: null,
     check: null,
     capabilities: null,
+    stars: { count: null, before: null, motion: 'none' },
   }),
   update: {
     ...paletteUpdate,
@@ -332,6 +337,58 @@ export const EditorNoDeps = EditorDef.make({
         panel.removeEventListener('wheel', wheel);
       };
     }),
+    // The height of the inspector as the view in sight would have it, which it takes, moving to it, and which the row of the clusters and the notifications keep clear of: the header of the file and what the view in sight holds, `inspectorHeightOf`, or the rail as it is drawn while the inspector is folded. Every part is measured as it is when anything of it changes, a view drawn anew for a selection, a view hidden or shown, or what a view holds growing or shrinking, as a section opens, so that the height goes straight from the view before to the view after. The inspector is found in the document as the Subscription starts, after it is drawn, and found anew as it folds or unfolds.
+    Subscription.direct<null, EditorMessage>(
+      'inspector',
+      [model.inspectorFolded],
+      null,
+      (_, controls) => {
+        const aside = globalThis.document.querySelector('aside[aria-label="Inspector"]');
+        if (aside === null) return () => undefined;
+        const heightOf = (element: Element | null) =>
+          element === null ? 0 : element.getBoundingClientRect().height;
+        let last = -1;
+        const measure = () => {
+          const height = aside.querySelector('[data-inspector-header]')
+            ? inspectorHeightOf(
+                heightOf(aside.querySelector('[data-inspector-header]')),
+                [...aside.querySelectorAll('[data-inspector-content]')].map((content) => ({
+                  shown: content.getAttribute('data-inspector-content') === 'shown',
+                  height: heightOf(content),
+                })),
+              )
+            : Math.ceil(heightOf(aside));
+          if (height === last) return;
+          last = height;
+          controls.emit(EditorMessage.ResizedInspector({ height }));
+        };
+        const resizes = new ResizeObserver(measure);
+        // Every part present is measured from now on, the parts drawn later as they come.
+        const follow = () => {
+          resizes.disconnect();
+          const parts = aside.querySelector('[data-inspector-header]')
+            ? [
+                aside.querySelector('[data-inspector-header]'),
+                ...aside.querySelectorAll('[data-inspector-content]'),
+              ]
+            : [aside];
+          for (const part of parts) if (part !== null) resizes.observe(part);
+          measure();
+        };
+        const changes = new MutationObserver(follow);
+        changes.observe(aside, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ['data-inspector-content'],
+        });
+        follow();
+        return () => {
+          changes.disconnect();
+          resizes.disconnect();
+        };
+      },
+    ),
     // The size of the window, as the browser lays the document out and as it is resized, which the start screen is laid out in; told after the layout, as the panel is, so that the hydrated document is the one the server drew.
     Subscription.direct<null, EditorMessage>('window', undefined, null, (_, controls) => {
       const root = globalThis.document.documentElement;
@@ -405,6 +462,34 @@ export const EditorNoDeps = EditorDef.make({
         ),
       ),
     ),
+    // The count of the stars of the repository on GitHub while the start screen shows it, as `Stars` keeps it current, each with whether the person asks for less motion as it comes, so that the first paint never waits on it; and the end of a roll, once it has played. A Story or a Scene runs no Subscription, so a test gives the answer itself.
+    ...(isStarting(model)
+      ? [
+          Subscription.make(
+            'stars',
+            Stream.unwrap(Stars.use((stars) => Effect.succeed(stars.readings))).pipe(
+              Stream.map(({ count, kept }) =>
+                EditorMessage.AnsweredStars({
+                  count,
+                  kept,
+                  still: globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches,
+                }),
+              ),
+            ),
+          ),
+        ]
+      : []),
+    ...(model.stars.motion === 'roll'
+      ? [
+          Subscription.make('rolled', [model.stars.count], () =>
+            Stream.fromEffect(
+              Effect.sleep(Duration.millis(rollDuration)).pipe(
+                Effect.as(EditorMessage.RolledStars()),
+              ),
+            ),
+          ),
+        ]
+      : []),
     // The session as the browser keeps it, keyed on its text, so that every change of the design, the view, the groups, the pins or the palette starts the keeping anew, and the browser keeps the session once it rests.
     ...Exit.match(
       Schema.encodeExit(KeptJson)({
@@ -444,12 +529,12 @@ export const EditorNoDeps = EditorDef.make({
 /** The repositories of the providers: mocked in development, so that every state of the sources and the picker can be tried, and none in the build, as no provider is registered yet, so that the deployed editor offers the file alone and no control without effect. */
 const repositories = import.meta.env.DEV ? Repositories.layerMock : Repositories.layerNone;
 
-/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser, the Commands that check the design and export its program and what the checker offers, over the fetch of the browser, the Commands of the sources and what providers they offer, over `repositories`, and the local storage of the browser, which keeps the session. */
+/** The editor with what it provides itself: the Command that copies the design file, over the clipboard of the browser, the Commands that check the design and export its program, what the checker offers and the stars of the repository, over the fetch of the browser, the Commands of the sources and what providers they offer, over `repositories`, and the local storage of the browser, which keeps the session. */
 export const Editor = EditorNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       CopyDesign.layer.pipe(Layer.provide(Clipboard.layer)),
-      Layer.mergeAll(CheckDesign.layer, ExportProgram.layer, Capabilities.layer).pipe(
+      Layer.mergeAll(CheckDesign.layer, ExportProgram.layer, Capabilities.layer, Stars.layer).pipe(
         Layer.provide(FetchHttpClient.layer),
       ),
       sourceLayer.pipe(Layer.provideMerge(repositories)),

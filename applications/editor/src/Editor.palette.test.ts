@@ -5,7 +5,7 @@ import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing';
 import { Locator, Story } from 'effect/ui/testing';
 
 import { Editor } from '#src/Editor';
-import { EditorMessage, activeOf, groupsOf } from '#src/EditorDefinition';
+import { EditorMessage, activeOf, groupsOf, middleOf } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 import * as Palette from '#src/Palette';
 
@@ -202,18 +202,20 @@ describe('update', () => {
   );
 
   it.effect(
-    'places a chosen primitive in the middle of the view, never exactly on a box, and highlights it',
+    'places a chosen primitive in the middle of the free canvas, never exactly on a box, and highlights it',
     () =>
       Effect.gen(function* () {
         const story = yield* Story.make(Editor, {});
-        // The middle of a panel 800 by 600 at the origin, less half a Mealy machine, a header and a row of ports.
+        const window = { x: 0, y: 0, width: 1440, height: 900 };
+        story.send(EditorMessage.ResizedCanvas(window));
+        // The middle of the free canvas between the panels of a window 1440 by 900, less half a Mealy machine, a header and a row of ports.
+        const free = middleOf(story.model, window);
         const middle = Geometry.snap({
-          x: 400 - Geometry.boxWidth / 2,
-          y: 300 - (Geometry.headerHeight + Geometry.portHeight) / 2,
+          x: free.x - Geometry.boxWidth / 2,
+          y: free.y - (Geometry.headerHeight + Geometry.portHeight) / 2,
         });
 
         story
-          .send(EditorMessage.ResizedCanvas({ x: 0, y: 0, width: 800, height: 600 }))
           .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }))
           .send(EditorMessage.ClickedPrimitive({ primitive: 'MealyMachine.make', pointer: false }));
 
@@ -344,6 +346,7 @@ describe('update', () => {
       expect(groupsOf(story.model).map(({ group }) => group)).toStrictEqual([
         'booleanAlgebra',
         'derived',
+        'product',
         'signals',
       ]);
       expect(story.model.design.boxes.map((box) => box.primitive)).toStrictEqual(['Operation.add']);
@@ -459,7 +462,7 @@ describe('view', () => {
         press('ArrowRight');
         expect(story.model.collapsed).toStrictEqual([]);
         press('End');
-        expect(story.model.active).toBe('row:signals:Wiring.second');
+        expect(story.model.active).toBe('row:signals:Wiring.delay');
         press('Home');
         expect(story.model.active).toBe('group:field');
         press('s');

@@ -7,16 +7,17 @@ import { fitting, gliding, selecting, undone, withoutEverything } from '#src/Cha
 import {
   EditorDef,
   EditorMessage,
-  type View,
+  type EditorModel,
   type ZoomDirection,
   fitOf,
+  middleOf,
   selectedBoxesOf,
 } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 import { menuItem } from '#src/MenuView';
 
-/** The Command that zooms the view a way about the centre of the canvas panel: it works out the level to go to from the view as it is, the next level in or out, or the size of the canvas itself, and measures the panel, whose centre nothing else gives. */
-const zoomAboutCentre = (view: View, direction: typeof ZoomDirection.Type) =>
+/** The Command that zooms the view a way about the middle of the free canvas: it works out the level to go to from the view as it is, the next level in or out, or the size of the canvas itself, and measures the panel, whose size the middle is found in. */
+const zoomAboutCentre = (model: EditorModel, direction: typeof ZoomDirection.Type) =>
   HtmlCommand.measure(canvas, (rect) =>
     EditorMessage.CompletedMeasureZoom({
       zoom:
@@ -24,16 +25,16 @@ const zoomAboutCentre = (view: View, direction: typeof ZoomDirection.Type) =>
           ? 1
           : direction === 'in'
             ? Option.getOrElse(
-                Array.findFirst(Geometry.zoomLevels, (level) => level > view.zoom),
+                Array.findFirst(Geometry.zoomLevels, (level) => level > model.view.zoom),
                 () => Geometry.maximumZoom,
               )
             : Option.getOrElse(
-                Array.findLast(Geometry.zoomLevels, (level) => level < view.zoom),
+                Array.findLast(Geometry.zoomLevels, (level) => level < model.view.zoom),
                 () => Geometry.minimumZoom,
               ),
       centre: Option.match(rect, {
         onNone: () => null,
-        onSome: (rect) => ({ x: rect.width / 2, y: rect.height / 2 }),
+        onSome: (rect) => middleOf(model, rect),
       }),
     }),
   );
@@ -109,12 +110,12 @@ export const navigationUpdate = {
   ),
   // Zooming by a button or a key keeps the centre of the panel where it is, which the panel is measured for.
   ClickedZoom: EditorDef.update('ClickedZoom', ($, { direction }) =>
-    $.run(zoomAboutCentre($.model.view, direction)),
+    $.run(zoomAboutCentre($.model, direction)),
   ),
   PressedZoom: EditorDef.update('PressedZoom', ($, { direction }) =>
-    $.run(zoomAboutCentre($.model.view, direction)),
+    $.run(zoomAboutCentre($.model, direction)),
   ),
-  // The point of the canvas at the centre of the panel stays there as the canvas is drawn at the new zoom, which it glides to; a panel that is not drawn zooms about its corner.
+  // The point of the canvas at the middle of the free canvas stays there as the canvas is drawn at the new zoom, which it glides to; a panel that is not drawn zooms about its corner.
   CompletedMeasureZoom: EditorDef.update('CompletedMeasureZoom', ($, { zoom, centre }) =>
     $.evolve({
       gliding: true,

@@ -14,6 +14,7 @@ import {
   boundsOf,
   boundsOfBox,
   fitOf,
+  roomOf,
   isExpert,
   problemsOf,
   selectedBoxesOf,
@@ -285,7 +286,8 @@ export const withProblem = (model: EditorModel) => {
           Option.fromNullishOr(model.panel),
           boundsOf(model.design, isExpert(model), entity),
         ]),
-        ([panel, bounds]) => Geometry.fit(bounds, panel, Math.max(model.view.zoom, 1)),
+        ([panel, bounds]) =>
+          Geometry.fit(bounds, roomOf(model, panel), Math.max(model.view.zoom, 1)),
       ),
       { onNone: () => ({}), onSome: gliding },
     ),

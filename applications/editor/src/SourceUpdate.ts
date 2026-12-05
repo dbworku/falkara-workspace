@@ -12,6 +12,7 @@ import {
 } from '#src/EditorDefinition';
 import * as Repositories from '#src/Repositories';
 import { pickerSearch, rowsOf } from '#src/SourceView';
+import * as Stars from '#src/Stars';
 
 /** The Command that connects to a provider by its own sign-in, and says to which account, or that the person closed the window or refused. */
 export class ConnectSource extends Command.Service<ConnectSource>()('editor/ConnectSource', {
@@ -226,6 +227,24 @@ const back = (picker: Picker, model: EditorModel): Picker =>
 export const sourceUpdate = {
   AnsweredSources: EditorDef.update('AnsweredSources', ($, { providers }) =>
     $.evolve({ sources: providers }),
+  ),
+  // The count of the stars of the repository, which the link beside the wordmark shows; it is a link out and no source, so no connection ever changes it. A count known is never given up for none, and the same count changes nothing; a count comes in at once where the first paint showed it already, the person asks for less motion or its short form is the one shown, fades in as the first of a visit, and rolls in from the one before otherwise.
+  AnsweredStars: EditorDef.update('AnsweredStars', ($, { count, kept, still }) => {
+    const shown = $.model.stars.count;
+    return count === null || count === shown
+      ? $.evolve({})
+      : $.evolve({
+          stars:
+            kept || still || (shown !== null && Stars.shortOf(shown) === Stars.shortOf(count))
+              ? { count, before: null, motion: 'none' }
+              : shown === null
+                ? { count, before: null, motion: 'fade' }
+                : { count, before: shown, motion: 'roll' },
+        });
+  }),
+  // The roll ended, so the count before leaves the document, and the count stays as it is.
+  RolledStars: EditorDef.update('RolledStars', ($) =>
+    $.evolve({ stars: { count: $.model.stars.count, before: null, motion: 'none' } }),
   ),
   // A source connects where the person is not connected, in a window of the provider, unless its sign-in is open already, and opens the picker where they are; the menus close.
   ClickedSource: EditorDef.update('ClickedSource', ($, { provider }) => {

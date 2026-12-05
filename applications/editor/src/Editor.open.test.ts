@@ -792,7 +792,7 @@ describe('examples', () => {
               .querySelector(`[aria-label="${label}"]`)
               ?.closest('[data-away][aria-hidden="true"]'),
           ).not.toBe(null);
-        expect(rendered.container.querySelector('[data-start-screen] p')?.textContent).toBe(
+        expect(rendered.container.querySelector('[data-start-screen] p > span')?.textContent).toBe(
           'Falkara Workspace',
         );
         for (const label of ['Theme', 'Keyboard shortcuts'])

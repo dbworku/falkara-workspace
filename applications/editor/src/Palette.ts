@@ -321,7 +321,7 @@ export const isOfMode = (mode: Mode, primitive: Primitive): boolean =>
         Theory.derived.some((form) => form.primitive.name === primitive.name)
       );
 
-/** A schema of the categories the palette groups the primitives in: first the operations upon the signals of a diagram, which a diagram takes most, by the structure of Mathlib they belong to, and the derived forms built of them, then in the order a design flows the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, and the plumbing of the signals of a diagram. */
+/** A schema of the categories the palette groups the primitives in: first the operations upon the signals of a diagram, which a diagram takes most, by the structure of Mathlib they belong to, and the derived forms built of them, then in the order a design flows the machines made from nothing but their parameters, the machines one machine is transformed into, the machines two machines compose into, the runs of a machine, whose output is a stream, then the product of the core, the pair and its components, and the rest of the plumbing of the signals of a diagram. */
 export const Category = Schema.Literals([
   ...OperationCategory.literals,
   'derived',
@@ -329,6 +329,7 @@ export const Category = Schema.Literals([
   'transformations',
   'compositions',
   'runs',
+  'product',
   'signals',
 ]);
 
@@ -346,6 +347,7 @@ export const categories: ReadonlyArray<{ readonly category: Category; readonly t
   { category: 'transformations', title: 'Transformations' },
   { category: 'compositions', title: 'Compositions' },
   { category: 'runs', title: 'Runs' },
+  { category: 'product', title: 'Product' },
   { category: 'signals', title: 'Signals' },
 ];
 
@@ -356,13 +358,15 @@ export const matches = (primitive: Primitive, search: string): boolean =>
     categories.find(({ category }) => category === categoryOf(primitive))?.title ?? '',
   ].some((text) => text.toLowerCase().includes(search.trim().toLowerCase()));
 
-/** The category of a primitive, as the theory states it, whatever ports a diagram of signals gives a box of it, so that no file of the editor names a primitive: the signals where it is of the plumbing, the structure of Mathlib an operation belongs to, as the program `palette` writes it, the derived forms where it is one, else, read from the types of its ports, a run where an output is a stream, else by how many inputs it takes, a machine where none, a transformation where one, and a composition where more. */
+/** The category of a primitive, as the theory states it, whatever ports a diagram of signals gives a box of it, so that no file of the editor names a primitive: of the plumbing, the product of the core where it is a declaration of the product of Mathlib, `Prod`, and the signals otherwise, the structure of Mathlib an operation belongs to, as the program `palette` writes it, the derived forms where it is one, else, read from the types of its ports, a run where an output is a stream, else by how many inputs it takes, a machine where none, a transformation where one, and a composition where more. */
 export const categoryOf = (primitive: Primitive): Category => {
   // The primitive as the theory states it, a primitive the palette lacks as it is.
   const stated = Option.getOrElse(find(primitive.name), () => primitive);
   const operation = Theory.operations.find((operation) => operation.primitive.name === stated.name);
   return Theory.plumbing.some((plumbing) => plumbing.name === stated.name)
-    ? 'signals'
+    ? stated.declaration.startsWith('Prod.')
+      ? 'product'
+      : 'signals'
     : operation !== undefined
       ? operation.category
       : Theory.derived.some((form) => form.primitive.name === stated.name)

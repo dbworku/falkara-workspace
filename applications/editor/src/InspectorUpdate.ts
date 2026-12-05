@@ -37,6 +37,9 @@ export const inspectorUpdate = {
       : $.model,
   ),
   ToggledInspector: EditorDef.update('ToggledInspector', ($) =>
-    $.evolve({ inspectorFolded: (folded) => !folded }),
+    $.evolve({
+      inspectorFolded: (folded) => !folded,
+      windowFolded: (folded) => ({ ...folded, inspector: false }),
+    }),
   ),
 };

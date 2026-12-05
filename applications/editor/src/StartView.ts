@@ -10,11 +10,12 @@ import * as Glyph from '#src/Glyph';
 import * as Palette from '#src/Palette';
 import { schemes } from '#src/Scheme';
 import { type Labels, sources } from '#src/SourceView';
+import * as Stars from '#src/Stars';
 import { styled } from '#src/Styled';
 import { cardStyles, common, groupColors, icon, ModeRadioGroup } from '#src/ViewParts';
 
 // Relative, as StyleX finds variables by the path of the module that defines them.
-import { cardMarker, segmentMarker } from './Card.stylex';
+import { cardMarker, repositoryMarker, segmentMarker } from './Card.stylex';
 import { category } from './Category.stylex';
 
 /** A text of the start screen as it arrives: faint at first and 8 pixels lower. */
@@ -25,6 +26,26 @@ const arrive = stylex.keyframes({
 /** A surface of the start screen as it arrives, the slider or a card: 8 pixels lower at first and solid throughout, so that no frame shows the grid through it. */
 const riseIn = stylex.keyframes({
   from: { transform: 'translateY(8px)' },
+});
+
+/** The first count of the stars of a visit as it arrives: faint at first. */
+const fadeIn = stylex.keyframes({
+  from: { opacity: 0 },
+});
+
+/** A new count of the stars as it rolls in: below the line at first. */
+const rollIn = stylex.keyframes({
+  from: { opacity: 0, transform: 'translateY(100%)' },
+});
+
+/** The count of the stars before a new one as it rolls out: above the line at last. */
+const rollOut = stylex.keyframes({
+  to: { opacity: 0, transform: 'translateY(-100%)' },
+});
+
+/** The star beside the count as a new count rolls in: full ink for a moment and back. */
+const pulse = stylex.keyframes({
+  '50%': { color: stylex.env.color.text },
 });
 
 /** The flow of a signal along a wire of a diagram, as on the canvas: its dashes move by one dash and one gap toward the input it enters. */
@@ -401,6 +422,114 @@ const styles = stylex.create({
   // The name of the product after the name of the company, in the quieter color, so that the company leads and the product follows.
   product: {
     color: stylex.env.color.mutedText,
+  },
+  // The link to the repository on GitHub, 16 pixels after the wordmark: a pill 26 pixels high, its ends fully rounded, within a hairline of the border, a boundary verified on the ground in both schemes, with no fill and its contents in the quieter color at rest, quieter than the wordmark; under the pointer the hairline and the contents rise to full ink over a film of ink, pressed the film deepens, and under the keyboard's focus the ring of the accent lies around it. Its middle lies on the middle of the x-height of the wordmark, 0.26 of the size of body text above the baseline, the bottom of the box of no height it lies in, and its target reaches 32 pixels high, 3 pixels beyond it above and below.
+  repository: {
+    position: 'relative',
+    display: 'inline-flex',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    height: 26,
+    marginInlineStart: 16,
+    marginBlockEnd: `calc(${stylex.env.fontSize.body} * 0.26 - 13px)`,
+    paddingInline: 10,
+    borderRadius: 9999,
+    backgroundColor: {
+      default: 'transparent',
+      ':hover': `color-mix(in oklch, ${stylex.env.color.text} 8%, transparent)`,
+      ':active': `color-mix(in oklch, ${stylex.env.color.text} 14%, transparent)`,
+    },
+    boxShadow: {
+      default: `inset 0 0 0 1px ${stylex.env.color.border}`,
+      ':hover': `inset 0 0 0 1px ${stylex.env.color.text}`,
+    },
+    color: { default: stylex.env.color.mutedText, ':hover': stylex.env.color.text },
+    fontSize: stylex.env.fontSize.small,
+    lineHeight: 1,
+    textDecoration: 'none',
+    whiteSpace: 'nowrap',
+    outlineColor: stylex.env.color.accent,
+    outlineOffset: 2,
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
+    outlineWidth: 2,
+    '::after': { content: "''", position: 'absolute', inset: '-3px 0' },
+  },
+  // The mark of GitHub, as GitHub draws it, filled in one color.
+  githubMark: {
+    flexShrink: 0,
+    fill: 'currentColor',
+  },
+  // The hairline between the mark and the star, as high as the glyphs, 6 pixels from each, so that the pill reads as GitHub, then the star and its count, in the color of the outline of the pill and rising to ink with it; it drops with the star on a narrow window.
+  repositoryDivider: {
+    flexShrink: 0,
+    width: 1,
+    height: 14,
+    marginInline: 6,
+    backgroundColor: {
+      default: stylex.env.color.border,
+      [stylex.when.ancestor(':hover', repositoryMarker)]: stylex.env.color.text,
+    },
+    display: { default: 'block', '@media (max-width: 420px)': 'none' },
+  },
+  // The star, in the line of the glyphs of the editor, filled while the link is pointed at; it drops second on a narrow window.
+  star: {
+    flexShrink: 0,
+    fill: { default: 'none', [stylex.when.ancestor(':hover', repositoryMarker)]: 'currentColor' },
+    stroke: 'currentColor',
+    strokeLinejoin: 'round',
+    strokeWidth: 1.5,
+    display: { default: 'block', '@media (max-width: 420px)': 'none' },
+  },
+  // The star giving one brief pulse to full ink and back as a new count rolls in. Every motion of the count takes the 300 milliseconds of `Stars.rollDuration`, which StyleX cannot import.
+  starPulse: {
+    animationName: { default: pulse, '@media (prefers-reduced-motion: reduce)': 'none' },
+    animationDuration: '300ms',
+    animationTimingFunction: 'ease-in-out',
+  },
+  // The label after the star, 4 pixels after it, a line high, which clips a count rolling in or out: the count in the mono with figures of one width, or the word Star in the sans where none is known; it drops first on a narrow window.
+  starLabel: {
+    position: 'relative',
+    display: { default: 'inline-block', '@media (max-width: 560px)': 'none' },
+    height: '1em',
+    marginInlineStart: 4,
+    overflow: 'hidden',
+    fontFamily: stylex.env.font.mono,
+    fontVariantNumeric: 'tabular-nums',
+    whiteSpace: 'nowrap',
+    transitionDuration: {
+      default: '300ms',
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
+    transitionProperty: 'width',
+    transitionTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)',
+  },
+  // The width of the count, as many widths of a figure of the mono as it has characters, so that the pill follows it toward its end as it rolls, the wordmark before it unmoved.
+  starLabelWidth: (characters: number) => ({ width: `${characters}ch` }),
+  // The word Star where no count is known, in the sans.
+  starWord: {
+    fontFamily: stylex.env.font.sans,
+  },
+  // A count in the label: the first of a visit fading in, a later one rolling in from below, and the one before rolling up and out over it.
+  starCount: {
+    display: 'block',
+  },
+  starCountFading: {
+    animationName: { default: fadeIn, '@media (prefers-reduced-motion: reduce)': 'none' },
+    animationDuration: '200ms',
+  },
+  starCountRolling: {
+    animationName: { default: rollIn, '@media (prefers-reduced-motion: reduce)': 'none' },
+    animationDuration: '300ms',
+    animationTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)',
+  },
+  starCountLeaving: {
+    position: 'absolute',
+    insetBlockStart: 0,
+    insetInlineStart: 0,
+    animationName: { default: rollOut, '@media (prefers-reduced-motion: reduce)': 'none' },
+    animationDuration: '300ms',
+    animationFillMode: 'forwards',
+    animationTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)',
   },
   // The column: every part centred on its one axis, 66 units wide at most whatever the window, so that a large window leaves more calm ground around it. No container is drawn behind it.
   column: {
@@ -1177,9 +1306,8 @@ export const start = EditorDef.fragment((h, model: EditorModel, away: boolean) =
   const shown = layoutOf(room.width, room.height, examples.length + 1);
   // The groups arrive while the start screen shows; left, they wait, so that they arrive anew as it shows again.
   const arriving = !away;
-  // Where the grid of the canvas lies in the window, which the grid of the start screen glides to as it is left: from the corner of the canvas, past the palette and the space beside it, at the pan and the spacing of the view.
+  // Where the grid of the canvas lies in the window, which the grid of the start screen glides to as it is left: from the corner of the window, where the canvas starts under the floating panels, at the pan and the spacing of the view.
   const spacing = Geometry.dotSpacingOf(model.view.zoom);
-  const canvasLeft = (model.rail ? Geometry.railWidth : model.paletteWidth) + Geometry.panelGap;
   return styled(
     h.div.key('start').attrs({
       'data-start-screen': '',
@@ -1195,7 +1323,7 @@ export const start = EditorDef.fragment((h, model: EditorModel, away: boolean) =
       !away && gridMaskOf(shown, examples.length + 1),
       away &&
         styles.gridAt(
-          `${canvasLeft + model.view.x - spacing / 2}px`,
+          `${model.view.x - spacing / 2}px`,
           `${model.view.y - spacing / 2}px`,
           `${spacing}px`,
         ),
@@ -1206,6 +1334,7 @@ export const start = EditorDef.fragment((h, model: EditorModel, away: boolean) =
           'Falkara ',
           styled(h.span, styles.product).children('Workspace'),
         ),
+        repositoryLink(h, model.stars),
       ),
       startButtons(h, model, away),
     ),
@@ -1261,6 +1390,74 @@ const questionMark = [
 /** The glyph of a scheme the switch offers, or none. */
 const schemeGlyph = (scheme: 'light' | 'dark'): ReadonlyArray<string> =>
   schemes.find((entry) => entry.scheme === scheme)?.glyph ?? [];
+
+/** The mark of GitHub, as GitHub publishes it, drawn on a square of sixteen in one color. */
+const githubMark =
+  'M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z';
+
+/** A star of five points, drawn on a square of sixteen as the glyphs of the editor are. */
+const starPath =
+  'M8 1.75l1.86 3.77 4.16.6-3.01 2.94.71 4.14L8 11.25l-3.72 1.95.71-4.14L1.98 6.12l4.16-.6z';
+
+/** The name of the link to the repository, its title too, which carries the count of its stars as it stands, where one is known; no change of it is announced, as no live region holds it. */
+export const repositoryNameOf = (count: number | null): string =>
+  count === null
+    ? 'Star Falkara Workspace on GitHub'
+    : `Star Falkara Workspace on GitHub, ${count} ${count === 1 ? 'star' : 'stars'}`;
+
+/** The label of the link after its star: the count written short, fading in as the first of a visit and rolling in from below later, while the one before rolls up and out over it, each motion played as its style comes on, so that the element of the count stays and hydration adopts it; or the word Star where no count is known, which the first paint replaces with the count the browser kept from a visit before, `data-stars`, as `src/Styles.css` says. */
+const starLabel = EditorDef.fragment((h, stars: EditorModel['stars']) =>
+  styled(
+    h.span.attrs({
+      'aria-hidden': 'true',
+      'data-stars': stars.count === null ? 'waiting' : 'counted',
+    }),
+    styles.starLabel,
+    stars.count !== null && styles.starLabelWidth(Stars.shortOf(stars.count).length),
+  ).children(
+    styled(
+      h.span,
+      styles.starCount,
+      stars.count === null && styles.starWord,
+      stars.motion === 'fade' && styles.starCountFading,
+      stars.motion === 'roll' && styles.starCountRolling,
+    ).children(stars.count === null ? 'Star' : Stars.shortOf(stars.count)),
+    stars.motion === 'roll' && stars.before !== null
+      ? styled(h.span, styles.starCount, styles.starCountLeaving).children(
+          Stars.shortOf(stars.before),
+        )
+      : null,
+  ),
+);
+
+/**
+ * The link to the repository of Falkara Workspace on GitHub, beside the wordmark, which opens it in a new tab: the mark of GitHub, a hairline, a star, which pulses as a new count rolls in, and the label of its count. It is a link out and no connection, so a source connected below never changes it.
+ */
+const repositoryLink = EditorDef.fragment((h, stars: EditorModel['stars']) =>
+  styled(
+    h.a.attrs({
+      href: Stars.repositoryUrl,
+      target: '_blank',
+      rel: 'noreferrer',
+      title: repositoryNameOf(stars.count),
+      'aria-label': repositoryNameOf(stars.count),
+    }),
+    repositoryMarker,
+    styles.repository,
+  ).children(
+    styled(
+      h.svg.attrs({ viewBox: '0 0 16 16', width: '14', height: '14', 'aria-hidden': 'true' }),
+      styles.githubMark,
+    ).children(h.path.attr('d', githubMark)),
+    styled(h.span.attr('aria-hidden', 'true'), styles.repositoryDivider),
+    styled(
+      h.svg.attrs({ viewBox: '0 0 16 16', width: '14', height: '14', 'aria-hidden': 'true' }),
+      styles.star,
+      stars.motion === 'roll' && styles.starPulse,
+    ).children(h.path.attr('d', starPath)),
+    starLabel(h, stars),
+  ),
+);
 
 /** The buttons at the end of the top row of the start screen, quiet glyphs that say what they do. The theme, a sun or a moon for the scheme in use, which opens the menu of the file there with the theme alone, anchored to it while the start screen shows; the scheme in use is known only to the document, as it follows the system until the person chooses, so both glyphs are drawn and `src/Styles.css` shows the one of the scheme in use from the first paint. And the question mark, which opens the sheet of the keys. */
 const startButtons = EditorDef.fragment((h, model: EditorModel, away: boolean) =>

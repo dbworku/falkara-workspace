@@ -14,6 +14,7 @@ import {
   boundsOfBox,
   isDirty,
   isExpert,
+  frameOf,
   isBlank,
   isFlowing,
   isRunOffered,
@@ -109,9 +110,10 @@ const styles = stylex.create({
     color: stylex.env.color.ground,
     fontWeight: 600,
   },
-  // The canvas panel is the view the canvas is panned and zoomed in, which the editor draws itself rather than scroll: what lies beyond its edges is clipped, and a press on it drags a marquee, or pans the view by a touch, rather than scroll the page. Clipped rather than hidden, as a box that overflows a hidden panel still lets the browser scroll it, as it did when focus moved within it, which shifted the clusters over the canvas and every point a pointer gives against the view. It shows the ground, the lowest level, under the panels on either side, and a ring of the accent inside its edge while it has the keyboard's focus.
+  // The canvas panel is the view the canvas is panned and zoomed in, which the editor draws itself rather than scroll: what lies beyond its edges is clipped, and a press on it drags a marquee, or pans the view by a touch, rather than scroll the page. Clipped rather than hidden, as a box that overflows a hidden panel still lets the browser scroll it, as it did when focus moved within it, which shifted the clusters over the canvas and every point a pointer gives against the view. It fills the window, the ground and its grid running under the panels that float over it, and has a ring of the accent inside its edge while it has the keyboard's focus.
   stage: {
-    position: 'relative',
+    position: 'absolute',
+    inset: 0,
     minWidth: 0,
     overflow: 'clip',
     backgroundColor: stylex.env.color.ground,
@@ -143,10 +145,11 @@ const styles = stylex.create({
   refusal: {
     color: stylex.env.color.danger,
   },
-  // The two clusters of controls that stay over the canvas, in one row along its bottom, the margin off its edges: the navigation at the start, and the actions in the middle, as the room after the navigation is as wide as the navigation itself. Where the panel is too narrow for both, the actions wrap to a row above the navigation rather than lie over it. The row takes the pointer nowhere but on its clusters, so that the canvas around them stays the canvas.
-  dock: (margin: number) => ({
+  // The two clusters of controls that stay over the canvas, in one row along the bottom of the free canvas, the margin above the bottom of the window: the navigation at its start, and the actions in its middle, as the room after the navigation is as wide as the navigation itself. The row runs from the palette to the inspector, or to the edge of the window where the inspector ends above it, `Geometry.frameOf`, and moves as a panel folds, is resized or changes its height, in 150 milliseconds, at once where the person asks for less motion. Where the free canvas is too narrow for both, the actions wrap to a row above the navigation rather than lie over it. The row takes the pointer nowhere but on its clusters, so that the canvas around them stays the canvas.
+  dock: (start: number, end: number, margin: number) => ({
     position: 'absolute',
-    insetInline: margin,
+    insetInlineStart: start,
+    insetInlineEnd: end,
     insetBlockEnd: margin,
     zIndex: 2,
     display: 'flex',
@@ -154,8 +157,11 @@ const styles = stylex.create({
     alignItems: 'flex-end',
     gap: margin,
     pointerEvents: 'none',
-    transitionDuration: { default: '180ms', '@media (prefers-reduced-motion: reduce)': '0s' },
-    transitionProperty: 'opacity, transform',
+    transitionDuration: {
+      default: '180ms, 180ms, 150ms, 150ms',
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
+    transitionProperty: 'opacity, transform, inset-inline-start, inset-inline-end',
     transitionTimingFunction: 'ease-out',
   }),
   // While the start screen shows the row is away, as nothing in it does anything there: faded out a little below its place, and inert, so that neither the pointer, the order of focus nor assistive technology finds it.
@@ -178,41 +184,49 @@ const styles = stylex.create({
   designCluster: {
     gap: stylex.env.space.half,
   },
-  // A button that does nothing for now, faded and refusing the pointer, its title saying why; it keeps its place in the order of focus, so that the title is found.
+  // Run while it cannot run: the same shape, in the film of the text with its words in the quieter color, clearly unavailable rather than pressed, refusing the pointer, its title saying why; it keeps its place in the order of focus, so that the title is found.
   unavailable: {
+    backgroundColor: {
+      default: `color-mix(in oklch, ${stylex.env.color.text} 8%, transparent)`,
+      ':hover': `color-mix(in oklch, ${stylex.env.color.text} 8%, transparent)`,
+    },
+    boxShadow: { default: 'none', ':hover': 'none' },
+    color: stylex.env.color.mutedText,
     cursor: 'not-allowed',
-    opacity: 0.45,
   },
-  // The notifications in the top right corner of the panel, the newest first, the margin off its edges, under the chip of the file where it lies there, never lower than the clusters at its bottom leave room for, in two rows, and never wider than the panel; they take the pointer nowhere but on themselves.
-  toasts: (top: number, margin: number, clearance: number) => ({
+  // The notifications at the top of the free canvas, at its end, the newest first, the margin off the top and off the inspector, under the chip of the file where it lies there, never lower than the clusters at its bottom leave room for, in two rows, and never wider than the free canvas; they take the pointer nowhere but on themselves.
+  toasts: (top: number, end: number, room: number, clearance: number) => ({
     position: 'absolute',
     insetBlockStart: top,
-    insetInlineEnd: margin,
+    insetInlineEnd: end,
     zIndex: 3,
     display: 'flex',
     flexDirection: 'column',
     gap: stylex.env.space.one,
-    width: `min(22rem, calc(100% - ${margin * 2}px))`,
+    width: `min(22rem, ${room}px)`,
     maxHeight: `calc(100% - ${top + clearance}px)`,
     overflow: 'hidden',
     pointerEvents: 'none',
+    transitionDuration: { default: '150ms', '@media (prefers-reduced-motion: reduce)': '0s' },
+    transitionProperty: 'inset-inline-end',
+    transitionTimingFunction: 'ease-out',
   }),
-  // The chip of the design file in the top right corner of the canvas, while the inspector is folded: its name, the dot of unsaved changes and the menu of the file, on a raised card as a cluster is.
-  fileChip: (margin: number) => ({
+  // The chip of the design file at the top of the free canvas, at its end beside the rail of the inspector, while the inspector is folded: its name, the dot of unsaved changes and the menu of the file, in the shell of a cluster.
+  fileChip: (top: number, end: number, room: number) => ({
     position: 'absolute',
-    insetBlockStart: margin,
-    insetInlineEnd: margin,
+    insetBlockStart: top,
+    insetInlineEnd: end,
     zIndex: 3,
     display: 'flex',
     alignItems: 'center',
     gap: stylex.env.space.one,
-    maxWidth: `calc(100% - ${margin * 2}px)`,
+    maxWidth: room,
     paddingBlock: stylex.env.space.half,
     paddingInlineStart: stylex.env.space.oneAndHalf,
     paddingInlineEnd: stylex.env.space.half,
-    borderRadius: stylex.env.space.oneAndHalf,
+    borderRadius: 14,
     backgroundColor: stylex.env.color.raised,
-    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 35%, transparent), 0 4px 16px color-mix(in oklch, black 18%, transparent)`,
+    boxShadow: `inset 0 0 0 1px color-mix(in oklch, ${stylex.env.color.border} 30%, transparent), 0 10px 30px -12px light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.5)), 0 1px 3px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.07))`,
     fontSize: stylex.env.fontSize.small,
     fontWeight: 600,
   }),
@@ -252,10 +266,13 @@ const styles = stylex.create({
     animationName: fadeIn,
     animationTimingFunction: 'ease-out',
   },
-  // The hints of the blank canvas: one quiet line in the middle of the canvas, its hints apart by space alone, wrapped on a narrow canvas; they take no pointer, so that a double click on them adds a box as anywhere on the canvas.
+  // The hints of the blank canvas: one quiet line in the middle of the free canvas, its hints apart by space alone, wrapped on a narrow canvas; they take no pointer, so that a double click on them adds a box as anywhere on the canvas.
+  hintsAt: (start: number, end: number) => ({
+    insetInlineStart: start,
+    insetInlineEnd: end,
+  }),
   hints: {
     position: 'absolute',
-    insetInline: stylex.env.space.two,
     insetBlockStart: '50%',
     display: 'flex',
     flexWrap: 'wrap',
@@ -721,8 +738,13 @@ const portRow = EditorDef.fragment((h, name: string, labelled: boolean) => [
 ]);
 
 /** The hints of the blank canvas, one quiet line in its middle until the first box: how to add a box, search and open a file, their keys drawn as keys. */
-const hints = EditorDef.fragment((h) =>
-  styled(h.p.key('hints'), styles.hints, styles.fading).children(
+const hints = EditorDef.fragment((h, frame: Geometry.Frame) =>
+  styled(
+    h.p.key('hints'),
+    styles.hints,
+    styles.hintsAt(frame.start + 16, frame.end + 16),
+    styles.fading,
+  ).children(
     [
       ['Double-click', 'to add a box'],
       ['Tab', 'to search'],
@@ -742,6 +764,9 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
   // Whether the canvas shows the start screen, and whether it is blank, an empty design the person chose to draw on.
   const starting = isStarting(model);
   const blank = isBlank(model);
+  // The free canvas between the floating panels, which the hints, the notifications and the clusters lie in.
+  const frame = frameOf(model);
+  const free = (model.panel?.width ?? Number.POSITIVE_INFINITY) - frame.start - frame.end;
   const placed = model.design.boxes.map(placedOf(model.design, isExpert(model)));
   // The place of every box, which every wire goes around.
   const obstacles = model.design.boxes.map(boundsOfBox);
@@ -1359,7 +1384,7 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
           }),
         ),
         // The hints of the blank canvas.
-        blank ? [hints(h)] : [],
+        blank ? [hints(h, frame)] : [],
         // While Space is held, a press anywhere on the canvas pans the view.
         model.spaceHeld
           ? [
@@ -1372,12 +1397,16 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
           : [],
         quickSearch(h, model, cardAt),
         contextMenu(h, model, cardAt),
-        // While the inspector is folded, the design file stays named in the top right corner, with its menu.
+        // While the inspector is folded, the design file stays named at the top of the free canvas beside its rail, with its menu.
         model.inspectorFolded
           ? [
               styled(
                 h.div.key('file').attrs({ role: 'group', 'aria-label': 'Design file' }),
-                styles.fileChip(Geometry.floatMargin),
+                styles.fileChip(
+                  Geometry.floatMargin,
+                  frame.end,
+                  Math.max(free - Geometry.floatMargin * 2, 0),
+                ),
               )
                 .on('pointerdown', () => undefined)
                 .on('click', () => undefined)
@@ -1403,14 +1432,15 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
                 ),
             ]
           : [],
-        // The notifications, the newest first, three at most, under the chip of the file where it lies in their corner.
+        // The notifications, the newest first, three at most, at the top of the free canvas at its end, under the chip of the file where it lies there.
         styled(
           h.div.attrs({ role: 'region', 'aria-label': 'Notifications' }),
           styles.toasts(
             model.inspectorFolded
               ? Geometry.floatMargin * 2 + Geometry.clusterHeight
               : Geometry.floatMargin,
-            Geometry.floatMargin,
+            frame.end,
+            Math.max(free - Geometry.floatMargin * 2, 0),
             Geometry.fitInsets.bottom,
           ),
         ).children(
@@ -1464,7 +1494,7 @@ export const stage = EditorDef.fragment((h, model: EditorModel) => {
         // The two clusters along the bottom of the canvas, the only controls that stay on it; the actions only where a checker of the image of the palette answers, as nothing else checks a design. While the start screen shows they are away, and come in as it is left; their keys work as ever.
         styled(
           h.div.attrs(starting ? { inert: '', 'data-away': '' } : {}),
-          styles.dock(Geometry.floatMargin),
+          styles.dock(frame.start, frame.barsEnd, Geometry.floatMargin),
           starting && styles.dockAway,
         ).children(
           styled(h.div, styles.dockSide).children(navigation(h, model)),

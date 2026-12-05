@@ -12,6 +12,9 @@ export const fade = Duration.millis(300);
 /** How long the hues of the background take to shift to those of a mode chosen. */
 const shift = Duration.millis(600);
 
+/** How many times smaller on each side the field is drawn than the window it fills, which the browser scales up as it composes the page: the field is soft color with no edge or detail, so a quarter of the size looks the same and the GPU draws a sixteenth of the pixels for every frame. */
+const reduction = 4;
+
 /** The colors the living background drifts through, as the scheme the canvas is drawn in gives them: the ground it rests on, the warm paper and the two hues of the mode close to it. */
 interface Colors {
   readonly ground: string;
@@ -154,7 +157,8 @@ const drift = (
     const canvas = yield* Effect.acquireRelease(
       Effect.sync(() => {
         const created = document.createElement('canvas');
-        created.style.cssText = `position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity ${still ? 0 : Duration.toMillis(fade)}ms ease-out`;
+        // Laid out at a `reduction` of the size of the element and scaled up to fill it, so that the shader, which sizes its drawing by the layout of its canvas, draws the smaller field.
+        created.style.cssText = `position:absolute;top:0;left:0;width:${100 / reduction}%;height:${100 / reduction}%;transform:scale(${reduction});transform-origin:0 0;opacity:0;transition:opacity ${still ? 0 : Duration.toMillis(fade)}ms ease-out`;
         node.append(created);
         return created;
       }),

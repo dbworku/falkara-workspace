@@ -21,6 +21,7 @@ import {
   quickOptionsOf,
   selectedBoxesOf,
   toCanvas,
+  viewportMiddleOf,
 } from '#src/EditorDefinition';
 import * as Geometry from '#src/Geometry';
 import { fileItem, menuItem, quickAddField } from '#src/MenuView';
@@ -163,11 +164,7 @@ export const menuUpdate = {
             ),
             (bounds) => ({ x: bounds.x + bounds.width, y: bounds.y }),
           ),
-          () =>
-            toCanvas($.model, {
-              x: ($.model.panel?.x ?? 0) + ($.model.panel?.width ?? 0) / 2,
-              y: ($.model.panel?.y ?? 0) + ($.model.panel?.height ?? 0) / 2,
-            }),
+          () => toCanvas($.model, viewportMiddleOf($.model)),
         ),
         target: $.model.selected,
       },

@@ -5,3 +5,6 @@ export const cardMarker = stylex.defineMarker();
 
 /** The marker of a segment of the slider of the mode on the start screen, which its name reads the pointer on, so that the name of a segment not chosen rises to ink under the pointer while its glyph and its second line stay as they are. */
 export const segmentMarker = stylex.defineMarker();
+
+/** The marker of the link to the repository beside the wordmark, which its star reads the pointer on, so that the star fills while the link is pointed at. */
+export const repositoryMarker = stylex.defineMarker();

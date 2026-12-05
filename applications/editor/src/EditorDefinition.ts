@@ -404,6 +404,10 @@ export const EditorModel = Schema.Struct({
   inspectorWidth: Schema.Finite,
   /** Whether the inspector is folded to its rail. */
   inspectorFolded: Schema.Boolean,
+  /** The height of the inspector as the browser lays it out, as tall as its content up to the bottom of the window, which the row of the clusters reaches under where it ends above them; unknown until it is measured. */
+  inspectorHeight: Schema.NullOr(Schema.Finite),
+  /** The panels a window too narrow for the free canvas folded, rather than the person, which unfold again as the window gives room, until the person folds or unfolds them. */
+  windowFolded: Schema.Struct({ palette: Schema.Boolean, inspector: Schema.Boolean }),
   /** Whether the person has left the start screen, by Start your own, Escape, a design opened or any change of the design, so that an empty design is a blank canvas to draw on; New design brings the start screen back. */
   started: Schema.Boolean,
   /** The providers of repositories the editor offers, as `Repositories` says as the editor starts, none until then. */
@@ -426,6 +430,12 @@ export const EditorModel = Schema.Struct({
   check: Schema.NullOr(Check),
   /** What the checker beside the editor offers, as it answered `/design/capabilities` once the editor started, where it holds the image the palette was written from; none while it has not answered, where no checker answers, as on a site deployed without one, and where it holds another image, which a notification says. */
   capabilities: Schema.NullOr(Capabilities.Offer),
+  /** The count of the stars of the repository of Falkara Workspace on GitHub that the link beside the wordmark shows, as `Stars` last gave it, none while none is known, as the link then shows the word Star; the count it showed before, while the change rolls; and how the count came in: at once, fading in as the first count of a visit, or rolling in from the one before. */
+  stars: Schema.Struct({
+    count: Schema.NullOr(Schema.Int),
+    before: Schema.NullOr(Schema.Int),
+    motion: Schema.Literals(['none', 'fade', 'roll']),
+  }),
 });
 
 /** What the editor holds. */
@@ -784,7 +794,42 @@ export const problemsOf = (model: EditorModel): ReadonlyArray<Diagnostics.Refusa
     onSome: (diagnostics) => diagnostics.refusals,
   });
 
-/** The view that shows boxes of the design whole, as large as the canvas panel allows but no larger than a largest zoom, if the browser gave the size of the panel and there are boxes to show. */
+/** The frame of the editor over its canvas as the model lays it out, `Geometry.frameOf`: the palette and the inspector at their widths or as rails, the inspector as high as the browser last laid it out. */
+export const frameOf = (model: EditorModel): Geometry.Frame =>
+  Geometry.frameOf(
+    model.rail ? Geometry.railWidth : model.paletteWidth,
+    {
+      width: model.inspectorFolded ? Geometry.railWidth : model.inspectorWidth,
+      height: model.inspectorHeight,
+    },
+    model.panel?.height ?? null,
+  );
+
+/** The room of the free canvas a fitted view shows boxes in, `Geometry.roomOf`, in a canvas panel of a size. */
+export const roomOf = (
+  model: EditorModel,
+  panel: { readonly width: number; readonly height: number },
+): Geometry.Bounds => Geometry.roomOf(frameOf(model), panel);
+
+/** The middle of the free canvas, in CSS pixels of the canvas panel, where a box chosen in the palette is placed and the quick search opens, and which a step of the zoom keeps where it is. */
+export const middleOf = (
+  model: EditorModel,
+  panel: { readonly width: number; readonly height: number },
+): Position => {
+  const room = roomOf(model, panel);
+  return { x: room.x + room.width / 2, y: room.y + room.height / 2 };
+};
+
+/** The middle of the free canvas in the viewport, where the quick search opens with nothing to open it beside, or the corner of the viewport while the browser has not given the size of the panel. */
+export const viewportMiddleOf = (model: EditorModel): Position =>
+  model.panel === null
+    ? { x: 0, y: 0 }
+    : {
+        x: model.panel.x + middleOf(model, model.panel).x,
+        y: model.panel.y + middleOf(model, model.panel).y,
+      };
+
+/** The view that shows boxes of the design whole, as large as the free canvas allows but no larger than a largest zoom, if the browser gave the size of the panel and there are boxes to show. */
 export const fitOf = (
   model: EditorModel,
   design: Design,
@@ -796,7 +841,7 @@ export const fitOf = (
       Option.fromNullishOr(
         Geometry.union(design.boxes.filter((box) => ids.includes(box.id)).map(boundsOfBox)),
       ),
-      (bounds) => Geometry.fit(bounds, panel, largest),
+      (bounds) => Geometry.fit(bounds, roomOf(model, panel), largest),
     ),
   );
 
@@ -950,6 +995,8 @@ export const EditorMessage = UiSchema.TaggedEnum({
     width: Schema.Finite,
     height: Schema.Finite,
   },
+  /** The browser laid the inspector out at a height, as its content grows or shrinks or the window changes. */
+  ResizedInspector: { height: Schema.Finite },
   /** A wheel or a trackpad scrolled over the canvas, at a place in the viewport, by a distance in CSS pixels on each axis, with Command or Control held or as a pinch of a trackpad, which zooms, or without, which pans. */
   WheeledCanvas: {
     x: Schema.Finite,
@@ -1094,6 +1141,10 @@ export const EditorMessage = UiSchema.TaggedEnum({
   ClickedStartOwn: {},
   /** `Repositories` said which providers it offers, as the editor starts. */
   AnsweredSources: { providers: Schema.Array(Provider) },
+  /** `Stars` gave the count of the stars of the repository on GitHub, or none where none is known; whether it is the count the browser kept from a visit before, which the first paint showed already, and whether the person asks for less motion. */
+  AnsweredStars: { count: Schema.NullOr(Schema.Int), kept: Schema.Boolean, still: Schema.Boolean },
+  /** The count of the stars rolled in, so that the count before it leaves the document. */
+  RolledStars: {},
   /** A source of a provider was pressed, on the start screen or in the menu of the design file: it connects where the person is not connected, and opens the picker where they are. */
   ClickedSource: { provider: Provider },
   /** The sign-in of a provider connected the person, to the account of a name. */
