@@ -12,10 +12,9 @@ import Translation.Rules
 import all Binding.Effect.Model
 import all Falkara.Simulation.Coalgebra
 import all Falkara.Simulation.Coalgebra.MealyMachine
--- The box of the complement, which the palette names and the rules of the translator bring into
--- the environment of a program, whole, as this check runs the design in its own environment and
--- the operation of the box reads the comment of the box.
-import all Workspace.Box.Complement
+-- The box Not, which the palette names and a program brings into its environment, whole, as this
+-- check runs the design in its own environment and the operation of the box reads its comment.
+import all Workspace.Box.BooleanAlgebra.Not
 
 /-!
 # Wiring

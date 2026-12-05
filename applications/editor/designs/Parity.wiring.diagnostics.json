@@ -19,12 +19,12 @@
   },
   "terms": {
     "box-3": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ Workspace.Box.complement operands",
+      "lean": "MealyMachine.ofFunction fun operands ↦ Workspace.Notion.Order.complement operands",
       "effect": "MealyMachine.ofFunction((operands: boolean) => !operands)",
       "binding": "box3"
     },
     "box-4-negation": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ Workspace.Box.complement operands",
+      "lean": "MealyMachine.ofFunction fun operands ↦ Workspace.Notion.Order.complement operands",
       "effect": "MealyMachine.ofFunction((operands: boolean) => !operands)",
       "binding": "box4Negation"
     },
@@ -44,7 +44,7 @@
       "binding": "box4Or"
     },
     "box-7-negation": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ Workspace.Box.complement operands",
+      "lean": "MealyMachine.ofFunction fun operands ↦ Workspace.Notion.Order.complement operands",
       "effect": "MealyMachine.ofFunction((operands: boolean) => !operands)",
       "binding": "box7Negation"
     },

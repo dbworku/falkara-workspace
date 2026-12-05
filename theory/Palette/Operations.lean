@@ -21,8 +21,8 @@ the conjunction, the disjunction, and the negation, and the material implication
 the equivalence, and the difference, the Heyting implication, the symmetric difference, the
 bi-implication, and the difference of Mathlib, and the choice of one of two rational numbers by a
 boolean, {name}`cond`. An operation whose box a module of its own under {lit}`Workspace.Box` states,
-as the negation does, takes its ports and its description from the declaration of that module,
-which the palette names rather than imports, as the palette imports no mathematical module.
+as the negation does, takes everything but its place in the palette from the declaration of that
+module, which the palette names rather than imports, as the palette imports no mathematical module.
 -/
 
 public section
@@ -36,9 +36,8 @@ def operations : Lean.MetaM (List Operation) := do
   let both := [("first", Operand.boolean), ("second", Operand.boolean)]
   let applied := Operation.applied
   let decided := Operation.decided
-  -- The negation is the box of the complement, {lit}`Workspace.Box.complement`, which the rules of
-  -- the translator bring into the environment the program runs in.
-  let not ← Operation.ofBox "not" .booleanAlgebra .boolean `Workspace.Box.complement
+  -- The negation is the box Not, which the programs bring into the environment they run in.
+  let not ← Operation.ofBox `Workspace.Box.BooleanAlgebra.not
   return [
     { name := "add", category := .field, ports := two, value := .rational,
       description := "The sum of two rational numbers, the addition of their field.",

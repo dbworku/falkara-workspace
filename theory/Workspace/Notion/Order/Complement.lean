@@ -15,11 +15,11 @@ The module defines the complement.
 
 public section
 
-namespace Workspace.Box
+namespace Workspace.Notion.Order
 
 /-- The complement of an element.
 
 {name}`Compl.compl` -/
 abbrev complement := @Compl.compl
 
-end Workspace.Box
+end Workspace.Notion.Order

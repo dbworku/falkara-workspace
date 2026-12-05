@@ -972,16 +972,16 @@ export const operations: ReadonlyArray<Palette.Operation> = [
   {
     primitive: {
       name: 'Operation.not',
-      declaration: 'Workspace.Box.complement',
+      declaration: 'Workspace.Box.BooleanAlgebra.not',
       title: 'Not',
-      description: 'The complement of an element.',
+      description: 'Whether a boolean does not hold, its negation.',
       typeParameters: [],
       inputs: [{ name: 'value', type: { _tag: 'Boolean' } }],
       outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],
       parameters: [],
       leaf: false,
       delay: false,
-      source: { lean: `Workspace.Box.complement value`, effect: `!value` },
+      source: { lean: `Workspace.Notion.Order.complement value`, effect: `!value` },
     },
     category: 'booleanAlgebra',
     operate: (value: boolean): boolean => !value,
@@ -1313,4 +1313,4 @@ export const derived: ReadonlyArray<Palette.Derived> = [
 ];
 
 /** The identity of the image of the checker that the primitives go with, which the checker gives on `/design/capabilities`. */
-export const image = '42213fe1614aed88';
+export const image = '5158cac4fa270090';

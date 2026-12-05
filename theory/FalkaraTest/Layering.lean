@@ -79,10 +79,11 @@ public section
 
 open Lean
 
-/-- The layers of the core, the theory, the boxes of Falkara Workspace, the translation, the
-binding, the syntax of TypeScript, the checker, the translator, the palette, the design, and the
-export, from the bottom up, and the semantics and the certificate beside them, each by its name
-and the prefixes of the names of its modules. A module lies in the layer of its longest prefix. -/
+/-- The layers of the core, the theory, the notions and the boxes of Falkara Workspace, the
+translation, the binding, the syntax of TypeScript, the checker, the translator, the palette, the
+design, and the export, from the bottom up, and the semantics and the certificate beside them, each
+by its name and the prefixes of the names of its modules. A module lies in the layer of its longest
+prefix. -/
 def layers : List (String × List Name) := [
   ("Core", [`Core]),
   ("Linter", [`Falkara.Linter]),
@@ -91,6 +92,7 @@ def layers : List (String × List Name) := [
   ("Presentation", [`Falkara.Presentation]),
   ("Cli", [`Falkara.Cli]),
   ("Circuits", [`Falkara.Circuits]),
+  ("Notion", [`Workspace.Notion]),
   ("Box", [`Workspace.Box]),
   ("Translation", [`Translation]),
   ("Binding", [`Binding]),

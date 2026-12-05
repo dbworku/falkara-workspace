@@ -49,8 +49,9 @@ public def main (arguments : List String) : IO Unit := do
   let theory := Lean.Name.mkStr `Falkara directoryOfTheory
   Translator.Lean.Source.enableInitializers
   let environment ← Lean.importModules
-    (((← Translator.Lean.Source.modulesOf directoryOfTheory) ++ [`Translation.Rules]).map
-      ({ module := · })).toArray {}
+    -- The boxes of Falkara Workspace, which the operations of the palette name.
+    (((← Translator.Lean.Source.modulesOf directoryOfTheory) ++
+        [`Translation.Rules, `Workspace]).map ({ module := · })).toArray {}
     (loadExts := true)
   let modules ← moduleNames.mapM fun moduleName ↦ do
     let module := moduleName.toName

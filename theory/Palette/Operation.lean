@@ -13,7 +13,7 @@ public import TypeScript.Syntax
 import Binding.Effect.Rules
 import Lean.DocString
 import Lean.Meta.AppBuilder
-import Lean.Meta.FunInfo
+import Lean.Meta.WHNF
 import TypeScript.Print
 
 /-!
@@ -23,9 +23,10 @@ The module defines what an operation of the palette of the editor is, a box of a
 that takes its operands at its input ports and gives the value of the operation at its output port:
 the type of its operands, the structure of Mathlib that it belongs to, which the palette groups the
 operations by, the bodies of the operations that apply a declaration or decide a relation, the
-operation of a box, which takes its ports and its description from the declaration of the box, and
-the primitive of the palette that every operation takes, with the function of TypeScript that the
-target Effect writes for the operation. The module {lit}`Palette.Operations` lists the operations.
+operation of a box, which takes its name, its category, its ports, the type of its value, and its
+description from the declaration of the box, and the primitive of the palette that every operation
+takes, with the function of TypeScript that the target Effect writes for the operation. The module
+{lit}`Palette.Operations` lists the operations.
 
 ## Implementation Notes
 
@@ -107,34 +108,62 @@ structure Operation where
   description : String
   /-- Gives the body of its term at the operands, given the operands in the order of the ports. -/
   body : List Lean.Expr → Lean.MetaM Lean.Expr
+  /-- The box that the operation is, which the palette names as its declaration, or none for an
+  operation that the palette states itself. -/
+  box : Option Lean.Name := none
 
 /-- Gives the body of an operation that applies a declaration to its operands, its instances found
 as Lean finds them. -/
 def Operation.applied (function : Lean.Name) (operands : List Lean.Expr) : Lean.MetaM Lean.Expr :=
   Lean.Meta.mkAppM function operands.toArray
 
-/-- Gives the operation of a box, a declaration that a module of its own under {lit}`Workspace.Box`
-states, of a name and a category, every operand and the value of a type, given the declaration of
-the box: its ports by the number of its explicit parameters, {lit}`value` for one and
-{lit}`first` and {lit}`second` for two, its description by the first paragraph of the comment of
-the declaration, and its body by the application of the declaration. Fails where the declaration
-is missing, has no comment in the environment, or takes another number of explicit parameters. -/
-def Operation.ofBox (name : String) (category : Category) (operand : Operand)
-    (box : Lean.Name) : Lean.MetaM Operation := do
-  let arity ← Lean.Meta.forallTelescope (← Lean.getConstInfo box).type fun binders _ ↦
-    binders.foldlM (fun count binder ↦ do
-      return if (← binder.fvarId!.getBinderInfo).isExplicit then count + 1 else count) 0
-  let names ← match arity with
-    | 1 => pure ["value"]
-    | 2 => pure ["first", "second"]
-    | _ => Lean.throwError m!"The box `{box}` takes {arity} operands, where a box takes one or two."
+/-- Gives the type of an operand that a type of Lean is, the rational numbers or the booleans, or
+none for another type. -/
+def Operand.of? (type : Lean.Expr) : Option Operand :=
+  if type.isConstOf `Rat then some .rational
+  else if type.isConstOf `Bool then some .boolean
+  else none
+
+/-- Gives the category of a box by the name of the structure of Mathlib that holds it after
+{lit}`Workspace.Box`, such as {lit}`BooleanAlgebra`, or none for another name. -/
+def Category.ofStructure? : String → Option Category
+  | "Field" => some .field
+  | "LinearOrder" => some .order
+  | "BooleanAlgebra" => some .booleanAlgebra
+  | _ => none
+
+/-- Gives the operation of a box, a declaration {lit}`Workspace.Box.<Structure>.<name>` in a module
+of its own, such as {lit}`Workspace.Box.BooleanAlgebra.not`, read from the declaration alone: its
+name by the last word of the declaration, its category by the structure that holds it, its ports
+by the names and the types of its parameters, the type of its value by the type that it gives, its
+description by the first paragraph of the comment of the declaration, and its body by the
+definition of the declaration at its operands. Fails where the declaration lies under no structure
+of a category, is missing, has no comment in the environment, or takes or gives a type that is no
+operand. -/
+def Operation.ofBox (box : Lean.Name) : Lean.MetaM Operation := do
+  let .str (.str container holder) name := box
+    | Lean.throwError m!"`{box}` is no box, a declaration `Workspace.Box.<Structure>.<name>`."
+  let some category := if container == `Workspace.Box then Category.ofStructure? holder else none
+    | Lean.throwError m!"`{box}` lies under no structure of a category of the palette."
+  let (ports, value) ← Lean.Meta.forallTelescope (← Lean.getConstInfo box).type
+    fun binders result ↦ do
+      let ports ← binders.toList.mapM fun binder ↦ do
+        let some operand := Operand.of? (← Lean.Meta.inferType binder)
+          | Lean.throwError m!"A parameter of the box `{box}` takes no operand."
+        return ((← binder.fvarId!.getUserName).toString, operand)
+      let some value := Operand.of? result
+        | Lean.throwError m!"The box `{box}` gives no operand."
+      return (ports, value)
   -- A module reads the comment of a declaration that it imports whole alone.
   let some comment ← Lean.findDocString? (← Lean.getEnv) box
     | Lean.throwError m!"The box `{box}` has no comment in this environment."
-  return { name, category, value := operand
-           ports := names.map (·, operand)
+  return { name, category, ports, value, box
            description := ((comment.splitOn "\n\n").headD "").trimAscii.toString
-           body := Operation.applied box }
+           -- The definition of the box, which the reading of the core reads as the notions that
+           -- it applies.
+           body := fun operands ↦ do
+             let applied ← Operation.applied box operands
+             return ((← Lean.Meta.unfoldDefinition? applied).getD applied).headBeta }
 
 /-- Gives the body of an operation that decides a relation of its operands, its instances found as
 Lean finds them. -/
@@ -192,7 +221,7 @@ def Operation.primitiveOf (operation : Operation) (rules : List Translation.Rule
       | none => Lean.throwError m!"`{operation.name}` applies its function to no operand."
     let .ok expression := template.instantiate names
       | Lean.throwError m!"The rule of `{function}` takes other arguments."
-    return some (toString (← Lean.Meta.ppExpr body), expression, function) :
+    return some (toString (← Lean.Meta.ppExpr body), expression, operation.box.getD function) :
       Lean.MetaM (Option (String × TypeScript.Expression × Lean.Name)))
     | Lean.throwError m!"`{operation.name}` has no term."
   let port := fun ((name, operand) : String × Operand) ↦

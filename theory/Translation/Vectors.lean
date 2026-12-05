@@ -9,7 +9,7 @@ public import Falkara.Presentation.Rational
 public import Falkara.Simulation.MonadicResumption
 
 import Translation.Command
-public import Workspace.Box.Complement
+public import Workspace.Notion.Order.Complement
 
 /-!
 # Vectors
@@ -436,9 +436,9 @@ def booleanSup : List Bool :=
 /-- The complement of two booleans in their Boolean algebra, their negation. -/
 def booleanCompl : List Bool := [true, false].map fun (value : Bool) ↦ valueᶜ
 
-/-- The box of the complement of Falkara Workspace at two booleans. -/
-def booleanComplementBox : List Bool :=
-  [true, false].map fun (value : Bool) ↦ Workspace.Box.complement value
+/-- The notion of the complement of Falkara Workspace at two booleans. -/
+def booleanComplementNotion : List Bool :=
+  [true, false].map fun (value : Bool) ↦ Workspace.Notion.Order.complement value
 
 /-- Whether the first of two booleans implies the second, for every pair of them. -/
 def booleanImplies : List Bool :=
@@ -575,7 +575,7 @@ translation_vector booleanNot Falkara.Translation.Vectors.booleanNot
 translation_vector booleanAnd Falkara.Translation.Vectors.booleanInf
 translation_vector booleanOr Falkara.Translation.Vectors.booleanSup
 translation_vector booleanNot Falkara.Translation.Vectors.booleanCompl
-translation_vector booleanNot Falkara.Translation.Vectors.booleanComplementBox
+translation_vector booleanNot Falkara.Translation.Vectors.booleanComplementNotion
 translation_vector booleanImplies Falkara.Translation.Vectors.booleanImplies
 translation_vector booleanExclusiveOr Falkara.Translation.Vectors.booleanExclusiveOr
 translation_vector booleanEquivalent Falkara.Translation.Vectors.booleanEquivalent

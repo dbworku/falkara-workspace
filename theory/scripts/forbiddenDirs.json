@@ -118,6 +118,7 @@
     "Semantics",
     "Certificate"
   ],
+  "Workspace.Notion": ["Workspace.Box"],
   "Translation": [
     "Binding",
     "TypeScript",
