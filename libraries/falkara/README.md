@@ -20,6 +20,8 @@ npx falkara workspace edit
 
 `create` scaffolds a new Workspace project, `export` writes a diagram of signals as its program, and `edit` serves the editor and its checker on this machine.
 
+A diagram that names a package, a library or a private one, is exported as that package: a directory named after it beside the diagram, or the one `-d` gives, with the program, its test and the root of the package in `src/`, written anew on every export, and the files of a fresh project of its kind, written once, its `package.json` depending on `@falkara/simulation`.
+
 ## Requirements
 
 | Requirement      | Supported                              |

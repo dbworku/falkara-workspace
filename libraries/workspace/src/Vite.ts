@@ -3,8 +3,8 @@ import type { UserConfig } from 'vite-plus';
 
 /**
  * The configuration of Vite+ that every project of Falkara Workspace starts from: how oxfmt formats
- * the project, which rules of oxlint hold beside the recommended rules of Effect, and what runs on
- * every staged file.
+ * the project, and which of its files it leaves as they are, which rules of oxlint hold beside the
+ * recommended rules of Effect, and what runs on every staged file.
  *
  * A project merges its own configuration into it with `mergeConfig` of Vite+, so that the project
  * takes every change of these settings with a new version of the package.
@@ -19,6 +19,8 @@ import type { UserConfig } from 'vite-plus';
  */
 export const workspace: UserConfig = {
   fmt: {
+    // The program of a design and its test, which `falkara workspace export` writes into the source of a package made from the design anew on every export, as the kernel of Lean gives them.
+    ignorePatterns: ['src/*.wiring.ts', 'src/*.wiring.test.ts'],
     singleQuote: true,
     sortImports: true,
   },

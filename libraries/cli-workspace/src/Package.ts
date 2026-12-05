@@ -1,3 +1,4 @@
+import simulationPackage from '@falkara/simulation/package.json' with { type: 'json' };
 import workspacePackage from '@falkara/workspace/package.json' with { type: 'json' };
 import { Match } from 'effect';
 import vitePlusPackage from 'vite-plus/package.json' with { type: 'json' };
@@ -34,6 +35,13 @@ export interface Project {
 const effect = packageJson.dependencies.effect;
 const platformNode = packageJson.devDependencies['@effect/platform-node'];
 const workspace = `^${workspacePackage.version}`;
+
+/**
+ * What the program of a design imports as it runs besides Effect, which a package made from the design depends on: Falkara Simulation, whose machines its boxes are, at the version this command line is released with.
+ */
+export const designDependencies: Readonly<Record<string, string>> = {
+  '@falkara/simulation': `^${simulationPackage.version}`,
+};
 
 // The tools that every project checks and tests itself with, at the versions this package checks and tests its templates with.
 const tools = {
@@ -96,9 +104,17 @@ const shippingOf = (project: Project): Shipping =>
  * takes and the version of the skeleton it starts from.
  *
  * @param project The name and the kind of the project.
+ * @param requires What its code imports as it runs besides Effect, as a package made from a design imports `designDependencies`; nothing for a project started empty.
  */
-export const manifestOf = (project: Project): string => {
-  const shipping: Shipping = shippingOf(project);
+export const manifestOf = (
+  project: Project,
+  requires: Readonly<Record<string, string>> = {},
+): string => {
+  const kind: Shipping = shippingOf(project);
+  const shipping: Shipping =
+    Object.keys(requires).length === 0
+      ? kind
+      : { ...kind, dependencies: { ...kind.dependencies, ...requires } };
   // The fields in the order that oxfmt sorts a `package.json` into, every field that a kind leaves out undefined, which the JSON leaves out in turn, so a new project passes its own check.
   const manifest = {
     name: project.name,

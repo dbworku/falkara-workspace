@@ -80,7 +80,8 @@
     "./Functor/ExponentFunctor": {
       "types": "./dist/Functor/ExponentFunctor.d.mts",
       "default": "./dist/Functor/ExponentFunctor.mjs"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"

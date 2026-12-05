@@ -32,7 +32,22 @@ const renamed: Readonly<Record<string, string>> = { gitignore: '.gitignore' };
  *
  * @param workspace What the run settled on for the new project.
  */
-export const forWorkspace = Effect.fnUntraced(function* (workspace: Workspace) {
+export const forWorkspace = (workspace: Workspace) => filesOf(workspace, true, {});
+
+/**
+ * The files a package made from a design starts with: those of a fresh workspace of its kind but the starter code under `src/`, whose place the program of the design takes, and a `package.json` that depends on what the program imports, `Package.designDependencies`.
+ *
+ * @param workspace The name and the kind of the package, as the design says them.
+ */
+export const forDesign = (workspace: Workspace) =>
+  filesOf(workspace, false, Package.designDependencies);
+
+// The files of the templates of a workspace, with or without their starter code under `src/`, and its `package.json` with the dependencies its code requires.
+const filesOf = Effect.fnUntraced(function* (
+  workspace: Workspace,
+  source: boolean,
+  requires: Readonly<Record<string, string>>,
+) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
@@ -47,7 +62,7 @@ export const forWorkspace = Effect.fnUntraced(function* (workspace: Workspace) {
         for (const entry of entries) {
           const absolute = path.join(root, entry);
           const info = yield* fileSystem.stat(absolute);
-          if (info.type !== 'File') {
+          if (info.type !== 'File' || (!source && entry.startsWith('src/'))) {
             continue;
           }
           files.push({
@@ -56,7 +71,7 @@ export const forWorkspace = Effect.fnUntraced(function* (workspace: Workspace) {
           });
         }
       }
-      files.push({ path: 'package.json', contents: Package.manifestOf(workspace) });
+      files.push({ path: 'package.json', contents: Package.manifestOf(workspace, requires) });
       return files;
     }),
   );
