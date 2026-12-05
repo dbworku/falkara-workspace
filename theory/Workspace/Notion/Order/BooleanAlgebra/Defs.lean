@@ -8,18 +8,18 @@ module
 public import Mathlib.Order.BooleanAlgebra.Defs
 
 /-!
-# Boolean Algebra
+# Definitions
 
-The module defines the Boolean algebra of the booleans.
+The module defines the notions of {lit}`Mathlib.Order.BooleanAlgebra.Defs` that the boxes build on.
 -/
 
 public section
 
-namespace Workspace.Notion.Order
+namespace Workspace.Notion
 
 /-- The Boolean algebra of the booleans.
 
 {name}`Bool.instBooleanAlgebra` -/
-abbrev booleanAlgebraOfBooleans := @Bool.instBooleanAlgebra
+abbrev Bool.instanceBooleanAlgebra := @_root_.Bool.instBooleanAlgebra
 
-end Workspace.Notion.Order
+end Workspace.Notion

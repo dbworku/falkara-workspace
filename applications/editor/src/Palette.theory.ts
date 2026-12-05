@@ -981,7 +981,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       parameters: [],
       leaf: false,
       delay: false,
-      source: { lean: `Workspace.Notion.Order.complement value`, effect: `!value` },
+      source: { lean: `Workspace.Notion.Complement.complement value`, effect: `!value` },
     },
     category: 'booleanAlgebra',
     operate: (value: boolean): boolean => !value,
@@ -1313,4 +1313,4 @@ export const derived: ReadonlyArray<Palette.Derived> = [
 ];
 
 /** The identity of the image of the checker that the primitives go with, which the checker gives on `/design/capabilities`. */
-export const image = '5158cac4fa270090';
+export const image = '28bb65dc96aaf601';

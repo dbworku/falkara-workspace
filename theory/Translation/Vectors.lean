@@ -9,7 +9,7 @@ public import Falkara.Presentation.Rational
 public import Falkara.Simulation.MonadicResumption
 
 import Translation.Command
-public import Workspace.Notion.Order.Complement
+public import Workspace.Notion.Order.Notation
 
 /-!
 # Vectors
@@ -438,7 +438,7 @@ def booleanCompl : List Bool := [true, false].map fun (value : Bool) ↦ value�
 
 /-- The notion of the complement of Falkara Workspace at two booleans. -/
 def booleanComplementNotion : List Bool :=
-  [true, false].map fun (value : Bool) ↦ Workspace.Notion.Order.complement value
+  [true, false].map fun (value : Bool) ↦ Workspace.Notion.Complement.complement value
 
 /-- Whether the first of two booleans implies the second, for every pair of them. -/
 def booleanImplies : List Bool :=

@@ -8,18 +8,18 @@ module
 public import Mathlib.Order.Notation
 
 /-!
-# Complement
+# Notation
 
-The module defines the complement.
+The module defines the notions of {lit}`Mathlib.Order.Notation` that the boxes build on.
 -/
 
 public section
 
-namespace Workspace.Notion.Order
+namespace Workspace.Notion
 
 /-- The complement of an element.
 
 {name}`Compl.compl` -/
-abbrev complement := @Compl.compl
+abbrev Complement.complement := @_root_.Compl.compl
 
-end Workspace.Notion.Order
+end Workspace.Notion

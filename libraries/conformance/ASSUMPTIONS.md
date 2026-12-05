@@ -369,7 +369,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 ### `booleanNot`
 
-- Read from: `Bool.not`, `Compl.compl` at `Bool`, `Workspace.Notion.Order.complement` at `Bool`
+- Read from: `Bool.not`, `Compl.compl` at `Bool`, `Workspace.Notion.Complement.complement` at `Bool`
 - Written as: `!$0`
 - Assumes: `!a` holds where `a` does not
 - Vectors: `Falkara.Translation.Vectors.booleanNot`, `Falkara.Translation.Vectors.booleanCompl`, `Falkara.Translation.Vectors.booleanComplementNotion`
