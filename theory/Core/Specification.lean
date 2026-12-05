@@ -55,9 +55,9 @@ inductive Draw where
   | result (left right : Draw)
   /-- A record of the data of its fields, by their names. -/
   | record (fields : List (String × Draw))
-  /-- The table of a function from a type variable, the data of its value at each of the three
-  values, which the function reads under the name of its parameter. -/
-  | table (parameter : String) (result : Draw)
+  /-- The table of a function from type variables, the data of its value at each tuple of three
+  values, which the function reads under the names of its parameters. -/
+  | table (parameters : List String) (result : Draw)
   /-- A computation that reads requirements and may fail, as the result of the data of the value
   that it fails with or of the value that it gives. -/
   | computation (failure value : Draw)

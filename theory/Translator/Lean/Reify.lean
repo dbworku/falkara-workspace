@@ -146,6 +146,16 @@ def fieldTypesOf (name : Lean.Name) (parameters : Array Lean.Expr) :
       return (field, fieldType)
     | _ => Lean.throwError (Refusal.render (.noField (name ++ field)))
 
+/-- Gives the domain and codomain of a morphism of the category of types, where a type is one. -/
+def morphismOf? (rules : List Translation.Rule) (type : Lean.Expr) :
+    Option (Lean.Expr × Lean.Expr) :=
+  match type.getAppArgs with
+  | #[_, _, domain, codomain] =>
+    if isApplicationOf rules .hom type then some (domain, codomain) else none
+  | #[domain, codomain] =>
+    if isApplicationOf rules .typeHom type then some (domain, codomain) else none
+  | _ => none
+
 mutual
 
 /-- Tells whether a type of the theory is a type of data: a rational number, a string, a boolean, an
@@ -520,13 +530,7 @@ def polaritiesOf (rules : List Translation.Rule) :
         (← polaritiesOf rules fuel parameter positive body)
     | _ =>
       -- A morphism takes its domain and gives its codomain, as a function type does.
-      let morphism := match type.getAppArgs with
-        | #[_, _, domain, codomain] =>
-          if isApplicationOf rules .hom type then some (domain, codomain) else none
-        | #[domain, codomain] =>
-          if isApplicationOf rules .typeHom type then some (domain, codomain) else none
-        | _ => none
-      if let some (domain, codomain) := morphism then
+      if let some (domain, codomain) := morphismOf? rules type then
         return (← polaritiesOf rules fuel parameter (!positive) domain) ++
           (← polaritiesOf rules fuel parameter positive codomain)
       -- An object of a functor whose declaration names its fields varies with every field alike.

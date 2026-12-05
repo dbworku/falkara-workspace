@@ -96,7 +96,7 @@ def Core.Term.mentions : Nat → String → Core.Term → Bool
     | .array elements => elements.any (Core.Term.mentions fuel name)
     | .element inner _ | .field inner _ | .morphism inner | .functorMap _ inner =>
       Core.Term.mentions fuel name inner
-    | .pair _ first second | .apply first second | .applyMorphism first second =>
+    | .pair _ first second | .applyMorphism first second =>
       Core.Term.mentions fuel name first || Core.Term.mentions fuel name second
     | .lambda _ body _ => Core.Term.mentions fuel name body
     | .bind bound value body =>
@@ -122,13 +122,12 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
     | .element inner index => return .element (← erase inner) index
     | .field inner field => return .field (← erase inner) field
     | .pair fields first second => return .pair fields (← erase first) (← erase second)
-    | .apply function argument => return .apply (← erase function) (← erase argument)
     | .call function arguments => return .call (← erase function) (← arguments.mapM erase)
     | .morphism function => return .morphism (← erase function)
     | .functorMap functor morphism => return .functorMap functor (← erase morphism)
     | .applyMorphism morphism argument =>
       return .applyMorphism (← erase morphism) (← erase argument)
-    | .lambda binder body result => return .lambda binder (← erase body) result
+    | .lambda binders body result => return .lambda binders (← erase body) result
     | .bind bound value body => return .bind bound (← erase value) (← erase body)
     | .construct reference carrier fields =>
       return .construct reference carrier (← fields.mapM fun (field, value) ↦ do
@@ -138,20 +137,23 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
     | .primitive .monadMap [function, value] | .primitive .monadBind [value, function] => do
       let value ← erase value
       match ← erase function with
-      | .lambda { pattern := .name bound, .. } body _ => return .bind bound value body
-      | function => return .apply function value
+      | .lambda [{ pattern := .name bound, .. }] body _ => return .bind bound value body
+      | .lambda [{ pattern := .unit, .. }] body _ => return body
+      | .global ref [] => return .global ref [value]
+      | function => return .call function [value]
     | .primitive .monadMap₂ [function, first, second] => do
       let first ← erase first
       let second ← erase second
       -- The second value is bound after the first, so the two bind their names only where the
       -- second value names no variable of the name of the first.
       match ← erase function with
-      | function@(.lambda { pattern := .name firstBound, .. }
-          (.lambda { pattern := .name secondBound, .. } body _) _) =>
+      | function@(.lambda [{ pattern := .name firstBound, .. },
+          { pattern := .name secondBound, .. }] body _) =>
         if Core.Term.mentions fuel firstBound second then
-          return .apply (.apply function first) second
+          return .call function [first, second]
         else return .bind firstBound first (.bind secondBound second body)
-      | function => return .apply (.apply function first) second
+      | .global ref [] => return .global ref [first, second]
+      | function => return .call function [first, second]
     | .primitive primitive arguments => return .primitive primitive (← arguments.mapM erase)
 
 /-- Gives the domain of the first argument of an application: the constant that it applies, a
@@ -167,6 +169,24 @@ def TermTree.explicitOf (arguments : List TermArgument) : List TermTree :=
     | .mk tree true => some tree
     | .mk _ false => none
 
+/-- Gives the pair of field names for {lit}`fst` and {lit}`snd`, where a record names both. -/
+private def pairFieldsOf (fields : Option (List (Lean.Name × String))) : Option (String × String) :=
+  fields.bind fun names ↦ do return (← names.lookup `fst, ← names.lookup `snd)
+
+/-- Gives the core binder for a single binder of a function tree. -/
+private def binderOf (context : Elaborate.TermContext) (alone : Bool) (source : Lean.Expr)
+    (binder : TermBinder) : Except Refusal Core.Binder := do
+  if let some (fields, first, second) := binder.pair then
+    if first.hasMacroScopes || second.hasMacroScopes then throw (.unnamedBinder source)
+    return ⟨.pair (pairFieldsOf fields) (.name first.toString) (.name second.toString),
+      context.types.lookup binder.domain⟩
+  let isUnit := match binder.domain with
+    | .const unit _ => Translation.formerOf? context.rules unit == some .unit
+    | _ => false
+  if alone && isUnit && !binder.used then return ⟨.unit, none⟩
+  if binder.name.hasMacroScopes then throw (.unnamedBinder source)
+  return ⟨.name binder.name.toString, context.types.lookup binder.domain⟩
+
 /-- Gives the term of the core that the tree of a term takes, or refuses with the reason. -/
 def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Except Refusal Core.Term
   | 0, tree => throw (.fuel tree.source)
@@ -177,28 +197,19 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
     | .text value _ => pure (.text value)
     | .literal _ source | .other source => throw (.noTestExpression source)
     | .call function arguments _ => do
-      arguments.foldlM (fun applied argument ↦ return .apply applied (← translate argument))
-        (← translate function)
-    | .lambda name domain used body codomain source =>
-      -- The type of the value, where the reading types the type that the expected type gives.
+      match arguments with
+      | [] => translate function
+      | arguments => return .call (← translate function) (← arguments.mapM translate)
+    | .lambda binders body codomain source => do
       let result := codomain.bind (context.types.lookup ·)
-      match body with
-      | .destructure (.bound pair _) fields first second inner _ =>
-        if pair != name.toString then throw (.unboundPattern body.source)
-        else if first.hasMacroScopes || second.hasMacroScopes then throw (.unnamedBinder source)
-        else do
-          let names := fields.bind fun names ↦ do
-            return (← names.lookup `fst, ← names.lookup `snd)
-          return .lambda ⟨.pair names (.name first.toString) (.name second.toString),
-            context.types.lookup domain⟩ (← translate inner) result
-      | body =>
-        let isUnit := match domain with
-          | .const unit _ => Translation.formerOf? context.rules unit == some .unit
-          | _ => false
-        if isUnit && !used then return .lambda ⟨.unit, none⟩ (← translate body) result
-        else if name.hasMacroScopes then throw (.unnamedBinder source)
-        else
-          return .lambda ⟨.name name.toString, context.types.lookup domain⟩ (← translate body) result
+      match binders, body with
+      | [single], .destructure (.bound pair _) fields first second inner _ =>
+        if pair != single.name.toString then throw (.unboundPattern body.source)
+        let binder ← binderOf context true source { single with pair := some (fields, first, second) }
+        return .lambda [binder] (← translate inner) result
+      | binders, body =>
+        let alone := binders.length == 1
+        return .lambda (← binders.mapM (binderOf context alone source)) (← translate body) result
     | .bind name value body source =>
       if name.hasMacroScopes then throw (.unnamedBinder source)
       else return .bind name.toString (← translate value) (← translate body)
@@ -216,9 +227,7 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
       | some rule =>
         match rule.action, explicit with
         | .structural .pair, [first, second] => do
-          let names := fields.bind fun names ↦ do
-            return (← names.lookup `fst, ← names.lookup `snd)
-          return .pair names (← translate first) (← translate second)
+          return .pair (pairFieldsOf fields) (← translate first) (← translate second)
         | .structural .first, [pair] => return component (← translate pair) `fst 0
         | .structural .second, [pair] => return component (← translate pair) `snd 1
         | .structural .coercion, [function, argument] =>
@@ -275,7 +284,7 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
           | .streamUnfold, [step, seed] | .sequenceUnfold, [step, seed] => do
             let step ← translate step
             let seed ← translate seed
-            match fields.bind fun names ↦ do return (← names.lookup `fst, ← names.lookup `snd) with
+            match pairFieldsOf fields with
             | none => return .primitive primitive [step, seed]
             | some (first, second) =>
               -- A step that gives a record gives the pair of its fields, under names that the
@@ -291,11 +300,11 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
               let pair := Core.Term.pair none (.field (.bound result) first)
                 (.field (.bound result) second)
               let paired := match primitive with
-                | .sequenceUnfold => Core.Term.lambda ⟨.name current, none⟩
+                | .sequenceUnfold => Core.Term.lambda [⟨.name current, none⟩]
                     (.primitive .optionMap
-                      [.lambda ⟨.name result, none⟩ pair, .apply step (.bound current)])
-                | _ => .lambda ⟨.name current, none⟩
-                    (.bind result (.apply step (.bound current)) pair)
+                      [.lambda [⟨.name result, none⟩] pair, .call step [.bound current]])
+                | _ => .lambda [⟨.name current, none⟩]
+                    (.bind result (.call step [.bound current]) pair)
               return .primitive primitive [paired, seed]
           | .streamMapAccum, _ =>
             -- A step that gives a record refuses, as the template takes a pair apart, and no step
@@ -307,9 +316,9 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
             let mapped ← match function with
               | .apply projection _ [_, _] _ _ =>
                 if Translation.isStructural context.rules .first projection then
-                  pure (.lambda ⟨.name "value", none⟩ (component (.bound "value") `fst 0))
+                  pure (.lambda [⟨.name "value", none⟩] (component (.bound "value") `fst 0))
                 else if Translation.isStructural context.rules .second projection then
-                  pure (.lambda ⟨.name "value", none⟩ (component (.bound "value") `snd 1))
+                  pure (.lambda [⟨.name "value", none⟩] (component (.bound "value") `snd 1))
                 else translate function
               | function => translate function
             return .primitive primitive [mapped, ← translate stream]
@@ -318,13 +327,9 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
       | none =>
         match head with
         | .projection field parameters =>
-          match arguments[parameters]?, arguments.drop (parameters + 1) with
-          | some (.mk value _), [] => return .field (← translate value) field
-          -- A field whose type is a function takes its arguments after the structure.
-          | some (.mk value _), rest =>
-            return .call (.field (← translate value) field)
-              (← rest.mapM fun | .mk argument _ => translate argument)
-          | none, _ => throw (.noTestExpression source)
+          match arguments[parameters]? with
+          | some (.mk value _) => return .field (← translate value) field
+          | none => throw (.noTestExpression source)
         | .constructor reference names parameters => do
           let values ← (arguments.drop parameters).mapM fun | .mk value _ => translate value
           return .construct reference none (names.zip values)

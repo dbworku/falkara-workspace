@@ -48,13 +48,13 @@ Rational.fromBigInt(3n)
     { declaration := `Point, module := `Fixture.Point, words := ["Point"], takesModuleName := true }
   let terms : List Core.Term :=
     [.primitive .streamMap
-        [.lambda ⟨.name "value", none⟩ (.field (.bound "value") "tone"), .bound "value"],
+        [.lambda [⟨.name "value", none⟩] (.field (.bound "value") "tone"), .bound "value"],
       .global organ
         [.bound "organ", .element (.sample "keys") 0, .pair (some ("tone", "next")) (.bound "x")
           (.bound "y")],
       .construct point none [("first", .element (.pair none (.bound "x") (.bound "y")) 1)],
       .primitive .streamCons
-        [.apply (.bound "step") (.bound "key"), .primitive .streamTail [.bound "value"]],
+        [.call (.bound "step") [.bound "key"], .primitive .streamTail [.bound "value"]],
       .primitive .rationalLiteral [.natural 3],
       .pair none .unit (.call (.global
         { declaration := `Organ.silent, module := `Fixture.Organ, words := ["silent"] } []) [])]
@@ -92,19 +92,19 @@ return value;
     takesModuleName := true }
   let terms : List Core.Term :=
     [.construct streamCoalgebra none [("structure",
-        .lambda ⟨.name "state", none⟩
-          (.bind "step" (.apply (.field (.bound "coalgebra") "structure") (.bound "state"))
+        .lambda [⟨.name "state", none⟩]
+          (.bind "step" (.call (.field (.bound "coalgebra") "structure") [.bound "state"])
             (.pair (some ("output", "next"))
-              (.apply (.bound "f") (.field (.bound "step") "output"))
+              (.call (.bound "f") [.field (.bound "step") "output"])
               (.field (.bound "step") "next"))))],
       .lambda
-        ⟨.pair none (.name "value") (.name "rest"),
-          some (.product none [.mk "fst" .rational, .mk "snd" .rational])⟩
+        [⟨.pair none (.name "value") (.name "rest"),
+          some (.product none [.mk "fst" .rational, .mk "snd" .rational])⟩]
         (.pair (some ("output", "next")) (.bound "value") (.bound "rest")),
-      .lambda ⟨.pair (some ("output", "next")) (.name "output") (.name "state"), none⟩
+      .lambda [⟨.pair (some ("output", "next")) (.name "output") (.name "state"), none⟩]
         (.bound "state"),
-      .lambda ⟨.unit, none⟩ (.bound "value"),
-      .lambda ⟨.name "value", none⟩
+      .lambda [⟨.unit, none⟩] (.bound "value"),
+      .lambda [⟨.name "value", none⟩]
         (.bind "first" (.bound "value") (.bind "second" (.bound "first") (.bound "second"))),
       .bind "value" (.number 1) (.bound "value")]
   match terms.mapM (lowerTerm context) with
@@ -119,7 +119,52 @@ error: A pattern has no parameter in TypeScript, as it takes the one value of th
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   [Core.Term.primitive .sequenceDestruct [],
-      .lambda ⟨.pair none .unit (.name "next"), none⟩ (.bound "next")].forM fun term ↦
+      .lambda [⟨.pair none .unit (.name "next"), none⟩] (.bound "next")].forM fun term ↦
+    match lowerTerm { theory := `Fixture, readers := [] } term with
+    | .ok _ => pure ()
+    | .error refusal => Lean.logError refusal.render
+
+/--
+info: (left, right) => combine(left, right)
+(left, right) => ({ first: left, second: right })
+(flag, [first, second], fallback) => {
+const picked = flag ? first : fallback;
+return picked;
+}
+(value, other) => combine(value, other)
+Option.zipWith(left, right, combine)
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  let context : TermContext :=
+    { theory := `Fixture, readers := [("value", .call (.symbol (.effect "Stream" "fromIterable"))
+        [.identifier "value"])] }
+  let terms : List Core.Term :=
+    [.lambda [⟨.name "left", none⟩, ⟨.name "right", none⟩]
+        (.call (.bound "combine") [.bound "left", .bound "right"]),
+      .lambda [⟨.name "left", none⟩, ⟨.name "right", none⟩]
+        (.pair (some ("first", "second")) (.bound "left") (.bound "right")),
+      .lambda [⟨.name "flag", none⟩, ⟨.pair none (.name "first") (.name "second"), none⟩,
+          ⟨.name "fallback", none⟩]
+        (.bind "picked"
+          (.primitive .booleanCond [.bound "flag", .bound "first", .bound "fallback"])
+          (.bound "picked")),
+      .lambda [⟨.name "value", none⟩, ⟨.name "other", none⟩]
+        (.call (.bound "combine") [.bound "value", .bound "other"]),
+      .primitive .optionMap₂ [.bound "combine", .bound "left", .bound "right"]]
+  match terms.mapM (lowerTerm context) with
+  | .ok lowered => IO.print ("\n".intercalate (lowered.map (·.print)))
+  | .error refusal => Lean.throwError refusal.render
+
+/--
+error: A function or a binding binds the name `undefined`, which the one value of the type of one value takes in TypeScript, so the name would capture the value.
+---
+error: A pattern has no parameter in TypeScript, as it takes the one value of the type of one value as a component of a pair, which a parameter binds to no name.
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  [Core.Term.lambda [⟨.name "left", none⟩, ⟨.name "undefined", none⟩] (.bound "left"),
+      .lambda [⟨.unit, none⟩, ⟨.name "right", none⟩] (.bound "right")].forM fun term ↦
     match lowerTerm { theory := `Fixture, readers := [] } term with
     | .ok _ => pure ()
     | .error refusal => Lean.logError refusal.render

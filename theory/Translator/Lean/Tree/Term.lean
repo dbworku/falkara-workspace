@@ -60,6 +60,19 @@ inductive Head where
   | function (reference : Core.Reference) (nullary : Bool)
   deriving Repr, BEq
 
+/-- A binder of a function tree, with the names of a pair it takes apart where the body matches
+it immediately before further binders. -/
+structure TermBinder where
+  /-- The binder name as Lean gives it. -/
+  name : Lean.Name
+  /-- The type of the parameter. -/
+  domain : Lean.Expr
+  /-- Whether the body mentions the parameter. -/
+  used : Bool
+  /-- The optional field names and component names of an immediate pair destructuring. -/
+  pair : Option (Option (List (Lean.Name × String)) × Lean.Name × Lean.Name) := none
+  deriving Repr, BEq
+
 mutual
 
 /-- The tree of a term of a theorem or a definition. -/
@@ -77,10 +90,10 @@ inductive TermTree where
       (fields : Option (List (Lean.Name × String))) (source : Lean.Expr)
   /-- An application of a local function to its arguments. -/
   | call (function : TermTree) (arguments : List TermTree) (source : Lean.Expr)
-  /-- A function of one parameter by the name of its binder, the type of the parameter, whether the
-  body uses the parameter, the body, and the type of its value, where the expected type gives it. -/
-  | lambda (name : Lean.Name) (domain : Lean.Expr) (used : Bool) (body : TermTree)
-      (codomain : Option Lean.Expr) (source : Lean.Expr)
+  /-- A function of parameters taken at once by their binders, its body, and the type of its value
+  where the expected type gives it. -/
+  | lambda (binders : List TermBinder) (body : TermTree) (codomain : Option Lean.Expr)
+      (source : Lean.Expr)
   /-- A value bound to a name in a body. -/
   | bind (name : Lean.Name) (value body : TermTree) (source : Lean.Expr)
   /-- A pair taken apart into its two components by the names that the body binds them to, with
@@ -102,8 +115,8 @@ deriving instance Repr, BEq for TermTree, TermArgument
 /-- Gives the expression of Lean that a term tree reads. -/
 def TermTree.source : TermTree → Lean.Expr
   | .bound _ source | .literal _ source | .text _ source | .apply _ _ _ _ source | .call _ _ source
-  | .lambda _ _ _ _ _ source | .bind _ _ _ source | .destructure _ _ _ _ _ source
-  | .other source => source
+  | .lambda _ _ _ source | .bind _ _ _ source | .destructure _ _ _ _ _ source | .other source =>
+    source
 
 /-- The tree of a theorem: the data that a test draws for its variables, its hypotheses, the leading
 {lit}`have`s of its conclusion, the two sides of its conclusion, and the way a test compares

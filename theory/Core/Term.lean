@@ -15,10 +15,10 @@ The module defines the terms of the core of the translator, which neither the th
 dictates: a variable, the data that a test draws for a variable, a natural number as the integer
 of a rational literal and as a value of its own, a character, a string, the one value of the type
 of one value, a list, an element of a tuple, a field of a record or a structure, a pair, the
-application of a function or of a morphism of the category of types, a function of one parameter
-by the pattern that takes its argument apart, a value bound to a name in a term, the construction
-of a structure of the theory from its fields, the call of a function of the theory, and the
-application of a primitive of a target.
+application of a function or of a morphism of the category of types, a function of parameters taken
+at once by the patterns that take their arguments apart, a value bound to a name in a term, the
+construction of a structure of the theory from its fields, the call of a function of the theory, and
+the application of a primitive of a target.
 
 ## Implementation Notes
 
@@ -97,20 +97,17 @@ inductive Term where
   | field (term : Term) (name : String)
   /-- A pair, a record with the names of its two fields where it has them and a tuple otherwise. -/
   | pair (fields : Option (String × String)) (first second : Term)
-  /-- The application of a function to an argument. -/
-  | apply (function argument : Term)
-  /-- The call of a function with every argument at once, a field whose type is a function, as a
-  target takes a function type of several parameters, or a function of the theory without
+  /-- The call of a function with its arguments at once, or of a function of the theory without
   parameters, which a target calls with none. -/
   | call (function : Term) (arguments : List Term)
   /-- The morphism of the category of types that a function gives. -/
   | morphism (function : Term)
   /-- The application of a morphism of the category of types to an argument. -/
   | applyMorphism (morphism argument : Term)
-  /-- A function of one parameter by its binder, and the type of its value, where a target cannot
-  infer it, as TypeScript infers the type of a literal itself, rather than of its type, in a tuple of
-  constants. -/
-  | lambda (binder : Binder) (body : Term) (result : Option TypeTerm := none)
+  /-- A function of parameters taken at once by their binders, and the type of its value, where a
+  target cannot infer it, as TypeScript infers the type of a literal itself, rather than of its
+  type, in a tuple of constants. -/
+  | lambda (binders : List Binder) (body : Term) (result : Option TypeTerm := none)
   /-- A value bound to a name in a body. -/
   | bind (name : String) (value body : Term)
   /-- A structure of the theory by its carrier, where a target cannot infer it, and the value of

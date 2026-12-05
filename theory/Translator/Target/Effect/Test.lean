@@ -58,13 +58,33 @@ public section
 
 namespace Translator.Effect
 
+/-- Gives the three numeric literal expressions {lit}`0`, {lit}`1`, and {lit}`2`. -/
+private def threeLiterals : List TypeScript.Expression :=
+  [0, 1, 2].map (.literal ∘ .number)
+
+/-- Gives the union type {lit}`0 | 1 | 2` of the three drawn values. -/
+private def threeUnion : TypeScript.TypeExpression :=
+  .union ([0, 1, 2].map (.literal ∘ .number))
+
+/-- Gives a Vitest assertion statement {lit}`expect(actual).<matcher>(expected)`. -/
+private def expectCall (actual : TypeScript.Expression) (matcher : String)
+    (expected : TypeScript.Expression) : TypeScript.Statement :=
+  .expression none (.call (.member (.call (.identifier "expect") [actual]) matcher) [expected])
+
+/-- Gives an {lit}`it.prop` property test call over named arbitraries. -/
+private def propTestOf (name : String) (arbitraries : List (String × TypeScript.Expression))
+    (body : TypeScript.Body) : TypeScript.Expression :=
+  .call (.member (.identifier "it") "prop")
+    [.literal (.string name),
+      .object (arbitraries.map fun (field, schema) ↦ .mk none field schema),
+      .arrow [] [.mk (.object (arbitraries.map fun (field, _) ↦ (field, .identifier field))) none]
+        .inline none body]
+
 mutual
 
 /-- Gives the schema of Effect that a test draws data from. -/
 def schemaOf (theory : Lean.Name) : Core.Draw → TypeScript.Expression
-  | .values =>
-    .call (.symbol (Harness.symbol .schemaLiterals))
-      [.array [.literal (.number 0), .literal (.number 1), .literal (.number 2)]]
+  | .values => .call (.symbol (Harness.symbol .schemaLiterals)) [.array threeLiterals]
   | .unit => .symbol (Harness.symbol .schemaVoid)
   | .rational => .symbol (Harness.symbol .schemaRational)
   | .schema reference => .symbol (packageOf theory reference (typeNameOf reference))
@@ -77,7 +97,9 @@ def schemaOf (theory : Lean.Name) : Core.Draw → TypeScript.Expression
     .call (.symbol (Harness.symbol .schemaResult)) [schemaOf theory right, schemaOf theory left]
   | .record fields =>
     .call (.symbol (Harness.symbol .schemaStruct)) [.object (fieldSchemasOf theory fields)]
-  | .table _ result => .call (.symbol (.declared "tableOf")) [schemaOf theory result]
+  | .table parameters result =>
+    parameters.foldr (init := schemaOf theory result) fun _ acc ↦
+      .call (.symbol (.declared "tableOf")) [acc]
   | .computation failure value =>
     .call (.symbol (Harness.symbol .schemaResult))
       [schemaOf theory value, schemaOf theory failure]
@@ -98,11 +120,11 @@ mutual
 it, where the two differ: a function from the table of its values, and a record from the data of
 its fields. -/
 def readerOf : Core.Draw → TypeScript.Expression → Option TypeScript.Expression
-  | .table parameter result, data =>
-    let value := TypeScript.Expression.element data (.identifier parameter)
+  | .table parameters result, data =>
+    let value := parameters.foldl (init := data) fun acc parameter ↦
+      .element acc (.identifier parameter)
     some (.arrow []
-      [.mk (.identifier parameter)
-        (some (.union [.literal (.number 0), .literal (.number 1), .literal (.number 2)]))]
+      (parameters.map fun parameter ↦ .mk (.identifier parameter) (some threeUnion))
       .inline none (.expression ((readerOf result value).getD value)))
   | .record fields, data =>
     if (Core.Draw.record fields).reads then
@@ -160,58 +182,45 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
     return TypeScript.Statement.constant none false name none (← lowerTerm context value)
   let left ← lowerTerm context specification.left
   let right ← lowerTerm context specification.right
-  let sides : List TypeScript.Statement := match specification.comparison with
-    | .values =>
-      [.constant none false "actual" none left, .constant none false "expected" none right]
+  let (wrap, extra) : (TypeScript.Expression → TypeScript.Expression) × List TypeScript.Statement :=
+    match specification.comparison with
+    | .values => (id, [])
     | .prefix stream infinite =>
       -- A prefix as long as the stream that the test draws, or of 6 elements, which tell apart two
       -- systems of 3 states each.
       let length : TypeScript.Expression := match stream with
         | some stream => .member (.identifier stream) "length"
         | none => .literal (.number 6)
-      let collect := fun (side : TypeScript.Expression) ↦
-        TypeScript.Expression.call (.symbol (Harness.symbol .effectRunSync))
+      (fun side ↦ .call (.symbol (Harness.symbol .effectRunSync))
           [.call (.symbol (Harness.symbol .streamRunCollect))
-            [.call (.symbol (Harness.symbol .streamTake)) [side, length]]]
-      -- An infinite stream never ends, so its prefix has every one of its elements.
-      [.constant none false "actual" none (collect left),
-          .constant none false "expected" none (collect right)] ++
-        if infinite then
-          [.expression none (.call (.member (.call (.identifier "expect") [.identifier "actual"])
-            "toHaveLength") [length])]
-        else []
+            [.call (.symbol (Harness.symbol .streamTake)) [side, length]]],
+        -- An infinite stream never ends, so its prefix has every one of its elements.
+        if infinite then [expectCall (.identifier "actual") "toHaveLength" length] else [])
     | .computation count stream =>
       -- A prefix as long as the count, and at most as long as the stream that the test draws, as
       -- the theorem takes the stream without end, and the result that the effects of the prefix
       -- give or fail with.
-      let take := fun (side : TypeScript.Expression) ↦
-        TypeScript.Expression.call (.symbol (Harness.symbol .streamTake))
-          [side, .identifier count]
-      let collect := fun (side : TypeScript.Expression) ↦
-        TypeScript.Expression.call (.symbol (Harness.symbol .effectRunSync))
-          [.call (.symbol (Harness.symbol .effectResult))
-            [.call (.symbol (Harness.symbol .streamRunCollect))
-              [match stream with
-                | some stream =>
-                  .call (.symbol (Harness.symbol .streamTake))
-                    [take side, .member (.identifier stream) "length"]
-                | none => take side]]]
-      [.constant none false "actual" none (collect left),
-        .constant none false "expected" none (collect right)]
-  let check := TypeScript.Statement.expression none
-    (.call (.member (.call (.identifier "expect") [.identifier "actual"]) "toEqual")
-      [.identifier "expected"])
+      (fun side ↦
+          let taken := TypeScript.Expression.call (.symbol (Harness.symbol .streamTake))
+            [side, .identifier count]
+          .call (.symbol (Harness.symbol .effectRunSync))
+            [.call (.symbol (Harness.symbol .effectResult))
+              [.call (.symbol (Harness.symbol .streamRunCollect))
+                [match stream with
+                  | some stream =>
+                    .call (.symbol (Harness.symbol .streamTake))
+                      [taken, .member (.identifier stream) "length"]
+                  | none => taken]]],
+        [])
+  let sides : List TypeScript.Statement :=
+    [.constant none false "actual" none (wrap left),
+      .constant none false "expected" none (wrap right)] ++ extra
+  let check := expectCall (.identifier "actual") "toEqual" (.identifier "expected")
   let body := TypeScript.Body.block (systems ++ conditions ++ haves ++ sides ++ [check])
   let test := if arbitraries.isEmpty then
-      TypeScript.Expression.call (.identifier "it")
+      .call (.identifier "it")
         [.literal (.string specification.name), .arrow [] [] .inline none body]
-    else
-      .call (.member (.identifier "it") "prop")
-        [.literal (.string specification.name),
-          .object (arbitraries.map fun (name, schema) ↦ .mk none name schema),
-          .arrow []
-            [.mk (.object (arbitraries.map fun (name, _) ↦ (name, .identifier name))) none]
-            .inline none body]
+    else propTestOf specification.name arbitraries body
   return .expression (some (documentationOf specification.documentation)) test
 
 /-- Gives the comparison of two values of the data that a draw gives, where the draw compares: two
@@ -220,12 +229,14 @@ vectors observe a computation, and data by {lit}`Equal.equals`, which compares d
 structure. -/
 def comparisonOf :
     Core.Draw → TypeScript.Expression → TypeScript.Expression → TypeScript.Expression
-  | .table parameter result, self, that =>
-    .call (.member (.asConst
-        (.array [.literal (.number 0), .literal (.number 1), .literal (.number 2)])) "every")
-      [.arrow [] [.mk (.identifier parameter) none] .inline none
-        (.expression (comparisonOf result (.call self [.identifier parameter])
-          (.call that [.identifier parameter])))]
+  | .table parameters result, self, that =>
+    let three := TypeScript.Expression.asConst (.array threeLiterals)
+    let arguments := parameters.map TypeScript.Expression.identifier
+    parameters.foldr
+      (init := comparisonOf result (.call self arguments) (.call that arguments))
+      fun parameter body ↦
+        .call (.member three "every")
+          [.arrow [] [.mk (.identifier parameter) none] .inline none (.expression body)]
   | .computation .., self, that =>
     .call (.symbol (Harness.symbol .equalEquals))
       [.call (.symbol (Harness.symbol .effectRunSync))
@@ -247,7 +258,7 @@ def lawInstanceExpressionOf (theory : Lean.Name) (functorClass : Option Core.Ref
     .call
       (if typeArguments.isEmpty then function
         else .instantiation function (typeArguments.map fun
-          | .values => .union [.literal (.number 0), .literal (.number 1), .literal (.number 2)]
+          | .values => threeUnion
           | .requirements => .keyword .never))
       (lawInstancesExpressionOf theory functorClass instances)
 
@@ -285,17 +296,12 @@ def lowerInstanceLaw (theory : Lean.Name) (functorClass : Core.Reference)
       law.law)
     (arbitraries.map fun (name, draw) ↦ (readerOf draw (.identifier name)).getD (.identifier name))
   .expression (some (documentationOf law.documentation))
-    (.call (.member (.identifier "it") "prop")
-      [.literal (.string s!"{match functor.module with
-          | .str _ last => last
-          | _ => ""}.{instanceNameOf (some functorClass) functor}.{law.law}"),
-        .object (arbitraries.map fun (name, draw) ↦ .mk none name (schemaOf theory draw)),
-        .arrow []
-          [.mk (.object (arbitraries.map fun (name, _) ↦ (name, .identifier name))) none]
-          .inline none
-          (.block [.expression none
-            (.call (.member (.call (.identifier "expect") [predicate]) "toBe")
-              [.identifier "true"])])])
+    (propTestOf
+      s!"{match functor.module with
+        | .str _ last => last
+        | _ => ""}.{instanceNameOf (some functorClass) functor}.{law.law}"
+      (arbitraries.map fun (name, draw) ↦ (name, schemaOf theory draw))
+      (.block [expectCall predicate "toBe" (.identifier "true")]))
 
 /-- The schema of the table of a function from three values, a tuple of the schema of its value at
 each of them, which the {lit}`describe` of a file of tests opens with where one of its tests draws a

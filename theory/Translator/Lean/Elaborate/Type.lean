@@ -113,48 +113,26 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
       else throw (.notExported name)
     -- A stream in a monad is a stream of effects at the monad of Effect, as the theory states the
     -- monad or as it unfolds, and has no type at any other monad.
-    | some .monadicStream,
-        [monad@(.declared reference _ [.mk failure _ _ _, .mk requirements _ _ _] _), element] =>
-      if context.effect == some reference then do
+    | some .monadicStream, [monad, element] =>
+      match monad.toEffectChannels context with
+      | some channels => do
         let element ← element.toType context
-        let failure ← failure.toType context
-        return .computationStream element failure (← requirements.toType context)
-      else throw (Refusal.foreignMonadicStream monad.source)
-    | some .monadicStream,
-        [monad@(.constant reader [requirements, .constant except [failure] _] _), element] =>
-      if Falkara.Translation.formerOf? context.rules reader == some Core.Former.reader &&
-          Falkara.Translation.formerOf? context.rules except == some Core.Former.except then do
-        let element ← element.toType context
-        let failure ← failure.toType context
-        return .computationStream element failure (← requirements.toType context)
-      else throw (Refusal.foreignMonadicStream monad.source)
-    | some .monadicStream, [monad, _] => throw (Refusal.foreignMonadicStream monad.source)
+        let (failure, requirements) ← channels
+        return .computationStream element failure requirements
+      | none => throw (.foreignMonadicStream monad.source)
     | some .resumption, [element, result] => do
       let element ← element.toType context
       return .resumption element (← result.toType context)
     -- A resumption in a monad is a resumption of effects at the monad of Effect, as a stream in a
     -- monad is.
-    | some .monadicResumption,
-        [monad@(.declared reference _ [.mk failure _ _ _, .mk requirements _ _ _] _), element,
-          result] =>
-      if context.effect == some reference then do
+    | some .monadicResumption, [monad, element, result] =>
+      match monad.toEffectChannels context with
+      | some channels => do
         let element ← element.toType context
         let result ← result.toType context
-        let failure ← failure.toType context
-        return .computationResumption element result failure (← requirements.toType context)
-      else throw (Refusal.foreignMonadicResumption monad.source)
-    | some .monadicResumption,
-        [monad@(.constant reader [requirements, .constant except [failure] _] _), element,
-          result] =>
-      if Falkara.Translation.formerOf? context.rules reader == some Core.Former.reader &&
-          Falkara.Translation.formerOf? context.rules except == some Core.Former.except then do
-        let element ← element.toType context
-        let result ← result.toType context
-        let failure ← failure.toType context
-        return .computationResumption element result failure (← requirements.toType context)
-      else throw (Refusal.foreignMonadicResumption monad.source)
-    | some .monadicResumption, [monad, _, _] =>
-      throw (Refusal.foreignMonadicResumption monad.source)
+        let (failure, requirements) ← channels
+        return .computationResumption element result failure requirements
+      | none => throw (.foreignMonadicResumption monad.source)
     | _, _ => throw (.notExported name)
   | .declared reference _ arguments _ => do
     let (ordered, variances) :=
@@ -239,6 +217,21 @@ def FunctionParameter.toParameters (context : Elaborate.Context) :
       | _ => name.eraseMacroScopes.toString
     let parameter := Core.NamedType.mk parameterName (← domain.toType context)
     return parameter :: (← FunctionParameter.toParameters context rest)
+
+/-- Gives the failure and requirements types of the monad of Effect, as stated by the theory or as
+unfolded to {lit}`ReaderT R (Except E)`. -/
+def Tree.toEffectChannels (context : Elaborate.Context) :
+    Tree → Option (Except Refusal (Core.TypeTerm × Core.TypeTerm))
+  | .declared reference _ [.mk failure _ _ _, .mk requirements _ _ _] _ =>
+    if context.effect == some reference then
+      some do return (← failure.toType context, ← requirements.toType context)
+    else none
+  | .constant reader [requirements, .constant except [failure] _] _ =>
+    if Falkara.Translation.formerOf? context.rules reader == some .reader &&
+        Falkara.Translation.formerOf? context.rules except == some .except then
+      some do return (← failure.toType context, ← requirements.toType context)
+    else none
+  | _ => none
 
 end
 

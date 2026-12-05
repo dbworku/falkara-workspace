@@ -20,8 +20,8 @@ open Translator.Core
 
 /-- info: [true, true, false, false, false] -/
 #guard_msgs in
-#eval [(Draw.table "state" .values).reads,
-  (Draw.record [("tone", .values), ("next", .table "key" .values)]).reads,
+#eval [(Draw.table ["state"] .values).reads,
+  (Draw.record [("tone", .values), ("next", .table ["key"] .values)]).reads,
   (Draw.record [("tone", .values), ("next", .values)]).reads,
   (Draw.tuple .rational .unit).reads, Draw.values.reads]
 

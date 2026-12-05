@@ -176,7 +176,7 @@ def machineTermOf (names : Names) : Wiring.Term → Except String Core.Term
     -- The type of the value of the function, as the reading of the theory gives the function of
     -- the term of Lean.
     return .global (← names.referenceOf "ofFunction")
-      [.lambda { pattern := .name "value", type := some (typeTermOf type) }
+      [.lambda [{ pattern := .name "value", type := some (typeTermOf type) }]
         (← selectionTermOf names.constants (.bound "value") selection)
         ((selectionTypeOf names.constantTypes type selection).map typeTermOf)]
   | .series first second =>

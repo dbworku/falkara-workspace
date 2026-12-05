@@ -39,13 +39,12 @@ takes a value or {lit}`undefined`. The composition names no parameter, so no arg
 template binds a name of the term.
 
 The accumulating map and the scan of a stream take the stream first, their state lazily by
-{lit}`Function.constant`, and a step of both parameters at once, which the template merges from the
-step of the theory, a function that gives a function. The accumulating map of Effect gives the next
-state before the list of the outputs, so the step of the theory composes with a closed adapter,
-{lit}`([output, next]) => [next, [output]] as const`. Upon a stream that ends, both are assumed to
-give the prefix that the theory states upon every stream that opens with the elements of the
-stream, {lit}`Stream'.take_mapAccum_append` and {lit}`Stream'.take_scanl_append`, and to end after
-it, which no vector checks.
+{lit}`Function.constant`, and a step of both parameters at once. The accumulating map of Effect
+gives the next state before the list of the outputs, so the step of the theory composes with a
+closed adapter, {lit}`([output, next]) => [next, [output]] as const`. Upon a stream that ends, both
+are assumed to give the prefix that the theory states upon every stream that opens with the
+elements of the stream, {lit}`Stream'.take_mapAccum_append` and {lit}`Stream'.take_scanl_append`, and
+to end after it, which no vector checks.
 
 The first element and the rest of a sequence have no rule, as a stream of Effect gives them only by
 an effect, and the equation of a sequence takes the default of the option of its step instead.
@@ -54,7 +53,7 @@ The checked quotient of two rational numbers is {lit}`Rational.divide`, which gi
 the quotient of Mathlib, which is 0 where the divisor is 0, is the value of that option or else 0,
 by {lit}`Option.getOrElse` with {lit}`Function.constant`, as Effect has no constant of 0. The binary
 map of two options is {lit}`Option.zipWith`, which takes the two options first and a function of
-both values at once, which the template merges from the function of the theory.
+both values at once.
 
 The operations of a monad are those of {lit}`Effect`, {lit}`Effect.succeed`, {lit}`Effect.map`, and
 {lit}`Effect.flatMap`, the binary map of two computations is {lit}`Effect.zipWith`, which takes the
@@ -186,7 +185,7 @@ def rule : Core.Primitive → Target.Rule
       (.call (.symbol (.effect "Stream" "mapAccum"))
         [.argument 2, .call (.symbol (.effect "Function" "constant")) [.argument 1],
           .call (.symbol (.effect "Function" "flow"))
-            [.uncurried 0,
+            [.argument 0,
               .closed (.arrow []
                 [.mk (.array [.identifier "output", .identifier "next"]) none] .inline none
                 (.expression (.asConst (.array [.identifier "next",
@@ -199,7 +198,7 @@ def rule : Core.Primitive → Target.Rule
     .implemented
       (.call (.symbol (.effect "Stream" "scan"))
         [.argument 2, .call (.symbol (.effect "Function" "constant")) [.argument 1],
-          .uncurried 0])
+          .argument 0])
       (.assumption "`Stream.scan(s, Function.constant(state), f)` gives `state` and then the \
         state that `f` gives from the state before upon every element of `s`, in order")
   | .monadPure =>
@@ -240,7 +239,7 @@ def rule : Core.Primitive → Target.Rule
       (.call (.symbol (.effect "Stream" "mapAccumEffect"))
         [.argument 2, .call (.symbol (.effect "Function" "constant")) [.argument 1],
           .call (.symbol (.effect "Function" "flow"))
-            [.uncurried 0,
+            [.argument 0,
               .call (.symbol (.effect "Effect" "map"))
                 [.closed (.arrow []
                   [.mk (.array [.identifier "output", .identifier "next"]) none] .inline none
@@ -255,7 +254,7 @@ def rule : Core.Primitive → Target.Rule
     .implemented
       (.call (.symbol (.effect "Stream" "scanEffect"))
         [.argument 2, .call (.symbol (.effect "Function" "constant")) [.argument 1],
-          .uncurried 0])
+          .argument 0])
       (.assumption "`Stream.scanEffect(s, Function.constant(state), f)` gives `state` and then \
         the state that the effect of `f` gives from the state before upon every element of `s`, \
         in order, running an effect of `f` for every element after the first, and fails where an \
@@ -320,12 +319,12 @@ def rule : Core.Primitive → Target.Rule
       (.assumption "`Rational.max(x, y)` is the greater of `x` and `y`")
   | .optionMap₂ =>
     .implemented
-      (.call (.symbol (.effect "Option" "zipWith")) [.argument 1, .argument 2, .uncurried 0])
+      (.call (.symbol (.effect "Option" "zipWith")) [.argument 1, .argument 2, .argument 0])
       (.assumption "`Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none \
         where either holds none")
   | .monadMap₂ =>
     .implemented
-      (.call (.symbol (.effect "Effect" "zipWith")) [.argument 1, .argument 2, .uncurried 0])
+      (.call (.symbol (.effect "Effect" "zipWith")) [.argument 1, .argument 2, .argument 0])
       (.assumption "`Effect.zipWith(a, b, f)` runs `a` and then `b`, gives `f` of their values, \
         and fails with the first failure")
   | .resumptionOutputs | .monadicResumptionOutputs =>

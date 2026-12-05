@@ -63,3 +63,10 @@ info: [Except.ok "(ReaderT R (Except E) target)",
     { declaration := `Shelf.empty, module := `Shelf, words := ["empty"] }
   LeanTarget.Term.toLean { printContext with rules := unit :: printContext.rules, fields := [] } 8
     (.pair none .unit (.call (.global empty []) []))
+
+/-- info: Except.ok "(fun x y ↦ (combine x y))" -/
+#guard_msgs in
+#eval
+  LeanTarget.Term.toLean { printContext with fields := [] } 8
+    (.lambda [⟨.name "x", none⟩, ⟨.name "y", none⟩]
+      (.call (.bound "combine") [.bound "x", .bound "y"]))

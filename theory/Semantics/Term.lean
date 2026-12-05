@@ -126,6 +126,8 @@ def Reference.decEq : (first second : Reference) → Decidable (first = second)
 /-- The decision of the module whether two references are one, which the kernel of Lean reduces. -/
 local instance (priority := high) decidableEqReference : DecidableEq Reference := Reference.decEq
 
+mutual
+
 /-- A semantic type, a type of the core as the meaning reads it, whose type parameters, monad, and
 structures stand for the types of Lean that an interpretation gives them. -/
 inductive SemanticType where
@@ -160,8 +162,8 @@ inductive SemanticType where
   | product (fields : Option (String × String)) (first second : SemanticType)
   /-- The binary sum of two types. -/
   | sum (left right : SemanticType)
-  /-- The functions from a type to a type. -/
-  | function (domain codomain : SemanticType)
+  /-- The functions of parameters taken at once into a codomain. -/
+  | function (domains : SemanticTypes) (codomain : SemanticType)
   /-- The morphisms of the category of types from a type to a type. -/
   | morphism (domain codomain : SemanticType)
   /-- The computations of a type in the monad of the interpretation. -/
@@ -174,7 +176,35 @@ inductive SemanticType where
   | recordNil
   /-- A record by its first field, its name and its type, and the record of the rest. -/
   | recordCons (name : String) (type rest : SemanticType)
-  deriving Repr, DecidableEq
+
+/-- The parameter types of a function taken at once, in order. -/
+inductive SemanticTypes where
+  /-- No parameters. -/
+  | nil
+  /-- A first parameter type and the rest. -/
+  | cons (head : SemanticType) (tail : SemanticTypes)
+
+end
+
+deriving instance Repr, DecidableEq for SemanticType, SemanticTypes
+
+/-- Converts a list of semantic types into parameter types in order. -/
+def SemanticTypes.ofList : List SemanticType → SemanticTypes
+  | [] => .nil
+  | head :: tail => .cons head (SemanticTypes.ofList tail)
+
+/-- Gives the number of parameter types. -/
+def SemanticTypes.length : SemanticTypes → ℕ
+  | .nil => 0
+  | .cons _ tail => tail.length + 1
+
+/-- Gives the semantic type of a function of one parameter. -/
+abbrev SemanticType.unary (domain codomain : SemanticType) : SemanticType :=
+  .function (.cons domain .nil) codomain
+
+/-- Gives the semantic type of a function of two parameters taken at once. -/
+abbrev SemanticType.binary (first second codomain : SemanticType) : SemanticType :=
+  .function (.cons first (.cons second .nil)) codomain
 
 /-- The types of Lean that the names of the semantic types stand for: a structure of the theory by
 its declaration, a type parameter by its name, and the monad of the computations. -/
@@ -185,6 +215,8 @@ structure Types where
   parameters : String → Type
   /-- The monad of the computations. -/
   monad : Type → Type
+
+mutual
 
 /-- Gives the type of Lean that a semantic type stands for, given the types that its names stand
 for. -/
@@ -205,7 +237,7 @@ def SemanticType.Denotation (types : Types) : SemanticType → Type
     Falkara.Simulation.Resumption (element.Denotation types) (result.Denotation types)
   | .product _ first second => first.Denotation types × second.Denotation types
   | .sum left right => left.Denotation types ⊕ right.Denotation types
-  | .function domain codomain => domain.Denotation types → codomain.Denotation types
+  | .function domains codomain => domains.Denotation types (codomain.Denotation types)
   | .morphism domain codomain => domain.Denotation types ⟶ codomain.Denotation types
   | .monadic element => types.monad (element.Denotation types)
   | .monadicStream element =>
@@ -215,6 +247,13 @@ def SemanticType.Denotation (types : Types) : SemanticType → Type
       (result.Denotation types)
   | .recordNil => Unit
   | .recordCons _ type rest => type.Denotation types × rest.Denotation types
+
+/-- Gives the function type of Lean that parameters taken at once into a codomain stand for. -/
+def SemanticTypes.Denotation (types : Types) : SemanticTypes → Type → Type
+  | .nil, codomain => codomain
+  | .cons domain rest, codomain => domain.Denotation types → rest.Denotation types codomain
+
+end
 
 /-- Gives the equality of Lean of a rational number, a string, a boolean, a character, or a natural
 number, or none for every other semantic type. -/
@@ -257,6 +296,21 @@ structure TypeReading where
   /-- The type that the object of a type lambda maps, where the reading reads an object. -/
   target : Option SemanticType := none
 
+/-- Gives the semantic type of a function of parameters taken at once into a codomain, and the
+codomain itself where there are no parameters. -/
+def SemanticType.ofParameters : List SemanticType → SemanticType → SemanticType
+  | [], codomain => codomain
+  | parameters, codomain => .function (.ofList parameters) codomain
+
+/-- Gives the semantic type of the value that a value of a semantic type gives called with a number
+of arguments at once: the type itself for none, the codomain of a function of as many parameters,
+and the codomain of a morphism for one. -/
+def SemanticType.called? : SemanticType → ℕ → Option SemanticType
+  | type, 0 => some type
+  | .function domains codomain, count => if count = domains.length then some codomain else none
+  | .morphism _ codomain, 1 => some codomain
+  | _, _ => none
+
 mutual
 
 /-- Gives the semantic type that a type of the core reads as, or none where it has none: a type
@@ -264,8 +318,8 @@ parameter as the type that the reading gives it or else as itself, the object of
 the type that the reading maps, a product of two fields as the
 product of their types, named where a declaration presents it, a computation and the object of the
 monad at a type as the computations of the type, the object of the identity as its argument, a
-function without type parameters as the function of its first parameter to the function of the
-rest, and a morphism as the morphism of its domain to its codomain. -/
+function without type parameters as a function of one parameter or a positional function of several
+parameters, and a morphism as the morphism of its domain to its codomain. -/
 def TypeTerm.semantic? (reading : TypeReading) : TypeTerm → Option SemanticType
   | .rational => some .rational
   | .string => some .string
@@ -301,7 +355,7 @@ def TypeTerm.semantic? (reading : TypeReading) : TypeTerm → Option SemanticTyp
     let element ← argument.semantic? reading
     if reading.computation = some reference then some (.monadic element) else none
   | .function [] parameters result =>
-    return (← TypeTerm.semanticParameters? reading parameters).foldr .function
+    return SemanticType.ofParameters (← TypeTerm.semanticParameters? reading parameters)
       (← result.semantic? reading)
   | .morphism (.mk _ domain) codomain =>
     return .morphism (← domain.semantic? reading) (← codomain.semantic? reading)
@@ -360,15 +414,15 @@ def TypeTerm.semanticBundle? (reading : TypeReading)
     | none => TypeTerm.semantic? reading (.named reference arguments variances)
   | type => type.semantic? reading
 
-/-- Gives the semantic type of the signature of a function, the function of its first parameter to
-the function of the rest, every bundled structure among the declarations of a list that it takes
-or gives as the record of its fields, or none where a type has none. -/
+/-- Gives the semantic type of the signature of a function, every bundled structure among the
+declarations of a list that it takes or gives as the record of its fields, or none where a type has
+none. -/
 def TypeTerm.semanticSignature? (reading : TypeReading)
     (bundles : List (Reference × List (TypeParameter Argument) × List (Field TypeTerm))) :
     TypeTerm → Option SemanticType
   | .function [] parameters result => do
     let types ← parameters.mapM fun | .mk _ type => type.semanticBundle? reading bundles
-    return types.foldr .function (← result.semanticBundle? reading bundles)
+    return SemanticType.ofParameters types (← result.semanticBundle? reading bundles)
   | type => type.semanticBundle? reading bundles
 
 /-- A context, the semantic type of every variable by its name, the variable bound last first. -/
@@ -438,15 +492,40 @@ def Pattern.extend? (types : Types) : Pattern → (type : SemanticType) →
     return ⟨outer, fun values ↦ bindSecond (values.1.2, bindFirst (values.1.1, values.2))⟩
   | _, _, _ => none
 
+/-- Extends a context by the binders of a function and builds its parameter types and codomain, or
+none where a binder names no type or fails to extend the context. -/
+def extendBindersType? (types : Types) (codomain : Context → Option SemanticType)
+    (context : Context) : List Binder → Option (SemanticTypes × SemanticType)
+  | [] => (.nil, ·) <$> codomain context
+  | binder :: rest => do
+    let domain ← (← binder.type).semantic? {}
+    let ⟨extended, _⟩ ← binder.pattern.extend? types domain context
+    let (restDomains, result) ← extendBindersType? types codomain extended rest
+    return (.cons domain restDomains, result)
+
+/-- Extends a context by the binders of a function and builds its denotation from the denotation of
+its body in the extended context at the codomain, or none where a binder disagrees with its domain
+or fails to extend the context. -/
+def denoteBinders (types : Types)
+    (body : (extended : Context) → (codomain : SemanticType) →
+      Option (extended.Denotation types → codomain.Denotation types))
+    (context : Context) : List Binder → (domains : SemanticTypes) → (codomain : SemanticType) →
+    Option (context.Denotation types → domains.Denotation types (codomain.Denotation types))
+  | [], .nil, codomain => body context codomain
+  | binder :: rest, .cons domain restDomains, codomain => do
+    unless binder.type.all (·.semantic? {} == some domain) do none
+    let ⟨extended, binding⟩ ← binder.pattern.extend? types domain context
+    let restValue ← denoteBinders types body extended rest restDomains codomain
+    return fun values argument ↦ restValue (binding (argument, values))
+  | _, _, _ => none
+
 variable (interpretation : Interpretation)
 
-mutual
-
 /-- Gives the semantic type of a term in a context where the term determines it, or none: the type
-of a variable, a literal, a pair, a field, a structure, the result of an application of a function
-or a morphism, of a binding, of a function whose binder names its type and of the morphism it gives,
-of a declaration of the theory on its arguments, and of a primitive whose type parameters its
-arguments determine. -/
+of a variable, a literal, a pair, a field, a structure, the result of a call of a function or of an
+application of a morphism, of a binding, of a function whose binders name their types and of the
+morphism it gives, of a declaration of the theory on its arguments, and of a primitive whose type
+parameters its arguments determine. -/
 def Term.type? (context : Context) : Term → Option SemanticType
   | .bound name => (context.lookup? interpretation.types name).map (·.1)
   | .number _ => some .natural
@@ -466,24 +545,23 @@ def Term.type? (context : Context) : Term → Option SemanticType
     | whole => return (← whole.field? interpretation.types name).1
   | .pair fields first second => do
     return .product fields (← Term.type? context first) (← Term.type? context second)
-  | .apply function _ | .applyMorphism function _ => do
+  | .applyMorphism function _ => do
     match ← Term.type? context function with
-    | .function _ codomain | .morphism _ codomain => some codomain
+    | .morphism _ codomain => some codomain
     | _ => none
-  | .call function arguments => do
-    Term.argumentsType? context (← Term.type? context function) arguments
-  | .lambda binder body _ => do
-    let domain ← (← binder.type).semantic? {}
-    let ⟨extended, _⟩ ← binder.pattern.extend? interpretation.types domain context
-    return .function domain (← Term.type? extended body)
+  | .call function arguments => do (← Term.type? context function).called? arguments.length
+  | .lambda binders body _ => do
+    let (domains, codomain) ← extendBindersType? interpretation.types
+      (fun extended ↦ Term.type? extended body) context binders
+    return .function domains codomain
   | .morphism function => do
-    let .function domain codomain ← Term.type? context function | none
+    let .function (.cons domain .nil) codomain ← Term.type? context function | none
     return .morphism domain codomain
   | .bind name value body => do
     Term.type? ((name, ← Term.type? context value) :: context) body
   | .construct reference none _ => some (.named reference)
   | .global reference arguments => do
-    Term.argumentsType? context (← interpretation.globals.lookup reference).1 arguments
+    (← interpretation.globals.lookup reference).1.called? arguments.length
   | .primitive .rationalLiteral _ | .primitive .rationalNegate _ | .primitive .rationalAdd _
   | .primitive .rationalSubtract _ | .primitive .rationalMultiply _
   | .primitive .rationalQuotient _ | .primitive .rationalMinimum _
@@ -506,16 +584,16 @@ def Term.type? (context : Context) : Term → Option SemanticType
     let .option item ← Term.type? context option | none
     return item
   | .primitive .optionMap [function, _] => do
-    let .function _ codomain ← Term.type? context function | none
+    let .function (.cons _ .nil) codomain ← Term.type? context function | none
     return .option codomain
   | .primitive .optionMap₂ [function, _, _] => do
-    let .function _ (.function _ codomain) ← Term.type? context function | none
+    let .function (.cons _ (.cons _ .nil)) codomain ← Term.type? context function | none
     return .option codomain
   | .primitive .sumGetRight [sum] => do
     let .sum _ right ← Term.type? context sum | none
     return .option right
   | .primitive .sumMap [function, sum] => do
-    let .function _ codomain ← Term.type? context function | none
+    let .function (.cons _ .nil) codomain ← Term.type? context function | none
     let .sum left _ ← Term.type? context sum | none
     return .sum left codomain
   | .primitive .arrayHead [list] | .primitive .arrayLast [list] => do
@@ -523,21 +601,206 @@ def Term.type? (context : Context) : Term → Option SemanticType
     return .option item
   | .primitive .arrayTakeWhile [_, list] => Term.type? context list
   | .primitive .arrayMap [function, _] => do
-    let .function _ codomain ← Term.type? context function | none
+    let .function (.cons _ .nil) codomain ← Term.type? context function | none
     return .array codomain
   | .primitive .streamScan [_, state, _] => return .stream (← Term.type? context state)
   | .primitive .monadicStreamScan [_, state, _] =>
     return .monadicStream (← Term.type? context state)
   | _ => none
 
-/-- Gives the semantic type of the result of a function of a semantic type applied to arguments,
-one after another, or none where it takes fewer. -/
-def Term.argumentsType? (context : Context) : SemanticType → List Term → Option SemanticType
-  | type, [] => some type
-  | .function _ codomain, _ :: rest => Term.argumentsType? context codomain rest
-  | _, _ => none
+/-- Infers the auxiliary semantic types that a primitive application takes from its arguments, or
+none where an argument lacks the expected head type. -/
+def Primitive.inferTypes? (context : Context) (op : Primitive) (arguments : List Term) :
+    Option (List SemanticType) :=
+  match op, arguments with
+  | .optionMap, [_, x] | .optionAny, [_, x] =>
+    match Term.type? interpretation context x with | some (.option a) => some [a] | _ => none
+  | .optionMap₂, [_, x, y] =>
+    match Term.type? interpretation context x, Term.type? interpretation context y with
+    | some (.option a), some (.option b) => some [a, b]
+    | _, _ => none
+  | .sumGetRight, [x] =>
+    match Term.type? interpretation context x with | some (.sum a _) => some [a] | _ => none
+  | .sumMap, [_, x] =>
+    match Term.type? interpretation context x with | some (.sum _ a) => some [a] | _ => none
+  | .arrayLength, [x] | .arrayEvery, [x, _] | .arrayContains, [x, _] | .arrayMap, [_, x] =>
+    match Term.type? interpretation context x with | some (.array a) => some [a] | _ => none
+  | .streamMap, [_, x] | .streamScan, [_, _, x] | .monadicStreamScan, [_, _, x] =>
+    match Term.type? interpretation context x with | some (.stream a) => some [a] | _ => none
+  | .streamMapAccum, [_, s, x] | .monadicStreamMapAccum, [_, s, x] =>
+    match Term.type? interpretation context s, Term.type? interpretation context x with
+    | some a, some (.stream b) => some [a, b]
+    | _, _ => none
+  | .streamUnfold, [_, s] | .sequenceUnfold, [_, s] | .resumptionUnfold, [_, s]
+  | .monadicStreamUnfold, [_, s] | .monadicStreamUnfoldOption, [_, s]
+  | .monadicResumptionUnfold, [_, s] =>
+    (Term.type? interpretation context s).map (· :: [])
+  | .monadMap, [_, x] | .monadBind, [x, _] =>
+    match Term.type? interpretation context x with | some (.monadic a) => some [a] | _ => none
+  | .monadMap₂, [_, x, y] =>
+    match Term.type? interpretation context x, Term.type? interpretation context y with
+    | some (.monadic a), some (.monadic b) => some [a, b]
+    | _, _ => none
+  | .monadicStreamMap, [_, x] =>
+    match Term.type? interpretation context x with | some (.monadicStream a) => some [a] | _ => none
+  | _, _ => some []
 
-end
+/-- Gives the parameter types and denotation of a covered primitive other than a rational literal,
+given its inferred auxiliary types and its result type. -/
+def Primitive.signature? : Primitive → List SemanticType → (result : SemanticType) →
+    Option ((domains : SemanticTypes) ×
+      domains.Denotation interpretation.types (result.Denotation interpretation.types))
+  | .rationalNegate, [], .rational =>
+    some ⟨.ofList [.rational], (Primitive.denote.{0} .rationalNegate).down⟩
+  | .rationalAdd, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalAdd).down⟩
+  | .rationalSubtract, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalSubtract).down⟩
+  | .rationalMultiply, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalMultiply).down⟩
+  | .rationalDivide, [], .option .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalDivide).down⟩
+  | .rationalQuotient, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalQuotient).down⟩
+  | .rationalMinimum, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalMinimum).down⟩
+  | .rationalMaximum, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalMaximum).down⟩
+  | .optionSome, [], .option item =>
+    some ⟨.ofList [item], Primitive.denote.{0} .optionSome _⟩
+  | .optionNone, [], .option item =>
+    some ⟨.nil, Primitive.denote.{0} .optionNone (item.Denotation interpretation.types)⟩
+  | .optionMap, [domain], .option codomain =>
+    some ⟨.ofList [.unary domain codomain, .option domain], Primitive.denote.{0} .optionMap _ _⟩
+  | .optionMap₂, [a, b], .option codomain =>
+    some ⟨.ofList [.binary a b codomain, .option a, .option b],
+      Primitive.denote.{0} .optionMap₂ _ _ _⟩
+  | .optionGetD, [], type =>
+    some ⟨.ofList [.option type, type], Primitive.denote.{0} .optionGetD _⟩
+  | .optionAny, [item], .boolean =>
+    some ⟨.ofList [.unary item .boolean, .option item], Primitive.denote.{0} .optionAny _⟩
+  | .sumLeft, [], .sum left right =>
+    some ⟨.ofList [left], Primitive.denote.{0} .sumLeft _ (right.Denotation interpretation.types)⟩
+  | .sumRight, [], .sum left right =>
+    some ⟨.ofList [right], Primitive.denote.{0} .sumRight (left.Denotation interpretation.types) _⟩
+  | .sumGetRight, [left], .option right =>
+    some ⟨.ofList [.sum left right], Primitive.denote.{0} .sumGetRight _ _⟩
+  | .sumMap, [domain], .sum left codomain =>
+    some ⟨.ofList [.unary domain codomain, .sum left domain], Primitive.denote.{0} .sumMap _ _ _⟩
+  | .booleanTrue, [], .boolean => some ⟨.nil, (Primitive.denote.{0} .booleanTrue).down⟩
+  | .booleanFalse, [], .boolean => some ⟨.nil, (Primitive.denote.{0} .booleanFalse).down⟩
+  | .booleanAnd, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanAnd).down⟩
+  | .booleanNot, [], .boolean =>
+    some ⟨.ofList [.boolean], (Primitive.denote.{0} .booleanNot).down⟩
+  | .booleanOr, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanOr).down⟩
+  | .booleanImplies, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanImplies).down⟩
+  | .booleanExclusiveOr, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanExclusiveOr).down⟩
+  | .booleanEquivalent, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanEquivalent).down⟩
+  | .booleanDifference, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanDifference).down⟩
+  | .rationalLessThan, [], .boolean =>
+    some ⟨.ofList [.rational, .rational], fun a b ↦
+      @decide ((Primitive.denote.{0} .rationalLessThan).down a b) (Rat.instDecidableLt a b)⟩
+  | .rationalLessEqual, [], .boolean =>
+    some ⟨.ofList [.rational, .rational], fun a b ↦
+      @decide ((Primitive.denote.{0} .rationalLessEqual).down a b) (Rat.instDecidableLe a b)⟩
+  | .rationalEquals, [], .boolean =>
+    some ⟨.ofList [.rational, .rational], fun a b ↦
+      @decide ((Primitive.denote.{0} .rationalEquals).down a b) (instDecidableEqRat a b)⟩
+  | .booleanCond, [], type =>
+    some ⟨.ofList [.boolean, type, type], Primitive.denote.{0} .booleanCond _⟩
+  | .naturalLessEqual, [], .boolean =>
+    some ⟨.ofList [.natural, .natural], fun a b ↦
+      @decide ((Primitive.denote.{0} .naturalLessEqual).down a b) (Nat.decLe a b)⟩
+  | .stringCharacters, [], .array .character =>
+    some ⟨.ofList [.string], (Primitive.denote.{0} .stringCharacters).down⟩
+  | .stringOfCharacters, [], .string =>
+    some ⟨.ofList [.array .character], (Primitive.denote.{0} .stringOfCharacters).down⟩
+  | .characterToUpper, [], .character =>
+    some ⟨.ofList [.character], (Primitive.denote.{0} .characterToUpper).down⟩
+  | .characterEquals, [], .boolean =>
+    some ⟨.ofList [.character, .character], (Primitive.denote.{0} .characterEquals).down⟩
+  | .characterNotEquals, [], .boolean =>
+    some ⟨.ofList [.character, .character], (Primitive.denote.{0} .characterNotEquals).down⟩
+  | .arrayLength, [item], .natural =>
+    some ⟨.ofList [.array item], Primitive.denote.{0} .arrayLength _⟩
+  | .arrayEvery, [item], .boolean =>
+    some ⟨.ofList [.array item, .unary item .boolean], Primitive.denote.{0} .arrayEvery _⟩
+  | .arrayContains, [item], .boolean => do
+    let equality ← item.equality? interpretation.types
+    return ⟨.ofList [.array item, item],
+      letI := equality; Primitive.denote.{0} .arrayContains (item.Denotation interpretation.types)⟩
+  | .arrayHead, [], .option item =>
+    some ⟨.ofList [.array item], Primitive.denote.{0} .arrayHead _⟩
+  | .arrayLast, [], .option item =>
+    some ⟨.ofList [.array item], Primitive.denote.{0} .arrayLast _⟩
+  | .arrayTakeWhile, [], .array item =>
+    some ⟨.ofList [.unary item .boolean, .array item], Primitive.denote.{0} .arrayTakeWhile _⟩
+  | .arrayMap, [domain], .array codomain =>
+    some ⟨.ofList [.unary domain codomain, .array domain], Primitive.denote.{0} .arrayMap _ _⟩
+  | .streamMap, [domain], .stream codomain =>
+    some ⟨.ofList [.unary domain codomain, .stream domain], Primitive.denote.{0} .streamMap _ _⟩
+  | .streamMapAccum, [stateType, input], .stream output =>
+    some ⟨.ofList [.binary stateType input (.product none output stateType), stateType,
+      .stream input], Primitive.denote.{0} .streamMapAccum _ _ _⟩
+  | .streamScan, [input], .stream stateType =>
+    some ⟨.ofList [.binary stateType input stateType, stateType, .stream input],
+      Primitive.denote.{0} .streamScan _ _⟩
+  | .streamUnfold, [stateType], .stream output =>
+    some ⟨.ofList [.unary stateType (.product none output stateType), stateType],
+      Primitive.denote.{0} .streamUnfold _ _⟩
+  | .sequenceUnfold, [stateType], .sequence output =>
+    some ⟨.ofList [.unary stateType (.option (.product none output stateType)), stateType],
+      Primitive.denote.{0} .sequenceUnfold _ _⟩
+  | .resumptionUnfold, [stateType], .resumption output result =>
+    some ⟨.ofList [.unary stateType (.sum result (.product none output stateType)), stateType],
+      Primitive.denote.{0} .resumptionUnfold _ _ _⟩
+  | .monadPure, [], .monadic item =>
+    some ⟨.ofList [item],
+      letI := interpretation.monadInstance
+      Primitive.denote.{0} .monadPure interpretation.types.monad _⟩
+  | .monadMap, [domain], .monadic codomain =>
+    some ⟨.ofList [.unary domain codomain, .monadic domain],
+      letI := interpretation.monadInstance
+      Primitive.denote.{0} .monadMap interpretation.types.monad _ _⟩
+  | .monadBind, [domain], .monadic codomain =>
+    some ⟨.ofList [.monadic domain, .unary domain (.monadic codomain)],
+      letI := interpretation.monadInstance
+      Primitive.denote.{0} .monadBind interpretation.types.monad _ _⟩
+  | .monadMap₂, [a, b], .monadic codomain =>
+    some ⟨.ofList [.binary a b codomain, .monadic a, .monadic b],
+      letI := interpretation.monadInstance
+      Primitive.denote.{0} .monadMap₂ interpretation.types.monad _ _ _⟩
+  | .monadicStreamUnfold, [stateType], .monadicStream output =>
+    some ⟨.ofList [.unary stateType (.monadic (.product none output stateType)), stateType],
+      letI := interpretation.monadInstance
+      Primitive.denote.{0} .monadicStreamUnfold interpretation.types.monad _ _⟩
+  | .monadicStreamUnfoldOption, [stateType], .monadicStream output =>
+    some ⟨.ofList [.unary stateType (.monadic (.option (.product none output stateType))),
+      stateType], letI := interpretation.monadInstance
+      Primitive.denote.{0} .monadicStreamUnfoldOption interpretation.types.monad _ _⟩
+  | .monadicStreamMapAccum, [stateType, input], .monadicStream output =>
+    some ⟨.ofList [.binary stateType input (.monadic (.product none output stateType)), stateType,
+      .stream input], letI := interpretation.monadInstance
+      Primitive.denote.{0} .monadicStreamMapAccum interpretation.types.monad _ _ _⟩
+  | .monadicStreamScan, [input], .monadicStream stateType =>
+    some ⟨.ofList [.binary stateType input (.monadic stateType), stateType, .stream input],
+      letI := interpretation.monadInstance
+      Primitive.denote.{0} .monadicStreamScan interpretation.types.monad _ _⟩
+  | .monadicStreamMap, [domain], .monadicStream codomain =>
+    some ⟨.ofList [.unary domain codomain, .monadicStream domain],
+      letI := interpretation.monadInstance
+      Primitive.denote.{0} .monadicStreamMap interpretation.types.monad _ _⟩
+  | .monadicResumptionUnfold, [stateType], .monadicResumption output result =>
+    some ⟨.ofList [.unary stateType (.monadic (.sum result (.product none output stateType))),
+      stateType], letI := interpretation.monadInstance
+      Primitive.denote.{0} .monadicResumptionUnfold interpretation.types.monad _ _ _⟩
+  | _, _, _ => none
 
 mutual
 
@@ -556,7 +819,7 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
     -- A morphism stands for its function where a function is expected.
     else match found, value with
       | .morphism domain codomain, value =>
-        if h : SemanticType.function domain codomain = type then
+        if h : SemanticType.unary domain codomain = type then
           some (h ▸ fun values argument ↦ ConcreteCategory.hom (value values) argument)
         else none
       | _, _ => none
@@ -590,33 +853,35 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
     let firstValue ← Term.denote context first firstType
     let secondValue ← Term.denote context second secondType
     return fun values ↦ (firstValue values, secondValue values)
-  | .apply function argument, type => do
-    match ← Term.type? interpretation context function with
-    | .function domain _ =>
-      let functionValue ← Term.denote context function (.function domain type)
-      let argumentValue ← Term.denote context argument domain
-      return fun values ↦ functionValue values (argumentValue values)
-    | .morphism domain _ =>
-      let morphismValue ← Term.denote context function (.morphism domain type)
-      let argumentValue ← Term.denote context argument domain
-      return fun values ↦ ConcreteCategory.hom (morphismValue values) (argumentValue values)
-    | _ => none
   | .applyMorphism arrow argument, type => do
     let .morphism domain _ ← Term.type? interpretation context arrow | none
     let morphismValue ← Term.denote context arrow (.morphism domain type)
     let argumentValue ← Term.denote context argument domain
     return fun values ↦ ConcreteCategory.hom (morphismValue values) (argumentValue values)
-  | .call function arguments, type => do
+  | .call function [], type => do
     let functionType ← Term.type? interpretation context function
     let functionValue ← Term.denote context function functionType
-    Term.denoteArguments context arguments functionType type functionValue
-  | .lambda binder body _, .function domain codomain => do
-    unless binder.type.all (·.semantic? {} == some domain) do none
-    let ⟨extended, binding⟩ ← binder.pattern.extend? interpretation.types domain context
-    let bodyValue ← Term.denote extended body codomain
-    return fun values argument ↦ bodyValue (binding (argument, values))
+    if h : functionType = type then some (h ▸ functionValue) else none
+  | .call function (first :: rest), type => do
+    let functionType ← Term.type? interpretation context function
+    let functionValue ← Term.denote context function functionType
+    match functionType, functionValue with
+    | .function domains codomain, functionValue =>
+      Term.denoteArguments context (first :: rest) domains codomain type functionValue
+    | .morphism domain codomain, functionValue =>
+      match rest with
+      | [] => do
+        let argumentValue ← Term.denote context first domain
+        if h : codomain = type then
+          some fun values ↦ h ▸ ConcreteCategory.hom (functionValue values) (argumentValue values)
+        else none
+      | _ :: _ => none
+    | _, _ => none
+  | .lambda binders body _, .function domains codomain =>
+    denoteBinders interpretation.types
+      (fun extended codomain ↦ Term.denote extended body codomain) context binders domains codomain
   | .morphism function, .morphism domain codomain => do
-    let functionValue ← Term.denote context function (.function domain codomain)
+    let functionValue ← Term.denote context function (.unary domain codomain)
     return fun values ↦ TypeCat.ofHom (functionValue values)
   | .bind name value body, type => do
     let valueType ← Term.type? interpretation context value
@@ -633,337 +898,39 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
     Term.denoteRecord context fields (.recordCons name type rest)
   | .global reference arguments, type => do
     let ⟨globalType, value⟩ ← interpretation.globals.lookup reference
-    Term.denoteArguments context arguments globalType type fun _ ↦ value
+    match arguments with
+    | [] => if h : globalType = type then some (h ▸ fun _ ↦ value) else none
+    | _ :: _ =>
+      match globalType, value with
+      | .function domains codomain, value =>
+        Term.denoteArguments context arguments domains codomain type fun _ ↦ value
+      | _, _ => none
   -- The integer of a rational literal means its value as the argument of the literal alone.
-  | .primitive .rationalLiteral [.natural value], .rational =>
-    some fun _ ↦ (Primitive.denote.{0} .rationalLiteral).down value
-  | .primitive .rationalNegate [rational], .rational => do
-    let rationalValue ← Term.denote context rational .rational
-    return fun values ↦ (Primitive.denote.{0} .rationalNegate).down (rationalValue values)
-  | .primitive .rationalAdd [left, right], .rational => do
-    let leftValue ← Term.denote context left .rational
-    let rightValue ← Term.denote context right .rational
-    return fun values ↦
-      (Primitive.denote.{0} .rationalAdd).down (leftValue values) (rightValue values)
-  | .primitive .rationalSubtract [left, right], .rational => do
-    let leftValue ← Term.denote context left .rational
-    let rightValue ← Term.denote context right .rational
-    return fun values ↦
-      (Primitive.denote.{0} .rationalSubtract).down (leftValue values) (rightValue values)
-  | .primitive .rationalMultiply [left, right], .rational => do
-    let leftValue ← Term.denote context left .rational
-    let rightValue ← Term.denote context right .rational
-    return fun values ↦
-      (Primitive.denote.{0} .rationalMultiply).down (leftValue values) (rightValue values)
-  | .primitive .rationalDivide [left, right], .option .rational => do
-    let leftValue ← Term.denote context left .rational
-    let rightValue ← Term.denote context right .rational
-    return fun values ↦
-      (Primitive.denote.{0} .rationalDivide).down (leftValue values) (rightValue values)
-  | .primitive .rationalQuotient [left, right], .rational => do
-    let leftValue ← Term.denote context left .rational
-    let rightValue ← Term.denote context right .rational
-    return fun values ↦
-      (Primitive.denote.{0} .rationalQuotient).down (leftValue values) (rightValue values)
-  | .primitive .rationalMinimum [left, right], .rational => do
-    let leftValue ← Term.denote context left .rational
-    let rightValue ← Term.denote context right .rational
-    return fun values ↦
-      (Primitive.denote.{0} .rationalMinimum).down (leftValue values) (rightValue values)
-  | .primitive .rationalMaximum [left, right], .rational => do
-    let leftValue ← Term.denote context left .rational
-    let rightValue ← Term.denote context right .rational
-    return fun values ↦
-      (Primitive.denote.{0} .rationalMaximum).down (leftValue values) (rightValue values)
-  | .primitive .optionSome [value], .option item => do
-    let valueValue ← Term.denote context value item
-    return fun values ↦ Primitive.denote.{0} .optionSome _ (valueValue values)
-  | .primitive .optionNone [], .option item => some fun _ ↦
-    Primitive.denote.{0} .optionNone (item.Denotation interpretation.types)
-  | .primitive .optionMap [function, option], .option codomain => do
-    let .option domain ← Term.type? interpretation context option | none
-    let functionValue ← Term.denote context function (.function domain codomain)
-    let optionValue ← Term.denote context option (.option domain)
-    return fun values ↦
-      Primitive.denote.{0} .optionMap _ _ (functionValue values) (optionValue values)
-  | .primitive .optionMap₂ [function, first, second], .option codomain => do
-    let .option firstType ← Term.type? interpretation context first | none
-    let .option secondType ← Term.type? interpretation context second | none
-    let functionValue ←
-      Term.denote context function (.function firstType (.function secondType codomain))
-    let firstValue ← Term.denote context first (.option firstType)
-    let secondValue ← Term.denote context second (.option secondType)
-    return fun values ↦ Primitive.denote.{0} .optionMap₂ _ _ _ (functionValue values)
-      (firstValue values) (secondValue values)
-  | .primitive .optionGetD [option, default], type => do
-    let optionValue ← Term.denote context option (.option type)
-    let defaultValue ← Term.denote context default type
-    return fun values ↦
-      Primitive.denote.{0} .optionGetD _ (optionValue values) (defaultValue values)
-  | .primitive .optionAny [predicate, option], .boolean => do
-    let .option item ← Term.type? interpretation context option | none
-    let predicateValue ← Term.denote context predicate (.function item .boolean)
-    let optionValue ← Term.denote context option (.option item)
-    return fun values ↦
-      Primitive.denote.{0} .optionAny _ (predicateValue values) (optionValue values)
-  | .primitive .sumLeft [value], .sum left right => do
-    let valueValue ← Term.denote context value left
-    return fun values ↦ Primitive.denote.{0} .sumLeft _ (right.Denotation interpretation.types)
-      (valueValue values)
-  | .primitive .sumRight [value], .sum left right => do
-    let valueValue ← Term.denote context value right
-    return fun values ↦ Primitive.denote.{0} .sumRight (left.Denotation interpretation.types) _
-      (valueValue values)
-  | .primitive .sumGetRight [sum], .option right => do
-    let .sum left _ ← Term.type? interpretation context sum | none
-    let sumValue ← Term.denote context sum (.sum left right)
-    return fun values ↦ Primitive.denote.{0} .sumGetRight _ _ (sumValue values)
-  | .primitive .sumMap [function, sum], .sum left codomain => do
-    let .sum _ domain ← Term.type? interpretation context sum | none
-    let functionValue ← Term.denote context function (.function domain codomain)
-    let sumValue ← Term.denote context sum (.sum left domain)
-    return fun values ↦
-      Primitive.denote.{0} .sumMap _ _ _ (functionValue values) (sumValue values)
-  | .primitive .booleanTrue [], .boolean => some fun _ ↦ (Primitive.denote.{0} .booleanTrue).down
-  | .primitive .booleanFalse [], .boolean => some fun _ ↦ (Primitive.denote.{0} .booleanFalse).down
-  | .primitive .booleanAnd [left, right], .boolean => do
-    let leftValue ← Term.denote context left .boolean
-    let rightValue ← Term.denote context right .boolean
-    return fun values ↦
-      (Primitive.denote.{0} .booleanAnd).down (leftValue values) (rightValue values)
-  | .primitive .booleanNot [boolean], .boolean => do
-    let booleanValue ← Term.denote context boolean .boolean
-    return fun values ↦ (Primitive.denote.{0} .booleanNot).down (booleanValue values)
-  | .primitive .booleanOr [left, right], .boolean => do
-    let leftValue ← Term.denote context left .boolean
-    let rightValue ← Term.denote context right .boolean
-    return fun values ↦
-      (Primitive.denote.{0} .booleanOr).down (leftValue values) (rightValue values)
-  | .primitive .booleanImplies [left, right], .boolean => do
-    let leftValue ← Term.denote context left .boolean
-    let rightValue ← Term.denote context right .boolean
-    return fun values ↦
-      (Primitive.denote.{0} .booleanImplies).down (leftValue values) (rightValue values)
-  | .primitive .booleanExclusiveOr [left, right], .boolean => do
-    let leftValue ← Term.denote context left .boolean
-    let rightValue ← Term.denote context right .boolean
-    return fun values ↦
-      (Primitive.denote.{0} .booleanExclusiveOr).down (leftValue values) (rightValue values)
-  | .primitive .booleanEquivalent [left, right], .boolean => do
-    let leftValue ← Term.denote context left .boolean
-    let rightValue ← Term.denote context right .boolean
-    return fun values ↦
-      (Primitive.denote.{0} .booleanEquivalent).down (leftValue values) (rightValue values)
-  | .primitive .booleanDifference [left, right], .boolean => do
-    let leftValue ← Term.denote context left .boolean
-    let rightValue ← Term.denote context right .boolean
-    return fun values ↦
-      (Primitive.denote.{0} .booleanDifference).down (leftValue values) (rightValue values)
-  | .primitive .rationalLessThan [left, right], .boolean => do
-    let leftValue ← Term.denote context left .rational
-    let rightValue ← Term.denote context right .rational
-    return fun values ↦ @decide
-      ((Primitive.denote.{0} .rationalLessThan).down (leftValue values) (rightValue values))
-      (Rat.instDecidableLt (leftValue values) (rightValue values))
-  | .primitive .rationalLessEqual [left, right], .boolean => do
-    let leftValue ← Term.denote context left .rational
-    let rightValue ← Term.denote context right .rational
-    return fun values ↦ @decide
-      ((Primitive.denote.{0} .rationalLessEqual).down (leftValue values) (rightValue values))
-      (Rat.instDecidableLe (leftValue values) (rightValue values))
-  | .primitive .rationalEquals [left, right], .boolean => do
-    let leftValue ← Term.denote context left .rational
-    let rightValue ← Term.denote context right .rational
-    return fun values ↦ @decide
-      ((Primitive.denote.{0} .rationalEquals).down (leftValue values) (rightValue values))
-      (instDecidableEqRat (leftValue values) (rightValue values))
-  | .primitive .booleanCond [condition, whenTrue, whenFalse], type => do
-    let conditionValue ← Term.denote context condition .boolean
-    let whenTrueValue ← Term.denote context whenTrue type
-    let whenFalseValue ← Term.denote context whenFalse type
-    return fun values ↦ Primitive.denote.{0} .booleanCond _ (conditionValue values)
-      (whenTrueValue values) (whenFalseValue values)
-  | .primitive .naturalLessEqual [left, right], .boolean => do
-    let leftValue ← Term.denote context left .natural
-    let rightValue ← Term.denote context right .natural
-    return fun values ↦ @decide
-      ((Primitive.denote.{0} .naturalLessEqual).down (leftValue values) (rightValue values))
-      (Nat.decLe (leftValue values) (rightValue values))
-  | .primitive .stringCharacters [string], .array .character => do
-    let stringValue ← Term.denote context string .string
-    return fun values ↦ (Primitive.denote.{0} .stringCharacters).down (stringValue values)
-  | .primitive .stringOfCharacters [characters], .string => do
-    let charactersValue ← Term.denote context characters (.array .character)
-    return fun values ↦ (Primitive.denote.{0} .stringOfCharacters).down (charactersValue values)
-  | .primitive .characterToUpper [letter], .character => do
-    let letterValue ← Term.denote context letter .character
-    return fun values ↦ (Primitive.denote.{0} .characterToUpper).down (letterValue values)
-  | .primitive .characterEquals [left, right], .boolean => do
-    let leftValue ← Term.denote context left .character
-    let rightValue ← Term.denote context right .character
-    return fun values ↦
-      (Primitive.denote.{0} .characterEquals).down (leftValue values) (rightValue values)
-  | .primitive .characterNotEquals [left, right], .boolean => do
-    let leftValue ← Term.denote context left .character
-    let rightValue ← Term.denote context right .character
-    return fun values ↦
-      (Primitive.denote.{0} .characterNotEquals).down (leftValue values) (rightValue values)
-  | .primitive .arrayLength [list], .natural => do
-    let .array item ← Term.type? interpretation context list | none
-    let listValue ← Term.denote context list (.array item)
-    return fun values ↦ Primitive.denote.{0} .arrayLength _ (listValue values)
-  | .primitive .arrayEvery [list, predicate], .boolean => do
-    let .array item ← Term.type? interpretation context list | none
-    let listValue ← Term.denote context list (.array item)
-    let predicateValue ← Term.denote context predicate (.function item .boolean)
-    return fun values ↦
-      Primitive.denote.{0} .arrayEvery _ (listValue values) (predicateValue values)
-  | .primitive .arrayContains [list, value], .boolean => do
-    let .array item ← Term.type? interpretation context list | none
-    let equality ← item.equality? interpretation.types
-    let listValue ← Term.denote context list (.array item)
-    let valueValue ← Term.denote context value item
-    return fun values ↦ letI := equality
-      Primitive.denote.{0} .arrayContains (item.Denotation interpretation.types)
-        (listValue values) (valueValue values)
-  | .primitive .arrayHead [list], .option item => do
-    let listValue ← Term.denote context list (.array item)
-    return fun values ↦ Primitive.denote.{0} .arrayHead _ (listValue values)
-  | .primitive .arrayLast [list], .option item => do
-    let listValue ← Term.denote context list (.array item)
-    return fun values ↦ Primitive.denote.{0} .arrayLast _ (listValue values)
-  | .primitive .arrayTakeWhile [predicate, list], .array item => do
-    let predicateValue ← Term.denote context predicate (.function item .boolean)
-    let listValue ← Term.denote context list (.array item)
-    return fun values ↦
-      Primitive.denote.{0} .arrayTakeWhile _ (predicateValue values) (listValue values)
-  | .primitive .arrayMap [function, list], .array codomain => do
-    let .array domain ← Term.type? interpretation context list | none
-    let functionValue ← Term.denote context function (.function domain codomain)
-    let listValue ← Term.denote context list (.array domain)
-    return fun values ↦
-      Primitive.denote.{0} .arrayMap _ _ (functionValue values) (listValue values)
-  | .primitive .streamMap [function, stream], .stream codomain => do
-    let .stream domain ← Term.type? interpretation context stream | none
-    let functionValue ← Term.denote context function (.function domain codomain)
-    let streamValue ← Term.denote context stream (.stream domain)
-    return fun values ↦
-      Primitive.denote.{0} .streamMap _ _ (functionValue values) (streamValue values)
-  | .primitive .streamMapAccum [step, state, inputs], .stream output => do
-    let stateType ← Term.type? interpretation context state
-    let .stream input ← Term.type? interpretation context inputs | none
-    let stepValue ← Term.denote context step
-      (.function stateType (.function input (.product none output stateType)))
-    let stateValue ← Term.denote context state stateType
-    let inputsValue ← Term.denote context inputs (.stream input)
-    return fun values ↦ Primitive.denote.{0} .streamMapAccum _ _ _ (stepValue values)
-      (stateValue values) (inputsValue values)
-  | .primitive .streamScan [step, state, inputs], .stream stateType => do
-    let .stream input ← Term.type? interpretation context inputs | none
-    let stepValue ← Term.denote context step (.function stateType (.function input stateType))
-    let stateValue ← Term.denote context state stateType
-    let inputsValue ← Term.denote context inputs (.stream input)
-    return fun values ↦ Primitive.denote.{0} .streamScan _ _ (stepValue values)
-      (stateValue values) (inputsValue values)
-  | .primitive .streamUnfold [step, state], .stream output => do
-    let stateType ← Term.type? interpretation context state
-    let stepValue ← Term.denote context step (.function stateType (.product none output stateType))
-    let stateValue ← Term.denote context state stateType
-    return fun values ↦
-      Primitive.denote.{0} .streamUnfold _ _ (stepValue values) (stateValue values)
-  | .primitive .sequenceUnfold [step, state], .sequence output => do
-    let stateType ← Term.type? interpretation context state
-    let stepValue ← Term.denote context step
-      (.function stateType (.option (.product none output stateType)))
-    let stateValue ← Term.denote context state stateType
-    return fun values ↦
-      Primitive.denote.{0} .sequenceUnfold _ _ (stepValue values) (stateValue values)
-  | .primitive .resumptionUnfold [step, state], .resumption output result => do
-    let stateType ← Term.type? interpretation context state
-    let stepValue ← Term.denote context step
-      (.function stateType (.sum result (.product none output stateType)))
-    let stateValue ← Term.denote context state stateType
-    return fun values ↦
-      Primitive.denote.{0} .resumptionUnfold _ _ _ (stepValue values) (stateValue values)
-  | .primitive .monadPure [value], .monadic item => do
-    let valueValue ← Term.denote context value item
-    return fun values ↦ letI := interpretation.monadInstance
-      Primitive.denote.{0} .monadPure interpretation.types.monad _ (valueValue values)
-  | .primitive .monadMap [function, computation], .monadic codomain => do
-    let .monadic domain ← Term.type? interpretation context computation | none
-    let functionValue ← Term.denote context function (.function domain codomain)
-    let computationValue ← Term.denote context computation (.monadic domain)
-    return fun values ↦ letI := interpretation.monadInstance
-      Primitive.denote.{0} .monadMap interpretation.types.monad _ _ (functionValue values)
-        (computationValue values)
-  | .primitive .monadBind [computation, function], .monadic codomain => do
-    let .monadic domain ← Term.type? interpretation context computation | none
-    let computationValue ← Term.denote context computation (.monadic domain)
-    let functionValue ← Term.denote context function (.function domain (.monadic codomain))
-    return fun values ↦ letI := interpretation.monadInstance
-      Primitive.denote.{0} .monadBind interpretation.types.monad _ _ (computationValue values)
-        (functionValue values)
-  | .primitive .monadMap₂ [function, first, second], .monadic codomain => do
-    let .monadic firstType ← Term.type? interpretation context first | none
-    let .monadic secondType ← Term.type? interpretation context second | none
-    let functionValue ←
-      Term.denote context function (.function firstType (.function secondType codomain))
-    let firstValue ← Term.denote context first (.monadic firstType)
-    let secondValue ← Term.denote context second (.monadic secondType)
-    return fun values ↦ letI := interpretation.monadInstance
-      Primitive.denote.{0} .monadMap₂ interpretation.types.monad _ _ _ (functionValue values)
-        (firstValue values) (secondValue values)
-  | .primitive .monadicStreamUnfold [step, state], .monadicStream output => do
-    let stateType ← Term.type? interpretation context state
-    let stepValue ← Term.denote context step
-      (.function stateType (.monadic (.product none output stateType)))
-    let stateValue ← Term.denote context state stateType
-    return fun values ↦ letI := interpretation.monadInstance
-      Primitive.denote.{0} .monadicStreamUnfold interpretation.types.monad _ _ (stepValue values)
-        (stateValue values)
-  | .primitive .monadicStreamUnfoldOption [step, state], .monadicStream output => do
-    let stateType ← Term.type? interpretation context state
-    let stepValue ← Term.denote context step
-      (.function stateType (.monadic (.option (.product none output stateType))))
-    let stateValue ← Term.denote context state stateType
-    return fun values ↦ letI := interpretation.monadInstance
-      Primitive.denote.{0} .monadicStreamUnfoldOption interpretation.types.monad _ _
-        (stepValue values) (stateValue values)
-  | .primitive .monadicStreamMapAccum [step, state, inputs], .monadicStream output => do
-    let stateType ← Term.type? interpretation context state
-    let .stream input ← Term.type? interpretation context inputs | none
-    let stepValue ← Term.denote context step
-      (.function stateType (.function input (.monadic (.product none output stateType))))
-    let stateValue ← Term.denote context state stateType
-    let inputsValue ← Term.denote context inputs (.stream input)
-    return fun values ↦ letI := interpretation.monadInstance
-      Primitive.denote.{0} .monadicStreamMapAccum interpretation.types.monad _ _ _
-        (stepValue values) (stateValue values) (inputsValue values)
-  | .primitive .monadicStreamScan [step, state, inputs], .monadicStream stateType => do
-    let .stream input ← Term.type? interpretation context inputs | none
-    let stepValue ← Term.denote context step
-      (.function stateType (.function input (.monadic stateType)))
-    let stateValue ← Term.denote context state stateType
-    let inputsValue ← Term.denote context inputs (.stream input)
-    return fun values ↦ letI := interpretation.monadInstance
-      Primitive.denote.{0} .monadicStreamScan interpretation.types.monad _ _ (stepValue values)
-        (stateValue values) (inputsValue values)
-  | .primitive .monadicStreamMap [function, stream], .monadicStream codomain => do
-    let .monadicStream domain ← Term.type? interpretation context stream | none
-    let functionValue ← Term.denote context function (.function domain codomain)
-    let streamValue ← Term.denote context stream (.monadicStream domain)
-    return fun values ↦ letI := interpretation.monadInstance
-      Primitive.denote.{0} .monadicStreamMap interpretation.types.monad _ _ (functionValue values)
-        (streamValue values)
-  | .primitive .monadicResumptionUnfold [step, state], .monadicResumption output result => do
-    let stateType ← Term.type? interpretation context state
-    let stepValue ← Term.denote context step
-      (.function stateType (.monadic (.sum result (.product none output stateType))))
-    let stateValue ← Term.denote context state stateType
-    return fun values ↦ letI := interpretation.monadInstance
-      Primitive.denote.{0} .monadicResumptionUnfold interpretation.types.monad _ _ _
-        (stepValue values) (stateValue values)
+  | .primitive op arguments, type =>
+    if op = .rationalLiteral then
+      match arguments, type with
+      | [.natural value], .rational =>
+        some fun _ ↦ (Primitive.denote.{0} .rationalLiteral).down value
+      | _, _ => none
+    else do
+      let inferred ← op.inferTypes? interpretation context arguments
+      let ⟨domains, operation⟩ ← op.signature? interpretation inferred type
+      Term.denoteApplied context arguments domains type fun _ ↦ operation
   | _, _ => none
+
+/-- Gives the value that a function of parameter types into a codomain means applied to its
+arguments at once, or none where the number of arguments differs or an argument means none. -/
+def Term.denoteApplied (context : Context) : List Term → (domains : SemanticTypes) →
+    (codomain : SemanticType) →
+    (context.Denotation interpretation.types →
+      domains.Denotation interpretation.types (codomain.Denotation interpretation.types)) →
+    Option (context.Denotation interpretation.types → codomain.Denotation interpretation.types)
+  | [], .nil, _, f => some f
+  | argument :: rest, .cons domain restDomains, codomain, f => do
+    let argumentValue ← Term.denote context argument domain
+    Term.denoteApplied context rest restDomains codomain fun values ↦
+      f values (argumentValue values)
+  | _, _, _, _ => none
 
 /-- Gives the list of the values that the elements of a list mean at a semantic type, in order, or
 none where one means none. -/
@@ -975,19 +942,22 @@ def Term.denoteElements (context : Context) : List Term → (item : SemanticType
     let restValue ← Term.denoteElements context rest item
     return fun values ↦ firstValue values :: restValue values
 
-/-- Gives the value that a function of a semantic type means applied to arguments, one after
-another, at a semantic type, or none where an argument means none at the domain it meets or the
-result is of another type. -/
-def Term.denoteArguments (context : Context) : List Term → (function type : SemanticType) →
-    (context.Denotation interpretation.types → function.Denotation interpretation.types) →
+/-- Gives the value that a function of parameter types into a codomain means called with all of
+its arguments at once, at a semantic type, or none where the number of arguments differs from the
+number of parameters, an argument means none at its domain, or the codomain differs from the
+type. -/
+def Term.denoteArguments (context : Context) : List Term → (domains : SemanticTypes) →
+    (codomain type : SemanticType) →
+    (context.Denotation interpretation.types →
+      domains.Denotation interpretation.types (codomain.Denotation interpretation.types)) →
     Option (context.Denotation interpretation.types → type.Denotation interpretation.types)
-  | [], function, type, functionValue =>
-    if h : function = type then some (h ▸ functionValue) else none
-  | argument :: rest, .function domain codomain, type, functionValue => do
+  | [], .nil, codomain, type, functionValue =>
+    if h : codomain = type then some (h ▸ functionValue) else none
+  | argument :: rest, .cons domain restDomains, codomain, type, functionValue => do
     let argumentValue ← Term.denote context argument domain
-    Term.denoteArguments context rest codomain type fun values ↦
+    Term.denoteArguments context rest restDomains codomain type fun values ↦
       functionValue values (argumentValue values)
-  | _, _, _, _ => none
+  | _, _, _, _, _ => none
 
 /-- Gives the values of the fields of a structure that terms mean at the semantic types of the
 fields, each by the name of its field in the order of their declaration, or none where a name
@@ -1017,14 +987,18 @@ def Term.denoteRecord (context : Context) : List (String × Term) → (record : 
 
 end
 
+/-- Gives the term of the function of its parameters that a body is, its term where it takes no
+parameters and a function of its parameters taken at once otherwise. -/
+def Body.lambda (body : Body) : Term :=
+  match body.parameters with
+  | [] => body.term
+  | parameters => .lambda (parameters.map fun parameter ↦ ⟨.name parameter, none⟩) body.term
+
 /-- Gives the value that the body of a function of the theory means at the semantic type of the
-function, the function of its parameters, one after another, that its term means, or none where it
-means none. -/
+function, the function of its parameters taken at once that its term means, or none where it means
+none. -/
 def Body.denote (body : Body) (type : SemanticType) :
     Option (type.Denotation interpretation.types) :=
-  (Term.denote interpretation []
-    (body.parameters.foldr (fun parameter term ↦ Term.lambda ⟨.name parameter, none⟩ term)
-      body.term)
-    type).map fun value ↦ value ()
+  (Term.denote interpretation [] body.lambda type).map fun value ↦ value ()
 
 end Translator.Core

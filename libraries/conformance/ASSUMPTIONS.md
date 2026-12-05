@@ -4,7 +4,7 @@
 
 The register lists everything that Falkara assumes of Effect: the model of an effect, the rule by which Effect writes every primitive of the core that the translator reads the theory into, and the functions of Effect that a test measures with. The translator writes it from the rules of `Binding/Effect/Rules`, the vectors of `Translation/Vectors`, the model of `Binding/Effect/Model`, and the harness of `Binding/Effect/Harness`, beside the tests of the vectors in `Translation.test.ts`, so it lists every rule, the model, and the harness as the binding states them. The lowering of the core into TypeScript is the translator's own, which its checks test, and lies outside the register.
 
-A vector is a closed declaration of the theory that applies a primitive, whose value the kernel of Lean computes, and its test compares that value with the value of the expression that the rule writes. It checks the rule at its own values alone, and a stream and a resumption at their first elements, so the vectors test the assumptions and prove none. A template writes the argument at an index as a hole, such as `$0`, and an argument that it takes for a function that gives a function as the function of both parameters, `(x, y) => $0(x)(y)`.
+A vector is a closed declaration of the theory that applies a primitive, whose value the kernel of Lean computes, and its test compares that value with the value of the expression that the rule writes. It checks the rule at its own values alone, and a stream and a resumption at their first elements, so the vectors test the assumptions and prove none. A template writes the argument at an index as a hole, such as `$0`.
 
 ## Versions
 
@@ -139,14 +139,14 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `streamMapAccum`
 
 - Read from: `Stream'.mapAccum`
-- Written as: `Stream.mapAccum($2, Function.constant($1), Function.flow((x, y) => $0(x)(y), ([output, next]) => [next, [output]] as const))`
+- Written as: `Stream.mapAccum($2, Function.constant($1), Function.flow($0, ([output, next]) => [next, [output]] as const))`
 - Assumes: `Stream.mapAccum(s, Function.constant(state), Function.flow(f, ([output, next]) => [next, [output]] as const))` gives the first component of the pair that `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on
 - Vectors: `Falkara.Translation.Vectors.streamMapAccum`
 
 ### `streamScan`
 
 - Read from: `Stream'.scanl`
-- Written as: `Stream.scan($2, Function.constant($1), (x, y) => $0(x)(y))`
+- Written as: `Stream.scan($2, Function.constant($1), $0)`
 - Assumes: `Stream.scan(s, Function.constant(state), f)` gives `state` and then the state that `f` gives from the state before upon every element of `s`, in order
 - Vectors: `Falkara.Translation.Vectors.streamScan`
 
@@ -195,14 +195,14 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `monadicStreamMapAccum`
 
 - Read from: `Falkara.Simulation.MonadicStream.mapAccum`
-- Written as: `Stream.mapAccumEffect($2, Function.constant($1), Function.flow((x, y) => $0(x)(y), Effect.map(([output, next]) => [next, [output]] as const)))`
+- Written as: `Stream.mapAccumEffect($2, Function.constant($1), Function.flow($0, Effect.map(([output, next]) => [next, [output]] as const)))`
 - Assumes: `Stream.mapAccumEffect(s, Function.constant(state), Function.flow(f, Effect.map(([output, next]) => [next, [output]] as const)))` gives the first component of the pair that the effect of `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on, running an effect of `f` for every element, and fails where an effect or `s` fails
 - Vectors: `Falkara.Translation.Vectors.monadicStreamMapAccum`
 
 ### `monadicStreamScan`
 
 - Read from: `Falkara.Simulation.MonadicStream.scan`
-- Written as: `Stream.scanEffect($2, Function.constant($1), (x, y) => $0(x)(y))`
+- Written as: `Stream.scanEffect($2, Function.constant($1), $0)`
 - Assumes: `Stream.scanEffect(s, Function.constant(state), f)` gives `state` and then the state that the effect of `f` gives from the state before upon every element of `s`, in order, running an effect of `f` for every element after the first, and fails where an effect or `s` fails
 - Vectors: `Falkara.Translation.Vectors.monadicStreamScan`
 
@@ -307,14 +307,14 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `optionMap₂`
 
 - Read from: `Option.map₂`
-- Written as: `Option.zipWith($1, $2, (x, y) => $0(x)(y))`
+- Written as: `Option.zipWith($1, $2, $0)`
 - Assumes: `Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none where either holds none
 - Vectors: `Falkara.Translation.Vectors.optionMap₂`, `Falkara.Translation.Vectors.optionMap₂First`, `Falkara.Translation.Vectors.optionMap₂Second`
 
 ### `monadMap₂`
 
 - Read from: `Applicative.map₂` at a type parameter, `Applicative.map₂` at `ReaderT`
-- Written as: `Effect.zipWith($1, $2, (x, y) => $0(x)(y))`
+- Written as: `Effect.zipWith($1, $2, $0)`
 - Assumes: `Effect.zipWith(a, b, f)` runs `a` and then `b`, gives `f` of their values, and fails with the first failure
 - Vectors: `Falkara.Translation.Vectors.monadMap₂`, `Falkara.Translation.Vectors.monadMap₂FirstFails`, `Falkara.Translation.Vectors.monadMap₂SecondFails`
 
