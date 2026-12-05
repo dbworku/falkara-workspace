@@ -5,8 +5,8 @@ Authors: Filip Falcon
 -/
 module
 
-public import Workspace.Notion.Order.BooleanAlgebra.Defs
-public import Workspace.Notion.Order.Notation
+public import Mathlib.Order.BooleanAlgebra.Defs
+public import Workspace.Notion.Mathlib.Order.Notation
 
 /-!
 # Not
@@ -21,9 +21,7 @@ namespace Workspace.Box.BooleanAlgebra
 /-- Whether a boolean does not hold, its negation.
 
 {name}`Compl.compl` -/
-abbrev not (value : Bool) : Bool :=
-  @Workspace.Notion.Complement.complement Bool
-    Workspace.Notion.Bool.instanceBooleanAlgebra.toCompl value
+abbrev not (value : Bool) : Bool := Workspace.Notion.Complement.complement value
 
 /-- Not of true is false.
 

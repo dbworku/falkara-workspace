@@ -10,7 +10,6 @@ import Falkara.Presentation.Rational
 import Falkara.Simulation.Coalgebra.MealyMachine
 import Falkara.Simulation.MonadicResumption
 import Translation.Command
-import Workspace.Notion.Order.Notation
 
 /-!
 # Rules
@@ -213,7 +212,6 @@ translation_rule SDiff.sdiff 4 at Bool primitive booleanDifference
 translation_rule Min.min 4 at Bool primitive booleanAnd
 translation_rule Max.max 4 at Bool primitive booleanOr
 translation_rule Compl.compl 3 at Bool primitive booleanNot
-translation_rule Workspace.Notion.Complement.complement 3 at Bool primitive booleanNot
 translation_rule cond 4 primitive booleanCond
 translation_rule LT.lt 4 at Rat primitive rationalLessThan
 translation_rule LE.le 4 at Rat primitive rationalLessEqual

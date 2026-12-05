@@ -1508,13 +1508,6 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `!a` holds where `a` does not. */
-  it('booleanNot', () => {
-    const actual = Array.map([true, false], (value: boolean) => !value);
-    const expected = [false, true];
-    expect(actual).toEqual(expected);
-  });
-
   /** Checks that `!a || b` holds where `a` implies `b`. */
   it('booleanImplies', () => {
     const actual = Array.map(

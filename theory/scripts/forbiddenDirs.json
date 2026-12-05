@@ -120,6 +120,7 @@
   ],
   "Workspace.Notion": ["Workspace.Box"],
   "Translation": [
+    "Workspace",
     "Binding",
     "TypeScript",
     "Checker",
@@ -265,6 +266,7 @@
   ],
   "Design.Schema": ["Core", "Falkara", "Translation", "Binding", "Translator", "Palette"],
   "Semantics": [
+    "Workspace",
     "Translation",
     "Binding",
     "TypeScript",

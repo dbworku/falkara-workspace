@@ -7,90 +7,48 @@ module
 
 public import Palette.Operation
 
-import Mathlib.Order.SymmDiff
-
 /-!
 # Operations
 
-The module lists the operations of the palette of the editor in the order of the palette: the
-operations of the field of the rational numbers as Mathlib states them, the addition, the
-subtraction, the multiplication, and the division, those of their order, the minimum and the
-maximum, the decided comparisons of two rational numbers, whether the first is less than the
-second, at most the second, or equal to it, the operations of the Boolean algebra of the booleans,
-the conjunction, the disjunction, and the negation, and the material implication, the exclusive or,
-the equivalence, and the difference, the Heyting implication, the symmetric difference, the
-bi-implication, and the difference of Mathlib, and the choice of one of two rational numbers by a
-boolean, {name}`cond`. An operation whose box a module of its own under {lit}`Workspace.Box` states,
-as the negation does, takes everything but its place in the palette from the declaration of that
-module, which the palette names rather than imports, as the palette imports no mathematical module.
+The module lists the operations of the palette of the editor in the order of the palette, each by
+the box of {lit}`Workspace.Box` that states it in a module of its own: the addition, the
+subtraction, the multiplication, and the division of the field of the rational numbers, the minimum
+and the maximum of their order, the decided comparisons of two rational numbers, whether the first
+is less than the second, at most the second, or equal to it, the conjunction, the disjunction, the
+negation, the material implication, the exclusive or, the equivalence, and the difference of the
+Boolean algebra of the booleans, and the choice of one of two rational numbers by a boolean. Every
+operation takes everything but its place in the palette from the declaration of its box, which the
+palette names rather than imports, as the palette imports no mathematical module.
 -/
 
 public section
 
 namespace Translator.Palette
 
+/-- The boxes of the operations that the palette offers, in the order of the palette, which the
+programs bring into the environment they run in. -/
+def boxes : List Lean.Name := [
+  `Workspace.Box.Field.add,
+  `Workspace.Box.Field.subtract,
+  `Workspace.Box.Field.multiply,
+  `Workspace.Box.Field.divide,
+  `Workspace.Box.LinearOrder.minimum,
+  `Workspace.Box.LinearOrder.maximum,
+  `Workspace.Box.LinearOrder.lessThan,
+  `Workspace.Box.LinearOrder.atMost,
+  `Workspace.Box.LinearOrder.equal,
+  `Workspace.Box.BooleanAlgebra.and,
+  `Workspace.Box.BooleanAlgebra.or,
+  `Workspace.Box.BooleanAlgebra.not,
+  `Workspace.Box.BooleanAlgebra.implies,
+  `Workspace.Box.BooleanAlgebra.exclusiveOr,
+  `Workspace.Box.BooleanAlgebra.equivalent,
+  `Workspace.Box.BooleanAlgebra.difference,
+  `Workspace.Box.Bool.«if»]
+
 /-- Gives the operations that the palette offers, in the order of the palette, or fails where the
 declaration of a box is missing from the environment. -/
-def operations : Lean.MetaM (List Operation) := do
-  let two := [("first", Operand.rational), ("second", Operand.rational)]
-  let both := [("first", Operand.boolean), ("second", Operand.boolean)]
-  let applied := Operation.applied
-  let decided := Operation.decided
-  -- The negation is the box Not, which the programs bring into the environment they run in.
-  let not ← Operation.ofBox `Workspace.Box.BooleanAlgebra.not
-  return [
-    { name := "add", category := .field, ports := two, value := .rational,
-      description := "The sum of two rational numbers, the addition of their field.",
-      body := applied ``HAdd.hAdd },
-    { name := "subtract", category := .field, ports := two, value := .rational,
-      description := "The difference of two rational numbers, the subtraction of their field.",
-      body := applied ``HSub.hSub },
-    { name := "multiply", category := .field, ports := two, value := .rational,
-      description := "The product of two rational numbers, the multiplication of their field.",
-      body := applied ``HMul.hMul },
-    { name := "divide", category := .field, ports := two, value := .rational,
-      description := "The quotient of two rational numbers, the division of their field, which is \
-        0 where the divisor is 0.",
-      body := applied ``HDiv.hDiv },
-    { name := "minimum", category := .order, ports := two, value := .rational,
-      description := "The lesser of two rational numbers, the minimum of their order.",
-      body := applied ``Min.min },
-    { name := "maximum", category := .order, ports := two, value := .rational,
-      description := "The greater of two rational numbers, the maximum of their order.",
-      body := applied ``Max.max },
-    { name := "lessThan", category := .order, ports := two, value := .boolean,
-      description := "Whether the first rational number is less than the second.",
-      body := decided ``LT.lt },
-    { name := "atMost", category := .order, ports := two, value := .boolean,
-      description := "Whether the first rational number is at most the second.",
-      body := decided ``LE.le },
-    { name := "equal", category := .order, ports := two, value := .boolean,
-      description := "Whether two rational numbers are equal.",
-      body := decided ``Eq },
-    { name := "and", category := .booleanAlgebra, ports := both, value := .boolean,
-      description := "Whether both booleans hold, their conjunction.",
-      body := applied ``Min.min },
-    { name := "or", category := .booleanAlgebra, ports := both, value := .boolean,
-      description := "Whether either boolean holds, their disjunction.",
-      body := applied ``Max.max },
-    not,
-    { name := "implies", category := .booleanAlgebra, ports := both, value := .boolean,
-      description := "Whether the first boolean implies the second, their material implication.",
-      body := applied ``HImp.himp },
-    { name := "exclusiveOr", category := .booleanAlgebra, ports := both, value := .boolean,
-      description := "Whether exactly one of the booleans holds, their exclusive or.",
-      body := applied ``symmDiff },
-    { name := "equivalent", category := .booleanAlgebra, ports := both, value := .boolean,
-      description := "Whether the booleans both hold or neither does, their equivalence.",
-      body := applied ``bihimp },
-    { name := "difference", category := .booleanAlgebra, ports := both, value := .boolean,
-      description := "Whether the first boolean holds and the second does not, their difference.",
-      body := applied ``SDiff.sdiff },
-    { name := "if", category := .conditional
-      ports := [("condition", .boolean), ("then", .rational), ("otherwise", .rational)]
-      value := .rational,
-      description := "The first of two rational numbers where a condition holds, and the second \
-        where it does not.",
-      body := applied ``cond }]
+def operations : Lean.MetaM (List Operation) :=
+  boxes.mapM Operation.ofBox
 
 end Translator.Palette

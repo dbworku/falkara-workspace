@@ -4,7 +4,6 @@ meta import Lean.Meta.Basic
 meta import Translation.Rule
 public import Semantics.Primitive
 import Translation.Rules
-public import Workspace.Notion.Order.Notation
 
 /-!
 # Primitive
@@ -343,12 +342,6 @@ theorem denote_booleanOr_sup : (denote.{u} .booleanOr).down = fun a b ↦ a ⊔ 
 /-- The negation of a boolean is its complement in the Boolean algebra of Mathlib, $`a^\complement`,
 which the palette offers as Not. -/
 theorem denote_booleanNot_compl : (denote.{u} .booleanNot).down = fun a ↦ aᶜ :=
-  rfl
-
-/-- The negation of a boolean is the notion of the complement of Falkara Workspace, which the box
-Not applies. -/
-theorem denote_booleanNot_notion :
-    (denote.{u} .booleanNot).down = fun a ↦ Workspace.Notion.Complement.complement a :=
   rfl
 
 /-- Whether a boolean implies another is the Heyting implication of Mathlib, $`a \Rightarrow b`. -/

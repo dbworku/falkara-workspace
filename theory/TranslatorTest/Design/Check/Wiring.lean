@@ -12,9 +12,25 @@ import Translation.Rules
 import all Binding.Effect.Model
 import all Falkara.Simulation.Coalgebra
 import all Falkara.Simulation.Coalgebra.MealyMachine
--- The box Not, which the palette names and a program brings into its environment, whole, as this
--- check runs the design in its own environment and the operation of the box reads its comment.
+-- The boxes, which the palette names and a program brings into its environment, whole, as this
+-- check runs the design in its own environment and the operation of every box reads its comment.
+import all Workspace.Box.Bool.If
+import all Workspace.Box.BooleanAlgebra.And
+import all Workspace.Box.BooleanAlgebra.Difference
+import all Workspace.Box.BooleanAlgebra.Equivalent
+import all Workspace.Box.BooleanAlgebra.ExclusiveOr
+import all Workspace.Box.BooleanAlgebra.Implies
 import all Workspace.Box.BooleanAlgebra.Not
+import all Workspace.Box.BooleanAlgebra.Or
+import all Workspace.Box.Field.Add
+import all Workspace.Box.Field.Divide
+import all Workspace.Box.Field.Multiply
+import all Workspace.Box.Field.Subtract
+import all Workspace.Box.LinearOrder.AtMost
+import all Workspace.Box.LinearOrder.Equal
+import all Workspace.Box.LinearOrder.LessThan
+import all Workspace.Box.LinearOrder.Maximum
+import all Workspace.Box.LinearOrder.Minimum
 
 /-!
 # Wiring

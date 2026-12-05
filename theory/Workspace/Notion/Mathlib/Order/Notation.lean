@@ -22,4 +22,9 @@ namespace Workspace.Notion
 {name}`Compl.compl` -/
 abbrev Complement.complement := @_root_.Compl.compl
 
+/-- The Heyting implication of two elements.
+
+{name}`HImp.himp` -/
+abbrev HeytingImplication.heytingImplication := @_root_.HImp.himp
+
 end Workspace.Notion
