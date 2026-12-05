@@ -1,6 +1,7 @@
 {
   "Core": [
     "Falkara",
+    "Workspace",
     "Translation",
     "Binding",
     "TypeScript",
@@ -103,6 +104,20 @@
     "Semantics",
     "Certificate"
   ],
+  "Workspace": [
+    "Core",
+    "Falkara",
+    "Translation",
+    "Binding",
+    "TypeScript",
+    "Checker",
+    "Translator",
+    "Palette",
+    "Design",
+    "Export",
+    "Semantics",
+    "Certificate"
+  ],
   "Translation": [
     "Binding",
     "TypeScript",
@@ -124,6 +139,7 @@
   "TypeScript": [
     "Core",
     "Falkara",
+    "Workspace",
     "Translation",
     "Binding",
     "Translator",
@@ -136,6 +152,7 @@
   "Checker": [
     "Core",
     "Falkara",
+    "Workspace",
     "Translation",
     "Binding",
     "TypeScript",
@@ -147,6 +164,7 @@
     "Certificate"
   ],
   "Translator": [
+    "Workspace",
     "Falkara.Mathlib",
     "Falkara.Simulation",
     "Falkara.Presentation",
@@ -199,6 +217,7 @@
     "Translator.Main"
   ],
   "Palette": [
+    "Workspace",
     "Falkara.Mathlib",
     "Falkara.Simulation",
     "Falkara.Presentation",
@@ -225,6 +244,7 @@
   ],
   "Palette.Module": ["Translator.Lean", "Translator.Translate", "Palette.Theory", "Palette.Main"],
   "Design": [
+    "Workspace",
     "Falkara.Mathlib",
     "Falkara.Simulation",
     "Falkara.Presentation",
@@ -255,6 +275,7 @@
     "Certificate"
   ],
   "Export": [
+    "Workspace",
     "Falkara.Mathlib",
     "Falkara.Simulation",
     "Falkara.Presentation",

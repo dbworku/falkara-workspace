@@ -8,6 +8,7 @@ module
 public import Checker.Image
 public import Design.Core
 
+import Checker.Design.Derived
 import Core.Json
 import Design.Program
 import TypeScript.Print

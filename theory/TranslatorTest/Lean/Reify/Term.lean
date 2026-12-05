@@ -74,7 +74,7 @@ meta def linesOf : Nat → Nat → TermTree → List String
         | .mk _ false => []
     | .call function arguments _ =>
       s!"{indentation}call" :: (function :: arguments).flatMap (linesOf fuel (depth + 1))
-    | .lambda name _ used body _ =>
+    | .lambda name _ used body _ _ =>
       s!"{indentation}fun {nameOf name}{if used then "" else " (unused)"}" ::
         linesOf fuel (depth + 1) body
     | .bind name value body _ =>

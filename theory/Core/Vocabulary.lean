@@ -335,6 +335,8 @@ inductive Primitive where
   | booleanExclusiveOr
   /-- Whether two booleans are equivalent, both holding or neither. -/
   | booleanEquivalent
+  /-- Whether a boolean holds and another does not, their difference. -/
+  | booleanDifference
   /-- Whether a predicate holds of every element of a list. -/
   | arrayEvery
   /-- Whether a value is an element of a list. -/
@@ -370,7 +372,8 @@ def Primitive.all : List Primitive :=
     .booleanOr, .booleanCond, .optionMap₂, .monadMap₂,
     .resumptionOutputs, .monadicResumptionOutputs, .booleanTrue, .booleanFalse,
     .stringCharacters, .stringOfCharacters, .arrayLength, .naturalLessEqual, .booleanAnd,
-    .booleanNot, .booleanImplies, .booleanExclusiveOr, .booleanEquivalent, .arrayEvery,
+    .booleanNot, .booleanImplies, .booleanExclusiveOr, .booleanEquivalent, .booleanDifference,
+    .arrayEvery,
     .arrayContains, .arrayHead, .arrayLast, .optionAny, .arrayTakeWhile, .arrayMap,
     .characterToUpper, .characterEquals, .characterNotEquals]
 
@@ -437,6 +440,7 @@ def Primitive.word : Primitive → String
   | .booleanImplies => "booleanImplies"
   | .booleanExclusiveOr => "booleanExclusiveOr"
   | .booleanEquivalent => "booleanEquivalent"
+  | .booleanDifference => "booleanDifference"
   | .arrayEvery => "arrayEvery"
   | .arrayContains => "arrayContains"
   | .arrayHead => "arrayHead"

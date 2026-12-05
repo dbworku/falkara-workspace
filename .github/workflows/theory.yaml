@@ -76,6 +76,7 @@ jobs:
         run: |
           lake exe mk_all --check --lib Core
           lake exe mk_all --check --lib Falkara
+          lake exe mk_all --check --lib Workspace
           lake exe mk_all --check --lib Translation
           lake exe mk_all --check --lib Binding
           lake exe mk_all --check --lib TypeScript
@@ -91,7 +92,7 @@ jobs:
         working-directory: theory
         # The checker, the translator, the palette, the design, the export, and the certificate lie outside the default targets, so the step names every library. The checker, the palette, the design, and the export take a run each, as their programs and that of the translator each declare a `main`, which one environment holds once.
         run: |
-          lake shake Core Falkara Translation TypeScript Binding Semantics Translator Certificate
+          lake shake Core Falkara Workspace Translation TypeScript Binding Semantics Translator Certificate
           lake shake Palette
           lake shake Design
           lake shake Checker

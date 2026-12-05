@@ -4,6 +4,7 @@ meta import Lean.Meta.Basic
 meta import Translation.Rule
 public import Semantics.Primitive
 import Translation.Rules
+public import Workspace.Box.Complement
 
 /-!
 # Primitive
@@ -329,6 +330,27 @@ theorem denote_booleanAnd : (denote.{u} .booleanAnd).down = fun a b ↦ a && b :
 theorem denote_booleanNot : (denote.{u} .booleanNot).down = fun a ↦ !a :=
   rfl
 
+/-- The conjunction of two booleans is their infimum in the Boolean algebra of Mathlib,
+$`a \sqcap b`, which the palette offers as And. -/
+theorem denote_booleanAnd_inf : (denote.{u} .booleanAnd).down = fun a b ↦ a ⊓ b :=
+  rfl
+
+/-- The disjunction of two booleans is their supremum in the Boolean algebra of Mathlib,
+$`a \sqcup b`, which the palette offers as Or. -/
+theorem denote_booleanOr_sup : (denote.{u} .booleanOr).down = fun a b ↦ a ⊔ b :=
+  rfl
+
+/-- The negation of a boolean is its complement in the Boolean algebra of Mathlib, $`a^\complement`,
+which the palette offers as Not. -/
+theorem denote_booleanNot_compl : (denote.{u} .booleanNot).down = fun a ↦ aᶜ :=
+  rfl
+
+/-- The negation of a boolean is the box of the complement of Falkara Workspace, which the palette
+offers as Not. -/
+theorem denote_booleanNot_box :
+    (denote.{u} .booleanNot).down = fun a ↦ Workspace.Box.complement a :=
+  rfl
+
 /-- Whether a boolean implies another is the Heyting implication of Mathlib, $`a \Rightarrow b`. -/
 theorem denote_booleanImplies : (denote.{u} .booleanImplies).down = fun a b ↦ a ⇨ b :=
   rfl
@@ -341,6 +363,10 @@ theorem denote_booleanExclusiveOr :
 
 /-- Whether two booleans are equivalent is the bi-implication of Mathlib, $`a \Leftrightarrow b`. -/
 theorem denote_booleanEquivalent : (denote.{u} .booleanEquivalent).down = fun a b ↦ bihimp a b :=
+  rfl
+
+/-- Whether a boolean holds and another does not is the difference of Mathlib, $`a \setminus b`. -/
+theorem denote_booleanDifference : (denote.{u} .booleanDifference).down = fun a b ↦ a \ b :=
   rfl
 
 /-- Whether a predicate holds of every element of a list is the test of the lists of Lean. -/

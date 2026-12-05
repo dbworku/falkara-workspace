@@ -5,10 +5,10 @@ Authors: Filip Falcon
 -/
 module
 
-public import Checker.Design.Derived
 public import Checker.Design.Diagnostics
 public import Lean.Environment
 
+import Checker.Design.Derived
 import Lean.Replay
 import LeanExport.Parse
 

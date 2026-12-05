@@ -7,7 +7,6 @@ module
 
 public import Mathlib.Data.Nat.Notation
 
-import Falkara.Linter
 
 /-!
 # Parity

@@ -8,7 +8,6 @@ module
 public import Core.Vocabulary
 public import Falkara.Presentation.Rational
 public import Falkara.Simulation.MonadicResumption
-public import Mathlib.Order.SymmDiff
 
 /-!
 # Primitive
@@ -128,6 +127,7 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .booleanImplies => ULift (Bool → Bool → Bool)
   | .booleanExclusiveOr => ULift (Bool → Bool → Bool)
   | .booleanEquivalent => ULift (Bool → Bool → Bool)
+  | .booleanDifference => ULift (Bool → Bool → Bool)
   | .arrayEvery => (α : Type u) → List α → (α → Bool) → Bool
   | .arrayContains => (α : Type u) → [BEq α] → List α → α → Bool
   | .arrayHead => (α : Type u) → List α → Option α
@@ -202,6 +202,7 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .booleanImplies => ULift.up fun a b ↦ a ⇨ b
   | .booleanExclusiveOr => ULift.up fun a b ↦ symmDiff a b
   | .booleanEquivalent => ULift.up fun a b ↦ bihimp a b
+  | .booleanDifference => ULift.up fun a b ↦ a \ b
   | .arrayEvery => @List.all
   | .arrayContains => @List.contains
   | .arrayHead => @List.head?

@@ -7,9 +7,9 @@ module
 
 public import Falkara.Presentation.Rational
 public import Falkara.Simulation.MonadicResumption
-public import Mathlib.Order.SymmDiff
 
 import Translation.Command
+public import Workspace.Box.Complement
 
 /-!
 # Vectors
@@ -423,6 +423,23 @@ def booleanAnd : List Bool :=
 /-- Whether two booleans do not hold. -/
 def booleanNot : List Bool := [true, false].map fun (value : Bool) ↦ !value
 
+/-- The infimum of every pair of booleans in their Boolean algebra, their conjunction. -/
+def booleanInf : List Bool :=
+  [(false, false), (false, true), (true, false), (true, true)].map
+    fun ((first, second) : Bool × Bool) ↦ first ⊓ second
+
+/-- The supremum of every pair of booleans in their Boolean algebra, their disjunction. -/
+def booleanSup : List Bool :=
+  [(false, false), (false, true), (true, false), (true, true)].map
+    fun ((first, second) : Bool × Bool) ↦ first ⊔ second
+
+/-- The complement of two booleans in their Boolean algebra, their negation. -/
+def booleanCompl : List Bool := [true, false].map fun (value : Bool) ↦ valueᶜ
+
+/-- The box of the complement of Falkara Workspace at two booleans. -/
+def booleanComplementBox : List Bool :=
+  [true, false].map fun (value : Bool) ↦ Workspace.Box.complement value
+
 /-- Whether the first of two booleans implies the second, for every pair of them. -/
 def booleanImplies : List Bool :=
   [(false, false), (false, true), (true, false), (true, true)].map
@@ -437,6 +454,11 @@ def booleanExclusiveOr : List Bool :=
 def booleanEquivalent : List Bool :=
   [(false, false), (false, true), (true, false), (true, true)].map
     fun ((first, second) : Bool × Bool) ↦ bihimp first second
+
+/-- Whether the first of two booleans holds and the second does not, for every pair of them. -/
+def booleanDifference : List Bool :=
+  [(false, false), (false, true), (true, false), (true, true)].map
+    fun ((first, second) : Bool × Bool) ↦ first \ second
 
 /-- Whether every character of three lists is no period: of a list without one, of a list that
 ends with one, and of the empty list. -/
@@ -550,9 +572,14 @@ translation_vector arrayLength Falkara.Translation.Vectors.arrayLength
 translation_vector naturalLessEqual Falkara.Translation.Vectors.naturalLessEqual
 translation_vector booleanAnd Falkara.Translation.Vectors.booleanAnd
 translation_vector booleanNot Falkara.Translation.Vectors.booleanNot
+translation_vector booleanAnd Falkara.Translation.Vectors.booleanInf
+translation_vector booleanOr Falkara.Translation.Vectors.booleanSup
+translation_vector booleanNot Falkara.Translation.Vectors.booleanCompl
+translation_vector booleanNot Falkara.Translation.Vectors.booleanComplementBox
 translation_vector booleanImplies Falkara.Translation.Vectors.booleanImplies
 translation_vector booleanExclusiveOr Falkara.Translation.Vectors.booleanExclusiveOr
 translation_vector booleanEquivalent Falkara.Translation.Vectors.booleanEquivalent
+translation_vector booleanDifference Falkara.Translation.Vectors.booleanDifference
 translation_vector arrayEvery Falkara.Translation.Vectors.arrayEvery
 translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsString
 translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsCharacter

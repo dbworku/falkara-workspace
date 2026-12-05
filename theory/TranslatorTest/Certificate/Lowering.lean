@@ -109,7 +109,7 @@ public meta section
 def provedPrimitives : List Core.Primitive :=
   [.booleanTrue, .booleanFalse, .booleanAnd, .booleanNot, .naturalLessEqual, .characterEquals,
     .characterNotEquals, .booleanOr, .booleanCond, .booleanImplies, .booleanExclusiveOr,
-    .booleanEquivalent]
+    .booleanEquivalent, .booleanDifference]
 
 /-- Gives the primitives whose assumption the certificate does not state yet, the proposition that
 is false. -/
@@ -238,7 +238,7 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
               by_cases isProved : primitive ∈ proved
               · simp only [proved, List.mem_cons, List.not_mem_nil, or_false] at isProved
                 rcases isProved with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-                  | rfl | rfl
+                  | rfl | rfl | rfl
                 exacts [Certificate.assumption_booleanTrue host representation,
                   Certificate.assumption_booleanFalse host representation,
                   Certificate.assumption_booleanAnd host representation,
@@ -250,7 +250,8 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
                   Certificate.assumption_booleanCond host representation,
                   Certificate.assumption_booleanImplies host representation,
                   Certificate.assumption_booleanExclusiveOr host representation,
-                  Certificate.assumption_booleanEquivalent host representation]
+                  Certificate.assumption_booleanEquivalent host representation,
+                  Certificate.assumption_booleanDifference host representation]
               · exact assumed primitive member isProved)
             named structured bundled unbound $dual $streams rfl denoted)
       let proof ← if form == .dual then

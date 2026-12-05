@@ -8,10 +8,9 @@ module
 public import Design.Elaborate
 
 import Binding.Effect.Rules
-import Checker.Design.Derived
 import Design.Elaborate.Wiring
 import Design.Program
-import Palette.Operation
+import Palette.Operations
 import Palette.Theory
 import Translator.Translate
 import TypeScript.Print

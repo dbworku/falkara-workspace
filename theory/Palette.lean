@@ -4,6 +4,7 @@ public import Palette.Grammar
 public import Palette.Main
 public import Palette.Module
 public import Palette.Operation
+public import Palette.Operations
 public import Palette.Primitive
 public import Palette.Refusal
 public import Palette.Theory

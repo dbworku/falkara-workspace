@@ -292,10 +292,10 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 ### `booleanOr`
 
-- Read from: `Bool.or`
+- Read from: `Bool.or`, `Max.max` at `Bool`
 - Written as: `$0 || $1`
 - Assumes: `a || b` holds where either holds
-- Vectors: `Falkara.Translation.Vectors.booleanOr`
+- Vectors: `Falkara.Translation.Vectors.booleanOr`, `Falkara.Translation.Vectors.booleanSup`
 
 ### `booleanCond`
 
@@ -362,17 +362,17 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 ### `booleanAnd`
 
-- Read from: `Bool.and`
+- Read from: `Bool.and`, `Min.min` at `Bool`
 - Written as: `$0 && $1`
 - Assumes: `a && b` holds where both hold
-- Vectors: `Falkara.Translation.Vectors.booleanAnd`
+- Vectors: `Falkara.Translation.Vectors.booleanAnd`, `Falkara.Translation.Vectors.booleanInf`
 
 ### `booleanNot`
 
-- Read from: `Bool.not`
+- Read from: `Bool.not`, `Compl.compl` at `Bool`, `Workspace.Box.complement` at `Bool`
 - Written as: `!$0`
 - Assumes: `!a` holds where `a` does not
-- Vectors: `Falkara.Translation.Vectors.booleanNot`
+- Vectors: `Falkara.Translation.Vectors.booleanNot`, `Falkara.Translation.Vectors.booleanCompl`, `Falkara.Translation.Vectors.booleanComplementBox`
 
 ### `booleanImplies`
 
@@ -394,6 +394,13 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Written as: `$0 === $1`
 - Assumes: `a === b` holds where the booleans `a` and `b` both hold or neither does
 - Vectors: `Falkara.Translation.Vectors.booleanEquivalent`
+
+### `booleanDifference`
+
+- Read from: `SDiff.sdiff` at `Bool`
+- Written as: `$0 && !$1`
+- Assumes: `a && !b` holds where `a` holds and `b` does not
+- Vectors: `Falkara.Translation.Vectors.booleanDifference`
 
 ### `arrayEvery`
 

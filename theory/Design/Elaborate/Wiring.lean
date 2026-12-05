@@ -12,7 +12,7 @@ import Checker.Image
 import Design.Program
 import Lean.Meta.Reduce
 import Palette.Grammar
-import Palette.Operation
+import Palette.Operations
 import Translator.Lean.Reify
 
 /-!

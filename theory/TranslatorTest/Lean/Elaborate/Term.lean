@@ -79,7 +79,8 @@ info: Except.ok [Translator.Core.Term.pair
    (Translator.Core.Primitive.streamMap)
    [Translator.Core.Term.lambda
       { pattern := Translator.Core.Pattern.name "value", type := none }
-      (Translator.Core.Term.element (Translator.Core.Term.bound "value") 0),
+      (Translator.Core.Term.element (Translator.Core.Term.bound "value") 0)
+      none,
     Translator.Core.Term.bound "keys"],
  Translator.Core.Term.global
    { declaration := `play, module := `Organ, words := ["play"], takesModuleName := false }

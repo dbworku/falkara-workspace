@@ -15,7 +15,7 @@ import Core.Json
 import Lean.AddDecl
 import Palette.Grammar
 import Palette.Module
-import Palette.Operation
+import Palette.Operations
 import Translator.Lean.Body
 import Translator.Translate
 import TypeScript.Print

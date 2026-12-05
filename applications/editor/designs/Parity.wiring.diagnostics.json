@@ -19,47 +19,47 @@
   },
   "terms": {
     "box-3": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ !operands",
+      "lean": "MealyMachine.ofFunction fun operands ↦ Workspace.Box.complement operands",
       "effect": "MealyMachine.ofFunction((operands: boolean) => !operands)",
       "binding": "box3"
     },
     "box-4-negation": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ !operands",
+      "lean": "MealyMachine.ofFunction fun operands ↦ Workspace.Box.complement operands",
       "effect": "MealyMachine.ofFunction((operands: boolean) => !operands)",
       "binding": "box4Negation"
     },
     "box-4-chosen": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 && operands.2",
+      "lean": "MealyMachine.ofFunction fun operands ↦ min operands.1 operands.2",
       "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] && operands[1])",
       "binding": "box4Chosen"
     },
     "box-4-otherwise": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 && operands.2",
+      "lean": "MealyMachine.ofFunction fun operands ↦ min operands.1 operands.2",
       "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] && operands[1])",
       "binding": "box4Otherwise"
     },
     "box-4-or": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 || operands.2",
+      "lean": "MealyMachine.ofFunction fun operands ↦ max operands.1 operands.2",
       "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] || operands[1])",
       "binding": "box4Or"
     },
     "box-7-negation": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ !operands",
+      "lean": "MealyMachine.ofFunction fun operands ↦ Workspace.Box.complement operands",
       "effect": "MealyMachine.ofFunction((operands: boolean) => !operands)",
       "binding": "box7Negation"
     },
     "box-7-chosen": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 && operands.2",
+      "lean": "MealyMachine.ofFunction fun operands ↦ min operands.1 operands.2",
       "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] && operands[1])",
       "binding": "box7Chosen"
     },
     "box-7-otherwise": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 && operands.2",
+      "lean": "MealyMachine.ofFunction fun operands ↦ min operands.1 operands.2",
       "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] && operands[1])",
       "binding": "box7Otherwise"
     },
     "box-7-or": {
-      "lean": "MealyMachine.ofFunction fun operands ↦ operands.1 || operands.2",
+      "lean": "MealyMachine.ofFunction fun operands ↦ max operands.1 operands.2",
       "effect": "MealyMachine.ofFunction((operands: readonly [boolean, boolean]) => operands[0] || operands[1])",
       "binding": "box7Or"
     },

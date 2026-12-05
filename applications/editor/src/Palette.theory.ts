@@ -662,9 +662,9 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
   },
   {
     name: 'Wiring.pair',
-    declaration: '',
+    declaration: 'Prod.mk',
     title: 'Pair',
-    description: 'The pair of two signals.',
+    description: 'The pair of two signals, their product.',
     typeParameters: ['First', 'Second'],
     inputs: [
       { name: 'first', type: { _tag: 'Variable', name: 'First' } },
@@ -683,13 +683,13 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
     parameters: [],
     leaf: false,
     delay: false,
-    source: { lean: ``, effect: `` },
+    source: { lean: `(first, second)`, effect: `[first, second] as const` },
   },
   {
     name: 'Wiring.first',
-    declaration: '',
+    declaration: 'Prod.fst',
     title: 'First',
-    description: 'The first component of a signal that is a pair.',
+    description: 'The first component of a signal that is a pair, its first projection.',
     typeParameters: ['First', 'Second'],
     inputs: [
       {
@@ -705,13 +705,13 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
     parameters: [],
     leaf: false,
     delay: false,
-    source: { lean: ``, effect: `` },
+    source: { lean: `pair.1`, effect: `pair[0]` },
   },
   {
     name: 'Wiring.second',
-    declaration: '',
+    declaration: 'Prod.snd',
     title: 'Second',
-    description: 'The second component of a signal that is a pair.',
+    description: 'The second component of a signal that is a pair, its second projection.',
     typeParameters: ['First', 'Second'],
     inputs: [
       {
@@ -727,7 +727,7 @@ export const plumbing: ReadonlyArray<Palette.Primitive> = [
     parameters: [],
     leaf: false,
     delay: false,
-    source: { lean: ``, effect: `` },
+    source: { lean: `pair.2`, effect: `pair[1]` },
   },
 ];
 
@@ -932,7 +932,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
   {
     primitive: {
       name: 'Operation.and',
-      declaration: 'Bool.and',
+      declaration: 'Min.min',
       title: 'And',
       description: 'Whether both booleans hold, their conjunction.',
       typeParameters: [],
@@ -944,7 +944,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       parameters: [],
       leaf: false,
       delay: false,
-      source: { lean: `first && second`, effect: `first && second` },
+      source: { lean: `min first second`, effect: `first && second` },
     },
     category: 'booleanAlgebra',
     operate: (first: boolean, second: boolean): boolean => first && second,
@@ -952,7 +952,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
   {
     primitive: {
       name: 'Operation.or',
-      declaration: 'Bool.or',
+      declaration: 'Max.max',
       title: 'Or',
       description: 'Whether either boolean holds, their disjunction.',
       typeParameters: [],
@@ -964,7 +964,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       parameters: [],
       leaf: false,
       delay: false,
-      source: { lean: `first || second`, effect: `first || second` },
+      source: { lean: `max first second`, effect: `first || second` },
     },
     category: 'booleanAlgebra',
     operate: (first: boolean, second: boolean): boolean => first || second,
@@ -972,7 +972,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
   {
     primitive: {
       name: 'Operation.not',
-      declaration: 'Bool.not',
+      declaration: 'Workspace.Box.complement',
       title: 'Not',
       description: 'Whether a boolean does not hold, its negation.',
       typeParameters: [],
@@ -981,7 +981,7 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       parameters: [],
       leaf: false,
       delay: false,
-      source: { lean: `!value`, effect: `!value` },
+      source: { lean: `Workspace.Box.complement value`, effect: `!value` },
     },
     category: 'booleanAlgebra',
     operate: (value: boolean): boolean => !value,
@@ -1045,6 +1045,26 @@ export const operations: ReadonlyArray<Palette.Operation> = [
     },
     category: 'booleanAlgebra',
     operate: (first: boolean, second: boolean): boolean => first === second,
+  },
+  {
+    primitive: {
+      name: 'Operation.difference',
+      declaration: 'SDiff.sdiff',
+      title: 'Difference',
+      description: 'Whether the first boolean holds and the second does not, their difference.',
+      typeParameters: [],
+      inputs: [
+        { name: 'first', type: { _tag: 'Boolean' } },
+        { name: 'second', type: { _tag: 'Boolean' } },
+      ],
+      outputs: [{ name: 'output', type: { _tag: 'Boolean' } }],
+      parameters: [],
+      leaf: false,
+      delay: false,
+      source: { lean: `first \\ second`, effect: `first && !second` },
+    },
+    category: 'booleanAlgebra',
+    operate: (first: boolean, second: boolean): boolean => first && !second,
   },
   {
     primitive: {
@@ -1293,4 +1313,4 @@ export const derived: ReadonlyArray<Palette.Derived> = [
 ];
 
 /** The identity of the image of the checker that the primitives go with, which the checker gives on `/design/capabilities`. */
-export const image = '723bb505f09ea443';
+export const image = '42213fe1614aed88';

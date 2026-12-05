@@ -361,6 +361,9 @@ def rule : Core.Primitive → Target.Rule
   | .booleanEquivalent =>
     .implemented (.binary .strictEquals (.argument 0) (.argument 1))
       (.assumption "`a === b` holds where the booleans `a` and `b` both hold or neither does")
+  | .booleanDifference =>
+    .implemented (.binary .and (.argument 0) (.not (.argument 1)))
+      (.assumption "`a && !b` holds where `a` holds and `b` does not")
   | .booleanOr =>
     .implemented (.binary .or (.argument 0) (.argument 1))
       (.assumption "`a || b` holds where either holds")

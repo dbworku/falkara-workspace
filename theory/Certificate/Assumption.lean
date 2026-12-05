@@ -382,6 +382,12 @@ def Assumption : Primitive → Prop
     Writes .booleanEquivalent [left, right] expression →
     Computes host representation environment expression .boolean
       ((Primitive.denote.{0} .booleanEquivalent).down x y)
+  | .booleanDifference => ∀ environment left right x y expression,
+    Computes host representation environment left .boolean x →
+    Computes host representation environment right .boolean y →
+    Writes .booleanDifference [left, right] expression →
+    Computes host representation environment expression .boolean
+      ((Primitive.denote.{0} .booleanDifference).down x y)
   | .naturalLessEqual => ∀ environment left right x y expression,
     Computes host representation environment left .natural x →
     Computes host representation environment right .natural y →
@@ -694,6 +700,22 @@ theorem assumption_booleanEquivalent : Assumption host representation .booleanEq
   obtain rfl : rightValue = .boolean y := rightRepresents
   exact ⟨_, .compare leftEvaluates rightEvaluates rfl,
     congrArg JavaScript.Value.boolean (by cases x <;> cases y <;> decide)⟩
+
+/-- The rule of the difference of two booleans writes {lit}`a && !b`, so its assumption holds in
+the model. -/
+theorem assumption_booleanDifference : Assumption host representation .booleanDifference := by
+  intro environment left right x y expression ⟨leftValue, leftEvaluates, leftRepresents⟩
+    ⟨rightValue, rightEvaluates, rightRepresents⟩ ⟨template, trust, ruled, instantiated⟩
+  simp only [Effect.rule, Target.Rule.implemented.injEq] at ruled
+  obtain ⟨rfl, rfl⟩ := ruled
+  cases instantiated
+  obtain rfl : leftValue = .boolean x := leftRepresents
+  obtain rfl : rightValue = .boolean y := rightRepresents
+  cases x
+  · exact ⟨_, .andFalse leftEvaluates,
+      congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
+  · exact ⟨_, .andTrue leftEvaluates (.not rightEvaluates),
+      congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
 
 /-- The rule of the order of two natural numbers writes {lit}`<=`, so its assumption holds in the
 model. -/

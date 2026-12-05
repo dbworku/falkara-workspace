@@ -13,24 +13,17 @@ public import TypeScript.Syntax
 import Binding.Effect.Rules
 import Lean.Meta.AppBuilder
 import Lean.Meta.FunInfo
-import Mathlib.Order.SymmDiff
 import TypeScript.Print
 
 /-!
 # Operation
 
-The module defines the operations of the palette of the editor, each a box of a diagram of signals
+The module defines what an operation of the palette of the editor is, a box of a diagram of signals
 that takes its operands at its input ports and gives the value of the operation at its output port:
-the operations of the field of the rational numbers as Mathlib states them, the addition, the
-subtraction, the multiplication, and the division, those of their order, the minimum and the
-maximum, the decided comparisons of two rational numbers, whether the first is less than the
-second, at most the second, or equal to it, the operations of the Boolean algebra of the booleans,
-the conjunction, the disjunction, and the negation, and the material implication, the exclusive or,
-and the equivalence, the Heyting implication, the symmetric difference, and the bi-implication of
-Mathlib, and the choice of one of two rational numbers by a boolean, {name}`cond`. Every operation
-names the structure of Mathlib that it belongs to, which the palette groups the operations by. The
-module defines as well the primitive of the palette that every operation takes, with the function of
-TypeScript that the target Effect writes for the operation.
+the type of its operands, the structure of Mathlib that it belongs to, which the palette groups the
+operations by, the bodies of the operations that apply a declaration or decide a relation, and the
+primitive of the palette that every operation takes, with the function of TypeScript that the
+target Effect writes for the operation. The module {lit}`Palette.Operations` lists the operations.
 
 ## Implementation Notes
 
@@ -82,9 +75,9 @@ by. -/
 inductive Category where
   /-- The field of the rational numbers, {lit}`Field`. -/
   | field
-  /-- The linear order of the rational numbers, {name}`LinearOrder`, and their decided equality. -/
+  /-- The linear order of the rational numbers, {lit}`LinearOrder`, and their decided equality. -/
   | order
-  /-- The Boolean algebra of the booleans, {name}`BooleanAlgebra`. -/
+  /-- The Boolean algebra of the booleans, {lit}`BooleanAlgebra`. -/
   | booleanAlgebra
   /-- The choice of a value by a boolean, {name}`cond`. -/
   | conditional
@@ -113,67 +106,16 @@ structure Operation where
   /-- Gives the body of its term at the operands, given the operands in the order of the ports. -/
   body : List Lean.Expr → Lean.MetaM Lean.Expr
 
-/-- The operations that the palette offers, in the order of the palette. -/
-def operations : List Operation :=
-  let two := [("first", Operand.rational), ("second", Operand.rational)]
-  let both := [("first", Operand.boolean), ("second", Operand.boolean)]
-  let applied := fun (function : Lean.Name) (operands : List Lean.Expr) ↦
-    Lean.Meta.mkAppM function operands.toArray
-  let decided := fun (relation : Lean.Name) (operands : List Lean.Expr) ↦ do
-    Lean.Meta.mkDecide (← Lean.Meta.mkAppM relation operands.toArray)
-  [{ name := "add", category := .field, ports := two, value := .rational,
-      description := "The sum of two rational numbers, the addition of their field.",
-      body := applied ``HAdd.hAdd },
-    { name := "subtract", category := .field, ports := two, value := .rational,
-      description := "The difference of two rational numbers, the subtraction of their field.",
-      body := applied ``HSub.hSub },
-    { name := "multiply", category := .field, ports := two, value := .rational,
-      description := "The product of two rational numbers, the multiplication of their field.",
-      body := applied ``HMul.hMul },
-    { name := "divide", category := .field, ports := two, value := .rational,
-      description := "The quotient of two rational numbers, the division of their field, which is \
-        0 where the divisor is 0.",
-      body := applied ``HDiv.hDiv },
-    { name := "minimum", category := .order, ports := two, value := .rational,
-      description := "The lesser of two rational numbers, the minimum of their order.",
-      body := applied ``Min.min },
-    { name := "maximum", category := .order, ports := two, value := .rational,
-      description := "The greater of two rational numbers, the maximum of their order.",
-      body := applied ``Max.max },
-    { name := "lessThan", category := .order, ports := two, value := .boolean,
-      description := "Whether the first rational number is less than the second.",
-      body := decided ``LT.lt },
-    { name := "atMost", category := .order, ports := two, value := .boolean,
-      description := "Whether the first rational number is at most the second.",
-      body := decided ``LE.le },
-    { name := "equal", category := .order, ports := two, value := .boolean,
-      description := "Whether two rational numbers are equal.",
-      body := decided ``Eq },
-    { name := "and", category := .booleanAlgebra, ports := both, value := .boolean,
-      description := "Whether both booleans hold, their conjunction.",
-      body := applied ``Bool.and },
-    { name := "or", category := .booleanAlgebra, ports := both, value := .boolean,
-      description := "Whether either boolean holds, their disjunction.",
-      body := applied ``Bool.or },
-    { name := "not", category := .booleanAlgebra, ports := [("value", .boolean)],
-      value := .boolean,
-      description := "Whether a boolean does not hold, its negation.",
-      body := applied ``Bool.not },
-    { name := "implies", category := .booleanAlgebra, ports := both, value := .boolean,
-      description := "Whether the first boolean implies the second, their material implication.",
-      body := applied ``HImp.himp },
-    { name := "exclusiveOr", category := .booleanAlgebra, ports := both, value := .boolean,
-      description := "Whether exactly one of the booleans holds, their exclusive or.",
-      body := applied ``symmDiff },
-    { name := "equivalent", category := .booleanAlgebra, ports := both, value := .boolean,
-      description := "Whether the booleans both hold or neither does, their equivalence.",
-      body := applied ``bihimp },
-    { name := "if", category := .conditional
-      ports := [("condition", .boolean), ("then", .rational), ("otherwise", .rational)]
-      value := .rational,
-      description := "The first of two rational numbers where a condition holds, and the second \
-        where it does not.",
-      body := applied ``cond }]
+/-- Gives the body of an operation that applies a declaration to its operands, its instances found
+as Lean finds them. -/
+def Operation.applied (function : Lean.Name) (operands : List Lean.Expr) : Lean.MetaM Lean.Expr :=
+  Lean.Meta.mkAppM function operands.toArray
+
+/-- Gives the body of an operation that decides a relation of its operands, its instances found as
+Lean finds them. -/
+def Operation.decided (relation : Lean.Name) (operands : List Lean.Expr) :
+    Lean.MetaM Lean.Expr := do
+  Lean.Meta.mkDecide (← Lean.Meta.mkAppM relation operands.toArray)
 
 /-- Gives the locals of the operands of an operation, each by the name of its port at the type of
 its operand, given the types of the rational numbers and of the booleans. -/

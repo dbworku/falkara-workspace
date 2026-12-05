@@ -1137,6 +1137,21 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that `a || b` holds where either holds. */
+  it('booleanOr', () => {
+    const actual = Array.map(
+      [
+        [false, false] as const,
+        [false, true] as const,
+        [true, false] as const,
+        [true, true] as const,
+      ],
+      ([first, second]: readonly [boolean, boolean]) => first || second,
+    );
+    const expected = [false, true, true, true];
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that `c ? a : b` is `a` where `c` holds and `b` where it does not. */
   it('booleanCond', () => {
     const actual = Array.map([true, false], (c: boolean) =>
@@ -1464,6 +1479,35 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that `a && b` holds where both hold. */
+  it('booleanAnd', () => {
+    const actual = Array.map(
+      [
+        [false, false] as const,
+        [false, true] as const,
+        [true, false] as const,
+        [true, true] as const,
+      ],
+      ([first, second]: readonly [boolean, boolean]) => first && second,
+    );
+    const expected = [false, false, false, true];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `!a` holds where `a` does not. */
+  it('booleanNot', () => {
+    const actual = Array.map([true, false], (value: boolean) => !value);
+    const expected = [false, true];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `!a` holds where `a` does not. */
+  it('booleanNot', () => {
+    const actual = Array.map([true, false], (value: boolean) => !value);
+    const expected = [false, true];
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that `!a` holds where `a` does not. */
   it('booleanNot', () => {
     const actual = Array.map([true, false], (value: boolean) => !value);
@@ -1513,6 +1557,21 @@ describe('Translation', () => {
       ([first, second]: readonly [boolean, boolean]) => first === second,
     );
     const expected = [true, false, false, true];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a && !b` holds where `a` holds and `b` does not. */
+  it('booleanDifference', () => {
+    const actual = Array.map(
+      [
+        [false, false] as const,
+        [false, true] as const,
+        [true, false] as const,
+        [true, true] as const,
+      ],
+      ([first, second]: readonly [boolean, boolean]) => first && !second,
+    );
+    const expected = [false, false, true, false];
     expect(actual).toEqual(expected);
   });
 

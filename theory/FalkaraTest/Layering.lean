@@ -12,6 +12,7 @@ import Design.Schema
 import Export.Program
 import Falkara
 import Palette.Theory
+import Workspace
 import Semantics
 import Translation
 import Translator
@@ -78,10 +79,10 @@ public section
 
 open Lean
 
-/-- The layers of the core, the theory, the translation, the binding, the syntax of TypeScript, the
-checker, the translator, the palette, the design, and the export, from the bottom up, and the
-semantics and the certificate beside them, each by its name and the prefixes of the names of its
-modules. A module lies in the layer of its longest prefix. -/
+/-- The layers of the core, the theory, the boxes of Falkara Workspace, the translation, the
+binding, the syntax of TypeScript, the checker, the translator, the palette, the design, and the
+export, from the bottom up, and the semantics and the certificate beside them, each by its name
+and the prefixes of the names of its modules. A module lies in the layer of its longest prefix. -/
 def layers : List (String × List Name) := [
   ("Core", [`Core]),
   ("Linter", [`Falkara.Linter]),
@@ -90,6 +91,7 @@ def layers : List (String × List Name) := [
   ("Presentation", [`Falkara.Presentation]),
   ("Cli", [`Falkara.Cli]),
   ("Circuits", [`Falkara.Circuits]),
+  ("Box", [`Workspace.Box]),
   ("Translation", [`Translation]),
   ("Binding", [`Binding]),
   ("TypeScript", [`TypeScript]),
@@ -127,7 +129,7 @@ TypeScript, the checker, the translator, the palette, the design, the export, th
 certificate in no layer, every import of the whole of a module across layers along no edge of the
 table, and every exception that no import needs, each as a sentence. -/
 def violationsOf (header : EnvironmentHeader) : List String :=
-  let roots := [`Core, `Falkara, `Translation, `Binding, `TypeScript, `Checker,
+  let roots := [`Core, `Falkara, `Workspace, `Translation, `Binding, `TypeScript, `Checker,
     `Translator, `Palette, `Design, `Export, `Semantics, `Certificate]
   let ours := fun (module : Name) ↦ roots.any (·.isPrefixOf module)
   -- The root modules import every module of their library and lie in no layer.

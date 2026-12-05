@@ -168,36 +168,44 @@ def Primitive.signals? (primitive : Primitive) : Option Signals :=
 /-- The plumbing of a diagram of signals, each with the ports and the parameters that the compiler
 gives its kind, the type of every port and every value of it a type parameter or a pair of type
 parameters: the input with the stream of its values, the constant with its value, the output, the
-delay with its initial value, which is marked as the delay, the pair, and its first and its second
-component. -/
+delay with its initial value, which is marked as the delay; and the product of the core, the pair
+and its first and its second component, each the declaration of Mathlib that the compiler applies
+at every step, {name}`Prod.mk`, {name}`Prod.fst` and {name}`Prod.snd`, with its text in Lean and
+the text that the target Effect writes for it. -/
 def plumbing : List Primitive :=
   let value := TypeTerm.variable "Value"
   let first := TypeTerm.variable "First"
   let second := TypeTerm.variable "Second"
   let pair := TypeTerm.product first second
+  -- The kinds that no declaration states, which have no text.
+  let unstated : Lean.Name × Source := (.anonymous, { lean := "", effect := "" })
   let primitiveOf := fun (name description : String) (kind : Wiring.Kind)
-      (typeParameters : List String) (inputs outputs parameters : List TypeTerm) ↦
-    ({ name := s!"Wiring.{name}", declaration := .anonymous, title := titleOf name, description
-       typeParameters, source := { lean := "", effect := "" }, delay := kind == .delay
+      (typeParameters : List String) (inputs outputs parameters : List TypeTerm)
+      ((declaration, source) : Lean.Name × Source) ↦
+    ({ name := s!"Wiring.{name}", declaration, title := titleOf name, description
+       typeParameters, source, delay := kind == .delay
        inputs := (kind.inputs.zip inputs).map fun (name, type) ↦ { name, type }
        outputs := (kind.outputs.zip outputs).map fun (name, type) ↦ { name, type }
        parameters := (kind.parameters.zip parameters).map fun (name, type) ↦ { name, type } } :
       Primitive)
   [primitiveOf "input" "An input of the diagram, the signal of a stream of values." .input
-      ["Value"] [] [value] [.stream value],
+      ["Value"] [] [value] [.stream value] unstated,
     primitiveOf "constant" "A constant, which gives one value at every step." .constant ["Value"]
-      [] [value] [value],
+      [] [value] [value] unstated,
     primitiveOf "output" "An output of the diagram, the signal that it gives." .output ["Value"]
-      [value] [] [],
+      [value] [] [] unstated,
     primitiveOf "delay"
       "A delay, which gives at every step the value that its input took at the step before." .delay
-      ["Value"] [value] [value] [value],
-    primitiveOf "pair" "The pair of two signals." .pair ["First", "Second"] [first, second] [pair]
-      [],
-    primitiveOf "first" "The first component of a signal that is a pair." .first
-      ["First", "Second"] [pair] [first] [],
-    primitiveOf "second" "The second component of a signal that is a pair." .second
-      ["First", "Second"] [pair] [second] []]
+      ["Value"] [value] [value] [value] unstated,
+    primitiveOf "pair" "The pair of two signals, their product." .pair ["First", "Second"]
+      [first, second] [pair] []
+      (``Prod.mk, { lean := "(first, second)", effect := "[first, second] as const" }),
+    primitiveOf "first" "The first component of a signal that is a pair, its first projection."
+      .first ["First", "Second"] [pair] [first] []
+      (``Prod.fst, { lean := "pair.1", effect := "pair[0]" }),
+    primitiveOf "second" "The second component of a signal that is a pair, its second projection."
+      .second ["First", "Second"] [pair] [second] []
+      (``Prod.snd, { lean := "pair.2", effect := "pair[1]" })]
 
 /-- Gives the primitives of a module of the core in the order of its declarations, given the
 namespaces of the theory and of the package and the definition of every declaration as the file of
