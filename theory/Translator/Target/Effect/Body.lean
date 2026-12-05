@@ -71,17 +71,16 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   -- signature, without its default where overloads give the defaults, and with it in a plain
   -- function, which has no overloads.
   let lowered := signatureOf context typeParameters monad signature
-  let written := (body.parameters.zip lowered.parameters).map fun (name, parameter) ↦
-    match parameter with
-    | .mk _ type => TypeScript.Parameter.mk (.identifier name) type
+  let written := (body.parameters.zip lowered.parameters).map fun (name, .mk _ type) ↦
+    TypeScript.Parameter.mk (.identifier name) type
   let generics := lowered.typeParameters.map fun
     | .mk variance name constraint default => TypeScript.TypeParameter.mk variance name constraint
       (if form == .plain then default else none)
   -- The channels take the names `E`, `R`, `E2`, `R2`, and so on, and the body that waits for a
   -- stream the name `piped`, for their own.
-  let ordinary := typeParameters.filter fun parameter ↦ !lowered.channels.flatten.contains parameter
-  let reserved := lowered.channels.flatten ++
-    (if form == .pipeable then ["E", "R", "piped"] else [])
+  let channels := lowered.channels.flatten
+  let ordinary := typeParameters.filter (!channels.contains ·)
+  let reserved := channels ++ (if form == .pipeable then ["E", "R", "piped"] else [])
   for name in reserved do
     if ordinary.contains name || body.parameters.contains name then
       throw (.reservedName reference.declaration name)

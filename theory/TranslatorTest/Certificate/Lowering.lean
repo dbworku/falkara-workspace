@@ -151,7 +151,7 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
   let term := Lean.mkApp (Lean.mkConst ``Core.Body.lambda) (Lean.toExpr body)
   let semantic := Lean.mkConst ``Core.SemanticType
   let semantics := Lean.mkApp (Lean.mkConst ``List [0]) semantic
-  let type := types.foldr .function result
+  let type := Core.SemanticType.ofParameters types result
   let meaningType := Lean.mkForall `values .default values
     (Lean.mkApp2 (Lean.mkConst ``Core.SemanticType.Denotation) typesOf (Lean.toExpr type))
   let covered := Lean.mkApp3 (Lean.mkConst ``Eq [1]) (Lean.mkConst ``Bool)
@@ -172,8 +172,8 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
   -- The assumption of `Function.dual` where the declaration calls it, and every other form ruled
   -- out by the form of the declaration.
   let conclusion ← `(∃ value, JavaScript.Declares host environment statement value ∧
-    Certificate.RepresentsCall host representation value [] body.parameters.length type
-      (meaning ()))
+    Certificate.RepresentsCall host representation value (.ofList types) result
+      (Certificate.ofParametersDenotation (meaning ())))
   let conclusion ← if form == .dual then `(Certificate.Dual host → $conclusion)
     else pure conclusion
   let dual ← if form == .dual then `(fun _ ↦ dualAssumed)
@@ -324,10 +324,13 @@ def declarationCertificateOf (bundles : List (Core.Reference ×
   withStatement bundles package name body atIdentity fun quantified interpretation type meaning ↦ do
     -- The semantic types of the parameters and of the result, as the type of the function of the
     -- parameters is the function of the first to the function of the rest.
-    let (types, result) := (List.range body.parameters.length).foldl (init := ([], type))
-      fun (types, rest) _ ↦ match rest with
-        | .function domain codomain => (types ++ [domain], codomain)
-        | rest => (types, rest)
+    let rec domainsOf : Core.SemanticTypes → List Core.SemanticType
+      | .nil => []
+      | .cons head tail => head :: domainsOf tail
+    let (types, result) := match body.parameters.length, type with
+      | 0, rest => ([], rest)
+      | _, .function domains codomain => (domainsOf domains, codomain)
+      | _, rest => ([], rest)
     let typesOf := Lean.mkApp (Lean.mkConst ``Core.Interpretation.types) interpretation
     let values := Lean.mkApp2 (Lean.mkConst ``Core.Context.Denotation) typesOf
       (Lean.toExpr ([] : Core.Context))
@@ -535,15 +538,15 @@ example (host : JavaScript.Host)
   -- A function and a binding of the name `undefined` refuse, as the name is the one value of the
   -- type of one value, which the lowering writes for `Term.unit` and the fragment covers.
   let lowering : Effect.TermContext := { theory := `Called, readers := [] }
-  [Effect.lowerBody lowering (.lambda ⟨.name "undefined", none⟩ (.bound "undefined"))
+  [Effect.lowerBody lowering (.lambda [⟨.name "undefined", none⟩] (.bound "undefined"))
       matches .error .undefinedBinder,
     Effect.lowerBody lowering (.bind "undefined" (.number 1) .unit) matches .error .undefinedBinder,
     -- A term that binds the name that a declaration of its module takes there captures it, and
     -- the same term written in another module captures nothing.
     Core.Term.captureFree calledInterpretation (some `Called)
-      (.lambda ⟨.name "called", none⟩ (.global calledReference [])),
+      (.lambda [⟨.name "called", none⟩] (.global calledReference [])),
     Core.Term.captureFree calledInterpretation (some `Other)
-      (.lambda ⟨.name "called", none⟩ (.global calledReference [])),
+      (.lambda [⟨.name "called", none⟩] (.global calledReference [])),
     Core.Term.covered .unit && Effect.lowerBody lowering .unit matches
       .ok (.expression (.identifier "undefined"))]
 
@@ -556,22 +559,20 @@ example (host : JavaScript.Host)
     (lowered : Effect.lowerBody lowering
         (.call (.bound "fold")
           [.number 0,
-            .positional ⟨.name "acc", none⟩ ⟨.name "item", none⟩ []
+            .lambda [⟨.name "acc", none⟩, ⟨.name "item", none⟩]
               (.primitive .booleanCond
                 [.primitive .naturalLessEqual [.bound "acc", .bound "item"],
                   .bound "item", .bound "acc"])]) = .ok body)
     (environment : JavaScript.Environment)
     (fold : ℕ → (ℕ → ℕ → ℕ) → ℕ)
     (represented : Certificate.RepresentsContext host representation environment
-      [("fold", .positional .natural
-        (.function (.positional .natural (.function .natural .natural)) .natural))]
+      [("fold", .binary .natural (.binary .natural .natural .natural) .natural)]
       (fold, ()))
     (unbound : environment.lookup "undefined" = none) :
     Certificate.Computes host representation environment (Effect.expressionOf body) .natural
       (fold 0 fun acc item ↦ cond (decide (acc ≤ item)) item acc) :=
   Certificate.computes_of_lowerBody
-    (context := [("fold", .positional .natural
-      (.function (.positional .natural (.function .natural .natural)) .natural))])
+    (context := [("fold", .binary .natural (.binary .natural .natural .natural) .natural)])
     (type := .natural)
     (meaning := fun values ↦
       values.1 (0 : ℕ) fun (acc item : ℕ) ↦ cond (decide (acc ≤ item)) item acc)
@@ -594,19 +595,19 @@ example (host : JavaScript.Host)
     (lowered : Effect.lowerBody lowering
         (.primitive .booleanCond
           [.bound "flag",
-            .positional ⟨.name "left", none⟩ ⟨.name "right", none⟩ [] (.bound "left"),
-            .positional ⟨.name "left", none⟩ ⟨.name "right", none⟩ [] (.bound "right")]) =
+            .lambda [⟨.name "left", none⟩, ⟨.name "right", none⟩] (.bound "left"),
+            .lambda [⟨.name "left", none⟩, ⟨.name "right", none⟩] (.bound "right")]) =
       .ok body)
     (environment : JavaScript.Environment) (flag : Bool)
     (represented : Certificate.RepresentsContext host representation environment
       [("flag", .boolean)] (flag, ()))
     (unbound : environment.lookup "undefined" = none) :
     Certificate.Computes host representation environment (Effect.expressionOf body)
-      (.positional .natural (.function .natural .natural))
+      (.binary .natural .natural .natural)
       (cond flag (fun left _ ↦ left) (fun _ right ↦ right)) :=
   Certificate.computes_of_lowerBody
     (context := [("flag", .boolean)])
-    (type := .positional .natural (.function .natural .natural))
+    (type := .binary .natural .natural .natural)
     (meaning := fun values ↦ cond values.1 (fun left _ ↦ left) (fun _ right ↦ right))
     host representation readers rfl rfl lowered
     (fun primitive member ↦ by
@@ -618,13 +619,44 @@ example (host : JavaScript.Host)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
     represented unbound rfl
 
+/-- The total quotient of two rational numbers is certified from the assumptions of option
+fallback, partial rational division, and rational literals alone. -/
+example (host : JavaScript.Host)
+    (representation : Certificate.Representation calledInterpretation)
+    (lowering : Effect.TermContext) (readers : lowering.readers = []) (body : TypeScript.Body)
+    (lowered : Effect.lowerBody lowering
+        (.primitive .rationalQuotient [.bound "left", .bound "right"]) = .ok body)
+    (environment : JavaScript.Environment) (left right : ℚ)
+    (represented : Certificate.RepresentsContext host representation environment
+      [("left", .rational), ("right", .rational)] (left, right, ()))
+    (unbound : environment.lookup "undefined" = none)
+    (optionGetD : Certificate.Assumption host representation .optionGetD)
+    (rationalDivide : Certificate.Assumption host representation .rationalDivide)
+    (rationalLiteral : Certificate.Assumption host representation .rationalLiteral) :
+    Certificate.Computes host representation environment (Effect.expressionOf body)
+      .rational (left / right) :=
+  Certificate.computes_of_lowerBody
+    (context := [("left", .rational), ("right", .rational)])
+    (type := .rational)
+    (meaning := fun values ↦ Rat.div values.1 values.2.1)
+    host representation readers rfl rfl lowered
+    (fun primitive member ↦ by
+      simp only [Core.Term.primitives, Core.Term.primitivesAll, List.append_nil,
+        List.mem_singleton] at member
+      subst member
+      exact Certificate.assumption_rationalQuotient host representation
+        optionGetD rationalDivide rationalLiteral)
+    (fun _ member ↦ nomatch member)
+    (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
+    represented unbound rfl
+
 /-- info: [true, true] -/
 #guard_msgs in
 #eval
   let lowering : Effect.TermContext := { theory := `Called, readers := [] }
   [Effect.lowerBody lowering
-      (.positional ⟨.name "first", none⟩ ⟨.name "undefined", none⟩ [] (.bound "first"))
+      (.lambda [⟨.name "first", none⟩, ⟨.name "undefined", none⟩] (.bound "first"))
       matches .error .undefinedBinder,
     Core.Term.captureFree calledInterpretation (some `Called)
-      (.positional ⟨.name "first", none⟩ ⟨.name "called", none⟩ []
+      (.lambda [⟨.name "first", none⟩, ⟨.name "called", none⟩]
         (.global calledReference [])) == false]

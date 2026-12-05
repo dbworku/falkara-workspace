@@ -72,10 +72,10 @@ expect(actual).toEqual(expected);
     documentation := { text := "The tones of an organ.", addresses := [] }
     variables :=
       [.system "organ" organ "str"
-          (.table "v" (.record [("tone", .values), ("next", .table "key" .values)])) false,
+          (.table ["v"] (.record [("tone", .values), ("next", .table ["key"] .values)])) false,
         .value "state" .values, .stream "keys" .values true]
     hypotheses := [{ equal := false, left := .bound "state", right := .element (.sample "keys") 0 }]
-    haves := [("step", .apply (.field (.bound "organ") "str") (.bound "state"))]
+    haves := [("step", .call (.field (.bound "organ") "str") [.bound "state"])]
     left := .global play [.bound "organ", .bound "state", .bound "keys"]
     right := .global peal [.bound "step"]
     comparison := .prefix (some "keys") true }
@@ -133,8 +133,8 @@ expect(Gear.axioms(Chime.gear<0 | 1 | 2, never>(), (self, that) => Equal.equals(
     documentation := { text := "A gear preserves composition.", addresses := [] }
     «instance» := .mk train [] [.mk wheel [.values] [], .mk wheel [.values] []]
     law := "map_comp"
-    morphisms := [("f", .table "x" .values), ("g", .table "y" .values)]
-    value := .table "setting" (.record [("tone", .values), ("next", .values)]) }
+    morphisms := [("f", .table ["x"] .values), ("g", .table ["y"] .values)]
+    value := .table ["setting"] (.record [("tone", .values), ("next", .values)]) }
   let effect : Core.InstanceLaw := {
     documentation := { text := "A gear preserves identity morphisms.", addresses := [] }
     «instance» := .mk chime [.values, .requirements] []
@@ -144,3 +144,15 @@ expect(Gear.axioms(Chime.gear<0 | 1 | 2, never>(), (self, that) => Equal.equals(
   IO.print (TypeScript.Module.print (testModuleOf "A file of tests." "Fixture/Gear"
     (fun path ↦ if path == "Gear" then 0 else 1)
     ([composite, effect].map (lowerInstanceLaw `Fixture gear))))
+
+/--
+info: tableOf(tableOf(Schema.Literals([0, 1, 2])))
+(left: 0 | 1 | 2, right: 0 | 1 | 2) => combine[left][right]
+([0, 1, 2] as const).every((left) => ([0, 1, 2] as const).every((right) => Equal.equals(self(left, right), that(left, right))))
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  let table := Core.Draw.table ["left", "right"] .values
+  IO.print ("\n".intercalate ([schemaOf `Fixture table,
+    (readerOf table (.identifier "combine")).getD (.identifier "combine"),
+    comparisonOf table (.identifier "self") (.identifier "that")].map (·.print)))

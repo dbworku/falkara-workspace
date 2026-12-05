@@ -138,9 +138,6 @@ inductive Refusal where
   | unverifiedRule (primitive statement : String)
   /-- A function of the theory that the binding exports and no vector checks. -/
   | vectorlessFunction (function : Lean.Name)
-  /-- The template of the rule of a target takes an argument for a function that gives a function,
-  and the application gives another expression. -/
-  | uncurriedArgument (primitive : String) (index : Nat)
   /-- The template of the rule of a target holds an expression that names a variable it does not
   bind. -/
   | openTemplate (primitive : String)
@@ -350,9 +347,6 @@ def Refusal.render : Refusal → Lean.MessageData
   | .vectorlessFunction function => m!"The binding exports the function `{function}`, and no \
       vector checks it, so the function that a target writes from its definition is checked at \
       no value."
-  | .uncurriedArgument primitive index => m!"The rule of the target for `{primitive}` takes its \
-      argument {index} for a function that gives a function, and the application gives another \
-      expression."
   | .openTemplate primitive => m!"The rule of the target for `{primitive}` holds an expression \
       that names a variable it does not bind."
   | .unreadRule rule => m!"The rule `{rule}` meets no expression that the translator reads of the \

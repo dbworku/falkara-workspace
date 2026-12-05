@@ -127,6 +127,18 @@ def instanceNameOf (functorClass : Option Core.Reference) (reference : Core.Refe
   if reference.takesModuleName then ((functorClass.map typeNameOf).getD "").decapitalize
   else valueNameOf reference
 
+/-- Gives type references to type parameters by their names. -/
+private def parameterRefs (parameters : List (Core.TypeParameter Core.Argument)) :
+    List TypeScript.TypeExpression :=
+  parameters.map fun parameter ↦ .reference (.identifier parameter.name) []
+
+/-- Gives an inline arrow function taking {lit}`fields` and forwarding it to a constructor. -/
+private def fieldsWrapper (generics : List TypeScript.TypeParameter)
+    (fieldsType resultType : TypeScript.TypeExpression) (callee : TypeScript.Expression) :
+    TypeScript.Expression :=
+  .arrow generics [.mk (.identifier "fields") (some fieldsType)] .inline (some resultType)
+    (.expression (.call callee [.identifier "fields"]))
+
 /-- Gives the parameters and the type of the instance of the class of functors that a functor
 takes, given the class: an instance of every functor among the type parameters, named as the
 functor in camel case, and the instance of the class at the functor. -/
@@ -139,9 +151,8 @@ def instanceSignatureOf (context : Context) (functorClass : Option Core.Referenc
         some (.mk (.identifier parameter.name.decapitalize)
           (some (.reference className [.reference (.identifier parameter.name) []])))
       else none,
-    .reference className
-      [.reference (.identifier (typeNameOf reference))
-        (typeParameters.map fun parameter ↦ .reference (.identifier parameter.name) [])])
+    .reference className [.reference (.identifier (typeNameOf reference))
+      (parameterRefs typeParameters)])
 
 /-- Gives the name of the constructor of a structure: {lit}`make` where it takes the name of its
 module, and its words in camel case otherwise. -/
@@ -300,14 +311,13 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
         (.query (.qualified typeName "Type"))]
   | .structure reference documentation constructor typeParameters fields =>
     let typeName := typeNameOf reference
-    let arguments := typeParameters.map fun parameter ↦
-      TypeScript.TypeExpression.reference (.identifier parameter.name) []
     [.interface (some (documentationOf documentation)) true typeName
         (typeParametersOf context (fields.map (·.type)) typeParameters) none
         (membersOf context fields),
       .constant (some (documentationOf constructor)) true (constructorNameOf reference) none
         (.arrow (typeParameters.map fun parameter ↦ .mk .inferred parameter.name none none)
-          [.mk (.identifier "fields") (some (.reference (.identifier typeName) arguments))] .inline
+          [.mk (.identifier "fields")
+            (some (.reference (.identifier typeName) (parameterRefs typeParameters)))] .inline
           none (.expression (.identifier "fields")))]
   | .bundle reference documentation constructor root typeParameters extended fields =>
     let typeName := typeNameOf reference
@@ -325,11 +335,9 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
         | none => written)
       (TypeScript.TypeExpression.object (membersOf context fields))
     let fieldsFunction := fun (all : List (Core.TypeParameter Core.Argument)) ↦
-      TypeScript.Expression.arrow (generics all) [.mk (.identifier "fields") (some written)]
-        .inline
-        (some (.reference (.identifier typeName)
-          (constructed.map fun parameter ↦ .reference (.identifier parameter.name) [])))
-        (.expression (.call (.identifier (primitiveNameOf reference)) [.identifier "fields"]))
+      fieldsWrapper (generics all) written
+        (.reference (.identifier typeName) (parameterRefs constructed))
+        (.identifier (primitiveNameOf reference))
     -- A functor among the parameters takes an instance of the class of functors in a call of its
     -- own before the fields, so TypeScript infers the other parameters from the fields, and the
     -- constructor leaves every instance unused, named as its functor after an underscore.
@@ -354,13 +362,9 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
     | .label label primitive =>
       [interfaceOf (extended.map (lowerType context)) [], made,
         .constant (some (documentationOf primitive)) true (primitiveNameOf reference) none
-          (.arrow (generics typeParameters)
-            [.mk (.identifier "fields") (some (.object (membersOf context fields)))] .inline
-            (some (.reference (.identifier typeName)
-              (typeParameters.map fun parameter ↦ .reference (.identifier parameter.name) [])))
-            (.expression (.call
-              (theoryMemberOf context.theory context.mainModule label (primitiveNameOf label))
-              [.identifier "fields"])))]
+          (fieldsWrapper (generics typeParameters) (.object (membersOf context fields))
+            (.reference (.identifier typeName) (parameterRefs typeParameters))
+            (theoryMemberOf context.theory context.mainModule label (primitiveNameOf label)))]
     | .own primitive guard =>
       let typeId := privateNameOf reference "TypeId"
       let prototype := privateNameOf reference "Prototype"
@@ -462,13 +466,9 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
       [.reference (.identifier "E") [], .reference (.identifier "R") []]
     [.constant (some (documentationOf documentation)) true
       (s!"{constructorNameOf reference}Effect") none
-      (.arrow ((typeParameters.map (typeParameterOf context .inferred)) ++ channels)
-        [.mk (.identifier "fields")
-          (some (substitute monad effect 256 (.object (membersOf context fields))))]
-        .inline
-        (some (.reference (.identifier (typeNameOf reference))
-          (typeParameters.map (fun parameter ↦ .reference (.identifier parameter.name) []) ++
-            [effect])))
-        (.expression (.call (.identifier (primitiveNameOf reference)) [.identifier "fields"])))]
+      (fieldsWrapper ((typeParameters.map (typeParameterOf context .inferred)) ++ channels)
+        (substitute monad effect 256 (.object (membersOf context fields)))
+        (.reference (.identifier (typeNameOf reference)) (parameterRefs typeParameters ++ [effect]))
+        (.identifier (primitiveNameOf reference)))]
 
 end Translator.Effect

@@ -122,7 +122,7 @@ deriving instance Lean.ToExpr for Core.Pattern
 deriving instance Lean.ToExpr for Core.Binder
 deriving instance Lean.ToExpr for Core.Term
 deriving instance Lean.ToExpr for Core.Body
-deriving instance Lean.ToExpr for Core.SemanticType
+deriving instance Lean.ToExpr for Core.SemanticType, Core.SemanticTypes
 
 -- The instances take the names that Lean gives an instance of a type of another library.
 attribute [nolint defsWithUnderscore] instToExprReference_translatorTest
@@ -133,7 +133,7 @@ attribute [nolint defsWithUnderscore] instToExprReference_translatorTest
   instToExprPattern_translatorTest.toExpr instToExprBinder_translatorTest
   instToExprBinder_translatorTest.toExpr instToExprTerm_translatorTest
   instToExprBody_translatorTest instToExprBody_translatorTest.toExpr
-  instToExprSemanticType_translatorTest instToExprSemanticType_translatorTest.toExpr
+  instToExprSemanticType_translatorTest instToExprSemanticTypes_translatorTest
 
 /-- Gives the bundled structures of a package, each by its reference, its type parameters, and its
 fields, as the core declares them. -/
@@ -371,11 +371,14 @@ def calleeEntryOf (bundles : List (Core.Reference × List (Core.TypeParameter Co
   let some type := signature.semanticSignature?
       { reading with parameters := arguments ++ carrierTypes } bundles
     | Lean.throwError "the signature of the callee has no semantic type"
-  let domains := (List.range explicit.size).foldl (init := ([], type))
-    fun (domains, rest) _ ↦ match rest with
-      | .function domain codomain => (domains ++ [domain], codomain)
-      | rest => (domains, rest)
-  let value ← recordFunctionOf types (Lean.mkAppN (Lean.mkConst callee levels) leading) domains.1
+  let rec domainsOf : Core.SemanticTypes → List Core.SemanticType
+    | .nil => []
+    | .cons head tail => head :: domainsOf tail
+  let domains := match explicit.size, type with
+    | 0, _ => []
+    | _, .function domains _ => domainsOf domains
+    | _, _ => []
+  let value ← recordFunctionOf types (Lean.mkAppN (Lean.mkConst callee levels) leading) domains
     fun index field ↦ (carriers.find? fun (other, otherField, _) ↦
       other == index && otherField == field).map (·.2.2)
   return (← declarationReferenceOf package callee, type, value)
@@ -585,14 +588,17 @@ def withStatement (bundles : List (Core.Reference × List (Core.TypeParameter Co
     | .ok interpretation => pure interpretation
     | .error reason => return .error reason
   let types := Lean.mkApp (Lean.mkConst ``Core.Interpretation.types) interpretation
-  let domains := (List.range body.parameters.length).foldl (init := ([], type))
-    fun (domains, rest) _ ↦ match rest with
-      | .function domain codomain => (domains ++ [domain], codomain)
-      | rest => (domains, rest)
-  unless domains.1.length == body.parameters.length do
+  let rec domainsOf : Core.SemanticTypes → List Core.SemanticType
+    | .nil => []
+    | .cons head tail => head :: domainsOf tail
+  let domains := match body.parameters.length, type with
+    | 0, _ => []
+    | _, .function domains _ => domainsOf domains
+    | _, _ => []
+  unless domains.length == body.parameters.length do
     return .error "the signature takes other parameters than the body"
   let meaning ← recordFunctionOf types (Lean.mkAppN (Lean.mkConst name levels) leading)
-    domains.1 carrierOf
+    domains carrierOf
   computation (bound ++ carrierTypes) interpretation type meaning
 
 /-- Gives how the body of a function of a package closes against its definition by the denotation
@@ -643,8 +649,8 @@ def instanceDenotationOf (package functor : Lean.Name) (body : Core.Body) :
       (object.semantic? { target := some (.parameter domain) },
         object.semantic? { target := some (.parameter codomain) })
     | return .error "the object has no semantic type"
-  let type := Core.SemanticType.function (.morphism (.parameter domain) (.parameter codomain))
-    (.function objectAtDomain objectAtCodomain)
+  let type := Core.SemanticType.binary (.morphism (.parameter domain) (.parameter codomain))
+    objectAtDomain objectAtCodomain
   -- The monad of a functor of computations is the functor at its other variables.
   let monad := if object matches .computation .. then
       Lean.mkAppN (Lean.mkConst functor levels) ((parameters.filter fun (name, _) ↦

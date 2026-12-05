@@ -24,9 +24,7 @@ A template may name an argument more than once, as a condition does, which TypeS
 anew each time, as every argument is a value without effects.
 
 A template binds no name of its own around an argument, so no argument meets a name that the
-template binds. A function of two parameters that a template takes where Lean takes a function that
-gives a function is the argument with its two arrows merged, which binds the names that the
-argument binds, and an expression that a template holds as it stands is closed, which the check of
+template binds, and an expression that a template holds as it stands is closed, which the check of
 an expression tells.
 
 A failure tells what the arguments lack and names no application, as a template knows nothing of
@@ -50,9 +48,6 @@ inductive Template where
   | call (callee : Template) (arguments : List Template)
   /-- An array by its elements. -/
   | array (elements : List Template)
-  /-- The argument at an index, a function that gives a function, as one function of both
-  parameters. -/
-  | uncurried (index : Nat)
   /-- An expression that names no argument and no variable but its own. -/
   | closed (expression : Expression)
   /-- An operator applied to two operands. -/
@@ -69,14 +64,10 @@ inductive Template where
 inductive Template.Failure where
   /-- The template names an argument that the arguments do not give. -/
   | missingArgument
-  /-- The template takes the argument at an index for a function that gives a function, and the
-  argument is another expression. -/
-  | uncurriedArgument (index : Nat)
   deriving Repr, DecidableEq
 
 /-- Gives the expression that a template takes at the expressions of the arguments of an
-application, or fails where it names an argument that the arguments do not give or takes for a
-function that gives a function an argument that is no such function. -/
+application, or fails where it names an argument that the arguments do not give. -/
 def Template.instantiate (arguments : List Expression) :
     Template → Except Template.Failure Expression
   | .argument index => match arguments[index]? with
@@ -87,11 +78,6 @@ def Template.instantiate (arguments : List Expression) :
   | .call callee templates => do
     return .call (← Template.instantiate arguments callee) (← instantiateAll templates)
   | .array templates => .array <$> instantiateAll templates
-  | .uncurried index => match arguments[index]? with
-    | some (.arrow [] [first] _ none (.expression (.arrow [] [second] _ none body))) =>
-      pure (.arrow [] [first, second] .inline none body)
-    | some _ => throw (.uncurriedArgument index)
-    | none => throw .missingArgument
   | .closed expression => pure expression
   | .binary operator left right => do
     return .binary operator (← Template.instantiate arguments left)
@@ -161,6 +147,6 @@ def Template.closedOf : Template → List Expression
   | .not operand => Template.closedOf operand
   | .method object _ templates => Template.closedOf object ++ templates.attach.flatMap
       fun ⟨template, _⟩ ↦ Template.closedOf template
-  | .argument _ | .symbol _ | .literal _ | .uncurried _ => []
+  | .argument _ | .symbol _ | .literal _ => []
 
 end Translator.TypeScript

@@ -16,11 +16,12 @@ import Translator.Lean.Reify.Declaration
 # Term
 
 The module defines the reading of a term of a theorem or a definition into its tree: a local by its
-name, a natural number literal, an application of a local function, a function of one parameter, a
-value bound to a name, a match that takes a pair apart in one alternative, and an application of a
-constant with every argument, whether its binder is explicit, what the environment tells of the
-constant where no rule of the translator holds there, and the names of the fields of the pair that
-the application gives, takes apart, or maps, and the type of a term as a target reads it.
+name, a natural number literal, an application of a local function, a function of parameters taken
+at once, a value bound to a name, a match that takes a pair apart in one alternative, and an
+application of a constant with every argument, whether its binder is explicit, what the environment
+tells of the constant where no rule of the translator holds there, and the names of the fields of
+the pair that the application gives, takes apart, or maps, and the type of a term as a target reads
+it.
 
 ## Implementation Notes
 
@@ -37,14 +38,14 @@ form of a pair follows from its type, which a later phase no longer knows. The f
 option, a computation or two computations, or that a computation binds, takes every parameter at the
 element of its value as the reading gives it, and its body expects the element of the type that its
 place expects, or for a bind that type itself, so a pair that a step in a monad gives keeps its
-fields. A
-pair takes first the type that its place expects of it: the type of an equation for its sides, and
-the binder of the function for an argument. Lean infers a pair as the product of its components,
-which names no fields, while the type that its place expects keeps the functor that names them.
-The body of a function expects the codomain of the type that the function is expected at, and the
-body of a binding and of an alternative the type that the whole is expected at. A function that an
-erasure keeps, where its place expects a morphism of the category of types, expects the codomain
-of the morphism, as Lean may infer the product of the components where the place keeps a functor.
+fields. A pair takes first the type that its place expects of it: the type of an equation for its
+sides, and the binder of the function for an argument. Lean infers a pair as the product of its
+components, which names no fields, while the type that its place expects keeps the functor that
+names them. The body of a function expects the codomain of the type that the function is expected
+at, and the body of a binding and of an alternative the type that the whole is expected at. A
+function that an erasure keeps, where its place expects a morphism of the category of types, expects
+the codomain of the morphism, as Lean may infer the product of the components where the place keeps
+a functor.
 
 The constructor of a bundled structure that the theory labels, such as a coalgebra, builds the kind
 of system that the type its place expects names, as every kind of system is built by the one
@@ -89,13 +90,9 @@ def shapeOf (rules : List Translation.Rule) : Nat → Lean.Expr → Lean.MetaM L
       | [_, _, _, _, .app _ morphism, argument] =>
         if Translation.isStructural rules .coercion name then
           let shape ← shapeOf rules fuel morphism
-          let codomain := match shape, shape.getAppArgs with
-            | .forallE _ _ result _, _ => some (result.instantiate1 argument)
-            | _, #[_, _, _, codomain] =>
-              if isApplicationOf rules .hom shape then some codomain else none
-            | _, #[_, codomain] =>
-              if isApplicationOf rules .typeHom shape then some codomain else none
-            | _, _ => none
+          let codomain := match shape with
+            | .forallE _ _ result _ => some (result.instantiate1 argument)
+            | _ => (morphismOf? rules shape).map Prod.snd
           let some codomain := codomain
             | Lean.throwError (Refusal.render (.noApplicableMorphism morphism shape))
           return codomain
@@ -129,8 +126,8 @@ def testModuleOf (name : Lean.Name) : Lean.MetaM Unit := do
 expects of it where the place expects one, where no rule of the translator holds there: a field of
 a structure that the theory labels, the constructor of a structure that the theory gives a
 counterpart, the constructor of a bundled structure that the theory labels at the declaration of
-the theory that the expected type names, a function or a value that the theory gives a
-counterpart, or nothing, in that order. -/
+the theory that the expected type names, a function or a value that the theory gives a counterpart,
+or nothing, in that order. -/
 def headOf (packageNamespace name : Lean.Name) (expected : Option Lean.Expr)
     (arguments : List Lean.Expr) : Lean.MetaM Head := do
   let environment ← Lean.getEnv
@@ -165,16 +162,18 @@ def headOf (packageNamespace name : Lean.Name) (expected : Option Lean.Expr)
           constructor.numParams
   if ExportTypeScript.isExported environment name &&
       !(environment.find? name matches some (.thmInfo _)) then
-    -- A function of the theory is applied to arguments, and a value of the theory to none.
-    if (← kindOf name) matches .function && arguments.length > 0 ||
-        (← kindOf name) matches .value && arguments.isEmpty then
+    match ← kindOf name with
+    | .function =>
       testModuleOf name
       -- A function without parameters takes implicit binders alone, its type parameters.
-      let nullary ← if (← kindOf name) matches .function then
-          Lean.Meta.forallTelescope (← Lean.getConstInfo name).type fun binders _ ↦
-            binders.allM fun binder ↦ return !(← binder.fvarId!.getBinderInfo).isExplicit
-        else pure false
+      let nullary ← Lean.Meta.forallTelescope (← Lean.getConstInfo name).type fun binders _ ↦
+        binders.allM fun binder ↦ return !(← binder.fvarId!.getBinderInfo).isExplicit
       return .function (← declarationReferenceOf packageNamespace name) nullary
+    | .value =>
+      if arguments.isEmpty then
+        testModuleOf name
+        return .function (← declarationReferenceOf packageNamespace name) false
+    | _ => pure ()
   return .plain
 
 /-- Gives the type that an application expects of every argument, the binder of the type of its
@@ -207,102 +206,289 @@ private def mappedFunctionOf (rules : List Translation.Rule) (fuel : Nat)
     return (.lam binder domain body binderInfo, type.map (.forallE binder domain · binderInfo))
   | _, function => return (function, none)
 
-/-- Gives the number of non-dependent explicit parameters of a function type, as a target reads
-it: a morphism of the category of types is no function of several parameters, so it gives 0, and a
-function type gives one more than its codomain. -/
-def functionArityOf (rules : List Translation.Rule) : Nat → Lean.Expr → Lean.MetaM Nat
+/-- Unfolds a type head to a {lit}`forallE` where the type is a plain function type in a target,
+stopping at morphisms, type formers, and the monad of Effect. -/
+private def unfoldFunction? (rules : List Translation.Rule) (type : Lean.Expr) :
+    Lean.MetaM (Option Lean.Expr) := do
+  let type := type.cleanupAnnotations
+  if type.isForall then return some type
+  if isApplicationOf rules .hom type || isApplicationOf rules .typeHom type then return none
+  if let .const head _ := type.getAppFn then
+    if (Translation.formerOf? rules head).isSome then return none
+    if ExportTypeScript.isExported (← Lean.getEnv) head &&
+        (← effectLabelOf? rules) == some head then
+      return none
+  let reduced ← if isApplicationOf rules .functorObject type ||
+      isApplicationOf rules .fromOpposite type then
+      reducedOf rules type
+    else Lean.Meta.whnfR type
+  return if reduced.isForall then some reduced else none
+
+/-- Gives the number of parameters that a type takes at once in a target, up to the first parameter
+that is implicit, dependent, or a morphism of the category of types. -/
+def arityOf (rules : List Translation.Rule) : Nat → Lean.Expr → Lean.MetaM Nat
   | 0, _ => return 0
   | fuel + 1, type => do
-    let type := type.cleanupAnnotations
-    if isApplicationOf rules .hom type || isApplicationOf rules .typeHom type then return 0
-    match type with
-    | .forallE _ _ body .default =>
-      if body.hasLooseBVars then return 0
-      else return (← functionArityOf rules fuel body) + 1
+    match ← unfoldFunction? rules type with
+    | some (.forallE _ _ body .default) =>
+      if body.hasLooseBVar 0 then return 0
+      return (← arityOf rules fuel body) + 1
+    | _ => return 0
+
+/-- Gives the parameter arities of the first {lit}`count` binders of a function type in one pass,
+padding with 0 past the binders. -/
+private def parameterAritiesOf (rules : List Translation.Rule) :
+    Nat → Lean.Expr → Lean.MetaM (List Nat)
+  | 0, _ => return []
+  | count + 1, type => do
+    match ← unfoldFunction? rules type with
+    | some (.forallE name domain body info) =>
+      let arity ← arityOf rules 64 domain
+      let rest ← Lean.Meta.withLocalDecl name info domain fun param ↦
+        parameterAritiesOf rules count (body.instantiate1 param)
+      return arity :: rest
+    | _ => return List.replicate (count + 1) 0
+
+/-- Gives the total number of leading binders and explicit parameters that a declared function takes
+at once in a target. -/
+private def declaredArityOf (rules : List Translation.Rule) : Nat → Lean.Expr →
+    Lean.MetaM (Nat × Nat)
+  | 0, _ => return (0, 0)
+  | fuel + 1, type => do
+    match ← unfoldFunction? rules type with
+    | some (.forallE name domain body info) =>
+      Lean.Meta.withLocalDecl name info domain fun param ↦ do
+        let (total, explicit) ← declaredArityOf rules fuel (body.instantiate1 param)
+        return (total + 1, explicit + if info.isExplicit then 1 else 0)
+    | _ => return (0, 0)
+
+/-- Applies an expression to an argument, pushing the application inside a {lit}`let` binding and
+beta-reducing. -/
+private def pushApp (expression argument : Lean.Expr) : Lean.Expr :=
+  match expression with
+  | .letE name type value body nonDep => .letE name type value (pushApp body argument) nonDep
+  | _ => (Lean.mkApp expression argument).headBeta
+
+/-- Eta-expands an expression by a number of explicit parameters of its type, choosing clean names
+for anonymous or macro-scoped binders in order. -/
+private def etaExpand (rules : List Translation.Rule) (count : Nat) (type expression : Lean.Expr)
+    (index : Nat := 0) : Lean.MetaM Lean.Expr := do
+  match count with
+  | 0 => return expression
+  | count + 1 =>
+    let some (.forallE name domain body _) ← unfoldFunction? rules type | return expression
+    let localContext ← Lean.getLCtx
+    let base := if name.hasMacroScopes || name.isAnonymous then Lean.Name.mkSimple s!"arg{index}"
+      else name
+    let chosen := if localContext.usesUserName base then Lean.Name.mkSimple s!"{base}{index}"
+      else base
+    Lean.Meta.withLocalDeclD chosen domain fun parameter ↦ do
+      let inner ← etaExpand rules count (body.instantiate1 parameter) (pushApp expression parameter)
+        (index + 1)
+      Lean.Meta.mkLambdaFVars #[parameter] inner
+
+/-- Matches a single-alternative pair destructuring {lit}`match` expression, giving its discriminant,
+its optional record field names, and its alternative lambda. -/
+private def matchPair? (rules : List Translation.Rule) (fuel : Nat) (expression : Lean.Expr) :
+    Lean.MetaM (Option (Lean.Expr × Option (List (Lean.Name × String)) × Lean.Expr)) := do
+  let some matcher ← Lean.Meta.matchMatcherApp? expression | return none
+  let (#[pair], #[alternative],
+      #[{ numFields := 2, numOverlaps := 0, hasUnitThunk := false }], #[]) :=
+      (matcher.discrs, matcher.alts, matcher.altInfos, matcher.remaining)
+    | return none
+  let some definition := (← Lean.getConstInfo matcher.matcherName).value? | return none
+  let isPair ← Lean.Meta.lambdaTelescope definition fun _ body ↦ do
+    match body.getAppFn, body.getAppArgs.back? with
+    | .const (.str product "casesOn") _, some (.lam _ _ (.lam _ _ passed _) _) =>
+      return Translation.formerOf? rules product == some .product &&
+        passed.getAppFn.isFVar && passed.getAppArgs == #[.bvar 1, .bvar 0]
+    | _, _ => return false
+  if !isPair then return none
+  return some (pair, ← recordFieldsOf? rules (← shapeOf rules fuel pair), alternative)
+
+mutual
+
+/-- Reads the remaining arguments of an application in chunks of the arity of the head type,
+eta-expanding a partial application. -/
+private def reifyExtra (rules : List Translation.Rule) (packageNamespace : Lean.Name)
+    (fuel : Nat) (expected : Option Lean.Expr) (cap : Nat) (head : Lean.Expr) (headTree : TermTree)
+    (extra : List Lean.Expr) : Lean.MetaM TermTree := do
+  match fuel, extra with
+  | 0, _ => Lean.throwError (Refusal.render (.fuel head))
+  | _, [] => return headTree
+  | fuel + 1, extra =>
+    let headType ← Lean.Meta.inferType head
+    let chunkArity := max 1 (← arityOf rules 64 headType)
+    if extra.length < chunkArity then
+      let applied := Lean.mkAppN head extra.toArray
+      let expanded ← etaExpand rules (chunkArity - extra.length) (← Lean.Meta.inferType applied)
+        applied
+      return ← reifyTerm rules packageNamespace fuel expected expanded cap
+    let chunk := extra.take chunkArity
+    let rest := extra.drop chunkArity
+    let domains ← domainsOf chunk headType
+    let caps ← parameterAritiesOf rules chunk.length headType
+    let trees ← (chunk.zip (domains.zip caps)).mapM fun (argument, domain, argCap) ↦
+      reifyTerm rules packageNamespace fuel domain argument argCap
+    let applied := Lean.mkAppN head chunk.toArray
+    reifyExtra rules packageNamespace fuel expected cap applied (.call headTree trees applied) rest
+
+/-- Folds leading pair destructuring matches on multi-argument binders into {name}`TermBinder.pair`
+and reifies the lambda body. -/
+private def finishLambda (rules : List Translation.Rule) (packageNamespace : Lean.Name)
+    (fuel : Nat) (expected : Option Lean.Expr) (fvars : List Lean.FVarId)
+    (binders : List (Lean.FVarId × TermBinder)) (expression source : Lean.Expr) :
+    Lean.MetaM TermTree := do
+  match fuel with
+  | 0 => Lean.throwError (Refusal.render (.fuel source))
+  | fuel + 1 =>
+    if binders.length > 1 then
+      if let some (.fvar id, fields, alternative) ← matchPair? rules fuel expression then
+        if binders.any fun (fvar, binder) ↦ fvar == id && binder.pair.isNone then
+          let folded ← Lean.Meta.lambdaBoundedTelescope alternative 2 fun components inner ↦ do
+            match components with
+            | #[.fvar first, .fvar second] =>
+              if inner.containsFVar id then return none
+              let firstName ← first.getUserName
+              let secondName ← second.getUserName
+              let updated := binders.map fun (fvar, binder) ↦
+                if fvar == id then
+                  (fvar, { binder with pair := some (fields, firstName, secondName) })
+                else (fvar, binder)
+              return some (← finishLambda rules packageNamespace fuel expected
+                (first :: second :: fvars) updated inner source)
+            | _ => return none
+          if let some tree := folded then return tree
+    let body ← reifyTerm rules packageNamespace fuel expected expression
+    let codomain := expected.filter fun type ↦ fvars.all (!type.containsFVar ·)
+    return .lambda (binders.reverse.map Prod.snd) body codomain source
+
+/-- Peels {lit}`remaining` binders of one positional function stage, eta-expanding a short body. -/
+private def reifyLambda (rules : List Translation.Rule) (packageNamespace : Lean.Name)
+    (fuel remaining : Nat) (expected : Option Lean.Expr) (fvars : List Lean.FVarId)
+    (binders : List (Lean.FVarId × TermBinder)) (expression source : Lean.Expr) :
+    Lean.MetaM TermTree := do
+  match fuel, remaining with
+  | 0, _ => Lean.throwError (Refusal.render (.fuel source))
+  | fuel + 1, 0 =>
+    finishLambda rules packageNamespace fuel expected fvars binders expression source
+  | fuel + 1, remaining + 1 =>
+    match expression with
+    | .lam name domain body binderInfo =>
+      Lean.Meta.withLocalDecl name binderInfo domain fun parameter ↦ do
+        let codomain ← match expected with
+          | some type => do
+            match ← unfoldFunction? rules type with
+            | some (.forallE _ _ result _) => pure (some (result.instantiate1 parameter))
+            | _ => pure none
+          | none => pure none
+        let id := parameter.fvarId!
+        reifyLambda rules packageNamespace fuel remaining codomain (id :: fvars)
+          ((id, { name, domain, used := body.hasLooseBVar 0 }) :: binders)
+          (body.instantiate1 parameter) source
     | _ =>
-      let reduced ← Lean.Meta.whnfR type
-      if reduced == type then return 0
-      else functionArityOf rules fuel reduced
+      let type ← match expected with
+        | some type => pure type
+        | none => Lean.Meta.inferType expression
+      let expanded ← etaExpand rules (remaining + 1) type expression
+      if expanded != expression then
+        reifyLambda rules packageNamespace fuel (remaining + 1) expected fvars binders expanded
+          source
+      else
+        finishLambda rules packageNamespace fuel expected fvars binders expression source
 
 /-- Gives the tree of a term of a theorem or a definition at the type that its place expects of it,
-where the place expects one, skipping positional collapsing for the leading binders counted by
-{lit}`skip`, or refuses with the reason where the type of a pair that it takes apart or of a stream
-that it maps has no reading, or the fuel runs out. -/
-private def reifyTermAux (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
-    Nat → Nat → Option Lean.Expr → Lean.Expr → Lean.MetaM TermTree
-  | 0, _, _, expression => Lean.throwError (Refusal.render (.fuel expression))
-  | fuel + 1, skip, expected, expression => do
+where the place expects one, or refuses with the reason where the type of a pair that it takes
+apart or of a stream that it maps has no reading, or the fuel runs out. -/
+def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
+    Nat → Option Lean.Expr → Lean.Expr → (cap : Nat := 0) → Lean.MetaM TermTree
+  | 0, _, expression, _ => Lean.throwError (Refusal.render (.fuel expression))
+  | fuel + 1, expected, expression, cap => do
+    -- A non-function argument whose calling arity differs from the parameter arity is eta-expanded
+    -- to match.
+    if cap > 0 && !expression.isLambda && !expression.isLet then
+      let actualType ← Lean.Meta.inferType expression
+      if (← arityOf rules 64 actualType) != cap then
+        let expanded ← etaExpand rules cap (expected.getD actualType) expression
+        if expanded != expression then
+          return ← reifyTerm rules packageNamespace fuel expected expanded cap
     match expression with
     | .fvar binder => return .bound (← binder.getUserName).toString expression
     | .lit (.natVal value) => return .literal value expression
     | .lit (.strVal value) => return .text value expression
-    | .lam name domain body binderInfo =>
-      let arity ← if skip == 0 then
-          match expected with
-          | some type => pure (max 1 (← functionArityOf rules fuel type))
-          | none => pure 1
-        else pure 1
-      let nextSkip := if skip > 0 then skip - 1 else arity - 1
-      Lean.Meta.withLocalDecl name binderInfo domain fun parameter ↦ do
-        let codomain ← match expected with
-          | some type => do
-            match ← Lean.Meta.whnf type with
-            | .forallE _ _ result _ => pure (some (result.instantiate1 parameter))
-            | _ => pure none
-          | none => pure none
-        return .lambda name domain (body.hasLooseBVar 0)
-          (← reifyTermAux rules packageNamespace fuel nextSkip codomain
-            (body.instantiate1 parameter))
-          -- The type of the value, where it names no parameter, as a closed type the reading can
-          -- type.
-          (codomain.filter (!·.containsFVar parameter.fvarId!)) arity expression
+    | .lam .. =>
+      let arity ← if cap > 0 then pure cap else
+        let type ← match expected with
+          | some type => pure type
+          | none => Lean.Meta.inferType expression
+        pure (max 1 (← arityOf rules 64 type))
+      reifyLambda rules packageNamespace fuel arity expected [] [] expression expression
     | .letE name type value body _ =>
-      let tree ← reifyTermAux rules packageNamespace fuel 0 (some type) value
+      let tree ← reifyTerm rules packageNamespace fuel (some type) value
       Lean.Meta.withLetDecl name type value fun binding ↦ do
         return .bind name tree
-          (← reifyTermAux rules packageNamespace fuel 0 expected (body.instantiate1 binding))
+          (← reifyTerm rules packageNamespace fuel expected (body.instantiate1 binding) cap)
           expression
     | _ =>
-      if let .fvar _ := expression.getAppFn then
-        let arguments := expression.getAppArgs.toList
-        let domains ← domainsOf arguments (← Lean.Meta.inferType expression.getAppFn)
-        return .call (← reifyTermAux rules packageNamespace fuel 0 none expression.getAppFn)
-          (← (arguments.zip domains).mapM fun (argument, domain) ↦
-            reifyTermAux rules packageNamespace fuel 0 domain argument)
-          expression
-      let .const name _ := expression.getAppFn | return .other expression
-      let destructured ← do
-        let some matcher ← Lean.Meta.matchMatcherApp? expression | pure none
-        let (#[pair], #[alternative],
-            #[{ numFields := 2, numOverlaps := 0, hasUnitThunk := false }], #[]) :=
-            (matcher.discrs, matcher.alts, matcher.altInfos, matcher.remaining)
-          | pure none
-        -- The matcher takes the pair apart by the eliminator of the product once and passes both
-        -- components to its alternative, as a nested pattern takes a component apart again.
-        let some definition := (← Lean.getConstInfo matcher.matcherName).value? | pure none
-        let isPair ← Lean.Meta.lambdaTelescope definition fun _ body ↦ do
-          match body.getAppFn, body.getAppArgs.back? with
-          | .const (.str product "casesOn") _, some (.lam _ _ (.lam _ _ passed _) _) =>
-            return Translation.formerOf? rules product == some .product &&
-              passed.getAppFn.isFVar && passed.getAppArgs == #[.bvar 1, .bvar 0]
-          | _, _ => return false
-        if !isPair then pure none else
-        let fields ← recordFieldsOf? rules (← shapeOf rules fuel pair)
-        let tree ← reifyTermAux rules packageNamespace fuel 0 none pair
-        Lean.Meta.lambdaBoundedTelescope alternative 2 fun components body ↦ do
+      let .const name _ := expression.getAppFn | do
+        if expression.isApp then
+          let fn := expression.getAppFn
+          let headTree ← reifyTerm rules packageNamespace fuel none fn
+          return ← reifyExtra rules packageNamespace fuel expected cap fn headTree
+            expression.getAppArgs.toList
+        return .other expression
+      if let some (pair, fields, alternative) ← matchPair? rules fuel expression then
+        let tree ← reifyTerm rules packageNamespace fuel none pair
+        let destructured ← Lean.Meta.lambdaBoundedTelescope alternative 2 fun components body ↦ do
           let #[.fvar first, .fvar second] := components | pure none
           return some (TermTree.destructure tree fields (← first.getUserName)
-            (← second.getUserName)
-            (← reifyTermAux rules packageNamespace fuel skip expected body) expression)
-      if let some tree := destructured then return tree
+            (← second.getUserName) (← reifyTerm rules packageNamespace fuel expected body cap)
+            expression)
+        if let some tree := destructured then return tree
+      let fn := expression.getAppFn
       let arguments := expression.getAppArgs.toList
-      let information ← Lean.Meta.getFunInfoNArgs expression.getAppFn arguments.length
+      let splitAt := fun (n : Nat) ↦ do
+        let base := Lean.mkAppN fn (arguments.take n).toArray
+        let baseTree ← reifyTerm rules packageNamespace fuel none base
+        reifyExtra rules packageNamespace fuel expected cap base baseTree (arguments.drop n)
+      let information ← Lean.Meta.getFunInfoNArgs fn arguments.length
       let domain : Translation.Domain := match arguments.head?.map Lean.Expr.getAppFn with
         | some (Lean.Expr.const domain _) => .constant domain
         | some (Lean.Expr.fvar _) => .parameter
         | _ => .every
       let rule := Translation.ruleOf? rules name arguments.length domain
-      let domains ← domainsOf arguments (← Lean.Meta.inferType expression.getAppFn)
+      if rule.isNone then
+        -- Over-applied rule (such as `(bif flag then f else g) x y`): split at the rule arity.
+        if let some prefixRule := rules.find? fun r ↦
+            r.constant == name && r.arity < arguments.length &&
+              Translation.ruleOf? rules name r.arity domain == some r then
+          return ← splitAt prefixRule.arity
+        -- Under-applied primitive rule (such as `Char.toUpper` or `Bool.not` passed as a callback):
+        -- eta-expand to the rule arity.
+        if let some primRule := rules.find? fun r ↦
+            r.constant == name && arguments.length < r.arity &&
+              r.action matches .primitive _ &&
+              (r.domain == .every || r.domain == domain) then
+          let expanded ← etaExpand rules (primRule.arity - arguments.length)
+            (← Lean.Meta.inferType expression) expression
+          if expanded != expression then
+            return ← reifyTerm rules packageNamespace fuel expected expanded cap
+      let declared ← Lean.Meta.inferType fn
+      let head ← if rule.isNone then headOf packageNamespace name expected arguments else pure .plain
+      -- Partial or over-application of an exported function, or a projection applied to arguments.
+      if head matches .function _ false then
+        let (declaredTotal, declaredExplicit) ← declaredArityOf rules 64 declared
+        let explicitProvided := (arguments.zipIdx.filter fun (_, index) ↦
+          (information.paramInfo[index]?.map (·.isExplicit)).getD true).length
+        if explicitProvided > 0 && explicitProvided < declaredExplicit then
+          let expanded ← etaExpand rules (declaredExplicit - explicitProvided)
+            (← Lean.Meta.inferType expression) expression
+          return ← reifyTerm rules packageNamespace fuel expected expanded cap
+        if arguments.length > declaredTotal && declaredTotal > 0 then
+          return ← splitAt declaredTotal
+      if let .projection _ numParams := head then
+        if arguments.length > numParams + 1 then return ← splitAt (numParams + 1)
+      let domains ← domainsOf arguments declared
       -- The function that maps an option, a sum, a computation, two computations, or a stream in a
       -- monad, or that a computation binds, by the indices of the function and of the values, and
       -- whether it binds.
@@ -316,7 +502,7 @@ private def reifyTermAux (rules : List Translation.Rule) (packageNamespace : Lea
       -- Such a function takes its parameters at the types of the elements of the values as the
       -- reading gives them, and is expected at the type whose codomain is the element of the type
       -- that its place expects, or for a bind that type itself.
-      let (arguments, mappedType?) ← match mapped? with
+      let (arguments, domains) ← match mapped? with
         | some (functionIndex, valueIndices, binds) => do
           let codomain ← match expected with
             | some type => do
@@ -328,9 +514,19 @@ private def reifyTermAux (rules : List Translation.Rule) (packageNamespace : Lea
           | some function => do
             let (function, type) ← mappedFunctionOf rules fuel codomain
               (valueIndices.filterMap (arguments[·]?)) function
-            pure (arguments.set functionIndex function, type)
-          | none => pure (arguments, none)
-        | none => pure (arguments, none)
+            pure (arguments.set functionIndex function,
+              match type with | some t => domains.set functionIndex (some t) | none => domains)
+          | none => pure (arguments, domains)
+        | none =>
+          let domains ← match rule, expected with
+            | some { action := .primitive .monadPure, .. }, some type => do
+              match ← normalizedOf rules type with
+              | .app _ element => pure (domains.set 3 (some element))
+              | _ => pure domains
+            | some { action := .primitive .booleanCond, .. }, some type =>
+              pure ((domains.set 2 (some type)).set 3 (some type))
+            | _, _ => pure domains
+          pure (arguments, domains)
       -- The morphism that a function gives, or an erasure, expected at a morphism of the category
       -- of types keeps a function into the codomain of the morphism, so the body of the function
       -- expects the codomain that its place names rather than the one Lean infers.
@@ -340,47 +536,16 @@ private def reifyTermAux (rules : List Translation.Rule) (packageNamespace : Lea
         | _ => none
       let domains ← match kept?, expected with
         | some kept, some type => do
-          let shape ← normalizedOf rules type
-          let codomain := match shape.getAppArgs with
-            | #[_, _, _, codomain] =>
-              if isApplicationOf rules .hom shape then some codomain else none
-            | #[_, codomain] => if isApplicationOf rules .typeHom shape then some codomain else none
-            | _ => none
+          let codomain := (morphismOf? rules (← normalizedOf rules type)).map Prod.snd
           pure (match domains[kept]?, codomain with
             | some (some (.forallE binder argument _ binderInfo)), some codomain =>
               domains.set kept (some (.forallE binder argument codomain binderInfo))
             | _, _ => domains)
         | _, _ => pure domains
-      -- The body of the function of a map expects the element of the type that its place expects,
-      -- the body of the function that a computation binds that type itself, a pure value the
-      -- element, and the branches of a condition the type that the condition expects.
-      let domains ← match mapped?, mappedType?, rule, expected with
-        | some (functionIndex, _), some type, _, _ =>
-          pure (domains.set functionIndex (some type))
-        | none, _, some { action := .primitive .monadPure, .. }, some type => do
-          match ← normalizedOf rules type with
-          | .app _ element => pure (domains.set 3 (some element))
-          | _ => pure domains
-        | none, _, some { action := .primitive .booleanCond, .. }, some type =>
-          pure ((domains.set 2 (some type)).set 3 (some type))
-        | _, _, _, _ => pure domains
-      -- The primitives whose rule merges a curried function of two parameters keep their function
-      -- argument curried.
-      let isCurriedPrimitive := match rule with
-        | some { action := .primitive .optionMap₂, .. }
-        | some { action := .primitive .monadMap₂, .. }
-        | some { action := .primitive .streamMapAccum, .. }
-        | some { action := .primitive .streamScan, .. }
-        | some { action := .primitive .monadicStreamMapAccum, .. }
-        | some { action := .primitive .monadicStreamScan, .. } => true
-        | _ => false
-      let curriedIndex? := if isCurriedPrimitive then
-          (List.range arguments.length).find? fun index ↦
-            (information.paramInfo[index]?.map (·.isExplicit)).getD true
-        else none
-      let trees ← (arguments.zip domains).zipIdx.mapM fun ((argument, domain), index) ↦
-        reifyTermAux rules packageNamespace fuel
-          (if curriedIndex? == some index then 2 else 0) domain argument
+      -- Every polymorphic argument takes at most the stage arity of its declared parameter type.
+      let caps ← parameterAritiesOf rules arguments.length declared
+      let trees ← (arguments.zip (domains.zip caps)).mapM fun (argument, domain, argCap) ↦
+        reifyTerm rules packageNamespace fuel domain argument argCap
       let typed := trees.zipIdx.map fun (tree, index) ↦
         TermArgument.mk tree ((information.paramInfo[index]?.map (·.isExplicit)).getD true)
       match rule with
@@ -427,13 +592,8 @@ private def reifyTermAux (rules : List Translation.Rule) (packageNamespace : Lea
           | _, _ => pure none
         return .apply name .plain typed fields expression
       | none =>
-        return .apply name (← headOf packageNamespace name expected arguments) typed none expression
+        return .apply name head typed none expression
 
-/-- Gives the tree of a term of a theorem or a definition at the type that its place expects of it,
-where the place expects one, or refuses with the reason where the type of a pair that it takes
-apart or of a stream that it maps has no reading, or the fuel runs out. -/
-def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name)
-    (fuel : Nat) (expected : Option Lean.Expr) (expression : Lean.Expr) : Lean.MetaM TermTree :=
-  reifyTermAux rules packageNamespace fuel 0 expected expression
+end
 
 end Translator.Lean

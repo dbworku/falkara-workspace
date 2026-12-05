@@ -33,23 +33,24 @@ abbrev uninterpreted : Interpretation :=
 Lean, $`(a, b) \mapsto (b, a)`. -/
 theorem denote_pairPattern :
     denote uninterpreted []
-        (.lambda ⟨.pair none (.name "a") (.name "b"), none⟩ (.pair none (.bound "b") (.bound "a")))
-        (.function (.product none .rational .boolean) (.product none .boolean .rational)) =
+        (.lambda [⟨.pair none (.name "a") (.name "b"), none⟩]
+          (.pair none (.bound "b") (.bound "a")))
+        (.unary (.product none .rational .boolean) (.product none .boolean .rational)) =
       some fun _ (pair : Rat × Bool) ↦ (pair.2, pair.1) :=
   rfl
 
 /-- The first element of a pair means the first projection of Lean, $`(a, b) \mapsto a`. -/
 theorem denote_element :
-    denote uninterpreted [] (.lambda ⟨.name "pair", none⟩ (.element (.bound "pair") 0))
-        (.function (.product none .string .character) .string) =
+    denote uninterpreted [] (.lambda [⟨.name "pair", none⟩] (.element (.bound "pair") 0))
+        (.unary (.product none .string .character) .string) =
       some fun _ (pair : String × Char) ↦ pair.1 :=
   rfl
 
 /-- A function that takes the one value of the type of one value means the constant function of
 Lean, $`() \mapsto 1`. -/
 theorem denote_unitPattern :
-    denote uninterpreted [] (.lambda ⟨.unit, none⟩ (.number 1))
-        (.function .unit .natural) =
+    denote uninterpreted [] (.lambda [⟨.unit, none⟩] (.number 1))
+        (.unary .unit .natural) =
       some fun _ (_ : Unit) ↦ (1 : ℕ) :=
   rfl
 
@@ -58,21 +59,21 @@ right summand of a sum the right summand of Lean, $`s \mapsto (-\cdot) <\$> s` a
 $`s \mapsto \mathrm{getRight?}(s)`. -/
 theorem denote_sumMap_sumGetRight :
     denote uninterpreted []
-        (.lambda ⟨.name "sum", none⟩ (.primitive .sumMap
-          [.lambda ⟨.name "x", none⟩ (.primitive .rationalNegate [.bound "x"]), .bound "sum"]))
-        (.function (.sum .boolean .rational) (.sum .boolean .rational)) =
+        (.lambda [⟨.name "sum", none⟩] (.primitive .sumMap
+          [.lambda [⟨.name "x", none⟩] (.primitive .rationalNegate [.bound "x"]), .bound "sum"]))
+        (.unary (.sum .boolean .rational) (.sum .boolean .rational)) =
       some (fun _ (sum : Bool ⊕ Rat) ↦ (fun x ↦ -x) <$> sum) ∧
     denote uninterpreted []
-        (.lambda ⟨.name "sum", none⟩ (.primitive .sumGetRight [.bound "sum"]))
-        (.function (.sum .boolean .rational) (.option .rational)) =
+        (.lambda [⟨.name "sum", none⟩] (.primitive .sumGetRight [.bound "sum"]))
+        (.unary (.sum .boolean .rational) (.option .rational)) =
       some fun _ (sum : Bool ⊕ Rat) ↦ sum.getRight? :=
   ⟨rfl, rfl⟩
 
 /-- The left summand of a sum means the left injection of Lean, $`b \mapsto \mathrm{inl}(b)`. -/
 theorem denote_sumLeft :
     denote uninterpreted []
-        (.lambda ⟨.name "b", none⟩ (.primitive .sumLeft [.bound "b"]))
-        (.function .boolean (.sum .boolean .natural)) =
+        (.lambda [⟨.name "b", none⟩] (.primitive .sumLeft [.bound "b"]))
+        (.unary .boolean (.sum .boolean .natural)) =
       some fun _ (b : Bool) ↦ (Sum.inl b : Bool ⊕ ℕ) :=
   rfl
 
@@ -80,11 +81,11 @@ theorem denote_sumLeft :
 of the options of Lean, $`o \mapsto \mathrm{getD}(\mathrm{map}(x \mapsto x x, o), 0)`. -/
 theorem denote_option :
     denote uninterpreted []
-        (.lambda ⟨.name "option", none⟩ (.primitive .optionGetD
-          [.primitive .optionMap [.lambda ⟨.name "x", none⟩
+        (.lambda [⟨.name "option", none⟩] (.primitive .optionGetD
+          [.primitive .optionMap [.lambda [⟨.name "x", none⟩]
             (.primitive .rationalMultiply [.bound "x", .bound "x"]), .bound "option"],
           .primitive .rationalLiteral [.natural 0]]))
-        (.function (.option .rational) .rational) =
+        (.unary (.option .rational) .rational) =
       some fun _ (option : Option Rat) ↦ (option.map fun x ↦ x * x).getD ((0 : ℕ) : Rat) :=
   rfl
 
@@ -106,12 +107,12 @@ $`(x, y \mapsto x - y)(1, 1)`. -/
 theorem denote_bindApplyCall :
     denote uninterpreted []
         (.bind "negate"
-          (.lambda ⟨.name "x", some .rational⟩ (.primitive .rationalNegate [.bound "x"]))
-          (.apply (.bound "negate") (.primitive .rationalLiteral [.natural 1])))
+          (.lambda [⟨.name "x", some .rational⟩] (.primitive .rationalNegate [.bound "x"]))
+          (.call (.bound "negate") [.primitive .rationalLiteral [.natural 1]]))
         .rational =
       some (fun _ ↦ -((1 : ℕ) : Rat)) ∧
     denote uninterpreted
-        [("subtract", .positional .rational (.function .rational .rational))]
+        [("subtract", .binary .rational .rational .rational)]
         (.call (.bound "subtract") [.primitive .rationalLiteral [.natural 1],
           .primitive .rationalLiteral [.natural 1]])
         .rational =
@@ -119,28 +120,34 @@ theorem denote_bindApplyCall :
   ⟨rfl, rfl⟩
 
 /-- A positional function of several parameters means the function of Lean taking its arguments,
-and rejects mismatched arity or curried calls. -/
+rejects mismatched arity, and passes a named binary callback to {name}`Primitive.optionMap₂`. -/
 theorem denote_positional :
     denote uninterpreted []
-        (.positional ⟨.name "x", none⟩ ⟨.name "y", none⟩ []
+        (.lambda [⟨.name "x", none⟩, ⟨.name "y", none⟩]
           (.primitive .rationalAdd [.bound "x", .bound "y"]))
-        (.positional .rational (.function .rational .rational)) =
+        (.binary .rational .rational .rational) =
       some (fun _ (x y : Rat) ↦ x + y) ∧
     denote uninterpreted []
-        (.positional ⟨.name "a", none⟩ ⟨.name "b", none⟩ [⟨.name "c", none⟩]
+        (.lambda [⟨.name "a", none⟩, ⟨.name "b", none⟩, ⟨.name "c", none⟩]
           (.primitive .booleanCond [.bound "a", .bound "b", .bound "c"]))
-        (.positional .boolean (.positional .natural (.function .natural .natural))) =
+        (.function (.ofList [.boolean, .natural, .natural]) .natural) =
       some (fun _ (a : Bool) (b c : ℕ) ↦ cond a b c) ∧
     denote uninterpreted
-        [("curried", .function .rational (.function .rational .rational))]
+        [("curried", .unary .rational (.unary .rational .rational))]
         (.call (.bound "curried") [.primitive .rationalLiteral [.natural 1],
           .primitive .rationalLiteral [.natural 1]])
         .rational = none ∧
     denote uninterpreted
-        [("subtract", .positional .rational (.function .rational .rational))]
+        [("subtract", .binary .rational .rational .rational)]
         (.call (.bound "subtract") [.primitive .rationalLiteral [.natural 1]])
-        (.function .rational .rational) = none :=
-  ⟨rfl, rfl, rfl, rfl⟩
+        (.unary .rational .rational) = none ∧
+    denote uninterpreted
+        [("combine", .binary .rational .rational .rational),
+          ("left", .option .rational), ("right", .option .rational)]
+        (.primitive .optionMap₂ [.bound "combine", .bound "left", .bound "right"])
+        (.option .rational) =
+      some fun values ↦ Option.map₂ values.1 values.2.1 values.2.2.1 :=
+  ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-- A string means nothing at the booleans, as it is no boolean. -/
 theorem denote_text_boolean : denote uninterpreted [] (.text "a") .boolean = none :=

@@ -89,32 +89,37 @@ def drawOf (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
     if let some record ← recordOf? rules type then
       return .record (← record.fields.mapM fun (_, name, fieldType) ↦ do
         return (name, ← drawOf rules packageNamespace fuel (← normalizedOf rules fieldType)))
-    let morphism := match type.getAppArgs with
-      | #[_, _, domain, codomain] =>
-        if isApplicationOf rules .hom type then some (domain, codomain) else none
-      | #[domain, codomain] =>
-        if isApplicationOf rules .typeHom type then some (domain, codomain) else none
-      | _ => none
-    if let some (domain, codomain) := morphism then
+    if let some (domain, codomain) := morphismOf? rules type then
       let name ← match domain with
         | .fvar parameter => do
           let parameterName := (← parameter.getUserName).toString
-          pure (if parameterName.all Char.isAlphanum then .mkSimple parameterName.decapitalize
-            else `value)
-        | _ => pure `value
-      return ← drawOf rules packageNamespace fuel
-        (.forallE name domain (codomain.liftLooseBVars 0 1) .default)
+          pure (if parameterName.all Char.isAlphanum then parameterName.decapitalize else "value")
+        | _ => pure "value"
+      unless domain.isFVar &&
+          (← Lean.Meta.whnfR (← Lean.Meta.inferType domain)).isSort do
+        Lean.throwError (Refusal.render (.drawnFunction type))
+      return .table [name] (← drawOf rules packageNamespace fuel codomain)
     -- A computation of the monad of Effect, as the theory states it or as it unfolds, takes the
     -- result of the value that it fails with or gives.
     if let some (failure, _, value) ← computationOf? rules type then
       return .computation (← dataOf failure) (← drawOf rules packageNamespace fuel value)
     match type with
     | .mdata _ inner => drawOf rules packageNamespace fuel inner
-    | .forallE name (.fvar parameter) body _ =>
-      unless (← Lean.Meta.whnfR (← parameter.getType)).isSort && !body.hasLooseBVars do
-        Lean.throwError (Refusal.render (.drawnFunction type))
-      return .table name.eraseMacroScopes.toString (← drawOf rules packageNamespace fuel body)
-    | .forallE .. => Lean.throwError (Refusal.render (.drawnFunction type))
+    | .forallE .. =>
+      let rec collect (used : List String) : Nat → Lean.Expr → Lean.MetaM (List String × Lean.Expr)
+        | 0, remaining => Lean.throwError (Refusal.render (.fuel remaining))
+        | fuel + 1, .mdata _ inner => collect used fuel inner
+        | fuel + 1, remaining@(.forallE name domain body _) => do
+          if let .fvar parameter := domain then
+            if (← Lean.Meta.whnfR (← parameter.getType)).isSort && !body.hasLooseBVars then
+              let raw := name.eraseMacroScopes.toString
+              let chosen := if used.contains raw then s!"{raw}{used.length}" else raw
+              return ← collect (used ++ [chosen]) fuel body
+          if used.isEmpty then Lean.throwError (Refusal.render (.drawnFunction remaining))
+          return (used, remaining)
+        | _, remaining => return (used, remaining)
+      let (parameters, result) ← collect [] (fuel + 1) type
+      return .table parameters (← drawOf rules packageNamespace fuel result)
     | .app (.const former _) element =>
       if Translation.formerOf? rules former == some .option then
         return .option (← dataOf element)
@@ -271,27 +276,23 @@ where
     | _, _ =>
       let .app (.app (.app (.const ``Eq _) type) left) right := conclusion
         | Lean.throwError (Refusal.render (.noEquation conclusion))
+      let finish := fun (leftExpr rightExpr sideType : Lean.Expr)
+          (comparison : Core.Comparison) (isEffect : Bool) ↦ do
+        let tree : TheoremTree := {
+          name := testName, documentation, variables, hypotheses, haves
+          left := ← reifyTerm rules packageNamespace (fuelOf leftExpr) (some sideType) leftExpr
+          right := ← reifyTerm rules packageNamespace (fuelOf rightExpr) (some sideType) rightExpr
+          comparison, effect := isEffect }
+        match computation tree with
+        | .ok value => return value
+        | .error refusal => Lean.throwError refusal.render
       -- A theorem in a monad equates the prefixes of two streams in the monad at a count, which a
       -- test compares by the results of the prefixes of the streams.
       if effect then
         if let (.app leftStream count@(.fvar _), .app rightStream count') := (left, right) then
           if count == count' then
-            let streamType ← Lean.Meta.inferType leftStream
-            let tree : TheoremTree := {
-              name := testName
-              documentation
-              variables
-              hypotheses
-              haves
-              left := ← reifyTerm rules packageNamespace (fuelOf leftStream) (some streamType)
-                leftStream
-              right := ← reifyTerm rules packageNamespace (fuelOf rightStream) (some streamType)
-                rightStream
-              comparison := .computation (← binderNameOf count) streams.head?
-              effect }
-            match computation tree with
-            | .ok value => return value
-            | .error refusal => Lean.throwError refusal.render
+            return ← finish leftStream rightStream (← Lean.Meta.inferType leftStream)
+              (.computation (← binderNameOf count) streams.head?) effect
       -- Two streams are compared by a prefix of each, as long as the stream that the test draws,
       -- or of a fixed length where it draws none.
       let comparison ← match type with
@@ -312,18 +313,7 @@ where
             | _ => Lean.throwError (Refusal.render (.severalStreams conclusion name))
           | _ => pure .values
         | _ => pure .values
-      let tree : TheoremTree := {
-        name := testName
-        documentation
-        variables
-        hypotheses
-        haves
-        left := ← reifyTerm rules packageNamespace (fuelOf left) (some type) left
-        right := ← reifyTerm rules packageNamespace (fuelOf right) (some type) right
-        comparison }
-      match computation tree with
-      | .ok value => return value
-      | .error refusal => Lean.throwError refusal.render
+      finish left right type comparison false
 
 /-- Gives the instance of the class of functors that a test of a law calls for a functor of a
 sample: the instance of a curried functor for its object, at the type arguments of the curried

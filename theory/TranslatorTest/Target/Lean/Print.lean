@@ -68,5 +68,5 @@ info: [Except.ok "(ReaderT R (Except E) target)",
 #guard_msgs in
 #eval
   LeanTarget.Term.toLean { printContext with fields := [] } 8
-    (.positional ⟨.name "x", none⟩ ⟨.name "y", none⟩ []
+    (.lambda [⟨.name "x", none⟩, ⟨.name "y", none⟩]
       (.call (.bound "combine") [.bound "x", .bound "y"]))

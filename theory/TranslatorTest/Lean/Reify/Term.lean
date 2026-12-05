@@ -74,9 +74,10 @@ meta def linesOf : Nat → Nat → TermTree → List String
         | .mk _ false => []
     | .call function arguments _ =>
       s!"{indentation}call" :: (function :: arguments).flatMap (linesOf fuel (depth + 1))
-    | .lambda name _ used body _ _ _ =>
-      s!"{indentation}fun {nameOf name}{if used then "" else " (unused)"}" ::
-        linesOf fuel (depth + 1) body
+    | .lambda binders body _ _ =>
+      let names := ", ".intercalate (binders.map fun b ↦
+        s!"{nameOf b.name}{if b.used then "" else " (unused)"}")
+      s!"{indentation}fun {names}" :: linesOf fuel (depth + 1) body
     | .bind name value body _ =>
       s!"{indentation}have {nameOf name}" :: linesOf fuel (depth + 1) value ++
         linesOf fuel depth body
@@ -127,27 +128,26 @@ info: fun Output
     fun m
       fun inst✝
         fun inst✝
-          fun coalgebra
-            fun f
-              CategoryTheory.Endofunctor.Coalgebra.mk [bundle StreamCoalgebra: State type, structure]
-                CategoryTheory.Endofunctor.Coalgebra.V [projection State]
-                  coalgebra
-                TypeCat.ofHom
-                  fun state
-                    Functor.map
-                      fun step
-                        Prod.mk {output, next}
-                          call
-                            f
-                            Prod.fst {output, next}
-                              step
-                          Prod.snd {output, next}
+          fun coalgebra, f
+            CategoryTheory.Endofunctor.Coalgebra.mk [bundle StreamCoalgebra: State type, structure]
+              CategoryTheory.Endofunctor.Coalgebra.V [projection State]
+                coalgebra
+              TypeCat.ofHom
+                fun state
+                  Functor.map
+                    fun step
+                      Prod.mk {output, next}
+                        call
+                          f
+                          Prod.fst {output, next}
                             step
-                      DFunLike.coe
-                        CategoryTheory.ConcreteCategory.hom
-                          CategoryTheory.Endofunctor.Coalgebra.str [projection structure]
-                            coalgebra
-                        state
+                        Prod.snd {output, next}
+                          step
+                    DFunLike.coe
+                      CategoryTheory.ConcreteCategory.hom
+                        CategoryTheory.Endofunctor.Coalgebra.str [projection structure]
+                          coalgebra
+                      state
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -163,53 +163,52 @@ info: fun Input
       fun m
         fun inst✝
           fun inst✝
-            fun first
-              fun second
-                CategoryTheory.Endofunctor.Coalgebra.mk [bundle MealyMachine: State type, structure]
-                  Prod
-                    CategoryTheory.Endofunctor.Coalgebra.V [projection State]
-                      first
-                    CategoryTheory.Endofunctor.Coalgebra.V [projection State]
-                      second
-                  TypeCat.ofHom
-                    fun x✝
-                      take apart into firstState, secondState
-                        x✝
-                      have firstStep
-                        DFunLike.coe
-                          CategoryTheory.ConcreteCategory.hom
-                            CategoryTheory.Endofunctor.Coalgebra.str [projection structure]
-                              first
-                          firstState
-                      have secondStep
-                        DFunLike.coe
-                          CategoryTheory.ConcreteCategory.hom
-                            CategoryTheory.Endofunctor.Coalgebra.str [projection structure]
-                              second
-                          secondState
-                      TypeCat.ofHom
-                        fun input
-                          Bind.bind
-                            DFunLike.coe
-                              CategoryTheory.ConcreteCategory.hom
-                                firstStep
-                              input
-                            fun firstResult
-                              Functor.map
-                                fun secondResult
-                                  Prod.mk {output, next}
-                                    Prod.fst {output, next}
-                                      secondResult
-                                    Prod.mk
-                                      Prod.snd {output, next}
-                                        firstResult
-                                      Prod.snd {output, next}
-                                        secondResult
-                                DFunLike.coe
-                                  CategoryTheory.ConcreteCategory.hom
-                                    secondStep
+            fun first, second
+              CategoryTheory.Endofunctor.Coalgebra.mk [bundle MealyMachine: State type, structure]
+                Prod
+                  CategoryTheory.Endofunctor.Coalgebra.V [projection State]
+                    first
+                  CategoryTheory.Endofunctor.Coalgebra.V [projection State]
+                    second
+                TypeCat.ofHom
+                  fun x✝
+                    take apart into firstState, secondState
+                      x✝
+                    have firstStep
+                      DFunLike.coe
+                        CategoryTheory.ConcreteCategory.hom
+                          CategoryTheory.Endofunctor.Coalgebra.str [projection structure]
+                            first
+                        firstState
+                    have secondStep
+                      DFunLike.coe
+                        CategoryTheory.ConcreteCategory.hom
+                          CategoryTheory.Endofunctor.Coalgebra.str [projection structure]
+                            second
+                        secondState
+                    TypeCat.ofHom
+                      fun input
+                        Bind.bind
+                          DFunLike.coe
+                            CategoryTheory.ConcreteCategory.hom
+                              firstStep
+                            input
+                          fun firstResult
+                            Functor.map
+                              fun secondResult
+                                Prod.mk {output, next}
                                   Prod.fst {output, next}
-                                    firstResult
+                                    secondResult
+                                  Prod.mk
+                                    Prod.snd {output, next}
+                                      firstResult
+                                    Prod.snd {output, next}
+                                      secondResult
+                              DFunLike.coe
+                                CategoryTheory.ConcreteCategory.hom
+                                  secondStep
+                                Prod.fst {output, next}
+                                  firstResult
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do

@@ -201,7 +201,6 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
         | throw s!"the field `{name}` has no projection of Lean"
       return s!"({← print value}).{projection}"
     | .pair _ first second => return s!"({← print first}, {← print second})"
-    | .apply function argument => return s!"({← print function} {← print argument})"
     | .call function arguments => do
       return s!"({← print function}{String.join (← arguments.mapM fun argument ↦ do
         return s!" {← print argument}")})"
@@ -213,10 +212,8 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
     | .functorMap functor morphism => do
       return s!"({← constantOf context.toContext (.structural .functorMap)} {functor} \
         {← print morphism})"
-    | .lambda binder body _ => do
-      return s!"(fun {← Binder.toLean context.toContext binder} ↦ {← print body})"
-    | .positional first second rest body _ => do
-      let binders ← (first :: second :: rest).mapM (Binder.toLean context.toContext)
+    | .lambda binders body _ => do
+      let binders ← binders.mapM (Binder.toLean context.toContext)
       return s!"(fun {" ".intercalate binders} ↦ {← print body})"
     | .bind name value body => return s!"(let {name} := {← print value}; {← print body})"
     | .construct reference carrier fields => do

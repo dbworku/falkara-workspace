@@ -381,7 +381,7 @@ def boundOf : Nat → TermTree → List (Lean.FVarId × String)
     | .bound .. | .literal .. | .text .. | .other _ => []
     | .apply _ _ arguments _ _ => arguments.flatMap fun | .mk argument _ => boundOf fuel argument
     | .call function arguments _ => boundOf fuel function ++ arguments.flatMap (boundOf fuel)
-    | .lambda _ _ _ body _ _ _ => boundOf fuel body
+    | .lambda _ body _ _ => boundOf fuel body
     | .bind _ value body _ => boundOf fuel value ++ boundOf fuel body
     | .destructure pair _ _ _ body _ => boundOf fuel pair ++ boundOf fuel body
 

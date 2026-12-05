@@ -33,8 +33,7 @@ harness that the binding adds takes its place in the register as the translator 
 workflow of the theory fails until the register is written anew.
 
 A template writes the argument at an index as a hole named after the index, such as {lit}`$0`, a
-name of TypeScript, and an argument that it takes for a function that gives a function as the
-function of both parameters that applies it, {lit}`(x, y) => $0(x)(y)`.
+name of TypeScript.
 
 The register is Markdown rather than data for a program, as a person reads it and no program does:
 the tests of the vectors come from the same records, so a test that read the register would check
@@ -46,8 +45,7 @@ public section
 namespace Translator.Effect
 
 /-- Gives the expression that a template writes, with every argument a hole named after its index,
-such as {lit}`$0`, and every argument that it takes for a function that gives a function as the
-function of both parameters that applies it, such as {lit}`(x, y) => $0(x)(y)`. -/
+such as {lit}`$0`. -/
 def holedOf : TypeScript.Template → TypeScript.Expression
   | .argument index => .identifier s!"${index}"
   | .symbol symbol => .symbol symbol
@@ -55,9 +53,6 @@ def holedOf : TypeScript.Template → TypeScript.Expression
   | .call callee arguments =>
     .call (holedOf callee) (arguments.attach.map fun ⟨argument, _⟩ ↦ holedOf argument)
   | .array elements => .array (elements.attach.map fun ⟨element, _⟩ ↦ holedOf element)
-  | .uncurried index =>
-    .arrow [] [.mk (.identifier "x") none, .mk (.identifier "y") none] .inline none
-      (.expression (.call (.call (.identifier s!"${index}") [.identifier "x"]) [.identifier "y"]))
   | .closed expression => expression
   | .binary operator left right => .binary operator (holedOf left) (holedOf right)
   | .conditional condition whenTrue whenFalse =>
@@ -113,9 +108,7 @@ def registerOf (rules : List Falkara.Translation.Rule) (vectors : Core.Primitive
       kernel of Lean computes, and its test compares that value with the value of the expression \
       that the rule writes. It checks the rule at its own values alone, and a stream and a \
       resumption at their first elements, so the vectors test the assumptions and prove none. A \
-      template writes the argument at an index as a hole, such as `$0`, and an argument that it \
-      takes for a function that gives a function as the function of both parameters, \
-      `(x, y) => $0(x)(y)`.\n",
+      template writes the argument at an index as a hole, such as `$0`.\n",
     "## Versions\n",
     s!"- Lean `{lean}`, whose kernel computes the value of every vector\n\
       - Mathlib `{mathlib.1}`, at the commit `{mathlib.2}`\n\

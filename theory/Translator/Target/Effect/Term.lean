@@ -95,6 +95,14 @@ def packageOf (theory : Lean.Name) (reference : Core.Reference) (member : String
       | _ => "")
     (pathOf theory reference.module) member
 
+/-- Gives the expression of a member of the module that holds a declaration, in a test or in a
+module of the package. -/
+def memberOf (context : TermContext) (reference : Core.Reference) (member : String) :
+    TypeScript.Expression :=
+  match context.module with
+  | none => .symbol (packageOf context.theory reference member)
+  | some module => theoryMemberOf context.theory module reference member
+
 /-- Gives the pattern of TypeScript that a pattern of the core binds a parameter to, or refuses
 where the one value of the type of one value is a component of a pair. -/
 def bindingOf : Core.Pattern → Except Refusal TypeScript.Binding
@@ -187,7 +195,7 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .functorMap functor morphism =>
     return .expression (.call (.member (.identifier functor.decapitalize) "map")
       [expressionOf (← lowerBody context morphism)])
-  | .apply function argument | .applyMorphism function argument =>
+  | .applyMorphism function argument =>
     return .expression (.call (expressionOf (← lowerBody context function))
       [expressionOf (← lowerBody context argument)])
   | .call function arguments =>
@@ -195,33 +203,18 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
       (← lowerTerms context arguments))
   -- The one value of the type of one value is the name `undefined`, which a binder of that name
   -- would capture.
-  | .lambda binder body result =>
-    if (boundOf binder.pattern).contains "undefined" then throw .undefinedBinder else do
+  | .lambda binders body result => do
     let typeContext : Context :=
       { theory := context.theory, mainModule := Lean.Name.anonymous, channels := false }
-    let parameters ← match binder.pattern with
-      | .unit => pure []
-      | pattern => do
-        pure [TypeScript.Parameter.mk (← bindingOf pattern) (binder.type.map
-          (lowerType typeContext))]
-    -- Every name that the pattern binds shadows a variable of the same name.
-    let bound := boundOf binder.pattern
-    let body ← lowerBody { context with readers := context.readers.filter (!bound.contains ·.1) }
-      body
-    -- The type of the value is written only where TypeScript would infer the literal in its place,
-    -- a tuple of constants, as it widens a literal that a function gives alone.
-    return .expression (.arrow [] parameters .inline
-      ((result.filter fun type ↦ type matches .product .. && literalTyped type).map
-        (lowerType typeContext)) (arrowBodyOf body))
-  | .positional first second rest body result => do
-    let binders := first :: second :: rest
-    let typeContext : Context :=
-      { theory := context.theory, mainModule := Lean.Name.anonymous, channels := false }
-    let parameters ← lowerBinders typeContext binders
+    let parameters ← match binders with
+      | [⟨.unit, _⟩] => pure []
+      | binders => lowerBinders typeContext binders
     -- Every name that a binder binds shadows a variable of the same name.
     let bound := binders.flatMap fun binder ↦ boundOf binder.pattern
     let body ← lowerBody { context with readers := context.readers.filter (!bound.contains ·.1) }
       body
+    -- The type of the value is written only where TypeScript would infer the literal in its place,
+    -- a tuple of constants, as it widens a literal that a function gives alone.
     return .expression (.arrow [] parameters .inline
       ((result.filter fun type ↦ type matches .product .. && literalTyped type).map
         (lowerType typeContext)) (arrowBodyOf body))
@@ -233,37 +226,27 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
       statementsOf rest)
   | .construct reference _ fields => do
     let object := TypeScript.Expression.object (← lowerFields context fields)
-    match context.module with
-    -- A test builds a kind of system at the monad of Effect by its constructor there.
-    | none => return .expression (.call
-        (.symbol (packageOf context.theory reference
-          (if context.monad matches some (.computation ..) && context.bundles.contains reference
-            then s!"{constructorNameOf reference}Effect" else constructorNameOf reference)))
-        [object])
-    -- A module builds a bundled structure by its primitive constructor.
-    | some module => return .expression (.call
-        (theoryMemberOf context.theory module reference
-          (if context.bundles.contains reference then primitiveNameOf reference
-            else constructorNameOf reference))
-        [object])
+    let constructor := match context.module with
+      -- A test builds a kind of system at the monad of Effect by its constructor there.
+      | none =>
+        if context.monad matches some (.computation ..) && context.bundles.contains reference then
+          s!"{constructorNameOf reference}Effect"
+        else constructorNameOf reference
+      -- A module builds a bundled structure by its primitive constructor.
+      | some _ =>
+        if context.bundles.contains reference then primitiveNameOf reference
+        else constructorNameOf reference
+    return .expression (.call (memberOf context reference constructor) [object])
   | .global reference arguments => do
     let arguments ← lowerTerms context arguments
     -- A term at the monad of Effect calls a function in a monad at the monad of Effect, where the
     -- function is written there, and the function itself otherwise.
-    let name := if context.functions.contains
-        (reference.module, valueNameOf (functionReferenceOf context.monad reference)) then
-        valueNameOf (functionReferenceOf context.monad reference)
+    let effectName := valueNameOf (functionReferenceOf context.monad reference)
+    let name := if context.functions.contains (reference.module, effectName) then effectName
       else valueNameOf reference
+    let target := memberOf context reference name
     -- A value of the theory is the constant itself, which takes no arguments.
-    match context.module with
-    | none =>
-      return .expression
-        (if arguments.isEmpty then .symbol (packageOf context.theory reference name)
-          else .call (.symbol (packageOf context.theory reference name)) arguments)
-    | some module =>
-      return .expression
-        (if arguments.isEmpty then theoryMemberOf context.theory module reference name
-          else .call (theoryMemberOf context.theory module reference name) arguments)
+    return .expression (if arguments.isEmpty then target else .call target arguments)
   | .primitive primitive arguments => do
     let arguments ← lowerTerms context arguments
     match rule primitive with
@@ -271,7 +254,6 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
       match template.instantiate arguments with
       | .ok expression => return .expression expression
       | .error .missingArgument => throw (.templateArity primitive.word)
-      | .error (.uncurriedArgument index) => throw (.uncurriedArgument primitive.word index)
     | .unavailable _ => throw (.templateArity primitive.word)
 
 /-- Gives the expressions of TypeScript that terms take, in order. -/

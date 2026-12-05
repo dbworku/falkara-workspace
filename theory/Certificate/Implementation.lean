@@ -22,8 +22,7 @@ body is a declaration and the function of its parameters that the body is means 
 the declaration gives its name, in every environment of the module that represents the declarations
 of the theory and binds no name {lit}`undefined`, a value that, called with a value for every
 parameter, gives a value that represents the function of Lean applied to the values that the
-arguments represent. It defines the term of the function of its parameters that a body is, and the
-assumption of {lit}`Function.dual` of Effect.
+arguments represent. It defines the assumption of {lit}`Function.dual` of Effect.
 
 ## Implementation Notes
 
@@ -31,12 +30,9 @@ The implementation is an arrow function of all the parameters of the function at
 gives the lowered body of the function, or the value that {lit}`Function.dual` of Effect gives at
 the number of the parameters and the arrow function, or a function whose last parameter is a
 stream, which gives the lowered body where the stream is given. The theorem reads the function of
-its parameters that the body is, a function of one parameter for every parameter, which the
-lowering writes as one arrow function of one parameter in another, and which
-{name}`Translator.Certificate.computes_of_lowerBody` covers, so its trust is that of the lowering,
-and the body of the innermost arrow function is the body of the implementation, evaluated in the
-environment that binds every parameter to its argument, as the arrow function of all the
-parameters evaluates it.
+its parameters that the body is, which {name}`Translator.Certificate.computes_of_lowerBody` covers,
+so its trust is that of the lowering, and its body is the body of the implementation, evaluated in
+the environment that binds every parameter to its argument.
 
 {lit}`Function.dual` is a function of Effect, so what it gives is an assumption: the function that
 it gives at a number and a function gives, called with as many arguments as the number, what the
@@ -51,15 +47,6 @@ returns reads the function by its name in the environment of the module, which t
 -/
 
 @[expose] public section
-
-namespace Translator.Core
-
-/-- Gives the term of the function of its parameters that a body is, a function of one parameter
-for every parameter, the first outermost. -/
-def Body.lambda (body : Body) : Term :=
-  body.parameters.foldr (fun parameter term ↦ .lambda ⟨.name parameter, none⟩ term) body.term
-
-end Translator.Core
 
 namespace Translator.Certificate
 
@@ -78,28 +65,26 @@ def Dual : Prop :=
       ∀ this arguments result, arguments.length = arity →
         Calls host function this arguments result → Calls host dual this arguments result
 
-/-- Gives the body that the lowering gives the function of parameters whose body the lowering gives
-a body: an arrow function of one parameter for every parameter, the first outermost. -/
-def arrowsOf (parameters : List String) (body : TypeScript.Body) : TypeScript.Body :=
-  parameters.foldr (fun parameter body ↦ .expression (.arrow [] [.mk (.identifier parameter) none]
-    .inline none (Effect.arrowBodyOf body))) body
+/-- Gives the denotation of a function of parameters over their list of semantic types. -/
+def ofParametersDenotation {t : Types} :
+    ∀ {types : List SemanticType} {result : SemanticType},
+      (SemanticType.ofParameters types result).Denotation t →
+      (SemanticTypes.ofList types).Denotation t (result.Denotation t)
+  | [], _, value => value
+  | _ :: _, _, value => value
 
-/-- The lowering without readers of a function of parameters other than {lit}`undefined` gives an
-arrow function of one parameter for every parameter around the lowered body. -/
-theorem lowerBody_arrowsOf {lowering : Effect.TermContext} (readers : lowering.readers = [])
-    {term : Term} {inner : TypeScript.Body} (lowered : Effect.lowerBody lowering term = .ok inner) :
+/-- The lowering of parameter binders without {lit}`undefined` gives identifier parameters in
+order. -/
+theorem lowerBinders_names {typeContext : Effect.Context} :
     ∀ {parameters : List String}, "undefined" ∉ parameters →
-      Effect.lowerBody lowering
-          (parameters.foldr (fun parameter term ↦ .lambda ⟨.name parameter, none⟩ term) term) =
-        .ok (arrowsOf parameters inner)
-  | [], _ => lowered
+      Effect.lowerBinders typeContext (parameters.map fun parameter ↦ ⟨.name parameter, none⟩) =
+        .ok (parameters.map fun parameter ↦ .mk (.identifier parameter) none)
+  | [], _ => rfl
   | parameter :: rest, unnamed => by
     simp only [List.mem_cons, not_or] at unnamed
-    simp only [List.foldr_cons, Effect.lowerBody, filter_readers readers, Effect.boundOf,
-      List.contains_cons, List.contains_nil, Bool.or_false, beq_iff_eq, unnamed.1, ↓reduceIte,
-      Effect.bindingOf, Option.filter_none, Option.map_none,
-      lowerBody_arrowsOf readers lowered unnamed.2, bind,
-      Except.bind, pure, Except.pure, arrowsOf]
+    simp only [List.map_cons, Effect.lowerBinders, Effect.boundOf, List.contains_cons,
+      List.contains_nil, Bool.or_false, beq_iff_eq, unnamed.1, ↓reduceIte, Effect.bindingOf,
+      Option.map_none, lowerBinders_names unnamed.2, bind, Except.bind, pure, Except.pure]
 
 /-- The patterns of parameters that bind names in order. -/
 def Named (names : List String) (parameters : List TypeScript.Parameter) : Prop :=
@@ -118,16 +103,16 @@ theorem named_zip_map {f : String × TypeScript.Parameter → TypeScript.Paramet
     obtain ⟨type, same⟩ := named name parameter
     exact .cons ⟨type, same⟩ (named_zip_map named (by simpa using length))
 
-/-- Parameters that bind names in order bind them to as many arguments, the name bound last
-first. -/
-theorem bindParameters?_of_named :
+/-- Parameters that bind names in order bind them to as many leading arguments, ignoring any
+trailing arguments, the name bound last first. -/
+theorem bindParameters?_of_named {extra : List Value} :
     ∀ {names : List String} {parameters : List TypeScript.Parameter} {arguments : List Value},
       Named names parameters → arguments.length = names.length →
-      bindParameters? parameters arguments = some (names.zip arguments).reverse
+      bindParameters? parameters (arguments ++ extra) = some (names.zip arguments).reverse
   | [], [], [], .nil, _ => rfl
   | _ :: _, _ :: _, [], _, length => by simp at length
-  | name :: _, _ :: _, argument :: _, .cons ⟨type, rfl⟩ rest, length => by
-    simp only [bindParameters?, bind?, List.headD_cons, List.tail_cons,
+  | name :: _, _ :: _, argument :: _, .cons ⟨_, rfl⟩ rest, length => by
+    simp only [List.cons_append, bindParameters?, bind?, List.headD_cons, List.tail_cons,
       bindParameters?_of_named rest (by simpa using length), Option.bind_eq_bind, Option.bind_some,
       List.zip_cons_cons, List.reverse_cons]
     rfl
@@ -139,82 +124,86 @@ theorem evaluatesStatements_of_evaluatesBody {environment : Environment} {value 
   | .expression _, .expression evaluated => .return evaluated
   | .block _, .block evaluated => evaluated
 
-/-- The arrow functions of one parameter for every parameter, after the parameters that some
-arguments are given for, represent at a function the function that the arrow function of all the
-parameters represents called with the arguments, where its body gives what the body of the
-innermost arrow function gives, for arguments that represent values of the types of the
-parameters. -/
-theorem representsCall_of_arrowsOf {environment : Environment} {names : List String}
-    {written : List TypeScript.Parameter} (parameters : Named names written)
-    {body final : TypeScript.Body} {types : List SemanticType} {result : SemanticType}
-    (finished : ∀ arguments, List.Forall₂ (fun type argument ↦
-        ∃ x, Represents host representation type argument x) types arguments → ∀ value,
-      EvaluatesBody host ((names.zip arguments).reverse ++ environment) (Effect.arrowBodyOf body)
-        value →
-      EvaluatesBody host ((names.zip arguments).reverse ++ environment) final value) :
-    ∀ {rest : List String} {consumed : List String} {consumedTypes restTypes : List SemanticType}
-      {arguments : List Value} {f : (restTypes.foldr .function result).Denotation
-        interpretation.types} {value : Value},
-      names = consumed ++ rest → types = consumedTypes ++ restTypes →
-      rest.length = restTypes.length → consumed.length = arguments.length →
+/-- A value whose calls transfer from a source function at all represented accumulated arguments
+represents every function call that the source function represents. -/
+private theorem representsFunction_map {source target : Value} {codomain : SemanticType}
+    {sourceTrailing targetTrailing : Bool} :
+    ∀ {types consumed : List SemanticType} {arguments : List Value}
+      {f : (SemanticTypes.ofList types).Denotation interpretation.types
+        (codomain.Denotation interpretation.types)},
+      (∀ allArguments, List.Forall₂ (fun type argument ↦
+          ∃ x, Represents host representation type argument x) (consumed ++ types) allArguments →
+        ∀ this extra, (targetTrailing = true ∨ extra = []) →
+          (sourceTrailing = true ∨ extra = []) ∧
+            ∀ result, Calls host source this (allArguments ++ extra) result →
+              Calls host target this (allArguments ++ extra) result) →
       List.Forall₂ (fun type argument ↦ ∃ x, Represents host representation type argument x)
-        consumedTypes arguments →
-      EvaluatesBody host ((consumed.zip arguments).reverse ++ environment)
-        (Effect.arrowBodyOf (arrowsOf rest body)) value →
-      Represents host representation (restTypes.foldr .function result) value f →
-      RepresentsCall host representation (.closure environment written final) arguments
-        rest.length (restTypes.foldr .function result) f
-  | [], consumed, consumedTypes, [], arguments, f, value, named, typed, _, length, represented,
-      evaluated, represents => by
-    subst named typed
-    simp only [List.append_nil] at parameters finished
-    intro this
-    refine ⟨value, .closure (bindParameters?_of_named parameters length.symm) ?_, represents⟩
-    exact finished arguments represented value evaluated
-  | [], _, _, _ :: _, _, _, _, _, _, length, _, _, _, _ => by simp at length
-  | _ :: _, _, _, [], _, _, _, _, _, length, _, _, _, _ => by simp at length
-  | parameter :: rest, consumed, consumedTypes, type :: restTypes, arguments, f, value, named,
-      typed, length, consumedLength, represented, evaluated, represents => by
-    intro argument x argumentRepresents
-    change EvaluatesBody host _ (.expression (.arrow [] [.mk (.identifier parameter) none] .inline
-      none (Effect.arrowBodyOf (arrowsOf rest body)))) value at evaluated
-    cases evaluated with
-    | expression evaluated =>
-      cases evaluated
-      obtain ⟨called, calls, calledRepresents⟩ :=
-        represents .undefined argument x [] argumentRepresents
-      cases calls with
+        consumed arguments →
+      RepresentsFunction host representation (SemanticTypes.ofList types) sourceTrailing source
+        arguments codomain (Represents host representation codomain) f →
+      RepresentsFunction host representation (SemanticTypes.ofList types) targetTrailing target
+        arguments codomain (Represents host representation codomain) f
+  | [], _, arguments, _, transfer, represented, represents => fun this extra narrow ↦ by
+    obtain ⟨sourceNarrow, mapCall⟩ :=
+      transfer arguments (by simpa using represented) this extra narrow
+    obtain ⟨result, called, resultRep⟩ := represents this extra sourceNarrow
+    exact ⟨result, mapCall result called, resultRep⟩
+  | type :: _, consumed, arguments, _, transfer, represented, represents =>
+    fun argument x argRep ↦ representsFunction_map (consumed := consumed ++ [type])
+      (arguments := arguments ++ [argument]) (by simpa [List.append_assoc] using transfer)
+      (List.rel_append represented (.cons ⟨x, argRep⟩ .nil)) (represents argument x argRep)
+
+/-- A closure over parameters naming the same names as another closure, whose body evaluates
+whenever the inner body does at represented arguments, represents every call of the first,
+preserving trailing arguments. -/
+theorem representsFunction_of_closure {environment : Environment} {names : List String}
+    {source written : List TypeScript.Parameter} {inner final : TypeScript.Body}
+    {codomain : SemanticType} {trailing : Bool} {types : List SemanticType}
+    {f : (SemanticTypes.ofList types).Denotation interpretation.types
+      (codomain.Denotation interpretation.types)}
+    (sourceNamed : Named names source) (writtenNamed : Named names written)
+    (length : types.length = names.length)
+    (finished : ∀ arguments, List.Forall₂ (fun type argument ↦
+        ∃ x, Represents host representation type argument x) types arguments →
+      ∀ value, EvaluatesBody host ((names.zip arguments).reverse ++ environment) inner value →
+        EvaluatesBody host ((names.zip arguments).reverse ++ environment) final value)
+    (represents : RepresentsFunction host representation (SemanticTypes.ofList types) trailing
+      (.closure environment source inner) [] codomain
+      (Represents host representation codomain) f) :
+    RepresentsFunction host representation (SemanticTypes.ofList types) trailing
+      (.closure environment written final) [] codomain
+      (Represents host representation codomain) f :=
+  representsFunction_map host representation (consumed := [])
+    (fun arguments represented _ _ narrow ↦ ⟨narrow, fun result called ↦ by
+      have argsLength : arguments.length = names.length :=
+        represented.length_eq.symm.trans length
+      cases called with
       | closure bound evaluated =>
-        simp only [bindParameters?, bind?, List.headD_cons, Option.bind_eq_bind, Option.bind_some,
-          List.nil_append, Option.pure_def, Option.some.injEq] at bound
+        rw [bindParameters?_of_named sourceNamed argsLength, Option.some.injEq] at bound
         subst bound
-        refine representsCall_of_arrowsOf parameters finished (consumed := consumed ++ [parameter])
-          (consumedTypes := consumedTypes ++ [type]) (by simp [named]) (by simp [typed])
-          (by simpa using length) (by simp [consumedLength])
-          (List.rel_append represented (.cons ⟨x, argumentRepresents⟩ .nil)) ?_ calledRepresents
-        simpa [List.zip_append consumedLength] using evaluated
-      | host notClosure _ => exact absurd rfl (notClosure _ _ _)
+        exact .closure (bindParameters?_of_named writtenNamed argsLength)
+          (finished arguments represented result evaluated)
+      | host notClosure _ => exact absurd rfl (notClosure _ _ _)⟩) .nil represents
 
 /-- A function that gives, called with as many arguments as a number, what another function gives
 represents every call that the other function represents with as many arguments in all. -/
-theorem representsCall_of_calls {function dual : Value} {arity : ℕ}
+theorem representsFunction_of_calls {function dual : Value} {arity : ℕ} {codomain : SemanticType}
+    {types : List SemanticType}
+    {f : (SemanticTypes.ofList types).Denotation interpretation.types
+      (codomain.Denotation interpretation.types)}
     (calls : ∀ this arguments result, arguments.length = arity →
-      Calls host function this arguments result → Calls host dual this arguments result) :
-    ∀ {count : ℕ} {arguments : List Value} {type : SemanticType}
-      {f : type.Denotation interpretation.types}, arguments.length + count = arity →
-      RepresentsCall host representation function arguments count type f →
-      RepresentsCall host representation dual arguments count type f
-  | 0, _, _, _, length, represented => fun this ↦ by
-    obtain ⟨result, called, represents⟩ := represented this
-    exact ⟨result, calls this _ result length called, represents⟩
-  | count + 1, _, type, _, length, represented => by
-    cases type with
-    | function | positional =>
-      exact fun argument x argumentRepresents ↦ representsCall_of_calls calls (count := count)
-        (by rw [List.length_append, List.length_singleton, Nat.add_assoc, Nat.add_comm 1 count]
-            exact length)
-        (represented argument x argumentRepresents)
-    | _ => exact False.elim represented
+      Calls host function this arguments result → Calls host dual this arguments result)
+    (length : types.length = arity)
+    (represented : RepresentsFunction host representation (SemanticTypes.ofList types) false
+      function [] codomain (Represents host representation codomain) f) :
+    RepresentsFunction host representation (SemanticTypes.ofList types) false dual [] codomain
+      (Represents host representation codomain) f :=
+  representsFunction_map host representation (consumed := []) (fun arguments rep this extra narrow ↦
+    ⟨narrow, fun result called ↦ by
+      rcases narrow with h | rfl
+      · cases h
+      · exact calls this _ result (by simpa [← rep.length_eq] using length) called⟩) .nil
+    represented
 
 /-- The signature of a function takes a parameter of TypeScript for every parameter. -/
 theorem signatureOf_parameters_length {context : Effect.Context} {typeParameters : List String}
@@ -275,22 +264,18 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
   rename_i inner lowered
   have named := named_zip_map (names := body.parameters)
     (parameters := (Effect.signatureOf context typeParameters monad signature).parameters)
-    (f := fun (name, parameter) ↦ match parameter with
-      | .mk _ type => TypeScript.Parameter.mk (.identifier name) type)
+    (f := fun (name, .mk _ type) ↦ TypeScript.Parameter.mk (.identifier name) type)
     (fun _ parameter ↦ by cases parameter; exact ⟨_, rfl⟩)
     (by rw [signatureOf_parameters_length]; simp only [beq_iff_eq] at length; exact length.ge)
   refine ⟨by simpa using unnamed, inner, _, lowered, named, ?_⟩
   split at implemented
   · rename_i _ _ _ last _ isPipeable lastNamed _
-    simp only [pure, Except.pure, Except.ok.injEq] at implemented
-    subst implemented
+    simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
     exact .inr (.inr ⟨isPipeable, last, _, _, _, _, _, _, _, _, lastNamed, rfl⟩)
-  · simp only [pure, Except.pure, Except.ok.injEq] at implemented
-    subst implemented
+  · simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
     split
     · rename_i dual
-      simp only [beq_iff_eq] at length dual
-      rw [length]
+      simp only [beq_iff_eq] at length dual; rw [length]
       exact .inr (.inl ⟨dual, _, _, _, _, _, _, rfl⟩)
     · exact .inl ⟨_, _, _, _, _, _, rfl⟩
 
@@ -299,10 +284,9 @@ theorem lookup_zip_reverse {names : List String} {arguments : List Value} {last 
     {argument : Value} {environment : Environment} (lastNamed : names.getLast? = some last)
     (lastArgument : arguments.getLast? = some argument) (length : names.length = arguments.length) :
     ((names.zip arguments).reverse ++ environment).lookup last = some argument := by
-  obtain ⟨initial, rfl⟩ := List.getLast?_eq_some_iff.mp lastNamed
-  obtain ⟨initialArguments, rfl⟩ := List.getLast?_eq_some_iff.mp lastArgument
-  rw [List.zip_append (by simpa using length)]
-  simp
+  obtain ⟨_, rfl⟩ := List.getLast?_eq_some_iff.mp lastNamed
+  obtain ⟨_, rfl⟩ := List.getLast?_eq_some_iff.mp lastArgument
+  rw [List.zip_append (by simpa using length)]; simp
 
 /-- Arguments that represent values of types the last of which is a stream or a sequence end in a
 value of the host. -/
@@ -314,19 +298,16 @@ theorem host_of_forall₂ {types : List SemanticType} {arguments : List Value}
     ∃ argument, arguments.getLast? = some argument ∧ ∃ identity, argument = .host identity := by
   obtain ⟨item, lastTyped | lastTyped⟩ := streamed <;>
   · obtain ⟨initialTypes, rfl⟩ := List.getLast?_eq_some_iff.mp lastTyped
-    have reversed := List.forall₂_reverse_iff.mpr represented
-    simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
-      List.singleton_append] at reversed
-    cases reversing : arguments.reverse with
-    | nil =>
-      rw [reversing] at reversed
-      cases reversed
-    | cons argument _ =>
-      rw [reversing] at reversed
-      cases reversed with
-      | cons argumentRepresents _ =>
-        obtain ⟨_, argumentRepresents⟩ := argumentRepresents
-        exact ⟨argument, by rw [← List.head?_reverse, reversing]; rfl, argumentRepresents.1⟩
+    have rev := List.forall₂_reverse_iff.mpr represented
+    simp only [List.reverse_append, List.reverse_singleton, List.singleton_append] at rev
+    cases revArgs : arguments.reverse with
+    | nil => rw [revArgs] at rev; cases rev
+    | cons lastArg _ =>
+      rw [revArgs] at rev
+      cases rev with
+      | cons argRep _ =>
+        obtain ⟨_, rep⟩ := argRep
+        exact ⟨lastArg, by rw [← List.head?_reverse, revArgs]; rfl, rep.1⟩
 
 /-- The declaration that the translator writes for a function of the theory with a body declares a
 value that represents the function: where the implementation of the function is a declaration, and
@@ -370,46 +351,83 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
       ∃ item, types.getLast? = some (.stream item) ∨ types.getLast? = some (.sequence item))
     (typed : types.length = body.parameters.length)
     {meaning : Context.Denotation interpretation.types [] →
-      (types.foldr .function result).Denotation interpretation.types}
-    (denoted : Term.denote interpretation [] body.lambda (types.foldr .function result) =
+      (SemanticType.ofParameters types result).Denotation interpretation.types}
+    (denoted : Term.denote interpretation [] body.lambda (SemanticType.ofParameters types result) =
       some meaning) :
     ∃ value, Declares host environment statement value ∧
-      RepresentsCall host representation value [] body.parameters.length
-        (types.foldr .function result) (meaning ()) := by
+      RepresentsCall host representation value (.ofList types) result
+        (ofParametersDenotation (meaning ())) := by
   obtain ⟨unnamed, inner, written, lowered, parameters, shape⟩ := implementationOf_eq implemented
-  obtain ⟨value, evaluated, represents⟩ := computes_of_lowerBody host representation rfl covered
-    free (lowerBody_arrowsOf rfl lowered unnamed) assumed named structured bundled
-    (representsContext_nil host representation) unbound denoted
-  -- The function of all the parameters gives, called with every argument, what the innermost
-  -- arrow function of one parameter gives, where its body gives what the lowered body gives.
-  have curried : ∀ final, (∀ arguments, List.Forall₂ (fun type argument ↦
+  have closureRepresents : ∀ final, (∀ arguments, List.Forall₂ (fun type argument ↦
         ∃ x, Represents host representation type argument x) types arguments → ∀ value,
       EvaluatesBody host ((body.parameters.zip arguments).reverse ++ environment)
         (Effect.arrowBodyOf inner) value →
       EvaluatesBody host ((body.parameters.zip arguments).reverse ++ environment) final value) →
-      RepresentsCall host representation (.closure environment written final) []
-        body.parameters.length (types.foldr .function result) (meaning ()) :=
-    fun _ finished ↦ representsCall_of_arrowsOf host representation parameters finished
-      (consumed := []) (consumedTypes := []) rfl rfl typed.symm rfl .nil
-      (evaluatesBody_arrowBodyOf host evaluated) represents
+      RepresentsCall host representation (.closure environment written final) (.ofList types)
+        result (ofParametersDenotation (meaning ())) := by
+    intro final finished
+    cases bodyParams : body.parameters with
+    | nil =>
+      cases types with
+      | cons => simp [bodyParams] at typed
+      | nil =>
+        have bodyLambdaEq : body.lambda = body.term := by simp [Body.lambda, bodyParams]
+        rw [bodyLambdaEq] at covered free assumed named denoted
+        obtain ⟨value, evaluated, represents⟩ := computes_of_lowerBody host representation rfl
+          covered free lowered assumed named structured bundled
+          (representsContext_nil host representation) unbound denoted
+        intro this extra narrow
+        rcases narrow with h | rfl
+        · cases h
+        have writtenNil : written = [] := by rw [bodyParams] at parameters; cases parameters; rfl
+        refine ⟨value, .closure (bound := []) (by simp [writtenNil, bindParameters?]) ?_,
+          represents⟩
+        have evaluatedBody : EvaluatesBody host ((body.parameters.zip []).reverse ++ environment)
+            (Effect.arrowBodyOf inner) value := by
+          simpa [bodyParams] using evaluatesBody_arrowBodyOf host evaluated
+        simpa [bodyParams] using finished [] .nil value evaluatedBody
+    | cons first rest =>
+      cases types with
+      | nil => simp [bodyParams] at typed
+      | cons firstType restTypes =>
+        have loweredLambda : Effect.lowerBody
+            { theory := context.theory, readers := [], module := some context.mainModule, bundles,
+              functions, monad } body.lambda =
+            .ok (.expression (.arrow []
+              (body.parameters.map fun parameter ↦ .mk (.identifier parameter) none) .inline none
+              (Effect.arrowBodyOf inner))) := by
+          have binders := lowerBinders_names (typeContext :=
+            { theory := context.theory, mainModule := Lean.Name.anonymous, channels := false })
+            (bodyParams ▸ unnamed)
+          simp only [List.map_cons] at binders
+          rw [Body.lambda, bodyParams]
+          simp only [List.map_cons, Effect.lowerBody, List.filter_nil, Option.filter_none,
+            Option.map_none, binders, lowered, bind, Except.bind, pure, Except.pure]
+        obtain ⟨_, evaluated, represents⟩ := computes_of_lowerBody host representation rfl
+          covered free loweredLambda assumed named structured bundled
+          (representsContext_nil host representation) unbound denoted
+        cases evaluated
+        have sourceNamed : Named body.parameters
+            (body.parameters.map fun parameter ↦ .mk (.identifier parameter) none) :=
+          List.forall₂_map_right_iff.mpr (List.forall₂_same.mpr fun _ _ ↦ ⟨none, rfl⟩)
+        have rep := representsFunction_of_closure host representation sourceNamed parameters typed
+          finished represents
+        exact representsFunction_map host representation (consumed := [])
+          (fun _ _ _ _ narrow ↦ ⟨.inl rfl, fun _ h ↦ h⟩) .nil rep
   rcases shape with ⟨_, _, _, _, _, _, rfl⟩ | ⟨isDual, _, _, _, _, _, _, rfl⟩ |
     ⟨isPipeable, last, _, _, _, _, _, _, _, _, lastNamed, rfl⟩
-  · exact ⟨_, .constant .arrow, curried _ fun _ _ _ evaluated ↦ evaluated⟩
-  · -- The function that `Function.dual` gives gives what the arrow function gives.
-    obtain ⟨function, calls, same⟩ := dual isDual body.parameters.length
+  · exact ⟨_, .constant .arrow, closureRepresents _ fun _ _ _ evaluated ↦ evaluated⟩
+  · obtain ⟨function, calls, same⟩ := dual isDual body.parameters.length
       (.closure environment written (Effect.arrowBodyOf inner))
     exact ⟨function, .constant (.call (by simp) (by simp) .symbol
         (.cons .literal (.cons .arrow .nil)) calls),
-      representsCall_of_calls host representation same (by simp)
-        (curried _ fun _ _ _ evaluated ↦ evaluated)⟩
-  · -- The last argument, a stream, is a value of the host, so no `undefined`, and the function
-    -- gives the lowered body.
-    refine ⟨_, .function, curried _ fun arguments represented value evaluated ↦ ?_⟩
+      representsFunction_of_calls host representation same typed
+        (closureRepresents _ fun _ _ _ evaluated ↦ evaluated)⟩
+  · refine ⟨_, .function, closureRepresents _ fun arguments represented value evaluated ↦ ?_⟩
     obtain ⟨argument, lastArgument, identity, rfl⟩ :=
       host_of_forall₂ host representation represented (streamed isPipeable)
-    have length : body.parameters.length = arguments.length := by
-      rw [← typed]
-      exact represented.length_eq
+    have length : body.parameters.length = arguments.length :=
+      typed.symm.trans represented.length_eq
     refine .block (.returnWhenFalse (.compare
       (.identifier (lookup_zip_reverse lastNamed lastArgument length)) (.undefined ?_) rfl)
       (evaluatesStatements_of_evaluatesBody host evaluated))

@@ -7,10 +7,9 @@ meta import TypeScript.Template
 # Template
 
 The module defines the checks of the templates of TypeScript: a template takes the expressions of
-the arguments at its holes and fails where it names an argument that the arguments do not give,
-merges a function that gives a function into one function of both parameters and fails with the
-index of any other argument there, and an expression is closed where it binds every variable it
-names and open where it names a variable it does not bind.
+the arguments at its holes and fails where it names an argument that the arguments do not give, and
+an expression is closed where it binds every variable it names and open where it names a variable it
+does not bind.
 
 ## Implementation Notes
 
@@ -30,19 +29,6 @@ info: [Except.ok "Rational.sum(x, [y])", Except.error (Translator.TypeScript.Tem
     [.argument 0, .array [.argument 1]]
   [(template.instantiate [.identifier "x", .identifier "y"]).map (·.print),
     (template.instantiate [.identifier "x"]).map (·.print)]
-
-/--
-info: [Except.ok "Stream.scan((total, number) => total)",
- Except.error (Translator.TypeScript.Template.Failure.uncurriedArgument 0)]
--/
-#guard_msgs in
-#eval
-  let template := Template.call (.symbol (.effect "Stream" "scan")) [.uncurried 0]
-  let curried := Expression.arrow [] [.mk (.identifier "total") none] .inline none
-    (.expression (.arrow [] [.mk (.identifier "number") none] .inline none
-      (.expression (.identifier "total"))))
-  [(template.instantiate [curried]).map (·.print),
-    (template.instantiate [.identifier "step"]).map (·.print)]
 
 /-- info: [true, false] -/
 #guard_msgs in

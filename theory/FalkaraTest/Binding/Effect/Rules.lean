@@ -12,12 +12,9 @@ import Translation.Vectors
 The module defines the checks of the rules of Effect: every primitive takes a rule, the
 constructors of an option and the empty sequence are structural, the arithmetic, the streams, and
 the operations of a monad assume the statements that vectors check, and the first element of a
-sequence has none, with the
-expression that every implemented rule gives at the arguments {lit}`a` and {lit}`b`, and at a step
-of two parameters, {lit}`b`, and the stream {lit}`c` for the accumulating map and the scan, and at
-a function of two parameters and the options or the computations {lit}`b` and {lit}`c` for the
-binary maps. The audit of the rules of Effect over the vectors that the theory records refuses
-none, and finds no adapter open.
+sequence has none, with the expression that every implemented rule gives at the arguments {lit}`a`,
+{lit}`b`, and {lit}`c`. The audit of the rules of Effect over the vectors that the theory records
+refuses none, and finds no adapter open.
 
 ## Implementation Notes
 
@@ -50,16 +47,16 @@ streamUnfold: Stream.unfold(b, Function.flow(a, Effect.succeed)) (assumption)
 sequenceUnfold: Stream.unfold(b, Function.flow(a, Option.getOrUndefined, Effect.succeed)) (assumption)
 sumGetRight: Result.getSuccess(a) (assumption)
 sumRight: Result.succeed(a) (structural)
-streamMapAccum: Stream.mapAccum(c, Function.constant(b), Function.flow((current, input) => step, ([output, next]) => [next, [output]] as const)) (assumption)
-streamScan: Stream.scan(c, Function.constant(b), (current, input) => step) (assumption)
+streamMapAccum: Stream.mapAccum(c, Function.constant(b), Function.flow(a, ([output, next]) => [next, [output]] as const)) (assumption)
+streamScan: Stream.scan(c, Function.constant(b), a) (assumption)
 monadPure: Effect.succeed(a) (assumption)
 monadMap: Effect.map(b, a) (assumption)
 monadBind: Effect.flatMap(a, b) (assumption)
 computationFail: Effect.fail(a) (assumption)
 monadicStreamUnfold: Stream.unfold(b, a) (assumption)
 monadicStreamUnfoldOption: Stream.unfold(b, Function.flow(a, Effect.map(Option.getOrUndefined))) (assumption)
-monadicStreamMapAccum: Stream.mapAccumEffect(c, Function.constant(b), Function.flow((current, input) => step, Effect.map(([output, next]) => [next, [output]] as const))) (assumption)
-monadicStreamScan: Stream.scanEffect(c, Function.constant(b), (current, input) => step) (assumption)
+monadicStreamMapAccum: Stream.mapAccumEffect(c, Function.constant(b), Function.flow(a, Effect.map(([output, next]) => [next, [output]] as const))) (assumption)
+monadicStreamScan: Stream.scanEffect(c, Function.constant(b), a) (assumption)
 monadicStreamMap: Stream.map(b, a) (assumption)
 optionGetD: Option.getOrElse(a, Function.constant(b)) (assumption)
 sumMap: Result.map(b, a) (assumption)
@@ -75,8 +72,8 @@ rationalLessEqual: Rational.isLessThanOrEqualTo(a, b) (assumption)
 rationalEquals: Rational.equals(a, b) (assumption)
 booleanOr: a || b (assumption)
 booleanCond: a ? b : c (assumption)
-optionMap₂: Option.zipWith(b, c, (current, input) => step) (assumption)
-monadMap₂: Effect.zipWith(b, c, (current, input) => step) (assumption)
+optionMap₂: Option.zipWith(b, c, a) (assumption)
+monadMap₂: Effect.zipWith(b, c, a) (assumption)
 resumptionOutputs: Stream.fromChannel(a) (assumption)
 monadicResumptionOutputs: Stream.fromChannel(a) (assumption)
 booleanTrue: true (structural)
@@ -104,18 +101,7 @@ characterNotEquals: a !== b (assumption)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Translator.Core.Primitive.all.map fun primitive ↦
-  -- A step of an accumulating map and of a scan and the function of a binary map are functions
-  -- that give a function, and the stream, the second option or the second computation is the
-  -- third argument.
-  let arguments := match primitive with
-    | .streamMapAccum | .streamScan | .monadicStreamMapAccum | .monadicStreamScan
-    | .optionMap₂ | .monadMap₂ =>
-      [.arrow [] [.mk (.identifier "current") none] .inline none
-          (.expression (.arrow [] [.mk (.identifier "input") none] .inline none
-            (.expression (.identifier "step")))),
-        .identifier "b", .identifier "c"]
-    | .booleanCond => [.identifier "a", .identifier "b", .identifier "c"]
-    | _ => [.identifier "a", .identifier "b"]
+  let arguments := [.identifier "a", .identifier "b", .identifier "c"]
   let written := match Effect.rule primitive with
     | .implemented template trust =>
       let expression := (template.instantiate arguments).toOption.map

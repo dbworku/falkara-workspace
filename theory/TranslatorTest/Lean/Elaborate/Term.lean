@@ -14,6 +14,7 @@ import Binding.Effect.Simulation.Functor.ExponentFunctor
 import Translation.Rules
 import all Falkara.Simulation.Coalgebra
 import all Falkara.Simulation.Coalgebra.StreamCoalgebra
+import all TranslatorTest.Fixture.Point
 
 /-!
 # Term
@@ -21,14 +22,15 @@ import all Falkara.Simulation.Coalgebra.StreamCoalgebra
 The module defines the checks of the translation of term trees into the core: a pair as a record
 where its type names its fields, a component of a tuple by its index, the first element of a stream
 that the test draws as the first element of its data, the map of a stream by a component of a pair
-as a function of {lit}`value`, a function of the theory on its explicit arguments, and a function of
-the theory without parameters as its call with no arguments, while a zip by a
-function other than the pair constructor, the first element of a stream that the test does not
-draw, a primitive that the target does not implement, and a constant of which nothing tells refuse
-with the reason. The body of the map of the outputs of a stream coalgebra translates into the
-construction of a stream coalgebra by the function of its state that maps the step of the
-coalgebra in its monad by the function that gives the record of the mapped output and the next
-state.
+as a function of {lit}`value`, a function of the theory on its explicit arguments, a function of
+the theory without parameters as its call with no arguments, a function whose place takes several
+parameters at once as a positional function, and a function that a primitive takes as a function of
+one parameter, while a zip by a function other than the pair constructor, the first element of a
+stream that the test does not draw, a primitive that the target does not implement, and a constant
+of which nothing tells refuse with the reason. The body of the map of the outputs of a stream
+coalgebra translates into the construction of a stream coalgebra by the function of its state that
+maps the step of the coalgebra in its monad by the function that gives the record of the mapped
+output and the next state.
 
 ## Implementation Notes
 
@@ -78,7 +80,7 @@ info: Except.ok [Translator.Core.Term.pair
  Translator.Core.Term.primitive
    (Translator.Core.Primitive.streamMap)
    [Translator.Core.Term.lambda
-      { pattern := Translator.Core.Pattern.name "value", type := none }
+      [{ pattern := Translator.Core.Pattern.name "value", type := none }]
       (Translator.Core.Term.element (Translator.Core.Term.bound "value") 0)
       none,
     Translator.Core.Term.bound "keys"],
@@ -159,11 +161,11 @@ error: `unknown` has no expression in a test of TypeScript.
     match tree.toTerm { rules, streams := [], unavailable := fun _ ↦ none } (fuelOf body) with
     | .ok term =>
       return term == .construct streamCoalgebra none [("structure",
-        .morphism (.lambda ⟨.name "state", none⟩
+        .morphism (.lambda [⟨.name "state", none⟩]
           (.primitive .monadMap
-            [.lambda ⟨.name "step", none⟩
+            [.lambda [⟨.name "step", none⟩]
               (.pair (some ("output", "next"))
-                (.apply (.bound "f") (.field (.bound "step") "output"))
+                (.call (.bound "f") [.field (.bound "step") "output"])
                 (.field (.bound "step") "next")),
               .applyMorphism (.field (.bound "coalgebra") "structure") (.bound "state")])))]
     | .error refusal => Lean.throwError refusal.render
@@ -177,30 +179,133 @@ private def higherOrderExample (fold : (init : Nat) → (step : (acc : Nat) → 
 private def conditionalPositionalExample (flag : Bool) : (left : Nat) → (right : Nat) → Nat :=
   bif flag then (fun left _right ↦ left) else (fun _left right ↦ right)
 
-/-- info: [true, true] -/
+/-- A helper whose map takes a function of one parameter that gives a two-argument positional
+function. -/
+private def mappedPositionalExample (value : Option Nat) : Option (Nat → Nat → Nat) :=
+  value.map fun offset left _right ↦ cond (decide (offset ≤ left)) left offset
+
+/-- A type alias for a binary function on natural numbers. -/
+private abbrev BinNat := Nat → Nat → Nat
+
+/-- A helper passing a named positional variable directly to {name}`Option.map₂`. -/
+private def namedCallbackExample (combine : BinNat) (left right : Option Nat) : Option Nat :=
+  Option.map₂ combine left right
+
+/-- A helper that partially applies a positional local and over-applies a conditional. -/
+private def partialAndOverAppliedExample (flag : Bool) (left right : BinNat) (x y : Nat) :
+    (Nat → Nat) × Nat :=
+  (left x, (bif flag then left else right) x y)
+
+/-- A helper whose polymorphic higher-order function instantiates its result to a binary
+function. -/
+private def applyTo {α β : Type} (f : α → β) (x : α) : β := f x
+
+/-- A helper calling a polymorphic higher-order function with a binary-returning lambda. -/
+private def polymorphicHofExample (x : Nat) : Nat → Nat → Nat :=
+  applyTo (fun a b c ↦ cond (decide (a ≤ b)) b c) x
+
+/-- A helper returning a two-argument function with an eta-short lambda. -/
+private def etaShortExample (combine : BinNat) : Nat → Nat → Nat :=
+  fun a ↦ combine a
+
+/-- A helper passing an unapplied exported function as a callback. -/
+private def unappliedExportedExample (coordinate : Option Geometry.Coordinate) :
+    Option (Option Geometry.Point) :=
+  coordinate.map Geometry.pointAt
+
+/-- A helper passing an under-applied primitive rule as a callback. -/
+private def underAppliedPrimitiveExample (flag : Option Bool) : Option Bool :=
+  flag.map Bool.not
+
+/-- A helper destructuring a pair in a non-final and a final positional parameter. -/
+private def pairPositionalExample :
+    Bool → Nat × Nat → Nat → Bool × (Nat × Nat → Nat) :=
+  fun flag (first, second) fallback ↦
+    (flag, fun (left, right) ↦ cond flag (cond (decide (first ≤ left)) second right) fallback)
+
+/-- A helper destructuring a pair in the final parameter of a multi-argument lambda. -/
+private def trailingPairPositionalExample : Bool → Nat × Nat → Nat :=
+  fun flag (first, second) ↦ cond flag first second
+
+/-- info: [true, true, true, true, true, true, true, true, true, true, true, true] -/
 #guard_msgs in
 #eval show Lean.MetaM (List Bool) from do
   let rules ← rulesOf
-  let check := fun (name : Lean.Name) (expectedTerm : Core.Term) ↦ do
+  let check := fun (name : Lean.Name) (arity : Nat) (expectedTerm : Core.Term) ↦ do
     let information ← Lean.getConstInfo name
     let some value := information.value? | return false
-    let arity := match name with
-      | ``higherOrderExample => 2
-      | _ => 1
     Lean.Meta.lambdaBoundedTelescope value arity fun parameters body ↦ do
       let expected ← Lean.Meta.instantiateForall information.type parameters
       let tree ← reifyTerm rules `TranslatorTest (fuelOf body) (some expected) body
       match tree.toTerm { rules, streams := [], unavailable := fun _ ↦ none } (fuelOf body) with
       | .ok term => return term == expectedTerm
       | .error refusal => Lean.throwError refusal.render
-  let first ← check ``higherOrderExample
+  let first ← check ``higherOrderExample 2
     (.call (.bound "fold")
       [.number 0,
-        .positional ⟨.name "acc", none⟩ ⟨.name "item", none⟩ []
+        .lambda [⟨.name "acc", none⟩, ⟨.name "item", none⟩]
           (.call (.bound "combine") [.bound "acc", .bound "item"])])
-  let second ← check ``conditionalPositionalExample
+  let second ← check ``conditionalPositionalExample 1
     (.primitive .booleanCond
       [.bound "flag",
-        .positional ⟨.name "left", none⟩ ⟨.name "_right", none⟩ [] (.bound "left"),
-        .positional ⟨.name "_left", none⟩ ⟨.name "right", none⟩ [] (.bound "right")])
-  return [first, second]
+        .lambda [⟨.name "left", none⟩, ⟨.name "_right", none⟩] (.bound "left"),
+        .lambda [⟨.name "_left", none⟩, ⟨.name "right", none⟩] (.bound "right")])
+  let third ← check ``mappedPositionalExample 1
+    (.primitive .optionMap
+      [.lambda [⟨.name "offset", none⟩]
+        (.lambda [⟨.name "left", none⟩, ⟨.name "_right", none⟩]
+          (.primitive .booleanCond
+            [.primitive .naturalLessEqual [.bound "offset", .bound "left"], .bound "left",
+              .bound "offset"])),
+        .bound "value"])
+  let fourth ← check ``namedCallbackExample 3
+    (.primitive .optionMap₂ [.bound "combine", .bound "left", .bound "right"])
+  let fifth ← check ``partialAndOverAppliedExample 5
+    (.pair none
+      (.lambda [⟨.name "arg0", none⟩] (.call (.bound "left") [.bound "x", .bound "arg0"]))
+      (.call (.primitive .booleanCond [.bound "flag", .bound "left", .bound "right"])
+        [.bound "x", .bound "y"]))
+  let sixth : Bool ← do
+    let information ← Lean.getConstInfo ``polymorphicHofExample
+    let some value := information.value? | pure false
+    Lean.Meta.lambdaBoundedTelescope value 1 fun parameters body ↦ do
+      let expected ← Lean.Meta.instantiateForall information.type parameters
+      let tree ← reifyTerm rules `TranslatorTest (fuelOf body) (some expected) body
+      match tree with
+      | .apply _ _ args _ _ =>
+        match args[2]? with
+        | some (.mk (.lambda [_] (.lambda [_, _] _ _ _) _ _) _) =>
+          pure true
+        | _ => pure false
+      | _ => pure false
+  let seventh ← check ``etaShortExample 1
+    (.lambda [⟨.name "a", none⟩, ⟨.name "arg0", none⟩]
+      (.call (.bound "combine") [.bound "a", .bound "arg0"]))
+  let pointAtRef ← declarationReferenceOf `TranslatorTest ``Geometry.pointAt
+  let eighth ← check ``unappliedExportedExample 1
+    (.primitive .optionMap [.global pointAtRef [], .bound "coordinate"])
+  let ninth ← check ``underAppliedPrimitiveExample 1
+    (.primitive .optionMap
+      [.lambda [⟨.name "x", none⟩] (.primitive .booleanNot [.bound "x"]), .bound "flag"])
+  let tenth ← check ``pairPositionalExample 0
+    (.lambda [⟨.name "flag", none⟩, ⟨.pair none (.name "first") (.name "second"), none⟩,
+        ⟨.name "fallback", none⟩]
+      (.pair none (.bound "flag")
+        (.lambda [⟨.pair none (.name "left") (.name "right"), none⟩]
+          (.primitive .booleanCond
+            [.bound "flag",
+              .primitive .booleanCond
+                [.primitive .naturalLessEqual [.bound "first", .bound "left"],
+                  .bound "second", .bound "right"],
+              .bound "fallback"]))))
+  let eleventh ← check ``trailingPairPositionalExample 0
+    (.lambda [⟨.name "flag", none⟩, ⟨.pair none (.name "first") (.name "second"), none⟩]
+      (.primitive .booleanCond [.bound "flag", .bound "first", .bound "second"]))
+  let twelfth :=
+    match Core.Term.atIdentity `unitBind 16
+        (.primitive .monadBind
+          [.bound "action", .lambda [⟨.unit, none⟩] (.bound "result")]) with
+    | .ok (.bound "result") => true
+    | _ => false
+  return [first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh,
+    twelfth]
