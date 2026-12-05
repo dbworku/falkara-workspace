@@ -209,7 +209,7 @@ theorem representsCall_of_calls {function dual : Value} {arity : ℕ}
     exact ⟨result, calls this _ result length called, represents⟩
   | count + 1, _, type, _, length, represented => by
     cases type with
-    | function =>
+    | function | positional =>
       exact fun argument x argumentRepresents ↦ representsCall_of_calls calls (count := count)
         (by rw [List.length_append, List.length_singleton, Nat.add_assoc, Nat.add_comm 1 count]
             exact length)

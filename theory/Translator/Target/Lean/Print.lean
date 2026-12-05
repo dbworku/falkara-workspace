@@ -215,6 +215,9 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
         {← print morphism})"
     | .lambda binder body _ => do
       return s!"(fun {← Binder.toLean context.toContext binder} ↦ {← print body})"
+    | .positional first second rest body _ => do
+      let binders ← (first :: second :: rest).mapM (Binder.toLean context.toContext)
+      return s!"(fun {" ".intercalate binders} ↦ {← print body})"
     | .bind name value body => return s!"(let {name} := {← print value}; {← print body})"
     | .construct reference carrier fields => do
       let carrier ← match carrier with

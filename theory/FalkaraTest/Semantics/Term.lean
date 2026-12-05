@@ -111,12 +111,36 @@ theorem denote_bindApplyCall :
         .rational =
       some (fun _ ↦ -((1 : ℕ) : Rat)) ∧
     denote uninterpreted
-        [("subtract", .function .rational (.function .rational .rational))]
+        [("subtract", .positional .rational (.function .rational .rational))]
         (.call (.bound "subtract") [.primitive .rationalLiteral [.natural 1],
           .primitive .rationalLiteral [.natural 1]])
         .rational =
       some fun values ↦ values.1 ((1 : ℕ) : Rat) ((1 : ℕ) : Rat) :=
   ⟨rfl, rfl⟩
+
+/-- A positional function of several parameters means the function of Lean taking its arguments,
+and rejects mismatched arity or curried calls. -/
+theorem denote_positional :
+    denote uninterpreted []
+        (.positional ⟨.name "x", none⟩ ⟨.name "y", none⟩ []
+          (.primitive .rationalAdd [.bound "x", .bound "y"]))
+        (.positional .rational (.function .rational .rational)) =
+      some (fun _ (x y : Rat) ↦ x + y) ∧
+    denote uninterpreted []
+        (.positional ⟨.name "a", none⟩ ⟨.name "b", none⟩ [⟨.name "c", none⟩]
+          (.primitive .booleanCond [.bound "a", .bound "b", .bound "c"]))
+        (.positional .boolean (.positional .natural (.function .natural .natural))) =
+      some (fun _ (a : Bool) (b c : ℕ) ↦ cond a b c) ∧
+    denote uninterpreted
+        [("curried", .function .rational (.function .rational .rational))]
+        (.call (.bound "curried") [.primitive .rationalLiteral [.natural 1],
+          .primitive .rationalLiteral [.natural 1]])
+        .rational = none ∧
+    denote uninterpreted
+        [("subtract", .positional .rational (.function .rational .rational))]
+        (.call (.bound "subtract") [.primitive .rationalLiteral [.natural 1]])
+        (.function .rational .rational) = none :=
+  ⟨rfl, rfl, rfl, rfl⟩
 
 /-- A string means nothing at the booleans, as it is no boolean. -/
 theorem denote_text_boolean : denote uninterpreted [] (.text "a") .boolean = none :=

@@ -146,6 +146,17 @@ def arrowBodyOf : TypeScript.Body → TypeScript.Body
   | .expression (.object properties) => .expression (.parenthesized (.object properties))
   | body => body
 
+/-- Gives the parameters of TypeScript that the binders of a positional function take, or refuses
+where a binder binds {lit}`undefined` or takes the one value of the type of one value. -/
+def lowerBinders (typeContext : Context) :
+    List Core.Binder → Except Refusal (List TypeScript.Parameter)
+  | [] => pure []
+  | binder :: rest =>
+    if (boundOf binder.pattern).contains "undefined" then throw .undefinedBinder else do
+    let binding ← bindingOf binder.pattern
+    let parameter := TypeScript.Parameter.mk binding (binder.type.map (lowerType typeContext))
+    return parameter :: (← lowerBinders typeContext rest)
+
 mutual
 
 /-- Gives the body of an arrow function that a term takes, a block where the term binds a value and
@@ -199,6 +210,18 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
       body
     -- The type of the value is written only where TypeScript would infer the literal in its place,
     -- a tuple of constants, as it widens a literal that a function gives alone.
+    return .expression (.arrow [] parameters .inline
+      ((result.filter fun type ↦ type matches .product .. && literalTyped type).map
+        (lowerType typeContext)) (arrowBodyOf body))
+  | .positional first second rest body result => do
+    let binders := first :: second :: rest
+    let typeContext : Context :=
+      { theory := context.theory, mainModule := Lean.Name.anonymous, channels := false }
+    let parameters ← lowerBinders typeContext binders
+    -- Every name that a binder binds shadows a variable of the same name.
+    let bound := binders.flatMap fun binder ↦ boundOf binder.pattern
+    let body ← lowerBody { context with readers := context.readers.filter (!bound.contains ·.1) }
+      body
     return .expression (.arrow [] parameters .inline
       ((result.filter fun type ↦ type matches .product .. && literalTyped type).map
         (lowerType typeContext)) (arrowBodyOf body))

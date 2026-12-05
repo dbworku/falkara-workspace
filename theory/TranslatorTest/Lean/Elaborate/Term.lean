@@ -167,3 +167,40 @@ error: `unknown` has no expression in a test of TypeScript.
                 (.field (.bound "step") "next")),
               .applyMorphism (.field (.bound "coalgebra") "structure") (.bound "state")])))]
     | .error refusal => Lean.throwError refusal.render
+
+/-- A helper that applies a two-argument callback through a higher-order parameter. -/
+private def higherOrderExample (fold : (init : Nat) → (step : (acc : Nat) → (item : Nat) → Nat) →
+    Nat) (combine : (left : Nat) → (right : Nat) → Nat) : Nat :=
+  fold 0 (fun acc item ↦ combine acc item)
+
+/-- A helper whose conditional branches expect a two-argument positional function. -/
+private def conditionalPositionalExample (flag : Bool) : (left : Nat) → (right : Nat) → Nat :=
+  bif flag then (fun left _right ↦ left) else (fun _left right ↦ right)
+
+/-- info: [true, true] -/
+#guard_msgs in
+#eval show Lean.MetaM (List Bool) from do
+  let rules ← rulesOf
+  let check := fun (name : Lean.Name) (expectedTerm : Core.Term) ↦ do
+    let information ← Lean.getConstInfo name
+    let some value := information.value? | return false
+    let arity := match name with
+      | ``higherOrderExample => 2
+      | _ => 1
+    Lean.Meta.lambdaBoundedTelescope value arity fun parameters body ↦ do
+      let expected ← Lean.Meta.instantiateForall information.type parameters
+      let tree ← reifyTerm rules `TranslatorTest (fuelOf body) (some expected) body
+      match tree.toTerm { rules, streams := [], unavailable := fun _ ↦ none } (fuelOf body) with
+      | .ok term => return term == expectedTerm
+      | .error refusal => Lean.throwError refusal.render
+  let first ← check ``higherOrderExample
+    (.call (.bound "fold")
+      [.number 0,
+        .positional ⟨.name "acc", none⟩ ⟨.name "item", none⟩ []
+          (.call (.bound "combine") [.bound "acc", .bound "item"])])
+  let second ← check ``conditionalPositionalExample
+    (.primitive .booleanCond
+      [.bound "flag",
+        .positional ⟨.name "left", none⟩ ⟨.name "_right", none⟩ [] (.bound "left"),
+        .positional ⟨.name "_left", none⟩ ⟨.name "right", none⟩ [] (.bound "right")])
+  return [first, second]

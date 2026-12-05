@@ -123,3 +123,46 @@ error: A pattern has no parameter in TypeScript, as it takes the one value of th
     match lowerTerm { theory := `Fixture, readers := [] } term with
     | .ok _ => pure ()
     | .error refusal => Lean.logError refusal.render
+
+/--
+info: (left, right) => combine(left, right)
+(left, right) => ({ first: left, second: right })
+(flag, [first, second], fallback) => {
+const picked = flag ? first : fallback;
+return picked;
+}
+(value, other) => combine(value, other)
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  let context : TermContext :=
+    { theory := `Fixture, readers := [("value", .call (.symbol (.effect "Stream" "fromIterable"))
+        [.identifier "value"])] }
+  let terms : List Core.Term :=
+    [.positional ⟨.name "left", none⟩ ⟨.name "right", none⟩ []
+        (.call (.bound "combine") [.bound "left", .bound "right"]),
+      .positional ⟨.name "left", none⟩ ⟨.name "right", none⟩ []
+        (.pair (some ("first", "second")) (.bound "left") (.bound "right")),
+      .positional ⟨.name "flag", none⟩ ⟨.pair none (.name "first") (.name "second"), none⟩
+        [⟨.name "fallback", none⟩]
+        (.bind "picked"
+          (.primitive .booleanCond [.bound "flag", .bound "first", .bound "fallback"])
+          (.bound "picked")),
+      .positional ⟨.name "value", none⟩ ⟨.name "other", none⟩ []
+        (.call (.bound "combine") [.bound "value", .bound "other"])]
+  match terms.mapM (lowerTerm context) with
+  | .ok lowered => IO.print ("\n".intercalate (lowered.map (·.print)))
+  | .error refusal => Lean.throwError refusal.render
+
+/--
+error: A function or a binding binds the name `undefined`, which the one value of the type of one value takes in TypeScript, so the name would capture the value.
+---
+error: A pattern has no parameter in TypeScript, as it takes the one value of the type of one value as a component of a pair, which a parameter binds to no name.
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  [Core.Term.positional ⟨.name "left", none⟩ ⟨.name "undefined", none⟩ [] (.bound "left"),
+      .positional ⟨.unit, none⟩ ⟨.name "right", none⟩ [] (.bound "right")].forM fun term ↦
+    match lowerTerm { theory := `Fixture, readers := [] } term with
+    | .ok _ => pure ()
+    | .error refusal => Lean.logError refusal.render

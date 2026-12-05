@@ -160,8 +160,11 @@ inductive SemanticType where
   | product (fields : Option (String × String)) (first second : SemanticType)
   /-- The binary sum of two types. -/
   | sum (left right : SemanticType)
-  /-- The functions from a type to a type. -/
+  /-- The functions of one parameter from a type to a type. -/
   | function (domain codomain : SemanticType)
+  /-- The functions of several parameters taken at once: the first parameter and the rest, ending
+  in a function of one parameter. -/
+  | positional (domain rest : SemanticType)
   /-- The morphisms of the category of types from a type to a type. -/
   | morphism (domain codomain : SemanticType)
   /-- The computations of a type in the monad of the interpretation. -/
@@ -206,6 +209,7 @@ def SemanticType.Denotation (types : Types) : SemanticType → Type
   | .product _ first second => first.Denotation types × second.Denotation types
   | .sum left right => left.Denotation types ⊕ right.Denotation types
   | .function domain codomain => domain.Denotation types → codomain.Denotation types
+  | .positional domain rest => domain.Denotation types → rest.Denotation types
   | .morphism domain codomain => domain.Denotation types ⟶ codomain.Denotation types
   | .monadic element => types.monad (element.Denotation types)
   | .monadicStream element =>
@@ -257,6 +261,14 @@ structure TypeReading where
   /-- The type that the object of a type lambda maps, where the reading reads an object. -/
   target : Option SemanticType := none
 
+/-- Gives the semantic type of a function of parameters into a codomain: one parameter as
+{name}`SemanticType.function`, several as {name}`SemanticType.positional` ending in
+{name}`SemanticType.function`, and none as the codomain itself. -/
+def SemanticType.ofParameters : List SemanticType → SemanticType → SemanticType
+  | [], codomain => codomain
+  | [domain], codomain => .function domain codomain
+  | domain :: rest, codomain => .positional domain (SemanticType.ofParameters rest codomain)
+
 mutual
 
 /-- Gives the semantic type that a type of the core reads as, or none where it has none: a type
@@ -264,8 +276,8 @@ parameter as the type that the reading gives it or else as itself, the object of
 the type that the reading maps, a product of two fields as the
 product of their types, named where a declaration presents it, a computation and the object of the
 monad at a type as the computations of the type, the object of the identity as its argument, a
-function without type parameters as the function of its first parameter to the function of the
-rest, and a morphism as the morphism of its domain to its codomain. -/
+function without type parameters as a function of one parameter or a positional function of several
+parameters, and a morphism as the morphism of its domain to its codomain. -/
 def TypeTerm.semantic? (reading : TypeReading) : TypeTerm → Option SemanticType
   | .rational => some .rational
   | .string => some .string
@@ -301,7 +313,7 @@ def TypeTerm.semantic? (reading : TypeReading) : TypeTerm → Option SemanticTyp
     let element ← argument.semantic? reading
     if reading.computation = some reference then some (.monadic element) else none
   | .function [] parameters result =>
-    return (← TypeTerm.semanticParameters? reading parameters).foldr .function
+    return SemanticType.ofParameters (← TypeTerm.semanticParameters? reading parameters)
       (← result.semantic? reading)
   | .morphism (.mk _ domain) codomain =>
     return .morphism (← domain.semantic? reading) (← codomain.semantic? reading)
@@ -438,6 +450,41 @@ def Pattern.extend? (types : Types) : Pattern → (type : SemanticType) →
     return ⟨outer, fun values ↦ bindSecond (values.1.2, bindFirst (values.1.1, values.2))⟩
   | _, _, _ => none
 
+/-- Extends a context by the binders of a positional function and builds its semantic type from the
+codomain in the extended context, or none where a binder names no type or fails to extend the
+context. -/
+def extendPositionalType? (types : Types) (codomain : Context → Option SemanticType)
+    (context : Context) : List Binder → Option SemanticType
+  | [binder] => do
+    let domain ← (← binder.type).semantic? {}
+    let ⟨extended, _⟩ ← binder.pattern.extend? types domain context
+    return .function domain (← codomain extended)
+  | binder :: second :: rest => do
+    let domain ← (← binder.type).semantic? {}
+    let ⟨extended, _⟩ ← binder.pattern.extend? types domain context
+    return .positional domain (← extendPositionalType? types codomain extended (second :: rest))
+  | [] => none
+
+/-- Extends a context by the binders of a positional function and builds its denotation from the
+denotation of its body in the extended context at the codomain, or none where a binder disagrees
+with the domain or fails to extend the context. -/
+def denotePositionalBinders (types : Types)
+    (body : (extended : Context) → (codomain : SemanticType) →
+      Option (extended.Denotation types → codomain.Denotation types))
+    (context : Context) : List Binder → (type : SemanticType) →
+    Option (context.Denotation types → type.Denotation types)
+  | [binder], .function domain codomain => do
+    unless binder.type.all (·.semantic? {} == some domain) do none
+    let ⟨extended, binding⟩ ← binder.pattern.extend? types domain context
+    let bodyValue ← body extended codomain
+    return fun values argument ↦ bodyValue (binding (argument, values))
+  | binder :: second :: rest, .positional domain restType => do
+    unless binder.type.all (·.semantic? {} == some domain) do none
+    let ⟨extended, binding⟩ ← binder.pattern.extend? types domain context
+    let restValue ← denotePositionalBinders types body extended (second :: rest) restType
+    return fun values argument ↦ restValue (binding (argument, values))
+  | _, _ => none
+
 variable (interpretation : Interpretation)
 
 mutual
@@ -471,11 +518,14 @@ def Term.type? (context : Context) : Term → Option SemanticType
     | .function _ codomain | .morphism _ codomain => some codomain
     | _ => none
   | .call function arguments => do
-    Term.argumentsType? context (← Term.type? context function) arguments
+    Term.positionalType? (← Term.type? context function) arguments
   | .lambda binder body _ => do
     let domain ← (← binder.type).semantic? {}
     let ⟨extended, _⟩ ← binder.pattern.extend? interpretation.types domain context
     return .function domain (← Term.type? extended body)
+  | .positional first second rest body _ =>
+    extendPositionalType? interpretation.types (fun extended ↦ Term.type? extended body) context
+      (first :: second :: rest)
   | .morphism function => do
     let .function domain codomain ← Term.type? context function | none
     return .morphism domain codomain
@@ -534,7 +584,16 @@ def Term.type? (context : Context) : Term → Option SemanticType
 one after another, or none where it takes fewer. -/
 def Term.argumentsType? (context : Context) : SemanticType → List Term → Option SemanticType
   | type, [] => some type
-  | .function _ codomain, _ :: rest => Term.argumentsType? context codomain rest
+  | .function _ codomain, _ :: rest | .positional _ codomain, _ :: rest =>
+    Term.argumentsType? context codomain rest
+  | _, _ => none
+
+/-- Gives the semantic type of the result of a positional function called with all of its arguments
+at once, or none where the number of arguments differs from the arity of the function. -/
+def Term.positionalType? : SemanticType → List Term → Option SemanticType
+  | type, [] => some type
+  | .function _ codomain, [_] => some codomain
+  | .positional _ rest, _ :: second :: tail => Term.positionalType? rest (second :: tail)
   | _, _ => none
 
 end
@@ -606,15 +665,23 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
     let morphismValue ← Term.denote context arrow (.morphism domain type)
     let argumentValue ← Term.denote context argument domain
     return fun values ↦ ConcreteCategory.hom (morphismValue values) (argumentValue values)
-  | .call function arguments, type => do
+  | .call function [], type => do
     let functionType ← Term.type? interpretation context function
     let functionValue ← Term.denote context function functionType
-    Term.denoteArguments context arguments functionType type functionValue
+    if h : functionType = type then some (h ▸ functionValue) else none
+  | .call function (first :: rest), type => do
+    let functionType ← Term.type? interpretation context function
+    let functionValue ← Term.denote context function functionType
+    Term.denotePositionalArguments context (first :: rest) functionType type functionValue
   | .lambda binder body _, .function domain codomain => do
     unless binder.type.all (·.semantic? {} == some domain) do none
     let ⟨extended, binding⟩ ← binder.pattern.extend? interpretation.types domain context
     let bodyValue ← Term.denote extended body codomain
     return fun values argument ↦ bodyValue (binding (argument, values))
+  | .positional first second rest body _, type =>
+    denotePositionalBinders interpretation.types
+      (fun extended codomain ↦ Term.denote extended body codomain) context
+      (first :: second :: rest) type
   | .morphism function, .morphism domain codomain => do
     let functionValue ← Term.denote context function (.function domain codomain)
     return fun values ↦ TypeCat.ofHom (functionValue values)
@@ -983,9 +1050,28 @@ def Term.denoteArguments (context : Context) : List Term → (function type : Se
     Option (context.Denotation interpretation.types → type.Denotation interpretation.types)
   | [], function, type, functionValue =>
     if h : function = type then some (h ▸ functionValue) else none
-  | argument :: rest, .function domain codomain, type, functionValue => do
+  | argument :: rest, .function domain codomain, type, functionValue
+  | argument :: rest, .positional domain codomain, type, functionValue => do
     let argumentValue ← Term.denote context argument domain
     Term.denoteArguments context rest codomain type fun values ↦
+      functionValue values (argumentValue values)
+  | _, _, _, _ => none
+
+/-- Gives the value that a positional function means called with all of its arguments at once, at a
+semantic type, or none where the number of arguments differs from its arity, an argument means none
+at its domain, or the result is of another type. -/
+def Term.denotePositionalArguments (context : Context) : List Term →
+    (function type : SemanticType) →
+    (context.Denotation interpretation.types → function.Denotation interpretation.types) →
+    Option (context.Denotation interpretation.types → type.Denotation interpretation.types)
+  | [argument], .function domain codomain, type, functionValue => do
+    let argumentValue ← Term.denote context argument domain
+    if h : codomain = type then
+      some fun values ↦ h ▸ functionValue values (argumentValue values)
+    else none
+  | argument :: second :: rest, .positional domain codomain, type, functionValue => do
+    let argumentValue ← Term.denote context argument domain
+    Term.denotePositionalArguments context (second :: rest) codomain type fun values ↦
       functionValue values (argumentValue values)
   | _, _, _, _ => none
 

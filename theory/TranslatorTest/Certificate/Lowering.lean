@@ -546,3 +546,85 @@ example (host : JavaScript.Host)
       (.lambda ⟨.name "called", none⟩ (.global calledReference [])),
     Core.Term.covered .unit && Effect.lowerBody lowering .unit matches
       .ok (.expression (.identifier "undefined"))]
+
+/-- A positional two-argument callback passed to a higher-order positional function lowers to an
+expression that keeps its meaning, certified by the kernel of Lean via
+{name}`Translator.Certificate.computes_of_lowerBody`. -/
+example (host : JavaScript.Host)
+    (representation : Certificate.Representation calledInterpretation)
+    (lowering : Effect.TermContext) (readers : lowering.readers = []) (body : TypeScript.Body)
+    (lowered : Effect.lowerBody lowering
+        (.call (.bound "fold")
+          [.number 0,
+            .positional ⟨.name "acc", none⟩ ⟨.name "item", none⟩ []
+              (.primitive .booleanCond
+                [.primitive .naturalLessEqual [.bound "acc", .bound "item"],
+                  .bound "item", .bound "acc"])]) = .ok body)
+    (environment : JavaScript.Environment)
+    (fold : ℕ → (ℕ → ℕ → ℕ) → ℕ)
+    (represented : Certificate.RepresentsContext host representation environment
+      [("fold", .positional .natural
+        (.function (.positional .natural (.function .natural .natural)) .natural))]
+      (fold, ()))
+    (unbound : environment.lookup "undefined" = none) :
+    Certificate.Computes host representation environment (Effect.expressionOf body) .natural
+      (fold 0 fun acc item ↦ cond (decide (acc ≤ item)) item acc) :=
+  Certificate.computes_of_lowerBody
+    (context := [("fold", .positional .natural
+      (.function (.positional .natural (.function .natural .natural)) .natural))])
+    (type := .natural)
+    (meaning := fun values ↦
+      values.1 (0 : ℕ) fun (acc item : ℕ) ↦ cond (decide (acc ≤ item)) item acc)
+    host representation readers rfl rfl lowered
+    (fun primitive member ↦ by
+      simp only [Core.Term.primitives, Core.Term.primitivesAll, List.append_nil, List.nil_append,
+        List.mem_cons, List.not_mem_nil, or_false] at member
+      rcases member with rfl | rfl
+      · exact Certificate.assumption_booleanCond host representation
+      · exact Certificate.assumption_naturalLessEqual host representation)
+    (fun _ member ↦ nomatch member)
+    (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
+    represented unbound rfl
+
+/-- A conditional returning positional two-argument functions lowers to an expression that keeps
+its meaning at a positional semantic type, certified by the kernel of Lean. -/
+example (host : JavaScript.Host)
+    (representation : Certificate.Representation calledInterpretation)
+    (lowering : Effect.TermContext) (readers : lowering.readers = []) (body : TypeScript.Body)
+    (lowered : Effect.lowerBody lowering
+        (.primitive .booleanCond
+          [.bound "flag",
+            .positional ⟨.name "left", none⟩ ⟨.name "right", none⟩ [] (.bound "left"),
+            .positional ⟨.name "left", none⟩ ⟨.name "right", none⟩ [] (.bound "right")]) =
+      .ok body)
+    (environment : JavaScript.Environment) (flag : Bool)
+    (represented : Certificate.RepresentsContext host representation environment
+      [("flag", .boolean)] (flag, ()))
+    (unbound : environment.lookup "undefined" = none) :
+    Certificate.Computes host representation environment (Effect.expressionOf body)
+      (.positional .natural (.function .natural .natural))
+      (cond flag (fun left _ ↦ left) (fun _ right ↦ right)) :=
+  Certificate.computes_of_lowerBody
+    (context := [("flag", .boolean)])
+    (type := .positional .natural (.function .natural .natural))
+    (meaning := fun values ↦ cond values.1 (fun left _ ↦ left) (fun _ right ↦ right))
+    host representation readers rfl rfl lowered
+    (fun primitive member ↦ by
+      simp only [Core.Term.primitives, Core.Term.primitivesAll, List.append_nil,
+        List.mem_singleton] at member
+      subst member
+      exact Certificate.assumption_booleanCond host representation)
+    (fun _ member ↦ nomatch member)
+    (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
+    represented unbound rfl
+
+/-- info: [true, true] -/
+#guard_msgs in
+#eval
+  let lowering : Effect.TermContext := { theory := `Called, readers := [] }
+  [Effect.lowerBody lowering
+      (.positional ⟨.name "first", none⟩ ⟨.name "undefined", none⟩ [] (.bound "first"))
+      matches .error .undefinedBinder,
+    Core.Term.captureFree calledInterpretation (some `Called)
+      (.positional ⟨.name "first", none⟩ ⟨.name "called", none⟩ []
+        (.global calledReference [])) == false]

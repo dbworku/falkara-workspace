@@ -207,18 +207,42 @@ private def mappedFunctionOf (rules : List Translation.Rule) (fuel : Nat)
     return (.lam binder domain body binderInfo, type.map (.forallE binder domain · binderInfo))
   | _, function => return (function, none)
 
+/-- Gives the number of non-dependent explicit parameters of a function type, as a target reads
+it: a morphism of the category of types is no function of several parameters, so it gives 0, and a
+function type gives one more than its codomain. -/
+def functionArityOf (rules : List Translation.Rule) : Nat → Lean.Expr → Lean.MetaM Nat
+  | 0, _ => return 0
+  | fuel + 1, type => do
+    let type := type.cleanupAnnotations
+    if isApplicationOf rules .hom type || isApplicationOf rules .typeHom type then return 0
+    match type with
+    | .forallE _ _ body .default =>
+      if body.hasLooseBVars then return 0
+      else return (← functionArityOf rules fuel body) + 1
+    | _ =>
+      let reduced ← Lean.Meta.whnfR type
+      if reduced == type then return 0
+      else functionArityOf rules fuel reduced
+
 /-- Gives the tree of a term of a theorem or a definition at the type that its place expects of it,
-where the place expects one, or refuses with the reason where the type of a pair that it takes
-apart or of a stream that it maps has no reading, or the fuel runs out. -/
-def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
-    Nat → Option Lean.Expr → Lean.Expr → Lean.MetaM TermTree
-  | 0, _, expression => Lean.throwError (Refusal.render (.fuel expression))
-  | fuel + 1, expected, expression => do
+where the place expects one, skipping positional collapsing for the leading binders counted by
+{lit}`skip`, or refuses with the reason where the type of a pair that it takes apart or of a stream
+that it maps has no reading, or the fuel runs out. -/
+private def reifyTermAux (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
+    Nat → Nat → Option Lean.Expr → Lean.Expr → Lean.MetaM TermTree
+  | 0, _, _, expression => Lean.throwError (Refusal.render (.fuel expression))
+  | fuel + 1, skip, expected, expression => do
     match expression with
     | .fvar binder => return .bound (← binder.getUserName).toString expression
     | .lit (.natVal value) => return .literal value expression
     | .lit (.strVal value) => return .text value expression
     | .lam name domain body binderInfo =>
+      let arity ← if skip == 0 then
+          match expected with
+          | some type => pure (max 1 (← functionArityOf rules fuel type))
+          | none => pure 1
+        else pure 1
+      let nextSkip := if skip > 0 then skip - 1 else arity - 1
       Lean.Meta.withLocalDecl name binderInfo domain fun parameter ↦ do
         let codomain ← match expected with
           | some type => do
@@ -227,22 +251,24 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
             | _ => pure none
           | none => pure none
         return .lambda name domain (body.hasLooseBVar 0)
-          (← reifyTerm rules packageNamespace fuel codomain (body.instantiate1 parameter))
+          (← reifyTermAux rules packageNamespace fuel nextSkip codomain
+            (body.instantiate1 parameter))
           -- The type of the value, where it names no parameter, as a closed type the reading can
           -- type.
-          (codomain.filter (!·.containsFVar parameter.fvarId!)) expression
+          (codomain.filter (!·.containsFVar parameter.fvarId!)) arity expression
     | .letE name type value body _ =>
-      let tree ← reifyTerm rules packageNamespace fuel (some type) value
+      let tree ← reifyTermAux rules packageNamespace fuel 0 (some type) value
       Lean.Meta.withLetDecl name type value fun binding ↦ do
         return .bind name tree
-          (← reifyTerm rules packageNamespace fuel expected (body.instantiate1 binding)) expression
+          (← reifyTermAux rules packageNamespace fuel 0 expected (body.instantiate1 binding))
+          expression
     | _ =>
       if let .fvar _ := expression.getAppFn then
         let arguments := expression.getAppArgs.toList
         let domains ← domainsOf arguments (← Lean.Meta.inferType expression.getAppFn)
-        return .call (← reifyTerm rules packageNamespace fuel none expression.getAppFn)
+        return .call (← reifyTermAux rules packageNamespace fuel 0 none expression.getAppFn)
           (← (arguments.zip domains).mapM fun (argument, domain) ↦
-            reifyTerm rules packageNamespace fuel domain argument)
+            reifyTermAux rules packageNamespace fuel 0 domain argument)
           expression
       let .const name _ := expression.getAppFn | return .other expression
       let destructured ← do
@@ -262,12 +288,12 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
           | _, _ => return false
         if !isPair then pure none else
         let fields ← recordFieldsOf? rules (← shapeOf rules fuel pair)
-        let tree ← reifyTerm rules packageNamespace fuel none pair
+        let tree ← reifyTermAux rules packageNamespace fuel 0 none pair
         Lean.Meta.lambdaBoundedTelescope alternative 2 fun components body ↦ do
           let #[.fvar first, .fvar second] := components | pure none
           return some (TermTree.destructure tree fields (← first.getUserName)
-            (← second.getUserName) (← reifyTerm rules packageNamespace fuel expected body)
-            expression)
+            (← second.getUserName)
+            (← reifyTermAux rules packageNamespace fuel skip expected body) expression)
       if let some tree := destructured then return tree
       let arguments := expression.getAppArgs.toList
       let information ← Lean.Meta.getFunInfoNArgs expression.getAppFn arguments.length
@@ -326,9 +352,8 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
             | _, _ => domains)
         | _, _ => pure domains
       -- The body of the function of a map expects the element of the type that its place expects,
-      -- the body of the function that a computation binds that type itself, and a pure value the
-      -- element, as Lean infers a pair as the product of its components where the place keeps the
-      -- functor that names its fields.
+      -- the body of the function that a computation binds that type itself, a pure value the
+      -- element, and the branches of a condition the type that the condition expects.
       let domains ← match mapped?, mappedType?, rule, expected with
         | some (functionIndex, _), some type, _, _ =>
           pure (domains.set functionIndex (some type))
@@ -336,9 +361,26 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
           match ← normalizedOf rules type with
           | .app _ element => pure (domains.set 3 (some element))
           | _ => pure domains
+        | none, _, some { action := .primitive .booleanCond, .. }, some type =>
+          pure ((domains.set 2 (some type)).set 3 (some type))
         | _, _, _, _ => pure domains
-      let trees ← (arguments.zip domains).mapM fun (argument, domain) ↦
-        reifyTerm rules packageNamespace fuel domain argument
+      -- The primitives whose rule merges a curried function of two parameters keep their function
+      -- argument curried.
+      let isCurriedPrimitive := match rule with
+        | some { action := .primitive .optionMap₂, .. }
+        | some { action := .primitive .monadMap₂, .. }
+        | some { action := .primitive .streamMapAccum, .. }
+        | some { action := .primitive .streamScan, .. }
+        | some { action := .primitive .monadicStreamMapAccum, .. }
+        | some { action := .primitive .monadicStreamScan, .. } => true
+        | _ => false
+      let curriedIndex? := if isCurriedPrimitive then
+          (List.range arguments.length).find? fun index ↦
+            (information.paramInfo[index]?.map (·.isExplicit)).getD true
+        else none
+      let trees ← (arguments.zip domains).zipIdx.mapM fun ((argument, domain), index) ↦
+        reifyTermAux rules packageNamespace fuel
+          (if curriedIndex? == some index then 2 else 0) domain argument
       let typed := trees.zipIdx.map fun (tree, index) ↦
         TermArgument.mk tree ((information.paramInfo[index]?.map (·.isExplicit)).getD true)
       match rule with
@@ -386,5 +428,12 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
         return .apply name .plain typed fields expression
       | none =>
         return .apply name (← headOf packageNamespace name expected arguments) typed none expression
+
+/-- Gives the tree of a term of a theorem or a definition at the type that its place expects of it,
+where the place expects one, or refuses with the reason where the type of a pair that it takes
+apart or of a stream that it maps has no reading, or the fuel runs out. -/
+def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name)
+    (fuel : Nat) (expected : Option Lean.Expr) (expression : Lean.Expr) : Lean.MetaM TermTree :=
+  reifyTermAux rules packageNamespace fuel 0 expected expression
 
 end Translator.Lean

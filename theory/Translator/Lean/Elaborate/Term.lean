@@ -98,7 +98,7 @@ def Core.Term.mentions : Nat → String → Core.Term → Bool
       Core.Term.mentions fuel name inner
     | .pair _ first second | .apply first second | .applyMorphism first second =>
       Core.Term.mentions fuel name first || Core.Term.mentions fuel name second
-    | .lambda _ body _ => Core.Term.mentions fuel name body
+    | .lambda _ body _ | .positional _ _ _ body _ => Core.Term.mentions fuel name body
     | .bind bound value body =>
       bound == name || Core.Term.mentions fuel name value || Core.Term.mentions fuel name body
     | .construct _ _ fields => fields.any fun (_, value) ↦ Core.Term.mentions fuel name value
@@ -129,6 +129,8 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
     | .applyMorphism morphism argument =>
       return .applyMorphism (← erase morphism) (← erase argument)
     | .lambda binder body result => return .lambda binder (← erase body) result
+    | .positional first second rest body result =>
+      return .positional first second rest (← erase body) result
     | .bind bound value body => return .bind bound (← erase value) (← erase body)
     | .construct reference carrier fields =>
       return .construct reference carrier (← fields.mapM fun (field, value) ↦ do
@@ -167,6 +169,42 @@ def TermTree.explicitOf (arguments : List TermArgument) : List TermTree :=
     | .mk tree true => some tree
     | .mk _ false => none
 
+/-- Gives the binder, inner body, and return type of a lambda tree, allowing an unused unit
+binder only where {lit}`allowUnit` holds. -/
+private def peelBinder (context : Elaborate.TermContext) (allowUnit : Bool) (name : Lean.Name)
+    (domain : Lean.Expr) (used : Bool) (body : TermTree) (codomain : Option Lean.Expr)
+    (source : Lean.Expr) : Except Refusal (Core.Binder × TermTree × Option Core.TypeTerm) :=
+  let result := codomain.bind (context.types.lookup ·)
+  match body with
+  | .destructure (.bound pair _) fields first second inner _ =>
+    if pair != name.toString then throw (.unboundPattern body.source)
+    else if first.hasMacroScopes || second.hasMacroScopes then throw (.unnamedBinder source)
+    else
+      let names := fields.bind fun names ↦ do
+        return (← names.lookup `fst, ← names.lookup `snd)
+      pure (⟨.pair names (.name first.toString) (.name second.toString),
+        context.types.lookup domain⟩, inner, result)
+  | body =>
+    let isUnit := match domain with
+      | .const unit _ => Translation.formerOf? context.rules unit == some .unit
+      | _ => false
+    if allowUnit && isUnit && !used then pure (⟨.unit, none⟩, body, result)
+    else if name.hasMacroScopes then throw (.unnamedBinder source)
+    else pure (⟨.name name.toString, context.types.lookup domain⟩, body, result)
+
+/-- Peels up to {lit}`remaining` consecutive lambda binders from a term tree, returning the peeled
+binders in order, the remaining inner body, and the return type of the innermost peeled binder. -/
+private def peelBinders (context : Elaborate.TermContext) :
+    Nat → TermTree → Option Core.TypeTerm →
+    Except Refusal (List Core.Binder × TermTree × Option Core.TypeTerm)
+  | 0, body, result => pure ([], body, result)
+  | remaining + 1, .lambda name domain used body codomain _ source, _ => do
+    let (binder, inner, innerResult) ← peelBinder context false name domain used body codomain
+      source
+    let (rest, finalBody, finalResult) ← peelBinders context remaining inner innerResult
+    return (binder :: rest, finalBody, finalResult)
+  | _ + 1, body, result => pure ([], body, result)
+
 /-- Gives the term of the core that the tree of a term takes, or refuses with the reason. -/
 def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Except Refusal Core.Term
   | 0, tree => throw (.fuel tree.source)
@@ -177,28 +215,23 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
     | .text value _ => pure (.text value)
     | .literal _ source | .other source => throw (.noTestExpression source)
     | .call function arguments _ => do
-      arguments.foldlM (fun applied argument ↦ return .apply applied (← translate argument))
-        (← translate function)
-    | .lambda name domain used body codomain source =>
-      -- The type of the value, where the reading types the type that the expected type gives.
-      let result := codomain.bind (context.types.lookup ·)
-      match body with
-      | .destructure (.bound pair _) fields first second inner _ =>
-        if pair != name.toString then throw (.unboundPattern body.source)
-        else if first.hasMacroScopes || second.hasMacroScopes then throw (.unnamedBinder source)
-        else do
-          let names := fields.bind fun names ↦ do
-            return (← names.lookup `fst, ← names.lookup `snd)
-          return .lambda ⟨.pair names (.name first.toString) (.name second.toString),
-            context.types.lookup domain⟩ (← translate inner) result
-      | body =>
-        let isUnit := match domain with
-          | .const unit _ => Translation.formerOf? context.rules unit == some .unit
-          | _ => false
-        if isUnit && !used then return .lambda ⟨.unit, none⟩ (← translate body) result
-        else if name.hasMacroScopes then throw (.unnamedBinder source)
-        else
-          return .lambda ⟨.name name.toString, context.types.lookup domain⟩ (← translate body) result
+      match arguments with
+      | [] => translate function
+      | [argument] => return .apply (← translate function) (← translate argument)
+      | arguments => return .call (← translate function) (← arguments.mapM translate)
+    | .lambda name domain used body codomain arity source => do
+      if arity > 1 then
+        let (first, inner, firstResult) ←
+          peelBinder context false name domain used body codomain source
+        match ← peelBinders context (arity - 1) inner firstResult with
+        | (second :: rest, finalBody, finalResult) =>
+          return .positional first second rest (← translate finalBody) finalResult
+        | ([], finalBody, finalResult) =>
+          return .lambda first (← translate finalBody) finalResult
+      else
+        let (binder, inner, result) ←
+          peelBinder context true name domain used body codomain source
+        return .lambda binder (← translate inner) result
     | .bind name value body source =>
       if name.hasMacroScopes then throw (.unnamedBinder source)
       else return .bind name.toString (← translate value) (← translate body)

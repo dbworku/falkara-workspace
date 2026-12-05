@@ -34,14 +34,13 @@ binding, a structure and a bundled structure of distinct fields, a declaration o
 a primitive, the natural number of a rational literal as the argument of the literal alone, and the
 one value of the type of one value, which the lowering writes as the name {lit}`undefined`, as it
 refuses a function or a binding that binds the name, so the value is the name in every environment
-that does not bind it at the outset. It leaves out a pattern that names its fields, as the lowering
-writes it as a pattern of an object, which the model takes apart only on a literal object, and the
-call of a function with every argument at once, whose meaning applies the function to one argument
-after another, which only a function that takes all of them at once matches, but for the call
-without arguments of a declaration that takes type parameters alone, which the module writes as a
-function without parameters, and whose representation states the call. The meaning leaves
-out every other term, the integer of a rational literal outside the literal among them, which
-means nothing there.
+that does not bind it at the outset. It covers as well a positional function of several parameters
+by patterns without names of fields and the call of a function with all of its arguments at once,
+alongside the call without arguments of a declaration that takes type parameters alone, which the
+module writes as a function without parameters and whose representation states the call. It leaves
+out a pattern that names its fields, as the lowering writes it as a pattern of an object, which the
+model takes apart only on a literal object. The meaning leaves out every other term, the integer of
+a rational literal outside the literal among them, which means nothing there.
 
 A declaration of the theory is a value of the program around the term, by its name in the module
 or by the name that the file imports, so its representation is a hypothesis: the expression that
@@ -81,9 +80,12 @@ def Term.covered : Term → Bool
   | .pair (some (firstName, secondName)) first second =>
     firstName != secondName && first.covered && second.covered
   | .lambda binder body _ => binder.pattern.covered && body.covered
+  | .positional first second rest body _ =>
+    (first :: second :: rest).all (·.pattern.covered) && body.covered
   | .construct _ _ fields => decide (fields.map (·.1)).Nodup && Term.coveredFields fields
   | .global _ arguments => Term.coveredAll arguments
   | .call (.global _ []) [] => true
+  | .call function (first :: rest) => function.covered && Term.coveredAll (first :: rest)
   | .primitive .rationalLiteral [.natural _] => true
   | .primitive .rationalLiteral _ => false
   | .primitive _ arguments => Term.coveredAll arguments
@@ -106,7 +108,8 @@ mutual
 /-- Gives every primitive that a term applies, in order. -/
 def Term.primitives : Term → List Primitive
   | .array terms | .global _ terms => Term.primitivesAll terms
-  | .element term _ | .field term _ | .morphism term | .functorMap _ term | .lambda _ term _ =>
+  | .element term _ | .field term _ | .morphism term | .functorMap _ term | .lambda _ term _
+  | .positional _ _ _ term _ =>
     term.primitives
   | .pair _ first second | .apply first second | .applyMorphism first second
   | .bind _ first second => first.primitives ++ second.primitives
@@ -133,7 +136,8 @@ mutual
 that the term calls it with at once, or none where the term names it without a call, in order. -/
 def Term.globals : Term → List (Reference × Option ℕ)
   | .array terms | .primitive _ terms => Term.globalsAll terms
-  | .element term _ | .field term _ | .morphism term | .functorMap _ term | .lambda _ term _ =>
+  | .element term _ | .field term _ | .morphism term | .functorMap _ term | .lambda _ term _
+  | .positional _ _ _ term _ =>
     term.globals
   | .pair _ first second | .apply first second | .applyMorphism first second
   | .bind _ first second => first.globals ++ second.globals
@@ -169,6 +173,9 @@ def Term.boundNames : Term → List String
     first.boundNames ++ second.boundNames
   | .call function arguments => function.boundNames ++ Term.boundNamesAll arguments
   | .lambda binder body _ => Effect.boundOf binder.pattern ++ body.boundNames
+  | .positional first second rest body _ =>
+    ((first :: second :: rest).flatMap fun binder ↦ Effect.boundOf binder.pattern) ++
+      body.boundNames
   | .bind name value body => name :: (value.boundNames ++ body.boundNames)
   | .construct _ _ fields => Term.boundNamesFields fields
   | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ | .unit => []
@@ -586,6 +593,8 @@ theorem calls_of_denoteArguments {environment : Environment} {context : Context}
       exact ⟨[], .nil, by simpa [RepresentsCall] using call⟩
     · cases denoted
   | _ :: _, _ :: _, .function domain codomain, type, functionMeaning, meaning, accumulated,
+    .cons keeps keepsRest, denoted, call
+  | _ :: _, _ :: _, .positional domain codomain, type, functionMeaning, meaning, accumulated,
     .cons keeps keepsRest, denoted, call => by
     obtain ⟨argumentMeaning, argumentDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨argument, evaluated, represents⟩ := keeps domain argumentMeaning argumentDenoted
@@ -612,7 +621,54 @@ theorem calls_of_denoteArguments {environment : Environment} {context : Context}
   | _ :: _, _ :: _, .monadicStream _, _, _, _, _, _, denoted, _
   | _ :: _, _ :: _, .monadicResumption _ _, _, _, _, _, _, denoted, _
   | _ :: _, _ :: _, .recordNil, _, _, _, _, _, denoted, _
-  | _ :: _, _ :: _, .recordCons _ _ _, _, _, _, _, _, denoted, _ => by cases denoted
+  | _ :: _, _ :: _, .recordCons _ _ _, _, _, _, _, _, denoted, _ => by
+    rename_i terms _ _ _ _ _ _
+    cases terms <;> cases denoted
+
+/-- The expressions that keep the meanings of the arguments of a positional function evaluate to
+values with which a value that represents the function, called after arguments it has, gives a
+value that represents the value of the function at the meanings of the arguments. -/
+theorem calls_of_denotePositionalArguments {environment : Environment} {context : Context}
+    {values : context.Denotation interpretation.types} {function : Value} :
+    ∀ {terms : List Term} {expressions : List TypeScript.Expression}
+      {functionType type : SemanticType}
+      {functionMeaning : context.Denotation interpretation.types →
+        functionType.Denotation interpretation.types} {meaning} {accumulated : List Value},
+    List.Forall₂ (Keeps host representation environment context values) terms expressions →
+    Term.denotePositionalArguments interpretation context terms functionType type functionMeaning =
+      some meaning →
+    RepresentsPositional host representation function accumulated functionType
+      (functionMeaning values) →
+    ∃ arguments, EvaluatesAll host environment expressions arguments ∧ ∀ this,
+      ∃ result, Calls host function this (accumulated ++ arguments) result ∧
+        Represents host representation type result (meaning values)
+  | [], [], _, _, _, _, _, _, denoted, _ => by cases denoted
+  | [_], [_], functionType, type, functionMeaning, meaning, accumulated,
+    .cons keeps .nil, denoted, call => by
+    cases functionType <;> try cases denoted
+    rename_i domain codomain
+    obtain ⟨argumentMeaning, argumentDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+    change (if h : codomain = type then
+        some fun values ↦ h ▸ functionMeaning values (argumentMeaning values) else none) =
+      some meaning at denoted
+    split at denoted
+    · rename_i same
+      subst same
+      cases denoted
+      obtain ⟨argument, evaluated, represents⟩ := keeps domain argumentMeaning argumentDenoted
+      refine ⟨[argument], .cons evaluated .nil, fun this ↦ ?_⟩
+      simpa using call this argument (argumentMeaning values) [] represents
+    · cases denoted
+  | _ :: _ :: _, _ :: _ :: _, functionType, type, functionMeaning, meaning,
+    accumulated, .cons keeps keepsRest, denoted, call => by
+    cases functionType <;> try cases denoted
+    rename_i domain restType
+    obtain ⟨argumentMeaning, argumentDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+    obtain ⟨argument, evaluated, represents⟩ := keeps domain argumentMeaning argumentDenoted
+    obtain ⟨arguments, evaluatedAll, calls⟩ :=
+      calls_of_denotePositionalArguments keepsRest denoted (call argument _ represents)
+    exact ⟨argument :: arguments, .cons evaluated evaluatedAll,
+      by simpa [List.append_assoc] using calls⟩
 
 /-- The expressions that keep the meanings of the values of the fields of a structure evaluate to
 the properties of an object that represent the values of the fields. -/
@@ -708,6 +764,7 @@ theorem property_of_field? :
   | .array _, _, _, _, _, _, looked, _ | .stream _, _, _, _, _, _, looked, _
   | .sequence _, _, _, _, _, _, looked, _ | .resumption _ _, _, _, _, _, _, looked, _
   | .sum _ _, _, _, _, _, _, looked, _ | .function _ _, _, _, _, _, _, looked, _
+  | .positional _ _, _, _, _, _, _, looked, _
   | .morphism _ _, _, _, _, _, _, looked, _ | .monadic _, _, _, _, _, _, looked, _
   | .monadicStream _, _, _, _, _, _, looked, _
   | .monadicResumption _ _, _, _, _, _, _, looked, _
@@ -760,7 +817,8 @@ theorem evaluatesProperties_of_denoteRecord {environment : Environment} {context
   | _ :: _, _ :: _, .stream _, _, _, denoted | _ :: _, _ :: _, .sequence _, _, _, denoted
   | _ :: _, _ :: _, .resumption _ _, _, _, denoted
   | _ :: _, _ :: _, .product _ _ _, _, _, denoted | _ :: _, _ :: _, .sum _ _, _, _, denoted
-  | _ :: _, _ :: _, .function _ _, _, _, denoted | _ :: _, _ :: _, .morphism _ _, _, _, denoted
+  | _ :: _, _ :: _, .function _ _, _, _, denoted | _ :: _, _ :: _, .positional _ _, _, _, denoted
+  | _ :: _, _ :: _, .morphism _ _, _, _, denoted
   | _ :: _, _ :: _, .monadic _, _, _, denoted | _ :: _, _ :: _, .monadicStream _, _, _, denoted
   | _ :: _, _ :: _, .monadicResumption _ _, _, _, denoted
   | _ :: _, _ :: _, .recordNil, _, _, denoted => by cases denoted
@@ -1248,6 +1306,209 @@ theorem lowerBody_lambda {lowering : Effect.TermContext} (readers : lowering.rea
         exact ⟨_, _, _, _, rfl, rfl, fun _ _ ↦ evaluatesBody_arrowBodyOf host,
           .inr ⟨_, _, rfl, rfl⟩⟩
 
+/-- The lowering of the binders of a positional function succeeds only where no binder binds
+{lit}`undefined` and every pattern lowers to the binding of its parameter. -/
+theorem lowerBinders_eq {typeContext : Effect.Context} :
+    ∀ {binders : List Binder} {parameters : List TypeScript.Parameter},
+    Effect.lowerBinders typeContext binders = .ok parameters →
+    List.Forall₂ (fun binder parameter ↦ "undefined" ∉ Effect.boundOf binder.pattern ∧
+      ∃ binding type, Effect.bindingOf binder.pattern = .ok binding ∧
+        parameter = .mk binding type) binders parameters
+  | [], _, lowered => by
+    simp only [Effect.lowerBinders, pure, Except.pure, Except.ok.injEq] at lowered
+    subst lowered
+    exact .nil
+  | binder :: rest, _, lowered => by
+    simp only [Effect.lowerBinders] at lowered
+    split at lowered
+    · cases lowered
+    rename_i free
+    cases bound : Effect.bindingOf binder.pattern with
+    | error _ => simp [bound, bind, Except.bind] at lowered
+    | ok binding =>
+    cases loweredRest : Effect.lowerBinders typeContext rest with
+    | error _ => simp [bound, loweredRest, bind, Except.bind] at lowered
+    | ok parameters =>
+      simp only [bound, loweredRest, bind, Except.bind, pure, Except.pure, Except.ok.injEq]
+        at lowered
+      subst lowered
+      exact .cons ⟨by simpa using free, binding, _, bound, rfl⟩ (lowerBinders_eq loweredRest)
+
+/-- The lowering of a positional function without readers lowers every binder and gives an arrow
+function of its parameters whose body gives what the expression of the lowered body evaluates
+to. -/
+theorem lowerBody_positional {lowering : Effect.TermContext} (readers : lowering.readers = [])
+    {first second : Binder} {rest : List Binder} {term : Term} {resultType : Option TypeTerm}
+    {result : TypeScript.Body}
+    (lowered : Effect.lowerBody lowering (.positional first second rest term resultType) =
+      .ok result) :
+    ∃ parameters inner arrowBody returnType,
+      List.Forall₂ (fun binder parameter ↦ "undefined" ∉ Effect.boundOf binder.pattern ∧
+        ∃ binding type, Effect.bindingOf binder.pattern = .ok binding ∧
+          parameter = .mk binding type) (first :: second :: rest) parameters ∧
+      Effect.lowerBody lowering term = .ok inner ∧
+      result = .expression (.arrow [] parameters .inline returnType arrowBody) ∧
+      (∀ environment value, Evaluates host environment (Effect.expressionOf inner) value →
+        EvaluatesBody host environment arrowBody value) := by
+  simp only [Effect.lowerBody, filter_readers readers] at lowered
+  cases loweredBinders : Effect.lowerBinders
+      { theory := lowering.theory, mainModule := Lean.Name.anonymous, channels := false }
+      (first :: second :: rest) with
+  | error _ => simp [loweredBinders, bind, Except.bind] at lowered
+  | ok parameters =>
+  cases loweredTerm : Effect.lowerBody lowering term with
+  | error _ => simp [loweredBinders, loweredTerm, bind, Except.bind] at lowered
+  | ok inner =>
+    simp only [loweredBinders, loweredTerm, bind, Except.bind, pure, Except.pure, Except.ok.injEq]
+      at lowered
+    subst lowered
+    exact ⟨parameters, inner, _, _, lowerBinders_eq loweredBinders, rfl, rfl,
+      fun _ _ ↦ evaluatesBody_arrowBodyOf host⟩
+
+/-- A closure whose parameters lower from binders of a positional function represents the
+denotation of those binders over a sound body, after any prefix of parameters already bound. -/
+theorem representsPositional_of_binders {lowering : Effect.TermContext}
+    {primitives : List Primitive} {globals : List (Reference × Option ℕ)} {names : List String}
+    {captured : Environment} {allParameters : List TypeScript.Parameter}
+    {arrowBody : TypeScript.Body} {term : Term} {inner : TypeScript.Body}
+    (sound : Sound host representation lowering term (Effect.expressionOf inner))
+    (evaluatesBody : ∀ environment value,
+      Evaluates host environment (Effect.expressionOf inner) value →
+        EvaluatesBody host environment arrowBody value)
+    (primitivesSub : term.primitives ⊆ primitives) (globalsSub : term.globals ⊆ globals)
+    (bodyNamesSub : term.boundNames ⊆ names)
+    (assumed : ∀ primitive ∈ primitives, Assumption host representation primitive)
+    (named : ∀ global ∈ globals, ∀ scope : Environment, (∀ entry ∈ scope, entry.1 ∈ names) →
+      Global host representation lowering (scope ++ captured) global)
+    (structured : (∀ reference interpreted,
+        interpretation.structure? reference = some interpreted →
+        ∀ scope : Environment, (∀ entry ∈ scope, entry.1 ∈ names) →
+          Structure host representation lowering (scope ++ captured) reference interpreted) ∧
+      ∀ reference ∈ interpretation.bundles, ∀ scope : Environment,
+        (∀ entry ∈ scope, entry.1 ∈ names) →
+          Bundle host lowering (scope ++ captured) reference)
+    (unbound : captured.lookup "undefined" = none) :
+    ∀ {binders : List Binder} {remainingParameters : List TypeScript.Parameter}
+      {prefixArgs : List Value} {prefixBound : Environment}
+      {context : Context} {values : context.Denotation interpretation.types}
+      {type : SemanticType}
+      {meaning : context.Denotation interpretation.types → type.Denotation interpretation.types},
+      (∀ trailing, bindParameters? allParameters (prefixArgs ++ trailing) =
+        (bindParameters? remainingParameters trailing).map (· ++ prefixBound)) →
+      (∀ entry ∈ prefixBound, entry.1 ∈ names) →
+      (∀ entry ∈ prefixBound, entry.1 ≠ "undefined") →
+      RepresentsContext host representation (prefixBound ++ captured) context values →
+      binders.all (·.pattern.covered) →
+      (binders.flatMap fun binder ↦ Effect.boundOf binder.pattern) ⊆ names →
+      List.Forall₂ (fun binder parameter ↦ "undefined" ∉ Effect.boundOf binder.pattern ∧
+        ∃ binding type, Effect.bindingOf binder.pattern = .ok binding ∧
+          parameter = .mk binding type) binders remainingParameters →
+      denotePositionalBinders interpretation.types
+        (fun extended codomain ↦ Term.denote interpretation extended term codomain) context
+        binders type = some meaning →
+      RepresentsPositional host representation (.closure captured allParameters arrowBody)
+        prefixArgs type (meaning values)
+  | [], _, _, _, _, _, _, _, _, _, _, _, _, _, _, denoted => by cases denoted
+  | [binder], [_], prefixArgs, prefixBound, context, values, type, meaning, bindsPrefix,
+    prefixNamed, prefixFree, represented, covered, bindersNamesSub,
+    .cons ⟨free, binding, _, bound, paramEq⟩ .nil, denoted => by
+    subst paramEq
+    cases type <;> try cases denoted
+    rename_i domain codomain
+    simp only [List.all_cons, List.all_nil, Bool.and_true] at covered
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at bindersNamesSub
+    change (if binder.type.all (·.semantic? {} == some domain) then (do
+        let ⟨extended, bindValues⟩ ← binder.pattern.extend? interpretation.types domain context
+        let bodyValue ← Term.denote interpretation extended term codomain
+        return fun values argument ↦ bodyValue (bindValues (argument, values))) else none) =
+      some meaning at denoted
+    split at denoted
+    · obtain ⟨⟨extended, bindValues⟩, extendedFound, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      obtain ⟨bodyMeaning, bodyDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      cases denoted
+      intro this argument x trailing argumentRepresents
+      obtain ⟨boundEnvironment, binds, boundNamed, extendedRepresented⟩ :=
+        bind?_of_extend? host representation covered bound extendedFound argumentRepresents
+          represented
+      have inNames : ∀ scope : Environment, (∀ entry ∈ scope, entry.1 ∈ names) →
+          ∀ entry ∈ scope ++ (boundEnvironment ++ prefixBound), entry.1 ∈ names := by
+        intro scope inside entry member
+        rcases List.mem_append.mp member with inScope | inBoth
+        · exact inside entry inScope
+        · rcases List.mem_append.mp inBoth with inBound | inPrefix
+          · exact bindersNamesSub (boundNamed entry inBound)
+          · exact prefixNamed entry inPrefix
+      have allFree : ∀ entry ∈ boundEnvironment ++ prefixBound, entry.1 ≠ "undefined" := by
+        intro entry member same
+        rcases List.mem_append.mp member with inBound | inPrefix
+        · exact free (by simpa [same] using boundNamed entry inBound)
+        · exact prefixFree entry inPrefix same
+      obtain ⟨result, evaluated, represents⟩ := sound primitives globals names
+        ((boundEnvironment ++ prefixBound) ++ captured) primitivesSub globalsSub bodyNamesSub
+        assumed
+        (fun global member scope inside ↦ by
+          simpa [List.append_assoc] using named global member _ (inNames scope inside))
+        ⟨fun reference interpreted found scope inside ↦ by
+          simpa [List.append_assoc] using structured.1 reference interpreted found _
+            (inNames scope inside),
+         fun reference member scope inside ↦ by
+          simpa [List.append_assoc] using structured.2 reference member _
+            (inNames scope inside)⟩
+        extended (bindValues (x, values)) (by simpa [List.append_assoc] using extendedRepresented)
+        ((lookup_append_of_absent allFree).trans unbound) _ _ bodyDenoted
+      refine ⟨result, .closure ?_ (evaluatesBody _ _ evaluated), represents⟩
+      rw [bindsPrefix (argument :: trailing)]
+      simp [bindParameters?, binds]
+    · cases denoted
+  | binder :: second :: rest, _ :: restParameters, prefixArgs, prefixBound, context, values,
+    type, meaning, bindsPrefix, prefixNamed, prefixFree, represented, covered, bindersNamesSub,
+    .cons ⟨free, binding, _, bound, paramEq⟩ restLowered, denoted => by
+    subst paramEq
+    cases type <;> try cases denoted
+    rename_i domain restType
+    simp only [List.all_cons, Bool.and_eq_true] at covered
+    simp only [List.flatMap_cons, List.append_subset] at bindersNamesSub
+    change (if binder.type.all (·.semantic? {} == some domain) then (do
+        let ⟨extended, bindValues⟩ ← binder.pattern.extend? interpretation.types domain context
+        let restValue ← denotePositionalBinders interpretation.types
+          (fun extended codomain ↦ Term.denote interpretation extended term codomain) extended
+          (second :: rest) restType
+        return fun values argument ↦ restValue (bindValues (argument, values))) else none) =
+      some meaning at denoted
+    split at denoted
+    · obtain ⟨⟨extended, bindValues⟩, extendedFound, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      obtain ⟨restMeaning, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      cases denoted
+      intro argument x argumentRepresents
+      obtain ⟨boundEnvironment, binds, boundNamed, extendedRepresented⟩ :=
+        bind?_of_extend? host representation covered.1 bound extendedFound argumentRepresents
+          represented
+      refine representsPositional_of_binders sound evaluatesBody primitivesSub globalsSub
+        bodyNamesSub assumed named structured unbound (prefixArgs := prefixArgs ++ [argument])
+        (prefixBound := boundEnvironment ++ prefixBound) ?_ ?_ ?_
+        (by simpa [List.append_assoc] using extendedRepresented)
+        (by simpa using covered.2) (by simpa using bindersNamesSub.2)
+        restLowered restDenoted
+      · intro trailing
+        rw [List.append_assoc, List.singleton_append, bindsPrefix (argument :: trailing)]
+        simp only [bindParameters?, binds, List.headD_cons, List.tail_cons, Option.bind_eq_bind,
+          Option.bind_some, Option.pure_def]
+        cases bindParameters? restParameters trailing <;> simp [List.append_assoc]
+      · intro entry member
+        rcases List.mem_append.mp member with inBound | inPrefix
+        · exact bindersNamesSub.1 (boundNamed entry inBound)
+        · exact prefixNamed entry inPrefix
+      · intro entry member same
+        rcases List.mem_append.mp member with inBound | inPrefix
+        · exact free (by simpa [same] using boundNamed entry inBound)
+        · exact prefixFree entry inPrefix same
+    · cases denoted
+  | [_], [], _, _, _, _, _, _, _, _, _, _, _, _, shape, _
+  | _ :: _ :: _, [], _, _, _, _, _, _, _, _, _, _, _, _, shape, _ => by cases shape
+  | [_], _ :: _ :: _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _ => by
+    cases shape with
+    | cons _ tail => cases tail
+
 mutual
 
 /-- The expression of the body that the lowering without readers gives a covered term keeps the
@@ -1592,6 +1853,21 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
         exact ⟨result, .closure (by simp [bindParameters?, binds]) (evaluatesBody _ _ evaluated),
           represents⟩
     · cases denoted
+  | .positional first second rest term _, _, covered, lowered => by
+    simp only [Term.covered, Bool.and_eq_true] at covered
+    obtain ⟨parameters, inner, arrowBody, _, bindersLowered, loweredTerm, rfl, evaluatesBody⟩ :=
+      lowerBody_positional host readers lowered
+    have sound := sound_of_lowerBody readers term inner covered.2 loweredTerm
+    intro primitives globals names environment primitivesSub globalsSub namesSub assumed named
+      structured context values represented unbound type meaning denoted
+    simp only [Term.boundNames, List.append_subset] at namesSub
+    cases type <;> try cases denoted
+    rename_i domain restType
+    refine ⟨_, .arrow, ?_⟩
+    exact representsPositional_of_binders host representation sound evaluatesBody primitivesSub
+      globalsSub namesSub.2 assumed named structured unbound (prefixArgs := []) (prefixBound := [])
+      (fun trailing ↦ by simp) (by simp) (by simp) represented covered.1 namesSub.1 bindersLowered
+      denoted
   | .bind name value term, _, covered, lowered => by
     simp only [Term.covered, Bool.and_eq_true] at covered
     simp only [Effect.lowerBody, filter_readers readers] at lowered
@@ -1737,57 +2013,96 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
         (.cons first rest) denoted representsFunction
       exact evaluates_call host evaluated evaluatedAll (by simpa using calls)
   | .call function arguments, _, covered, lowered => by
-    -- The fragment covers a declaration that takes type parameters alone, a function without
-    -- parameters, which the term calls with no arguments.
-    obtain ⟨reference, rfl, rfl⟩ :
-        ∃ reference, function = .global reference [] ∧ arguments = [] := by
-      cases function with
-      | global reference callArguments =>
-        cases callArguments with
-        | nil =>
-          cases arguments with
-          | nil => exact ⟨reference, rfl, rfl⟩
+    cases arguments with
+    | nil =>
+      -- The fragment covers a declaration that takes type parameters alone, a function without
+      -- parameters, which the term calls with no arguments.
+      obtain ⟨reference, rfl⟩ : ∃ reference, function = .global reference [] := by
+        cases function with
+        | global reference callArguments =>
+          cases callArguments with
+          | nil => exact ⟨reference, rfl⟩
           | cons => simp [Term.covered] at covered
-        | cons => cases arguments <;> simp [Term.covered] at covered
-      | _ => cases arguments <;> simp [Term.covered] at covered
-    obtain ⟨expression, emptyLowered⟩ : ∃ expression,
-        Effect.lowerBody lowering (.global reference []) = .ok (.expression expression) := by
-      simp only [Effect.lowerBody, Effect.lowerTerms, bind, Except.bind, pure, Except.pure,
-        List.isEmpty_nil, ite_true]
-      cases lowering.module <;> exact ⟨_, rfl⟩
-    have called : Effect.lowerBody lowering (.call (.global reference []) []) =
-        .ok (.expression (.call expression [])) := by
-      rw [show Effect.lowerBody lowering (.call (.global reference []) []) = (do
-          return .expression (.call
-            (Effect.expressionOf (← Effect.lowerBody lowering (.global reference [])))
-            (← Effect.lowerTerms lowering []))) from rfl, emptyLowered]
-      rfl
-    rw [called] at lowered
-    cases lowered
-    intro primitives globals names environment primitivesSub globalsSub namesSub assumed named
-      structured context values represented unbound type meaning denoted
-    simp only [Term.globals, List.cons_subset, List.nil_subset, and_true] at globalsSub
-    obtain ⟨functionType, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨functionMeaning, functionDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    change (if same : functionType = type then some (same ▸ functionMeaning) else none) =
-      some meaning at denoted
-    split at denoted
-    · rename_i same
-      subst same
-      cases denoted
-      obtain ⟨⟨globalType, value⟩, looked, functionDenoted⟩ :=
-        Option.bind_eq_some_iff.mp functionDenoted
-      change (if same : globalType = functionType then some (same ▸ fun _ ↦ value) else none) =
-        some functionMeaning at functionDenoted
-      split at functionDenoted
+        | _ => simp [Term.covered] at covered
+      obtain ⟨expression, emptyLowered⟩ : ∃ expression,
+          Effect.lowerBody lowering (.global reference []) = .ok (.expression expression) := by
+        simp only [Effect.lowerBody, Effect.lowerTerms, bind, Except.bind, pure, Except.pure,
+          List.isEmpty_nil, ite_true]
+        cases lowering.module <;> exact ⟨_, rfl⟩
+      have called : Effect.lowerBody lowering (.call (.global reference []) []) =
+          .ok (.expression (.call expression [])) := by
+        rw [show Effect.lowerBody lowering (.call (.global reference []) []) = (do
+            return .expression (.call
+              (Effect.expressionOf (← Effect.lowerBody lowering (.global reference [])))
+              (← Effect.lowerTerms lowering []))) from rfl, emptyLowered]
+        rfl
+      rw [called] at lowered
+      cases lowered
+      intro primitives globals names environment primitivesSub globalsSub namesSub assumed named
+        structured context values represented unbound type meaning denoted
+      simp only [Term.globals, List.cons_subset, List.nil_subset, and_true] at globalsSub
+      obtain ⟨functionType, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      obtain ⟨functionMeaning, functionDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      change (if same : functionType = type then some (same ▸ functionMeaning) else none) =
+        some meaning at denoted
+      split at denoted
       · rename_i same
         subst same
-        cases functionDenoted
-        obtain ⟨function, evaluated, calls⟩ :=
-          named _ globalsSub [] (by simp) globalType value expression looked emptyLowered
-        exact evaluates_call host evaluated .nil calls
-      · cases functionDenoted
-    · cases denoted
+        cases denoted
+        obtain ⟨⟨globalType, value⟩, looked, functionDenoted⟩ :=
+          Option.bind_eq_some_iff.mp functionDenoted
+        change (if same : globalType = functionType then some (same ▸ fun _ ↦ value) else none) =
+          some functionMeaning at functionDenoted
+        split at functionDenoted
+        · rename_i same
+          subst same
+          cases functionDenoted
+          obtain ⟨function, evaluated, calls⟩ :=
+            named _ globalsSub [] (by simp) globalType value expression looked emptyLowered
+          exact evaluates_call host evaluated .nil calls
+        · cases functionDenoted
+      · cases denoted
+    | cons first rest =>
+      simp only [Term.covered, Bool.and_eq_true] at covered
+      cases loweredFunction : Effect.lowerBody lowering function with
+      | error _ => simp [Effect.lowerBody, loweredFunction, bind, Except.bind] at lowered
+      | ok functionBody =>
+      cases loweredArguments : Effect.lowerTerms lowering (first :: rest) with
+      | error _ =>
+        simp [Effect.lowerBody, loweredFunction, loweredArguments, bind, Except.bind] at lowered
+      | ok expressions =>
+        simp only [Effect.lowerBody, loweredFunction, loweredArguments, bind, Except.bind, pure,
+          Except.pure, Except.ok.injEq] at lowered
+        subst lowered
+        have functionSound := sound_of_lowerBody readers function functionBody covered.1
+          loweredFunction
+        have argumentsSound := forall₂_sound_of_lowerTerms readers (first :: rest) expressions
+          covered.2 loweredArguments
+        intro primitives globals names environment primitivesSub globalsSub namesSub assumed named
+          structured context values represented unbound type meaning denoted
+        simp only [Term.primitives, Term.globals, Term.boundNames, List.append_subset]
+          at primitivesSub globalsSub namesSub
+        obtain ⟨functionType, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+        obtain ⟨functionMeaning, functionDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+        obtain ⟨functionValue, functionEvaluated, functionRepresents⟩ := functionSound primitives
+          globals names environment primitivesSub.1 globalsSub.1 namesSub.1 assumed named structured
+          context values represented unbound _ _ functionDenoted
+        have keeps := forall₂_keeps_of_forall₂_sound host representation assumed named structured
+          represented unbound argumentsSound primitivesSub.2 globalsSub.2 namesSub.2
+        have representsPositional :
+            RepresentsPositional host representation functionValue [] functionType
+              (functionMeaning values) := by
+          cases functionType with
+          | function domain codomain =>
+            exact fun this argument x trailing argumentRepresents ↦
+              functionRepresents this argument x trailing argumentRepresents
+          | positional domain restType =>
+            exact fun argument x argumentRepresents ↦
+              functionRepresents argument x argumentRepresents
+          | _ => cases rest <;> cases denoted
+        obtain ⟨evaluatedArgs, evaluatedAll, calls⟩ := calls_of_denotePositionalArguments host
+          representation keeps denoted representsPositional
+        exact evaluates_call host functionEvaluated evaluatedAll (by simpa using calls)
   | .primitive primitive terms, body, covered, lowered => by
     cases loweredTerms : Effect.lowerTerms lowering terms with
     | error _ => simp [Effect.lowerBody, loweredTerms, bind, Except.bind] at lowered

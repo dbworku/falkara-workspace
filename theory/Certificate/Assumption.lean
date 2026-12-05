@@ -102,6 +102,8 @@ structure Representation (interpretation : Interpretation) where
 variable {interpretation : Interpretation} (host : Host)
   (representation : Representation interpretation)
 
+mutual
+
 /-- Tells whether a value of JavaScript represents a value of Lean of a semantic type. -/
 def Represents : (type : SemanticType) → Value → type.Denotation interpretation.types → Prop
   | .rational, value, x => representation.rational value x
@@ -124,6 +126,8 @@ def Represents : (type : SemanticType) → Value → type.Denotation interpretat
   | .function domain codomain, value, f =>
     ∀ this argument x rest, Represents domain argument x →
       ∃ result, Calls host value this (argument :: rest) result ∧ Represents codomain result (f x)
+  | .positional domain rest, value, f =>
+    ∀ argument x, Represents domain argument x → RepresentsPositional value [argument] rest (f x)
   | .parameter name, value, x => representation.parameters name value x
   | .stream item, value, x => (∃ identity, value = .host identity) ∧ ∀ count, ∃ elements,
     representation.takes value count elements ∧
@@ -160,6 +164,22 @@ def Represents : (type : SemanticType) → Value → type.Denotation interpretat
     (∃ field, host.Property value name field ∧ Represents type field x.1) ∧
       Represents rest value x.2
 
+/-- Tells whether a positional function, called with arguments accumulated so far and then the
+remaining parameters of a positional function type (with any further trailing arguments), gives a
+value that represents the result. -/
+def RepresentsPositional (value : Value) (arguments : List Value) :
+    (type : SemanticType) → type.Denotation interpretation.types → Prop
+  | .positional domain rest, f =>
+    ∀ argument x, Represents domain argument x →
+      RepresentsPositional value (arguments ++ [argument]) rest (f x)
+  | .function domain codomain, f =>
+    ∀ this argument x trailing, Represents domain argument x →
+      ∃ result, Calls host value this (arguments ++ argument :: trailing) result ∧
+        Represents codomain result (f x)
+  | _, _ => False
+
+end
+
 /-- Tells whether an expression evaluates in an environment to a value that represents a value of
 Lean of a semantic type. -/
 def Computes (environment : Environment) (expression : TypeScript.Expression) (type : SemanticType)
@@ -191,7 +211,8 @@ def RepresentsCall (function : Value) (arguments : List Value) :
     ℕ → (type : SemanticType) → type.Denotation interpretation.types → Prop
   | 0, type, x => ∀ this, ∃ result, Calls host function this arguments result ∧
     Represents host representation type result x
-  | arity + 1, .function domain codomain, f => ∀ argument x,
+  | arity + 1, .function domain codomain, f
+  | arity + 1, .positional domain codomain, f => ∀ argument x,
     Represents host representation domain argument x →
       RepresentsCall function (arguments ++ [argument]) arity codomain (f x)
   | _ + 1, _, _ => False
