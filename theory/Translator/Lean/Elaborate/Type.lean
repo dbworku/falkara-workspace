@@ -117,7 +117,7 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
       match monad.toEffectChannels context with
       | some channels => do
         let element ← element.toType context
-        let (failure, requirements) ← channels ()
+        let (failure, requirements) ← channels
         return .computationStream element failure requirements
       | none => throw (.foreignMonadicStream monad.source)
     | some .resumption, [element, result] => do
@@ -130,7 +130,7 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
       | some channels => do
         let element ← element.toType context
         let result ← result.toType context
-        let (failure, requirements) ← channels ()
+        let (failure, requirements) ← channels
         return .computationResumption element result failure requirements
       | none => throw (.foreignMonadicResumption monad.source)
     | _, _ => throw (.notExported name)
@@ -221,15 +221,15 @@ def FunctionParameter.toParameters (context : Elaborate.Context) :
 /-- Gives the failure and requirements types of the monad of Effect, as stated by the theory or as
 unfolded to {lit}`ReaderT R (Except E)`. -/
 def Tree.toEffectChannels (context : Elaborate.Context) :
-    Tree → Option (Unit → Except Refusal (Core.TypeTerm × Core.TypeTerm))
+    Tree → Option (Except Refusal (Core.TypeTerm × Core.TypeTerm))
   | .declared reference _ [.mk failure _ _ _, .mk requirements _ _ _] _ =>
     if context.effect == some reference then
-      some fun () ↦ do return (← failure.toType context, ← requirements.toType context)
+      some do return (← failure.toType context, ← requirements.toType context)
     else none
   | .constant reader [requirements, .constant except [failure] _] _ =>
     if Falkara.Translation.formerOf? context.rules reader == some .reader &&
         Falkara.Translation.formerOf? context.rules except == some .except then
-      some fun () ↦ do return (← failure.toType context, ← requirements.toType context)
+      some do return (← failure.toType context, ← requirements.toType context)
     else none
   | _ => none
 

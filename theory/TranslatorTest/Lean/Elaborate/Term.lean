@@ -262,7 +262,7 @@ private def trailingPairPositionalExample : Bool → Nat × Nat → Nat :=
     (.primitive .optionMap₂ [.bound "combine", .bound "left", .bound "right"])
   let fifth ← check ``partialAndOverAppliedExample 5
     (.pair none
-      (.lambda [⟨.name "arg0", none⟩] (.call (.bound "left") [.bound "x", .bound "arg0"]))
+      (.lambda [⟨.name "argument", none⟩] (.call (.bound "left") [.bound "x", .bound "argument"]))
       (.call (.primitive .booleanCond [.bound "flag", .bound "left", .bound "right"])
         [.bound "x", .bound "y"]))
   let sixth : Bool ← do
@@ -279,8 +279,8 @@ private def trailingPairPositionalExample : Bool → Nat × Nat → Nat :=
         | _ => pure false
       | _ => pure false
   let seventh ← check ``etaShortExample 1
-    (.lambda [⟨.name "a", none⟩, ⟨.name "arg0", none⟩]
-      (.call (.bound "combine") [.bound "a", .bound "arg0"]))
+    (.lambda [⟨.name "a", none⟩, ⟨.name "argument", none⟩]
+      (.call (.bound "combine") [.bound "a", .bound "argument"]))
   let pointAtRef ← declarationReferenceOf `TranslatorTest ``Geometry.pointAt
   let eighth ← check ``unappliedExportedExample 1
     (.primitive .optionMap [.global pointAtRef [], .bound "coordinate"])

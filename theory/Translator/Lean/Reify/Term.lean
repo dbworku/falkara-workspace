@@ -5,8 +5,8 @@ Authors: Filip Falcon
 -/
 module
 
-public import Lean.Meta.Basic
-public import Translation.Rule
+public import Lean.Meta.FunInfo
+public import Translator.Lean.Reify
 public import Translator.Lean.Tree.Term
 
 import Lean.Meta.Match.MatcherApp.Basic
@@ -235,32 +235,21 @@ def arityOf (rules : List Translation.Rule) : Nat → Lean.Expr → Lean.MetaM N
       return (← arityOf rules fuel body) + 1
     | _ => return 0
 
-/-- Gives the parameter arities of the first {lit}`count` binders of a function type in one pass,
-padding with 0 past the binders. -/
+/-- Gives every parameter of a function type in a target, whether the type takes it explicitly
+and the number of parameters that it takes at once. -/
 private def parameterAritiesOf (rules : List Translation.Rule) :
-    Nat → Lean.Expr → Lean.MetaM (List Nat)
+    Nat → Lean.Expr → Lean.MetaM (List (Bool × Nat))
   | 0, _ => return []
-  | count + 1, type => do
-    match ← unfoldFunction? rules type with
-    | some (.forallE name domain body info) =>
-      let arity ← arityOf rules 64 domain
-      let rest ← Lean.Meta.withLocalDecl name info domain fun param ↦
-        parameterAritiesOf rules count (body.instantiate1 param)
-      return arity :: rest
-    | _ => return List.replicate (count + 1) 0
-
-/-- Gives the total number of leading binders and explicit parameters that a declared function takes
-at once in a target. -/
-private def declaredArityOf (rules : List Translation.Rule) : Nat → Lean.Expr →
-    Lean.MetaM (Nat × Nat)
-  | 0, _ => return (0, 0)
   | fuel + 1, type => do
-    match ← unfoldFunction? rules type with
-    | some (.forallE name domain body info) =>
-      Lean.Meta.withLocalDecl name info domain fun param ↦ do
-        let (total, explicit) ← declaredArityOf rules fuel (body.instantiate1 param)
-        return (total + 1, explicit + if info.isExplicit then 1 else 0)
-    | _ => return (0, 0)
+    let some (.forallE name domain body info) ← unfoldFunction? rules type | return []
+    let arity ← arityOf rules 64 domain
+    Lean.Meta.withLocalDecl name info domain fun parameter ↦ do
+      return (info.isExplicit, arity) :: (← parameterAritiesOf rules fuel (body.instantiate1 parameter))
+
+/-- Gives the number of parameters that the parameter at an index takes at once, and none past
+the parameters. -/
+private def capOf (parameters : List (Bool × Nat)) (index : Nat) : Nat :=
+  (parameters[index]?.map (·.2)).getD 0
 
 /-- Applies an expression to an argument, pushing the application inside a {lit}`let` binding and
 beta-reducing. -/
@@ -269,23 +258,17 @@ private def pushApp (expression argument : Lean.Expr) : Lean.Expr :=
   | .letE name type value body nonDep => .letE name type value (pushApp body argument) nonDep
   | _ => (Lean.mkApp expression argument).headBeta
 
-/-- Eta-expands an expression by a number of explicit parameters of its type, choosing clean names
-for anonymous or macro-scoped binders in order. -/
-private def etaExpand (rules : List Translation.Rule) (count : Nat) (type expression : Lean.Expr)
-    (index : Nat := 0) : Lean.MetaM Lean.Expr := do
-  match count with
+/-- Eta-expands an expression by a number of explicit parameters of its type, each by the name of
+its binder, or by {lit}`argument` where the binder has no name of its own, unused in the context. -/
+private def etaExpand (rules : List Translation.Rule) (type expression : Lean.Expr) :
+    Nat → Lean.MetaM Lean.Expr
   | 0 => return expression
-  | count + 1 =>
+  | count + 1 => do
     let some (.forallE name domain body _) ← unfoldFunction? rules type | return expression
-    let localContext ← Lean.getLCtx
-    let base := if name.hasMacroScopes || name.isAnonymous then Lean.Name.mkSimple s!"arg{index}"
-      else name
-    let chosen := if localContext.usesUserName base then Lean.Name.mkSimple s!"{base}{index}"
-      else base
-    Lean.Meta.withLocalDeclD chosen domain fun parameter ↦ do
-      let inner ← etaExpand rules count (body.instantiate1 parameter) (pushApp expression parameter)
-        (index + 1)
-      Lean.Meta.mkLambdaFVars #[parameter] inner
+    let name := if name.hasMacroScopes || name.isAnonymous then `argument else name
+    Lean.Meta.withLocalDeclD ((← Lean.getLCtx).getUnusedName name) domain fun parameter ↦ do
+      Lean.Meta.mkLambdaFVars #[parameter] (← etaExpand rules (body.instantiate1 parameter)
+        (pushApp expression parameter) count)
 
 /-- Matches a single-alternative pair destructuring {lit}`match` expression, giving its discriminant,
 its optional record field names, and its alternative lambda. -/
@@ -321,17 +304,17 @@ private def reifyExtra (rules : List Translation.Rule) (packageNamespace : Lean.
     let chunkArity := max 1 (← arityOf rules 64 headType)
     if extra.length < chunkArity then
       let applied := Lean.mkAppN head extra.toArray
-      let expanded ← etaExpand rules (chunkArity - extra.length) (← Lean.Meta.inferType applied)
-        applied
+      let expanded ← etaExpand rules (← Lean.Meta.inferType applied) applied
+        (chunkArity - extra.length)
       return ← reifyTerm rules packageNamespace fuel expected expanded cap
     let chunk := extra.take chunkArity
-    let rest := extra.drop chunkArity
-    let domains ← domainsOf chunk headType
-    let caps ← parameterAritiesOf rules chunk.length headType
-    let trees ← (chunk.zip (domains.zip caps)).mapM fun (argument, domain, argCap) ↦
-      reifyTerm rules packageNamespace fuel domain argument argCap
+    let parameters ← parameterAritiesOf rules 64 headType
+    let trees ← ((chunk.zip (← domainsOf chunk headType))).zipIdx.mapM
+      fun ((argument, domain), index) ↦
+        reifyTerm rules packageNamespace fuel domain argument (capOf parameters index)
     let applied := Lean.mkAppN head chunk.toArray
-    reifyExtra rules packageNamespace fuel expected cap applied (.call headTree trees applied) rest
+    reifyExtra rules packageNamespace fuel expected cap applied (.call headTree trees applied)
+      (extra.drop chunkArity)
 
 /-- Folds leading pair destructuring matches on multi-argument binders into {name}`TermBinder.pair`
 and reifies the lambda body. -/
@@ -376,21 +359,16 @@ private def reifyLambda (rules : List Translation.Rule) (packageNamespace : Lean
     match expression with
     | .lam name domain body binderInfo =>
       Lean.Meta.withLocalDecl name binderInfo domain fun parameter ↦ do
-        let codomain ← match expected with
-          | some type => do
-            match ← unfoldFunction? rules type with
-            | some (.forallE _ _ result _) => pure (some (result.instantiate1 parameter))
-            | _ => pure none
-          | none => pure none
+        let codomain := match ← expected.bindM (unfoldFunction? rules) with
+          | some (.forallE _ _ result _) => some (result.instantiate1 parameter)
+          | _ => none
         let id := parameter.fvarId!
         reifyLambda rules packageNamespace fuel remaining codomain (id :: fvars)
           ((id, { name, domain, used := body.hasLooseBVar 0 }) :: binders)
           (body.instantiate1 parameter) source
     | _ =>
-      let type ← match expected with
-        | some type => pure type
-        | none => Lean.Meta.inferType expression
-      let expanded ← etaExpand rules (remaining + 1) type expression
+      let expanded ← etaExpand rules (← expected.getDM (Lean.Meta.inferType expression)) expression
+        (remaining + 1)
       if expanded != expression then
         reifyLambda rules packageNamespace fuel (remaining + 1) expected fvars binders expanded
           source
@@ -404,12 +382,12 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
     Nat → Option Lean.Expr → Lean.Expr → (cap : Nat := 0) → Lean.MetaM TermTree
   | 0, _, expression, _ => Lean.throwError (Refusal.render (.fuel expression))
   | fuel + 1, expected, expression, cap => do
-    -- A non-function argument whose calling arity differs from the parameter arity is eta-expanded
-    -- to match.
+    -- A value other than a function, at a place that takes parameters at once, takes them at once
+    -- by an eta-expansion where its type takes another number of them.
     if cap > 0 && !expression.isLambda && !expression.isLet then
       let actualType ← Lean.Meta.inferType expression
       if (← arityOf rules 64 actualType) != cap then
-        let expanded ← etaExpand rules cap (expected.getD actualType) expression
+        let expanded ← etaExpand rules (expected.getD actualType) expression cap
         if expanded != expression then
           return ← reifyTerm rules packageNamespace fuel expected expanded cap
     match expression with
@@ -417,11 +395,8 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
     | .lit (.natVal value) => return .literal value expression
     | .lit (.strVal value) => return .text value expression
     | .lam .. =>
-      let arity ← if cap > 0 then pure cap else
-        let type ← match expected with
-          | some type => pure type
-          | none => Lean.Meta.inferType expression
-        pure (max 1 (← arityOf rules 64 type))
+      let arity ← if cap > 0 then pure cap else do
+        pure (max 1 (← arityOf rules 64 (← expected.getDM (Lean.Meta.inferType expression))))
       reifyLambda rules packageNamespace fuel arity expected [] [] expression expression
     | .letE name type value body _ =>
       let tree ← reifyTerm rules packageNamespace fuel (some type) value
@@ -430,13 +405,15 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
           (← reifyTerm rules packageNamespace fuel expected (body.instantiate1 binding) cap)
           expression
     | _ =>
-      let .const name _ := expression.getAppFn | do
-        if expression.isApp then
-          let fn := expression.getAppFn
-          let headTree ← reifyTerm rules packageNamespace fuel none fn
-          return ← reifyExtra rules packageNamespace fuel expected cap fn headTree
-            expression.getAppArgs.toList
-        return .other expression
+      let function := expression.getAppFn
+      let arguments := expression.getAppArgs.toList
+      -- The application of the function to its first arguments, called with the rest.
+      let callRest := fun (count : Nat) ↦ do
+        let head := Lean.mkAppN function (arguments.take count).toArray
+        reifyExtra rules packageNamespace fuel expected cap head
+          (← reifyTerm rules packageNamespace fuel none head) (arguments.drop count)
+      let .const name _ := function
+        | if expression.isApp then callRest 0 else return .other expression
       if let some (pair, fields, alternative) ← matchPair? rules fuel expression then
         let tree ← reifyTerm rules packageNamespace fuel none pair
         let destructured ← Lean.Meta.lambdaBoundedTelescope alternative 2 fun components body ↦ do
@@ -445,49 +422,46 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
             (← second.getUserName) (← reifyTerm rules packageNamespace fuel expected body cap)
             expression)
         if let some tree := destructured then return tree
-      let fn := expression.getAppFn
-      let arguments := expression.getAppArgs.toList
-      let splitAt := fun (n : Nat) ↦ do
-        let base := Lean.mkAppN fn (arguments.take n).toArray
-        let baseTree ← reifyTerm rules packageNamespace fuel none base
-        reifyExtra rules packageNamespace fuel expected cap base baseTree (arguments.drop n)
-      let information ← Lean.Meta.getFunInfoNArgs fn arguments.length
+      let information ← Lean.Meta.getFunInfoNArgs function arguments.length
+      let explicit := (List.range arguments.length).map fun index ↦
+        (information.paramInfo[index]?.map (·.isExplicit)).getD true
       let domain : Translation.Domain := match arguments.head?.map Lean.Expr.getAppFn with
         | some (Lean.Expr.const domain _) => .constant domain
         | some (Lean.Expr.fvar _) => .parameter
         | _ => .every
       let rule := Translation.ruleOf? rules name arguments.length domain
       if rule.isNone then
-        -- Over-applied rule (such as `(bif flag then f else g) x y`): split at the rule arity.
-        if let some prefixRule := rules.find? fun r ↦
-            r.constant == name && r.arity < arguments.length &&
-              Translation.ruleOf? rules name r.arity domain == some r then
-          return ← splitAt prefixRule.arity
-        -- Under-applied primitive rule (such as `Char.toUpper` or `Bool.not` passed as a callback):
-        -- eta-expand to the rule arity.
-        if let some primRule := rules.find? fun r ↦
-            r.constant == name && arguments.length < r.arity &&
-              r.action matches .primitive _ &&
-              (r.domain == .every || r.domain == domain) then
-          let expanded ← etaExpand rules (primRule.arity - arguments.length)
-            (← Lean.Meta.inferType expression) expression
+        -- A constant applied to more arguments than its rule takes calls the value of the rule with
+        -- the rest.
+        if let some prefixRule := rules.find? fun candidate ↦
+            candidate.constant == name && candidate.arity < arguments.length &&
+              Translation.ruleOf? rules name candidate.arity domain == some candidate then
+          return ← callRest prefixRule.arity
+        -- A primitive applied to fewer arguments than its rule takes takes the rest by an
+        -- eta-expansion.
+        if let some primitiveRule := rules.find? fun candidate ↦
+            candidate.constant == name && arguments.length < candidate.arity &&
+              candidate.action matches .primitive _ &&
+              (candidate.domain == .every || candidate.domain == domain) then
+          let expanded ← etaExpand rules (← Lean.Meta.inferType expression) expression
+            (primitiveRule.arity - arguments.length)
           if expanded != expression then
             return ← reifyTerm rules packageNamespace fuel expected expanded cap
-      let declared ← Lean.Meta.inferType fn
+      let declared ← Lean.Meta.inferType function
+      let parameters ← parameterAritiesOf rules 64 declared
       let head ← if rule.isNone then headOf packageNamespace name expected arguments else pure .plain
-      -- Partial or over-application of an exported function, or a projection applied to arguments.
+      -- A function of the theory applied to fewer explicit arguments than it takes takes the rest by
+      -- an eta-expansion, and one applied to more, as a field applied to arguments, calls its value
+      -- with the rest.
       if head matches .function _ false then
-        let (declaredTotal, declaredExplicit) ← declaredArityOf rules 64 declared
-        let explicitProvided := (arguments.zipIdx.filter fun (_, index) ↦
-          (information.paramInfo[index]?.map (·.isExplicit)).getD true).length
-        if explicitProvided > 0 && explicitProvided < declaredExplicit then
-          let expanded ← etaExpand rules (declaredExplicit - explicitProvided)
-            (← Lean.Meta.inferType expression) expression
+        let missing := parameters.countP (·.1) - explicit.count true
+        if explicit.contains true && missing > 0 then
+          let expanded ← etaExpand rules (← Lean.Meta.inferType expression) expression missing
           return ← reifyTerm rules packageNamespace fuel expected expanded cap
-        if arguments.length > declaredTotal && declaredTotal > 0 then
-          return ← splitAt declaredTotal
-      if let .projection _ numParams := head then
-        if arguments.length > numParams + 1 then return ← splitAt (numParams + 1)
+        if arguments.length > parameters.length && !parameters.isEmpty then
+          return ← callRest parameters.length
+      if let .projection _ count := head then
+        if arguments.length > count + 1 then return ← callRest (count + 1)
       let domains ← domainsOf arguments declared
       -- The function that maps an option, a sum, a computation, two computations, or a stream in a
       -- monad, or that a computation binds, by the indices of the function and of the values, and
@@ -515,7 +489,7 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
             let (function, type) ← mappedFunctionOf rules fuel codomain
               (valueIndices.filterMap (arguments[·]?)) function
             pure (arguments.set functionIndex function,
-              match type with | some t => domains.set functionIndex (some t) | none => domains)
+              type.elim domains (domains.set functionIndex ∘ some))
           | none => pure (arguments, domains)
         | none =>
           let domains ← match rule, expected with
@@ -542,12 +516,11 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
               domains.set kept (some (.forallE binder argument codomain binderInfo))
             | _, _ => domains)
         | _, _ => pure domains
-      -- Every polymorphic argument takes at most the stage arity of its declared parameter type.
-      let caps ← parameterAritiesOf rules arguments.length declared
-      let trees ← (arguments.zip (domains.zip caps)).mapM fun (argument, domain, argCap) ↦
-        reifyTerm rules packageNamespace fuel domain argument argCap
-      let typed := trees.zipIdx.map fun (tree, index) ↦
-        TermArgument.mk tree ((information.paramInfo[index]?.map (·.isExplicit)).getD true)
+      -- Every argument takes at once the parameters that the parameter of the declaration takes at
+      -- once, so an argument at a type parameter takes its parameters one at a time.
+      let trees ← (arguments.zip domains).zipIdx.mapM fun ((argument, domain), index) ↦
+        reifyTerm rules packageNamespace fuel domain argument (capOf parameters index)
+      let typed := (trees.zip explicit).map fun (tree, isExplicit) ↦ TermArgument.mk tree isExplicit
       match rule with
       | some rule =>
         let fields ← match rule.action, arguments with

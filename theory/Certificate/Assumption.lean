@@ -19,7 +19,7 @@ import all TypeScript.Template
 The module defines what a value of JavaScript represents: the value of Lean of a semantic type of
 the covered fragment that it stands for, the data of Effect and the structures of the theory by a
 representation that the assumptions constrain and the rest by their values in JavaScript, and, for
-every primitive of the covered fragment, the assumption of its rule of Effect as a proposition:
+every primitive, the assumption of its rule of Effect as a proposition:
 that the expression that its template takes at the expressions of the arguments evaluates to a
 value that represents the meaning of the primitive at the values that those expressions represent.
 The module proves the assumption of every rule whose template is an operator or a literal of
@@ -54,15 +54,12 @@ of the theory that takes several parameters is called with all its arguments at 
 representation of a call states apart.
 
 An assumption speaks of the expressions of the arguments and of the meaning of a primitive that
-{name}`Translator.Core.Primitive.denote` gives, via {name}`Translator.Core.Primitive.signature?`,
-so it states the sentence of its rule in the terms of the meaning of the core, and holds of every
-semantic type that the primitive takes. An assumption of an operation of a monad, and of a stream
-or a resumption in a monad, speaks of the monad of the interpretation and its instance, whichever
-they are, so what a computation of Effect is lies in the representation alone, which lifts what
-represents the values of a computation.
-
-A primitive outside the covered fragment has no assumption that would hold, as no value represents
-its meaning, so its assumption is the proposition that is false.
+{name}`Translator.Core.Primitive.denote` gives, via {name}`Translator.Core.Primitive.signature?`, so
+it states the sentence of its rule in the terms of the meaning of the core, and holds of every
+semantic type that the primitive takes, and of none for a primitive that the meaning leaves out. An
+assumption of an operation of a monad, and of a stream or a resumption in a monad, speaks of the
+monad of the interpretation and its instance, whichever they are, so what a computation of Effect is
+lies in the representation alone, which lifts what represents the values of a computation.
 -/
 
 @[expose] public section
@@ -241,12 +238,9 @@ def Assumption (primitive : Primitive) : Prop :=
       Writes .rationalLiteral [.literal (.bigInt n)] expression →
       Computes host representation environment expression .rational
         ((Primitive.denote.{0} .rationalLiteral).down n)
-  else if primitive.covered then
-    ∀ inferred type domains operation,
-      primitive.signature? interpretation inferred type = some ⟨domains, operation⟩ →
-      ∀ environment, ComputesOp host representation primitive environment domains type
-        operation []
-  else False
+  else ∀ inferred type domains operation,
+    primitive.signature? interpretation inferred type = some ⟨domains, operation⟩ →
+    ∀ environment, ComputesOp host representation primitive environment domains type operation []
 
 /-- Extracts the instantiated expression from a {name}`Writes` witness for an implemented rule. -/
 private theorem writes_eq {primitive : Primitive} {template : TypeScript.Template}

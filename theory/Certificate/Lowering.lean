@@ -769,12 +769,14 @@ theorem computes_of_denoteApplied {environment : Environment} {context : Context
     ComputesOp host representation primitive environment domains codomain (f values) accumulated →
     Writes primitive (accumulated ++ expressions) expression →
     Computes host representation environment expression codomain (meaning values)
-  | [], [], _, .nil, _, _, _, .nil, denoted, op, writes => by
-    cases denoted; exact op expression (by simpa using writes)
-  | _ :: _, _ :: _, _, .cons domain _, _, _, _, .cons keep restKeeps, denoted, op, writes => by
-    obtain ⟨argMeaning, argDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+  | [], [], _, .nil, _, _, _, .nil, denoted, computes, writes => by
+    cases denoted; exact computes expression (by simpa using writes)
+  | _ :: _, _ :: _, _, .cons domain _, _, _, _, .cons keep restKeeps, denoted, computes,
+    writes => by
+    obtain ⟨argumentMeaning, argumentDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     exact computes_of_denoteApplied restKeeps denoted
-      (op _ _ (keep domain argMeaning argDenoted)) (by simpa [List.append_assoc] using writes)
+      (computes _ _ (keep domain argumentMeaning argumentDenoted))
+      (by simpa [List.append_assoc] using writes)
   | [], [], _, .cons _ _, _, _, _, _, denoted, _, _
   | _ :: _, _ :: _, _, .nil, _, _, _, _, denoted, _, _ => by cases denoted
 
@@ -795,12 +797,10 @@ theorem keeps_primitive {environment : Environment} {context : Context}
   change (if primitive = .rationalLiteral then _ else _) = some meaning at denoted
   simp only [literal, ↓reduceIte] at denoted
   simp only [Assumption, literal, ↓reduceIte] at assumed
-  split at assumed
-  · obtain ⟨inferred, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨⟨domains, operation⟩, signed, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    exact computes_of_denoteApplied host representation keeps denoted
-      (assumed inferred type domains operation signed environment) writes
-  · exact False.elim assumed
+  obtain ⟨inferred, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+  obtain ⟨⟨domains, operation⟩, signed, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+  exact computes_of_denoteApplied host representation keeps denoted
+    (assumed inferred type domains operation signed environment) writes
 
 /-- The lowering of the binders of a function succeeds only where no binder binds {lit}`undefined`
 and every pattern lowers to the binding of its parameter. -/

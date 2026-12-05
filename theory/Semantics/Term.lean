@@ -302,6 +302,15 @@ def SemanticType.ofParameters : List SemanticType → SemanticType → SemanticT
   | [], codomain => codomain
   | parameters, codomain => .function (.ofList parameters) codomain
 
+/-- Gives the semantic type of the value that a value of a semantic type gives called with a number
+of arguments at once: the type itself for none, the codomain of a function of as many parameters,
+and the codomain of a morphism for one. -/
+def SemanticType.called? : SemanticType → ℕ → Option SemanticType
+  | type, 0 => some type
+  | .function domains codomain, count => if count = domains.length then some codomain else none
+  | .morphism _ codomain, 1 => some codomain
+  | _, _ => none
+
 mutual
 
 /-- Gives the semantic type that a type of the core reads as, or none where it has none: a type
@@ -540,14 +549,7 @@ def Term.type? (context : Context) : Term → Option SemanticType
     match ← Term.type? context function with
     | .morphism _ codomain => some codomain
     | _ => none
-  | .call function [] => Term.type? context function
-  | .call function arguments => do
-    match ← Term.type? context function with
-    | .function domains codomain =>
-      if arguments.length == domains.length then some codomain else none
-    | .morphism _ codomain =>
-      if arguments.length == 1 then some codomain else none
-    | _ => none
+  | .call function arguments => do (← Term.type? context function).called? arguments.length
   | .lambda binders body _ => do
     let (domains, codomain) ← extendBindersType? interpretation.types
       (fun extended ↦ Term.type? extended body) context binders
@@ -559,12 +561,7 @@ def Term.type? (context : Context) : Term → Option SemanticType
     Term.type? ((name, ← Term.type? context value) :: context) body
   | .construct reference none _ => some (.named reference)
   | .global reference arguments => do
-    let ⟨globalType, _⟩ ← interpretation.globals.lookup reference
-    if arguments.isEmpty then some globalType
-    else match globalType with
-      | .function domains codomain =>
-        if arguments.length == domains.length then some codomain else none
-      | _ => none
+    (← interpretation.globals.lookup reference).1.called? arguments.length
   | .primitive .rationalLiteral _ | .primitive .rationalNegate _ | .primitive .rationalAdd _
   | .primitive .rationalSubtract _ | .primitive .rationalMultiply _
   | .primitive .rationalQuotient _ | .primitive .rationalMinimum _
@@ -610,13 +607,6 @@ def Term.type? (context : Context) : Term → Option SemanticType
   | .primitive .monadicStreamScan [_, state, _] =>
     return .monadicStream (← Term.type? context state)
   | _ => none
-
-/-- Tells whether the certificate covers the rule of a primitive. -/
-def Primitive.covered : Primitive → Bool
-  | .sequenceMap | .streamZip | .streamCons | .streamTail | .sequenceDestruct | .streamConst
-  | .sequenceNil | .sequenceCons | .computationFail | .resumptionOutputs
-  | .monadicResumptionOutputs => false
-  | _ => true
 
 /-- Infers the auxiliary semantic types that a primitive application takes from its arguments, or
 none where an argument lacks the expected head type. -/

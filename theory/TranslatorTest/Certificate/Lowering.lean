@@ -87,8 +87,8 @@ a type error of the kernel.
 
 The assumptions of the rules whose templates are operators or literals of JavaScript are theorems
 of the certificate, so the theorem discharges them by those theorems and rests on the rest alone. A
-body that applies a primitive whose assumption the certificate does not state yet, which is the
-proposition that is false, is left out, as the theorem would hold of it for no reason.
+body that applies a primitive that the meaning of the core leaves out, whose assumption holds of
+no signature, is left out, as the theorem would hold of it for no reason.
 
 The forms of the fragment that no function of the theory takes are checked on terms of their own:
 the call without arguments of a declaration that takes type parameters alone, by the theorem at an
@@ -111,8 +111,8 @@ def provedPrimitives : List Core.Primitive :=
     .characterNotEquals, .booleanOr, .booleanCond, .booleanImplies, .booleanExclusiveOr,
     .booleanEquivalent, .booleanDifference]
 
-/-- Gives the primitives whose assumption the certificate does not state yet, the proposition that
-is false. -/
+/-- Gives the primitives that the meaning of the core leaves out, whose assumption holds of no
+signature. -/
 def unstatedPrimitives : List Core.Primitive :=
   [.sequenceMap, .streamZip, .streamCons, .streamTail, .sequenceDestruct, .streamConst,
     .sequenceNil, .sequenceCons, .computationFail, .resumptionOutputs, .monadicResumptionOutputs]
