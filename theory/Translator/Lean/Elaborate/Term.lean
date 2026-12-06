@@ -95,23 +95,6 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
   | fuel + 1, term =>
     let erase := Core.Term.atIdentity name fuel
     match term with
-    | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ | .unit
-      | .numeral .. => pure term
-    | .array elements => return .array (← elements.mapM erase)
-    | .element inner index => return .element (← erase inner) index
-    | .field inner field => return .field (← erase inner) field
-    | .pair fields first second => return .pair fields (← erase first) (← erase second)
-    | .call function arguments => return .call (← erase function) (← arguments.mapM erase)
-    | .morphism function => return .morphism (← erase function)
-    | .functorMap functor morphism => return .functorMap functor (← erase morphism)
-    | .applyMorphism morphism argument =>
-      return .applyMorphism (← erase morphism) (← erase argument)
-    | .lambda binders body result => return .lambda binders (← erase body) result
-    | .bind bound value body => return .bind bound (← erase value) (← erase body)
-    | .construct reference carrier fields =>
-      return .construct reference carrier (← fields.mapM fun (field, value) ↦ do
-        return (field, ← erase value))
-    | .global reference arguments => return .global reference (← arguments.mapM erase)
     | .primitive .monadPure [value] => erase value
     | .primitive .monadMap [function, value] | .primitive .monadBind [value, function] => do
       let value ← erase value
@@ -136,7 +119,7 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
         else return .bind firstBound first (.bind secondBound second body)
       | .global ref [] => return .global ref [first, second]
       | function => return .call function [first, second]
-    | .primitive primitive arguments => return .primitive primitive (← arguments.mapM erase)
+    | term => term.descendM fun _ sub _ ↦ erase sub
 
 /-- Gives the domain of the first argument of an application: the constant that it applies, a
 parameter, or none of both. -/

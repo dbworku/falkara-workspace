@@ -10,6 +10,7 @@ meta import Translator.Fresh
 meta import TypeScript.Print
 meta import Translator.Lean.Body
 meta import Translator.Lean.Reify.Declaration
+meta import Translator.Target.Effect.Module
 meta import Translator.Translate
 import Binding.Effect.Cli.Filename
 import Binding.Effect.Model
@@ -365,18 +366,32 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
       return .ok s!"{certified}, its meaning by a congruence"
   return .error "the kernel refuses the certificate"
 
+/-- Gives the modules of the core that the modules of functions of a package take, as the translator
+reads them whole, by their modules of the theory, beside the heartbeats of a command. -/
+def implementedModulesOf (package : Lean.Name) (names : List Lean.Name) :
+    Lean.MetaM (List (Lean.Name × Core.Module Core.TypeTerm Core.Argument Core.Schema)) :=
+  withTheReader Lean.Core.Context ({ · with maxHeartbeats := 0 }) do
+    let modules ← names.mapM fun name ↦ return (← declarationReferenceOf package name).module
+    modules.eraseDups.mapM fun module ↦ return (module, ← implementedModuleOf package module)
+
 /-- Gives how the certificate of the declaration applies to a function of a package with a body, at
-the monad of the function or at the identity monad, against the definition as the round trip states
-it, or the reason why it does not apply. -/
+the monad of the function or at the identity monad, simplified within its module as the translator
+writes it, against the definition as the round trip states it, or the reason why it does not
+apply. -/
 def declarationCertificateOf (bundles : List (Core.Reference ×
       List (Core.TypeParameter Core.Argument) × List (Core.Field Core.TypeTerm)))
+    (modules : List (Lean.Name × Core.Module Core.TypeTerm Core.Argument Core.Schema))
     (package name : Lean.Name) (body : Core.Body) (atIdentity : Bool) :
     Lean.Elab.TermElabM (Except String String) := do
-  let some signature := (← declarationsOf package name).findSome? fun
+  let some (monad, signature) := (← declarationsOf package name).findSome? fun
       | .function _ _ _ _ monad signature _ =>
-        if (monad == some .identity) == atIdentity then some signature else none
+        if (monad == some .identity) == atIdentity then some (monad, signature) else none
       | _ => none
     | return .error "the function has no declaration at the monad"
+  let reference ← declarationReferenceOf package name
+  let some module := modules.lookup reference.module
+    | return .error "the module of the function has no module of the core"
+  let body := Effect.simplifiedOf module reference monad body
   withStatement bundles package name body atIdentity fun quantified interpretation type meaning ↦ do
     let (types, result) := match body.parameters.length, type with
       | 0, rest => ([], rest)
@@ -386,8 +401,7 @@ def declarationCertificateOf (bundles : List (Core.Reference ×
     let values := Lean.mkApp2 (Lean.mkConst ``Core.Context.Denotation) typesOf
       (Lean.toExpr ([] : Core.Context))
     certify quantified interpretation body signature types result
-      (Lean.mkLambda `values .default values meaning) (← declarationReferenceOf package name).module
-      (some name)
+      (Lean.mkLambda `values .default values meaning) reference.module (some name)
 
 end
 
@@ -423,11 +437,16 @@ info: [("Falkara.Presentation.Tristimulus.add",
   let names ← declarations.filterM fun (_, name) ↦ return (← kindOf name) matches .function
   let context : Elaborate.TermContext :=
     { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
-  names.mapM fun (package, name) ↦ do
+  let modules ← [`Falkara.Presentation, `Falkara.Cli].flatMapM fun package ↦
+    implementedModulesOf package (names.filterMap fun (found, name) ↦
+      if found == package then some name else none)
+  -- Every function takes the heartbeats of a command of its own.
+  names.mapM fun (package, name) ↦ Lean.withCurrHeartbeats do
     match ← bodyOf context package name with
     | .error _ => return (name.toString, "the body has no term of the core")
     | .ok body =>
-      let certificate := declarationCertificateOf (← bundlesOf package) package name body false
+      let certificate :=
+        declarationCertificateOf (← bundlesOf package) modules package name body false
       return (name.toString, match ← Lean.withoutModifyingEnv certificate with
         | .ok result | .error result => result)
 
@@ -530,14 +549,16 @@ info: [("Falkara.Simulation.MealyMachine.behavior",
   let context : Elaborate.TermContext :=
     { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
   let bundles ← bundlesOf `Falkara.Simulation
+  let modules ← implementedModulesOf `Falkara.Simulation
+    (← names.filterM fun name ↦ return (← kindOf name) matches .function)
   -- Every function takes the heartbeats of a command of its own.
   names.flatMapM fun name ↦ Lean.withCurrHeartbeats do
     unless (← kindOf name) matches .function do return []
     let .ok body ← bodyOf context `Falkara.Simulation name
       | return [(name.toString, "the body has no term of the core")]
     let certifyAt := fun (atIdentity : Bool) (term : Core.Term) ↦ do
-      match ← Lean.withoutModifyingEnv (declarationCertificateOf bundles `Falkara.Simulation name
-          { body with term } atIdentity) with
+      match ← Lean.withoutModifyingEnv (declarationCertificateOf bundles modules
+          `Falkara.Simulation name { body with term } atIdentity) with
       | .ok result | .error result => return result
     let generic ← certifyAt false body.term
     match ← functionMonadsOf rules (← Lean.getConstInfo name) with

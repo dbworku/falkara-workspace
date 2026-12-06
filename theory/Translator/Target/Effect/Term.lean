@@ -124,12 +124,6 @@ def bindingOf : Core.Pattern → Except Refusal TypeScript.Binding
     return .object [(firstName, ← bindingOf first), (secondName, ← bindingOf second)]
   | .unit => throw .unitComponent
 
-/-- Gives the names that a pattern of the core binds, in order. -/
-def boundOf : Core.Pattern → List String
-  | .name name => [name]
-  | .pair _ first second => boundOf first ++ boundOf second
-  | .unit => []
-
 mutual
 
 /-- Tells whether the binders of a term bind names of their own: whether no binding binds a name of
@@ -143,7 +137,7 @@ def ownNames (scope : List String) : Core.Term → Bool
     ownNames scope first && ownNames scope second
   | .call function arguments => ownNames scope function && ownNamesAll scope arguments
   | .lambda binders body _ =>
-    let bound := binders.flatMap fun binder ↦ boundOf binder.pattern
+    let bound := binders.flatMap fun binder ↦ binder.pattern.names
     decide bound.Nodup && ownNames (bound ++ scope) body
   | .bind name value body =>
     !scope.contains name && ownNames scope value && ownNames (name :: scope) body
@@ -216,7 +210,7 @@ def lowerBinders (typeContext : Context) :
     List Core.Binder → Except Refusal (List TypeScript.Parameter)
   | [] => pure []
   | binder :: rest =>
-    if (boundOf binder.pattern).any TypeScript.isForbiddenBinder then throw .forbiddenBinder else do
+    if binder.pattern.names.any TypeScript.isForbiddenBinder then throw .forbiddenBinder else do
     let binding ← bindingOf binder.pattern
     let parameter := TypeScript.Parameter.mk binding (binder.type.map (lowerType typeContext))
     return parameter :: (← lowerBinders typeContext rest)
@@ -270,7 +264,7 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
       | [⟨.unit, _⟩] => pure []
       | binders => lowerBinders typeContext binders
     -- Every name that a binder binds shadows a variable of the same name.
-    let bound := binders.flatMap fun binder ↦ boundOf binder.pattern
+    let bound := binders.flatMap fun binder ↦ binder.pattern.names
     let body ← lowerBody { context with readers := context.readers.filter (!bound.contains ·.1) }
       body
     -- The type of the value is written only where TypeScript would infer the literal in its place,

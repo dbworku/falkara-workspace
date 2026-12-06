@@ -9,6 +9,7 @@ public import Core.Declaration
 public import Translator.Refusal
 public import Translator.Target.Effect.Type
 
+import Translator.Fresh
 import Translator.Target.Effect.Body
 import Translator.Target.Effect.Shape
 import Translator.Target.Effect.Term
@@ -19,10 +20,17 @@ import TypeScript.Template
 
 The module defines the declarations of TypeScript of a module of the core, the module of the
 package itself: every declaration in the order of the module, every function with its
-implementation alone, which carries its documentation and its type, and every instance with the
-action of its functor with its implementation.
+implementation alone, which carries its documentation and its type, of its body as the
+simplification of the core gives it, and every instance with the action of its functor with its
+implementation.
 
 ## Implementation Notes
+
+The simplification of the body of a function inlines the functions of its own module alone, whose
+terms the module holds, and none where the function is written at the monad of the computations, as
+an inlined term would call a function in a monad at the monad of the caller. The round trip of the
+translator reads the body before the simplification, and the certificate of the declaration takes
+the simplified body, so each checks the body that its target takes.
 
 An instance takes the type parameters of its functor and an instance of every functor among them,
 such as the functors of a composite, whose action on morphisms it applies, named as the functor in
@@ -78,11 +86,29 @@ def instanceImplementationOf (context : Context) (functorClass : Option Core.Ref
   return [.constant (some (documentationOf documentation)) (!reserved) binding none value] ++
     if reserved then [.exportAs binding name] else []
 
+/-- Gives the body of a function of a module of the core as the module writes it: its term
+simplified, with the functions of the module that no monad writes to inline outside the monad of
+the computations, and with a name of its own for every binder again. -/
+def simplifiedOf (module : Core.Module Core.TypeTerm Core.Argument Core.Schema)
+    (reference : Core.Reference) (monad : Option Core.FunctionMonad) (body : Core.Body) :
+    Core.Body :=
+  let functions := fun called ↦ if monad matches some (.computation ..) then none else
+    module.declarations.findSome? fun
+      | .function found _ _ _ none _ (some callee) =>
+        if found = called then some (callee.parameters, callee.term) else none
+      | _ => none
+  -- The names that the implementation of the function keeps for itself, as the reading keeps them.
+  Core.Body.freshen ["args", "piped", match reference.declaration with
+      | .str _ last => last
+      | _ => ""]
+    { body with term := body.term.simplified functions 8 }
+
 /-- Gives the declarations of TypeScript of a module of the core, every declaration in the order of
 the module, given the functions that the modules of the package declare, by their modules and their
-names, and the bundled structures of the other modules of the theory: a function with its
-implementation alone, which carries its documentation and its type, and an instance with its
-implementation, or refuses with the reason of the first body without an implementation. -/
+names, and the bundled structures of the other modules of the theory: a function with the
+implementation alone of its simplified body, which carries its documentation and its type, and an
+instance with its implementation, or refuses with the reason of the first body without an
+implementation. -/
 def lowerModule (context : Context) (module : Core.Module Core.TypeTerm Core.Argument Core.Schema)
     (functions : List (Lean.Name × String) := []) (bundles : List Core.Reference := []) :
     Except Refusal (List TypeScript.Statement) := do
@@ -94,7 +120,8 @@ def lowerModule (context : Context) (module : Core.Module Core.TypeTerm Core.Arg
     | .function reference documentation typeParameters bundledParameters monad signature
         (some body) =>
       return [← implementationOf context bundles functions reference documentation
-        (typeParameters ++ bundledParameters) monad signature body]
+        (typeParameters ++ bundledParameters) monad signature
+        (simplifiedOf module reference monad body)]
     -- A function without a body is no declaration of a module, as a function of the theory takes
     -- its body from the theory or a refusal.
     | .function .. => return []

@@ -81,48 +81,20 @@ def Binder.freshenAll (scope : List String) :
     let (rest, renamedRest) ← Binder.freshenAll scope rest
     return ({ binder with pattern } :: rest, renamedRest ++ renamed)
 
-mutual
-
 /-- Gives a term whose binders bind names of their own, given the names that the function keeps for
 itself and the name in scope that every variable in scope is read by, the innermost first: a binding
 keeps its name where no name in scope takes it, and takes a fresh one otherwise. -/
-def Term.freshen (kept : List String) (names : List (String × String)) : Term → Term
+def Term.freshen (kept : List String) (names : List (String × String)) (term : Term) : Term :=
+  match term with
   | .bound given => .bound ((names.lookup given).getD given)
-  | .array elements => .array (Term.freshenAll kept names elements)
-  | .element term index => .element (term.freshen kept names) index
-  | .field term label => .field (term.freshen kept names) label
-  | .pair fields first second => .pair fields (first.freshen kept names) (second.freshen kept names)
-  | .call function arguments =>
-    .call (function.freshen kept names) (Term.freshenAll kept names arguments)
-  | .morphism function => .morphism (function.freshen kept names)
-  | .applyMorphism applied argument =>
-    .applyMorphism (applied.freshen kept names) (argument.freshen kept names)
   | .lambda binders body result =>
     let (binders, renamed) := (Binder.freshenAll (kept ++ names.map (·.2)) binders).run' [] |>.run
     .lambda binders (body.freshen kept (renamed ++ names)) result
   | .bind given value body =>
     let chosen := freshName (kept ++ names.map (·.2)) given
     .bind chosen (value.freshen kept names) (body.freshen kept ((given, chosen) :: names))
-  | .construct reference carrier fields =>
-    .construct reference carrier (Term.freshenFields kept names fields)
-  | .global reference arguments => .global reference (Term.freshenAll kept names arguments)
-  | .primitive operation arguments => .primitive operation (Term.freshenAll kept names arguments)
-  | .functorMap functor mapped => .functorMap functor (mapped.freshen kept names)
-  | term@(.sample _) | term@(.natural _) | term@(.number _) | term@(.character _)
-  | term@(.text _) | term@.unit | term@(.numeral ..) => term
-
-/-- Gives terms whose binders bind names of their own. -/
-def Term.freshenAll (kept : List String) (names : List (String × String)) : List Term → List Term
-  | [] => []
-  | term :: rest => term.freshen kept names :: Term.freshenAll kept names rest
-
-/-- Gives the values of fields whose binders bind names of their own. -/
-def Term.freshenFields (kept : List String) (names : List (String × String)) :
-    List (String × Term) → List (String × Term)
-  | [] => []
-  | (label, term) :: rest => (label, term.freshen kept names) :: Term.freshenFields kept names rest
-
-end
+  | term => term.descend fun _ sub _ ↦ sub.freshen kept names
+termination_by sizeOf term
 
 /-- Gives a body whose parameters and binders bind names of their own and differ from every name
 that the function keeps for itself. -/

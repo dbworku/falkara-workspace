@@ -114,7 +114,7 @@ theorem lowerBinders_names {typeContext : Effect.Context} :
     have pValid := valid parameter (List.mem_cons_self ..)
     have rValid : ∀ p ∈ rest, TypeScript.isForbiddenBinder p = false :=
       fun p m ↦ valid p (List.mem_cons_of_mem _ m)
-    simp only [List.map_cons, Effect.lowerBinders, Effect.boundOf, List.any_cons, List.any_nil,
+    simp only [List.map_cons, Effect.lowerBinders, Pattern.names, List.any_cons, List.any_nil,
       Bool.or_false, pValid, Bool.false_eq_true, ↓reduceIte, Effect.bindingOf, Option.map_none,
       lowerBinders_names rValid, bind, Except.bind, pure, Except.pure]
 
@@ -573,9 +573,9 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
           have binders := lowerBinders_names (typeContext :=
             { theory := context.theory, mainModule := Lean.Name.anonymous, channels := false })
             (bodyParams ▸ allValid)
-          have hFlat : List.flatMap (fun b : Binder ↦ Effect.boundOf b.pattern)
+          have hFlat : List.flatMap (fun b : Binder ↦ b.pattern.names)
               (.mk (.name first) none :: rest.map (fun p : String ↦ Binder.mk (.name p) none)) =
-              first :: rest := by simp [List.flatMap_map, Effect.boundOf]
+              first :: rest := by simp [List.flatMap_map, Pattern.names]
           simp only [List.map_cons] at binders
           rw [Body.lambda, bodyParams]
           simp only [ctx, List.map_cons, Effect.lowerBody, List.filter_nil, Option.filter_none,
@@ -584,7 +584,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
           rw [Body.lambda, bodyParams]
           have hFlat : List.flatMap (fun a : String ↦ [a]) rest = rest := by simp
           simp only [Effect.ownNames, List.map_cons, List.flatMap_cons, List.flatMap_map,
-            Effect.boundOf, hFlat, List.cons_append, List.nil_append, List.append_nil,
+            Pattern.names, hFlat, List.cons_append, List.nil_append, List.append_nil,
             Bool.and_eq_true, decide_eq_true_eq]
           exact ⟨by rwa [← bodyParams], by rwa [← bodyParams]⟩
         obtain ⟨_, evaluated, represents⟩ := computes_of_lowerBody host representation rfl
@@ -675,7 +675,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
           (scope := [(param, .undefined)]) (blocked := [])
           (fun _ m r ↦ by
             simp only [List.mem_singleton] at m; subst m
-            exact absent_of_captureFree free r (by simp [Term.boundNames, Effect.boundOf]) rfl)
+            exact absent_of_captureFree free r (by simp [Term.boundNames, Pattern.names]) rfl)
           (fun _ h ↦ nomatch h) baseEnv
       obtain ⟨v, ev, rep⟩ := computes_of_lowerBody host representation rfl covered.2 freeTerm
         lowered assumed extEnv.1 extEnv.2.1 extEnv.2.2
