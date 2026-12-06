@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -137,19 +137,23 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
     | .primitive .monadMap [function, value] | .primitive .monadBind [value, function] => do
       let value ← erase value
       match ← erase function with
-      | .lambda [{ pattern := .name bound, .. }] body _ => return .bind bound value body
+      | function@(.lambda [{ pattern := .name bound, .. }] body _) =>
+        if Core.Term.mentions fuel bound value then return .call function [value]
+        else return .bind bound value body
       | .lambda [{ pattern := .unit, .. }] body _ => return body
       | .global ref [] => return .global ref [value]
       | function => return .call function [value]
     | .primitive .monadMap₂ [function, first, second] => do
       let first ← erase first
       let second ← erase second
-      -- The second value is bound after the first, so the two bind their names only where the
-      -- second value names no variable of the name of the first.
+      -- The bindings stand in one block, so the two bind their names only where they differ and
+      -- neither value mentions a name bound in the block before or at it.
       match ← erase function with
       | function@(.lambda [{ pattern := .name firstBound, .. },
           { pattern := .name secondBound, .. }] body _) =>
-        if Core.Term.mentions fuel firstBound second then
+        if firstBound == secondBound || Core.Term.mentions fuel firstBound first ||
+            Core.Term.mentions fuel firstBound second ||
+            Core.Term.mentions fuel secondBound second then
           return .call function [first, second]
         else return .bind firstBound first (.bind secondBound second body)
       | .global ref [] => return .global ref [first, second]

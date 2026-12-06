@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -66,23 +66,23 @@ schema runs on decoding.
 A bundled structure takes its brand and {lit}`pipe` from the primitive constructor of its root,
 which every constructor and every function that builds one calls, at every monad, so a value that a
 caller writes as an object of its fields alone is none in TypeScript. The primitive constructor
-constructs a fixed-shape object literal with {lit}`pipe`, the brand, and each named field directly,
-avoiding dynamic object spreads. The parameter of a constructor is the object of the fields that a
-caller writes, with every parameter with a default value at its default, as the interface holds the
-brand and {lit}`pipe` beside the fields.
+spreads the fields of any subtype and sets {lit}`pipe` and the brand after the spread so that no
+subtype field is dropped and no input property overrides the brand. The parameter of a constructor
+is the object of the fields that a caller writes, with every parameter with a default value at its
+default, as the interface holds the brand and {lit}`pipe` beside the fields.
 
 The primitive constructor of the root takes the fields of any structure that applies it and gives
-them with the prototype, and every other bundled structure takes a primitive constructor of its own
-at every monad, which a function of the theory calls, as TypeScript infers its type parameters from
-the type of the place of the call, which types a function among the fields whose parameters the
-theory leaves unannotated, while it infers the fields of the primitive constructor of the root from
-the fields alone, which leaves such a parameter untyped.
+them with {lit}`pipe` and the brand, and every other bundled structure takes a primitive constructor
+of its own at every monad, which a function of the theory calls, as TypeScript infers its type
+parameters from the type of the place of the call, which types a function among the fields whose
+parameters the theory leaves unannotated, while it infers the fields of the primitive constructor of
+the root from the fields alone, which leaves such a parameter untyped.
 
-The brand, the prototype, and the primitive constructor take names without the name of the
-structure where the structure takes the name of its module, {lit}`TypeId`, {lit}`Prototype`, and
-{lit}`of`, as Effect names them, and the guard is {lit}`is` followed by the name of the root, as
-{lit}`isCoalgebra`. The guard reads no type but the brand, so it names every type lambda among the
-type parameters of the root as a type lambda and every other type as {lit}`unknown`.
+The brand and the primitive constructor take names without the name of the structure where the
+structure takes the name of its module, {lit}`TypeId` and {lit}`of`, as Effect names them, and the
+guard is {lit}`is` followed by the name of the root, as {lit}`isCoalgebra`. The guard reads no type
+but the brand, so it names every type lambda among the type parameters of the root as a type lambda
+and every other type as {lit}`unknown`.
 
 A rational number takes {lit}`Rational.makeUnsafe` of Effect, which throws only on a denominator of
 0, as a rational number of Lean has a positive denominator.
@@ -261,8 +261,8 @@ def lawOf (context : Context) (law : Core.Law Core.TypeTerm) : TypeScript.Proper
         [.mk (.identifier "value") (some (lowerType context law.domain))])
       .inline (some (.keyword .boolean))
       (.expression (.call equivalence
-        [.call (.parenthesized (morphismOf context law.left)) [.identifier "value"],
-          .call (.parenthesized (morphismOf context law.right)) [.identifier "value"]])))
+        [.call (morphismOf context law.left) [.identifier "value"],
+          .call (morphismOf context law.right) [.identifier "value"]])))
 
 /-- Gives the members of TypeScript that the fields of a structure take, each a read-only property
 with its documentation comment. -/
@@ -369,17 +369,14 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
             (theoryMemberOf context.theory context.mainModule label (primitiveNameOf label)))]
     | .own primitive guard =>
       let typeId := privateNameOf reference "TypeId"
-      let prototype := privateNameOf reference "Prototype"
       let pipeable : TypeScript.TypeExpression :=
         .reference (.symbol (.effect "Pipeable" "Pipeable")) []
       let pipeProp : TypeScript.Property :=
-        .mk none "pipe" (.member (.symbol (.effect "Pipeable" "Prototype")) "pipe")
+        .spread (.symbol (.effect "Pipeable" "Prototype"))
       let brand := TypeScript.Member.computed typeId (.query (.identifier typeId))
       let fieldsType := TypeScript.TypeExpression.reference (.identifier "Fields") []
       [.constant none false typeId none (.literal (.string
           s!"~@{context.theory.toString.toLower.replace "." "/"}/{typeName}")),
-        .constant none false prototype (some (.intersection [pipeable, .object [brand]]))
-          (.object [pipeProp, .computed typeId (.identifier typeId)]),
         interfaceOf (some pipeable) [brand], made,
         .constant (some (documentationOf primitive)) true (primitiveNameOf reference) none
           (.arrow
@@ -388,13 +385,9 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
                 | .property _ name type => .property none name (broadestOf type)
                 | member => member))) none]
             [.mk (.identifier "fields") (some fieldsType)] .inline
-            (some (.intersection
-              [.object (fields.map fun field ↦
-                  .property none field.name (.indexed fieldsType (.literal (.string field.name)))),
-                .query (.identifier prototype)]))
-            (.expression (.parenthesized (.object (pipeProp :: .computed typeId (.identifier typeId)
-              :: fields.map fun field ↦
-                .mk none field.name (.member (.identifier "fields") field.name)))))),
+            (some (.intersection [fieldsType, pipeable, .object [brand]]))
+            (.expression (.object
+              [.spread (.identifier "fields"), pipeProp, .computed typeId (.identifier typeId)]))),
         .constant (some (documentationOf guard)) true s!"is{typeName}" none
           (.arrow [] [.mk (.identifier "u") (some (.keyword .unknown))] .inline
             (some (.predicate "u" (.reference (.identifier typeName)
@@ -448,7 +441,7 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
                   .mk (.identifier "that")
                     (some (kindOf functor (.reference (.identifier "X") [])))]
                 (.keyword .boolean)))]
-          .lines none (.expression (.parenthesized (.object (laws.map (lawOf context))))))]
+          .lines none (.expression (.object (laws.map (lawOf context)))))]
   | .alias reference documentation typeParameters type =>
     [.typeAlias (some (documentationOf documentation)) true (typeNameOf reference)
       (typeParametersOf context [type] typeParameters) (lowerType context type)]

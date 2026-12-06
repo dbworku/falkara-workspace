@@ -1081,7 +1081,8 @@ export const mix = <EBase, ETint>(
           Z: Rational.divideUnsafe(Rational.multiply(mixture.Z, amounts.luminance), mixture.Y),
         }),
       );
-    }));
+    }),
+  );
 
 /** Every medium of the library, on the white its standard writes, by name: the media `inMedia` and `writeMedia` evaluate by default, and the names `byMedium` takes. */
 export const media = { srgb, displayP3, rec2020, rec2100Pq, rec2100Hlg } as const;

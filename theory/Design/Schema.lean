@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -476,9 +476,9 @@ def rationalSchema : TypeScript.Expression :=
           (.expression (.call (.symbol (.effect "Rational" "makeUnsafe"))
             [.identifier "numerator", .identifier "denominator"]))),
         .mk none "encode" (.arrow [] [.mk (.identifier "rational") none] .inline none
-          (.expression (.parenthesized (.object [
+          (.expression (.object [
             .mk none "numerator" (.member rational "numerator"),
-            .mk none "denominator" (.member rational "denominator")]))))]]]]
+            .mk none "denominator" (.member rational "denominator")]))) ]]]]
 
 /-- Gives the statements of a definition of a form, given the names of the definitions before it:
 the schema of an object, every field by its documentation and every optional one by

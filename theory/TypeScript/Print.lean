@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -30,10 +30,11 @@ namespace Translator.TypeScript
 {lit}`/**` and {lit}`*/` where it cites no address, and the paragraph, a blank line, and a tag
 {lit}`@see` for every address on a line each otherwise. -/
 def Documentation.print (documentation : Documentation) : String :=
-  let text := documentation.text.replace "*/" "*\\/"
+  let escape (text : String) := text.replace "*/" "*\\/"
+  let text := escape documentation.text
   if documentation.addresses.isEmpty then s!"/** {text} */\n"
   else s!"/**\n * {text}\n *\n\
-    {String.join (documentation.addresses.map (s!" * @see {·}\n"))} */\n"
+    {String.join (documentation.addresses.map (s!" * @see {escape ·}\n"))} */\n"
 
 /-- Gives the text of a symbol: the name of its member after the namespace of its module, and the
 name of a declaration of the file alone. -/
@@ -92,6 +93,16 @@ def TypeName.print : TypeName → String
   | .qualified qualifier name => s!"{qualifier}.{name}"
   | .symbol imported => imported.print
 
+/-- Gives the texts of type parameters between angle brackets, or the empty text when there are
+none. -/
+private def printBracketed : List String → String
+  | [] => ""
+  | texts => s!"<{", ".intercalate texts}>"
+
+/-- Gives the text of a documentation comment when present. -/
+private def printDocumentation (documentation : Option Documentation) : String :=
+  (documentation.map (·.print)).getD ""
+
 mutual
 
 /-- Gives the text of a pattern that a parameter binds. -/
@@ -126,7 +137,12 @@ def TypeExpression.print : TypeExpression → String
   | .reference name arguments =>
     s!"{name.print}<{", ".intercalate (arguments.map TypeExpression.print)}>"
   | .this => "this"
-  | .indexed whole index => s!"{whole.print}[{index.print}]"
+  | .indexed whole index =>
+    let printed := whole.print
+    let base := match whole with
+      | .function .. | .union .. | .intersection .. | .query .. | .predicate .. => s!"({printed})"
+      | _ => printed
+    s!"{base}[{index.print}]"
   | .tuple elements => s!"readonly [{", ".intercalate (elements.map TypeExpression.print)}]"
   | .object members =>
     if members.any fun
@@ -135,9 +151,8 @@ def TypeExpression.print : TypeExpression → String
       s!"\{\n{String.join (members.map fun member ↦ s!"{member.print};\n")}}"
     else s!"\{ {"; ".intercalate (members.map Member.print)} }"
   | .function typeParameters parameters result =>
-    let generics := if typeParameters.isEmpty then "" else
-      s!"<{", ".intercalate (typeParameters.map TypeParameter.print)}>"
-    s!"{generics}({", ".intercalate (parameters.map Parameter.print)}) => {result.print}"
+    s!"{printBracketed (typeParameters.map TypeParameter.print)}\
+      ({", ".intercalate (parameters.map Parameter.print)}) => {result.print}"
   -- A function type binds looser than a union, so it takes parentheses as a member of one.
   | .union members => " | ".intercalate (members.map fun member ↦ match member with
     | .function .. => s!"({member.print})"
@@ -154,12 +169,11 @@ def TypeExpression.print : TypeExpression → String
 included. -/
 def Member.print : Member → String
   | .property documentation name type =>
-    s!"{(documentation.map (·.print)).getD ""}readonly {name}: {type.print}"
+    s!"{printDocumentation documentation}readonly {name}: {type.print}"
   | .computed key type => s!"readonly [{key}]: {type.print}"
   | .call typeParameters parameters result =>
-    let generics := if typeParameters.isEmpty then "" else
-      s!"<{", ".intercalate (typeParameters.map TypeParameter.print)}>"
-    s!"{generics}({", ".intercalate (parameters.map Parameter.print)}): {result.print}"
+    s!"{printBracketed (typeParameters.map TypeParameter.print)}\
+      ({", ".intercalate (parameters.map Parameter.print)}): {result.print}"
 
 /-- Gives the text of a parameter, with the type it annotates. -/
 def Parameter.print : Parameter → String
@@ -179,16 +193,19 @@ end
 
 /-- Gives the text of a type parameter list between angle brackets, or empty when none. -/
 private def printGenerics (typeParameters : List TypeParameter) : String :=
-  if typeParameters.isEmpty then "" else
-    s!"<{", ".intercalate (typeParameters.map TypeParameter.print)}>"
-
-/-- Gives the text of a documentation comment when present. -/
-private def printDoc (documentation : Option Documentation) : String :=
-  (documentation.map (·.print)).getD ""
+  printBracketed (typeParameters.map TypeParameter.print)
 
 /-- Gives the {lit}`export ` prefix when a declaration is exported. -/
 private def printExport (exported : Bool) : String :=
   if exported then "export " else ""
+
+/-- Tells whether an expression prints starting with an opening brace, which JavaScript would read
+as a block body after {lit}`=>`. -/
+def Expression.startsWithBrace : Expression → Bool
+  | .object _ => true
+  | .member whole _ | .element whole _ | .call whole _ | .instantiation whole _
+  | .asConst whole | .binary _ whole _ | .conditional whole _ _ => whole.startsWithBrace
+  | _ => false
 
 /-- Gives the binding precedence of an expression in JavaScript and TypeScript, where greater
 values bind tighter. -/
@@ -196,18 +213,18 @@ def Expression.precedence : Expression → Nat
   | .arrow .. => 1
   | .conditional .. => 2
   | .binary operator .. => operator.precedence
-  | .asConst _ => 10
+  | .asConst _ => 9
   | .not _ => 14
   | _ => 17
 
-/-- Parenthesizes the text of an expression when its precedence is below {lit}`minPrec` or when a
+/-- Parenthesizes the text of an expression when its precedence is below {lit}`least` or when a
 numeric or negative BigInt literal opens a property access. -/
-private def wrapExpr (minPrec : Nat) (expression : Expression) (text : String) : String :=
-  let needsNumberParens := minPrec ≥ 17 && match expression with
+private def parenthesize (least : Nat) (expression : Expression) (text : String) : String :=
+  let numeric := least ≥ 17 && match expression with
     | .literal (.number _) => true
     | .literal (.bigInt value) => value < 0
     | _ => false
-  if expression.precedence < minPrec || needsNumberParens then s!"({text})" else text
+  if expression.precedence < least || numeric then s!"({text})" else text
 
 mutual
 
@@ -216,19 +233,24 @@ def Expression.print : Expression → String
   | .identifier name => name
   | .symbol imported => imported.print
   | .literal value => value.print
-  | .member whole name => s!"{wrapExpr 17 whole whole.print}.{name}"
-  | .element whole index => s!"{wrapExpr 17 whole whole.print}[{index.print}]"
+  | .member whole name => s!"{parenthesize 17 whole whole.print}.{name}"
+  | .element whole index => s!"{parenthesize 17 whole whole.print}[{index.print}]"
   | .call callee arguments =>
-    s!"{wrapExpr 17 callee callee.print}({", ".intercalate (arguments.map Expression.print)})"
+    s!"{parenthesize 17 callee callee.print}({", ".intercalate (arguments.map Expression.print)})"
   | .instantiation generic typeArguments =>
-    s!"{wrapExpr 17 generic generic.print}<\
+    s!"{parenthesize 17 generic generic.print}<\
       {", ".intercalate (typeArguments.map TypeExpression.print)}>"
   | .arrow typeParameters parameters layout result body =>
     let written := match layout with
       | .inline => s!"({", ".intercalate (parameters.map Parameter.print)})"
       | .lines => s!"(\n{String.join (parameters.map (s!"{Parameter.print ·},\n"))})"
+    let printedBody := match body with
+      | .expression inner =>
+        let text := inner.print
+        if inner.startsWithBrace then s!"({text})" else text
+      | .block statements => s!"\{\n{Statement.printBlock statements}}"
     s!"{printGenerics typeParameters}{written}{(result.map (s!": {·.print}")).getD ""} => \
-      {body.print}"
+      {printedBody}"
   | .object properties =>
     if properties.any fun
         | .mk documentation _ _ => documentation.isSome
@@ -236,19 +258,19 @@ def Expression.print : Expression → String
       s!"\{\n{String.join (properties.map fun property ↦ s!"{property.print},\n")}}"
     else s!"\{ {", ".intercalate (properties.map Property.print)} }"
   | .array elements => s!"[{", ".intercalate (elements.map Expression.print)}]"
-  | .not operand => s!"!{wrapExpr 14 operand operand.print}"
+  | .not operand => s!"!{parenthesize 14 operand operand.print}"
   | .parenthesized inner => s!"({inner.print})"
-  | .asConst inner => s!"{wrapExpr 10 inner inner.print} as const"
+  | .asConst inner => s!"{parenthesize 10 inner inner.print} as const"
   | .binary operator left right =>
-    s!"{wrapExpr operator.precedence left left.print} {operator.print} \
-      {wrapExpr (operator.precedence + 1) right right.print}"
+    s!"{parenthesize operator.precedence left left.print} {operator.print} \
+      {parenthesize (operator.precedence + 1) right right.print}"
   | .conditional condition whenTrue whenFalse =>
-    s!"{wrapExpr 3 condition condition.print} ? {wrapExpr 3 whenTrue whenTrue.print} : \
-      {wrapExpr 3 whenFalse whenFalse.print}"
+    s!"{parenthesize 3 condition condition.print} ? {parenthesize 3 whenTrue whenTrue.print} : \
+      {parenthesize 3 whenFalse whenFalse.print}"
 
 /-- Gives the text of a property of an object, its documentation comment included. -/
 def Property.print : Property → String
-  | .mk documentation name value => s!"{printDoc documentation}{name}: {value.print}"
+  | .mk documentation name value => s!"{printDocumentation documentation}{name}: {value.print}"
   | .computed key value => s!"[{key}]: {value.print}"
   | .spread inner => s!"...{inner.print}"
 
@@ -261,16 +283,17 @@ def Body.print : Body → String
 def Statement.print : Statement → String
   | .constant documentation exported name type value =>
     let annotated := (type.map (s!": {·.print}")).getD ""
-    s!"{printDoc documentation}{printExport exported}const {name}{annotated} = {value.print};\n"
+    s!"{printDocumentation documentation}{printExport exported}const {name}{annotated} = \
+      {value.print};\n"
   | .typeAlias documentation exported name typeParameters type =>
-    s!"{printDoc documentation}{printExport exported}type \
+    s!"{printDocumentation documentation}{printExport exported}type \
       {name}{printGenerics typeParameters} = {type.print};\n"
   | .interface documentation exported name typeParameters extended members =>
     let extension := (extended.map (s!" extends {·.print}")).getD ""
-    s!"{printDoc documentation}{printExport exported}interface \
+    s!"{printDocumentation documentation}{printExport exported}interface \
       {name}{printGenerics typeParameters}{extension} \{\n{String.join (members.map fun member ↦
         s!"{member.print};\n")}}\n"
-  | .expression documentation inner => s!"{printDoc documentation}{inner.print};\n"
+  | .expression documentation inner => s!"{printDocumentation documentation}{inner.print};\n"
   | .returnIf condition => s!"if ({condition.print}) \{\nreturn;\n}\n"
   | .returnWhen condition value => s!"if ({condition.print}) return {value.print};\n"
   | .«return» value => s!"return {value.print};\n"
@@ -282,8 +305,9 @@ def Statement.print : Statement → String
       match parameter, optional && index + 1 == parameters.length with
       | .mk (.rest _) _, _ => s!"{parameter.print}\n"
       | .mk binding (some type), true => s!"{binding.print}?: {type.print},\n"
+      | .mk binding none, true => s!"{binding.print}?,\n"
       | parameter, _ => s!"{parameter.print},\n"
-    s!"{printDoc documentation}\
+    s!"{printDocumentation documentation}\
       {String.join (overloads.map fun overload ↦ s!"{export_}function {name}{overload.print};\n")}\
       {export_}function {name}{printGenerics typeParameters}(\n{String.join written}): \
       {result.print} \{\n{String.join (statements.map Statement.print)}}\n"

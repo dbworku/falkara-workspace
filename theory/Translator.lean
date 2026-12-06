@@ -1,5 +1,6 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
+public import Translator.Fresh
 public import Translator.Lean.Body
 public import Translator.Lean.Coverage
 public import Translator.Lean.Elaborate.Declaration

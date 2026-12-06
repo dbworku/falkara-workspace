@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -91,9 +91,10 @@ public section
 
 namespace Translator.Effect
 
-private abbrev eff (m f : String) : TypeScript.Template := .symbol (.effect m f)
-private abbrev call (m f : String) (args : List TypeScript.Template) : TypeScript.Template :=
-  .call (eff m f) args
+private abbrev effect (module name : String) : TypeScript.Template := .symbol (.effect module name)
+private abbrev call (module name : String) (arguments : List TypeScript.Template) :
+    TypeScript.Template :=
+  .call (effect module name) arguments
 private abbrev swapPair : TypeScript.Expression :=
   .arrow [] [.mk (.array [.identifier "output", .identifier "next"]) none] .inline none
     (.expression (.asConst (.array [.identifier "next", .array [.identifier "output"]])))
@@ -130,7 +131,7 @@ def rule : Core.Primitive → Target.Rule
       which the translator does not write yet"
   | .streamConst => .implemented (call "Stream" "forever" [call "Stream" "succeed" [.argument 0]])
       (.assumption "`Stream.forever(Stream.succeed(x))` repeats `x`")
-  | .sequenceNil => .implemented (eff "Stream" "empty") .structural
+  | .sequenceNil => .implemented (effect "Stream" "empty") .structural
   | .sequenceCons => .implemented (call "Stream" "prepend" [.argument 1, .array [.argument 0]])
       (.assumption "`Stream.prepend(s, [x])` is the sequence `x` followed by `s`")
   | .optionMap => .implemented (call "Option" "map" [.argument 1, .argument 0])
@@ -138,13 +139,13 @@ def rule : Core.Primitive → Target.Rule
         none")
   | .streamUnfold => .implemented
       (call "Stream" "unfold"
-        [.argument 1, call "Function" "flow" [.argument 0, eff "Effect" "succeed"]])
+        [.argument 1, call "Function" "flow" [.argument 0, effect "Effect" "succeed"]])
       (.assumption "`Stream.unfold(s, Function.flow(f, Effect.succeed))` gives the first \
         components of the pairs that `f` gives from `s` on, each from the second component of the \
         pair before")
   | .sequenceUnfold => .implemented
       (call "Stream" "unfold" [.argument 1, call "Function" "flow"
-        [.argument 0, eff "Option" "getOrUndefined", eff "Effect" "succeed"]])
+        [.argument 0, effect "Option" "getOrUndefined", effect "Effect" "succeed"]])
       (.assumption "`Stream.unfold(s, Function.flow(f, Option.getOrUndefined, Effect.succeed))` \
         gives the first components of the pairs that `f` gives from `s` on, each from the second \
         component of the pair before, and ends where `f` gives none")
@@ -183,7 +184,7 @@ def rule : Core.Primitive → Target.Rule
         running an effect of `f` for every element in order, and fails where an effect fails")
   | .monadicStreamUnfoldOption => .implemented
       (call "Stream" "unfold" [.argument 1, call "Function" "flow"
-        [.argument 0, call "Effect" "map" [eff "Option" "getOrUndefined"]]])
+        [.argument 0, call "Effect" "map" [effect "Option" "getOrUndefined"]]])
       (.assumption "`Stream.unfold(s, Function.flow(f, Effect.map(Option.getOrUndefined)))` gives \
         the first components of the pairs that the effects of `f` give from `s` on, each from the \
         second component of the pair before, running an effect of `f` for every element in \
@@ -209,7 +210,7 @@ def rule : Core.Primitive → Target.Rule
   | .monadicStreamMap => .implemented (call "Stream" "map" [.argument 1, .argument 0])
       (.assumption "`Stream.map(s, f)` gives `f` of every element of the stream of effects `s`, \
         in order, and fails where `s` fails")
-  | .resumptionUnfold => .implemented (paginate [.closed pageOf, eff "Effect" "succeed"])
+  | .resumptionUnfold => .implemented (paginate [.closed pageOf, effect "Effect" "succeed"])
       (.assumption "`Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(s, \
         Function.flow(f, (step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: \
         (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] \

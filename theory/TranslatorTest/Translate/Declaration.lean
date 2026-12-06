@@ -251,7 +251,6 @@ readonly str: (v: V) => readonly [B, V];
 
 /--
 info: const ClockworkTypeId = '~@geometry/Clockwork';
-const ClockworkPrototype: Pipeable.Pipeable & { readonly [ClockworkTypeId]: typeof ClockworkTypeId } = { pipe: Pipeable.Prototype.pipe, [ClockworkTypeId]: ClockworkTypeId };
 
 /** A clockwork that moves every state by a functor. */
 export interface Clockwork<out F extends HKT.TypeLambda, in out V> extends Pipeable.Pipeable {
@@ -267,7 +266,7 @@ readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
 }): Clockwork<F, V> => clockworkOf(fields);
 
 /** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
-export const clockworkOf = <Fields extends { readonly str: (v: never) => unknown }>(fields: Fields): { readonly str: Fields['str'] } & typeof ClockworkPrototype => ({ pipe: Pipeable.Prototype.pipe, [ClockworkTypeId]: ClockworkTypeId, str: fields.str });
+export const clockworkOf = <Fields extends { readonly str: (v: never) => unknown }>(fields: Fields): Fields & Pipeable.Pipeable & { readonly [ClockworkTypeId]: typeof ClockworkTypeId } => ({ ...fields, ...Pipeable.Prototype, [ClockworkTypeId]: ClockworkTypeId });
 
 /** Tells whether a value is a clockwork. */
 export const isClockwork = (u: unknown): u is Clockwork<HKT.TypeLambda, unknown> => Predicate.hasProperty(u, ClockworkTypeId);
@@ -322,9 +321,9 @@ instance: Gear<Motion>,
 equivalence: <X>(self: HKT.Kind<Motion, never, never, never, X>, that: HKT.Kind<Motion, never, never, never, X>) => boolean,
 ) => ({
 /** A functor preserves identity morphisms. */
-map_id: <X>(value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<X>((instance.map<X, X>(Function.identity<X>))(value), (Function.identity<HKT.Kind<Motion, never, never, never, X>>)(value)),
+map_id: <X>(value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<X>(instance.map<X, X>(Function.identity<X>)(value), Function.identity<HKT.Kind<Motion, never, never, never, X>>(value)),
 /** A functor preserves composition. */
-map_comp: <X, Y, Z>(f: (x: X) => Y, g: (y: Y) => Z, value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<Z>((instance.map<X, Z>(Function.flow(f, g)))(value), (Function.flow(instance.map<X, Y>(f), instance.map<Y, Z>(g)))(value)),
+map_comp: <X, Y, Z>(f: (x: X) => Y, g: (y: Y) => Z, value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<Z>(instance.map<X, Z>(Function.flow(f, g))(value), Function.flow(instance.map<X, Y>(f), instance.map<Y, Z>(g))(value)),
 });
 -/
 #guard_msgs in
@@ -343,7 +342,6 @@ readonly type: HKT.Kind<Follower, never, never, never, HKT.Kind<Driver, never, n
 
 /--
 info: const LanternTypeId = '~@geometry/Lantern';
-const LanternPrototype: Pipeable.Pipeable & { readonly [LanternTypeId]: typeof LanternTypeId } = { pipe: Pipeable.Prototype.pipe, [LanternTypeId]: LanternTypeId };
 
 /** A lantern, a lamp that shows a light. */
 export interface Lantern<out Shade> extends Pipeable.Pipeable {
@@ -359,7 +357,7 @@ readonly beam: Shade;
 }): Lantern<Shade> => lanternOf(fields);
 
 /** Creates a lantern from its fields, as every other constructor of a lantern does. */
-export const lanternOf = <Fields extends { readonly beam: unknown }>(fields: Fields): { readonly beam: Fields['beam'] } & typeof LanternPrototype => ({ pipe: Pipeable.Prototype.pipe, [LanternTypeId]: LanternTypeId, beam: fields.beam });
+export const lanternOf = <Fields extends { readonly beam: unknown }>(fields: Fields): Fields & Pipeable.Pipeable & { readonly [LanternTypeId]: typeof LanternTypeId } => ({ ...fields, ...Pipeable.Prototype, [LanternTypeId]: LanternTypeId });
 
 /** Tells whether a value is a lantern. */
 export const isLantern = (u: unknown): u is Lantern<unknown> => Predicate.hasProperty(u, LanternTypeId);

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -44,13 +44,8 @@ hyphens in camel case, such as {lit}`box1` for {lit}`box-1`, where the words giv
 reserved word of JavaScript. -/
 def bindingNameOf? (id : String) : Option String :=
   let name := TypeScript.camelCaseOf ((id.splitOn "-").filter (!·.isEmpty))
-  match name.toList with
-  | first :: rest =>
-    if (first.isAlpha || first == '_' || first == '$') &&
-        rest.all (fun character ↦ character.isAlphanum || character == '_' || character == '$') &&
-        !TypeScript.reservedWords.contains name then some name
-    else none
-  | [] => none
+  if TypeScript.isValidIdentifier name && !TypeScript.reservedWords.contains name then some name
+  else none
 
 /-- Gives the name of the package of a theory by the directory of the theory, which the program of
 a design imports it by, such as {lit}`@falkara/simulation` for {lit}`Simulation`. -/

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -10,10 +10,11 @@ public import Palette.Primitive
 public import Translation.Rule
 public import TypeScript.Syntax
 
-import Binding.Effect.Rules
 import Lean.DocString
-import Lean.Meta.FunInfo
 import Lean.Meta.Tactic.Delta
+import Translator.Lean.Elaborate.Term
+import Translator.Lean.Reify.Term
+import Translator.Target.Effect.Term
 import TypeScript.Print
 
 /-!
@@ -37,11 +38,10 @@ and the division is that of Mathlib, which is 0 where the divisor is 0. The bind
 take the names of the input ports of its box, so the checker reads the ports from the term that
 its image holds.
 
-The function of TypeScript of an operation is the template of the rule of the target Effect for the
-primitive that the rules of the translator give the function that the term applies, a decided
-proposition read as the proposition, as the translator reads it, applied to its operands, so the
-editor computes an operation as every program of the theory does. A port of the choice is named
-{lit}`otherwise` rather than {lit}`else`, as {lit}`else` names no parameter of TypeScript.
+The function of TypeScript of an operation is lowered from the term of the core that the translator
+reads from its body, so the editor computes an operation through the same certified lowering as
+every program of the theory. A port of the choice is named {lit}`otherwise` rather than {lit}`else`,
+as {lit}`else` names no parameter of TypeScript.
 -/
 
 public section
@@ -185,49 +185,41 @@ def Operation.termOf (operation : Operation) (rational boolean : Lean.Expr) :
     Lean.Meta.mkLambdaFVars locals
       (← Lean.instantiateMVars (← operation.body locals.toList))
 
+/-- Gives the pretty-printed term of Lean and the elaborated term of the core of an operation, read
+through the translator pipeline, or fails where the translator refuses the term. -/
+def Operation.coreTermOf (operation : Operation) (rules : List Translation.Rule)
+    (rational boolean : Lean.Expr) : Lean.MetaM (String × Core.Term) := do
+  -- The result is an option, which `withLocalDeclsDND` takes as it takes an inhabited type.
+  let some result ← (Lean.Meta.withLocalDeclsDND
+      (operation.localsOf rational boolean) fun locals ↦ do
+    let body ← Lean.instantiateMVars (← operation.body locals.toList)
+    let expected := operation.value.typeOf rational boolean
+    let tree ← Translator.Lean.reifyTerm rules `Workspace
+      (Translator.Lean.fuelOf body) (some expected) body
+    let context : Translator.Lean.Elaborate.TermContext :=
+      { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
+    let .ok term := tree.toTerm context
+        (tree.source.approxDepth.toNat + Translator.Lean.unfoldingDepth)
+      | Lean.throwError m!"`{operation.name}` has no term of the core."
+    return some (toString (← Lean.Meta.ppExpr body), term) :
+      Lean.MetaM (Option (String × Core.Term)))
+    | Lean.throwError m!"`{operation.name}` has no term."
+  return result
+
 /-- Gives the primitive of an operation, given the rules of the translator and the types of the
 rational numbers and of the booleans, with the function of TypeScript that the target Effect writes
 for the operation, or fails where the rules give the function that it applies no primitive of the
 target. -/
 def Operation.primitiveOf (operation : Operation) (rules : List Translation.Rule)
     (rational boolean : Lean.Expr) : Lean.MetaM (Primitive × TypeScript.Expression) := do
-  -- The result is an option, which `withLocalDeclsDND` takes as it takes an inhabited type.
-  let some (lean, body, declaration) ← (Lean.Meta.withLocalDeclsDND
-      (operation.localsOf rational boolean) fun locals ↦ do
-    let locals := locals.toList
-    let body ← Lean.instantiateMVars (← operation.body locals)
-    -- A decided proposition is the proposition, as the translator reads it.
-    let applied := if body.isAppOf ``Decidable.decide then body.getArg! 0 else body
-    let some function := applied.getAppFn.constName?
-      | Lean.throwError m!"`{operation.name}` applies no constant."
-    let arguments := applied.getAppArgs
-    let domain := match arguments[0]?.bind (·.getAppFn.constName?) with
-      | some name => Translation.Domain.constant name
-      | none => .every
-    let some (Translation.Action.primitive primitive) :=
-        (Translation.ruleOf? rules function arguments.size domain).map (·.action)
-      | Lean.throwError m!"No rule of the translator gives `{function}` at {arguments.size} \
-          arguments a primitive."
-    let .implemented template _ := Effect.rule primitive
-      | Lean.throwError m!"The target Effect implements no primitive of `{function}`."
-    -- The explicit arguments, every operand by the name of its port.
-    let information ← Lean.Meta.getFunInfoNArgs applied.getAppFn arguments.size
-    let explicit := (arguments.toList.zip information.paramInfo.toList).filterMap fun
-      | (argument, parameter) => if parameter.isExplicit then some argument else none
-    let names ← explicit.mapM fun argument ↦ match locals.findIdx? (· == argument) with
-      | some index => pure (TypeScript.Expression.identifier
-          ((operation.ports[index]?.map (·.1)).getD ""))
-      | none => Lean.throwError m!"`{operation.name}` applies its function to no operand."
-    let .ok expression := template.instantiate names
-      | Lean.throwError m!"The rule of `{function}` takes other arguments."
-    return some (toString (← Lean.Meta.ppExpr body), expression, operation.box) :
-      Lean.MetaM (Option (String × TypeScript.Expression × Lean.Name)))
-    | Lean.throwError m!"`{operation.name}` has no term."
+  let (lean, term) ← operation.coreTermOf rules rational boolean
+  let .ok body := Effect.lowerTerm { theory := `Workspace, readers := [] } term
+    | Lean.throwError m!"The target Effect implements no term of `{operation.name}`."
   let port := fun ((name, operand) : String × Operand) ↦
     ({ name, type := operand.termOf } : Port)
   return ({
       name := s!"Operation.{operation.name}"
-      declaration
+      declaration := operation.box
       title := titleOf operation.name
       description := operation.description
       typeParameters := []

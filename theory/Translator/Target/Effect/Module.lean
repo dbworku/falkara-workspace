@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -12,7 +12,6 @@ public import Translator.Target.Effect.Type
 import Translator.Target.Effect.Body
 import Translator.Target.Effect.Shape
 import Translator.Target.Effect.Term
-import TypeScript.Name
 
 /-!
 # Module
@@ -48,12 +47,9 @@ def instanceImplementationOf (context : Context) (functorClass : Option Core.Ref
   let (parameters, instanceType) := instanceSignatureOf context functorClass reference
     typeParameters
   let [morphism, value] := body.parameters | throw (.bodyParameters reference.declaration)
-  -- An action that gives an object takes it between parentheses, which TypeScript would read as a
-  -- block otherwise.
-  let action ← match ← lowerBody
-      { theory := context.theory, readers := [], module := some context.mainModule } body.term with
-    | .expression (.object properties) => pure (.expression (.parenthesized (.object properties)))
-    | action => pure action
+  -- No binder of the action binds a parameter or a name of another binder again.
+  unless morphism != value && ownNames [morphism, value] body.term do throw .forbiddenBinder
+  let action ← lowerBody context.termContext body.term
   -- A morphism that the action never applies takes its name after `_`, as Oxlint takes such a name
   -- for a parameter that is meant to stay unused.
   let instances := parameters.filterMap fun

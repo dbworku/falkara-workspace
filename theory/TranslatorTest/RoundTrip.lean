@@ -371,12 +371,9 @@ def calleeEntryOf (bundles : List (Core.Reference × List (Core.TypeParameter Co
   let some type := signature.semanticSignature?
       { reading with parameters := arguments ++ carrierTypes } bundles
     | Lean.throwError "the signature of the callee has no semantic type"
-  let rec domainsOf : Core.SemanticTypes → List Core.SemanticType
-    | .nil => []
-    | .cons head tail => head :: domainsOf tail
   let domains := match explicit.size, type with
     | 0, _ => []
-    | _, .function domains _ => domainsOf domains
+    | _, .function domains _ => domains.toList
     | _, _ => []
   let value ← recordFunctionOf types (Lean.mkAppN (Lean.mkConst callee levels) leading) domains
     fun index field ↦ (carriers.find? fun (other, otherField, _) ↦
@@ -437,6 +434,25 @@ def callsOf (package caller : Lean.Name) (value : Lean.Expr) :
           return some (index, fieldIndex, ← Lean.Meta.whnf projection)
     return some (callee, leading, carriers)
 
+/-- Tries to prove a target proposition by running a tactic script, returning the proof if no goals
+remain. -/
+def tryProveByTactic (target : Lean.Expr) (tacticSource : String) :
+    Lean.Elab.TermElabM (Option Lean.Expr) := do
+  let .ok tactic := Lean.Parser.runParserCategory (← Lean.getEnv) `tactic tacticSource
+    | return none
+  let goal ← Lean.Meta.mkFreshExprMVar target
+  let remaining ← try Lean.Elab.Tactic.run goal.mvarId! (Lean.Elab.Tactic.evalTactic tactic)
+    catch _ => pure [goal.mvarId!]
+  if remaining.isEmpty then return some (← Lean.instantiateMVars goal) else return none
+
+/-- Tries to prove {lit}`reduced = someMeaning` by unfolding {lit}`declaration` and applying
+{name}`Option.map_id'`. -/
+def closeDenotationEq (declaration : Lean.Name) (reduced someMeaning : Lean.Expr) :
+    Lean.Elab.TermElabM (Option Lean.Expr) := do
+  tryProveByTactic (← Lean.Meta.mkEq reduced someMeaning)
+    s!"(apply congrArg some; funext; simp only [Translator.Core.Primitive.denote]; \
+      delta {declaration}; congr 1; funext current; exact Option.map_id')"
+
 /-- Gives how a body closes by its denotation under an interpretation at a semantic type against a
 meaning, for every value of the variables of a list: {tactic}`rfl` where the kernel of Lean accepts
 the theorem that the body means the meaning by definition alone, a congruence where the kernel
@@ -469,15 +485,9 @@ def closeByDenotation (declaration : Lean.Name) (quantified : Array Lean.Expr)
   if ← check (← Lean.Meta.mkEqRefl denotation) then return .ok "rfl by the denotation"
   -- The two values at the parameters, as the unfold that they apply is closed by its congruence,
   -- stated of the meaning that the kernel reduces the denotation to.
-  let goal ← Lean.Meta.mkFreshExprMVar (← Lean.Meta.mkEq reduced (some_ meaning))
-  let .ok tactic := Lean.Parser.runParserCategory environment `tactic
-      s!"(apply congrArg some; funext; simp only [Translator.Core.Primitive.denote]; \
-        delta {declaration}; congr 1; funext current; exact Option.map_id')"
-    | return .error "the tactic does not parse"
-  let remaining ← try Lean.Elab.Tactic.run goal.mvarId! (Lean.Elab.Tactic.evalTactic tactic)
-    catch _ => pure [goal.mvarId!]
-  unless remaining.isEmpty do return .ok "the denotation differs"
-  return .ok (if ← check goal then "a congruence by the denotation" else "the denotation differs")
+  let some proof ← closeDenotationEq declaration reduced (some_ meaning)
+    | return .ok "the denotation differs"
+  return .ok (if ← check proof then "a congruence by the denotation" else "the denotation differs")
 
 /-- Runs a computation on the parts of the statement that the body of a function of a package means
 its definition, at the monad of the function or at the identity monad: the variables of the
@@ -588,12 +598,9 @@ def withStatement (bundles : List (Core.Reference × List (Core.TypeParameter Co
     | .ok interpretation => pure interpretation
     | .error reason => return .error reason
   let types := Lean.mkApp (Lean.mkConst ``Core.Interpretation.types) interpretation
-  let rec domainsOf : Core.SemanticTypes → List Core.SemanticType
-    | .nil => []
-    | .cons head tail => head :: domainsOf tail
   let domains := match body.parameters.length, type with
     | 0, _ => []
-    | _, .function domains _ => domainsOf domains
+    | _, .function domains _ => domains.toList
     | _, _ => []
   unless domains.length == body.parameters.length do
     return .error "the signature takes other parameters than the body"
@@ -876,15 +883,11 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl by the denotation"),
             if ← Lean.Meta.isDefEq printed value then return "rfl"
             -- The two bodies at the parameters, as the unfold that they apply is closed by its
             -- congruence.
-            let goal ← Lean.Meta.mkFreshExprMVar (← Lean.Meta.mkEq (printed.beta parameters)
-              (value.beta parameters))
-            let .mvar goalId := goal | return "the term differs"
-            let .ok tactic := Lean.Parser.runParserCategory (← Lean.getEnv) `tactic
-                "(congr 1; funext current; exact Option.map_id')"
-              | return "the tactic does not parse"
-            let remaining ← try Lean.Elab.Tactic.run goalId (Lean.Elab.Tactic.evalTactic tactic)
-              catch _ => pure [goalId]
-            return if remaining.isEmpty then "a congruence" else "the term differs"
+            let target ← Lean.Meta.mkEq (printed.beta parameters) (value.beta parameters)
+            return if (← tryProveByTactic target
+                "(congr 1; funext current; exact Option.map_id')").isSome then
+              "a congruence"
+            else "the term differs"
   let bundled ← [`Falkara.Simulation, `Falkara.Presentation, `Falkara.Cli].mapM fun package ↦
     return (package, ← bundlesOf package)
   -- Every function takes the heartbeats of a command of its own.

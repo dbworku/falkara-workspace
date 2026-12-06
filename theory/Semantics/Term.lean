@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -193,6 +193,11 @@ def SemanticTypes.ofList : List SemanticType → SemanticTypes
   | [] => .nil
   | head :: tail => .cons head (SemanticTypes.ofList tail)
 
+/-- Gives the list of semantic types of parameters taken at once. -/
+def SemanticTypes.toList : SemanticTypes → List SemanticType
+  | .nil => []
+  | .cons head tail => head :: tail.toList
+
 /-- Gives the number of parameter types. -/
 def SemanticTypes.length : SemanticTypes → ℕ
   | .nil => 0
@@ -255,11 +260,11 @@ def SemanticTypes.Denotation (types : Types) : SemanticTypes → Type → Type
 
 end
 
-/-- Gives the equality of Lean of a rational number, a string, a boolean, a character, or a natural
-number, or none for every other semantic type. -/
+/-- Gives the equality of Lean of a string, a boolean, a character, or a natural number, or none
+for every other semantic type. Rational numbers are excluded because JavaScript
+{lit}`Array.includes` compares objects by reference rather than by value. -/
 def SemanticType.equality? (types : Types) :
     (type : SemanticType) → Option (BEq (type.Denotation types))
-  | .rational => some (inferInstanceAs (BEq Rat))
   | .string => some (inferInstanceAs (BEq String))
   | .boolean => some (inferInstanceAs (BEq Bool))
   | .character => some (inferInstanceAs (BEq Char))
@@ -895,7 +900,9 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
     let functionValue ← Term.denote context function functionType
     match functionType, functionValue with
     | .function domains codomain, functionValue =>
-      Term.denoteArguments context (first :: rest) domains codomain type functionValue
+      if h : codomain = type then
+        h ▸ Term.denoteApplied context (first :: rest) domains codomain functionValue
+      else none
     | .morphism domain codomain, functionValue =>
       match rest with
       | [] => do
@@ -931,7 +938,9 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
     | _ :: _ =>
       match globalType, value with
       | .function domains codomain, value =>
-        Term.denoteArguments context arguments domains codomain type fun _ ↦ value
+        if h : codomain = type then
+          h ▸ Term.denoteApplied context arguments domains codomain fun _ ↦ value
+        else none
       | _, _ => none
   -- The integer of a rational literal means its value as the argument of the literal alone.
   | .primitive op arguments, type =>
@@ -969,23 +978,6 @@ def Term.denoteElements (context : Context) : List Term → (item : SemanticType
     let firstValue ← Term.denote context first item
     let restValue ← Term.denoteElements context rest item
     return fun values ↦ firstValue values :: restValue values
-
-/-- Gives the value that a function of parameter types into a codomain means called with all of
-its arguments at once, at a semantic type, or none where the number of arguments differs from the
-number of parameters, an argument means none at its domain, or the codomain differs from the
-type. -/
-def Term.denoteArguments (context : Context) : List Term → (domains : SemanticTypes) →
-    (codomain type : SemanticType) →
-    (context.Denotation interpretation.types →
-      domains.Denotation interpretation.types (codomain.Denotation interpretation.types)) →
-    Option (context.Denotation interpretation.types → type.Denotation interpretation.types)
-  | [], .nil, codomain, type, functionValue =>
-    if h : codomain = type then some (h ▸ functionValue) else none
-  | argument :: rest, .cons domain restDomains, codomain, type, functionValue => do
-    let argumentValue ← Term.denote context argument domain
-    Term.denoteArguments context rest restDomains codomain type fun values ↦
-      functionValue values (argumentValue values)
-  | _, _, _, _, _ => none
 
 /-- Gives the values of the fields of a structure that terms mean at the semantic types of the
 fields, each by the name of its field in the order of their declaration, or none where a name

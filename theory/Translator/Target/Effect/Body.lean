@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -40,6 +40,15 @@ public section
 
 namespace Translator.Effect
 
+/-- Gives the names of values that the implementation of a function of a form keeps for itself:
+the parameter of the function that a pipe applies, the rest parameter of a dual function, and the
+name of the function, which both call. -/
+private def keptNamesOf (form : FunctionForm) (name : String) : List String :=
+  match form with
+  | .pipeable => ["piped", name]
+  | .dual => ["args", "piped", name]
+  | .plain => []
+
 /-- Gives the implementation of a function of the core with a body, which carries its signature
 itself, given the bundled structures of its module and the functions that the modules of the
 package declare, by their modules and their names, or refuses where the body names fewer
@@ -54,9 +63,8 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   let (parameters, result) := signature.parametersAndResult
   unless parameters.length == body.parameters.length do
     throw (.bodyParameters reference.declaration)
-  -- Strict-mode JavaScript forbids reserved or duplicate parameter names.
-  if body.parameters.any TypeScript.isForbiddenBinder ||
-      body.parameters.eraseDups.length != body.parameters.length then throw .undefinedBinder
+  -- Strict-mode JavaScript forbids reserved parameter names.
+  if body.parameters.any TypeScript.isForbiddenBinder then throw .forbiddenBinder
   let form := formOf parameters result
   -- The parameters take the names of the body, and every type parameter and channel of the
   -- signature, without its default where overloads give the defaults, and with it in a plain
@@ -72,17 +80,15 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   -- take `piped`, `args`, and the function name for their own.
   let channels := lowered.channels.flatten
   let ordinary := typeParameters.filter (!channels.contains ·)
-  let reserved := channels ++ match form with
-    | .pipeable => ["E", "R", "piped", name]
-    | .dual => ["args", "piped", name]
-    | .plain => []
+  let kept := keptNamesOf form name
+  let reserved := channels ++ (if form == .pipeable then ["E", "R"] else []) ++ kept
   if let some clash := reserved.find? fun r ↦ ordinary.contains r || body.parameters.contains r then
     throw (.reservedName reference.declaration clash)
-  let termContext : TermContext :=
-    { theory := context.theory, readers := [], module := some context.mainModule, bundles,
-      functions, monad }
-  let loweredBody := arrowBodyOf (← lowerBody termContext body.term)
-  if shadows body.parameters (statementsOf loweredBody) then throw .undefinedBinder
+  -- No two parameters share a name, and no binder of the body binds a parameter, a name of the
+  -- implementation, or a name of a binder around it again.
+  unless ownNames (kept ++ body.parameters) body.term && decide body.parameters.Nodup do
+    throw .forbiddenBinder
+  let loweredBody ← lowerBody (context.termContext bundles functions monad) body.term
   let resultType := lowered.result
   -- The signatures of the interface of the function, the one with the stream and the one that waits
   -- for it, or the one with the value and the one that a pipe applies.
