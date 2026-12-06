@@ -1214,6 +1214,26 @@ theorem representsFunction_of_binders {lowering : Effect.TermContext}
   | [], _ :: _, _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _
   | _ :: _, [], _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _ => by cases shape
 
+/-- Applying a function to {name}`Term.unit` alone means it takes {name}`SemanticType.unit` alone
+and evaluates to its value at {lit}`()`. -/
+private theorem denoteApplied_unit_eq {context : Context} {domains : SemanticTypes}
+    {codomain : SemanticType}
+    {f : context.Denotation interpretation.types →
+      domains.Denotation interpretation.types (codomain.Denotation interpretation.types)}
+    {meaning : context.Denotation interpretation.types → codomain.Denotation interpretation.types}
+    (denoted : Term.denoteApplied interpretation context [.unit] domains codomain f =
+      some meaning) :
+    ∃ h : domains = .cons .unit .nil,
+      meaning = fun values ↦ (h ▸ f values) () := by
+  cases domains with
+  | nil => cases denoted
+  | cons domain rest =>
+    cases rest with
+    | cons _ _ => obtain ⟨_, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+    | nil =>
+      obtain ⟨_, uDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+      cases domain <;> cases uDenoted; exact ⟨rfl, rfl⟩
+
 mutual
 
 /-- The expression of the body that the lowering without readers gives a covered term keeps the
@@ -1625,21 +1645,10 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       simp only [List.nil_append, mask_nil] at evaluated
       cases globalType with
       | function domains codomain =>
-        dsimp only at denoted
-        split at denoted <;> [skip; cases denoted]
+        dsimp only at denoted; split at denoted <;> [skip; cases denoted]
         rename_i same; subst same
-        cases domains with
-        | nil => cases denoted
-        | cons domain rest =>
-          cases rest with
-          | cons _ _ =>
-            obtain ⟨_, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-            cases denoted
-          | nil =>
-            obtain ⟨_, uDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-            cases denoted
-            cases domain <;> cases uDenoted
-            exact evaluates_call host evaluated .nil representsFunction.2.2
+        obtain ⟨rfl, rfl⟩ := denoteApplied_unit_eq denoted
+        exact evaluates_call host evaluated .nil representsFunction.2.2
       | _ => cases denoted
     · have sounds := forall₂_sound_of_lowerTerms readers terms expressions covered loweredTerms
       intro _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented own type meaning denoted
@@ -1731,19 +1740,10 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
               represented) own _ _ functionDenoted
         cases functionType with
         | function domains codomain =>
-          dsimp only at denoted
-          split at denoted <;> [skip; cases denoted]
+          dsimp only at denoted; split at denoted <;> [skip; cases denoted]
           rename_i same; subst same
-          cases domains with
-          | nil => cases denoted
-          | cons domain restDomains =>
-            cases restDomains with
-            | cons _ _ =>
-              obtain ⟨_, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-            | nil =>
-              obtain ⟨_, uDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-              cases domain <;> cases uDenoted
-              exact evaluates_call host functionEvaluated .nil functionRepresents.2
+          obtain ⟨rfl, rfl⟩ := denoteApplied_unit_eq denoted
+          exact evaluates_call host functionEvaluated .nil functionRepresents.2
         | morphism domain codomain =>
           obtain ⟨_, uDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
           cases domain <;> cases uDenoted

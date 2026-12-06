@@ -631,8 +631,8 @@ example (host : JavaScript.Host)
       simp only [Core.Term.primitives, Core.Term.primitivesAll, List.append_nil, List.nil_append,
         List.mem_cons, List.not_mem_nil, or_false] at member
       rcases member with rfl | rfl
-      · exact Certificate.assumption_booleanCond host representation
-      · exact Certificate.assumption_naturalLessEqual host representation)
+      · exact Certificate.assumption_of_proved host representation (by decide)
+      · exact Certificate.assumption_of_proved host representation (by decide))
     (fun _ member ↦ nomatch member)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
     represented rfl rfl
@@ -817,16 +817,12 @@ info: [("Workspace.Box.Field.add",
     return (operation.box.toString, match ← Lean.withoutModifyingEnv certificate with
       | .ok outcome | .error outcome => outcome)
 
-/-- A top-level function taking the one value of the type of one value lowers to a zero-parameter
-arrow function whose representation composes directly with calls without arguments, and a tail
-choice whose branch binds a value lowers to an {lit}`if`/`else` block that keeps its meaning, both
-certified by the kernel of Lean. -/
-example (host : JavaScript.Host)
-    (representation : Certificate.Representation calledInterpretation)
-    (lowering : Effect.TermContext) (readers : lowering.readers = [])
-    (body : TypeScript.Body)
-    (lowered : Effect.lowerBody lowering
-        (.call (.bound "thunk") [.unit]) = .ok body)
+/-- A {lit}`Unit → ℕ` call lowers to a zero-argument call, a tail choice with a binding lowers to
+an {lit}`if`/`else` block, and a top-level {lit}`Unit → ℕ` declaration is certified directly at
+{name}`Translator.Certificate.Represents`, all checked by the kernel of Lean. -/
+example (host : JavaScript.Host) (representation : Certificate.Representation calledInterpretation)
+    (lowering : Effect.TermContext) (readers : lowering.readers = []) (body : TypeScript.Body)
+    (lowered : Effect.lowerBody lowering (.call (.bound "thunk") [.unit]) = .ok body)
     (environment : JavaScript.Environment) (thunk : Unit → ℕ)
     (represented : Certificate.RepresentsContext host representation environment
       [("thunk", .unary .unit .natural)] (thunk, ())) :
@@ -834,17 +830,11 @@ example (host : JavaScript.Host)
       (thunk ()) :=
   Certificate.computes_of_lowerBody (context := [("thunk", .unary .unit .natural)])
     (type := .natural) (meaning := fun values ↦ values.1 ())
-    host representation readers rfl rfl lowered
-    (fun _ member ↦ nomatch member) (fun _ member ↦ nomatch member)
-    (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
-    represented rfl rfl
+    host representation readers rfl rfl lowered (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
+    (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h) represented rfl rfl
 
-/-- A tail choice whose branch binds a value lowers to a block of {lit}`if`/`else` that keeps its
-meaning, certified by the kernel of Lean. -/
-example (host : JavaScript.Host)
-    (representation : Certificate.Representation calledInterpretation)
-    (lowering : Effect.TermContext) (readers : lowering.readers = [])
-    (body : TypeScript.Body)
+example (host : JavaScript.Host) (representation : Certificate.Representation calledInterpretation)
+    (lowering : Effect.TermContext) (readers : lowering.readers = []) (body : TypeScript.Body)
     (lowered : Effect.lowerBody lowering
         (.primitive .booleanCond
           [.bound "flag", .bind "value" (.number 1) (.bound "value"), .number 2]) = .ok body)
@@ -856,22 +846,14 @@ example (host : JavaScript.Host)
   Certificate.computes_of_lowerBody (context := [("flag", .boolean)]) (type := .natural)
     (meaning := fun values ↦ cond values.1 (1 : ℕ) (2 : ℕ))
     host representation readers rfl rfl lowered
-    (fun primitive member ↦ by
+    (fun _ m ↦ by
       simp only [Core.Term.primitives, Core.Term.primitivesAll, List.append_nil,
-        List.mem_singleton] at member
-      subst member
-      exact Certificate.assumption_booleanCond host representation)
-    (fun _ member ↦ nomatch member)
-    (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
-    represented rfl rfl
+        List.mem_singleton] at m
+      subst m; exact Certificate.assumption_booleanCond host representation)
+    (fun _ h ↦ nomatch h) (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h) represented rfl rfl
 
-/-- A top-level {lit}`Unit → ℕ` declaration is certified at
-{name}`Translator.Certificate.Represents`, and its conclusion composes directly as a
-{name}`Translator.Certificate.Global` hypothesis for callers without any adapter. -/
-example (host : JavaScript.Host)
-    (representation : Certificate.Representation calledInterpretation)
-    (context : Effect.Context) (written : context.mainModule = `Called)
-    (signature : Core.TypeTerm)
+example (host : JavaScript.Host) (representation : Certificate.Representation calledInterpretation)
+    (context : Effect.Context) (written : context.mainModule = `Called) (signature : Core.TypeTerm)
     (plain : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 = .plain)
     (statement : TypeScript.Statement)
     (implemented : Effect.implementationOf context [] [] calledReference
@@ -882,28 +864,7 @@ example (host : JavaScript.Host)
       Certificate.Represents host representation (.unary .unit .natural) value (fun _ ↦ (3 : ℕ)) :=
   Certificate.represents_of_implementationOf host representation
     (interpretation := calledInterpretation) (types := [.unit]) (result := .natural)
-    (meaning := fun _ _ ↦ (3 : ℕ))
-    implemented rfl (by rw [written]; rfl) (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
-    (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
+    (meaning := fun _ _ ↦ (3 : ℕ)) implemented rfl (by rw [written]; rfl) (fun _ h ↦ nomatch h)
+    (fun _ h ↦ nomatch h) (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
     (fun h ↦ absurd (plain.symm.trans h) (by decide))
     (fun h ↦ absurd (plain.symm.trans h) (by decide)) (fun _ ↦ rfl) rfl rfl
-
-/-- The primitive constructor of a bundled structure applying a root of another module is certified
-by {name}`Translator.Certificate.primitive_of_declares_label`. -/
-example (host : JavaScript.Host) (context : Effect.Context)
-    (reference label : Core.Reference) (primitive : Core.Documentation)
-    (typeParameters : List (Core.TypeParameter Core.Argument))
-    (fields : List (Core.Field Core.TypeTerm)) (environment : JavaScript.Environment)
-    (function pipeValue : JavaScript.Value) (key : String)
-    (declared : JavaScript.Declares host environment
-      (Effect.primitiveOf context reference (.label label primitive) typeParameters fields)
-      function)
-    (pipeAbsent : "pipe" ∉ fields.map (·.name)) (keyAbsent : key ∉ fields.map (·.name))
-    (piped : JavaScript.Evaluates host environment
-      (Effect.theoryMemberOf context.theory context.mainModule label (Effect.pipeNameOf label))
-      pipeValue)
-    (branded : JavaScript.Evaluates host environment
-      (Effect.theoryMemberOf context.theory context.mainModule label (Effect.typeIdNameOf label))
-      (.string key)) :
-    Certificate.Primitive host function (fields.map (·.name)) :=
-  Certificate.primitive_of_declares_label host declared pipeAbsent keyAbsent piped branded

@@ -490,10 +490,6 @@ def arrayContainsCharacter : List Bool :=
 def arrayContainsNatural : List Bool :=
   [2, 3].map fun (number : ℕ) ↦ [1, 2].contains number
 
-/-- Whether two booleans are elements of a list of booleans. -/
-def arrayContainsBoolean : List Bool :=
-  [true, false].map fun (value : Bool) ↦ [true].contains value
-
 /-- Whether three lists start with a hyphen-minus: one that does, one that ends with it, and the
 empty list. -/
 def arrayHead : List Bool :=
@@ -554,23 +550,16 @@ def arrayFoldl : List ℕ :=
 {lit}`b`. -/
 def stringPush : List String := ["", "a"].map fun (string : String) ↦ string.push 'b'
 
-/-- The distances of 1 and of 4 from 3, by a choice by a decided proposition of their order. -/
-def choiceByProposition : List ℕ :=
-  [1, 4].map fun (number : ℕ) ↦ if number < 3 then 3 - number else number - 3
-
-/-- The distances of 1 and of 4 from 3, by a choice by a decided proposition of their order whose
-branches take its proof and never use it. -/
-def choiceByProof : List ℕ :=
-  [1, 4].map fun (number : ℕ) ↦ if _less : number < 3 then 3 - number else number - 3
-
-/-- The values of a match of 0, 1, 2, and 5 by the literals 0 and 1 and a pattern that takes
-every other number. -/
-def choiceByLiterals : List ℕ :=
+/-- The values of 0, 1, 2, and 5 under a choice by a decided proposition, a dependent choice whose
+branches ignore the proof, and a match by the literals 0 and 1. -/
+def choiceByDecided : List ℕ :=
   [0, 1, 2, 5].map fun (number : ℕ) ↦
-    match number with
-    | 0 => 7
-    | 1 => 8
-    | other => other + 1
+    if number < 2 then
+      match number with
+      | 0 => 7
+      | 1 => 8
+      | other => other
+    else if _big : 4 < number then number - 4 else number + 1
 
 /-- Whether 1, 2, and 3 are at least 2 and greater than 2, by the orders that unfold to the order
 of the natural numbers with their operands swapped. -/
@@ -763,7 +752,6 @@ translation_vector arrayEvery arrayEvery
 translation_vector arrayContains arrayContainsString
 translation_vector arrayContains arrayContainsCharacter
 translation_vector arrayContains arrayContainsNatural
-translation_vector arrayContains arrayContainsBoolean
 translation_vector arrayHead optionAny arrayHead
 translation_vector arrayLast optionAny arrayLast
 translation_vector arrayTakeWhile arrayTakeWhile
@@ -780,9 +768,7 @@ translation_vector naturalMin naturalMin
 translation_vector naturalMax naturalMax
 translation_vector arrayFoldl arrayFoldl
 translation_vector stringPush stringPush
-translation_vector booleanCond choiceByProposition
-translation_vector booleanCond choiceByProof
-translation_vector booleanCond choiceByLiterals
+translation_vector booleanCond choiceByDecided
 translation_vector naturalLessEqual naturalLessThan naturalOrder
 translation_vector naturalDiv naturalMod naturalDivMod
 translation_vector integerNegate integerAdd integerSub integerMul integerDiv integerMod integerMin

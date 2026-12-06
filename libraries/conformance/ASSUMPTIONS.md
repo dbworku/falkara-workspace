@@ -302,7 +302,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Read from: `cond`, `ite`, `dite`
 - Written as: `$0 ? $1 : $2`
 - Assumes: `c ? a : b` is `a` where `c` holds and `b` where it does not
-- Vectors: `Falkara.Translation.Vectors.booleanCond`, `Falkara.Translation.Vectors.choiceByProposition`, `Falkara.Translation.Vectors.choiceByProof`, `Falkara.Translation.Vectors.choiceByLiterals`
+- Vectors: `Falkara.Translation.Vectors.booleanCond`, `Falkara.Translation.Vectors.choiceByDecided`
 
 ### `optionMap₂`
 
@@ -411,10 +411,10 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 ### `arrayContains`
 
-- Read from: `List.contains` at `String`, `List.contains` at `Char`, `List.contains` at `Nat`, `List.contains` at `Bool`
+- Read from: `List.contains` at `String`, `List.contains` at `Char`, `List.contains` at `Nat`
 - Written as: `$0.includes($1)`
 - Assumes: `xs.includes(x)` holds where `x` is an element of `xs`
-- Vectors: `Falkara.Translation.Vectors.arrayContainsString`, `Falkara.Translation.Vectors.arrayContainsCharacter`, `Falkara.Translation.Vectors.arrayContainsNatural`, `Falkara.Translation.Vectors.arrayContainsBoolean`
+- Vectors: `Falkara.Translation.Vectors.arrayContainsString`, `Falkara.Translation.Vectors.arrayContainsCharacter`, `Falkara.Translation.Vectors.arrayContainsNatural`
 
 ### `arrayHead`
 

@@ -1149,28 +1149,20 @@ describe('Translation', () => {
 
   /** Checks that `c ? a : b` is `a` where `c` holds and `b` where it does not. */
   it('booleanCond', () => {
-    const actual = [1, 4].map((number: number) =>
-      number < 3 ? (number <= 3 ? 3 - number : 0) : 3 <= number ? number - 3 : 0,
-    );
-    const expected = [2, 1];
-    expect(actual).toEqual(expected);
-  });
-
-  /** Checks that `c ? a : b` is `a` where `c` holds and `b` where it does not. */
-  it('booleanCond', () => {
-    const actual = [1, 4].map((number: number) =>
-      number < 3 ? (number <= 3 ? 3 - number : 0) : 3 <= number ? number - 3 : 0,
-    );
-    const expected = [2, 1];
-    expect(actual).toEqual(expected);
-  });
-
-  /** Checks that `c ? a : b` is `a` where `c` holds and `b` where it does not. */
-  it('booleanCond', () => {
     const actual = [0, 1, 2, 5].map((number: number) =>
-      number === 0 ? 7 : number === 1 ? 8 : number + 1,
+      number < 2
+        ? number === 0
+          ? 7
+          : number === 1
+            ? 8
+            : number
+        : 4 < number
+          ? 4 <= number
+            ? number - 4
+            : 0
+          : number + 1,
     );
-    const expected = [7, 8, 3, 6];
+    const expected = [7, 8, 3, 1];
     expect(actual).toEqual(expected);
   });
 
@@ -1606,13 +1598,6 @@ describe('Translation', () => {
   /** Checks that `xs.includes(x)` holds where `x` is an element of `xs`. */
   it('arrayContains', () => {
     const actual = [2, 3].map((number: number) => [1, 2].includes(number));
-    const expected = [true, false];
-    expect(actual).toEqual(expected);
-  });
-
-  /** Checks that `xs.includes(x)` holds where `x` is an element of `xs`. */
-  it('arrayContains', () => {
-    const actual = [true, false].map((value: boolean) => [true].includes(value));
     const expected = [true, false];
     expect(actual).toEqual(expected);
   });

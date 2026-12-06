@@ -172,19 +172,6 @@ theorem denote_natural :
       none :=
   ⟨rfl, rfl⟩
 
-/-- A choice by whether a natural number is less than another between their two differences means
-the choice of Lean by the proposition, $`a, b \mapsto \mathrm{ite}(a < b, b - a, a - b)`. -/
-theorem denote_choiceByProposition :
-    denote uninterpreted []
-        (.lambda [⟨.name "a", none⟩, ⟨.name "b", none⟩]
-          (.primitive .booleanCond [.primitive .naturalLessThan [.bound "a", .bound "b"],
-            .primitive .naturalSub [.bound "b", .bound "a"],
-            .primitive .naturalSub [.bound "a", .bound "b"]]))
-        (.binary .natural .natural .natural) =
-      some fun _ (a b : ℕ) ↦ if a < b then b - a else a - b :=
-  congrArg some (funext fun _ ↦ funext fun (a : ℕ) ↦ funext fun (b : ℕ) ↦
-    Bool.cond_decide (a < b) _ _)
-
 /-- A choice by the equality of a natural number to 0 and then to 1 means the match of Lean on the
 number by the literals 0 and 1 and a pattern that takes every other number,
 $`n \mapsto 7` at $`0`, $`8` at $`1`, and $`n + 1` elsewhere. -/

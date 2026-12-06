@@ -98,10 +98,6 @@ theorem denote_arrayContains_char : denote .arrayContains Char = fun l a ↦ Lis
 theorem denote_arrayContains_nat : denote .arrayContains ℕ = fun l a ↦ List.contains l a :=
   rfl
 
-/-- Whether a boolean is an element of a list is the test of the lists of Lean. -/
-theorem denote_arrayContains_bool : denote .arrayContains Bool = fun l a ↦ List.contains l a :=
-  rfl
-
 end Translator.Core.Primitive
 
 open Lean Meta
