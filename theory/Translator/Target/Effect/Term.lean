@@ -40,8 +40,8 @@ A function whose body binds a value takes the block of the constants and the ret
 its body, and a binding anywhere else is the call of a function of no parameters with that block,
 as an expression of TypeScript binds no constant. A choice of which a branch binds a value is the
 choice between the blocks of its branches, {lit}`if (condition) { … } else { … }`, which a body
-holds as it is, rather than a condition between two such calls. A function that gives an object takes it between
-parentheses, which TypeScript would read as a block otherwise.
+holds as it is, rather than a condition between two such calls. A function that gives an object
+takes it between parentheses, which TypeScript would read as a block otherwise.
 
 The type of a parameter names every declaration of the theory after the namespace of its module,
 as a term with the type of a parameter is written outside every module of the theory.
@@ -60,8 +60,8 @@ Effect calls a function in a monad at the monad of Effect, where the module writ
 function at the same monad is the one that its definition applies.
 
 The one value of the type of one value is no parameter of a function, and a pattern refuses it as
-a component of a pair, which no reading of the theory gives. The value is the name {lit}`undefined`,
-so a function or a binding that binds the name refuses, as the name would capture the value.
+a component of a pair, which no reading of the theory gives. The value is the literal
+{lit}`undefined`, and a function or a binding still refuses the name.
 -/
 
 public section
@@ -180,13 +180,6 @@ def unitAlone : List Core.Term → Bool
   | [.unit] => true
   | _ => false
 
-/-- Gives the statements of a block that returns what an expression gives: the statements of the
-block that the expression calls a function of no parameters with, or the return of the
-expression. -/
-def tailOf : TypeScript.Expression → List TypeScript.Statement
-  | .call (.parenthesized (.arrow [] [] .inline none (.block statements))) [] => statements
-  | expression => [.«return» expression]
-
 /-- Gives the body that the rule of Effect writes for a primitive at the expressions of its
 arguments, or refuses where the rule names an argument that the application does not give. -/
 def ruleBodyOf (primitive : Core.Primitive) (arguments : List TypeScript.Expression) :
@@ -300,25 +293,28 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
         else constructorNameOf reference
     return .expression (.call (memberOf context reference constructor) [object])
   | .global reference arguments => do
-    let arguments ← lowerTerms context arguments
     -- A term at the monad of Effect calls a function in a monad at the monad of Effect, where the
     -- function is written there, and the function itself otherwise.
     let effectName := valueNameOf (functionReferenceOf context.monad reference)
     let name := if context.functions.contains (reference.module, effectName) then effectName
       else valueNameOf reference
     let target := memberOf context reference name
+    if unitAlone arguments then return .expression (.call target [])
+    let arguments ← lowerTerms context arguments
     -- A value of the theory is the constant itself, which takes no arguments.
     return .expression (if arguments.isEmpty then target else .call target arguments)
+  -- A choice of which a branch binds a value chooses between two blocks, as a body holds them,
+  -- rather than between two calls of functions of no parameters.
+  | .primitive .booleanCond [condition, whenTrue, whenFalse] => do
+    let condition := expressionOf (← lowerBody context condition)
+    let whenTrue ← lowerBody context whenTrue
+    let whenFalse ← lowerBody context whenFalse
+    match whenTrue, whenFalse with
+    | .expression whenTrue, .expression whenFalse =>
+      ruleBodyOf .booleanCond [condition, whenTrue, whenFalse]
+    | _, _ => return .block [.ifElse condition (statementsOf whenTrue) (statementsOf whenFalse)]
   | .primitive primitive arguments => do
-    let arguments ← lowerTerms context arguments
-    match primitive, arguments with
-    -- A choice of which a branch binds a value chooses between two blocks, as a body holds them,
-    -- rather than between two calls of functions of no parameters.
-    | .booleanCond, [condition, whenTrue, whenFalse] =>
-      if tailOf whenTrue matches [.«return» _] && tailOf whenFalse matches [.«return» _] then
-        ruleBodyOf .booleanCond [condition, whenTrue, whenFalse]
-      else return .block [.ifElse condition (tailOf whenTrue) (tailOf whenFalse)]
-    | primitive, arguments => ruleBodyOf primitive arguments
+    ruleBodyOf primitive (← lowerTerms context arguments)
 
 /-- Gives the expressions of TypeScript that terms take, in order. -/
 def lowerTerms (context : TermContext) :

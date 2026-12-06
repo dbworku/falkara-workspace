@@ -85,28 +85,6 @@ structure Elaborate.TermContext where
   elsewhere. -/
   types : List (Lean.Expr × Core.TypeTerm) := []
 
-/-- Tells whether a term of the core names a variable by a name anywhere, bound inside the term or
-not, and tells so where the fuel runs out, so that a name it denies is free of the term. -/
-def Core.Term.mentions : Nat → String → Core.Term → Bool
-  | 0, _, _ => true
-  | fuel + 1, name, term =>
-    match term with
-    | .bound bound | .sample bound => bound == name
-    | .natural _ | .number _ | .character _ | .text _ | .unit => false
-    | .array elements => elements.any (Core.Term.mentions fuel name)
-    | .element inner _ | .field inner _ | .morphism inner | .functorMap _ inner =>
-      Core.Term.mentions fuel name inner
-    | .pair _ first second | .applyMorphism first second =>
-      Core.Term.mentions fuel name first || Core.Term.mentions fuel name second
-    | .lambda _ body _ => Core.Term.mentions fuel name body
-    | .bind bound value body =>
-      bound == name || Core.Term.mentions fuel name value || Core.Term.mentions fuel name body
-    | .construct _ _ fields => fields.any fun (_, value) ↦ Core.Term.mentions fuel name value
-    | .global _ arguments | .primitive _ arguments =>
-      arguments.any (Core.Term.mentions fuel name)
-    | .call function arguments =>
-      Core.Term.mentions fuel name function || arguments.any (Core.Term.mentions fuel name)
-
 /-- Gives the term of the core that the body of a function in a monad takes at the identity monad,
 the term whose operations of the monad the identity erases: a value that a function of one name
 maps or binds as the binding of the name to the value, two values that a function of two names maps
@@ -138,7 +116,7 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
       let value ← erase value
       match ← erase function with
       | function@(.lambda [{ pattern := .name bound, .. }] body _) =>
-        if Core.Term.mentions fuel bound value then return .call function [value]
+        if value.mentions bound then return .call function [value]
         else return .bind bound value body
       | .lambda [{ pattern := .unit, .. }] body _ => return body
       | .global ref [] => return .global ref [value]
@@ -151,9 +129,8 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
       match ← erase function with
       | function@(.lambda [{ pattern := .name firstBound, .. },
           { pattern := .name secondBound, .. }] body _) =>
-        if firstBound == secondBound || Core.Term.mentions fuel firstBound first ||
-            Core.Term.mentions fuel firstBound second ||
-            Core.Term.mentions fuel secondBound second then
+        if firstBound == secondBound || first.mentions firstBound ||
+            second.mentions firstBound || second.mentions secondBound then
           return .call function [first, second]
         else return .bind firstBound first (.bind secondBound second body)
       | .global ref [] => return .global ref [first, second]
@@ -295,8 +272,7 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
               -- step and the seed leave free, so that the step reads the variables it reads and
               -- no name hides one of the seed.
               let fresh := fun (candidates : List String) ↦
-                candidates.find? fun name ↦
-                  !Core.Term.mentions fuel name step && !Core.Term.mentions fuel name seed
+                candidates.find? fun name ↦ !step.mentions name && !seed.mentions name
               let some current := fresh ["state", "current", "seed"]
                 | throw (.noTestExpression source)
               let some result := fresh ["step", "result", "pair"]

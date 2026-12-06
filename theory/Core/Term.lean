@@ -122,4 +122,32 @@ inductive Term where
   | functorMap (functor : String) (morphism : Term)
   deriving Repr, BEq
 
+mutual
+
+/-- Tells whether a term of the core names a variable by a name anywhere, bound inside the term or
+not. -/
+@[expose] def Term.mentions (name : String) : Term → Bool
+  | .bound given | .sample given => given == name
+  | .natural _ | .number _ | .character _ | .text _ | .unit => false
+  | .array terms | .global _ terms | .primitive _ terms => Term.mentionsAll name terms
+  | .element inner _ | .field inner _ | .morphism inner | .functorMap _ inner
+  | .lambda _ inner _ => inner.mentions name
+  | .pair _ first second | .applyMorphism first second =>
+    first.mentions name || second.mentions name
+  | .call function arguments => function.mentions name || Term.mentionsAll name arguments
+  | .bind given value body => given == name || value.mentions name || body.mentions name
+  | .construct _ _ fields => Term.mentionsFields name fields
+
+/-- Tells whether any term of a list names a variable by a name. -/
+@[expose] def Term.mentionsAll (name : String) : List Term → Bool
+  | [] => false
+  | term :: rest => term.mentions name || Term.mentionsAll name rest
+
+/-- Tells whether the value of any field names a variable by a name. -/
+@[expose] def Term.mentionsFields (name : String) : List (String × Term) → Bool
+  | [] => false
+  | (_, term) :: rest => term.mentions name || Term.mentionsFields name rest
+
+end
+
 end Translator.Core

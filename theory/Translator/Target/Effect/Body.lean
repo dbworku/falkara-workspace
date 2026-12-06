@@ -65,8 +65,10 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   let (parameters, result) := signature.parametersAndResult
   unless parameters.length == body.parameters.length do
     throw (.bodyParameters reference.declaration)
-  -- Strict-mode JavaScript forbids reserved parameter names.
-  if body.parameters.any TypeScript.isForbiddenBinder then throw .forbiddenBinder
+  -- Strict-mode JavaScript forbids reserved parameter and function names.
+  let name := valueNameOf reference
+  if TypeScript.isForbiddenBinder name || body.parameters.any TypeScript.isForbiddenBinder then
+    throw .forbiddenBinder
   let form := formOf parameters result
   -- The parameters take the names of the body, and every type parameter and channel of the
   -- signature, without its default where overloads give the defaults, and with it in a plain
@@ -77,7 +79,6 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   let generics := lowered.typeParameters.map fun
     | .mk variance name constraint default => TypeScript.TypeParameter.mk variance name constraint
       (if form == .plain then default else none)
-  let name := valueNameOf reference
   -- The channels take the names `E`, `R`, `E2`, `R2`, and so on, and overloaded implementations
   -- take `piped`, `args`, and the function name for their own.
   let channels := lowered.channels.flatten
@@ -131,7 +132,17 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
               (.identifier "piped" :: body.parameters.tail.map .identifier))))])
           (unpack ++ statementsOf loweredBody)])
     | _, _, _ =>
+      let finalBody :=
+        if isUnitParameters parameters then
+          match body.parameters with
+          | [param] =>
+            if body.term.mentions param then
+              .block (.constant none false param none (.literal .undefined) ::
+                statementsOf loweredBody)
+            else loweredBody
+          | _ => loweredBody
+        else loweredBody
       pure (.constant (some (documentationOf documentation)) true name none
-        (.arrow generics written .lines (some resultType) loweredBody))
+        (.arrow generics written .lines (some resultType) finalBody))
 
 end Translator.Effect
