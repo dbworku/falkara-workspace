@@ -74,7 +74,11 @@ export const of = <Output, Done, State, Monad extends HKT.TypeLambda = Functor.I
     never,
     Result.Result<{ readonly output: Output; readonly next: State }, Done>
   >;
-}): ResumptionCoalgebra<Output, Done, State, Monad> => Coalgebra.of(fields);
+}): ResumptionCoalgebra<Output, Done, State, Monad> => ({
+  structure: fields.structure,
+  pipe: Coalgebra.pipeMethod,
+  [Coalgebra.TypeId]: Coalgebra.TypeId,
+});
 
 /**
  * Creates a resumption coalgebra whose every step is an effect from the function that gives from every state the effect of either a result or an output and the next state, taking its types from the annotations of the parameters of the function and from the effects it gives.

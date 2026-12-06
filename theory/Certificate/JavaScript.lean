@@ -41,9 +41,11 @@ the name, and no module of the theory declares a value of the name. A value of t
 
 A declaration of a module gives its name the value of the expression of a constant, or the closure
 of the parameters and the statements of a function over the environment of the module, as an arrow
-function is, since the translator writes neither {lit}`this` nor {lit}`arguments` in a function. The
-environment of the module is the one the model is given, so a function that reads its own name
-reads what the environment binds it to.
+function is, since the translator writes neither {lit}`this` nor {lit}`arguments` in a function but
+in one whose first parameter declares the type of {lit}`this`, which TypeScript erases, such as the
+method {lit}`pipe` of a root, which has no value in the model. The environment of the module is the
+one the model is given, so a function that reads its own name reads what the environment binds it
+to.
 
 A value that the model does not make itself, such as a rational number of Effect or a function of a
 module, is a value of the host, and the host gives the value of every name that a file imports, the
@@ -65,9 +67,11 @@ of the files that the translator writes refuses before any program runs, so the 
 name to the later value, as a function of one parameter that gives a function of another does.
 
 A literal object holds its properties last first, so the property of a name that it holds twice is
-the later one, as in JavaScript. The model reads a property named {lit}`__proto__` as a property,
-where JavaScript sets the prototype of the object, so it covers the objects whose properties take
-other names.
+the later one, as in JavaScript. A computed property takes the string that its key evaluates to as
+its name, as JavaScript does, and has no value in the model where its key evaluates to any other
+value, which JavaScript converts to a string or takes as a symbol, which the model does not hold.
+The model reads a property named {lit}`__proto__` as a property, where JavaScript sets the prototype
+of the object, so it covers the objects whose properties take other names.
 -/
 
 @[expose] public section
@@ -372,6 +376,14 @@ inductive EvaluatesProperties (host : Host) :
     Evaluates host environment expression value → EvaluatesProperties host environment rest values →
     EvaluatesProperties host environment (.mk documentation name expression :: rest)
       ((name, value) :: values)
+  /-- The value of a computed property, by the string that its key evaluates to, before those of
+  the rest. -/
+  | computed {environment : Environment} {key expression : Expression} {rest : List Property}
+    {name : String} {value : Value} {values : List (String × Value)} :
+    Evaluates host environment key (.string name) → Evaluates host environment expression value →
+    EvaluatesProperties host environment rest values →
+    EvaluatesProperties host environment (.computed key expression :: rest)
+      ((name, value) :: values)
 
 /-- The value that the call of a function gives with a value of {lit}`this` and arguments. -/
 inductive Calls (host : Host) : Value → Value → List Value → Value → Prop
@@ -446,19 +458,21 @@ inductive EvaluatesStatements (host : Host) : Environment → List Statement →
 end
 
 /-- The value that a declaration of a module gives its name in the environment of the module: a
-constant the value of its expression, and a function the closure of its parameters and its
-statements over the environment. -/
+constant the value of its expression, and a function whose first parameter declares no type of
+{lit}`this` the closure of its parameters and its statements over the environment. -/
 inductive Declares (host : Host) (environment : Environment) : Statement → Value → Prop
   /-- A constant the value of its expression. -/
   | constant {documentation : Option Documentation} {exported : Bool} {name : String}
     {type : Option TypeExpression} {expression : Expression} {value : Value} :
     Evaluates host environment expression value →
     Declares host environment (.constant documentation exported name type expression) value
-  /-- A function the closure of its parameters and its statements over the environment. -/
+  /-- A function the closure of its parameters and its statements over the environment, where its
+  first parameter declares no type of {lit}`this`. -/
   | function {documentation : Option Documentation} {exported : Bool} {name : String}
     {overloads : List Member} {typeParameters : List TypeParameter}
     {parameters : List Parameter} {optional : Bool} {result : TypeExpression}
     {statements : List Statement} :
+    (∀ type rest, parameters ≠ .mk (.identifier "this") type :: rest) →
     Declares host environment
       (.function documentation exported name overloads typeParameters parameters optional result
         statements)

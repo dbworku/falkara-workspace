@@ -278,7 +278,7 @@ def Expression.print : Expression → String
 /-- Gives the text of a property of an object, its documentation comment included. -/
 def Property.print : Property → String
   | .mk documentation name value => s!"{printDocumentation documentation}{name}: {value.print}"
-  | .computed key value => s!"[{key}]: {value.print}"
+  | .computed key value => s!"[{key.print}]: {value.print}"
   | .spread inner => s!"...{inner.print}"
 
 /-- Gives the text of the body of an arrow function, a block between braces on lines of its own. -/

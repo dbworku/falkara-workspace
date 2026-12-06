@@ -1,7 +1,8 @@
 module
 
 meta import all TranslatorTest.RoundTrip
-public meta import Certificate.Implementation
+public meta import Certificate.Bundle
+import Certificate.Implementation
 public meta import Lean.Elab.Term
 meta import Lean.Elab.Tactic
 meta import Palette.Operations
@@ -74,18 +75,19 @@ import all TypeScript.Name
 /-!
 # Lowering
 
-The module defines the check that the certificate of the declaration applies to the functions of
-the theory that the translator writes: for every function of Falkara Presentation, Falkara Cli, and
+The module defines the check that the certificate of the declaration applies to the functions of the
+theory that the translator writes: for every function of Falkara Presentation, Falkara Cli, and
 Falkara Simulation that the reading reads, at its monad and at the identity monad, the kernel of
 Lean checks the theorem that the declaration that the implementation of the function is, wherever it
 is one, gives, in an environment of its module, a value that, called with a value for every
 parameter, gives a value that represents the definition applied to the values of the arguments, for
 every type of every type parameter and carrier and every monad where the monad is a parameter, given
 the assumptions that the model of JavaScript does not prove of the primitives that the body applies,
-the representation of the declarations of the theory, of the structures, and of the bundled
-structures that the body names, in the environment alone. The check lists, for every function, the
-form of its declaration and the assumptions and the declarations that the theorem rests on, and for
-every function that it leaves out, the reason.
+the representation of the declarations of the theory and of the structures that the body names, and
+the primitive constructor that the translator writes for every bundled structure that the body
+names, in the environment alone. The check lists, for every function, the form of its declaration
+and the assumptions and the declarations that the theorem rests on, and for every function that it
+leaves out, the reason.
 
 ## Implementation Notes
 
@@ -241,18 +243,20 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
         (∀ reference interpreted, interpretation.structure? reference = some interpreted →
           Certificate.Structure host representation
             (context.termContext bundles functions monad) environment reference interpreted) →
-        (∀ reference ∈ interpretation.bundles, Certificate.Bundle host
-          (context.termContext bundles functions monad) environment reference) →
+        (∀ bundle ∈ interpretation.bundles, Certificate.Constructs host
+          (context.termContext bundles functions monad) environment bundle.1 bundle.2) →
         $conclusion)
       let certificate ← `(Certificate.represents_of_implementationOf host representation
             (types := types) (result := result) implemented covered
             (by rw [writtenIn]; exact free)
             (fun primitive member ↦ Certificate.assumption_of_grounds host representation
               fun ground grounded ↦ assumed ground (List.mem_flatMap.mpr ⟨_, member, grounded⟩))
-            named structured bundled $dual $streams rfl denoted)
+            named structured (fun bundle member ↦
+              Certificate.bundle_of_constructs host (constructed bundle member))
+            $dual $streams rfl denoted)
       let proof ←
         `(fun host representation _ _ _ _ _ _ _ _ formed implemented writtenIn _ assumed named
-          structured bundled ↦ $certificate)
+          structured constructed ↦ $certificate)
       let statementExpression ← Lean.Elab.Term.elabType statement
       let proofExpression ← Lean.Elab.Term.elabTermEnsuringType proof (some statementExpression)
       Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing

@@ -70,10 +70,14 @@ export function ring(count: Rational.Rational): (chime: Chime) => Chime;
 export function ring(
 ...args: readonly [Chime, Rational.Rational] | readonly [Rational.Rational]
 ): Chime | ((chime: Chime) => Chime) {
-if (args.length === 1) return (piped) => ring(piped, args[0]);
+if (args.length === 1) {
+const count = args[0];
+return (piped) => ring(piped, count);
+} else {
 const chime = args[0];
 const count = args[1];
 return chime;
+}
 }
 -/
 #guard_msgs in

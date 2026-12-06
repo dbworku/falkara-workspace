@@ -127,7 +127,7 @@ describe('Coalgebra', () => {
   it('tells every system of every kind, as its constructors and its combinators build it', () => {
     const systems = [
       Coalgebra.make(Functor.id())({ structure: (state: number) => state + 1 }),
-      Coalgebra.of({ structure: (state: number) => state + 1 }),
+      Coalgebra.of<Functor.Id, number>({ structure: (state: number) => state + 1 }),
       StreamCoalgebra.make({ structure: (state: number) => ({ output: state, next: state + 1 }) }),
       StreamCoalgebra.makeEffect({
         structure: (state: number) => Effect.succeed({ output: state, next: state + 1 }),

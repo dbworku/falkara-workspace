@@ -113,7 +113,8 @@ def Expression.symbols : Expression → List (Symbol × Usage)
 
 /-- Gives the symbols of the value of a property. -/
 def Property.symbols : Property → List (Symbol × Usage)
-  | .mk _ _ value | .computed _ value | .spread value => value.symbols
+  | .mk _ _ value | .spread value => value.symbols
+  | .computed key value => key.symbols ++ value.symbols
 
 /-- Gives the symbols of the body of an arrow function in order. -/
 def Body.symbols : Body → List (Symbol × Usage)

@@ -23,20 +23,20 @@ The module defines the checks of the files that the translator writes for the mo
 every function and every instance with its implementation, by its body or by the equation of its
 functor that the fixture {module}`TranslatorTest.Fixture.Instances` gives. A module whose structure
 names a structure of another module imports that structure as a value, as its schema names the
-schema of the other, and imports from Effect only the modules its declarations name. A module with
-a value imports from Effect the module whose function writes the value as a value. A module whose
+schema of the other, and imports from Effect only the modules its declarations name. A module with a
+value imports from Effect the module whose function writes the value as a value. A module whose
 structures take type parameters or a function writes them as interfaces, imports the structure of
 another module that an interface names as a type, and imports nothing from Effect where its
 declarations name no module of Effect, and a function that a field gives takes its arguments at
 once. A module with functors gives every functor the instance of its class of functors, a function
 of an instance of every functor among its type parameters, and its root, the clockwork, the brand,
-the prototype, the primitive constructor, and the guard, with {lit}`Pipeable` and {lit}`Predicate`
-of Effect as values, and every clock a primitive constructor that calls that of the clockwork. A
-module whose bundled structure applies a functor of another module to a structure that the theory
-labels extends the label at the functor, imports both from their module, the module of the label
-as a value for its primitive constructor, and builds the structure by a primitive constructor of
-its own, and its function of a bundled structure and a state takes a type parameter for the state
-space and a stream of Effect for a stream of Mathlib. A module
+{lit}`pipe`, the primitive constructor, and the guard, with {lit}`Pipeable` and {lit}`Predicate` of
+Effect as values, and every clock a primitive constructor that reads {lit}`pipe` and the brand of
+the clockwork. A module whose bundled structure applies a functor of another module to a structure
+that the theory labels extends the label at the functor, imports both from their module, the module
+of the label as a value for {lit}`pipe` and the brand of its primitive constructor, and builds the
+structure by a primitive constructor of its own, and its function of a bundled structure and a state
+takes a type parameter for the state space and a stream of Effect for a stream of Mathlib. A module
 whose bundled structure takes a type constructor as a parameter with a default value writes the
 parameter as a type lambda after the state space, with the type lambda of the identity functor for
 the identity monad as its default, and a constructor at the default, and writes a type constructor
@@ -45,8 +45,8 @@ functor. Its function of two bundled structures names their state spaces after t
 gives its result the state space its definition gives, and takes as well the signature without its
 first parameter, whose function takes the type parameters that the first parameter alone names, and
 its stream of coproducts holds results of Effect. The module of filenames of Falkara Cli writes its
-values and every condition from its definition, by the rules of the strings, the characters, and
-the lists, and filters its refinement by the condition of the module itself.
+values and every condition from its definition, by the rules of the strings, the characters, and the
+lists, and filters its refinement by the condition of the module itself.
 -/
 
 /--
@@ -101,10 +101,14 @@ export function shift(offset: Rational.Rational): (coordinate: Coordinate) => Co
 export function shift(
 ...args: readonly [Coordinate, Rational.Rational] | readonly [Rational.Rational]
 ): Coordinate | ((coordinate: Coordinate) => Coordinate) {
-if (args.length === 1) return (piped) => shift(piped, args[0]);
+if (args.length === 1) {
+const offset = args[0];
+return (piped) => shift(piped, offset);
+} else {
 const coordinate = args[0];
 const offset = args[1];
 return make({ value: Rational.sum(coordinate.value, offset) });
+}
 }
 -/
 #guard_msgs in
@@ -178,7 +182,7 @@ readonly str: (v: V) => V;
 export const of = <V>(fields: {
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => V;
-}): Clock<V> => clockworkOf(fields);
+}): Clock<V> => ({ str: fields.str, pipe: clockworkPipeMethod, [clockworkTypeId]: clockworkTypeId });
 
 /** A clock that chimes and ticks from every state to its next state. */
 export interface ChimingClock<out B, in out V> {
@@ -196,12 +200,17 @@ readonly str: (v: V) => readonly [B, V];
 export const chimingClockOf = <B, V>(fields: {
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => readonly [B, V];
-}): ChimingClock<B, V> => clockworkOf(fields);
-const ClockworkTypeId = '~@translatortest/Clockwork';
+}): ChimingClock<B, V> => ({ str: fields.str, pipe: clockworkPipeMethod, [clockworkTypeId]: clockworkTypeId });
+export const clockworkTypeId = '~@translatortest/Clockwork';
+export function clockworkPipeMethod(
+this: unknown,
+): unknown {
+return Pipeable.pipeArguments(this, arguments);
+}
 
 /** A clockwork that moves every state by a functor. */
 export interface Clockwork<out F extends HKT.TypeLambda, in out V> extends Pipeable.Pipeable {
-readonly [ClockworkTypeId]: typeof ClockworkTypeId;
+readonly [clockworkTypeId]: typeof clockworkTypeId;
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
 }
@@ -213,10 +222,13 @@ readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
 }): Clockwork<F, V> => clockworkOf(fields);
 
 /** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
-export const clockworkOf = <Fields extends { readonly str: (v: never) => unknown }>(fields: Fields): Fields & Pipeable.Pipeable & { readonly [ClockworkTypeId]: typeof ClockworkTypeId } => ({ ...fields, ...Pipeable.Prototype, [ClockworkTypeId]: ClockworkTypeId });
+export const clockworkOf = <F extends HKT.TypeLambda, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
+}): Clockwork<F, V> => ({ str: fields.str, pipe: clockworkPipeMethod, [clockworkTypeId]: clockworkTypeId });
 
 /** Tells whether a value is a clockwork. */
-export const isClockwork = (u: unknown): u is Clockwork<HKT.TypeLambda, unknown> => Predicate.hasProperty(u, ClockworkTypeId);
+export const isClockwork = (u: unknown): u is Clockwork<HKT.TypeLambda, unknown> => Predicate.hasProperty(u, clockworkTypeId);
 
 /** The functor of the chimes, which gives a chime and the next state. */
 export interface ChimeFunctor<out B> extends HKT.TypeLambda {
@@ -296,7 +308,7 @@ readonly str: (v: V) => readonly [B, V];
 export const of = <B, V>(fields: {
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => readonly [B, V];
-}): Bell<B, V> => Clock.clockworkOf(fields);
+}): Bell<B, V> => ({ str: fields.str, pipe: Clock.clockworkPipeMethod, [Clock.clockworkTypeId]: Clock.clockworkTypeId });
 
 /** The peal of a bell, the stream of the chimes that it rings from a state on. */
 export const peal = <B, V>(
@@ -358,7 +370,7 @@ readonly str: (v: V) => HKT.Kind<RestingFunctor, never, never, never, readonly [
 export const of = <B, V, m extends HKT.TypeLambda = RestingFunctor>(fields: {
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => HKT.Kind<m, never, never, never, readonly [B, V]>;
-}): Carillon<B, V, m> => Clock.clockworkOf(fields);
+}): Carillon<B, V, m> => ({ str: fields.str, pipe: Clock.clockworkPipeMethod, [Clock.clockworkTypeId]: Clock.clockworkTypeId });
 
 /** Creates a carillon that rings in a peal from the function that gives the peal of its chime and its next state. */
 export const makeEffect = <B, V, E, R>(fields: {
@@ -381,7 +393,11 @@ export function pair<B, SecondV>(second: Carillon<B, SecondV>, choice: (chime: B
 export function pair<B, FirstV, SecondV>(
 ...args: readonly [Carillon<B, FirstV>, Carillon<B, SecondV>, (chime: B) => B] | readonly [Carillon<B, SecondV>, (chime: B) => B]
 ): Carillon<B, readonly [FirstV, SecondV]> | ((first: Carillon<B, FirstV>) => Carillon<B, readonly [FirstV, SecondV]>) {
-if (args.length === 2) return (piped) => pair(piped, args[0], args[1]);
+if (args.length === 2) {
+const second = args[0];
+const choice = args[1];
+return (piped) => pair(piped, second, choice);
+} else {
 const first = args[0];
 const second = args[1];
 const choice = args[2];
@@ -390,6 +406,7 @@ const firstStep = first.str(firstState);
 const secondStep = second.str(secondState);
 return [choice(firstStep[0]), [firstStep[1], secondStep[1]] as const] as const;
 } });
+}
 }
 
 /** The tolls of a carillon, a pause before every chime that it rings. */

@@ -27,20 +27,20 @@ structure with type parameters takes an interface with a field for every field a
 that gives a value as a caller writes it. A bundled structure takes the same interface, extending
 the label of its structure where it has one, and a constructor that takes an instance of the class
 of functors for every functor among its type parameters before its fields, which it passes to its
-primitive constructor, a constructor at every monad that passes them on to the primitive
-constructor of its root. A root takes as well a brand, a constant that names the root after the
-package, as {lit}`'~@falkara/simulation/Coalgebra'`, its interface extends {lit}`Pipeable` of
-Effect and holds the brand, a prototype holds {lit}`pipe` and the brand, its primitive constructor
-gives the object of the prototype and of the fields, and its guard tells a value by the brand, as
-Effect writes a value that holds functions, such as a schedule. A functor and a type constructor
-take an interface that extends the type lambda of Effect, with their object at the object of the
-lambda as its type, and a curried functor the same with a type parameter for the type it maps,
-after an interface of the structure that its object gives where its declaration names the fields of
-the structure. A class of functors takes an interface that extends the type class of Effect, a
-constructor, and the predicates of its axioms, a function of an instance and of an equivalence of
-the values of the functor. A type alias takes a type alias, a function the declaration of its
-signature, and a value a constant of its type. Every declaration and every field takes its
-documentation comment.
+primitive constructor, a constructor at every monad that passes them on to the same, and a
+primitive constructor, which gives the object of every field, of {lit}`pipe`, and of the brand of
+its root. A root takes as well a brand, a constant that names the root after the package, as
+{lit}`'~@falkara/simulation/Coalgebra'`, and {lit}`pipe`, a function that every value shares as its
+method, its interface extends {lit}`Pipeable` of Effect and holds the brand, and its guard tells a
+value by the brand, as Effect writes a value that holds functions, such as a schedule. A functor
+and a type constructor take an interface that extends the type lambda of Effect, with their object
+at the object of the lambda as its type, and a curried functor the same with a type parameter for
+the type it maps, after an interface of the structure that its object gives where its declaration
+names the fields of the structure. A class of functors takes an interface that extends the type
+class of Effect, a constructor, and the predicates of its axioms, a function of an instance and of
+an equivalence of the values of the functor. A type alias takes a type alias, a function the
+declaration of its signature, and a value a constant of its type. Every declaration and every field
+takes its documentation comment.
 
 ## Implementation Notes
 
@@ -63,24 +63,30 @@ checks nothing, as the schemas hold no checks.
 A refinement takes no constructor, as its value takes the brand only through the filter, which the
 schema runs on decoding.
 
-A bundled structure takes its brand and {lit}`pipe` from the primitive constructor of its root,
-which every constructor and every function that builds one calls, at every monad, so a value that a
-caller writes as an object of its fields alone is none in TypeScript. The primitive constructor
-spreads the fields of any subtype and sets {lit}`pipe` and the brand after the spread so that no
-subtype field is dropped and no input property overrides the brand. The parameter of a constructor
-is the object of the fields that a caller writes, with every parameter with a default value at its
-default, as the interface holds the brand and {lit}`pipe` beside the fields.
+A bundled structure takes its brand and {lit}`pipe` from the module of its root, which its
+primitive constructor reads, and every constructor and every function that builds one calls the
+primitive constructor, at every monad, so a value that a caller writes as an object of its fields
+alone is none in TypeScript. The primitive constructor names every field of its structure, the
+fields of the structure that it applies included, before {lit}`pipe` and the brand, so every value
+of a bundled structure takes one shape of object, which the engine of JavaScript reads as one hidden
+class. The parameter of a constructor is the object of the fields that a caller writes, with every
+parameter with a default value at its default, as the interface holds the brand and {lit}`pipe`
+beside the fields.
 
-The primitive constructor of the root takes the fields of any structure that applies it and gives
-them with {lit}`pipe` and the brand, and every other bundled structure takes a primitive constructor
-of its own at every monad, which a function of the theory calls, as TypeScript infers its type
-parameters from the type of the place of the call, which types a function among the fields whose
-parameters the theory leaves unannotated, while it infers the fields of the primitive constructor of
-the root from the fields alone, which leaves such a parameter untyped.
+Every bundled structure takes a primitive constructor of its own at every monad, which a function of
+the theory calls, as TypeScript infers its type parameters from the type of the place of the call,
+which types a function among the fields whose parameters the theory leaves unannotated.
 
-The brand and the primitive constructor take names without the name of the structure where the
-structure takes the name of its module, {lit}`TypeId` and {lit}`of`, as Effect names them, and the
-guard is {lit}`is` followed by the name of the root, as {lit}`isCoalgebra`. The guard reads no type
+The function {lit}`pipe` of a root declares {lit}`this` of the type {lit}`unknown` and gives
+{lit}`unknown`, which TypeScript takes for every overload of {lit}`pipe` of {lit}`Pipeable`, and
+applies {lit}`Pipeable.pipeArguments` of Effect to {lit}`this` and {lit}`arguments`, as
+{lit}`Pipeable.Prototype` does. It is a function of the module rather than a method that a property
+reads apart from its object, which Oxlint refuses as an unbound method.
+
+The brand, {lit}`pipe`, and the primitive constructor take names without the name of the structure
+where the structure takes the name of its module, {lit}`TypeId`, {lit}`pipeMethod`, and {lit}`of`,
+as Effect names the brand and the primitive constructor, and the guard is {lit}`is` followed by the
+name of the root, as {lit}`isCoalgebra`. The guard reads no type
 but the brand, so it names every type lambda among the type parameters of the root as a type lambda
 and every other type as {lit}`unknown`.
 
@@ -131,12 +137,27 @@ private def parameterRefs (parameters : List (Core.TypeParameter Core.Argument))
     List TypeScript.TypeExpression :=
   parameters.map fun parameter ↦ .reference (.identifier parameter.name) []
 
+/-- Gives an inline arrow function taking {lit}`fields` and giving the value of an expression. -/
+private def fieldsArrow (generics : List TypeScript.TypeParameter)
+    (fieldsType resultType : TypeScript.TypeExpression) (body : TypeScript.Expression) :
+    TypeScript.Expression :=
+  .arrow generics [.mk (.identifier "fields") (some fieldsType)] .inline (some resultType)
+    (.expression body)
+
 /-- Gives an inline arrow function taking {lit}`fields` and forwarding it to a constructor. -/
 private def fieldsWrapper (generics : List TypeScript.TypeParameter)
     (fieldsType resultType : TypeScript.TypeExpression) (callee : TypeScript.Expression) :
     TypeScript.Expression :=
-  .arrow generics [.mk (.identifier "fields") (some fieldsType)] .inline (some resultType)
-    (.expression (.call callee [.identifier "fields"]))
+  fieldsArrow generics fieldsType resultType (.call callee [.identifier "fields"])
+
+/-- Gives the object that the primitive constructor of a bundled structure builds from the object
+{lit}`fields`: a property for every field of a name, the value of the property of the name of
+{lit}`fields`, then {lit}`pipe` and the brand, the values of the given expressions, so that every
+value of the structure takes one shape. -/
+def bundleObjectOf (names : List String) (pipe brand : TypeScript.Expression) :
+    TypeScript.Expression :=
+  .object (names.map (fun name ↦ .mk none name (.member (.identifier "fields") name)) ++
+    [.mk none "pipe" pipe, .computed brand brand])
 
 /-- Gives the parameters and the type of the instance of the class of functors that a functor
 takes, given the class: an instance of every functor among the type parameters, named as the
@@ -163,19 +184,15 @@ name of its module, and its words in camel case followed by {lit}`Of` otherwise.
 def primitiveNameOf (reference : Core.Reference) : String :=
   if reference.takesModuleName then "of" else s!"{valueNameOf reference}Of"
 
-/-- Gives the name of a constant that the module of a root keeps to itself, such as its brand: the
-name alone where the root takes the name of its module, and after the name of the root otherwise. -/
-def privateNameOf (reference : Core.Reference) (name : String) : String :=
-  if reference.takesModuleName then name else s!"{typeNameOf reference}{name}"
+/-- Gives the name of the brand of a root: {lit}`TypeId` where the root takes the name of its
+module, and after the name of the root in camel case otherwise. -/
+def typeIdNameOf (reference : Core.Reference) : String :=
+  if reference.takesModuleName then "TypeId" else valueNameOf reference ++ "TypeId"
 
-/-- Gives the type of TypeScript that holds every value of a type of a field: a function type of a
-function of the same parameters at {lit}`never` into {lit}`unknown`, and {lit}`unknown` for every
-other type. -/
-def broadestOf : TypeScript.TypeExpression → TypeScript.TypeExpression
-  | .function _ parameters _ =>
-    .function [] (parameters.map fun | .mk binding _ => .mk binding (some (.keyword .never)))
-      (.keyword .unknown)
-  | _ => .keyword .unknown
+/-- Gives the name of {lit}`pipe` of a root: {lit}`pipeMethod` where the root takes the name of its
+module, and after the name of the root in camel case otherwise. -/
+def pipeNameOf (reference : Core.Reference) : String :=
+  if reference.takesModuleName then "pipeMethod" else valueNameOf reference ++ "PipeMethod"
 
 private def typeLambda : TypeScript.TypeExpression :=
   .reference (.symbol (.effect "HKT" "TypeLambda")) []
@@ -278,6 +295,32 @@ def typeParametersOf (context : Context) (types : List Core.TypeTerm)
   typeParameters.map fun parameter ↦
     typeParameterOf context (varianceOf parameter.name types) parameter
 
+/-- Gives the expressions of {lit}`pipe` and of the brand of the root of a bundled structure, in a
+module: the names of the module where the structure is its own root, and the members of the module
+of the root otherwise. -/
+def rootMembersOf (context : Context) (reference : Core.Reference) :
+    Core.Root → TypeScript.Expression × TypeScript.Expression
+  | .own .. =>
+    (.identifier (pipeNameOf reference), .identifier (typeIdNameOf reference))
+  | .label label _ =>
+    (theoryMemberOf context.theory context.mainModule label (pipeNameOf label),
+      theoryMemberOf context.theory context.mainModule label (typeIdNameOf label))
+
+/-- Gives the declaration of the primitive constructor of a bundled structure, which gives the
+object of every field of the structure, of {lit}`pipe`, and of the brand of its root, with the
+documentation of its root. -/
+def primitiveOf (context : Context) (reference : Core.Reference) (root : Core.Root)
+    (typeParameters : List (Core.TypeParameter Core.Argument))
+    (fields : List (Core.Field Core.TypeTerm)) : TypeScript.Statement :=
+  let documentation := match root with
+    | .own primitive _ | .label _ primitive => primitive
+  .constant (some (documentationOf documentation)) true (primitiveNameOf reference) none
+    (fieldsArrow (typeParameters.map (typeParameterOf context .inferred))
+      (.object (membersOf context fields))
+      (.reference (.identifier (typeNameOf reference)) (parameterRefs typeParameters))
+      (bundleObjectOf (fields.map (·.name)) (rootMembersOf context reference root).1
+        (rootMembersOf context reference root).2))
+
 /-- Gives the declarations of TypeScript that a declaration of the core takes in a file of a
 module of the theory, with the class of functors, where the theory gives one. -/
 def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) :
@@ -360,34 +403,25 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
     match root with
     -- A bundled structure that applies the structure of a root takes a primitive constructor at
     -- every monad, which a function of the theory calls at the monad of its result, and which
-    -- passes the fields to the primitive constructor of the root.
-    | .label label primitive =>
+    -- gives the object of the fields with the method `pipe` and the brand of the root.
+    | .label .. =>
       [interfaceOf (extended.map (lowerType context)) [], made,
-        .constant (some (documentationOf primitive)) true (primitiveNameOf reference) none
-          (fieldsWrapper (generics typeParameters) (.object (membersOf context fields))
-            (.reference (.identifier typeName) (parameterRefs typeParameters))
-            (theoryMemberOf context.theory context.mainModule label (primitiveNameOf label)))]
-    | .own primitive guard =>
-      let typeId := privateNameOf reference "TypeId"
-      let pipeable : TypeScript.TypeExpression :=
-        .reference (.symbol (.effect "Pipeable" "Pipeable")) []
-      let pipeProp : TypeScript.Property :=
-        .spread (.symbol (.effect "Pipeable" "Prototype"))
+        primitiveOf context reference root typeParameters fields]
+    | .own _ guard =>
+      let typeId := typeIdNameOf reference
+      let pipeName := pipeNameOf reference
       let brand := TypeScript.Member.computed typeId (.query (.identifier typeId))
-      let fieldsType := TypeScript.TypeExpression.reference (.identifier "Fields") []
-      [.constant none false typeId none (.literal (.string
+      [.constant none true typeId none (.literal (.string
           s!"~@{context.theory.toString.toLower.replace "." "/"}/{typeName}")),
-        interfaceOf (some pipeable) [brand], made,
-        .constant (some (documentationOf primitive)) true (primitiveNameOf reference) none
-          (.arrow
-            [.mk .inferred "Fields"
-              (some (.object ((membersOf context fields).map fun
-                | .property _ name type => .property none name (broadestOf type)
-                | member => member))) none]
-            [.mk (.identifier "fields") (some fieldsType)] .inline
-            (some (.intersection [fieldsType, pipeable, .object [brand]]))
-            (.expression (.object
-              [.spread (.identifier "fields"), pipeProp, .computed typeId (.identifier typeId)]))),
+        -- The method `pipe` of every value of the root and of every bundled structure that applies
+        -- it, one function that reads its object as `this` and the functions that it applies as
+        -- its arguments, as `Pipeable.Prototype` of Effect does.
+        .function none true pipeName [] []
+          [.mk (.identifier "this") (some (.keyword .unknown))] false (.keyword .unknown)
+          [.return (.call (.symbol (.effect "Pipeable" "pipeArguments"))
+            [.identifier "this", .identifier "arguments"])],
+        interfaceOf (some (.reference (.symbol (.effect "Pipeable" "Pipeable")) [])) [brand], made,
+        primitiveOf context reference root typeParameters fields,
         .constant (some (documentationOf guard)) true s!"is{typeName}" none
           (.arrow [] [.mk (.identifier "u") (some (.keyword .unknown))] .inline
             (some (.predicate "u" (.reference (.identifier typeName)

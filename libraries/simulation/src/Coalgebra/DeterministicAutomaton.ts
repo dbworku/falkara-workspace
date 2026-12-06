@@ -56,7 +56,11 @@ export const of = <Input, Output, State, Monad extends HKT.TypeLambda = Functor.
     readonly output: Output;
     readonly next: (input: Input) => HKT.Kind<Monad, never, never, never, State>;
   };
-}): DeterministicAutomaton<Input, Output, State, Monad> => Coalgebra.of(fields);
+}): DeterministicAutomaton<Input, Output, State, Monad> => ({
+  structure: fields.structure,
+  pipe: Coalgebra.pipeMethod,
+  [Coalgebra.TypeId]: Coalgebra.TypeId,
+});
 
 /**
  * Creates a deterministic automaton whose every transition is an effect from the function that gives from every state an output and the effect of the next state upon every input, taking its types from the annotations of the parameters of the function and from the effects it gives.
@@ -137,15 +141,19 @@ export function mapOutput<Input, Output, MappedOutput, State, Monad extends HKT.
   | ((
       automaton: DeterministicAutomaton<Input, Output, State, Monad>,
     ) => DeterministicAutomaton<Input, MappedOutput, State, Monad>) {
-  if (args.length === 1) return (piped) => mapOutput(piped, args[0]);
-  const automaton = args[0];
-  const f = args[1];
-  return of({
-    structure: (state: State) => {
-      const step = automaton.structure(state);
-      return { output: f(step.output), next: step.next };
-    },
-  });
+  if (args.length === 1) {
+    const f = args[0];
+    return (piped) => mapOutput(piped, f);
+  } else {
+    const automaton = args[0];
+    const f = args[1];
+    return of({
+      structure: (state: State) => {
+        const step = automaton.structure(state);
+        return { output: f(step.output), next: step.next };
+      },
+    });
+  }
 }
 
 /**
@@ -171,15 +179,19 @@ export function mapInput<Input, MappedInput, Output, State, Monad extends HKT.Ty
   | ((
       automaton: DeterministicAutomaton<Input, Output, State, Monad>,
     ) => DeterministicAutomaton<MappedInput, Output, State, Monad>) {
-  if (args.length === 1) return (piped) => mapInput(piped, args[0]);
-  const automaton = args[0];
-  const f = args[1];
-  return of({
-    structure: (state: State) => {
-      const step = automaton.structure(state);
-      return { output: step.output, next: (input) => step.next(f(input)) };
-    },
-  });
+  if (args.length === 1) {
+    const f = args[0];
+    return (piped) => mapInput(piped, f);
+  } else {
+    const automaton = args[0];
+    const f = args[1];
+    return of({
+      structure: (state: State) => {
+        const step = automaton.structure(state);
+        return { output: step.output, next: (input) => step.next(f(input)) };
+      },
+    });
+  }
 }
 
 /**

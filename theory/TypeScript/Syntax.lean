@@ -268,9 +268,8 @@ inductive Expression where
 inductive Property where
   /-- A property by its documentation comment, its name, and its value. -/
   | mk (documentation : Option Documentation) (name : String) (value : Expression)
-  /-- A property whose key is the value of a constant of a name, such as
-  {lit}`[TypeId]: TypeId`. -/
-  | computed (key : String) (value : Expression)
+  /-- A property whose key is the value of an expression, such as {lit}`[TypeId]: TypeId`. -/
+  | computed (key value : Expression)
   /-- Every own property of the value of an expression, such as {lit}`...fields`. -/
   | spread (expression : Expression)
 

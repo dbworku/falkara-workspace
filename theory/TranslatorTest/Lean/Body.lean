@@ -46,7 +46,7 @@ readonly str: (v: V) => (key: Key) => { readonly tone: Tone; readonly next: V };
 export const of = <Key, Tone, V>(fields: {
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => (key: Key) => { readonly tone: Tone; readonly next: V };
-}): Organ<Key, Tone, V> => Clock.clockworkOf(fields);
+}): Organ<Key, Tone, V> => ({ str: fields.str, pipe: Clock.clockworkPipeMethod, [Clock.clockworkTypeId]: Clock.clockworkTypeId });
 
 /** The organ that transposes every tone of an organ by an interval, upon the state space of the organ. */
 export function transpose<Key, Tone, Transposed, V>(organ: Organ<Key, Tone, V>, interval: (tone: Tone) => Transposed): Organ<Key, Transposed, V>;
@@ -54,13 +54,17 @@ export function transpose<Tone, Transposed>(interval: (tone: Tone) => Transposed
 export function transpose<Key, Tone, Transposed, V>(
 ...args: readonly [Organ<Key, Tone, V>, (tone: Tone) => Transposed] | readonly [(tone: Tone) => Transposed]
 ): Organ<Key, Transposed, V> | ((organ: Organ<Key, Tone, V>) => Organ<Key, Transposed, V>) {
-if (args.length === 1) return (piped) => transpose(piped, args[0]);
+if (args.length === 1) {
+const interval = args[0];
+return (piped) => transpose(piped, interval);
+} else {
 const organ = args[0];
 const interval = args[1];
 return of({ str: (state: V) => {
 const step = organ.str(state);
 return (key: Key) => ({ tone: interval(step(key).tone), next: step(key).next });
 } });
+}
 }
 
 /** A music box that sounds a tone from every state and moves to its next state upon a key. */
@@ -79,7 +83,7 @@ readonly str: (v: V) => { readonly tone: Tone; readonly next: (key: Key) => V };
 export const musicBoxOf = <Key, Tone, V>(fields: {
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => { readonly tone: Tone; readonly next: (key: Key) => V };
-}): MusicBox<Key, Tone, V> => Clock.clockworkOf(fields);
+}): MusicBox<Key, Tone, V> => ({ str: fields.str, pipe: Clock.clockworkPipeMethod, [Clock.clockworkTypeId]: Clock.clockworkTypeId });
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -129,10 +133,14 @@ export function shift(offset: Rational.Rational): (coordinate: Coordinate) => Co
 export function shift(
 ...args: readonly [Coordinate, Rational.Rational] | readonly [Rational.Rational]
 ): Coordinate | ((coordinate: Coordinate) => Coordinate) {
-if (args.length === 1) return (piped) => shift(piped, args[0]);
+if (args.length === 1) {
+const offset = args[0];
+return (piped) => shift(piped, offset);
+} else {
 const coordinate = args[0];
 const offset = args[1];
 return make({ value: Rational.sum(coordinate.value, offset) });
+}
 }
 -/
 #guard_msgs in

@@ -58,7 +58,11 @@ export const of = <Input, Output, State, Monad extends HKT.TypeLambda = Functor.
   ) => (
     input: Input,
   ) => HKT.Kind<Monad, never, never, never, { readonly output: Output; readonly next: State }>;
-}): MealyMachine<Input, Output, State, Monad> => Coalgebra.of(fields);
+}): MealyMachine<Input, Output, State, Monad> => ({
+  structure: fields.structure,
+  pipe: Coalgebra.pipeMethod,
+  [Coalgebra.TypeId]: Coalgebra.TypeId,
+});
 
 /**
  * Creates a Mealy machine whose every step is an effect from the function that gives from every state upon every input the effect of an output and the next state, taking its types from the annotations of the parameters of the function and from the effects it gives.
@@ -177,18 +181,22 @@ export function mapOutput<Input, Output, MappedOutput, State>(
 ):
   | MealyMachine<Input, MappedOutput, State>
   | ((machine: MealyMachine<Input, Output, State>) => MealyMachine<Input, MappedOutput, State>) {
-  if (args.length === 1) return (piped) => mapOutput(piped, args[0]);
-  const machine = args[0];
-  const f = args[1];
-  return of({
-    structure: (state: State) => {
-      const step = machine.structure(state);
-      return (input: Input) => {
-        const result = step(input);
-        return { output: f(result.output), next: result.next };
-      };
-    },
-  });
+  if (args.length === 1) {
+    const f = args[0];
+    return (piped) => mapOutput(piped, f);
+  } else {
+    const machine = args[0];
+    const f = args[1];
+    return of({
+      structure: (state: State) => {
+        const step = machine.structure(state);
+        return (input: Input) => {
+          const result = step(input);
+          return { output: f(result.output), next: result.next };
+        };
+      },
+    });
+  }
 }
 
 /**
@@ -217,16 +225,20 @@ export function mapOutputEffect<Input, Output, MappedOutput, State, E, R>(
   | ((
       machine: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
     ) => MealyMachine<Input, MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>) {
-  if (args.length === 1) return (piped) => mapOutputEffect(piped, args[0]);
-  const machine = args[0];
-  const f = args[1];
-  return of({
-    structure: (state: State) => {
-      const step = machine.structure(state);
-      return (input: Input) =>
-        Effect.map(step(input), (result) => ({ output: f(result.output), next: result.next }));
-    },
-  });
+  if (args.length === 1) {
+    const f = args[0];
+    return (piped) => mapOutputEffect(piped, f);
+  } else {
+    const machine = args[0];
+    const f = args[1];
+    return of({
+      structure: (state: State) => {
+        const step = machine.structure(state);
+        return (input: Input) =>
+          Effect.map(step(input), (result) => ({ output: f(result.output), next: result.next }));
+      },
+    });
+  }
 }
 
 /**
@@ -252,15 +264,19 @@ export function mapInput<Input, MappedInput, Output, State, Monad extends HKT.Ty
   | ((
       machine: MealyMachine<Input, Output, State, Monad>,
     ) => MealyMachine<MappedInput, Output, State, Monad>) {
-  if (args.length === 1) return (piped) => mapInput(piped, args[0]);
-  const machine = args[0];
-  const f = args[1];
-  return of({
-    structure: (state: State) => {
-      const step = machine.structure(state);
-      return (input: MappedInput) => step(f(input));
-    },
-  });
+  if (args.length === 1) {
+    const f = args[0];
+    return (piped) => mapInput(piped, f);
+  } else {
+    const machine = args[0];
+    const f = args[1];
+    return of({
+      structure: (state: State) => {
+        const step = machine.structure(state);
+        return (input: MappedInput) => step(f(input));
+      },
+    });
+  }
 }
 
 /**
@@ -286,23 +302,27 @@ export function series<Input, Middle, Output, FirstState, SecondState>(
   | ((
       first: MealyMachine<Input, Middle, FirstState>,
     ) => MealyMachine<Input, Output, readonly [FirstState, SecondState]>) {
-  if (args.length === 1) return (piped) => series(piped, args[0]);
-  const first = args[0];
-  const second = args[1];
-  return of({
-    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-      const firstStep = first.structure(firstState);
-      const secondStep = second.structure(secondState);
-      return (input: Input) => {
-        const firstResult = firstStep(input);
-        const secondResult = secondStep(firstResult.output);
-        return {
-          output: secondResult.output,
-          next: [firstResult.next, secondResult.next] as const,
+  if (args.length === 1) {
+    const second = args[0];
+    return (piped) => series(piped, second);
+  } else {
+    const first = args[0];
+    const second = args[1];
+    return of({
+      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+        const firstStep = first.structure(firstState);
+        const secondStep = second.structure(secondState);
+        return (input: Input) => {
+          const firstResult = firstStep(input);
+          const secondResult = secondStep(firstResult.output);
+          return {
+            output: secondResult.output,
+            next: [firstResult.next, secondResult.next] as const,
+          };
         };
-      };
-    },
-  });
+      },
+    });
+  }
 }
 
 /**
@@ -351,22 +371,26 @@ export function seriesEffect<Input, Middle, Output, FirstState, SecondState, E, 
       readonly [FirstState, SecondState],
       EffectFunctor.EffectFunctor<E | E2, R | R2>
     >) {
-  if (args.length === 1) return (piped) => seriesEffect(piped, args[0]);
-  const first = args[0];
-  const second = args[1];
-  return of({
-    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-      const firstStep = first.structure(firstState);
-      const secondStep = second.structure(secondState);
-      return (input: Input) =>
-        Effect.flatMap(firstStep(input), (firstResult) =>
-          Effect.map(secondStep(firstResult.output), (secondResult) => ({
-            output: secondResult.output,
-            next: [firstResult.next, secondResult.next] as const,
-          })),
-        );
-    },
-  });
+  if (args.length === 1) {
+    const second = args[0];
+    return (piped) => seriesEffect(piped, second);
+  } else {
+    const first = args[0];
+    const second = args[1];
+    return of({
+      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+        const firstStep = first.structure(firstState);
+        const secondStep = second.structure(secondState);
+        return (input: Input) =>
+          Effect.flatMap(firstStep(input), (firstResult) =>
+            Effect.map(secondStep(firstResult.output), (secondResult) => ({
+              output: secondResult.output,
+              next: [firstResult.next, secondResult.next] as const,
+            })),
+          );
+      },
+    });
+  }
 }
 
 /**
@@ -425,23 +449,27 @@ export function parallel<
       readonly [FirstOutput, SecondOutput],
       readonly [FirstState, SecondState]
     >) {
-  if (args.length === 1) return (piped) => parallel(piped, args[0]);
-  const first = args[0];
-  const second = args[1];
-  return of({
-    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-      const firstStep = first.structure(firstState);
-      const secondStep = second.structure(secondState);
-      return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) => {
-        const firstResult = firstStep(firstInput);
-        const secondResult = secondStep(secondInput);
-        return {
-          output: [firstResult.output, secondResult.output] as const,
-          next: [firstResult.next, secondResult.next] as const,
+  if (args.length === 1) {
+    const second = args[0];
+    return (piped) => parallel(piped, second);
+  } else {
+    const first = args[0];
+    const second = args[1];
+    return of({
+      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+        const firstStep = first.structure(firstState);
+        const secondStep = second.structure(secondState);
+        return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) => {
+          const firstResult = firstStep(firstInput);
+          const secondResult = secondStep(secondInput);
+          return {
+            output: [firstResult.output, secondResult.output] as const,
+            next: [firstResult.next, secondResult.next] as const,
+          };
         };
-      };
-    },
-  });
+      },
+    });
+  }
 }
 
 /**
@@ -514,24 +542,28 @@ export function parallelEffect<
       readonly [FirstState, SecondState],
       EffectFunctor.EffectFunctor<E | E2, R | R2>
     >) {
-  if (args.length === 1) return (piped) => parallelEffect(piped, args[0]);
-  const first = args[0];
-  const second = args[1];
-  return of({
-    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-      const firstStep = first.structure(firstState);
-      const secondStep = second.structure(secondState);
-      return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) =>
-        Effect.zipWith(
-          firstStep(firstInput),
-          secondStep(secondInput),
-          (firstResult, secondResult) => ({
-            output: [firstResult.output, secondResult.output] as const,
-            next: [firstResult.next, secondResult.next] as const,
-          }),
-        );
-    },
-  });
+  if (args.length === 1) {
+    const second = args[0];
+    return (piped) => parallelEffect(piped, second);
+  } else {
+    const first = args[0];
+    const second = args[1];
+    return of({
+      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+        const firstStep = first.structure(firstState);
+        const secondStep = second.structure(secondState);
+        return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) =>
+          Effect.zipWith(
+            firstStep(firstInput),
+            secondStep(secondInput),
+            (firstResult, secondResult) => ({
+              output: [firstResult.output, secondResult.output] as const,
+              next: [firstResult.next, secondResult.next] as const,
+            }),
+          );
+      },
+    });
+  }
 }
 
 /**

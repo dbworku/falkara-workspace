@@ -401,7 +401,7 @@ export const isWalker = (u: unknown): u is Walker => Predicate.hasProperty(u, Ty
       (some (.intersection [.reference (.symbol (.effect "Pipeable" "Pipeable")) [],
         .object [.computed "TypeId" (.query (.identifier "TypeId"))]]))
       (.object [.spread (.symbol (.effect "Pipeable" "Prototype")),
-        .computed "TypeId" (.identifier "TypeId")]),
+        .computed (.identifier "TypeId") (.identifier "TypeId")]),
     .constant none true "of" none
       (.arrow [.mk .inferred "Fields" none none]
         [.mk (.identifier "fields") (some (.reference (.identifier "Fields") []))] .inline

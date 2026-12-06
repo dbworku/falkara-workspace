@@ -30,9 +30,11 @@ A bundled structure is the call of the primitive constructor of its module on th
 fields, which takes the types of the fields from the result, and every other structure and every
 function that the body names lies in the module of its declaration.
 
-A dual operation checks {lit}`args.length === n - 1` to return a data-last callback for piping, and
-otherwise unpacks {lit}`args[0]`, ..., {lit}`args[n - 1]` into the lowered body with no runtime
-wrapper or type assertion. A function whose last parameter is a stream takes the channels {lit}`E`
+A dual operation checks {lit}`args.length === n - 1` to bind every parameter but the first to
+{lit}`args[0]`, ..., {lit}`args[n - 2]` and return a data-last callback for piping that reads them,
+and otherwise unpacks {lit}`args[0]`, ..., {lit}`args[n - 1]` into the lowered body with no runtime
+wrapper or type assertion, each in a block of its own, where TypeScript narrows {lit}`args` by its
+length. A function whose last parameter is a stream takes the channels {lit}`E`
 and {lit}`R` of the stream and passes them on, checking whether the stream is {lit}`undefined`.
 -/
 
@@ -111,17 +113,22 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
         .mk (.rest "args") (some (.union [.tuple paramTypes, .tuple paramTypes.tail]))
       let firstParam := written.headD (.mk (.identifier "piped") none)
       let argAt := fun i ↦ TypeScript.Expression.element (.identifier "args") (.literal (.number i))
-      let check := TypeScript.Statement.returnWhen
-        (.binary .strictEquals (.member (.identifier "args") "length")
-          (.literal (.number (body.parameters.length - 1))))
-        (.arrow [] [.mk (.identifier "piped") none] .inline none
-          (.expression (.call (.identifier name)
-            (.identifier "piped" :: (List.range (body.parameters.length - 1)).map argAt))))
+      -- A call that leaves out the first argument binds every other parameter to its argument in a
+      -- block of its own, so the callback for piping reads constants rather than the array of the
+      -- arguments, and a call with every argument binds every parameter in the other block.
+      let piping := body.parameters.tail.zipIdx.map fun (param, i) ↦
+        TypeScript.Statement.constant none false param none (argAt i)
       let unpack := body.parameters.zipIdx.map fun (param, i) ↦
         TypeScript.Statement.constant none false param none (argAt i)
       pure (.function (some (documentationOf documentation)) true name members generics [restParam]
         false (.union [resultType, .function [] [firstParam] resultType])
-        (check :: unpack ++ statementsOf loweredBody))
+        [.ifElse
+          (.binary .strictEquals (.member (.identifier "args") "length")
+            (.literal (.number (body.parameters.length - 1))))
+          (piping ++ [.return (.arrow [] [.mk (.identifier "piped") none] .inline none
+            (.expression (.call (.identifier name)
+              (.identifier "piped" :: body.parameters.tail.map .identifier))))])
+          (unpack ++ statementsOf loweredBody)])
     | _, _, _ =>
       pure (.constant (some (documentationOf documentation)) true name none
         (.arrow generics written .lines (some resultType) loweredBody))

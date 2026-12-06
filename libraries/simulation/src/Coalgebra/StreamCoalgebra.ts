@@ -48,7 +48,11 @@ export const of = <Output, State, Monad extends HKT.TypeLambda = Functor.Id>(fie
   readonly structure: (
     state: State,
   ) => HKT.Kind<Monad, never, never, never, { readonly output: Output; readonly next: State }>;
-}): StreamCoalgebra<Output, State, Monad> => Coalgebra.of(fields);
+}): StreamCoalgebra<Output, State, Monad> => ({
+  structure: fields.structure,
+  pipe: Coalgebra.pipeMethod,
+  [Coalgebra.TypeId]: Coalgebra.TypeId,
+});
 
 /**
  * Creates a stream coalgebra whose every step is an effect from the function that gives from every state the effect of an output and the next state, taking its types from the annotations of the parameters of the function and from the effects it gives.
@@ -121,15 +125,19 @@ export function mapOutput<Output, MappedOutput, State>(
 ):
   | StreamCoalgebra<MappedOutput, State>
   | ((coalgebra: StreamCoalgebra<Output, State>) => StreamCoalgebra<MappedOutput, State>) {
-  if (args.length === 1) return (piped) => mapOutput(piped, args[0]);
-  const coalgebra = args[0];
-  const f = args[1];
-  return of({
-    structure: (state: State) => {
-      const step = coalgebra.structure(state);
-      return { output: f(step.output), next: step.next };
-    },
-  });
+  if (args.length === 1) {
+    const f = args[0];
+    return (piped) => mapOutput(piped, f);
+  } else {
+    const coalgebra = args[0];
+    const f = args[1];
+    return of({
+      structure: (state: State) => {
+        const step = coalgebra.structure(state);
+        return { output: f(step.output), next: step.next };
+      },
+    });
+  }
 }
 
 /**
@@ -158,16 +166,20 @@ export function mapOutputEffect<Output, MappedOutput, State, E, R>(
   | ((
       coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
     ) => StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>) {
-  if (args.length === 1) return (piped) => mapOutputEffect(piped, args[0]);
-  const coalgebra = args[0];
-  const f = args[1];
-  return of({
-    structure: (state: State) =>
-      Effect.map(coalgebra.structure(state), (step) => ({
-        output: f(step.output),
-        next: step.next,
-      })),
-  });
+  if (args.length === 1) {
+    const f = args[0];
+    return (piped) => mapOutputEffect(piped, f);
+  } else {
+    const coalgebra = args[0];
+    const f = args[1];
+    return of({
+      structure: (state: State) =>
+        Effect.map(coalgebra.structure(state), (step) => ({
+          output: f(step.output),
+          next: step.next,
+        })),
+    });
+  }
 }
 
 /**

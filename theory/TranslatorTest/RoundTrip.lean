@@ -149,16 +149,16 @@ def bundlesOf (package : Lean.Name) : Lean.MetaM (List (Core.Reference ×
       | _ => none
 
 /-- Gives the interpretation, as an expression of Lean, of the type parameters, the monad, and the
-declarations of a package that a definition uses: every type parameter of a list by the type of
-Lean that the list gives it, and every other as the empty type, the monad with the instance that
-Lean synthesizes, a structure whose every type is closed by its type, its fields with their
-semantic types, its constructor, and its projections, the bundled structures of a list, every
-declaration among the entries that a computation gives at the types of the interpretation with its
-semantic type and its value, whose type the kernel checks against the semantic type, and every
-other definition whose type is closed by its value with its semantic type. -/
+declarations of a package that a definition uses: every type parameter of a list by the type of Lean
+that the list gives it, and every other as the empty type, the monad with the instance that Lean
+synthesizes, a structure whose every type is closed by its type, its fields with their semantic
+types, its constructor, and its projections, the bundled structures of a list by the names of their
+fields, every declaration among the entries that a computation gives at the types of the
+interpretation with its semantic type and its value, whose type the kernel checks against the
+semantic type, and every other definition whose type its value closes with its semantic type. -/
 def interpretationOf (package : Lean.Name) (value : Lean.Expr)
     (parameters : List (String × Lean.Expr) := []) (monad : Lean.Expr := Lean.mkConst ``Id [0])
-    (bundles : List Core.Reference := [])
+    (bundles : List (Core.Reference × List String) := [])
     (entries : Lean.Expr → Lean.MetaM (List (Core.Reference × Core.SemanticType × Lean.Expr)) :=
       fun _ ↦ pure []) :
     Lean.MetaM Lean.Expr := do
@@ -240,7 +240,8 @@ def interpretationOf (package : Lean.Name) (value : Lean.Expr)
     ← Lean.Meta.mkListLit
       (Lean.mkApp2 (Lean.mkConst ``Sigma [.zero, .zero]) reference structureFamily)
       structureEntries,
-    ← Lean.Meta.mkListLit reference (bundles.map Lean.toExpr),
+    ← Lean.Meta.mkListLit (Lean.toTypeExpr (Core.Reference × List String))
+      (bundles.map Lean.toExpr),
     ← Lean.Meta.mkListLit (Lean.mkApp2 (Lean.mkConst ``Prod [.zero, .zero]) reference valueType)
       (entriesOf ++ globals)]
 
@@ -590,7 +591,8 @@ def withStatement (bundles : List (Core.Reference × List (Core.TypeParameter Co
     | .ok calls => pure calls
     | .error reason => return .error reason
   let interpretation ← try
-      pure (Except.ok (← interpretationOf package value parameters monadValue (bundles.map (·.1))
+      pure (Except.ok (← interpretationOf package value parameters monadValue
+        (bundles.map fun (reference, _, fields) ↦ (reference, fields.map (·.name)))
         fun types ↦ calls.mapM fun (callee, arguments, callCarriers) ↦
           calleeEntryOf bundles package parameters types callee arguments callCarriers))
     catch failure => pure (.error (← failure.toMessageData.toString))

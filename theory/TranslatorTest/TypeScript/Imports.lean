@@ -74,7 +74,7 @@ info: [(Translator.TypeScript.Symbol.effect "Pipeable" "Pipeable", Translator.Ty
     (.arrow [] [] .inline
       (some (.predicate "u" (.reference (.symbol (.effect "Option" "Option")) [])))
       (.expression (.object [.spread (.symbol (.effect "Pipeable" "Prototype")),
-        .computed "TypeId" (.symbol (.effect "Equal" "symbol"))]))))
+        .computed (.identifier "TypeId") (.symbol (.effect "Equal" "symbol"))]))))
 
 /--
 info: [("Brand", Translator.TypeScript.Usage.value),

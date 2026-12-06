@@ -51,14 +51,18 @@ export function add(second: Tristimulus): (first: Tristimulus) => Tristimulus;
 export function add(
   ...args: readonly [Tristimulus, Tristimulus] | readonly [Tristimulus]
 ): Tristimulus | ((first: Tristimulus) => Tristimulus) {
-  if (args.length === 1) return (piped) => add(piped, args[0]);
-  const first = args[0];
-  const second = args[1];
-  return make({
-    X: Rational.sum(first.X, second.X),
-    Y: Rational.sum(first.Y, second.Y),
-    Z: Rational.sum(first.Z, second.Z),
-  });
+  if (args.length === 1) {
+    const second = args[0];
+    return (piped) => add(piped, second);
+  } else {
+    const first = args[0];
+    const second = args[1];
+    return make({
+      X: Rational.sum(first.X, second.X),
+      Y: Rational.sum(first.Y, second.Y),
+      Z: Rational.sum(first.Z, second.Z),
+    });
+  }
 }
 
 /**
@@ -71,14 +75,18 @@ export function scale(factor: Rational.Rational): (tristimulus: Tristimulus) => 
 export function scale(
   ...args: readonly [Tristimulus, Rational.Rational] | readonly [Rational.Rational]
 ): Tristimulus | ((tristimulus: Tristimulus) => Tristimulus) {
-  if (args.length === 1) return (piped) => scale(piped, args[0]);
-  const tristimulus = args[0];
-  const factor = args[1];
-  return make({
-    X: Rational.multiply(factor, tristimulus.X),
-    Y: Rational.multiply(factor, tristimulus.Y),
-    Z: Rational.multiply(factor, tristimulus.Z),
-  });
+  if (args.length === 1) {
+    const factor = args[0];
+    return (piped) => scale(piped, factor);
+  } else {
+    const tristimulus = args[0];
+    const factor = args[1];
+    return make({
+      X: Rational.multiply(factor, tristimulus.X),
+      Y: Rational.multiply(factor, tristimulus.Y),
+      Z: Rational.multiply(factor, tristimulus.Z),
+    });
+  }
 }
 
 /**

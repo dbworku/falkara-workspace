@@ -468,8 +468,9 @@ structure Interpretation where
   monadInstance : Monad types.monad
   /-- The interpretation of every structure that the interpretation interprets. -/
   structures : List ((reference : Reference) × StructureInterpretation types reference)
-  /-- The bundled structures, which a term builds at the record of their fields. -/
-  bundles : List Reference
+  /-- The bundled structures by the names of their fields, which a term builds at the record of
+  their fields. -/
+  bundles : List (Reference × List String)
   /-- The semantic type and the value of every function and value that the interpretation
   interprets. -/
   globals : List (Reference × (type : SemanticType) × type.Denotation types)
@@ -865,8 +866,9 @@ context, or none where the term has no value at the type: a variable its value, 
 an element of a pair and a field their projections, a pair, an application of a function or of a
 morphism, a function of its argument by the pattern of its binder and the morphism it gives, a
 binding the body at the value, a structure of the theory the structure of the values of its fields,
-and a bundled structure the record of them, a declaration of the theory its value applied to its
-arguments, and a primitive its meaning at the types of the term applied to its arguments. -/
+and a bundled structure of the names of its fields the record of them, a declaration of the theory
+its value applied to its arguments, and a primitive its meaning at the types of the term applied to
+its arguments. -/
 def Term.denote (context : Context) : Term → (type : SemanticType) →
     Option (context.Denotation interpretation.types → type.Denotation interpretation.types)
   | .bound name, type => do
@@ -952,7 +954,8 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
     let fieldValues ← Term.denoteFields context fields interpreted.fields
     return fun values ↦ interpreted.make (fieldValues values)
   | .construct reference _ fields, .recordCons name type rest => do
-    unless interpretation.bundles.any fun bundle ↦ decide (bundle = reference) do none
+    unless interpretation.bundles.any fun bundle ↦
+        decide (bundle.1 = reference ∧ bundle.2 = fields.map (·.1)) do none
     Term.denoteRecord context fields (.recordCons name type rest)
   | .global reference arguments, type => do
     let ⟨globalType, value⟩ ← interpretation.globals.lookup reference

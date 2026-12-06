@@ -48,20 +48,20 @@ pattern of an object, which the model takes apart only on a literal object. The 
 every other term, the integer of a rational literal outside the literal among them, which means
 nothing there.
 
-A declaration of the theory is a value of the program around the term, by its name in the module
-or by the name that the file imports, so its representation is a hypothesis: the expression that
-the lowering gives it evaluates to a value that represents its value, called with as many
-arguments as the term gives it at once, and a structure is a value of the host whose fields are
-its properties, which the constructor that the lowering calls builds from the object of its
-fields, the constructor of its module or, for a bundled structure in a module, the primitive
-constructor of its root. A bundled structure is built at the record of its fields by the
-constructor that the lowering calls, which gives a value that holds every property of the object
-of its fields, so its representation is a hypothesis as well, which a constructor that returns the
-object of the fields meets. A hypothesis holds in the environment of the term. The name of a
-declaration in the module is a name that a parameter of the same name would capture, so the
-theorem takes a term free of capture, which binds no name that the expression of a declaration may
-read in its module, a decision on the term, and the hypotheses then hold in every environment that
-a binding of the term extends the environment to.
+A declaration of the theory is a value of the program around the term, by its name in the module or
+by the name that the file imports, so its representation is a hypothesis: the expression that the
+lowering gives it evaluates to a value that represents its value, called with as many arguments as
+the term gives it at once, and a structure is a value of the host whose fields are its properties,
+which the constructor that the lowering calls builds from the object of its fields, the constructor
+of its module or, for a bundled structure in a module, its primitive constructor. A bundled
+structure is built at the record of its fields by the constructor that the lowering calls, which
+gives, on an object of a property for every field, a value that holds every property of the object,
+so its representation is a hypothesis as well, which the primitive constructor that the translator
+writes meets. A hypothesis holds in the environment of the term. The name of a declaration in the
+module is a name that a parameter of the same name would capture, so the theorem takes a term free
+of capture, which binds no name that the expression of a declaration may read in its module, a
+decision on the term, and the hypotheses then hold in every environment that a binding of the term
+extends the environment to.
 -/
 
 @[expose] public section
@@ -214,8 +214,8 @@ def Term.readNames (interpretation : Interpretation) (module : Option Lean.Name)
   let inModule := fun reference : Reference ↦ module.any fun written ↦
     @decide (reference.module = written) (nameDecEq _ _)
   ((term.globals.map (·.1)).filter inModule).flatMap Reference.valueNames ++
-    ((interpretation.structures.map (·.1) ++ interpretation.bundles).filter inModule).flatMap
-      Reference.constructorNames
+    ((interpretation.structures.map (·.1) ++ interpretation.bundles.map (·.1)).filter
+      inModule).flatMap Reference.constructorNames
 
 /-- Tells whether no name that a term binds is a name that the expression of a declaration of the
 theory that the term names, or the constructor of a structure or of a bundled structure of an
@@ -274,17 +274,18 @@ def Structure (lowering : Effect.TermContext) (environment : Environment) (refer
         ∃ result, Calls host function this [.object values.reverse] result ∧
           representation.structures reference result (interpreted.make x)
 
-/-- Tells whether a bundled structure of the theory is represented in an environment: the
-constructor that the lowering calls on the object of the fields of the structure, the primitive
-constructor of its root, gives, at every value of {lit}`this`, a value that holds every property of
-the object. -/
-def Bundle (lowering : Effect.TermContext) (environment : Environment) (reference : Reference) :
-    Prop :=
+/-- Tells whether a bundled structure of the theory of the distinct names of its fields is
+represented in an environment: the constructor that the lowering calls on the object of the fields
+of the structure, its primitive constructor, gives, on a literal object of a property for every name
+in order and at every value of {lit}`this`, a value that holds every property of the object. -/
+def Bundle (lowering : Effect.TermContext) (environment : Environment) (reference : Reference)
+    (names : List String) : Prop :=
   ∀ constructor, Effect.lowerBody lowering (.construct reference none []) =
       .ok (.expression (.call constructor [.object []])) →
     ∃ function, Evaluates host environment constructor function ∧
-      ∀ values this, ∃ result, Calls host function this [.object values] result ∧
-        ∀ name value, host.Property (.object values) name value → host.Property result name value
+      ∀ values : List (String × Value), values.map (·.1) = names → names.Nodup → ∀ this, ∃ result,
+        Calls host function this [.object values.reverse] result ∧
+          ∀ entry ∈ values, host.Property result entry.1 entry.2
 
 /-- Tells whether an expression evaluates in an environment to a value that represents the meaning
 of a term in a context at its values, at every semantic type at which the term has one. -/
@@ -313,9 +314,9 @@ structure EnvAssumptions (lowering : Effect.TermContext) (primitives : List Prim
       Structure host representation lowering (scope ++ mask blocked environment) reference
         interpreted
   /-- Every bundle of the interpretation is represented under any extension and mask. -/
-  bundled : ∀ reference ∈ interpretation.bundles, ∀ scope : Environment, ∀ blocked : List String,
+  bundled : ∀ bundle ∈ interpretation.bundles, ∀ scope : Environment, ∀ blocked : List String,
     (∀ entry ∈ scope, entry.1 ∈ names) → (∀ b ∈ blocked, b ∈ names) →
-      Bundle host lowering (scope ++ mask blocked environment) reference
+      Bundle host lowering (scope ++ mask blocked environment) bundle.1 bundle.2
 
 /-- Tells whether an expression keeps the meaning of a term under ambient environment
 assumptions, where the binders of the term bind names of their own. -/
@@ -1430,7 +1431,8 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     have recorded : ∀ name record rest
         (recordMeaning : context.Denotation interpretation.types →
           (SemanticType.recordCons name record rest).Denotation interpretation.types),
-        (if interpretation.bundles.any fun bundle ↦ decide (bundle = reference) then
+        (if interpretation.bundles.any fun bundle ↦
+            decide (bundle.1 = reference ∧ bundle.2 = fields.map (·.1)) then
           Term.denoteRecord interpretation context fields (.recordCons name record rest)
           else none) = some recordMeaning →
         Computes host representation environment (Effect.expressionOf body)
@@ -1439,7 +1441,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       split at recordDenoted <;> [skip; cases recordDenoted]
       rename_i isBundle
       obtain ⟨bundle, member, same⟩ := List.any_eq_true.mp isBundle
-      obtain rfl : bundle = reference := of_decide_eq_true same
+      obtain ⟨rfl, named⟩ := of_decide_eq_true same
       obtain ⟨evaluated, evaluatedProperties, evaluatedNames, representsOf⟩ :=
         evaluatesProperties_of_denoteRecord host representation
           (forall₂_keeps_of_forall₂_sound_fields host representation env represented sounds
@@ -1450,10 +1452,9 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       cases shape
       refine evaluates_call host functionEvaluated (.cons (.object evaluatedProperties) .nil)
         fun this ↦ ?_
-      obtain ⟨result, called, holds⟩ := calls evaluated.reverse this
-      refine ⟨result, called, representsOf result fun entry member ↦ holds _ _ ?_⟩
-      exact lookup_of_mem (by simpa [List.map_reverse, evaluatedNames] using covered.1)
-        (List.mem_reverse.mpr member)
+      obtain ⟨result, called, holds⟩ :=
+        calls evaluated (evaluatedNames.trans named.symm) (named ▸ covered.1) this
+      exact ⟨result, called, representsOf result holds⟩
     cases carrier with
     | some _ =>
       cases type <;> try cases denoted
@@ -1778,7 +1779,7 @@ theorem absent_of_captureFree {module : Option Lean.Name} {term : Term}
 def TermEnvironment (lowering : Effect.TermContext) (term : Term) (env : Environment) : Prop :=
   (∀ g ∈ term.globals, Global host representation lowering env g) ∧
   (∀ r x, interpretation.structure? r = some x → Structure host representation lowering env r x) ∧
-  (∀ r ∈ interpretation.bundles, Bundle host lowering env r)
+  (∀ b ∈ interpretation.bundles, Bundle host lowering env b.1 b.2)
 
 /-- Extending and masking an environment with names a term does not read preserves its
 {name}`TermEnvironment`. -/
@@ -1793,7 +1794,8 @@ theorem extend_environment {lowering : Effect.TermContext} {term : Term}
       Evaluates host environment e v → Evaluates host (scope ++ mask blocked environment) e v :=
     fun shape ↦ evaluates_append_mask host (shape.imp id fun ⟨n, r, eq⟩ ↦
       ⟨n, eq, fun _ m h ↦ absent _ m (h ▸ r), fun h ↦ unmasked _ h r⟩)
-  have cReads : ∀ ref ∈ interpretation.structures.map (·.1) ++ interpretation.bundles, ∀ {c},
+  have cReads : ∀ ref ∈ interpretation.structures.map (·.1) ++ interpretation.bundles.map (·.1),
+      ∀ {c},
       Effect.lowerBody lowering (.construct ref none []) =
         .ok (.expression (.call c [.object []])) →
       (∃ s, c = .symbol s) ∨
@@ -1815,9 +1817,10 @@ theorem extend_environment {lowering : Effect.TermContext} {term : Term}
     split at ef <;> [rename_i same; cases ef]
     exact ⟨fn, lift (cReads ref
       (List.mem_append_left _ (List.mem_map.mpr ⟨e, m, same⟩)) h) ev, calls⟩
-  · intro ref m c h
-    obtain ⟨fn, ev, calls⟩ := env.2.2 ref m c h
-    exact ⟨fn, lift (cReads ref (List.mem_append_right _ m) h) ev, calls⟩
+  · intro bundle m c h
+    obtain ⟨fn, ev, calls⟩ := env.2.2 bundle m c h
+    exact ⟨fn, lift (cReads bundle.1
+      (List.mem_append_right _ (List.mem_map.mpr ⟨bundle, m, rfl⟩)) h) ev, calls⟩
 
 /-- The lowering keeps the meaning of a term: where the lowering without readers gives a covered
 term free of capture and with binders of their own names a body, and the term means a value at a
@@ -1835,7 +1838,8 @@ theorem computes_of_lowerBody {lowering : Effect.TermContext} (readers : lowerin
     (structured : ∀ reference interpreted,
       interpretation.structure? reference = some interpreted →
         Structure host representation lowering environment reference interpreted)
-    (bundled : ∀ reference ∈ interpretation.bundles, Bundle host lowering environment reference)
+    (bundled : ∀ bundle ∈ interpretation.bundles,
+      Bundle host lowering environment bundle.1 bundle.2)
     {context : Context} {values : context.Denotation interpretation.types}
     (represented : RepresentsContext host representation environment context values)
     (own : Effect.ownNames (context.map (·.1)) term)
