@@ -204,9 +204,11 @@ inductive Refusal where
   | unreadCarrier (expression : Lean.Expr)
   /-- A pattern takes the one value of the type of one value apart as a component of a pair. -/
   | unitComponent
-  /-- A function or a binding of a term binds the name {lit}`undefined`, which the one value of the
-  type of one value takes in TypeScript. -/
-  | undefinedBinder
+  /-- A function or a binding of a term binds a name that strict-mode JavaScript refuses there or
+  that the translator keeps for itself: a reserved word, {lit}`undefined`, {lit}`arguments`,
+  {lit}`eval`, {lit}`__proto__`, a name that one function binds twice, or a name that a constant
+  binds again in the block that the name is bound in. -/
+  | forbiddenBinder
   /-- A test draws data that hold a function. -/
   | drawnFunctionInData (type : Lean.Expr)
   /-- A test draws a function from another type than a type variable. -/
@@ -402,8 +404,10 @@ def Refusal.render : Refusal → Lean.MessageData
       is no carrier of a structure that a local binds."
   | .unitComponent => m!"A pattern has no parameter in TypeScript, as it takes the one value of \
       the type of one value as a component of a pair, which a parameter binds to no name."
-  | .undefinedBinder => m!"A function or a binding binds the name `undefined`, which the one value \
-      of the type of one value takes in TypeScript, so the name would capture the value."
+  | .forbiddenBinder => m!"A function or a binding has no body in TypeScript, as it binds a name \
+      that strict-mode JavaScript refuses there: a reserved word, `undefined`, `arguments`, \
+      `eval`, `__proto__`, a name bound twice by one function, or a name that a constant binds \
+      again in the block that the name is bound in."
   | .drawnFunctionInData type => m!"`{type}` has no schema that a test can draw from, as it holds \
       a function where a test draws data alone."
   | .drawnFunction type => m!"`{type}` has no schema that a test can draw from, as a test draws a \

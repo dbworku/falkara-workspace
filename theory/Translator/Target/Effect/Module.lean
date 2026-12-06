@@ -12,7 +12,6 @@ public import Translator.Target.Effect.Type
 import Translator.Target.Effect.Body
 import Translator.Target.Effect.Shape
 import Translator.Target.Effect.Term
-import TypeScript.Name
 
 /-!
 # Module
@@ -50,8 +49,7 @@ def instanceImplementationOf (context : Context) (functorClass : Option Core.Ref
   let [morphism, value] := body.parameters | throw (.bodyParameters reference.declaration)
   -- An action that gives an object takes it between parentheses, which TypeScript would read as a
   -- block otherwise.
-  let action ← match ← lowerBody
-      { theory := context.theory, readers := [], module := some context.mainModule } body.term with
+  let action ← match ← lowerBody context.termContext body.term with
     | .expression (.object properties) => pure (.expression (.parenthesized (.object properties)))
     | action => pure action
   -- A morphism that the action never applies takes its name after `_`, as Oxlint takes such a name

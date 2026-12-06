@@ -322,9 +322,9 @@ instance: Gear<Motion>,
 equivalence: <X>(self: HKT.Kind<Motion, never, never, never, X>, that: HKT.Kind<Motion, never, never, never, X>) => boolean,
 ) => ({
 /** A functor preserves identity morphisms. */
-map_id: <X>(value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<X>((instance.map<X, X>(Function.identity<X>))(value), (Function.identity<HKT.Kind<Motion, never, never, never, X>>)(value)),
+map_id: <X>(value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<X>(instance.map<X, X>(Function.identity<X>)(value), Function.identity<HKT.Kind<Motion, never, never, never, X>>(value)),
 /** A functor preserves composition. */
-map_comp: <X, Y, Z>(f: (x: X) => Y, g: (y: Y) => Z, value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<Z>((instance.map<X, Z>(Function.flow(f, g)))(value), (Function.flow(instance.map<X, Y>(f), instance.map<Y, Z>(g)))(value)),
+map_comp: <X, Y, Z>(f: (x: X) => Y, g: (y: Y) => Z, value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<Z>(instance.map<X, Z>(Function.flow(f, g))(value), Function.flow(instance.map<X, Y>(f), instance.map<Y, Z>(g))(value)),
 });
 -/
 #guard_msgs in

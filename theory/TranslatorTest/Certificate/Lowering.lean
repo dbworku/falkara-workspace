@@ -217,15 +217,12 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
         (∀ primitive ∈ term.primitives, primitive ∉ proved →
           Certificate.Assumption host representation primitive) →
         (∀ global ∈ term.globals, Certificate.Global host representation
-          { theory := context.theory, readers := [], module := some context.mainModule, bundles,
-            functions, monad } environment global) →
+          (context.termContext bundles functions monad) environment global) →
         (∀ reference interpreted, interpretation.structure? reference = some interpreted →
           Certificate.Structure host representation
-            { theory := context.theory, readers := [], module := some context.mainModule,
-              bundles, functions, monad } environment reference interpreted) →
+            (context.termContext bundles functions monad) environment reference interpreted) →
         (∀ reference ∈ interpretation.bundles, Certificate.Bundle host
-          { theory := context.theory, readers := [], module := some context.mainModule, bundles,
-            functions, monad } environment reference) →
+          (context.termContext bundles functions monad) environment reference) →
         environment.lookup "undefined" = none → $conclusion)
       let certificate ← `(Certificate.represents_of_implementationOf host representation
             (types := types) (result := result) implemented covered
@@ -517,8 +514,8 @@ example (host : JavaScript.Host)
   -- type of one value, which the lowering writes for `Term.unit` and the fragment covers.
   let lowering : Effect.TermContext := { theory := `Called, readers := [] }
   [Effect.lowerBody lowering (.lambda [⟨.name "undefined", none⟩] (.bound "undefined"))
-      matches .error .undefinedBinder,
-    Effect.lowerBody lowering (.bind "undefined" (.number 1) .unit) matches .error .undefinedBinder,
+      matches .error .forbiddenBinder,
+    Effect.lowerBody lowering (.bind "undefined" (.number 1) .unit) matches .error .forbiddenBinder,
     -- A term that binds the name that a declaration of its module takes there captures it, and
     -- the same term written in another module captures nothing.
     Core.Term.captureFree calledInterpretation (some `Called)
@@ -634,13 +631,13 @@ example (host : JavaScript.Host)
   let lowering : Effect.TermContext := { theory := `Called, readers := [] }
   [Effect.lowerBody lowering
       (.lambda [⟨.name "first", none⟩, ⟨.name "undefined", none⟩] (.bound "first"))
-      matches .error .undefinedBinder,
+      matches .error .forbiddenBinder,
     Effect.lowerBody lowering
-      (.lambda [⟨.name "x", none⟩, ⟨.name "x", none⟩] (.bound "x")) matches .error .undefinedBinder,
+      (.lambda [⟨.name "x", none⟩, ⟨.name "x", none⟩] (.bound "x")) matches .error .forbiddenBinder,
     Effect.lowerBody lowering
-      (.lambda [⟨.name "eval", none⟩] (.bound "eval")) matches .error .undefinedBinder,
+      (.lambda [⟨.name "eval", none⟩] (.bound "eval")) matches .error .forbiddenBinder,
     Effect.lowerBody lowering
-      (.bind "x" (.number 1) (.bind "x" (.number 2) (.bound "x"))) matches .error .undefinedBinder,
+      (.bind "x" (.number 1) (.bind "x" (.number 2) (.bound "x"))) matches .error .forbiddenBinder,
     Effect.arrowBodyOf (.expression (.member (.object [.mk none "a" (.literal (.number 1))]) "a"))
       == .expression (.parenthesized (.member (.object [.mk none "a" (.literal (.number 1))]) "a")),
     Core.Term.captureFree calledInterpretation (some `Called)

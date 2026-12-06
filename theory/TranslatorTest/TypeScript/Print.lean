@@ -194,7 +194,7 @@ instance: Functor<Endofunctor>,
 equivalence: <X>(self: HKT.Kind<Endofunctor, never, never, never, X>, that: HKT.Kind<Endofunctor, never, never, never, X>) => boolean,
 ) => ({
 /** The predicate that tells whether the instance preserves identity morphisms. */
-map_id: <X>(value: HKT.Kind<Endofunctor, never, never, never, X>): boolean => equivalence<X>((instance.map<X, X>(Function.identity<X>))(value), (Function.identity<HKT.Kind<Endofunctor, never, never, never, X>>)(value)),
+map_id: <X>(value: HKT.Kind<Endofunctor, never, never, never, X>): boolean => equivalence<X>(instance.map<X, X>(Function.identity<X>)(value), Function.identity<HKT.Kind<Endofunctor, never, never, never, X>>(value)),
 });
 -/
 #guard_msgs in
@@ -231,15 +231,12 @@ map_id: <X>(value: HKT.Kind<Endofunctor, never, never, never, X>): boolean => eq
               (.expression
                 (.call (.instantiation (.identifier "equivalence") [element])
                   [.call
-                      (.parenthesized
-                        (.call
-                          (.instantiation (.member (.identifier "instance") "map")
-                            [element, element])
-                          [.instantiation (.symbol (.effect "Function" "identity")) [element]]))
+                      (.call
+                        (.instantiation (.member (.identifier "instance") "map")
+                          [element, element])
+                        [.instantiation (.symbol (.effect "Function" "identity")) [element]])
                       [.identifier "value"],
-                    .call
-                      (.parenthesized
-                        (.instantiation (.symbol (.effect "Function" "identity")) [kind element]))
+                    .call (.instantiation (.symbol (.effect "Function" "identity")) [kind element])
                       [.identifier "value"]])))]))))))
 
 /--

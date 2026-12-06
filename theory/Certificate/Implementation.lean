@@ -229,10 +229,7 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
     (∀ p ∈ body.parameters, TypeScript.isForbiddenBinder p = false) ∧
       body.parameters.eraseDups.length = body.parameters.length ∧
       ∃ inner written,
-        Effect.lowerBody
-            { theory := context.theory, readers := [], module := some context.mainModule, bundles,
-              functions, monad }
-            body.term = .ok inner ∧
+        Effect.lowerBody (context.termContext bundles functions monad) body.term = .ok inner ∧
           Named body.parameters written ∧
           Effect.shadows body.parameters (Effect.statementsOf (Effect.arrowBodyOf inner)) = false ∧
         ((∃ documentation exported name type typeParameters result,
@@ -349,16 +346,13 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     {environment : Environment}
     (assumed : ∀ primitive ∈ body.lambda.primitives, Assumption host representation primitive)
     (named : ∀ global ∈ body.lambda.globals, Global host representation
-      { theory := context.theory, readers := [], module := some context.mainModule, bundles,
-        functions, monad } environment global)
+      (context.termContext bundles functions monad) environment global)
     (structured : ∀ reference interpreted,
       interpretation.structure? reference = some interpreted →
         Structure host representation
-          { theory := context.theory, readers := [], module := some context.mainModule, bundles,
-            functions, monad } environment reference interpreted)
+          (context.termContext bundles functions monad) environment reference interpreted)
     (bundled : ∀ reference ∈ interpretation.bundles, Bundle host
-      { theory := context.theory, readers := [], module := some context.mainModule, bundles,
-        functions, monad } environment reference)
+      (context.termContext bundles functions monad) environment reference)
     (unbound : environment.lookup "undefined" = none)
     (dualFree : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
         .dual →
@@ -379,9 +373,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     implementationOf_eq implemented
   have unnamed : "undefined" ∉ body.parameters := fun h ↦ by
     have := allValid "undefined" h; simp [TypeScript.isForbiddenBinder] at this
-  let ctx : Effect.TermContext :=
-    { theory := context.theory, readers := [], module := some context.mainModule, bundles,
-      functions, monad }
+  let ctx := context.termContext bundles functions monad
   have closureAt : ∀ (baseEnv : Environment),
       TermEnvironment host representation ctx body.lambda baseEnv →
       baseEnv.lookup "undefined" = none →

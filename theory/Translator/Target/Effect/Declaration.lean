@@ -261,8 +261,8 @@ def lawOf (context : Context) (law : Core.Law Core.TypeTerm) : TypeScript.Proper
         [.mk (.identifier "value") (some (lowerType context law.domain))])
       .inline (some (.keyword .boolean))
       (.expression (.call equivalence
-        [.call (.parenthesized (morphismOf context law.left)) [.identifier "value"],
-          .call (.parenthesized (morphismOf context law.right)) [.identifier "value"]])))
+        [.call (morphismOf context law.left) [.identifier "value"],
+          .call (morphismOf context law.right) [.identifier "value"]])))
 
 /-- Gives the members of TypeScript that the fields of a structure take, each a read-only property
 with its documentation comment. -/

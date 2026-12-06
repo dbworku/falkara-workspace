@@ -87,6 +87,14 @@ structure TermContext where
   one, at which the body calls every function in a monad. -/
   monad : Option Core.FunctionMonad := none
 
+/-- Gives the context of the lowering of the body of a function of the module that a context
+writes, with the bundled structures, the functions, and the monad that the body knows. -/
+abbrev Context.termContext (context : Context) (bundles : List Core.Reference := [])
+    (functions : List (Lean.Name × String) := []) (monad : Option Core.FunctionMonad := none) :
+    TermContext :=
+  { theory := context.theory, readers := [], module := some context.mainModule, bundles, functions,
+    monad }
+
 /-- Gives the symbol of a member of the module of the package that holds a declaration, which a
 test imports as a namespace after the last word of the module of the theory. -/
 def packageOf (theory : Lean.Name) (reference : Core.Reference) (member : String) :
@@ -178,7 +186,7 @@ def lowerBinders (typeContext : Context) :
     List Core.Binder → Except Refusal (List TypeScript.Parameter)
   | [] => pure []
   | binder :: rest =>
-    if (boundOf binder.pattern).any TypeScript.isForbiddenBinder then throw .undefinedBinder else do
+    if (boundOf binder.pattern).any TypeScript.isForbiddenBinder then throw .forbiddenBinder else do
     let binding ← bindingOf binder.pattern
     let parameter := TypeScript.Parameter.mk binding (binder.type.map (lowerType typeContext))
     return parameter :: (← lowerBinders typeContext rest)
@@ -230,22 +238,22 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     -- Every name that a binder binds shadows a variable of the same name; duplicate parameter names
     -- and top-level constants shadowing a parameter are syntax errors in strict-mode JavaScript.
     let bound := binders.flatMap fun binder ↦ boundOf binder.pattern
-    if bound.eraseDups.length != bound.length then throw .undefinedBinder
+    if bound.eraseDups.length != bound.length then throw .forbiddenBinder
     let body ← lowerBody { context with readers := context.readers.filter (!bound.contains ·.1) }
       body
-    if shadows bound (statementsOf body) then throw .undefinedBinder
+    if shadows bound (statementsOf body) then throw .forbiddenBinder
     -- The type of the value is written only where TypeScript would infer the literal in its place,
     -- a tuple of constants, as it widens a literal that a function gives alone.
     return .expression (.arrow [] parameters .inline
       ((result.filter fun type ↦ type matches .product .. && literalTyped type).map
         (lowerType typeContext)) (arrowBodyOf body))
   | .bind name value body =>
-    if TypeScript.isForbiddenBinder name then throw .undefinedBinder else do
+    if TypeScript.isForbiddenBinder name then throw .forbiddenBinder else do
     -- The name shadows a variable of the same name, but two `const` declarations of the same name
     -- in one block are a syntax error in JavaScript.
     let rest ← lowerBody { context with readers := context.readers.filter (·.1 != name) } body
     let statements := statementsOf rest
-    if shadows [name] statements then throw .undefinedBinder
+    if shadows [name] statements then throw .forbiddenBinder
     return .block (.constant none false name none (expressionOf (← lowerBody context value)) ::
       statements)
   | .construct reference _ fields => do

@@ -56,7 +56,7 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
     throw (.bodyParameters reference.declaration)
   -- Strict-mode JavaScript forbids reserved or duplicate parameter names.
   if body.parameters.any TypeScript.isForbiddenBinder ||
-      body.parameters.eraseDups.length != body.parameters.length then throw .undefinedBinder
+      body.parameters.eraseDups.length != body.parameters.length then throw .forbiddenBinder
   let form := formOf parameters result
   -- The parameters take the names of the body, and every type parameter and channel of the
   -- signature, without its default where overloads give the defaults, and with it in a plain
@@ -78,11 +78,9 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
     | .plain => []
   if let some clash := reserved.find? fun r ↦ ordinary.contains r || body.parameters.contains r then
     throw (.reservedName reference.declaration clash)
-  let termContext : TermContext :=
-    { theory := context.theory, readers := [], module := some context.mainModule, bundles,
-      functions, monad }
-  let loweredBody := arrowBodyOf (← lowerBody termContext body.term)
-  if shadows body.parameters (statementsOf loweredBody) then throw .undefinedBinder
+  let loweredBody :=
+    arrowBodyOf (← lowerBody (context.termContext bundles functions monad) body.term)
+  if shadows body.parameters (statementsOf loweredBody) then throw .forbiddenBinder
   let resultType := lowered.result
   -- The signatures of the interface of the function, the one with the stream and the one that waits
   -- for it, or the one with the value and the one that a pipe applies.

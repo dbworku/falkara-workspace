@@ -157,7 +157,7 @@ Option.zipWith(left, right, combine)
   | .error refusal => Lean.throwError refusal.render
 
 /--
-error: A function or a binding binds the name `undefined`, which the one value of the type of one value takes in TypeScript, so the name would capture the value.
+error: A function or a binding has no body in TypeScript, as it binds a name that strict-mode JavaScript refuses there: a reserved word, `undefined`, `arguments`, `eval`, `__proto__`, a name bound twice by one function, or a name that a constant binds again in the block that the name is bound in.
 ---
 error: A pattern has no parameter in TypeScript, as it takes the one value of the type of one value as a component of a pair, which a parameter binds to no name.
 -/
