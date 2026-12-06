@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -843,16 +843,12 @@ theorem lowerBody_lambda {lowering : Effect.TermContext} (readers : lowering.rea
   simp only [Effect.lowerBody, filter_readers readers] at lowered
   split at lowered
   · simp only [pure, Except.pure, bind, Except.bind] at lowered
-    split at lowered <;> [cases lowered; skip]
     obtain ⟨inner, loweredTerm, lowered⟩ := except_bind_eq_ok lowered
-    split at lowered <;> [cases lowered; skip]
     simp only [Except.ok.injEq] at lowered; subst lowered
     exact ⟨[], inner, _, _, .inl ⟨_, rfl, rfl⟩, loweredTerm, rfl,
       fun _ _ ↦ evaluatesBody_arrowBodyOf host⟩
   · obtain ⟨parameters, loweredBinders, lowered⟩ := except_bind_eq_ok lowered
-    split at lowered <;> [cases lowered; skip]
     obtain ⟨inner, loweredTerm, lowered⟩ := except_bind_eq_ok lowered
-    split at lowered <;> [cases lowered; skip]
     simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
     exact ⟨parameters, inner, _, _, .inr (lowerBinders_eq loweredBinders), loweredTerm, rfl,
       fun _ _ ↦ evaluatesBody_arrowBodyOf host⟩
@@ -1159,7 +1155,6 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     rename_i free
     have freeUndef : name ≠ "undefined" := fun h ↦ free (by subst h; rfl)
     obtain ⟨rest, loweredTerm, lowered⟩ := except_bind_eq_ok lowered
-    split at lowered <;> [cases lowered; skip]
     obtain ⟨valueBody, loweredValue, lowered⟩ := except_bind_eq_ok lowered
     simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
     have vs := sound_of_lowerBody readers value valueBody covered.1 loweredValue

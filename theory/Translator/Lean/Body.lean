@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -9,6 +9,7 @@ public import Lean.Meta.Basic
 public import Translator.Lean.Elaborate.Term
 public import Translator.Lean.Elaborate.Type
 
+import Translator.Fresh
 import Translator.Lean.Reify.Term
 
 /-!
@@ -138,7 +139,12 @@ def bodyOf (context : Elaborate.TermContext) (packageNamespace name : Lean.Name)
       return do
         let term ← tree.toTerm { context with types }
           (tree.source.approxDepth.toNat + unfoldingDepth)
-        return { parameters := names, term }
+        -- The names that the implementation of the function keeps for itself, its rest parameter,
+        -- the parameter of the function that a pipe applies, and its own name, which it calls.
+        return Core.Body.freshen ["args", "piped", match name with
+          | .str _ last => last
+          | _ => ""]
+          { parameters := names, term }
 
 /-- Gives the action on a morphism at a value of a functor that the theory gives an instance, the
 right side of the equation that the rules of the translator give the functor, by the names of the
@@ -160,7 +166,7 @@ def instanceBodyOf (context : Elaborate.TermContext) (packageNamespace functor :
     let parameters := [← binderNameOf morphism, ← binderNameOf value]
     return do
       let term ← tree.toTerm context (tree.source.approxDepth.toNat + unfoldingDepth)
-      return { parameters, term }
+      return Core.Body.freshen [] { parameters, term }
 
 /-- Gives every closed type that a term may name where a target cannot infer it: the type of every
 parameter of a function, and every argument of an application, which holds the carrier of every

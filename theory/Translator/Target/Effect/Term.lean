@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -127,6 +127,38 @@ def boundOf : Core.Pattern → List String
   | .pair _ first second => boundOf first ++ boundOf second
   | .unit => []
 
+mutual
+
+/-- Tells whether the binders of a term bind names of their own: whether no binding binds a name of
+a scope, a parameter, or a name that a binder around it binds, and no function binds a name twice,
+so that no block declares a constant twice and no term reads a constant before its block declares
+it. A parameter of a function may take the name of a variable around it, which it shadows. -/
+def ownNames (scope : List String) : Core.Term → Bool
+  | .array terms | .global _ terms | .primitive _ terms => ownNamesAll scope terms
+  | .element term _ | .field term _ | .morphism term | .functorMap _ term => ownNames scope term
+  | .pair _ first second | .applyMorphism first second =>
+    ownNames scope first && ownNames scope second
+  | .call function arguments => ownNames scope function && ownNamesAll scope arguments
+  | .lambda binders body _ =>
+    let bound := binders.flatMap fun binder ↦ boundOf binder.pattern
+    decide bound.Nodup && ownNames (bound ++ scope) body
+  | .bind name value body =>
+    !scope.contains name && ownNames scope value && ownNames (name :: scope) body
+  | .construct _ _ fields => ownNamesFields scope fields
+  | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ | .unit => true
+
+/-- Tells whether the binders of terms bind names of their own. -/
+def ownNamesAll (scope : List String) : List Core.Term → Bool
+  | [] => true
+  | term :: rest => ownNames scope term && ownNamesAll scope rest
+
+/-- Tells whether the binders of the values of fields bind names of their own. -/
+def ownNamesFields (scope : List String) : List (String × Core.Term) → Bool
+  | [] => true
+  | (_, term) :: rest => ownNames scope term && ownNamesFields scope rest
+
+end
+
 /-- Gives the expression that the body of an arrow function gives: the expression itself, or the
 call of a function of no parameters with the block. -/
 def expressionOf : TypeScript.Body → TypeScript.Expression
@@ -173,12 +205,6 @@ def arrowBodyOf : TypeScript.Body → TypeScript.Body
     if startsWithBrace expression then .expression (.parenthesized expression)
     else .expression expression
   | body => body
-
-/-- Tells whether any top-level constant in a statement list declares a name in a list. -/
-def shadows (names : List String) (statements : List TypeScript.Statement) : Bool :=
-  statements.any fun
-    | .constant _ _ declared _ _ => names.contains declared
-    | _ => false
 
 /-- Gives the parameters of TypeScript that the binders of a positional function take, or refuses
 where a binder binds a forbidden name or takes the one value of the type of one value. -/
@@ -235,13 +261,10 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     let parameters ← match binders with
       | [⟨.unit, _⟩] => pure []
       | binders => lowerBinders typeContext binders
-    -- Every name that a binder binds shadows a variable of the same name; duplicate parameter names
-    -- and top-level constants shadowing a parameter are syntax errors in strict-mode JavaScript.
+    -- Every name that a binder binds shadows a variable of the same name.
     let bound := binders.flatMap fun binder ↦ boundOf binder.pattern
-    if bound.eraseDups.length != bound.length then throw .forbiddenBinder
     let body ← lowerBody { context with readers := context.readers.filter (!bound.contains ·.1) }
       body
-    if shadows bound (statementsOf body) then throw .forbiddenBinder
     -- The type of the value is written only where TypeScript would infer the literal in its place,
     -- a tuple of constants, as it widens a literal that a function gives alone.
     return .expression (.arrow [] parameters .inline
@@ -249,13 +272,10 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
         (lowerType typeContext)) (arrowBodyOf body))
   | .bind name value body =>
     if TypeScript.isForbiddenBinder name then throw .forbiddenBinder else do
-    -- The name shadows a variable of the same name, but two `const` declarations of the same name
-    -- in one block are a syntax error in JavaScript.
+    -- The name shadows a variable of the same name.
     let rest ← lowerBody { context with readers := context.readers.filter (·.1 != name) } body
-    let statements := statementsOf rest
-    if shadows [name] statements then throw .forbiddenBinder
     return .block (.constant none false name none (expressionOf (← lowerBody context value)) ::
-      statements)
+      statementsOf rest)
   | .construct reference _ fields => do
     let object := TypeScript.Expression.object (← lowerFields context fields)
     let constructor := match context.module with

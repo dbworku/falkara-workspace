@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -204,10 +204,9 @@ inductive Refusal where
   | unreadCarrier (expression : Lean.Expr)
   /-- A pattern takes the one value of the type of one value apart as a component of a pair. -/
   | unitComponent
-  /-- A function or a binding of a term binds a name that strict-mode JavaScript refuses there or
-  that the translator keeps for itself: a reserved word, {lit}`undefined`, {lit}`arguments`,
-  {lit}`eval`, {lit}`__proto__`, a name that one function binds twice, or a name that a constant
-  binds again in the block that the name is bound in. -/
+  /-- A function or a binding of a term binds a name that strict-mode JavaScript refuses there, a
+  reserved word, {lit}`undefined`, {lit}`arguments`, {lit}`eval`, or {lit}`__proto__`, or a name
+  that is not its own: a name that the function binds more than once or keeps for itself. -/
   | forbiddenBinder
   /-- A test draws data that hold a function. -/
   | drawnFunctionInData (type : Lean.Expr)
@@ -405,9 +404,9 @@ def Refusal.render : Refusal → Lean.MessageData
   | .unitComponent => m!"A pattern has no parameter in TypeScript, as it takes the one value of \
       the type of one value as a component of a pair, which a parameter binds to no name."
   | .forbiddenBinder => m!"A function or a binding has no body in TypeScript, as it binds a name \
-      that strict-mode JavaScript refuses there: a reserved word, `undefined`, `arguments`, \
-      `eval`, `__proto__`, a name bound twice by one function, or a name that a constant binds \
-      again in the block that the name is bound in."
+      that strict-mode JavaScript refuses there, a reserved word, `undefined`, `arguments`, \
+      `eval`, or `__proto__`, or a name that the function binds more than once or keeps for \
+      itself."
   | .drawnFunctionInData type => m!"`{type}` has no schema that a test can draw from, as it holds \
       a function where a test draws data alone."
   | .drawnFunction type => m!"`{type}` has no schema that a test can draw from, as a test draws a \

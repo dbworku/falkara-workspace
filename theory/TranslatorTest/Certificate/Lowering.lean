@@ -4,6 +4,8 @@ meta import all TranslatorTest.RoundTrip
 public meta import Certificate.Implementation
 public meta import Lean.Elab.Term
 meta import Lean.Elab.Tactic
+meta import Translator.Fresh
+meta import TypeScript.Print
 meta import Translator.Lean.Body
 meta import Translator.Lean.Reify.Declaration
 meta import Translator.Translate
@@ -625,19 +627,30 @@ example (host : JavaScript.Host)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
     represented unbound rfl
 
-/-- info: [true, true, true, true, true, true] -/
+/-- info: [true, true, true, true, true, true, true, true, true] -/
 #guard_msgs in
 #eval
   let lowering : Effect.TermContext := { theory := `Called, readers := [] }
+  -- A constant that rebinds a variable of a function around it, which the constant would hold in
+  -- its temporal dead zone where its value reads the variable.
+  let rebound : Core.Term := .lambda [⟨.name "s", none⟩] (.lambda [⟨.name "t", none⟩]
+    (.bind "s" (.call (.bound "f") [.bound "s", .bound "t"]) (.bound "s")))
+  let freshened := rebound.freshen [] []
   [Effect.lowerBody lowering
       (.lambda [⟨.name "first", none⟩, ⟨.name "undefined", none⟩] (.bound "first"))
       matches .error .forbiddenBinder,
-    Effect.lowerBody lowering
-      (.lambda [⟨.name "x", none⟩, ⟨.name "x", none⟩] (.bound "x")) matches .error .forbiddenBinder,
+    Effect.ownNames [] (.lambda [⟨.name "x", none⟩, ⟨.name "x", none⟩] (.bound "x")) == false,
     Effect.lowerBody lowering
       (.lambda [⟨.name "eval", none⟩] (.bound "eval")) matches .error .forbiddenBinder,
-    Effect.lowerBody lowering
-      (.bind "x" (.number 1) (.bind "x" (.number 2) (.bound "x"))) matches .error .forbiddenBinder,
+    Effect.ownNames [] (.bind "x" (.number 1) (.bind "x" (.number 2) (.bound "x"))) == false,
+    Effect.ownNames [] rebound == false,
+    -- Sibling functions bind the same name in scopes of their own.
+    Effect.ownNames [] (.array [.lambda [⟨.name "x", none⟩] (.bound "x"),
+      .lambda [⟨.name "x", none⟩] (.bound "x")]),
+    Effect.ownNames [] freshened && match Effect.lowerTerm lowering freshened with
+      | .ok expression =>
+        expression.print == "(s) => (t) => {\nconst s_1 = f(s, t);\nreturn s_1;\n}"
+      | .error _ => false,
     Effect.arrowBodyOf (.expression (.member (.object [.mk none "a" (.literal (.number 1))]) "a"))
       == .expression (.parenthesized (.member (.object [.mk none "a" (.literal (.number 1))]) "a")),
     Core.Term.captureFree calledInterpretation (some `Called)

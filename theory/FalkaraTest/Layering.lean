@@ -98,7 +98,7 @@ def layers : List (String × List Name) := [
   ("Binding", [`Binding]),
   ("TypeScript", [`TypeScript]),
   ("Checker", [`Checker]),
-  ("Support", [`Translator.Refusal, `Translator.Path, `Translator.Target]),
+  ("Support", [`Translator.Refusal, `Translator.Path, `Translator.Fresh, `Translator.Target]),
   ("Reading", [`Translator.Lean]),
   ("Effect", [`Translator.Target.Effect]),
   ("LeanTarget", [`Translator.Target.Lean]),

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -47,6 +47,8 @@ def instanceImplementationOf (context : Context) (functorClass : Option Core.Ref
   let (parameters, instanceType) := instanceSignatureOf context functorClass reference
     typeParameters
   let [morphism, value] := body.parameters | throw (.bodyParameters reference.declaration)
+  -- No binder of the action binds a parameter or a name of another binder again.
+  unless morphism != value && ownNames [morphism, value] body.term do throw .forbiddenBinder
   -- An action that gives an object takes it between parentheses, which TypeScript would read as a
   -- block otherwise.
   let action ← match ← lowerBody context.termContext body.term with

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -227,11 +227,9 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
     (implemented : Effect.implementationOf context bundles functions reference documentation
       typeParameters monad signature body = .ok statement) :
     (∀ p ∈ body.parameters, TypeScript.isForbiddenBinder p = false) ∧
-      body.parameters.eraseDups.length = body.parameters.length ∧
       ∃ inner written,
         Effect.lowerBody (context.termContext bundles functions monad) body.term = .ok inner ∧
           Named body.parameters written ∧
-          Effect.shadows body.parameters (Effect.statementsOf (Effect.arrowBodyOf inner)) = false ∧
         ((∃ documentation exported name type typeParameters result,
             statement = .constant documentation exported name type
               (.arrow typeParameters written .lines result (Effect.arrowBodyOf inner))) ∨
@@ -260,21 +258,19 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
   rename_i length
   split at implemented <;> [cases implemented; skip]
   rename_i validParams
-  simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, not_or, not_not] at validParams
   have allValid : ∀ p ∈ body.parameters, TypeScript.isForbiddenBinder p = false := fun p m ↦
-    Bool.eq_false_iff.mpr fun h ↦ validParams.1 (List.any_eq_true.mpr ⟨p, m, h⟩)
+    Bool.eq_false_iff.mpr fun h ↦ validParams (List.any_eq_true.mpr ⟨p, m, h⟩)
   split at implemented <;> [cases implemented; skip]
   rename_i reservedOk
+  split at implemented <;> [skip; cases implemented]
   split at implemented <;> [cases implemented; skip]
   rename_i inner lowered
-  split at implemented <;> [cases implemented; skip]
-  rename_i noShadow
   have named := named_zip_map (names := body.parameters)
     (parameters := (Effect.signatureOf context typeParameters monad signature).parameters)
     (f := fun (name, .mk _ type) ↦ TypeScript.Parameter.mk (.identifier name) type)
     (fun _ parameter ↦ by cases parameter; exact ⟨_, rfl⟩)
     (by rw [signatureOf_parameters_length]; simp only [beq_iff_eq] at length; exact length.ge)
-  refine ⟨allValid, validParams.2, inner, _, lowered, named, Bool.eq_false_iff.mpr noShadow, ?_⟩
+  refine ⟨allValid, inner, _, lowered, named, ?_⟩
   split at implemented
   · rename_i _ _ _ last _ isPipeable lastNamed _
     simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
@@ -289,7 +285,8 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
       · simp
     have argsAbsent : "args" ∉ body.parameters := fun hMem ↦ by
       have hNone := List.find?_eq_none.mp
-        (Option.eq_none_iff_forall_ne_some.mpr reservedOk) "args" (by simp [isDual])
+        (Option.eq_none_iff_forall_ne_some.mpr reservedOk) "args"
+          (by simp [isDual, Effect.keptNamesOf])
       exact (by simpa using hNone : _ ∧ "args" ∉ body.parameters).2 hMem
     exact .inr (.inl ⟨isDual, argsAbsent, ge2, _, _, _, _, _, _, _, _, rfl⟩)
   · simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
@@ -369,7 +366,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     ∃ value, Declares host environment statement value ∧
       RepresentsCall host representation value (.ofList types) result
         (ofParametersDenotation (meaning ())) := by
-  obtain ⟨allValid, nodup, inner, written, lowered, parameters, noShadow, shape⟩ :=
+  obtain ⟨allValid, inner, written, lowered, parameters, shape⟩ :=
     implementationOf_eq implemented
   have unnamed : "undefined" ∉ body.parameters := fun h ↦ by
     have := allValid "undefined" h; simp [TypeScript.isForbiddenBinder] at this
@@ -418,17 +415,10 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
           have hFlat : List.flatMap (fun b : Binder ↦ Effect.boundOf b.pattern)
               (.mk (.name first) none :: rest.map (fun p : String ↦ Binder.mk (.name p) none)) =
               first :: rest := by simp [List.flatMap_map, Effect.boundOf]
-          have hNodup : (first :: rest).eraseDups.length = (first :: rest).length :=
-            bodyParams ▸ nodup
-          have hShadow : Effect.shadows (first :: rest) (Effect.statementsOf inner) = false := by
-            cases inner with
-            | expression _ => simp [Effect.statementsOf, Effect.shadows]
-            | block _ => exact bodyParams ▸ noShadow
           simp only [List.map_cons] at binders
           rw [Body.lambda, bodyParams]
           simp only [ctx, List.map_cons, Effect.lowerBody, List.filter_nil, Option.filter_none,
-            Option.map_none, binders, lowered, hFlat, hNodup, bne_self_eq_false, hShadow,
-            Bool.false_eq_true, ↓reduceIte, bind, Except.bind, pure, Except.pure]
+            Option.map_none, binders, lowered, bind, Except.bind, pure, Except.pure]
         obtain ⟨_, evaluated, represents⟩ := computes_of_lowerBody host representation rfl
           covered free loweredLambda assumed bEnv.1 bEnv.2.1 bEnv.2.2
           (representsContext_nil host representation) bUnbound denoted
