@@ -189,23 +189,6 @@ def literalTypedFields : List Core.NamedType → Bool
 
 end
 
-/-- Tells whether an expression prints starting with an opening brace, which JavaScript would read
-as a block body after {lit}`=>`. -/
-def startsWithBrace : TypeScript.Expression → Bool
-  | .object _ => true
-  | .member whole _ | .element whole _ | .call whole _ | .instantiation whole _
-  | .asConst whole | .binary _ whole _ | .conditional whole _ _ => startsWithBrace whole
-  | _ => false
-
-/-- Gives the body that an arrow function takes to give what a body gives: an expression opening
-with a brace between parentheses, which JavaScript would read as a block without them, and every
-other body itself. -/
-def arrowBodyOf : TypeScript.Body → TypeScript.Body
-  | .expression expression =>
-    if startsWithBrace expression then .expression (.parenthesized expression)
-    else .expression expression
-  | body => body
-
 /-- Gives the parameters of TypeScript that the binders of a positional function take, or refuses
 where a binder binds a forbidden name or takes the one value of the type of one value. -/
 def lowerBinders (typeContext : Context) :
@@ -269,7 +252,7 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     -- a tuple of constants, as it widens a literal that a function gives alone.
     return .expression (.arrow [] parameters .inline
       ((result.filter fun type ↦ type matches .product .. && literalTyped type).map
-        (lowerType typeContext)) (arrowBodyOf body))
+        (lowerType typeContext)) body)
   | .bind name value body =>
     if TypeScript.isForbiddenBinder name then throw .forbiddenBinder else do
     -- The name shadows a variable of the same name.

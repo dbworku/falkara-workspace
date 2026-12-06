@@ -88,8 +88,7 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   -- implementation, or a name of a binder around it again.
   unless ownNames (kept ++ body.parameters) body.term && decide body.parameters.Nodup do
     throw .forbiddenBinder
-  let loweredBody :=
-    arrowBodyOf (← lowerBody (context.termContext bundles functions monad) body.term)
+  let loweredBody ← lowerBody (context.termContext bundles functions monad) body.term
   let resultType := lowered.result
   -- The signatures of the interface of the function, the one with the stream and the one that waits
   -- for it, or the one with the value and the one that a pipe applies.

@@ -198,7 +198,6 @@ export const chimingClockOf = <B, V>(fields: {
 readonly str: (v: V) => readonly [B, V];
 }): ChimingClock<B, V> => clockworkOf(fields);
 const ClockworkTypeId = '~@translatortest/Clockwork';
-const ClockworkPrototype: Pipeable.Pipeable & { readonly [ClockworkTypeId]: typeof ClockworkTypeId } = { pipe: Pipeable.Prototype.pipe, [ClockworkTypeId]: ClockworkTypeId };
 
 /** A clockwork that moves every state by a functor. */
 export interface Clockwork<out F extends HKT.TypeLambda, in out V> extends Pipeable.Pipeable {
@@ -214,7 +213,7 @@ readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
 }): Clockwork<F, V> => clockworkOf(fields);
 
 /** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
-export const clockworkOf = <Fields extends { readonly str: (v: never) => unknown }>(fields: Fields): { readonly str: Fields['str'] } & typeof ClockworkPrototype => ({ pipe: Pipeable.Prototype.pipe, [ClockworkTypeId]: ClockworkTypeId, str: fields.str });
+export const clockworkOf = <Fields extends { readonly str: (v: never) => unknown }>(fields: Fields): Fields & Pipeable.Pipeable & { readonly [ClockworkTypeId]: typeof ClockworkTypeId } => ({ ...fields, ...Pipeable.Prototype, [ClockworkTypeId]: ClockworkTypeId });
 
 /** Tells whether a value is a clockwork. */
 export const isClockwork = (u: unknown): u is Clockwork<HKT.TypeLambda, unknown> => Predicate.hasProperty(u, ClockworkTypeId);

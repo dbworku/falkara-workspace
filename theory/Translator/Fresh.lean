@@ -28,12 +28,23 @@ public section
 
 namespace Translator.Core
 
-/-- Gives the first of a name and the name after {lit}`_1`, {lit}`_2`, and so on that is no name
-of a list and that strict-mode JavaScript takes for a binding. -/
+/-- Replaces characters disallowed in an ASCII identifier of JavaScript with {lit}`_` and prefixes
+{lit}`_` where the result does not open with a valid identifier start character. -/
+private def sanitizeIdentifier (name : String) : String :=
+  let cleaned := String.ofList (name.toList.map fun character ↦
+    if character.isAlphanum || character == '_' || character == '$' then character else '_')
+  match cleaned.toList with
+  | first :: _ =>
+    if first.isAlpha || first == '_' || first == '$' then cleaned else s!"_{cleaned}"
+  | [] => "_"
+
+/-- Gives the first of a valid base identifier and the base after {lit}`_1`, {lit}`_2`, and so on
+that is no name of a list and that strict-mode JavaScript takes for a binding. -/
 def freshName (used : List String) (name : String) : String :=
-  let candidates := name :: (List.range (used.length + 1)).map fun index ↦ s!"{name}_{index + 1}"
+  let base := if TypeScript.isValidIdentifier name then name else sanitizeIdentifier name
+  let candidates := base :: (List.range (used.length + 1)).map fun index ↦ s!"{base}_{index + 1}"
   (candidates.find? fun candidate ↦
-    !used.contains candidate && !TypeScript.isForbiddenBinder candidate).getD name
+    !used.contains candidate && !TypeScript.isForbiddenBinder candidate).getD base
 
 /-- Gives a name of its own for a parameter of a function, given the names in scope around the
 function, and adds it to the names that the parameters before it bind: the name itself where no

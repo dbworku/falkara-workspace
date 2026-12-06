@@ -4,6 +4,7 @@ meta import all TranslatorTest.RoundTrip
 public meta import Certificate.Implementation
 public meta import Lean.Elab.Term
 meta import Lean.Elab.Tactic
+meta import Palette.Operations
 meta import Translator.Fresh
 meta import TypeScript.Print
 meta import Translator.Lean.Body
@@ -40,6 +41,23 @@ import all Falkara.Simulation.Functor
 import all Falkara.Simulation.Functor.BinaryCoproductFunctor
 import all Falkara.Simulation.Functor.BinaryProductFunctor
 import all Falkara.Simulation.Functor.ExponentFunctor
+import all Workspace.Box.Bool.If
+import all Workspace.Box.BooleanAlgebra.And
+import all Workspace.Box.BooleanAlgebra.Difference
+import all Workspace.Box.BooleanAlgebra.Equivalent
+import all Workspace.Box.BooleanAlgebra.ExclusiveOr
+import all Workspace.Box.BooleanAlgebra.Implies
+import all Workspace.Box.BooleanAlgebra.Not
+import all Workspace.Box.BooleanAlgebra.Or
+import all Workspace.Box.Field.Add
+import all Workspace.Box.Field.Divide
+import all Workspace.Box.Field.Multiply
+import all Workspace.Box.Field.Subtract
+import all Workspace.Box.LinearOrder.AtMost
+import all Workspace.Box.LinearOrder.Equal
+import all Workspace.Box.LinearOrder.LessThan
+import all Workspace.Box.LinearOrder.Maximum
+import all Workspace.Box.LinearOrder.Minimum
 -- The kernel decides that a term is free of capture by the names that the lowering writes, which
 -- the functions of the strings of Lean build.
 import all Init.Data.String.Basic
@@ -273,17 +291,10 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
   let some declaration := declaration | return .error "the kernel refuses the certificate"
   let .ok reduced := Lean.Kernel.whnf (← Lean.getEnv) (← Lean.getLCtx) denotation
     | return .error "the kernel refuses the certificate"
-  let goal ← Lean.Meta.mkFreshExprMVar
-    (← Lean.Meta.mkEq reduced (← Lean.Meta.mkSome meaningType meaning))
-  let .ok tactic := Lean.Parser.runParserCategory (← Lean.getEnv) `tactic
-      s!"(apply congrArg some; funext; simp only [Translator.Core.Primitive.denote]; \
-        delta {declaration}; congr 1; funext current; exact Option.map_id')"
-    | return .error "the tactic does not parse"
-  let remaining ← try Lean.Elab.Tactic.run goal.mvarId! (Lean.Elab.Tactic.evalTactic tactic)
-    catch _ => pure [goal.mvarId!]
-  unless remaining.isEmpty do return .error "the kernel refuses the certificate"
-  if ← accepts (← Lean.instantiateMVars goal) then
-    return .ok s!"{certified}, its meaning by a congruence"
+  let someMeaning ← Lean.Meta.mkSome meaningType meaning
+  if let some proof ← closeDenotationEq declaration reduced someMeaning then
+    if ← accepts proof then
+      return .ok s!"{certified}, its meaning by a congruence"
   return .error "the kernel refuses the certificate"
 
 /-- Gives how the certificate of the declaration applies to a function of a package with a body, at
@@ -299,14 +310,9 @@ def declarationCertificateOf (bundles : List (Core.Reference ×
       | _ => none
     | return .error "the function has no declaration at the monad"
   withStatement bundles package name body atIdentity fun quantified interpretation type meaning ↦ do
-    -- The semantic types of the parameters and of the result, as the type of the function of the
-    -- parameters is the function of the first to the function of the rest.
-    let rec domainsOf : Core.SemanticTypes → List Core.SemanticType
-      | .nil => []
-      | .cons head tail => head :: domainsOf tail
     let (types, result) := match body.parameters.length, type with
       | 0, rest => ([], rest)
-      | _, .function domains codomain => (domainsOf domains, codomain)
+      | _, .function domains codomain => (domains.toList, codomain)
       | _, rest => ([], rest)
     let typesOf := Lean.mkApp (Lean.mkConst ``Core.Interpretation.types) interpretation
     let values := Lean.mkApp2 (Lean.mkConst ``Core.Context.Denotation) typesOf
@@ -507,7 +513,7 @@ example (host : JavaScript.Host)
       simp only [Core.Term.globals, List.mem_singleton] at member
       exact member ▸ named)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
-    (Certificate.representsContext_nil host representation) unbound rfl
+    (Certificate.representsContext_nil host representation) unbound rfl rfl
 
 /-- info: [true, true, false, true, true] -/
 #guard_msgs in
@@ -562,7 +568,7 @@ example (host : JavaScript.Host)
       · exact Certificate.assumption_naturalLessEqual host representation)
     (fun _ member ↦ nomatch member)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
-    represented unbound rfl
+    represented unbound rfl rfl
 
 /-- A conditional returning positional two-argument functions lowers to an expression that keeps
 its meaning at a positional semantic type, certified by the kernel of Lean. -/
@@ -594,7 +600,7 @@ example (host : JavaScript.Host)
       exact Certificate.assumption_booleanCond host representation)
     (fun _ member ↦ nomatch member)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
-    represented unbound rfl
+    represented unbound rfl rfl
 
 /-- The total quotient of two rational numbers is certified from the assumptions of option
 fallback, partial rational division, and rational literals alone. -/
@@ -625,9 +631,70 @@ example (host : JavaScript.Host)
         optionGetD rationalDivide rationalLiteral)
     (fun _ member ↦ nomatch member)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
-    represented unbound rfl
+    represented unbound rfl rfl
 
-/-- info: [true, true, true, true, true, true, true, true, true] -/
+/-- Looking up a masked name always returns {lit}`none`. -/
+private theorem lookup_mask_of_mem {blocked : List String} {name : String} (h : name ∈ blocked) :
+    ∀ (env : JavaScript.Environment), (JavaScript.mask blocked env).lookup name = none
+  | [] => rfl
+  | (k, _) :: rest => by
+    simp only [JavaScript.mask, List.filter_cons]
+    by_cases hk : k = name
+    · subst hk
+      simp only [List.contains_iff_mem.mpr h, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      exact lookup_mask_of_mem h rest
+    · split
+      · simp only [List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm hk)]
+        exact lookup_mask_of_mem h rest
+      · exact lookup_mask_of_mem h rest
+
+/-- The JavaScript model rejects reading a block constant in its own initializer even when an outer
+binding has the same name (ECMA-262 temporal dead zone). -/
+example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScript.Value) :
+    ¬ JavaScript.EvaluatesStatements host (("x", .number 0) :: env)
+      [.constant none false "x" none (.identifier "x"), .«return» (.identifier "x")] value := by
+  intro h
+  cases h with
+  | constant _ _ init _ =>
+    generalize he : TypeScript.Expression.identifier "x" = e at init
+    cases init with
+    | identifier looked =>
+      cases he
+      rw [lookup_mask_of_mem (by simp [JavaScript.declaredNames])] at looked
+      cases looked
+    | undefined _ => exact absurd (TypeScript.Expression.identifier.inj he) (by decide)
+    | _ => cases he
+
+/-- The JavaScript model rejects reading a block constant declared later in the same block even when
+an outer binding has the same name (ECMA-262 hoisted temporal dead zone). -/
+example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScript.Value) :
+    ¬ JavaScript.EvaluatesStatements host (("x", .number 0) :: env)
+      [.constant none false "y" none (.identifier "x"),
+        .constant none false "x" none (.literal (.number 1)),
+        .«return» (.identifier "y")] value := by
+  intro h
+  cases h with
+  | constant _ _ init _ =>
+    generalize he : TypeScript.Expression.identifier "x" = e at init
+    cases init with
+    | identifier looked =>
+      cases he
+      rw [lookup_mask_of_mem (by simp [JavaScript.declaredNames])] at looked
+      cases looked
+    | undefined _ => exact absurd (TypeScript.Expression.identifier.inj he) (by decide)
+    | _ => cases he
+
+/-- The JavaScript model rejects declaring the same block constant twice in one block. -/
+example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScript.Value) :
+    ¬ JavaScript.EvaluatesStatements host env
+      [.constant none false "x" none (.literal (.number 1)),
+        .constant none false "x" none (.literal (.number 2)),
+        .«return» (.identifier "x")] value := by
+  intro h
+  cases h with
+  | constant absent _ _ _ => exact absent (by simp [JavaScript.declaredNames])
+
+/-- info: [true, true, true, true, true, true, true, true, true, true, true] -/
 #guard_msgs in
 #eval
   let lowering : Effect.TermContext := { theory := `Called, readers := [] }
@@ -642,6 +709,9 @@ example (host : JavaScript.Host)
     Effect.ownNames [] (.lambda [⟨.name "x", none⟩, ⟨.name "x", none⟩] (.bound "x")) == false,
     Effect.lowerBody lowering
       (.lambda [⟨.name "eval", none⟩] (.bound "eval")) matches .error .forbiddenBinder,
+    Effect.lowerBody lowering
+      (.lambda [⟨.name "x'", none⟩] (.bound "x'")) matches .error .forbiddenBinder,
+    Core.freshName [] "x'" == "x_" && Core.freshName ["x_"] "x'" == "x__1",
     Effect.ownNames [] (.bind "x" (.number 1) (.bind "x" (.number 2) (.bound "x"))) == false,
     Effect.ownNames [] rebound == false,
     -- Sibling functions bind the same name in scopes of their own.
@@ -651,8 +721,64 @@ example (host : JavaScript.Host)
       | .ok expression =>
         expression.print == "(s) => (t) => {\nconst s_1 = f(s, t);\nreturn s_1;\n}"
       | .error _ => false,
-    Effect.arrowBodyOf (.expression (.member (.object [.mk none "a" (.literal (.number 1))]) "a"))
-      == .expression (.parenthesized (.member (.object [.mk none "a" (.literal (.number 1))]) "a")),
+    TypeScript.Expression.print (.arrow [] [] .inline none
+        (.expression (.member (.object [.mk none "a" (.literal (.number 1))]) "a")))
+      == "() => ({ a: 1 }.a)",
     Core.Term.captureFree calledInterpretation (some `Called)
       (.lambda [⟨.name "first", none⟩, ⟨.name "called", none⟩]
         (.global calledReference [])) == false]
+
+/--
+info: [("Workspace.Box.Field.add", "certified as a dual function by the assumptions [rationalAdd] and the declarations []"),
+  ("Workspace.Box.Field.subtract",
+    "certified as a dual function by the assumptions [rationalSubtract] and the declarations []"),
+  ("Workspace.Box.Field.multiply",
+    "certified as a dual function by the assumptions [rationalMultiply] and the declarations []"),
+  ("Workspace.Box.Field.divide",
+    "certified as a dual function by the assumptions [rationalQuotient] and the declarations []"),
+  ("Workspace.Box.LinearOrder.minimum",
+    "certified as a dual function by the assumptions [rationalMinimum] and the declarations []"),
+  ("Workspace.Box.LinearOrder.maximum",
+    "certified as a dual function by the assumptions [rationalMaximum] and the declarations []"),
+  ("Workspace.Box.LinearOrder.lessThan",
+    "certified as an arrow function by the assumptions [rationalLessThan] and the declarations []"),
+  ("Workspace.Box.LinearOrder.atMost",
+    "certified as an arrow function by the assumptions [rationalLessEqual] and the declarations []"),
+  ("Workspace.Box.LinearOrder.equal",
+    "certified as an arrow function by the assumptions [rationalEquals] and the declarations []"),
+  ("Workspace.Box.BooleanAlgebra.and", "certified as a dual function by the assumptions [] and the declarations []"),
+  ("Workspace.Box.BooleanAlgebra.or", "certified as a dual function by the assumptions [] and the declarations []"),
+  ("Workspace.Box.BooleanAlgebra.not", "certified as an arrow function by the assumptions [] and the declarations []"),
+  ("Workspace.Box.BooleanAlgebra.implies",
+    "certified as a dual function by the assumptions [] and the declarations []"),
+  ("Workspace.Box.BooleanAlgebra.exclusiveOr",
+    "certified as a dual function by the assumptions [] and the declarations []"),
+  ("Workspace.Box.BooleanAlgebra.equivalent",
+    "certified as a dual function by the assumptions [] and the declarations []"),
+  ("Workspace.Box.BooleanAlgebra.difference",
+    "certified as a dual function by the assumptions [] and the declarations []"),
+  ("Workspace.Box.Bool.if", "certified as an arrow function by the assumptions [] and the declarations []")]
+-/
+#guard_msgs in
+#eval show Lean.Elab.TermElabM (List (String × String)) from do
+  let rules ← rulesOf
+  let rational := Lean.mkConst ``Rat
+  let boolean := Lean.mkConst ``Bool
+  let toType : Palette.Operand → Core.TypeTerm
+    | .rational => .rational
+    | .boolean => .boolean
+  let toSemantic : Palette.Operand → Core.SemanticType
+    | .rational => .rational
+    | .boolean => .boolean
+  (← Palette.operations).mapM fun operation ↦ do
+    let (_, term) ← operation.coreTermOf rules rational boolean
+    let body : Core.Body := { parameters := operation.ports.map (·.1), term }
+    let signature := Core.TypeTerm.function []
+      (operation.ports.map fun (name, operand) ↦ .mk name (toType operand)) (toType operation.value)
+    let types := operation.ports.map (toSemantic ·.2)
+    let result := toSemantic operation.value
+    let meaning := Lean.mkLambda `values .default (Lean.mkConst ``Unit) (Lean.mkConst operation.box)
+    let certificate := certify #[] (Lean.mkConst ``calledInterpretation) body signature types result
+      meaning `Workspace (some operation.box)
+    return (operation.box.toString, match ← Lean.withoutModifyingEnv certificate with
+      | .ok outcome | .error outcome => outcome)

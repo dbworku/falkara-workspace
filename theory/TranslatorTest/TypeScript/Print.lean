@@ -416,7 +416,11 @@ export const isWalker = (u: unknown): u is Walker => Predicate.hasProperty(u, Ty
         (.expression (.call (.symbol (.effect "Predicate" "hasProperty"))
           [.identifier "u", .identifier "TypeId"])))])
 
-/-- info: ["((x) => x)(1)", "(1).toString", "(a && b) as const", "'a\\rb'", "/** a *\\/ b */\n"] -/
+/--
+info: ["((x) => x)(1)", "(1).toString", "(a && b) as const", "a <= (b as const)", "(a <= b) as const",
+ "(string | number)['a']", "((x: number) => number)['a']", "'a\\rb'", "/** a *\\/ b */\n",
+ "/**\n * a\n *\n * @see https://example.com/*\\/\n */\n", "function f(\nx?,\n): void {\n}\n"]
+-/
 #guard_msgs in
 #eval
   let id := Expression.arrow [] [.mk (.identifier "x") none] .inline none
@@ -424,5 +428,15 @@ export const isWalker = (u: unknown): u is Walker => Predicate.hasProperty(u, Ty
   [Expression.print (.call id [.literal (.number 1)]),
     Expression.print (.member (.literal (.number 1)) "toString"),
     Expression.print (.asConst (.binary .and (.identifier "a") (.identifier "b"))),
+    Expression.print (.binary .lessEqual (.identifier "a") (.asConst (.identifier "b"))),
+    Expression.print (.asConst (.binary .lessEqual (.identifier "a") (.identifier "b"))),
+    TypeExpression.print (.indexed (.union [.keyword .string, .keyword .number])
+      (.literal (.string "a"))),
+    TypeExpression.print (.indexed
+      (.function [] [.mk (.identifier "x") (some (.keyword .number))] (.keyword .number))
+      (.literal (.string "a"))),
     Literal.print (.string "a\rb"),
-    Documentation.print ⟨"a */ b", []⟩]
+    Documentation.print ⟨"a */ b", []⟩,
+    Documentation.print ⟨"a", ["https://example.com/*/"]⟩,
+    Statement.print (.function none false "f" [] [] [.mk (.identifier "x") none] true
+      (.keyword .void) [])]

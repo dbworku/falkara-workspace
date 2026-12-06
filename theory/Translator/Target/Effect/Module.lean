@@ -49,11 +49,7 @@ def instanceImplementationOf (context : Context) (functorClass : Option Core.Ref
   let [morphism, value] := body.parameters | throw (.bodyParameters reference.declaration)
   -- No binder of the action binds a parameter or a name of another binder again.
   unless morphism != value && ownNames [morphism, value] body.term do throw .forbiddenBinder
-  -- An action that gives an object takes it between parentheses, which TypeScript would read as a
-  -- block otherwise.
-  let action ← match ← lowerBody context.termContext body.term with
-    | .expression (.object properties) => pure (.expression (.parenthesized (.object properties)))
-    | action => pure action
+  let action ← lowerBody context.termContext body.term
   -- A morphism that the action never applies takes its name after `_`, as Oxlint takes such a name
   -- for a parameter that is meant to stay unused.
   let instances := parameters.filterMap fun

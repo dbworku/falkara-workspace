@@ -264,21 +264,39 @@ theorem assumption_booleanFalse : Assumption host representation .booleanFalse :
   intro i t _ _ h _; cases i <;> cases t <;> cases h
   intro _ w; cases writes_eq (primitive := .booleanFalse) rfl w; exact ⟨_, .literal, rfl⟩
 
+/-- A binary boolean primitive whose lowered template evaluates to its denotation satisfies its
+assumption. -/
+private theorem assumption_bool2 {primitive : Primitive} (f : Bool → Bool → Bool)
+    (eval : ∀ {env lx rx} (x y : Bool),
+      Evaluates host env lx (.boolean x) → Evaluates host env rx (.boolean y) →
+      ∀ expr, Writes primitive [lx, rx] expr → Evaluates host env expr (.boolean (f x y)))
+    (notLit : primitive ≠ .rationalLiteral := by decide)
+    (sig : ∀ inferred type, primitive.signature? interpretation inferred type =
+      match inferred, type with
+      | [], .boolean => some ⟨.ofList [.boolean, .boolean], f⟩
+      | _, _ => none := by intro i t; cases i <;> cases t <;> rfl) :
+    Assumption host representation primitive := by
+  simp only [Assumption, notLit, ↓reduceIte]
+  intro i t _ _ h _; rw [sig] at h; cases i <;> cases t <;> cases h
+  intro _ x ⟨_, le, lr⟩ _ y ⟨_, re, rr⟩ _ w
+  obtain rfl := lr; obtain rfl := rr
+  exact ⟨_, eval x y le re _ w, rfl⟩
+
 /-- The rule of boolean conjunction writes {lit}`&&`, so its assumption holds in the model. -/
-theorem assumption_booleanAnd : Assumption host representation .booleanAnd := by
-  intro i t _ _ h _; cases i <;> cases t <;> cases h
-  intro _ x ⟨_, le, lr⟩ _ _ ⟨_, re, rr⟩ _ w
-  cases writes_eq (primitive := .booleanAnd) rfl w; obtain rfl := lr
-  cases x; · exact ⟨_, .andFalse le, rfl⟩
-  · exact ⟨_, .andTrue le re, rr⟩
+theorem assumption_booleanAnd : Assumption host representation .booleanAnd :=
+  assumption_bool2 host representation (· && ·) fun x _ le re _ w ↦ by
+    cases writes_eq (primitive := .booleanAnd) rfl w
+    cases x
+    · exact .andFalse le
+    · exact .andTrue le re
 
 /-- The rule of boolean disjunction writes {lit}`||`, so its assumption holds in the model. -/
-theorem assumption_booleanOr : Assumption host representation .booleanOr := by
-  intro i t _ _ h _; cases i <;> cases t <;> cases h
-  intro _ x ⟨_, le, lr⟩ _ _ ⟨_, re, rr⟩ _ w
-  cases writes_eq (primitive := .booleanOr) rfl w; obtain rfl := lr
-  cases x; · exact ⟨_, .orFalse le re, rr⟩
-  · exact ⟨_, .orTrue le, rfl⟩
+theorem assumption_booleanOr : Assumption host representation .booleanOr :=
+  assumption_bool2 host representation (· || ·) fun x _ le re _ w ↦ by
+    cases writes_eq (primitive := .booleanOr) rfl w
+    cases x
+    · exact .orFalse le re
+    · exact .orTrue le
 
 /-- The rule of conditional choice writes {lit}`? :`, so its assumption holds in the model. -/
 theorem assumption_booleanCond : Assumption host representation .booleanCond := by
@@ -295,13 +313,10 @@ theorem assumption_booleanNot : Assumption host representation .booleanNot := by
   cases writes_eq (primitive := .booleanNot) rfl w; obtain rfl := r; exact ⟨_, .not e, rfl⟩
 
 /-- The rule of material implication writes {lit}`!a || b`, so its assumption holds in the model. -/
-theorem assumption_booleanImplies : Assumption host representation .booleanImplies := by
-  intro i t _ _ h _; cases i <;> cases t <;> cases h
-  intro _ x ⟨_, le, lr⟩ _ y ⟨_, re, rr⟩ _ w
-  cases writes_eq (primitive := .booleanImplies) rfl w; obtain rfl := lr; obtain rfl := rr
-  cases x
-  · exact ⟨_, .orTrue (.not le), congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
-  · exact ⟨_, .orFalse (.not le) re, congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
+theorem assumption_booleanImplies : Assumption host representation .booleanImplies :=
+  assumption_bool2 host representation (· ⇨ ·) fun x y le re _ w ↦ by
+    cases writes_eq (primitive := .booleanImplies) rfl w
+    cases x <;> cases y <;> first | exact .orTrue (.not le) | exact .orFalse (.not le) re
 
 /-- A binary comparison operator whose result in JavaScript matches its denotation computes the
 operation. -/
@@ -321,25 +336,22 @@ private theorem computesOp_compare {primitive : Primitive} {domain : SemanticTyp
   exact ⟨_, .compare le re (agrees x y lv rv lr rr), rfl⟩
 
 /-- The rule of boolean exclusive or writes {lit}`!==`, so its assumption holds in the model. -/
-theorem assumption_booleanExclusiveOr : Assumption host representation .booleanExclusiveOr := by
-  intro i t _ _ h _; cases i <;> cases t <;> cases h
-  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : Bool) _ _ lr rr ↦ by
-    obtain rfl := lr; obtain rfl := rr; cases x <;> cases y <;> rfl
+theorem assumption_booleanExclusiveOr : Assumption host representation .booleanExclusiveOr :=
+  assumption_bool2 host representation symmDiff fun x y le re _ w ↦ by
+    cases writes_eq (primitive := .booleanExclusiveOr) rfl w
+    exact .compare le re (by cases x <;> cases y <;> rfl)
 
 /-- The rule of boolean equivalence writes {lit}`===`, so its assumption holds in the model. -/
-theorem assumption_booleanEquivalent : Assumption host representation .booleanEquivalent := by
-  intro i t _ _ h _; cases i <;> cases t <;> cases h
-  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : Bool) _ _ lr rr ↦ by
-    obtain rfl := lr; obtain rfl := rr; cases x <;> cases y <;> rfl
+theorem assumption_booleanEquivalent : Assumption host representation .booleanEquivalent :=
+  assumption_bool2 host representation bihimp fun x y le re _ w ↦ by
+    cases writes_eq (primitive := .booleanEquivalent) rfl w
+    exact .compare le re (by cases x <;> cases y <;> rfl)
 
 /-- The rule of boolean difference writes {lit}`a && !b`, so its assumption holds in the model. -/
-theorem assumption_booleanDifference : Assumption host representation .booleanDifference := by
-  intro i t _ _ h _; cases i <;> cases t <;> cases h
-  intro _ x ⟨_, le, lr⟩ _ y ⟨_, re, rr⟩ _ w
-  cases writes_eq (primitive := .booleanDifference) rfl w; obtain rfl := lr; obtain rfl := rr
-  cases x
-  · exact ⟨_, .andFalse le, congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
-  · exact ⟨_, .andTrue le (.not re), congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
+theorem assumption_booleanDifference : Assumption host representation .booleanDifference :=
+  assumption_bool2 host representation (· \ ·) fun x y le re _ w ↦ by
+    cases writes_eq (primitive := .booleanDifference) rfl w
+    cases x <;> cases y <;> first | exact .andFalse le | exact .andTrue le (.not re)
 
 /-- The rule of natural number order writes {lit}`<=`, so its assumption holds in the model. -/
 theorem assumption_naturalLessEqual : Assumption host representation .naturalLessEqual := by

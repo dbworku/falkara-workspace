@@ -30,10 +30,11 @@ namespace Translator.TypeScript
 {lit}`/**` and {lit}`*/` where it cites no address, and the paragraph, a blank line, and a tag
 {lit}`@see` for every address on a line each otherwise. -/
 def Documentation.print (documentation : Documentation) : String :=
-  let text := documentation.text.replace "*/" "*\\/"
+  let escape (text : String) := text.replace "*/" "*\\/"
+  let text := escape documentation.text
   if documentation.addresses.isEmpty then s!"/** {text} */\n"
   else s!"/**\n * {text}\n *\n\
-    {String.join (documentation.addresses.map (s!" * @see {·}\n"))} */\n"
+    {String.join (documentation.addresses.map (s!" * @see {escape ·}\n"))} */\n"
 
 /-- Gives the text of a symbol: the name of its member after the namespace of its module, and the
 name of a declaration of the file alone. -/
@@ -136,7 +137,12 @@ def TypeExpression.print : TypeExpression → String
   | .reference name arguments =>
     s!"{name.print}<{", ".intercalate (arguments.map TypeExpression.print)}>"
   | .this => "this"
-  | .indexed whole index => s!"{whole.print}[{index.print}]"
+  | .indexed whole index =>
+    let printed := whole.print
+    let base := match whole with
+      | .function .. | .union .. | .intersection .. | .query .. | .predicate .. => s!"({printed})"
+      | _ => printed
+    s!"{base}[{index.print}]"
   | .tuple elements => s!"readonly [{", ".intercalate (elements.map TypeExpression.print)}]"
   | .object members =>
     if members.any fun
@@ -193,13 +199,21 @@ private def printGenerics (typeParameters : List TypeParameter) : String :=
 private def printExport (exported : Bool) : String :=
   if exported then "export " else ""
 
+/-- Tells whether an expression prints starting with an opening brace, which JavaScript would read
+as a block body after {lit}`=>`. -/
+def Expression.startsWithBrace : Expression → Bool
+  | .object _ => true
+  | .member whole _ | .element whole _ | .call whole _ | .instantiation whole _
+  | .asConst whole | .binary _ whole _ | .conditional whole _ _ => whole.startsWithBrace
+  | _ => false
+
 /-- Gives the binding precedence of an expression in JavaScript and TypeScript, where greater
 values bind tighter. -/
 def Expression.precedence : Expression → Nat
   | .arrow .. => 1
   | .conditional .. => 2
   | .binary operator .. => operator.precedence
-  | .asConst _ => 10
+  | .asConst _ => 9
   | .not _ => 14
   | _ => 17
 
@@ -230,8 +244,13 @@ def Expression.print : Expression → String
     let written := match layout with
       | .inline => s!"({", ".intercalate (parameters.map Parameter.print)})"
       | .lines => s!"(\n{String.join (parameters.map (s!"{Parameter.print ·},\n"))})"
+    let printedBody := match body with
+      | .expression inner =>
+        let text := inner.print
+        if inner.startsWithBrace then s!"({text})" else text
+      | .block statements => s!"\{\n{Statement.printBlock statements}}"
     s!"{printGenerics typeParameters}{written}{(result.map (s!": {·.print}")).getD ""} => \
-      {body.print}"
+      {printedBody}"
   | .object properties =>
     if properties.any fun
         | .mk documentation _ _ => documentation.isSome
@@ -286,6 +305,7 @@ def Statement.print : Statement → String
       match parameter, optional && index + 1 == parameters.length with
       | .mk (.rest _) _, _ => s!"{parameter.print}\n"
       | .mk binding (some type), true => s!"{binding.print}?: {type.print},\n"
+      | .mk binding none, true => s!"{binding.print}?,\n"
       | parameter, _ => s!"{parameter.print},\n"
     s!"{printDocumentation documentation}\
       {String.join (overloads.map fun overload ↦ s!"{export_}function {name}{overload.print};\n")}\

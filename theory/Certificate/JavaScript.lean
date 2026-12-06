@@ -204,6 +204,17 @@ theorem bindParameters?_cons_of_bind? {binding : Binding} {type : Option TypeExp
     simp only [bindParameters?, List.headD_cons, List.tail_cons, h, bind, Option.bind_some, pure]
     cases bindParameters? rest trailing <;> rfl
 
+/-- Gives the names that the constant declarations of statements bind in their block. -/
+def declaredNames : List Statement → List String
+  | [] => []
+  | .constant _ false name _ _ :: rest => name :: declaredNames rest
+  | _ :: rest => declaredNames rest
+
+/-- Removes every binding of a name in a temporal dead zone from an environment, so that reading
+any such name gets stuck until its constant initializes. -/
+def mask (blocked : List String) (environment : Environment) : Environment :=
+  environment.filter fun entry ↦ !blocked.contains entry.1
+
 mutual
 
 /-- The value that an expression evaluates to in an environment. -/
@@ -367,13 +378,20 @@ inductive EvaluatesBody (host : Host) : Environment → Body → Value → Prop
     EvaluatesStatements host environment statements value →
     EvaluatesBody host environment (.block statements) value
 
-/-- The value that statements return in an environment. -/
+/-- The value that statements return in an environment. Every constant declaration requires its
+name to be distinct from later constant declarations in the same block and removes every
+uninitialized block constant from the environment while its initializer evaluates, modeling the
+temporal dead zone of ECMA-262 block-scoped constants. -/
 inductive EvaluatesStatements (host : Host) : Environment → List Statement → Value → Prop
-  /-- A constant binds its name to its value for the statements after it. -/
+  /-- A constant binds its name to its value for the statements after it, where its name is unique
+  among later constants in the block and its initializer evaluates with every uninitialized block
+  constant masked out of the environment. -/
   | constant {environment : Environment} {documentation : Option Documentation} {name : String}
     {type : Option TypeExpression} {expression : Expression} {rest : List Statement}
     {value result : Value} :
-    Evaluates host environment expression value →
+    name ∉ declaredNames rest →
+    "undefined" ∉ name :: declaredNames rest →
+    Evaluates host (mask (name :: declaredNames rest) environment) expression value →
     EvaluatesStatements host ((name, value) :: environment) rest result →
     EvaluatesStatements host environment
       (.constant documentation false name type expression :: rest) result
@@ -382,16 +400,20 @@ inductive EvaluatesStatements (host : Host) : Environment → List Statement →
     {value : Value} :
     Evaluates host environment expression value →
     EvaluatesStatements host environment (.return expression :: rest) value
-  /-- A return where a condition holds returns its value. -/
+  /-- A return where a condition holds returns its value, evaluated with every later block constant
+  masked out of the environment. -/
   | returnWhenTrue {environment : Environment} {condition expression : Expression}
     {rest : List Statement} {value : Value} :
-    Evaluates host environment condition (.boolean true) →
-    Evaluates host environment expression value →
+    "undefined" ∉ declaredNames rest →
+    Evaluates host (mask (declaredNames rest) environment) condition (.boolean true) →
+    Evaluates host (mask (declaredNames rest) environment) expression value →
     EvaluatesStatements host environment (.returnWhen condition expression :: rest) value
-  /-- A return where a condition does not hold returns what the statements after it return. -/
+  /-- A return where a condition does not hold returns what the statements after it return, with the
+  condition evaluated while every later block constant is masked out of the environment. -/
   | returnWhenFalse {environment : Environment} {condition expression : Expression}
     {rest : List Statement} {value : Value} :
-    Evaluates host environment condition (.boolean false) →
+    "undefined" ∉ declaredNames rest →
+    Evaluates host (mask (declaredNames rest) environment) condition (.boolean false) →
     EvaluatesStatements host environment rest value →
     EvaluatesStatements host environment (.returnWhen condition expression :: rest) value
 
