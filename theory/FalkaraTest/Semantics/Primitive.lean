@@ -391,6 +391,14 @@ theorem denote_arrayContains_string :
 theorem denote_arrayContains_char : denote .arrayContains Char = fun l a ↦ List.contains l a :=
   rfl
 
+/-- Whether a natural number is an element of a list is the test of the lists of Lean. -/
+theorem denote_arrayContains_nat : denote .arrayContains ℕ = fun l a ↦ List.contains l a :=
+  rfl
+
+/-- Whether a boolean is an element of a list is the test of the lists of Lean. -/
+theorem denote_arrayContains_bool : denote .arrayContains Bool = fun l a ↦ List.contains l a :=
+  rfl
+
 /-- The option of the first element of a list is the head of the lists of Lean. -/
 theorem denote_arrayHead (α : Type u) : denote .arrayHead α = fun l ↦ List.head? l :=
   rfl

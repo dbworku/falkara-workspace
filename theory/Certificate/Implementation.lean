@@ -407,12 +407,9 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
         lastNamed, rfl, nodupKept, ownKept, rfl⟩))
     · rename_i _ _ _ _ _ isDual
       simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
-      have argsAbsent : "args" ∉ body.parameters := fun hMem ↦ by
-        have hNone := List.find?_eq_none.mp
-          (Option.eq_none_iff_forall_ne_some.mpr fun c hc ↦ reservedOk c hc) "args"
-          (by simp [isDual, Effect.keptNamesOf])
-        simp only [Bool.or_eq_true, List.contains_iff_mem, not_or] at hNone
-        exact hNone.2 hMem
+      simp only [isDual, Effect.keptNamesOf] at nodupKept ownKept
+      have argsAbsent : "args" ∉ body.parameters :=
+        fun hMem ↦ (List.nodup_cons.mp nodupKept).1 (by simp [hMem])
       have ge2 : 2 ≤ body.parameters.length := by
         simp only [beq_iff_eq] at length; rw [← length]
         rcases h : signature.parametersAndResult.1 with _ | ⟨_, _ | _⟩
@@ -421,9 +418,7 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
         · simp
       have notUnit := isUnitParameters_eq_false_of_formOf_ne_plain (by rw [isDual]; decide)
       have ownDual : Effect.ownNames ("args" :: body.parameters) body.term :=
-        ownNames_mono (List.cons_subset.mpr ⟨List.mem_append_left _
-          (by simp [isDual, Effect.keptNamesOf]), List.subset_append_right _ _⟩) ownKept
-      simp only [isDual, Effect.keptNamesOf] at nodupKept ownKept
+        ownNames_mono (List.cons_subset.mpr ⟨by simp, List.subset_append_right _ _⟩) ownKept
       exact .inr (.inr (.inl ⟨isDual, argsAbsent, ge2, ownDual, _, _, _, _, _, _, _, _,
         namedOf notUnit, rfl, nodupKept, ownKept, rfl⟩))
     · rename_i notDual notPipeable
@@ -807,6 +802,24 @@ theorem evaluatesAll_map_identifier_of_forall₂ {environment : Environment} :
   | _ :: _, _ :: _, .cons looked rest =>
     .cons (.identifier looked) (evaluatesAll_map_identifier_of_forall₂ rest)
 
+/-- A callback that forwards any single argument (with trailing arguments) or a zero-argument
+call for {name}`SemanticType.unit` to a represented unary function represents that unary
+function. -/
+private theorem represents_unary_of_forwards {callback : Value} {domain result : SemanticType}
+    {g : domain.Denotation interpretation.types → result.Denotation interpretation.types}
+    (forwards : ∀ argument x, Represents host representation domain argument x →
+      ∀ args, ((∃ extra, args = argument :: extra) ∨ (argument = .undefined ∧ args = [])) →
+        ∀ this, ∃ value, Calls host callback this args value ∧
+          Represents host representation result value (g x)) :
+    Represents host representation (.unary domain result) callback g := by
+  have hRf : RepresentsFunction host representation (.cons domain .nil) true callback [] result
+      (Represents host representation result) g :=
+    fun argument x argumentRepresents this' extra' _ ↦
+      forwards argument x argumentRepresents (argument :: extra') (.inl ⟨extra', rfl⟩) this'
+  cases domain with
+  | unit => exact ⟨hRf, fun this' ↦ forwards .undefined () rfl [] (.inr ⟨rfl, rfl⟩) this'⟩
+  | _ => exact hRf
+
 /-- A value whose call with all arguments but the first gives a function that calls another value
 with the first argument before them represents the function that takes the first parameter last,
 where the other value represents the function. -/
@@ -831,22 +844,12 @@ private theorem representsFunction_dataLastDenotation {declared self : Value}
   | [], given, g, length, represents => fun this extra narrow ↦ by
     obtain rfl : extra = [] := narrow.resolve_left Bool.false_ne_true
     obtain ⟨callback, called, forwards⟩ := calls given this (by simpa using length)
-    refine ⟨callback, by simpa using called, ?_⟩
-    have hRf : RepresentsFunction host representation (.cons first .nil) true callback [] result
-        (Represents host representation result) g :=
-      fun argument x argumentRepresents this' extra' _ ↦ by
-        obtain ⟨value, selfCalled, valueRepresents⟩ :=
-          represents argument x argumentRepresents .undefined [] (.inl rfl)
-        exact ⟨value, forwards argument (argument :: extra') value (by simpa using selfCalled)
-          (.inl ⟨extra', rfl⟩) this', valueRepresents⟩
-    cases first with
-    | unit =>
-      refine ⟨hRf, fun this' ↦ ?_⟩
-      obtain ⟨value, selfCalled, valueRepresents⟩ :=
-        represents .undefined () rfl .undefined [] (.inl rfl)
-      exact ⟨value, forwards .undefined [] value (by simpa using selfCalled) (.inr ⟨rfl, rfl⟩)
-        this', valueRepresents⟩
-    | _ => exact hRf
+    refine ⟨callback, by simpa using called, represents_unary_of_forwards host representation
+      fun argument x argumentRepresents args hArgs this' ↦ ?_⟩
+    obtain ⟨value, selfCalled, valueRepresents⟩ :=
+      represents argument x argumentRepresents .undefined [] (.inl rfl)
+    exact ⟨value, forwards argument args value (by simpa using selfCalled) hArgs this',
+      valueRepresents⟩
   | _ :: _, given, _, length, represents => fun argument y argumentRepresents ↦
     representsFunction_dataLastDenotation calls (given := given ++ [argument])
       (by simp at length ⊢; omega)
@@ -881,22 +884,12 @@ private theorem representsFunction_curriedLastDenotation {declared self : Value}
           Represents host representation (.unary piped result) callback g := by
       intro missing missed this
       obtain ⟨callback, called, forwards⟩ := calls given missing this (by simpa using length) missed
-      refine ⟨callback, called, ?_⟩
-      have hRf : RepresentsFunction host representation (.cons piped .nil) true callback [] result
-          (Represents host representation result) g :=
-        fun argument x argumentRepresents this' extra' _ ↦ by
-          obtain ⟨value, selfCalled, valueRepresents⟩ :=
-            represents argument x argumentRepresents .undefined [] (.inl rfl)
-          exact ⟨value, forwards argument (argument :: extra') value (by simpa using selfCalled)
-            (.inl ⟨extra', rfl⟩) this', valueRepresents⟩
-      cases piped with
-      | unit =>
-        refine ⟨hRf, fun this' ↦ ?_⟩
-        obtain ⟨value, selfCalled, valueRepresents⟩ :=
-          represents .undefined () rfl .undefined [] (.inl rfl)
-        exact ⟨value, forwards .undefined [] value (by simpa using selfCalled) (.inr ⟨rfl, rfl⟩)
-          this', valueRepresents⟩
-      | _ => exact hRf
+      refine ⟨callback, called, represents_unary_of_forwards host representation
+        fun argument x argumentRepresents args hArgs this' ↦ ?_⟩
+      obtain ⟨value, selfCalled, valueRepresents⟩ :=
+        represents argument x argumentRepresents .undefined [] (.inl rfl)
+      exact ⟨value, forwards argument args value (by simpa using selfCalled) hArgs this',
+        valueRepresents⟩
     refine ⟨fun this extra narrow ↦ ?_, fun unit _ unitRepresents this extra narrow ↦ ?_⟩
     · obtain rfl : extra = [] := narrow.resolve_left Bool.false_ne_true
       exact waits [] (.inl rfl) this

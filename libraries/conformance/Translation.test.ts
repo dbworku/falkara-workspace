@@ -1590,6 +1590,20 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that `xs.includes(x)` holds where `x` is an element of `xs`. */
+  it('arrayContains', () => {
+    const actual = [2, 3].map((number: number) => [1, 2].includes(number));
+    const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `xs.includes(x)` holds where `x` is an element of `xs`. */
+  it('arrayContains', () => {
+    const actual = [true, false].map((value: boolean) => [true].includes(value));
+    const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that `Array.head(xs)` holds the first element of `xs`, and none where `xs` is empty. */
   it('arrayHead', () => {
     const actual = [['-', 'a'], ['a', '-'], []].map((characters: ReadonlyArray<string>) =>
@@ -1626,16 +1640,15 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `xs.every(p) ? xs : xs.slice(0, xs.map(p).indexOf(false))` gives the elements of `xs` before the first of which `p` does not hold. */
+  /** Checks that `(<A>(values: ReadonlyArray<A>, predicate: (value: A) => boolean) => values.every(predicate) ? values : values.slice(0, values.findIndex((value) => !predicate(value))))(xs, p)` gives the elements of `xs` before the first of which `p` does not hold. */
   it('arrayTakeWhile', () => {
-    const actual = globalThis.Array.from('a.b.c').every((character: string) => character !== '.')
-      ? globalThis.Array.from('a.b.c')
-      : globalThis.Array.from('a.b.c').slice(
-          0,
-          globalThis.Array.from('a.b.c')
-            .map((character: string) => character !== '.')
-            .indexOf(false),
-        );
+    const actual = (<A>(values: ReadonlyArray<A>, predicate: (value: A) => boolean) =>
+      values.every(predicate)
+        ? values
+        : values.slice(
+            0,
+            values.findIndex((value) => !predicate(value)),
+          ))(globalThis.Array.from('a.b.c'), (character: string) => character !== '.');
     const expected = ['a'];
     expect(actual).toEqual(expected);
   });
@@ -1714,16 +1727,16 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `a <= b ? a : b` is the lesser of the natural numbers `a` and `b`. */
+  /** Checks that `globalThis.Math.min(a, b)` is the lesser of the natural numbers `a` and `b`. */
   it('naturalMin', () => {
-    const actual = [2, 5].map((number: number) => (number <= 3 ? number : 3));
+    const actual = [2, 5].map((number: number) => globalThis.Math.min(number, 3));
     const expected = [2, 3];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `a <= b ? b : a` is the greater of the natural numbers `a` and `b`. */
+  /** Checks that `globalThis.Math.max(a, b)` is the greater of the natural numbers `a` and `b`. */
   it('naturalMax', () => {
-    const actual = [2, 5].map((number: number) => (number <= 3 ? 3 : number));
+    const actual = [2, 5].map((number: number) => globalThis.Math.max(number, 3));
     const expected = [3, 5];
     expect(actual).toEqual(expected);
   });

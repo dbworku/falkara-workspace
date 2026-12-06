@@ -340,6 +340,21 @@ private def choiceBySum (a b : Nat) : Nat :=
   | 0 => 1
   | total => total * 2
 
+/-- A helper that matches the sum of two natural numbers by the literal 0 and a wildcard pattern. -/
+private def choiceByWildcard (a b : Nat) : Nat :=
+  match a + b with
+  | 0 => 1
+  | _ => 2
+
+/-- A helper whose dependent choice returns a function applied to an argument, with no expected
+type on the choice itself. -/
+private def choiceByDependentFunction (a b : Nat) : Nat :=
+  (if _ordered : a < b then fun x ↦ x + 1 else fun x ↦ x + 2) a
+
+/-- A helper that checks membership in a list of natural numbers. -/
+private def naturalMembership (states : List Nat) (state : Nat) : Bool :=
+  states.contains state
+
 /-- A helper whose branch uses the proof of its condition. -/
 private def choiceByUsedProof (values : List Nat) (index : Nat) : Nat :=
   if bounded : index < values.length then values[index] else 0
@@ -352,6 +367,12 @@ info: (a, b) => a < b ? (a <= b ? b - a : 0) : (b <= a ? a - b : 0)
 const total = a + b;
 return total === 0 ? 1 : total * 2;
 }
+(a, b) => {
+const value = a + b;
+return value === 0 ? 1 : 2;
+}
+(a, b) => (a < b ? ((x) => x + 1) : ((x) => x + 2))(a)
+(states, state) => states.includes(state)
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -366,7 +387,8 @@ return total === 0 ? 1 : total * 2;
       | .ok expression => IO.println expression.print
       | .error refusal => Lean.throwError refusal.render
     | .error refusal => Lean.throwError refusal.render
-  [``choiceByProposition, ``choiceByProof, ``choiceByLiterals, ``choiceBySum].forM write
+  [``choiceByProposition, ``choiceByProof, ``choiceByLiterals, ``choiceBySum, ``choiceByWildcard,
+    ``choiceByDependentFunction, ``naturalMembership].forM write
 
 /--
 error: `if bounded : index < values.length then values[index]

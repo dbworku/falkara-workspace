@@ -887,3 +887,23 @@ example (host : JavaScript.Host)
     (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
     (fun h ↦ absurd (plain.symm.trans h) (by decide))
     (fun h ↦ absurd (plain.symm.trans h) (by decide)) (fun _ ↦ rfl) rfl rfl
+
+/-- The primitive constructor of a bundled structure applying a root of another module is certified
+by {name}`Translator.Certificate.primitive_of_declares_label`. -/
+example (host : JavaScript.Host) (context : Effect.Context)
+    (reference label : Core.Reference) (primitive : Core.Documentation)
+    (typeParameters : List (Core.TypeParameter Core.Argument))
+    (fields : List (Core.Field Core.TypeTerm)) (environment : JavaScript.Environment)
+    (function pipeValue : JavaScript.Value) (key : String)
+    (declared : JavaScript.Declares host environment
+      (Effect.primitiveOf context reference (.label label primitive) typeParameters fields)
+      function)
+    (pipeAbsent : "pipe" ∉ fields.map (·.name)) (keyAbsent : key ∉ fields.map (·.name))
+    (piped : JavaScript.Evaluates host environment
+      (Effect.theoryMemberOf context.theory context.mainModule label (Effect.pipeNameOf label))
+      pipeValue)
+    (branded : JavaScript.Evaluates host environment
+      (Effect.theoryMemberOf context.theory context.mainModule label (Effect.typeIdNameOf label))
+      (.string key)) :
+    Certificate.Primitive host function (fields.map (·.name)) :=
+  Certificate.primitive_of_declares_label host declared pipeAbsent keyAbsent piped branded

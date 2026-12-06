@@ -85,10 +85,10 @@ rule: the length, {lit}`every`, {lit}`includes`, {lit}`map`, {lit}`reduce` at an
 and {lit}`join('')` of an array, the characters of a string by {lit}`globalThis.Array.from`, as the
 module {lit}`Array` of Effect that a file imports takes the name {lit}`Array`, the capital of a
 character by {lit}`toUpperCase` between {lit}`a` and {lit}`z`, the operators of the order, of the
-equality, and of the booleans, and the prefix of a list of whose elements a predicate holds by
-{lit}`every`, {lit}`slice`, {lit}`map`, and {lit}`indexOf`, as an array of JavaScript has no method
-of the prefix: the whole list where the predicate holds of every element, and else the elements
-before the first {lit}`false` of the map.
+equality, and of the booleans, and the prefix of a list of whose elements a predicate holds by a
+closed helper calling {lit}`every`, {lit}`slice`, and {lit}`findIndex`, so the list and the
+predicate evaluate once and stop at the first element that fails the predicate without allocating an
+array of booleans.
 
 The first and the last element of a list are an option, which {lit}`Array.head` and
 {lit}`Array.last` of Effect give, as Effect gives the options, and an option that a rule built of
@@ -100,11 +100,11 @@ operations, so the rule names the operation of Effect rather than reading the ta
 
 The equality, the order, and the arithmetic of the natural numbers are the operators of numbers of
 TypeScript. The difference takes 0 where the subtrahend is the greater, {lit}`b <= a ? a - b : 0`,
-and the lesser and the greater of two natural numbers choose by their order, {lit}`a <= b ? a : b`
-and {lit}`a <= b ? b : a`. A number of JavaScript is exact below $`2^{53}`, and the difference, the
-lesser, and the greater of two numbers below $`2^{53}` lie below it as well, while their sum and
-their product may lie beyond it, so the rules of the sum and the product assume them exact only
-where they lie below $`2^{53}`.
+and the lesser and the greater of two natural numbers call {lit}`globalThis.Math.min` and
+{lit}`globalThis.Math.max`, so each operand evaluates once. A number of JavaScript is exact below
+$`2^{53}`, and the difference, the lesser, and the greater of two numbers below $`2^{53}` lie below
+it as well, while their sum and their product may lie beyond it, so the rules of the sum and the
+product assume them exact only where they lie below $`2^{53}`.
 
 A string followed by a character is the concatenation of two strings, {lit}`s + c`, as a character
 is a string of one code point, and the rule assumes it, as a string that JavaScript holds is bounded
@@ -316,13 +316,11 @@ def rule : Core.Primitive → Target.Rule
       (.assumption "`Array.last(xs)` holds the last element of `xs`, and none where `xs` is empty")
   | .optionAny => .implemented (call "Option" "exists" [.argument 1, .argument 0])
       (.assumption "`Option.exists(o, p)` holds where `o` holds a value of which `p` holds")
-  | .arrayTakeWhile => .implemented
-      (.conditional (.method (.argument 1) "every" [.argument 0]) (.argument 1)
-        (.method (.argument 1) "slice" [.literal (.number 0),
-          .method (.method (.argument 1) "map" [.argument 0]) "indexOf"
-            [.literal (.boolean false)]]))
-      (.assumption "`xs.every(p) ? xs : xs.slice(0, xs.map(p).indexOf(false))` gives the elements \
-        of `xs` before the first of which `p` does not hold")
+  | .arrayTakeWhile => .implemented (.call (.closed takeWhileOf) [.argument 1, .argument 0])
+      (.assumption "`(<A>(values: ReadonlyArray<A>, predicate: (value: A) => boolean) => \
+        values.every(predicate) ? values : values.slice(0, values.findIndex((value) => \
+        !predicate(value))))(xs, p)` gives the elements of `xs` before the first of which `p` does \
+        not hold")
   | .arrayMap => .implemented (.method (.argument 1) "map" [.argument 0])
       (.assumption "`xs.map(f)` gives `f` of every element of `xs`, in order")
   | .characterToUpper => .implemented
@@ -353,17 +351,35 @@ def rule : Core.Primitive → Target.Rule
       (.assumption "`a * b` is the product of the natural numbers `a` and `b`, exactly where the \
         product is below 2^53")
   | .naturalMin => .implemented
-      (.conditional (.binary .lessEqual (.argument 0) (.argument 1)) (.argument 0) (.argument 1))
-      (.assumption "`a <= b ? a : b` is the lesser of the natural numbers `a` and `b`")
+      (.method (.symbol (.global "Math")) "min" [.argument 0, .argument 1])
+      (.assumption "`globalThis.Math.min(a, b)` is the lesser of the natural numbers `a` and `b`")
   | .naturalMax => .implemented
-      (.conditional (.binary .lessEqual (.argument 0) (.argument 1)) (.argument 1) (.argument 0))
-      (.assumption "`a <= b ? b : a` is the greater of the natural numbers `a` and `b`")
+      (.method (.symbol (.global "Math")) "max" [.argument 0, .argument 1])
+      (.assumption "`globalThis.Math.max(a, b)` is the greater of the natural numbers `a` and `b`")
   | .arrayFoldl => .implemented (.method (.argument 2) "reduce" [.argument 0, .argument 1])
       (.assumption "`xs.reduce(f, a)` gives `a` where `xs` is empty, and otherwise `f` of what \
         the elements before the last give and the last element")
   | .stringPush => .implemented (.binary .add (.argument 0) (.argument 1))
       (.assumption "`s + c` is the string `s` followed by the character `c`")
 where
+  /-- The closed helper that takes the prefix of an array of whose elements a predicate holds,
+  evaluating the array and the predicate once and stopping at the first element that fails the
+  predicate. -/
+  takeWhileOf : TypeScript.Expression :=
+    let item := TypeScript.TypeExpression.reference (.identifier "A") []
+    .arrow [.mk .inferred "A" none none]
+      [.mk (.identifier "values") (some (.reference (.identifier "ReadonlyArray") [item])),
+       .mk (.identifier "predicate")
+         (some (.function [] [.mk (.identifier "value") (some item)] (.keyword .boolean)))]
+      .inline none
+      (.expression (.conditional
+        (.call (.member (.identifier "values") "every") [.identifier "predicate"])
+        (.identifier "values")
+        (.call (.member (.identifier "values") "slice")
+          [.literal (.number 0),
+           .call (.member (.identifier "values") "findIndex")
+             [.arrow [] [.mk (.identifier "value") none] .inline none
+               (.expression (.not (.call (.identifier "predicate") [.identifier "value"])))]])))
   /-- The page of {lit}`Stream.paginate` that a step of a resumption takes: the {lit}`Take` of its
   output, or of the exit of its result, and its next state where it goes on. -/
   pageOf : TypeScript.Expression :=

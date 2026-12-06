@@ -475,6 +475,14 @@ def arrayContainsString : List Bool :=
 def arrayContainsCharacter : List Bool :=
   "bc".toList.map fun character ↦ ['a', 'b'].contains character
 
+/-- Whether two natural numbers are elements of a list of natural numbers. -/
+def arrayContainsNatural : List Bool :=
+  [2, 3].map fun (number : ℕ) ↦ [1, 2].contains number
+
+/-- Whether two booleans are elements of a list of booleans. -/
+def arrayContainsBoolean : List Bool :=
+  [true, false].map fun (value : Bool) ↦ [true].contains value
+
 /-- Whether three lists start with a hyphen-minus: one that does, one that ends with it, and the
 empty list. -/
 def arrayHead : List Bool :=
@@ -635,6 +643,8 @@ translation_vector booleanDifference Falkara.Translation.Vectors.booleanDifferen
 translation_vector arrayEvery Falkara.Translation.Vectors.arrayEvery
 translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsString
 translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsCharacter
+translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsNatural
+translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsBoolean
 translation_vector arrayHead Falkara.Translation.Vectors.arrayHead
 translation_vector arrayLast Falkara.Translation.Vectors.arrayLast
 translation_vector optionAny Falkara.Translation.Vectors.arrayHead

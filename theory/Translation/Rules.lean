@@ -223,6 +223,8 @@ translation_rule Eq 3 at Rat primitive rationalEquals
 translation_rule List.all 3 primitive arrayEvery
 translation_rule List.contains 4 at String primitive arrayContains
 translation_rule List.contains 4 at Char primitive arrayContains
+translation_rule List.contains 4 at Nat primitive arrayContains
+translation_rule List.contains 4 at Bool primitive arrayContains
 translation_rule List.head? 2 primitive arrayHead
 translation_rule List.getLast? 2 primitive arrayLast
 translation_rule Option.any 3 primitive optionAny

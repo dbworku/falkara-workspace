@@ -394,6 +394,7 @@ private def matchLiterals? (rules : List Translation.Rule) (expression : Lean.Ex
     (information.type.instantiateLevelParams information.levelParams matcher.matcherLevels.toList)
     matcher.params
   let patterns : Option (List Lean.Expr) ← Lean.Meta.forallTelescope type fun binders _ ↦ do
+    unless binders.size == 2 + matcher.alts.size do return none
     let some (Lean.Expr.fvar motive) := binders[0]? | return none
     let alternatives := binders.extract 2 (2 + matcher.alts.size)
     let types ← alternatives.mapM Lean.Meta.inferType
@@ -414,10 +415,13 @@ private def matchLiterals? (rules : List Translation.Rule) (expression : Lean.Ex
       (infos.getLast?.any fun (info : Lean.Meta.Match.AltParamInfo) ↦
         !info.hasUnitThunk && info.numFields == 1) do
     return none
-  let .lam name _ _ _ := last | return none
+  let binderName := match last with
+    | .lam name _ _ _ => if name.hasMacroScopes || name.isAnonymous then `value else name
+    | _ => `value
   let level ← Lean.Meta.getLevel motiveBody
   let chain := fun (number : Lean.Expr) ↦ do
-    (patterns.zip literals).foldrM (init := last.beta #[number]) fun (literal, alternative) rest ↦ do
+    (patterns.zip literals).foldrM (init := (Lean.mkApp last number).headBeta)
+        fun (literal, alternative) rest ↦ do
       let .lam _ _ body _ := alternative | Lean.throwError (Refusal.render (.noTestExpression
         expression))
       if body.hasLooseBVar 0 then
@@ -425,7 +429,8 @@ private def matchLiterals? (rules : List Translation.Rule) (expression : Lean.Ex
       return Lean.mkApp4 (.const choice.constant [level]) motiveBody
         (← Lean.Meta.mkDecide (← Lean.Meta.mkEq number literal)) (body.lowerLooseBVars 1 1) rest
   if discriminant.isFVar then return some (← chain discriminant)
-  Lean.Meta.withLetDecl name (← Lean.Meta.inferType discriminant) discriminant fun number ↦ do
+  Lean.Meta.withLetDecl ((← Lean.getLCtx).getUnusedName binderName)
+      (← Lean.Meta.inferType discriminant) discriminant fun number ↦ do
     return some (← Lean.Meta.mkLetFVars #[number] (← chain number))
 
 mutual
@@ -631,28 +636,36 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
               type.elim domains (domains.set functionIndex ∘ some))
           | none => pure (arguments, domains)
         | none =>
-          let domains ← match rule, expected with
-            | some { action := .primitive .monadPure, .. }, some type => do
-              match ← normalizedOf rules type with
-              | .app _ element => pure (domains.set 3 (some element))
-              | _ => pure domains
-            | some { action := .primitive .booleanCond, .. }, some type =>
-              pure ((domains.set (arguments.length - 2) (some type)).set (arguments.length - 1)
-                (some type))
-            | _, _ => pure domains
-          -- A branch of a choice by a decided proposition that takes a proof of the proposition
-          -- or of its negation is its body, where the body never uses the proof.
-          let arguments ← match rule with
-            | some { action := .primitive .booleanCond, .. } =>
-              arguments.zipIdx.mapM fun (argument, index) ↦ do
-                if index + 2 < arguments.length then return argument
-                let .lam _ domain body _ := argument | return argument
-                unless ← Lean.Meta.isProp domain do return argument
+          -- A branch of a dependent choice takes a proof of the proposition or of its negation,
+          -- which the reading strips where the body never uses the proof.
+          match rule with
+          | some { action := .primitive .booleanCond, .. } =>
+            let branchStart := arguments.length - 2
+            let pairs ← (arguments.zip domains).zipIdx.mapM fun ((argument, domain), index) ↦ do
+              if index < branchStart then return (argument, domain)
+              let dependent ← match domain with
+                | some (.forallE _ prop _ _) => Lean.Meta.isProp prop
+                | _ => pure false
+              if dependent then
+                let .lam _ _ body _ := argument
+                  | Lean.throwError (Refusal.render (.proofBranch expression))
                 if body.hasLooseBVar 0 then
                   Lean.throwError (Refusal.render (.proofBranch expression))
-                return body.lowerLooseBVars 1 1
-            | _ => pure arguments
-          pure (arguments, domains)
+                let branchDomain := expected.orElse fun _ ↦ match domain with
+                  | some (.forallE _ _ codomain _) =>
+                    if codomain.hasLooseBVar 0 then none else some (codomain.lowerLooseBVars 1 1)
+                  | _ => none
+                return (body.lowerLooseBVars 1 1, branchDomain)
+              else return (argument, expected.orElse fun _ ↦ domain)
+            pure (pairs.map Prod.fst, pairs.map Prod.snd)
+          | some { action := .primitive .monadPure, .. } =>
+            match expected with
+            | some type => do
+              match ← normalizedOf rules type with
+              | .app _ element => pure (arguments, domains.set 3 (some element))
+              | _ => pure (arguments, domains)
+            | none => pure (arguments, domains)
+          | _ => pure (arguments, domains)
       -- The morphism that a function gives, or an erasure, expected at a morphism of the category
       -- of types keeps a function into the codomain of the morphism, so the body of the function
       -- expects the codomain that its place names rather than the one Lean infers.
@@ -669,9 +682,12 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
             | _, _ => domains)
         | _, _ => pure domains
       -- Every argument takes at once the parameters that the parameter of the declaration takes at
-      -- once, so an argument at a type parameter takes its parameters one at a time.
+      -- once, save a branch of a choice, which takes the parameters that the choice itself takes.
+      let isCondBranch := fun (index : Nat) ↦
+        rule matches some { action := .primitive .booleanCond, .. } && index + 2 ≥ arguments.length
       let trees ← (arguments.zip domains).zipIdx.mapM fun ((argument, domain), index) ↦
-        reifyTerm rules packageNamespace fuel domain argument (capOf parameters index)
+        reifyTerm rules packageNamespace fuel domain argument
+          (if isCondBranch index then cap else capOf parameters index)
       let typed := (trees.zip explicit).map fun (tree, isExplicit) ↦ TermArgument.mk tree isExplicit
       match rule with
       | some rule =>

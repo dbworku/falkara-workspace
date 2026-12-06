@@ -417,8 +417,8 @@ export const isWalker = (u: unknown): u is Walker => Predicate.hasProperty(u, Ty
           [.identifier "u", .identifier "TypeId"])))])
 
 /--
-info: ["((x) => x)(1)", "(1).toString", "(a && b) as const", "a <= (b as const)", "(a <= b) as const",
- "(string | number)['a']", "((x: number) => number)['a']", "'a\\rb'", "/** a *\\/ b */\n",
+info: ["((x) => x)(1)", "(1).toString", "(a && b) as const", "a <= (b as const)", "(a <= b) as const", "(a + b) * c",
+ "a - (b - c)", "a + b < c", "(string | number)['a']", "((x: number) => number)['a']", "'a\\rb'", "/** a *\\/ b */\n",
  "/**\n * a\n *\n * @see https://example.com/*\\/\n */\n", "function f(\nx?,\n): void {\n}\n"]
 -/
 #guard_msgs in
@@ -430,6 +430,12 @@ info: ["((x) => x)(1)", "(1).toString", "(a && b) as const", "a <= (b as const)"
     Expression.print (.asConst (.binary .and (.identifier "a") (.identifier "b"))),
     Expression.print (.binary .lessEqual (.identifier "a") (.asConst (.identifier "b"))),
     Expression.print (.asConst (.binary .lessEqual (.identifier "a") (.identifier "b"))),
+    Expression.print (.binary .multiply (.binary .add (.identifier "a") (.identifier "b"))
+      (.identifier "c")),
+    Expression.print (.binary .subtract (.identifier "a")
+      (.binary .subtract (.identifier "b") (.identifier "c"))),
+    Expression.print (.binary .lessThan (.binary .add (.identifier "a") (.identifier "b"))
+      (.identifier "c")),
     TypeExpression.print (.indexed (.union [.keyword .string, .keyword .number])
       (.literal (.string "a"))),
     TypeExpression.print (.indexed
