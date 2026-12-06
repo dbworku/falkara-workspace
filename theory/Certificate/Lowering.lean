@@ -458,18 +458,16 @@ theorem representsContext_mask {environment : Environment} {context : Context}
     RepresentsContext host representation (mask blocked environment) context values := by
   intro name type get looked
   have inCtx : name ∈ context.map (·.1) := by
-    have aux : ∀ (ctx : Context) (r : Option ((t : SemanticType) ×
-        (ctx.Denotation interpretation.types → t.Denotation interpretation.types))),
-        ctx.lookup? interpretation.types name = r → r.isSome → name ∈ ctx.map (·.1) := by
-      intro ctx; induction ctx with
-      | nil => intro _ h hs; subst h; cases hs
-      | cons hd tl ih =>
-        intro _ h hs; subst h
-        simp only [Context.lookup?] at hs
-        split at hs
-        · rename_i same; subst same; exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (ih _ rfl (by simpa using hs))
-    exact aux context _ looked rfl
+    clear represented disjoint values
+    induction context with
+    | nil => cases looked
+    | cons head tail ih =>
+      obtain ⟨bound, _⟩ := head
+      by_cases same : bound = name
+      · subst same; exact List.mem_cons_self
+      · simp only [Context.lookup?, same, ite_false, Option.map_eq_some_iff] at looked
+        obtain ⟨⟨_, inner⟩, innerLooked, equal⟩ := looked
+        cases equal; exact List.mem_cons_of_mem _ (ih inner innerLooked)
   obtain ⟨bound, boundLooked, boundRep⟩ := represented name type get looked
   exact ⟨bound, (lookup_mask_of_absent fun h ↦ disjoint name h inCtx).trans boundLooked, boundRep⟩
 
@@ -944,11 +942,10 @@ theorem ownNames_mono : ∀ {term : Term} {s₁ s₂ : List String},
     exact ⟨h.1, ownNames_mono (fun x hx ↦ (List.mem_append.mp hx).elim
       (List.mem_append_left _) (fun m ↦ List.mem_append_right _ (sub m))) h.2⟩
   | .bind name value body, _, _, sub, h => by
-    simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true'] at h ⊢
-    refine ⟨⟨Bool.eq_false_iff.mpr fun m ↦ ?_, ownNames_mono sub h.1.2⟩,
+    simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+      decide_eq_false_iff_not] at h ⊢
+    exact ⟨⟨fun m ↦ h.1.1 (sub m), ownNames_mono sub h.1.2⟩,
       ownNames_mono (List.cons_subset_cons name sub) h.2⟩
-    have hm := List.contains_iff_mem.mpr (sub (List.contains_iff_mem.mp m))
-    rw [h.1.1] at hm; cases hm
   | .construct _ _ fields, _, _, sub, h => ownNamesFields_mono sub h
 
 /-- A larger scope imposes a stronger {name}`Effect.ownNamesAll` condition. -/
@@ -974,56 +971,23 @@ private theorem declaredNames_eq_nil_of_nonBind {term : Term} {lowering : Effect
     {body : TypeScript.Body} (notBind : ∀ n v r, term ≠ .bind n v r)
     (notMorph : ∀ m, term ≠ .morphism m) (lowered : Effect.lowerBody lowering term = .ok body) :
     JavaScript.declaredNames (Effect.statementsOf body) = [] := by
-  have : ∃ e, body = .expression e := by
-    cases term with
-    | bind n v r => exact absurd rfl (notBind n v r)
-    | morphism m => exact absurd rfl (notMorph m)
-    | bound _ | sample _ | natural _ | number _ | character _ | text _ | unit =>
-      simp only [Effect.lowerBody, pure, Except.pure, Except.ok.injEq] at lowered
-      exact ⟨_, lowered.symm⟩
-    | array _ | element _ _ | field _ _ | functorMap _ _ | construct _ _ _ | global _ _ =>
-      simp only [Effect.lowerBody] at lowered
-      obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
-      simp only [pure, Except.pure, Except.ok.injEq] at lowered
-      exact ⟨_, lowered.symm⟩
-    | pair fields _ _ =>
-      rcases fields with _ | ⟨_, _⟩ <;> (
-        simp only [Effect.lowerBody] at lowered
-        obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
-        obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
-        simp only [pure, Except.pure, Except.ok.injEq] at lowered
-        exact ⟨_, lowered.symm⟩)
-    | applyMorphism _ _ | call _ _ =>
-      simp only [Effect.lowerBody] at lowered
-      obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
-      obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
-      simp only [pure, Except.pure, Except.ok.injEq] at lowered
-      exact ⟨_, lowered.symm⟩
-    | lambda _ _ _ =>
-      simp only [Effect.lowerBody] at lowered
-      split at lowered
-      · simp only [pure, Except.pure, bind, Except.bind] at lowered
-        obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
-        simp only [Except.ok.injEq] at lowered; exact ⟨_, lowered.symm⟩
-      · obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
-        obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
-        simp only [pure, Except.pure, Except.ok.injEq] at lowered; exact ⟨_, lowered.symm⟩
-    | primitive _ _ =>
-      simp only [Effect.lowerBody] at lowered
-      obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
-      split at lowered <;> [skip; cases lowered]
-      split at lowered <;> [skip; cases lowered]
-      simp only [pure, Except.pure, Except.ok.injEq] at lowered
-      exact ⟨_, lowered.symm⟩
-  obtain ⟨_, rfl⟩ := this; rfl
+  cases term
+  case bind => exact absurd rfl (notBind _ _ _)
+  case morphism => exact absurd rfl (notMorph _)
+  case' pair fields _ _ => cases fields
+  all_goals
+    simp only [Effect.lowerBody, bind, Except.bind, pure, Except.pure] at lowered
+    repeat' split at lowered
+    all_goals first | (cases lowered; rfl) | cases lowered
 
-/-- Every constant declared by the lowered statements of a term is a name that the term binds and
-never {lit}`undefined`. -/
+/-- Every constant declared by the lowered statements of a term is a name that the term binds,
+never {lit}`undefined`, and absent from every scope in which the binders of the term bind names
+of their own. -/
 theorem declaredNames_of_lowerBody {term : Term} :
     ∀ {lowering : Effect.TermContext} {body : TypeScript.Body},
     Effect.lowerBody lowering term = .ok body →
-    ∀ x ∈ JavaScript.declaredNames (Effect.statementsOf body),
-      x ∈ term.boundNames ∧ x ≠ "undefined" := by
+    ∀ x ∈ JavaScript.declaredNames (Effect.statementsOf body), x ∈ term.boundNames ∧
+      x ≠ "undefined" ∧ ∀ scope, Effect.ownNames scope term → x ∉ scope := by
   cases term with
   | bind name value rest =>
     intro _ body lowered x hx
@@ -1034,41 +998,16 @@ theorem declaredNames_of_lowerBody {term : Term} :
     obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
     simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
     simp only [Effect.statementsOf, JavaScript.declaredNames, List.mem_cons] at hx
+    simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+      decide_eq_false_iff_not]
     rcases hx with rfl | hrest
-    · exact ⟨List.mem_cons_self, fun h ↦ free (by subst h; rfl)⟩
-    · obtain ⟨hb, hu⟩ := declaredNames_of_lowerBody loweredRest x hrest
-      exact ⟨List.mem_cons_of_mem _ (List.mem_append_right _ hb), hu⟩
-  | morphism inner =>
-    intro _ _ lowered x hx; exact declaredNames_of_lowerBody (term := inner) lowered x hx
+    · exact ⟨List.mem_cons_self, fun h ↦ free (by subst h; rfl), fun _ own ↦ own.1.1⟩
+    · obtain ⟨hb, hu, hs⟩ := declaredNames_of_lowerBody loweredRest x hrest
+      exact ⟨List.mem_cons_of_mem _ (List.mem_append_right _ hb), hu,
+        fun _ own m ↦ hs _ own.2 (List.mem_cons_of_mem _ m)⟩
+  | morphism inner => exact declaredNames_of_lowerBody (term := inner)
   | _ =>
     intro _ _ lowered _ hx
-    rw [declaredNames_eq_nil_of_nonBind (by simp) (by simp) lowered] at hx; cases hx
-
-/-- Every constant declared by the lowered statements of a term satisfying {name}`Effect.ownNames`
-is absent from its enclosing scope. -/
-theorem declaredNames_disjoint_of_ownNames {term : Term} :
-    ∀ {scope : List String} {lowering : Effect.TermContext} {body : TypeScript.Body},
-    Effect.lowerBody lowering term = .ok body → Effect.ownNames scope term →
-    ∀ x ∈ JavaScript.declaredNames (Effect.statementsOf body), x ∉ scope := by
-  cases term with
-  | bind name value rest =>
-    intro scope _ body lowered own x hx
-    simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true'] at own
-    simp only [Effect.lowerBody] at lowered
-    split at lowered <;> [cases lowered; skip]
-    obtain ⟨restBody, loweredRest, lowered⟩ := except_bind_eq_ok lowered
-    obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
-    simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
-    simp only [Effect.statementsOf, JavaScript.declaredNames, List.mem_cons] at hx
-    rcases hx with rfl | hrest
-    · intro hm; have := List.contains_iff_mem.mpr hm; rw [own.1.1] at this; cases this
-    · exact fun m ↦ declaredNames_disjoint_of_ownNames loweredRest own.2 x hrest
-        (List.mem_cons_of_mem _ m)
-  | morphism inner =>
-    intro _ _ _ lowered own x hx
-    exact declaredNames_disjoint_of_ownNames (term := inner) lowered own x hx
-  | _ =>
-    intro _ _ _ lowered _ _ hx
     rw [declaredNames_eq_nil_of_nonBind (by simp) (by simp) lowered] at hx; cases hx
 
 /-- Every name bound by {name}`Pattern.extend?` lies in {name}`Effect.boundOf` or the original
@@ -1080,8 +1019,6 @@ private theorem extend?_names_subset {types : Types} :
   | .name bound, _, _, _, _, h, x, hx => by
     simp only [Pattern.extend?, Option.some.injEq] at h; cases h
     simpa [Effect.boundOf] using hx
-  | .unit, .unit, _, _, _, h, _, hx => by
-    simp only [Pattern.extend?, Option.some.injEq] at h; cases h; exact .inr hx
   | .pair fields first second, type, context, _, _, h, x, hx => by
     cases type with
     | product tf ft st =>
@@ -1099,17 +1036,9 @@ private theorem extend?_names_subset {types : Types} :
           · exact .inl (List.mem_append_right _ h2)
           · exact (extend?_names_subset hf x hi).imp (List.mem_append_left _) id
     | _ => cases h
-  | .unit, .rational, _, _, _, h, _, _ | .unit, .string, _, _, _, h, _, _
-  | .unit, .boolean, _, _, _, h, _, _ | .unit, .character, _, _, _, h, _, _
-  | .unit, .natural, _, _, _, h, _, _ | .unit, .named _, _, _, _, h, _, _
-  | .unit, .parameter _, _, _, _, h, _, _ | .unit, .option _, _, _, _, h, _, _
-  | .unit, .array _, _, _, _, h, _, _ | .unit, .stream _, _, _, _, h, _, _
-  | .unit, .sequence _, _, _, _, h, _, _ | .unit, .resumption _ _, _, _, _, h, _, _
-  | .unit, .product _ _ _, _, _, _, h, _, _ | .unit, .sum _ _, _, _, _, h, _, _
-  | .unit, .function _ _, _, _, _, h, _, _ | .unit, .morphism _ _, _, _, _, h, _, _
-  | .unit, .monadic _, _, _, _, h, _, _ | .unit, .monadicStream _, _, _, _, h, _, _
-  | .unit, .monadicResumption _ _, _, _, _, h, _, _ | .unit, .recordNil, _, _, _, h, _, _
-  | .unit, .recordCons _ _ _, _, _, _, h, _, _ => by cases h
+  | .unit, type, _, _, _, h, _, hx => by
+    cases type <;> cases h
+    exact .inr hx
 
 /-- A closure whose parameters lower from binders of a function represents the denotation of those
 binders over a sound body, after any prefix of parameters already bound. -/
@@ -1437,30 +1366,20 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     intro _ _ _ _ pSub gSub nSub env context _ rep own type meaning denoted
     simp only [Term.primitives, Term.globals, Term.boundNames, List.append_subset,
       List.cons_subset] at pSub gSub nSub
-    simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true'] at own
+    simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+      decide_eq_false_iff_not] at own
     obtain ⟨_, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨_, vd, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨_, td, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-    have declRest := declaredNames_of_lowerBody loweredTerm
-    have disjRest := declaredNames_disjoint_of_ownNames loweredTerm own.2
-    have hNotDup : name ∉ JavaScript.declaredNames (Effect.statementsOf rest) := fun m ↦
-      disjRest name m List.mem_cons_self
-    have hBlockedNames : ∀ b ∈ name :: JavaScript.declaredNames (Effect.statementsOf rest),
-        b ∈ _ := fun b hb ↦ by
-      rcases List.mem_cons.mp hb with rfl | hr
-      · exact nSub.1
-      · exact nSub.2.2 (declRest b hr).1
-    have hBlockedUndef :
-        "undefined" ∉ name :: JavaScript.declaredNames (Effect.statementsOf rest) :=
-      fun m ↦ by
-        rcases List.mem_cons.mp m with h | hr
-        · exact freeUndef h.symm
-        · exact (declRest _ hr).2 rfl
+    have declared := declaredNames_of_lowerBody loweredTerm
+    have hNotDup := fun m ↦ (declared name m).2.2 _ own.2 List.mem_cons_self
+    have hBlockedNames : ∀ b ∈ name :: JavaScript.declaredNames (Effect.statementsOf rest), b ∈ _ :=
+      List.forall_mem_cons.mpr ⟨nSub.1, fun b hr ↦ nSub.2.2 (declared b hr).1⟩
+    have hBlockedUndef := List.not_mem_cons_of_ne_of_not_mem (Ne.symm freeUndef)
+      fun hr ↦ (declared _ hr).2.1 rfl
     have hBlockedCtx : ∀ b ∈ name :: JavaScript.declaredNames (Effect.statementsOf rest),
-        b ∉ context.map (·.1) := fun b hb ↦ by
-      rcases List.mem_cons.mp hb with rfl | hr
-      · intro hm; have := List.contains_iff_mem.mpr hm; rw [own.1.1] at this; cases this
-      · exact fun mc ↦ disjRest b hr (List.mem_cons_of_mem _ mc)
+        b ∉ context.map (·.1) := List.forall_mem_cons.mpr
+      ⟨own.1.1, fun b hr mc ↦ (declared b hr).2.2 _ own.2 (List.mem_cons_of_mem _ mc)⟩
     obtain ⟨bound, ve, vr⟩ := vs _ _ _ _ pSub.1 gSub.1 nSub.2.1
       (env.maskEnv host representation hBlockedNames hBlockedUndef) _ _
       (representsContext_mask host representation rep hBlockedCtx) own.1.2 _ _ vd

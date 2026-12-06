@@ -199,56 +199,31 @@ declarations binds the parameter names to the corresponding elements in order. -
 private theorem evaluatesStatements_unpack {argsName : String} {values : List Value}
     {rest : List TypeScript.Statement} {result : Value} :
     ∀ (names : List String) (k : ℕ) (env : Environment),
-      env.lookup argsName = some (.array values) → argsName ∉ names → names.Nodup →
-      (∀ n ∈ names, n ∉ declaredNames rest) → (∀ n ∈ names, n ≠ "undefined") →
-      argsName ∉ declaredNames rest → "undefined" ∉ declaredNames rest →
-      k + names.length ≤ values.length →
+      env.lookup argsName = some (.array values) → argsName ∉ names ++ declaredNames rest →
+      "undefined" ∉ names ++ declaredNames rest → names.Nodup →
+      (∀ n ∈ names, n ∉ declaredNames rest) → k + names.length ≤ values.length →
       EvaluatesStatements host ((names.zip (values.drop k)).reverse ++ env) rest result →
       EvaluatesStatements host env
         ((names.zipIdx k).map (fun (param, i) ↦ TypeScript.Statement.constant none false param
           none (.element (.identifier argsName) (.literal (.number i)))) ++ rest) result
-  | [], _, _, _, _, _, _, _, _, _, _, evaluated => by simpa using evaluated
-  | name :: tail, k, env, looked, absent, nodup, disjoint, unnamed, argsRest, undefRest, bounds,
-      evaluated => by
-    simp only [List.mem_cons, not_or] at absent
+  | [], _, _, _, _, _, _, _, _, evaluated => by simpa using evaluated
+  | name :: tail, k, env, looked, absent, unnamed, nodup, disjoint, bounds, evaluated => by
     obtain ⟨notTail, tailNodup⟩ := List.nodup_cons.mp nodup
     have hlt : k < values.length := by simp at bounds; omega
     have hdrop : values.drop k = values[k] :: values.drop (k + 1) :=
       (List.cons_getElem_drop_succ (h := hlt)).symm
     have hget : values.getD k .undefined = values[k] := by
       simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
-    have hdn := declaredNames_unpack (argsName := argsName) (rest := rest) tail (k + 1)
-    have hName : name ∉ declaredNames ((tail.zipIdx (k + 1)).map (fun (param, i) ↦
-        TypeScript.Statement.constant none false param none
-          (.element (.identifier argsName) (.literal (.number i)))) ++ rest) := by
-      rw [hdn]; intro hm
-      exact (List.mem_append.mp hm).elim notTail (disjoint name (List.mem_cons_self ..))
-    have hUndef : "undefined" ∉ name :: declaredNames ((tail.zipIdx (k + 1)).map (fun (param, i) ↦
-        TypeScript.Statement.constant none false param none
-          (.element (.identifier argsName) (.literal (.number i)))) ++ rest) := by
-      rw [hdn]; intro hm
-      simp only [List.mem_cons, List.mem_append] at hm
-      rcases hm with h | h | h
-      · exact unnamed name (List.mem_cons_self ..) h.symm
-      · exact unnamed _ (List.mem_cons_of_mem _ h) rfl
-      · exact undefRest h
-    have hArgs : argsName ∉ name :: declaredNames ((tail.zipIdx (k + 1)).map (fun (param, i) ↦
-        TypeScript.Statement.constant none false param none
-          (.element (.identifier argsName) (.literal (.number i)))) ++ rest) := by
-      rw [hdn]; intro hm
-      simp only [List.mem_cons, List.mem_append] at hm
-      rcases hm with h | h | h
-      · exact absent.1 h
-      · exact absent.2 h
-      · exact argsRest h
     simp only [List.zipIdx_cons, List.map_cons, List.cons_append]
-    refine .constant hName hUndef (hget ▸ Evaluates.element
-        (.identifier ((lookup_mask_of_absent hArgs).trans looked)) .literal)
+    refine .constant
+      (by rw [declaredNames_unpack]; exact List.not_mem_append notTail (disjoint name (.head _)))
+      (by rw [declaredNames_unpack]; exact unnamed)
+      (hget ▸ Evaluates.element (.identifier ((lookup_mask_of_absent
+        (by rw [declaredNames_unpack]; exact absent)).trans looked)) .literal)
       (evaluatesStatements_unpack (values := values) tail (k + 1) ((name, values[k]) :: env)
-        (by simp [List.lookup, beq_eq_false_iff_ne.mpr absent.1, looked]) absent.2 tailNodup
-        (fun n mn ↦ disjoint n (List.mem_cons_of_mem _ mn))
-        (fun n mn ↦ unnamed n (List.mem_cons_of_mem _ mn)) argsRest undefRest
-        (by simp at bounds; omega) ?_)
+        (by simp [List.lookup, beq_eq_false_iff_ne.mpr (List.ne_of_not_mem_cons absent), looked])
+        (absent <| List.mem_cons_of_mem _ ·) (unnamed <| List.mem_cons_of_mem _ ·) tailNodup
+        (fun n mn ↦ disjoint n (List.mem_cons_of_mem _ mn)) (by simp at bounds; omega) ?_)
     rwa [hdrop, List.zip_cons_cons, List.reverse_cons, List.append_assoc, List.singleton_append]
       at evaluated
 
@@ -340,9 +315,8 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
           (by simp [isDual, Effect.keptNamesOf])
       exact (by simpa using hNone : _ ∧ "args" ∉ body.parameters).2 hMem
     have ownDual : Effect.ownNames ("args" :: body.parameters) body.term :=
-      ownNames_mono (fun x hx ↦ (List.mem_cons.mp hx).elim
-        (fun h ↦ List.mem_append_left _ (by subst h; simp [isDual, Effect.keptNamesOf]))
-        (List.mem_append_right _)) ownKept
+      ownNames_mono (List.cons_subset.mpr ⟨List.mem_append_left _
+        (by simp [isDual, Effect.keptNamesOf]), List.subset_append_right _ _⟩) ownKept
     exact .inr (.inl ⟨isDual, argsAbsent, ge2, ownDual, _, _, _, _, _, _, _, _, rfl⟩)
   · simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
     exact .inl ⟨_, _, _, _, _, _, rfl⟩
@@ -426,7 +400,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
   have unnamed : "undefined" ∉ body.parameters := fun h ↦ by
     have := allValid "undefined" h; simp [TypeScript.isForbiddenBinder] at this
   have undefInner : "undefined" ∉ declaredNames (Effect.statementsOf inner) :=
-    fun hm ↦ (declaredNames_of_lowerBody lowered _ hm).2 rfl
+    fun hm ↦ (declaredNames_of_lowerBody lowered _ hm).2.1 rfl
   let ctx := context.termContext bundles functions monad
   have closureAt : ∀ (baseEnv : Environment),
       TermEnvironment host representation ctx body.lambda baseEnv →
@@ -495,10 +469,12 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     ⟨isDual, argsAbsent, ge2, ownDual, _, _, _, _, _, _, _, _, rfl⟩ |
     ⟨isPipeable, last, _, _, _, _, _, _, _, _, lastNamed, rfl⟩
   · exact ⟨_, .constant .arrow, closureAt environment baseEnv unbound false _ fun _ _ _ e ↦ e⟩
-  · have argsInner : "args" ∉ declaredNames (Effect.statementsOf inner) :=
-      fun hm ↦ declaredNames_disjoint_of_ownNames lowered ownDual _ hm (List.mem_cons_self ..)
+  · have args : "args" ∉ body.parameters ++ declaredNames (Effect.statementsOf inner) :=
+      List.not_mem_append argsAbsent fun hm ↦
+        (declaredNames_of_lowerBody lowered _ hm).2.2 _ ownDual List.mem_cons_self
+    have undefined := List.not_mem_append unnamed undefInner
     have paramsDisjoint : ∀ n ∈ body.parameters, n ∉ declaredNames (Effect.statementsOf inner) :=
-      fun n mn hm ↦ declaredNames_disjoint_of_ownNames lowered ownParams _ hm mn
+      fun n mn hm ↦ (declaredNames_of_lowerBody lowered _ hm).2.2 _ ownParams mn
     refine ⟨_, .function, representsFunction_map host representation (sourceTrailing := true)
       (source := fun args ↦ .closure (("args", .array args) :: environment) written inner)
       (consumed := []) ?_ .nil ?_⟩
@@ -512,29 +488,18 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
       | closure bound evalBody =>
         rw [bindParameters?_of_named (extra := []) parameters lenEq, Option.some.injEq] at bound
         subst bound
-        have hdnUnpack := declaredNames_unpack (argsName := "args")
-          (rest := Effect.statementsOf inner) body.parameters 0
-        have hUndefUnpack : "undefined" ∉ declaredNames (((body.parameters.zipIdx 0).map
-            fun (param, i) ↦ TypeScript.Statement.constant none false param none
-              (.element (.identifier "args") (.literal (.number i)))) ++
-            Effect.statementsOf inner) := by
-          rw [hdnUnpack]; intro hm
-          exact (List.mem_append.mp hm).elim unnamed undefInner
-        have hArgsUnpack : "args" ∉ declaredNames (((body.parameters.zipIdx 0).map
-            fun (param, i) ↦ TypeScript.Statement.constant none false param none
-              (.element (.identifier "args") (.literal (.number i)))) ++
-            Effect.statementsOf inner) := by
-          rw [hdnUnpack]; intro hm
-          exact (List.mem_append.mp hm).elim argsAbsent argsInner
         refine .closure (bound := [("args", .array allArgs)]) (by simp [bindParameters?])
-          (.block (.returnWhenFalse hUndefUnpack ?_ ?_))
+          (.block (.returnWhenFalse
+            (by rw [List.append_eq, declaredNames_unpack]; exact undefined) ?_ ?_))
         · refine .compare (.member (whole := .array allArgs) (value := .number allArgs.length)
-            (.identifier ((lookup_mask_of_absent hArgsUnpack).trans (by simp))) rfl) .literal ?_
+            (.identifier ((lookup_mask_of_absent
+              (by rw [List.append_eq, declaredNames_unpack]; exact args)).trans (by simp)))
+            rfl) .literal ?_
           change some (allArgs.length == body.parameters.length - 1) = some false
           congr 1; rw [lenEq, beq_eq_false_iff_ne]; omega
         · exact evaluatesStatements_unpack host (values := allArgs) body.parameters 0
-            (("args", .array allArgs) :: environment) (by simp) argsAbsent nodup paramsDisjoint
-            (fun n mn h ↦ unnamed (h ▸ mn)) argsInner undefInner (by omega)
+            (("args", .array allArgs) :: environment) (by simp) args undefined nodup paramsDisjoint
+            (by omega)
             (by simpa [List.drop_zero] using evaluatesStatements_of_evaluatesBody host evalBody)
     · intro allArgs _
       have extEnv : TermEnvironment host representation ctx body.lambda
@@ -551,7 +516,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     have length : body.parameters.length = arguments.length :=
       typed.symm.trans represented.length_eq
     have lastInner : last ∉ declaredNames (Effect.statementsOf inner) :=
-      fun hm ↦ declaredNames_disjoint_of_ownNames lowered ownParams _ hm
+      fun hm ↦ (declaredNames_of_lowerBody lowered _ hm).2.2 _ ownParams
         (List.mem_of_getLast? lastNamed)
     refine .block (.returnWhenFalse undefInner (.compare
       (.identifier ((lookup_mask_of_absent lastInner).trans

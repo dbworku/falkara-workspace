@@ -5,18 +5,15 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import Core.Declaration
 public import Lean.Meta.Basic
 public import Palette.Primitive
 public import Translation.Rule
 public import TypeScript.Syntax
 
-import Binding.Effect.Rules
 import Lean.DocString
 import Lean.Meta.Tactic.Delta
 import Translator.Lean.Elaborate.Term
 import Translator.Lean.Reify.Term
-import Translator.Target
 import Translator.Target.Effect.Term
 import TypeScript.Print
 

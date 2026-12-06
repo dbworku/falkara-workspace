@@ -14,9 +14,9 @@ import TypeScript.Name
 The module gives every parameter of the body of a function and every binder of its term a name of
 its own: a name that strict-mode JavaScript takes for a binding, that no other parameter of the same
 function binds, and, for a binding, that no variable in scope and no name that the function keeps
-for itself takes. A name keeps its spelling
-where it has one of its own already, and takes the first free suffix {lit}`_1`, {lit}`_2`, and so
-on otherwise, so that {lit}`let s := s + 1` binds {lit}`s_1`.
+for itself takes. A name keeps its spelling where it has one of its own already, and takes the
+first free suffix {lit}`_1`, {lit}`_2`, and so on otherwise, so that {lit}`let s := s + 1` binds
+{lit}`s_1`.
 
 The lowering refuses a body whose names are not its own, as a constant that a block declares twice
 is an error of syntax in JavaScript, and a constant that a term reads before the block declares it
@@ -41,7 +41,7 @@ private def sanitizeIdentifier (name : String) : String :=
 /-- Gives the first of a valid base identifier and the base after {lit}`_1`, {lit}`_2`, and so on
 that is no name of a list and that strict-mode JavaScript takes for a binding. -/
 def freshName (used : List String) (name : String) : String :=
-  let base := if TypeScript.isValidIdentifier name then name else sanitizeIdentifier name
+  let base := sanitizeIdentifier name
   let candidates := base :: (List.range (used.length + 1)).map fun index ↦ s!"{base}_{index + 1}"
   (candidates.find? fun candidate ↦
     !used.contains candidate && !TypeScript.isForbiddenBinder candidate).getD base
