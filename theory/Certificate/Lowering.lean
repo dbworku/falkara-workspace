@@ -28,24 +28,25 @@ theory states.
 
 ## Implementation Notes
 
-The fragment covers a variable, a natural number, a character, a string, a list, an element of a
-pair, a field of a structure, of a pair that names its fields, and of a record, a pair, one that
-names its fields by two distinct names among them, an application of a function and of a morphism, a
-function by a pattern without names of fields, the morphism that a function gives, a binding, a
-structure and a bundled structure of distinct fields, a declaration of the theory, and a primitive,
-the natural number of a rational literal as the argument of the literal alone, and the one value of
-the type of one value, which the lowering writes as the literal {lit}`undefined`. It covers as well
-a positional function of several parameters by patterns without names of fields and the call of a
-function with all of its arguments at once, but for the one value of the type of one value alone,
-which the lowering writes as a call without arguments, whose value the host may give apart from the
-call with {lit}`undefined`, alongside the call without arguments of a declaration that takes type
-parameters alone, which the module writes as a function without parameters and whose representation
-states the call. A choice of which a branch binds a value is the choice between two blocks, which
-evaluates the condition that the rule of the choice writes to the value of the branch that it
-chooses, so it keeps the meaning that the assumption of the rule gives. It leaves out a pattern that
-names its fields, as the lowering writes it as a pattern of an object, which the model takes apart
-only on a literal object. The meaning leaves out every other term, the integer of a rational literal
-outside the literal among them, which means nothing there.
+The fragment covers a variable, a natural number below $`2^{53}`, a character, a string, a list of
+fewer than $`2^{32}` elements, an element of a pair, a field of a structure, of a pair that names
+its fields, and of a record, a pair, one that names its fields by two distinct names among them, an
+application of a function and of a morphism, a function by a pattern without names of fields, the
+morphism that a function gives, a binding, a structure and a bundled structure of distinct fields, a
+declaration of the theory, and a primitive, the natural number of a rational literal as the argument
+of the literal alone, and the one value of the type of one value, which the lowering writes as the
+literal {lit}`undefined`. It covers as well a positional function of several parameters by patterns
+without names of fields and the call of a function with all of its arguments at once, but for the
+one value of the type of one value alone, which the lowering writes as a call without arguments,
+whose value the host may give apart from the call with {lit}`undefined`, alongside the call without
+arguments of a declaration that takes type parameters alone, which the module writes as a function
+without parameters and whose representation states the call. A choice of which a branch binds a
+value is the choice between two blocks, which evaluates the condition that the rule of the choice
+writes to the value of the branch that it chooses, so it keeps the meaning that the assumption of
+the rule gives. It leaves out a pattern that names its fields, as the lowering writes it as a
+pattern of an object, which the model takes apart only on a literal object. The meaning leaves out
+every other term, the integer of a rational literal outside the literal among them, which means
+nothing there.
 
 A declaration of the theory is a value of the program around the term, by its name in the module
 or by the name that the file imports, so its representation is a hypothesis: the expression that
@@ -77,8 +78,9 @@ mutual
 
 /-- Tells whether a term lies in the fragment that the certificate covers. -/
 def Term.covered : Term → Bool
-  | .bound _ | .number _ | .character _ | .text _ | .unit => true
-  | .array elements => Term.coveredAll elements
+  | .bound _ | .character _ | .text _ | .unit => true
+  | .number value => decide (value < 2 ^ 53)
+  | .array elements => decide (elements.length < 2 ^ 32) && Term.coveredAll elements
   | .element term _ | .field term _ | .morphism term => term.covered
   | .pair none first second | .applyMorphism first second
   | .bind _ first second => first.covered && second.covered
@@ -649,6 +651,13 @@ theorem evaluatesAll_of_denoteElements {environment : Environment} {context : Co
       evaluatesAll_of_denoteElements keepsRest restDenoted
     exact ⟨value :: elements, .cons evaluated evaluatedAll, .cons represents representsAll⟩
 
+/-- Expressions that evaluate to values are as many as the values. -/
+theorem length_eq_of_evaluatesAll {environment : Environment} :
+    ∀ {expressions : List TypeScript.Expression} {values : List Value},
+    EvaluatesAll host environment expressions values → expressions.length = values.length
+  | [], [], .nil => rfl
+  | _ :: _, _ :: _, .cons _ rest => congrArg (· + 1) (length_eq_of_evaluatesAll rest)
+
 /-- The expressions that keep the meanings of the arguments of a function evaluate to values
 with which a function that represents the function, called after arguments it has, gives a value
 that represents the value of the function at the meanings of the arguments. -/
@@ -1180,7 +1189,12 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
             represents this argument x extra argumentRepresents⟩
         · cases denoted
       · cases denoted
-  | .number _, _, _, lowered | .character _, _, _, lowered | .text _, _, _, lowered => by
+  | .number _, _, covered, lowered => by
+    simp only [Term.covered, decide_eq_true_eq] at covered
+    simp only [Effect.lowerBody, pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
+    intro _ _ _ _ _ _ _ _ _ _ _ _ type meaning denoted
+    cases type <;> cases denoted; exact ⟨_, .literal, rfl, covered⟩
+  | .character _, _, _, lowered | .text _, _, _, lowered => by
     simp only [Effect.lowerBody, pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
     intro _ _ _ _ _ _ _ _ _ _ _ _ type meaning denoted
     cases type <;> cases denoted; exact ⟨_, .literal, rfl⟩
@@ -1189,17 +1203,20 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     intro _ _ _ _ _ _ _ env _ _ _ _ type meaning denoted
     cases type <;> cases denoted; exact ⟨_, .literal, rfl⟩
   | .array elements, _, covered, lowered => by
-    simp only [Term.covered] at covered
+    simp only [Term.covered, Bool.and_eq_true, decide_eq_true_eq] at covered
     simp only [Effect.lowerBody] at lowered
     obtain ⟨expressions, loweredElements, lowered⟩ := except_bind_eq_ok lowered
     simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
-    have sounds := forall₂_sound_of_lowerTerms readers elements expressions covered loweredElements
+    have sounds :=
+      forall₂_sound_of_lowerTerms readers elements expressions covered.2 loweredElements
     intro _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented own type meaning denoted
     cases type <;> try cases denoted
     obtain ⟨evaluated, evaluatedAll, represents⟩ := evaluatesAll_of_denoteElements host
       representation (forall₂_keeps_of_forall₂_sound host representation env represented sounds
         primitivesSub globalsSub namesSub own) denoted
-    exact ⟨_, .array evaluatedAll, evaluated, rfl, represents⟩
+    have counted : evaluated.length < 2 ^ 32 := by
+      rw [← length_eq_of_evaluatesAll host evaluatedAll, ← sounds.length_eq]; exact covered.1
+    exact ⟨_, .array evaluatedAll, evaluated, rfl, counted, represents⟩
   | .element tuple index, _, covered, lowered => by
     simp only [Term.covered] at covered
     simp only [Effect.lowerBody] at lowered

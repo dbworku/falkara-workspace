@@ -578,7 +578,10 @@ def Term.type? (context : Context) : Term → Option SemanticType
   | .primitive .optionAny _ | .primitive .rationalLessThan _ | .primitive .rationalLessEqual _
   | .primitive .rationalEquals _ | .primitive .booleanOr _ | .primitive .booleanImplies _
   | .primitive .booleanExclusiveOr _ | .primitive .booleanEquivalent _
-  | .primitive .booleanDifference _ => some .boolean
+  | .primitive .booleanDifference _ | .primitive .naturalEquals _
+  | .primitive .naturalNotEquals _ | .primitive .naturalLessThan _ => some .boolean
+  | .primitive .naturalAdd _ | .primitive .naturalSub _ | .primitive .naturalMul _
+  | .primitive .naturalMin _ | .primitive .naturalMax _ => some .natural
   | .primitive .booleanCond [_, whenTrue, _] => Term.type? context whenTrue
   | .primitive .stringCharacters _ => some (.array .character)
   | .primitive .stringOfCharacters _ => some .string
@@ -731,6 +734,26 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
   | .naturalLessEqual, [], .boolean =>
     some ⟨.ofList [.natural, .natural], fun a b ↦
       @decide ((Primitive.denote.{0} .naturalLessEqual).down a b) (Nat.decLe a b)⟩
+  | .naturalEquals, [], .boolean =>
+    some ⟨.ofList [.natural, .natural], fun a b ↦
+      @decide ((Primitive.denote.{0} .naturalEquals).down a b) (instDecidableEqNat a b)⟩
+  | .naturalNotEquals, [], .boolean =>
+    some ⟨.ofList [.natural, .natural], fun a b ↦
+      @decide ((Primitive.denote.{0} .naturalNotEquals).down a b)
+        (instDecidableNot (dp := instDecidableEqNat a b))⟩
+  | .naturalLessThan, [], .boolean =>
+    some ⟨.ofList [.natural, .natural], fun a b ↦
+      @decide ((Primitive.denote.{0} .naturalLessThan).down a b) (Nat.decLt a b)⟩
+  | .naturalAdd, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalAdd).down⟩
+  | .naturalSub, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalSub).down⟩
+  | .naturalMul, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalMul).down⟩
+  | .naturalMin, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalMin).down⟩
+  | .naturalMax, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalMax).down⟩
   | .stringCharacters, [], .array .character =>
     some ⟨.ofList [.string], (Primitive.denote.{0} .stringCharacters).down⟩
   | .stringOfCharacters, [], .string =>

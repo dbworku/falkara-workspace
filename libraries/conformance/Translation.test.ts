@@ -1147,6 +1147,33 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that `c ? a : b` is `a` where `c` holds and `b` where it does not. */
+  it('booleanCond', () => {
+    const actual = [1, 4].map((number: number) =>
+      number < 3 ? (number <= 3 ? 3 - number : 0) : 3 <= number ? number - 3 : 0,
+    );
+    const expected = [2, 1];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `c ? a : b` is `a` where `c` holds and `b` where it does not. */
+  it('booleanCond', () => {
+    const actual = [1, 4].map((number: number) =>
+      number < 3 ? (number <= 3 ? 3 - number : 0) : 3 <= number ? number - 3 : 0,
+    );
+    const expected = [2, 1];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `c ? a : b` is `a` where `c` holds and `b` where it does not. */
+  it('booleanCond', () => {
+    const actual = [0, 1, 2, 5].map((number: number) =>
+      number === 0 ? 7 : number === 1 ? 8 : number + 1,
+    );
+    const expected = [7, 8, 3, 6];
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that `Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none where either holds none. */
   it('optionMap₂', () => {
     const actual = Option.getOrElse(
@@ -1638,6 +1665,62 @@ describe('Translation', () => {
   it('characterNotEquals', () => {
     const actual = Array.fromIterable('aA').map((character: string) => character !== 'a');
     const expected = [false, true];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a === b` holds where the natural numbers `a` and `b` are equal. */
+  it('naturalEquals', () => {
+    const actual = [2, 3].map((number: number) => number === 2);
+    const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a !== b` holds where the natural numbers `a` and `b` differ. */
+  it('naturalNotEquals', () => {
+    const actual = [2, 3].map((number: number) => number !== 2);
+    const expected = [false, true];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a < b` holds where `a` is less than `b`. */
+  it('naturalLessThan', () => {
+    const actual = [1, 2].map((number: number) => number < 2);
+    const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a + b` is the sum of the natural numbers `a` and `b`, exactly where the sum is below 2^53. */
+  it('naturalAdd', () => {
+    const actual = [0, 3, 4503599627370496].map((number: number) => number + 2);
+    const expected = [2, 5, 4503599627370498];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `b <= a ? a - b : 0` is the difference of the natural numbers `a` and `b`, and 0 where `b` is the greater. */
+  it('naturalSub', () => {
+    const actual = [2, 5].map((number: number) => (3 <= number ? number - 3 : 0));
+    const expected = [0, 2];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a * b` is the product of the natural numbers `a` and `b`, exactly where the product is below 2^53. */
+  it('naturalMul', () => {
+    const actual = [0, 3, 2251799813685248].map((number: number) => number * 3);
+    const expected = [0, 9, 6755399441055744];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a <= b ? a : b` is the lesser of the natural numbers `a` and `b`. */
+  it('naturalMin', () => {
+    const actual = [2, 5].map((number: number) => (number <= 3 ? number : 3));
+    const expected = [2, 3];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a <= b ? b : a` is the greater of the natural numbers `a` and `b`. */
+  it('naturalMax', () => {
+    const actual = [2, 5].map((number: number) => (number <= 3 ? 3 : number));
+    const expected = [3, 5];
     expect(actual).toEqual(expected);
   });
 });

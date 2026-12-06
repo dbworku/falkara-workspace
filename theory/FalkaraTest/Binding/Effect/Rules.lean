@@ -98,6 +98,14 @@ arrayMap: b.map(a) (assumption)
 characterToUpper: 'a' <= a && a <= 'z' ? a.toUpperCase() : a (assumption)
 characterEquals: a === b (assumption)
 characterNotEquals: a !== b (assumption)
+naturalEquals: a === b (assumption)
+naturalNotEquals: a !== b (assumption)
+naturalLessThan: a < b (assumption)
+naturalAdd: a + b (assumption)
+naturalSub: b <= a ? a - b : 0 (assumption)
+naturalMul: a * b (assumption)
+naturalMin: a <= b ? a : b (assumption)
+naturalMax: a <= b ? b : a (assumption)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Translator.Core.Primitive.all.map fun primitive ↦

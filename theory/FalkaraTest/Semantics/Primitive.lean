@@ -17,12 +17,14 @@ proves no rule, so no rule of a primitive is added without its proof.
 
 ## Implementation Notes
 
-A theorem proves a rule where its equation has the meaning of the primitive of the rule on the
-left, lowered from its universe where the primitive has fixed types, and on the right the
-constant of the rule applied to as many arguments as the rule takes, under the parameters of a
-function, with a first argument that the domain of the rule admits: a type parameter of the
-theorem at a parameter, a type that the constant of the rule heads at that constant, and any at
-every first argument. The proof is {name}`rfl`, which the check holds as well.
+A theorem proves a rule where its equation has the meaning of the primitive of the rule on the left,
+lowered from its universe where the primitive has fixed types, and on the right the constant of the
+rule applied to as many arguments as the rule takes, under the parameters of a function, with a
+first argument that the domain of the rule admits: a type parameter of the theorem at a parameter, a
+type that the constant of the rule heads at that constant, and any at every first argument. The
+proof is {name}`rfl`, which the check holds as well, but for a choice by a decided proposition,
+which means the choice by the boolean that decides the proposition, so its theorem applies the
+meaning to that boolean and the proof is {name (full := Bool.cond_decide)}`cond_decide`.
 
 A theorem quantifies over every type and every monad that the rule admits, and takes the instance
 that Lean synthesizes at them, so it says nothing of a term that applies the constant with another
@@ -238,6 +240,20 @@ theorem denote_booleanOr : (denote.{u} .booleanOr).down = fun a b ↦ a || b :=
 theorem denote_booleanCond (α : Type u) : denote .booleanCond α = fun c x y ↦ cond c x y :=
   rfl
 
+/-- The choice of two values by the boolean that decides a proposition is the choice by the
+proposition, {name}`ite` of Lean,
+$`\mathrm{cond}(\mathrm{decide}(p), x, y) = \mathrm{ite}(p, x, y)`. -/
+theorem denote_booleanCond_ite (α : Type u) (p : Prop) [Decidable p] (x y : α) :
+    denote .booleanCond α (decide p) x y = ite p x y :=
+  Bool.cond_decide p x y
+
+/-- The choice of two values by the boolean that decides a proposition is the choice by the
+proposition whose branches take its proof and never use it, {name}`dite` of Lean,
+$`\mathrm{cond}(\mathrm{decide}(p), x, y) = \mathrm{dite}(p, h \mapsto x, h \mapsto y)`. -/
+theorem denote_booleanCond_dite (α : Type u) (p : Prop) [Decidable p] (x y : α) :
+    denote .booleanCond α (decide p) x y = dite p (fun _ ↦ x) (fun _ ↦ y) :=
+  Bool.cond_decide p x y
+
 /-- The binary map of two options is the binary map of the options of Mathlib. -/
 theorem denote_optionMap₂ (α β γ : Type u) :
     denote .optionMap₂ α β γ = fun f a b ↦ Option.map₂ f a b :=
@@ -411,6 +427,40 @@ theorem denote_characterNotEquals :
     (denote.{u} .characterNotEquals).down = fun a b : Char ↦ a != b :=
   rfl
 
+/-- Whether two natural numbers are equal is the equality of the natural numbers, $`a = b`. -/
+theorem denote_naturalEquals : (denote.{u} .naturalEquals).down = fun a b : ℕ ↦ a = b :=
+  rfl
+
+/-- Whether two natural numbers differ is the inequality of the natural numbers, $`a \ne b`. -/
+theorem denote_naturalNotEquals : (denote.{u} .naturalNotEquals).down = fun a b : ℕ ↦ a ≠ b :=
+  rfl
+
+/-- Whether a natural number is less than another is the strict order of the natural numbers,
+$`a < b`. -/
+theorem denote_naturalLessThan : (denote.{u} .naturalLessThan).down = fun a b : ℕ ↦ a < b :=
+  rfl
+
+/-- The sum of two natural numbers is the sum of the natural numbers, $`a + b`. -/
+theorem denote_naturalAdd : (denote.{u} .naturalAdd).down = fun a b : ℕ ↦ a + b :=
+  rfl
+
+/-- The difference of two natural numbers is the truncated difference of the natural numbers,
+$`a - b`. -/
+theorem denote_naturalSub : (denote.{u} .naturalSub).down = fun a b : ℕ ↦ a - b :=
+  rfl
+
+/-- The product of two natural numbers is the product of the natural numbers, $`a b`. -/
+theorem denote_naturalMul : (denote.{u} .naturalMul).down = fun a b : ℕ ↦ a * b :=
+  rfl
+
+/-- The lesser of two natural numbers is their minimum, $`\min(a, b)`. -/
+theorem denote_naturalMin : (denote.{u} .naturalMin).down = fun a b : ℕ ↦ min a b :=
+  rfl
+
+/-- The greater of two natural numbers is their maximum, $`\max(a, b)`. -/
+theorem denote_naturalMax : (denote.{u} .naturalMax).down = fun a b : ℕ ↦ max a b :=
+  rfl
+
 end Translator.Core.Primitive
 
 open Lean Meta
@@ -432,7 +482,8 @@ open Lean Meta
       let left := if left.isAppOf ``ULift.down then left.appArg! else left
       let .const (.str _ word) _ := left.getArg! 0 | return some (name, none)
       let byReflexivity ← lambdaTelescope declaration.value fun _ proof ↦
-        return proof.isAppOf ``rfl || proof.isAppOf ``Eq.refl
+        return proof.isAppOf ``rfl || proof.isAppOf ``Eq.refl ||
+          proof.isAppOf ``Bool.cond_decide
       if !left.isAppOf ``Translator.Core.Primitive.denote || !byReflexivity then
         return some (name, none)
       lambdaTelescope right fun _ body ↦ do

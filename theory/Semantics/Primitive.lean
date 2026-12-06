@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -35,8 +35,10 @@ An operation of a monad holds at every monad, whatever class its constant of Lea
 monad, and a failure holds at every monad that fails with a type, as its constant asks for no
 more.
 
-Whether a natural number is at most another means the proposition, as Lean states the order of the
-natural numbers by a proposition that a reading decides.
+Whether a natural number is at most another, less than another, equal to another, or different from
+another means the proposition, as Lean states the order and the equality of the natural numbers by a
+proposition that a reading decides, and the difference of two natural numbers is the truncated
+difference of Lean, 0 where the subtrahend is the greater.
 
 The material implication, the exclusive or, and the equivalence of two booleans mean the Heyting
 implication, the symmetric difference, and the bi-implication of the Boolean algebra of the
@@ -138,6 +140,14 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .characterToUpper => ULift (Char → Char)
   | .characterEquals => ULift (Char → Char → Bool)
   | .characterNotEquals => ULift (Char → Char → Bool)
+  | .naturalEquals => ULift (ℕ → ℕ → Prop)
+  | .naturalNotEquals => ULift (ℕ → ℕ → Prop)
+  | .naturalLessThan => ULift (ℕ → ℕ → Prop)
+  | .naturalAdd => ULift (ℕ → ℕ → ℕ)
+  | .naturalSub => ULift (ℕ → ℕ → ℕ)
+  | .naturalMul => ULift (ℕ → ℕ → ℕ)
+  | .naturalMin => ULift (ℕ → ℕ → ℕ)
+  | .naturalMax => ULift (ℕ → ℕ → ℕ)
 
 /-- Gives the value of Lean that a primitive stands for. -/
 def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
@@ -213,5 +223,13 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .characterToUpper => ULift.up Char.toUpper
   | .characterEquals => ULift.up fun a b ↦ a == b
   | .characterNotEquals => ULift.up fun a b ↦ a != b
+  | .naturalEquals => ULift.up fun a b ↦ a = b
+  | .naturalNotEquals => ULift.up fun a b ↦ a ≠ b
+  | .naturalLessThan => ULift.up fun a b ↦ a < b
+  | .naturalAdd => ULift.up fun a b ↦ a + b
+  | .naturalSub => ULift.up fun a b ↦ a - b
+  | .naturalMul => ULift.up fun a b ↦ a * b
+  | .naturalMin => ULift.up fun a b ↦ min a b
+  | .naturalMax => ULift.up fun a b ↦ max a b
 
 end Translator.Core

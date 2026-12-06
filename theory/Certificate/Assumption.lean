@@ -19,12 +19,13 @@ import all TypeScript.Template
 The module defines what a value of JavaScript represents: the value of Lean of a semantic type of
 the covered fragment that it stands for, the data of Effect and the structures of the theory by a
 representation that the assumptions constrain and the rest by their values in JavaScript, and, for
-every primitive, the assumption of its rule of Effect as a proposition:
-that the expression that its template takes at the expressions of the arguments evaluates to a
-value that represents the meaning of the primitive at the values that those expressions represent.
-The module proves the assumption of every rule whose template is an operator or a literal of
-JavaScript from the model alone, and derives {name}`Translator.Core.Primitive.rationalQuotient`
-from its component assumptions.
+every primitive, the assumption of its rule of Effect as a proposition: that the expression that its
+template takes at the expressions of the arguments evaluates to a value that represents the meaning
+of the primitive at the values that those expressions represent. The module proves the assumption of
+every rule whose template is an operator or a literal of JavaScript from the model alone, but for
+the sum and the product of two natural numbers, which may lie beyond $`2^{53}` where the numbers lie
+below it, and derives {name}`Translator.Core.Primitive.rationalQuotient` from its component
+assumptions.
 
 ## Implementation Notes
 
@@ -32,19 +33,21 @@ A rational number, an option, a sum, and a structure are values of the host, as 
 and the model never looks into them, so what they represent is a relation that the representation
 gives, the option and the sum by the values that they hold, and every other type of the covered
 fragment is represented by the values of JavaScript that the translator writes for it: a boolean, a
-natural number as a number, a string, a character as the string of its code point, the one value
-of the type of one value as {lit}`undefined`, a list as an array, and a pair without names as an
-array of two elements. A pair that names its fields and a record are represented by every value
-whose properties of those names represent the fields, whatever else it holds, as the lowering writes
-them as objects and a constructor of a kind of system may give a value of its own. A type parameter
-and a computation are represented as the representation gives, a computation by a relation that
-lifts what represents its values, as the model of JavaScript holds no runtime of Effect. A stream, a
-sequence, a resumption, and a stream or a resumption in a monad are values of the host that the
-host observes by their prefixes alone: every prefix that the host takes of the value, or that a
-computation of the host collects, represents the prefix of the meaning, as a value of the host is
-observed and never compared whole. What represents a stream and a sequence is a value of the host by
-the relation as well, as a function that a stream pipes into tells the stream apart from
-{lit}`undefined`.
+natural number as a number, a string, a character as the string of its code point, the one value of
+the type of one value as {lit}`undefined`, a list as an array, and a pair without names as an array
+of two elements. A natural number is represented only below $`2^{53}`, where JavaScript holds every
+natural number exactly, and a list only below $`2^{32}` elements, the bound of the length of an
+array of JavaScript, which keeps the length of a list below $`2^{53}` as well. A pair that names its
+fields and a record are represented by every value whose properties of those names represent the
+fields, whatever else it holds, as the lowering writes them as objects and a constructor of a kind
+of system may give a value of its own. A type parameter and a computation are represented as the
+representation gives, a computation by a relation that lifts what represents its values, as the
+model of JavaScript holds no runtime of Effect. A stream, a sequence, a resumption, and a stream or
+a resumption in a monad are values of the host that the host observes by their prefixes alone: every
+prefix that the host takes of the value, or that a computation of the host collects, represents the
+prefix of the meaning, as a value of the host is observed and never compared whole. What represents
+a stream and a sequence is a value of the host by the relation as well, as a function that a stream
+pipes into tells the stream apart from {lit}`undefined`.
 
 A function is represented by every value whose call, with any value of {lit}`this` and any further
 arguments after its parameters, gives a value that represents the value of the function at values
@@ -106,12 +109,13 @@ def Represents : (type : SemanticType) → Value → type.Denotation interpretat
   | .boolean, value, x => value = .boolean x
   | .unit, value, _ => value = .undefined
   | .character, value, x => value = .string (String.singleton x)
-  | .natural, value, x => value = .number x
+  | .natural, value, x => value = .number x ∧ @LT.lt ℕ _ x (2 ^ 53)
   | .named reference, value, x => representation.structures reference value x
   | .option item, value, x =>
     ∃ inner, representation.option value inner ∧ Option.Rel (Represents item) inner x
   | .array item, value, x =>
-    ∃ elements, value = .array elements ∧ List.Forall₂ (Represents item) elements x
+    ∃ elements, value = .array elements ∧ elements.length < 2 ^ 32 ∧
+      List.Forall₂ (Represents item) elements x
   | .product none first second, value, x =>
     ∃ firstValue secondValue, value = .array [firstValue, secondValue] ∧
       Represents first firstValue x.1 ∧ Represents second secondValue x.2
@@ -363,7 +367,68 @@ theorem assumption_booleanDifference : Assumption host representation .booleanDi
 theorem assumption_naturalLessEqual : Assumption host representation .naturalLessEqual := by
   intro i t _ _ h _; cases i <;> cases t <;> cases h
   exact computesOp_compare host representation ⟨_, rfl⟩ fun _ _ _ _ lr rr ↦ by
-    obtain rfl := lr; obtain rfl := rr; rfl
+    obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr; rfl
+
+/-- The rule of the strict order of the natural numbers writes {lit}`<`, so its assumption holds
+in the model. -/
+theorem assumption_naturalLessThan : Assumption host representation .naturalLessThan := by
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  exact computesOp_compare host representation ⟨_, rfl⟩ fun _ _ _ _ lr rr ↦ by
+    obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr; rfl
+
+/-- The rule of the equality of the natural numbers writes {lit}`===`, so its assumption holds in
+the model. -/
+theorem assumption_naturalEquals : Assumption host representation .naturalEquals := by
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : ℕ) _ _ lr rr ↦ by
+    obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+    simp [compare?, strictlyEqual?, Primitive.denote, Bool.beq_eq_decide_eq]
+
+/-- The rule of the inequality of the natural numbers writes {lit}`!==`, so its assumption holds
+in the model. -/
+theorem assumption_naturalNotEquals : Assumption host representation .naturalNotEquals := by
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : ℕ) _ _ lr rr ↦ by
+    obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+    simp [compare?, strictlyEqual?, Primitive.denote, Bool.beq_eq_decide_eq]
+
+/-- The rule of the truncated difference of two natural numbers writes {lit}`b <= a ? a - b : 0`,
+so its assumption holds in the model. -/
+theorem assumption_naturalSub : Assumption host representation .naturalSub := by
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ (x : ℕ) ⟨_, le, rfl, xb⟩ _ (y : ℕ) ⟨_, re, rfl, yb⟩ _ w
+  cases writes_eq (primitive := .naturalSub) rfl w
+  have bounded : x - y < 2 ^ 53 := lt_of_le_of_lt (Nat.sub_le x y) xb
+  by_cases order : y ≤ x
+  · exact ⟨_, .conditionalTrue (.compare re le (by simp [compare?, order]))
+      (.arithmetic le re (by simp [arithmetic?, order]) xb yb bounded), rfl, bounded⟩
+  · exact ⟨_, .conditionalFalse (.compare re le (by simp [compare?, order])) .literal,
+      by simp [Value.ofLiteral, Primitive.denote, Nat.sub_eq_zero_of_le (Nat.le_of_not_le order)],
+      bounded⟩
+
+/-- The rule of the lesser of two natural numbers writes {lit}`a <= b ? a : b`, so its assumption
+holds in the model. -/
+theorem assumption_naturalMin : Assumption host representation .naturalMin := by
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ (x : ℕ) ⟨_, le, rfl, xb⟩ _ (y : ℕ) ⟨_, re, rfl, yb⟩ _ w
+  cases writes_eq (primitive := .naturalMin) rfl w
+  by_cases order : x ≤ y
+  · exact ⟨_, .conditionalTrue (.compare le re (by simp [compare?, order])) le,
+      by simp [Primitive.denote, order], (Nat.min_le_left x y).trans_lt xb⟩
+  · exact ⟨_, .conditionalFalse (.compare le re (by simp [compare?, order])) re,
+      by simp [Primitive.denote, Nat.le_of_not_le order], (Nat.min_le_right x y).trans_lt yb⟩
+
+/-- The rule of the greater of two natural numbers writes {lit}`a <= b ? b : a`, so its assumption
+holds in the model. -/
+theorem assumption_naturalMax : Assumption host representation .naturalMax := by
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ (x : ℕ) ⟨_, le, rfl, xb⟩ _ (y : ℕ) ⟨_, re, rfl, yb⟩ _ w
+  cases writes_eq (primitive := .naturalMax) rfl w
+  by_cases order : x ≤ y
+  · exact ⟨_, .conditionalTrue (.compare le re (by simp [compare?, order])) re,
+      by simp [Primitive.denote, order], Nat.max_lt.mpr ⟨xb, yb⟩⟩
+  · exact ⟨_, .conditionalFalse (.compare le re (by simp [compare?, order])) le,
+      by simp [Primitive.denote, Nat.le_of_not_le order], Nat.max_lt.mpr ⟨xb, yb⟩⟩
 
 /-- The rule of character equality writes {lit}`===`, so its assumption holds in the model. -/
 theorem assumption_characterEquals : Assumption host representation .characterEquals := by
@@ -406,23 +471,28 @@ theorem assumption_arrayLength : Assumption host representation .arrayLength := 
   | nil => cases h
   | cons _ r =>
     cases r <;> cases t <;> cases h
-    intro _ _ ⟨_, e, r⟩ _ w
+    intro _ xs ⟨_, e, r⟩ _ w
     cases writes_eq (primitive := .arrayLength) rfl w
-    obtain ⟨vs, rfl, all⟩ := r
-    exact ⟨.number vs.length, .member e rfl, congrArg Value.number all.length_eq⟩
+    obtain ⟨vs, rfl, bound, all⟩ := r
+    refine ⟨.number vs.length, .member e rfl, congrArg Value.number all.length_eq, ?_⟩
+    change xs.length < 2 ^ 53
+    rw [← all.length_eq]
+    exact lt_trans bound (Nat.pow_lt_pow_right (by decide) (by decide))
 
 /-- Gives the primitives whose assumptions the certificate proves directly from the JavaScript
 model. -/
 def provedPrimitives : List Primitive :=
   [.booleanTrue, .booleanFalse, .booleanAnd, .booleanNot, .naturalLessEqual, .characterEquals,
     .characterNotEquals, .booleanOr, .booleanCond, .booleanImplies, .booleanExclusiveOr,
-    .booleanEquivalent, .booleanDifference, .arrayLength]
+    .booleanEquivalent, .booleanDifference, .arrayLength, .naturalEquals, .naturalNotEquals,
+    .naturalLessThan, .naturalSub, .naturalMin, .naturalMax]
 
 /-- Every primitive in {name}`provedPrimitives` satisfies its assumption in the JavaScript model. -/
 theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPrimitives) :
     Assumption host representation primitive := by
   simp only [provedPrimitives, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl
   exacts [assumption_booleanTrue host representation, assumption_booleanFalse host representation,
     assumption_booleanAnd host representation, assumption_booleanNot host representation,
     assumption_naturalLessEqual host representation, assumption_characterEquals host representation,
@@ -430,7 +500,10 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
     assumption_booleanCond host representation, assumption_booleanImplies host representation,
     assumption_booleanExclusiveOr host representation,
     assumption_booleanEquivalent host representation,
-    assumption_booleanDifference host representation, assumption_arrayLength host representation]
+    assumption_booleanDifference host representation, assumption_arrayLength host representation,
+    assumption_naturalEquals host representation, assumption_naturalNotEquals host representation,
+    assumption_naturalLessThan host representation, assumption_naturalSub host representation,
+    assumption_naturalMin host representation, assumption_naturalMax host representation]
 
 /-- Gives the primitives whose assumptions the assumption of a primitive follows from: the three
 that the rule of the total quotient of two rational numbers composes, and the primitive itself

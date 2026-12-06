@@ -95,6 +95,14 @@ inductive BinaryOperator where
   | or
   /-- The order of two values, {lit}`<=`. -/
   | lessEqual
+  /-- The strict order of two values, {lit}`<`. -/
+  | lessThan
+  /-- The sum of two numbers, {lit}`+`. -/
+  | add
+  /-- The difference of two numbers, {lit}`-`. -/
+  | subtract
+  /-- The product of two numbers, {lit}`*`. -/
+  | multiply
   /-- The strict equality of two values, {lit}`===`. -/
   | strictEquals
   /-- The strict inequality of two values, {lit}`!==`. -/

@@ -17,11 +17,11 @@ import Translator.Lean.Reify.Declaration
 
 The module defines the reading of a term of a theorem or a definition into its tree: a local by its
 name, a natural number literal, an application of a local function, a function of parameters taken
-at once, a value bound to a name, a match that takes a pair apart in one alternative, and an
-application of a constant with every argument, whether its binder is explicit, what the environment
-tells of the constant where no rule of the translator holds there, and the names of the fields of
-the pair that the application gives, takes apart, or maps, and the type of a term as a target reads
-it.
+at once, a value bound to a name, a match that takes a pair apart in one alternative, a match on a
+natural number by literals, and an application of a constant with every argument, whether its binder
+is explicit, what the environment tells of the constant where no rule of the translator holds there,
+and the names of the fields of the pair that the application gives, takes apart, or maps, and the
+type of a term as a target reads it.
 
 ## Implementation Notes
 
@@ -55,7 +55,15 @@ A value bound to a name is read under a local that holds the value, so the type 
 follows its value as the type of a local that a {lit}`have` of a theorem binds does. A match is
 read as a pair taken apart where its matcher takes one discriminant apart by the eliminator of the
 product once, in one alternative that takes both components, and as an application of its matcher
-otherwise, as the matcher of a nested pattern takes a component apart again.
+otherwise, as the matcher of a nested pattern takes a component apart again. A match on a natural
+number by literals and a last pattern that takes every other number is read as the choice by the
+equality of the number to every literal in turn, by the rule of the choice by a boolean, as no
+target has a match of its own, and binds a number that is no local to the name of the last pattern,
+so the number is computed once.
+
+A branch of a choice by a decided proposition that takes a proof of the proposition or of its
+negation is read as its body where the body never uses the proof, as no target holds a proof, and
+the choice refuses otherwise.
 
 A constant of which a rule of the translator tells is read with no lookup in the environment beyond
 its arguments, as the rule alone gives its meaning.
@@ -289,6 +297,68 @@ private def matchPair? (rules : List Translation.Rule) (fuel : Nat) (expression 
   if !isPair then return none
   return some (pair, ← recordFieldsOf? rules (← shapeOf rules fuel pair), alternative)
 
+/-- Gives the choice that a match on a natural number by literals and a last pattern that takes
+every other number makes, as the choice by the equality of the number to every literal in turn,
+the alternative of the first literal that it equals, and the last alternative at the number where
+it equals none, binding the number to the name of the last pattern where it is no local, or none
+where the expression is no such match. -/
+private def matchLiterals? (rules : List Translation.Rule) (expression : Lean.Expr) :
+    Lean.MetaM (Option Lean.Expr) := do
+  let some matcher ← Lean.Meta.matchMatcherApp? expression | return none
+  let (#[discriminant], #[]) := (matcher.discrs, matcher.remaining) | return none
+  let some last := matcher.alts.back? | return none
+  let literals := matcher.alts.toList.dropLast
+  if literals.isEmpty then return none
+  let .const natural _ := (← Lean.Meta.whnfR (← Lean.Meta.inferType discriminant)).getAppFn
+    | return none
+  unless Translation.formerOf? rules natural == some Core.Former.natural do return none
+  -- The choice of a core takes one type, which the motive gives every number alike.
+  let .lam _ _ motiveBody _ := matcher.motive | return none
+  if motiveBody.hasLooseBVars then return none
+  let some choice := rules.find? fun (rule : Translation.Rule) ↦
+      rule.action == .primitive .booleanCond && rule.arity == 4 && rule.domain == .every
+    | return none
+  -- The literal of every alternative but the last, which takes the one value of the type of one
+  -- value alone, and the last, which takes the number.
+  let information ← Lean.getConstInfo matcher.matcherName
+  let type ← Lean.Meta.instantiateForall
+    (information.type.instantiateLevelParams information.levelParams matcher.matcherLevels.toList)
+    matcher.params
+  let patterns : Option (List Lean.Expr) ← Lean.Meta.forallTelescope type fun binders _ ↦ do
+    let some (Lean.Expr.fvar motive) := binders[0]? | return none
+    let alternatives := binders.extract 2 (2 + matcher.alts.size)
+    let types ← alternatives.mapM Lean.Meta.inferType
+    let some lastType := types.back? | return none
+    let literalTypes := types.toList.dropLast
+    let .forallE _ _ (.app (.fvar head) (.bvar 0)) _ := lastType | return none
+    unless head == motive do return none
+    let found := literalTypes.filterMap fun
+      | .forallE _ _ (.app (.fvar head) literal) _ =>
+        if head == motive && !literal.hasFVar && !literal.hasLooseBVars && literal.nat?.isSome
+        then some literal else none
+      | _ => none
+    return if found.length == literalTypes.length then some found else none
+  let some patterns := patterns | return none
+  let infos := matcher.altInfos.toList
+  unless (infos.dropLast.all fun (info : Lean.Meta.Match.AltParamInfo) ↦
+        info.hasUnitThunk && info.numFields == 0) &&
+      (infos.getLast?.any fun (info : Lean.Meta.Match.AltParamInfo) ↦
+        !info.hasUnitThunk && info.numFields == 1) do
+    return none
+  let .lam name _ _ _ := last | return none
+  let level ← Lean.Meta.getLevel motiveBody
+  let chain := fun (number : Lean.Expr) ↦ do
+    (patterns.zip literals).foldrM (init := last.beta #[number]) fun (literal, alternative) rest ↦ do
+      let .lam _ _ body _ := alternative | Lean.throwError (Refusal.render (.noTestExpression
+        expression))
+      if body.hasLooseBVar 0 then
+        Lean.throwError (Refusal.render (.noTestExpression expression))
+      return Lean.mkApp4 (.const choice.constant [level]) motiveBody
+        (← Lean.Meta.mkDecide (← Lean.Meta.mkEq number literal)) (body.lowerLooseBVars 1 1) rest
+  if discriminant.isFVar then return some (← chain discriminant)
+  Lean.Meta.withLetDecl name (← Lean.Meta.inferType discriminant) discriminant fun number ↦ do
+    return some (← Lean.Meta.mkLetFVars #[number] (← chain number))
+
 mutual
 
 /-- Reads the remaining arguments of an application in chunks of the arity of the head type,
@@ -414,6 +484,8 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
           (← reifyTerm rules packageNamespace fuel none head) (arguments.drop count)
       let .const name _ := function
         | if expression.isApp then callRest 0 else return .other expression
+      if let some choice ← matchLiterals? rules expression then
+        return ← reifyTerm rules packageNamespace fuel expected choice cap
       if let some (pair, fields, alternative) ← matchPair? rules fuel expression then
         let tree ← reifyTerm rules packageNamespace fuel none pair
         let destructured ← Lean.Meta.lambdaBoundedTelescope alternative 2 fun components body ↦ do
@@ -498,8 +570,21 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
               | .app _ element => pure (domains.set 3 (some element))
               | _ => pure domains
             | some { action := .primitive .booleanCond, .. }, some type =>
-              pure ((domains.set 2 (some type)).set 3 (some type))
+              pure ((domains.set (arguments.length - 2) (some type)).set (arguments.length - 1)
+                (some type))
             | _, _ => pure domains
+          -- A branch of a choice by a decided proposition that takes a proof of the proposition
+          -- or of its negation is its body, where the body never uses the proof.
+          let arguments ← match rule with
+            | some { action := .primitive .booleanCond, .. } =>
+              arguments.zipIdx.mapM fun (argument, index) ↦ do
+                if index + 2 < arguments.length then return argument
+                let .lam _ domain body _ := argument | return argument
+                unless ← Lean.Meta.isProp domain do return argument
+                if body.hasLooseBVar 0 then
+                  Lean.throwError (Refusal.render (.proofBranch expression))
+                return body.lowerLooseBVars 1 1
+            | _ => pure arguments
           pure (arguments, domains)
       -- The morphism that a function gives, or an erasure, expected at a morphism of the category
       -- of types keeps a function into the codomain of the morphism, so the body of the function

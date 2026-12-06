@@ -85,6 +85,14 @@ list. Pure array operations ({lit}`.length`, {lit}`.every`, {lit}`.includes`, {l
 {lit}`Array.last`, {lit}`Array.takeWhile`, and {lit}`Array.fromIterable` come from Effect. The order
 of natural numbers, boolean operators, character equality, and ASCII {lit}`toUpperCase` are operators
 of TypeScript.
+
+The equality, the order, and the arithmetic of the natural numbers are the operators of numbers of
+TypeScript. The difference takes 0 where the subtrahend is the greater, {lit}`b <= a ? a - b : 0`,
+and the lesser and the greater of two natural numbers choose by their order, {lit}`a <= b ? a : b`
+and {lit}`a <= b ? b : a`. A number of JavaScript is exact below $`2^{53}`, and the difference, the
+lesser, and the greater of two numbers below $`2^{53}` lie below it as well, while their sum and
+their product may lie beyond it, so the rules of the sum and the product assume them exact only
+where they lie below $`2^{53}`.
 -/
 
 public section
@@ -307,6 +315,29 @@ def rule : Core.Primitive → Target.Rule
       (.assumption "`a === b` holds where the characters `a` and `b` are one")
   | .characterNotEquals => .implemented (.binary .strictNotEquals (.argument 0) (.argument 1))
       (.assumption "`a !== b` holds where the characters `a` and `b` differ")
+  | .naturalEquals => .implemented (.binary .strictEquals (.argument 0) (.argument 1))
+      (.assumption "`a === b` holds where the natural numbers `a` and `b` are equal")
+  | .naturalNotEquals => .implemented (.binary .strictNotEquals (.argument 0) (.argument 1))
+      (.assumption "`a !== b` holds where the natural numbers `a` and `b` differ")
+  | .naturalLessThan => .implemented (.binary .lessThan (.argument 0) (.argument 1))
+      (.assumption "`a < b` holds where `a` is less than `b`")
+  | .naturalAdd => .implemented (.binary .add (.argument 0) (.argument 1))
+      (.assumption "`a + b` is the sum of the natural numbers `a` and `b`, exactly where the sum \
+        is below 2^53")
+  | .naturalSub => .implemented
+      (.conditional (.binary .lessEqual (.argument 1) (.argument 0))
+        (.binary .subtract (.argument 0) (.argument 1)) (.literal (.number 0)))
+      (.assumption "`b <= a ? a - b : 0` is the difference of the natural numbers `a` and `b`, \
+        and 0 where `b` is the greater")
+  | .naturalMul => .implemented (.binary .multiply (.argument 0) (.argument 1))
+      (.assumption "`a * b` is the product of the natural numbers `a` and `b`, exactly where the \
+        product is below 2^53")
+  | .naturalMin => .implemented
+      (.conditional (.binary .lessEqual (.argument 0) (.argument 1)) (.argument 0) (.argument 1))
+      (.assumption "`a <= b ? a : b` is the lesser of the natural numbers `a` and `b`")
+  | .naturalMax => .implemented
+      (.conditional (.binary .lessEqual (.argument 0) (.argument 1)) (.argument 1) (.argument 0))
+      (.assumption "`a <= b ? b : a` is the greater of the natural numbers `a` and `b`")
 where
   /-- The page of {lit}`Stream.paginate` that a step of a resumption takes: the {lit}`Take` of its
   output, or of the exit of its result, and its next state where it goes on. -/

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -38,10 +38,14 @@ a filename that the rules write refuse, the safe side, as a lone surrogate and a
 than one code point are no portable filename character.
 
 A decided proposition is the proposition, which has a value only where a rule gives it one, such as
-the order of the natural numbers.
+the order of the natural numbers. A choice by a decided proposition, {name}`ite`, is the choice by
+the boolean that decides it, and so is a choice whose branches take a proof of the proposition or
+of its negation, {name}`dite`, where no branch uses the proof, as the reading drops a proof that a
+branch never uses.
 
-The arithmetic of the rational numbers holds at {name}`Rat` alone, as the operators of Lean are
-generic over their types and a target implements the arithmetic of the rational numbers alone.
+The arithmetic of the rational numbers holds at {name}`Rat` alone, and that of the natural numbers
+at {name}`Nat` alone, as the operators of Lean are generic over their types and a target implements
+the arithmetic of the rational and the natural numbers alone.
 
 The function that a morphism of a concrete category gives is the morphism, applied or not, as a
 morphism of the category of types is a function in every target. The morphism of the category of
@@ -227,6 +231,16 @@ translation_rule List.map 4 primitive arrayMap
 translation_rule Char.toUpper 1 primitive characterToUpper
 translation_rule BEq.beq 4 at Char primitive characterEquals
 translation_rule bne 4 at Char primitive characterNotEquals
+translation_rule Eq 3 at Nat primitive naturalEquals
+translation_rule Ne 3 at Nat primitive naturalNotEquals
+translation_rule LT.lt 4 at Nat primitive naturalLessThan
+translation_rule HAdd.hAdd 6 at Nat primitive naturalAdd
+translation_rule HSub.hSub 6 at Nat primitive naturalSub
+translation_rule HMul.hMul 6 at Nat primitive naturalMul
+translation_rule Min.min 4 at Nat primitive naturalMin
+translation_rule Max.max 4 at Nat primitive naturalMax
+translation_rule ite 5 primitive booleanCond
+translation_rule dite 5 primitive booleanCond
 
 -- The combinators of the wiring of machines.
 translation_rule Falkara.Simulation.MealyMachine.identity 4 combinator identity

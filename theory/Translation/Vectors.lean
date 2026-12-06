@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -70,15 +70,18 @@ resumption and of a resumption in that model take the same resumptions, written 
 names no other vector: the outputs of the first end with the resumption and leave its result out,
 and those of the second fail where the resumption fails.
 
-The functions of the strings, the characters, the lists, the natural numbers, and the booleans
-take vectors that the usual wrong rule fails: a string of a character beyond the units of UTF-16,
-which a target that splits a string into its units fails, the capitals of letters beyond {lit}`a`
-to {lit}`z`, which a target that capitalizes every letter fails, a predicate that fails at the last
-element and a list that is empty, and a prefix that ends at the first element of which the
-predicate fails, which a target that filters fails. A boolean, a character, and a natural number
-that a vector compares come from the elements of a list that a function maps, so that a target
-compares no two literals, which TypeScript refuses where they are different strings.
--/
+The functions of the strings, the characters, the lists, the natural numbers, and the booleans take
+vectors that the usual wrong rule fails: a string of a character beyond the units of UTF-16, which a
+target that splits a string into its units fails, the capitals of letters beyond {lit}`a` to
+{lit}`z`, which a target that capitalizes every letter fails, a predicate that fails at the last
+element and a list that is empty, and a prefix that ends at the first element of which the predicate
+fails, which a target that filters fails. A boolean, a character, and a natural number that a vector
+compares come from the elements of a list that a function maps, so that a target compares no two
+literals, which TypeScript refuses where they are different strings. The sum and the product of two
+natural numbers take a number near $`2^{53}`, which a target that computes in fewer bits fails, the
+truncated difference a subtrahend greater than the minuend, which a target that gives a negative
+number fails, and the choice by a boolean takes vectors of its readings, a choice by a decided
+proposition, one whose branches take its proof, and a match by literals. -/
 
 @[expose] public section
 
@@ -495,6 +498,48 @@ def characterEquals : List Bool := "aA".toList.map fun character ↦ character =
 /-- Whether the characters of a string differ from the letter {lit}`a`. -/
 def characterNotEquals : List Bool := "aA".toList.map fun character ↦ character != 'a'
 
+/-- Whether 2 and 3 are 2. -/
+def naturalEquals : List Bool := [2, 3].map fun (number : ℕ) ↦ decide (number = 2)
+
+/-- Whether 2 and 3 differ from 2. -/
+def naturalNotEquals : List Bool := [2, 3].map fun (number : ℕ) ↦ decide (number ≠ 2)
+
+/-- Whether 1 and 2 are less than 2. -/
+def naturalLessThan : List Bool := [1, 2].map fun (number : ℕ) ↦ decide (number < 2)
+
+/-- The sums of 2 and each of 0, 3, and $`2^{52}`. -/
+def naturalAdd : List ℕ := [0, 3, 4503599627370496].map fun (number : ℕ) ↦ number + 2
+
+/-- The truncated differences of 2 and of 5 less 3. -/
+def naturalSub : List ℕ := [2, 5].map fun (number : ℕ) ↦ number - 3
+
+/-- The products of 3 and each of 0, 3, and $`2^{51}`. -/
+def naturalMul : List ℕ := [0, 3, 2251799813685248].map fun (number : ℕ) ↦ number * 3
+
+/-- The lesser of 2 and 3 and of 5 and 3. -/
+def naturalMin : List ℕ := [2, 5].map fun (number : ℕ) ↦ min number 3
+
+/-- The greater of 2 and 3 and of 5 and 3. -/
+def naturalMax : List ℕ := [2, 5].map fun (number : ℕ) ↦ max number 3
+
+/-- The distances of 1 and of 4 from 3, by a choice by a decided proposition of their order. -/
+def choiceByProposition : List ℕ :=
+  [1, 4].map fun (number : ℕ) ↦ if number < 3 then 3 - number else number - 3
+
+/-- The distances of 1 and of 4 from 3, by a choice by a decided proposition of their order whose
+branches take its proof and never use it. -/
+def choiceByProof : List ℕ :=
+  [1, 4].map fun (number : ℕ) ↦ if _less : number < 3 then 3 - number else number - 3
+
+/-- The values of a match of 0, 1, 2, and 5 by the literals 0 and 1 and a pattern that takes
+every other number. -/
+def choiceByLiterals : List ℕ :=
+  [0, 1, 2, 5].map fun (number : ℕ) ↦
+    match number with
+    | 0 => 7
+    | 1 => 8
+    | other => other + 1
+
 end Falkara.Translation.Vectors
 
 translation_vector rationalLiteral Falkara.Translation.Vectors.rationalLiteral
@@ -586,3 +631,14 @@ translation_vector arrayMap Falkara.Translation.Vectors.arrayMap
 translation_vector characterToUpper Falkara.Translation.Vectors.arrayMap
 translation_vector characterEquals Falkara.Translation.Vectors.characterEquals
 translation_vector characterNotEquals Falkara.Translation.Vectors.characterNotEquals
+translation_vector naturalEquals Falkara.Translation.Vectors.naturalEquals
+translation_vector naturalNotEquals Falkara.Translation.Vectors.naturalNotEquals
+translation_vector naturalLessThan Falkara.Translation.Vectors.naturalLessThan
+translation_vector naturalAdd Falkara.Translation.Vectors.naturalAdd
+translation_vector naturalSub Falkara.Translation.Vectors.naturalSub
+translation_vector naturalMul Falkara.Translation.Vectors.naturalMul
+translation_vector naturalMin Falkara.Translation.Vectors.naturalMin
+translation_vector naturalMax Falkara.Translation.Vectors.naturalMax
+translation_vector booleanCond Falkara.Translation.Vectors.choiceByProposition
+translation_vector booleanCond Falkara.Translation.Vectors.choiceByProof
+translation_vector booleanCond Falkara.Translation.Vectors.choiceByLiterals

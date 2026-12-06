@@ -180,7 +180,7 @@ info: [some (Falkara.Translation.Action.primitive (Translator.Core.Primitive.rat
 #eval show Lean.CoreM (List (Option Falkara.Translation.Action)) from do
   let rules := Falkara.Translation.rulesOf (← Lean.getEnv)
   return [(Falkara.Translation.ruleOf? rules ``HAdd.hAdd 6 (.constant ``Rat)).map (·.action),
-    (Falkara.Translation.ruleOf? rules ``HAdd.hAdd 6 (.constant ``Nat)).map (·.action)]
+    (Falkara.Translation.ruleOf? rules ``HAdd.hAdd 6 (.constant ``Int)).map (·.action)]
 
 /--
 info: [some (Falkara.Translation.Action.primitive (Translator.Core.Primitive.monadMap)),

@@ -4,6 +4,8 @@ public meta import Translation.Rule
 public meta import Translator.Lean.Elaborate.Term
 public meta import Translator.Lean.Reify
 public meta import Translator.Lean.Reify.Term
+public meta import Translator.Target.Effect.Term
+public meta import TypeScript.Print
 import Binding.Effect.Simulation.Coalgebra
 import Binding.Effect.Simulation.Coalgebra.MealyMachine
 import Binding.Effect.Simulation.Coalgebra.StreamCoalgebra
@@ -22,15 +24,19 @@ import all TranslatorTest.Fixture.Point
 The module defines the checks of the translation of term trees into the core: a pair as a record
 where its type names its fields, a component of a tuple by its index, the first element of a stream
 that the test draws as the first element of its data, the map of a stream by a component of a pair
-as a function of {lit}`value`, a function of the theory on its explicit arguments, a function of
-the theory without parameters as its call with no arguments, a function whose place takes several
+as a function of {lit}`value`, a function of the theory on its explicit arguments, a function of the
+theory without parameters as its call with no arguments, a function whose place takes several
 parameters at once as a positional function, and a function that a primitive takes as a function of
 one parameter, while a zip by a function other than the pair constructor, the first element of a
 stream that the test does not draw, a primitive that the target does not implement, and a constant
 of which nothing tells refuse with the reason. The body of the map of the outputs of a stream
 coalgebra translates into the construction of a stream coalgebra by the function of its state that
 maps the step of the coalgebra in its monad by the function that gives the record of the mapped
-output and the next state.
+output and the next state. A choice by a decided proposition, one whose branches take its proof and
+never use it, and a match on a natural number by literals and a pattern that takes every other
+number, of a local or of a sum, translate into the choice by a boolean, which Effect writes as a
+condition, the match as a chain of conditions on the equality of the number to every literal, while
+a choice whose branch uses the proof refuses with the reason.
 
 ## Implementation Notes
 
@@ -309,3 +315,67 @@ private def trailingPairPositionalExample : Bool → Nat × Nat → Nat :=
     | _ => false
   return [first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh,
     twelfth]
+
+/-- A helper that chooses between the two differences of two natural numbers by their order. -/
+private def choiceByProposition (a b : Nat) : Nat :=
+  if a < b then b - a else a - b
+
+/-- A helper that chooses the greater of two natural numbers by branches that take the proof of
+their order and never use it. -/
+private def choiceByProof (a b : Nat) : Nat :=
+  if _ordered : a ≤ b then b else a
+
+/-- A helper that matches a natural number by the literals 0 and 1 and a pattern that takes every
+other number. -/
+private def choiceByLiterals (n : Nat) : Nat :=
+  match n with
+  | 0 => 7
+  | 1 => 8
+  | other => other + 1
+
+/-- A helper that matches the sum of two natural numbers by the literal 0 and a pattern that takes
+every other number. -/
+private def choiceBySum (a b : Nat) : Nat :=
+  match a + b with
+  | 0 => 1
+  | total => total * 2
+
+/-- A helper whose branch uses the proof of its condition. -/
+private def choiceByUsedProof (values : List Nat) (index : Nat) : Nat :=
+  if bounded : index < values.length then values[index] else 0
+
+/--
+info: (a, b) => a < b ? (a <= b ? b - a : 0) : (b <= a ? a - b : 0)
+(a, b) => a <= b ? b : a
+(n) => n === 0 ? 7 : (n === 1 ? 8 : n + 1)
+(a, b) => {
+const total = a + b;
+return total === 0 ? 1 : total * 2;
+}
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  let rules ← rulesOf
+  let write := fun (name : Lean.Name) ↦ do
+    let information ← Lean.getConstInfo name
+    let some value := information.value? | Lean.throwError "no value"
+    let tree ← reifyTerm rules `TranslatorTest (fuelOf value) (some information.type) value
+    match tree.toTerm { rules, streams := [], unavailable := fun _ ↦ none } (fuelOf value) with
+    | .ok term =>
+      match Effect.lowerTerm { theory := `TranslatorTest, readers := [] } term with
+      | .ok expression => IO.println expression.print
+      | .error refusal => Lean.throwError refusal.render
+    | .error refusal => Lean.throwError refusal.render
+  [``choiceByProposition, ``choiceByProof, ``choiceByLiterals, ``choiceBySum].forM write
+
+/--
+error: `if bounded : index < values.length then values[index]
+else
+  0` has no expression in TypeScript, as a branch of the choice uses the proof of its condition, which TypeScript holds no value of.
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  let rules ← rulesOf
+  let information ← Lean.getConstInfo ``choiceByUsedProof
+  let some value := information.value? | Lean.throwError "no value"
+  discard <| reifyTerm rules `TranslatorTest (fuelOf value) (some information.type) value

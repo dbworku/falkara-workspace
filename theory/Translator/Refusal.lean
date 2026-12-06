@@ -202,6 +202,9 @@ inductive Refusal where
   | unboundPattern (expression : Lean.Expr)
   /-- A structure takes a carrier other than the carrier of a structure that a local binds. -/
   | unreadCarrier (expression : Lean.Expr)
+  /-- A branch of a choice by a decided proposition uses the proof of the proposition or of its
+  negation. -/
+  | proofBranch (expression : Lean.Expr)
   /-- A pattern takes the one value of the type of one value apart as a component of a pair. -/
   | unitComponent
   /-- A function or a binding of a term binds a name that strict-mode JavaScript refuses there, a
@@ -401,6 +404,8 @@ def Refusal.render : Refusal → Lean.MessageData
       apart a pair other than the parameter of the function that it opens."
   | .unreadCarrier expression => m!"`{expression}` has no expression in TypeScript, as its carrier \
       is no carrier of a structure that a local binds."
+  | .proofBranch expression => m!"`{expression}` has no expression in TypeScript, as a branch of \
+      the choice uses the proof of its condition, which TypeScript holds no value of."
   | .unitComponent => m!"A pattern has no parameter in TypeScript, as it takes the one value of \
       the type of one value as a component of a pair, which a parameter binds to no name."
   | .forbiddenBinder => m!"A function or a binding has no body in TypeScript, as it binds a name \

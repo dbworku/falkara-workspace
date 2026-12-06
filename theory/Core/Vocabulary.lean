@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -357,6 +357,22 @@ inductive Primitive where
   | characterEquals
   /-- Whether two characters differ. -/
   | characterNotEquals
+  /-- Whether two natural numbers are equal. -/
+  | naturalEquals
+  /-- Whether two natural numbers differ. -/
+  | naturalNotEquals
+  /-- Whether a natural number is less than another. -/
+  | naturalLessThan
+  /-- The sum of two natural numbers. -/
+  | naturalAdd
+  /-- The difference of two natural numbers, and 0 where the subtrahend is the greater. -/
+  | naturalSub
+  /-- The product of two natural numbers. -/
+  | naturalMul
+  /-- The lesser of two natural numbers. -/
+  | naturalMin
+  /-- The greater of two natural numbers. -/
+  | naturalMax
   deriving Repr, DecidableEq
 
 /-- Every primitive, in the order of its declaration. -/
@@ -375,7 +391,8 @@ def Primitive.all : List Primitive :=
     .booleanNot, .booleanImplies, .booleanExclusiveOr, .booleanEquivalent, .booleanDifference,
     .arrayEvery,
     .arrayContains, .arrayHead, .arrayLast, .optionAny, .arrayTakeWhile, .arrayMap,
-    .characterToUpper, .characterEquals, .characterNotEquals]
+    .characterToUpper, .characterEquals, .characterNotEquals, .naturalEquals, .naturalNotEquals,
+    .naturalLessThan, .naturalAdd, .naturalSub, .naturalMul, .naturalMin, .naturalMax]
 
 /-- Gives the word that names a primitive in a rule. -/
 def Primitive.word : Primitive → String
@@ -451,6 +468,14 @@ def Primitive.word : Primitive → String
   | .characterToUpper => "characterToUpper"
   | .characterEquals => "characterEquals"
   | .characterNotEquals => "characterNotEquals"
+  | .naturalEquals => "naturalEquals"
+  | .naturalNotEquals => "naturalNotEquals"
+  | .naturalLessThan => "naturalLessThan"
+  | .naturalAdd => "naturalAdd"
+  | .naturalSub => "naturalSub"
+  | .naturalMul => "naturalMul"
+  | .naturalMin => "naturalMin"
+  | .naturalMax => "naturalMax"
 
 /-- A combinator of the wiring of machines, a function of the theory that the compiler of a diagram
 of signals applies to build the machine of the diagram. -/

@@ -54,6 +54,9 @@ in the assumptions of the rules.
 A number of the model is a natural number and a string a string of Lean, a list of code points, as
 JavaScript holds a natural number exactly below $`2^{53}` and every string that Lean holds as a
 string of the same code points, so the model covers the programs whose numbers stay below $`2^{53}`.
+The sum, the difference, and the product of two numbers have a value only where both numbers and
+the exact result lie below $`2^{53}`, and the difference only where the subtrahend is at most the
+minuend, as JavaScript computes them exactly there and rounds or gives a negative number elsewhere.
 The order of two strings is that of their code units of UTF-16, as JavaScript compares them, which
 differs from the order of their code points.
 
@@ -143,14 +146,25 @@ def strictlyEqual? : Value → Value → Option Bool
   | _, _ => none
 
 /-- Gives the boolean that an operator of comparison gives at two values, or none where the model
-gives it none: the order of two numbers and of two strings by their code units, and the strict
+gives it none: the order and the strict order of two numbers, the order of two strings by their
+code units, and the strict
 equality and inequality of two values of one primitive kind and of {lit}`undefined` and a value of
 the host. -/
 def compare? : BinaryOperator → Value → Value → Option Bool
   | .lessEqual, .number left, .number right => some (decide (left ≤ right))
+  | .lessThan, .number left, .number right => some (decide (left < right))
   | .lessEqual, .string left, .string right => some (decide (codeUnitsOf left ≤ codeUnitsOf right))
   | .strictEquals, left, right => strictlyEqual? left right
   | .strictNotEquals, left, right => (strictlyEqual? left right).map (!·)
+  | _, _, _ => none
+
+/-- Gives the exact number that an arithmetic operator gives at two numbers, or none where the
+exact number is no natural number or the operator is no arithmetic operator: the sum, the
+difference where the subtrahend is at most the minuend, and the product. -/
+def arithmetic? : BinaryOperator → ℕ → ℕ → Option ℕ
+  | .add, left, right => some (left + right)
+  | .subtract, left, right => if right ≤ left then some (left - right) else none
+  | .multiply, left, right => some (left * right)
   | _, _, _ => none
 
 mutual
@@ -313,6 +327,15 @@ inductive Evaluates (host : Host) : Environment → Expression → Value → Pro
     Evaluates host environment left leftValue → Evaluates host environment right rightValue →
     compare? operator leftValue rightValue = some result →
     Evaluates host environment (.binary operator left right) (.boolean result)
+  /-- An arithmetic operator the exact number that it gives at two numbers, where both numbers and
+  the exact number lie below $`2^{53}`. -/
+  | arithmetic {environment : Environment} {operator : BinaryOperator} {left right : Expression}
+    {leftValue rightValue result : ℕ} :
+    Evaluates host environment left (.number leftValue) →
+    Evaluates host environment right (.number rightValue) →
+    arithmetic? operator leftValue rightValue = some result →
+    leftValue < 2 ^ 53 → rightValue < 2 ^ 53 → result < 2 ^ 53 →
+    Evaluates host environment (.binary operator left right) (.number result)
   /-- A condition that holds the value of its first branch. -/
   | conditionalTrue {environment : Environment} {condition whenTrue whenFalse : Expression}
     {value : Value} :

@@ -65,6 +65,10 @@ def BinaryOperator.print : BinaryOperator → String
   | .and => "&&"
   | .or => "||"
   | .lessEqual => "<="
+  | .lessThan => "<"
+  | .add => "+"
+  | .subtract => "-"
+  | .multiply => "*"
   | .strictEquals => "==="
   | .strictNotEquals => "!=="
 
@@ -77,7 +81,9 @@ def BinaryOperator.precedence : BinaryOperator → Nat
   | .or => 3
   | .and => 4
   | .strictEquals | .strictNotEquals => 8
-  | .lessEqual => 9
+  | .lessEqual | .lessThan => 9
+  | .add | .subtract => 11
+  | .multiply => 12
 
 /-- Gives the text of a type that a keyword names. -/
 def Keyword.print : Keyword → String

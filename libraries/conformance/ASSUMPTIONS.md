@@ -299,10 +299,10 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 ### `booleanCond`
 
-- Read from: `cond`
+- Read from: `cond`, `ite`, `dite`
 - Written as: `$0 ? $1 : $2`
 - Assumes: `c ? a : b` is `a` where `c` holds and `b` where it does not
-- Vectors: `Falkara.Translation.Vectors.booleanCond`
+- Vectors: `Falkara.Translation.Vectors.booleanCond`, `Falkara.Translation.Vectors.choiceByProposition`, `Falkara.Translation.Vectors.choiceByProof`, `Falkara.Translation.Vectors.choiceByLiterals`
 
 ### `optionMap₂`
 
@@ -471,6 +471,62 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Written as: `$0 !== $1`
 - Assumes: `a !== b` holds where the characters `a` and `b` differ
 - Vectors: `Falkara.Translation.Vectors.characterNotEquals`
+
+### `naturalEquals`
+
+- Read from: `Eq` at `Nat`
+- Written as: `$0 === $1`
+- Assumes: `a === b` holds where the natural numbers `a` and `b` are equal
+- Vectors: `Falkara.Translation.Vectors.naturalEquals`
+
+### `naturalNotEquals`
+
+- Read from: `Ne` at `Nat`
+- Written as: `$0 !== $1`
+- Assumes: `a !== b` holds where the natural numbers `a` and `b` differ
+- Vectors: `Falkara.Translation.Vectors.naturalNotEquals`
+
+### `naturalLessThan`
+
+- Read from: `LT.lt` at `Nat`
+- Written as: `$0 < $1`
+- Assumes: `a < b` holds where `a` is less than `b`
+- Vectors: `Falkara.Translation.Vectors.naturalLessThan`
+
+### `naturalAdd`
+
+- Read from: `HAdd.hAdd` at `Nat`
+- Written as: `$0 + $1`
+- Assumes: `a + b` is the sum of the natural numbers `a` and `b`, exactly where the sum is below 2^53
+- Vectors: `Falkara.Translation.Vectors.naturalAdd`
+
+### `naturalSub`
+
+- Read from: `HSub.hSub` at `Nat`
+- Written as: `$1 <= $0 ? $0 - $1 : 0`
+- Assumes: `b <= a ? a - b : 0` is the difference of the natural numbers `a` and `b`, and 0 where `b` is the greater
+- Vectors: `Falkara.Translation.Vectors.naturalSub`
+
+### `naturalMul`
+
+- Read from: `HMul.hMul` at `Nat`
+- Written as: `$0 * $1`
+- Assumes: `a * b` is the product of the natural numbers `a` and `b`, exactly where the product is below 2^53
+- Vectors: `Falkara.Translation.Vectors.naturalMul`
+
+### `naturalMin`
+
+- Read from: `Min.min` at `Nat`
+- Written as: `$0 <= $1 ? $0 : $1`
+- Assumes: `a <= b ? a : b` is the lesser of the natural numbers `a` and `b`
+- Vectors: `Falkara.Translation.Vectors.naturalMin`
+
+### `naturalMax`
+
+- Read from: `Max.max` at `Nat`
+- Written as: `$0 <= $1 ? $1 : $0`
+- Assumes: `a <= b ? b : a` is the greater of the natural numbers `a` and `b`
+- Vectors: `Falkara.Translation.Vectors.naturalMax`
 
 ## Structural rules
 
