@@ -100,7 +100,7 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
     | .pipeable, some last, some lastParameter => do
       pure (.function (some (documentationOf documentation)) true name members generics written true
         (.union [resultType, .function [] [lastParameter] resultType])
-        (.returnWhen (.binary .strictEquals (.identifier last) (.identifier "undefined"))
+        (.returnWhen (.binary .strictEquals (.identifier last) (.literal .undefined))
             (.arrow [] [.mk (.identifier "piped") none] .inline none
               (.expression (.call (.identifier name)
                 ((body.parameters.dropLast.map .identifier) ++ [.identifier "piped"])))) ::

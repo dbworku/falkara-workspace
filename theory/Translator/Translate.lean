@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -10,6 +10,7 @@ public import Translator.Lean.Elaborate.Type
 public import Translator.Lean.Reify.Declaration
 public import TypeScript.Syntax
 
+import Binding.Effect.Rules
 import Lean.DocString
 import Translator.Lean.Body
 import Translator.Lean.Elaborate.Declaration

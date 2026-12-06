@@ -298,6 +298,12 @@ theorem assumption_booleanOr : Assumption host representation .booleanOr :=
     · exact .orFalse le re
     · exact .orTrue le
 
+/-- The rule of conditional choice writes the condition of its arguments. -/
+theorem writes_booleanCond {condition whenTrue whenFalse : TypeScript.Expression} :
+    Writes .booleanCond [condition, whenTrue, whenFalse]
+      (.conditional condition whenTrue whenFalse) :=
+  ⟨_, _, rfl, rfl⟩
+
 /-- The rule of conditional choice writes {lit}`? :`, so its assumption holds in the model. -/
 theorem assumption_booleanCond : Assumption host representation .booleanCond := by
   intro i _ _ _ h _; cases i <;> cases h
@@ -425,5 +431,27 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
     assumption_booleanExclusiveOr host representation,
     assumption_booleanEquivalent host representation,
     assumption_booleanDifference host representation, assumption_arrayLength host representation]
+
+/-- Gives the primitives whose assumptions the assumption of a primitive follows from: the three
+that the rule of the total quotient of two rational numbers composes, and the primitive itself
+otherwise. -/
+def grounds : Primitive → List Primitive
+  | .rationalQuotient => [.optionGetD, .rationalDivide, .rationalLiteral]
+  | primitive => [primitive]
+
+/-- A primitive satisfies its assumption wherever every primitive that it rests on and whose
+assumption the model does not prove satisfies its own. -/
+theorem assumption_of_grounds {primitive : Primitive}
+    (grounded : ∀ ground ∈ grounds primitive, ground ∉ provedPrimitives →
+      Assumption host representation ground) :
+    Assumption host representation primitive := by
+  have holds : ∀ ground ∈ grounds primitive, Assumption host representation ground :=
+    fun ground member ↦ if proved : ground ∈ provedPrimitives then
+      assumption_of_proved host representation proved else grounded ground member proved
+  cases primitive
+  case rationalQuotient =>
+    exact assumption_rationalQuotient host representation (holds _ (by simp [grounds]))
+      (holds _ (by simp [grounds])) (holds _ (by simp [grounds]))
+  all_goals exact holds _ (by simp [grounds])
 
 end Translator.Certificate

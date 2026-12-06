@@ -50,18 +50,16 @@ export const z = (chromaticity: Chromaticity): Rational.Rational =>
  *
  * @see https://cie.co.at/eilvterm/17-23-053
  */
-export const ofTristimulus = (tristimulus: Tristimulus.Tristimulus): Option.Option<Chromaticity> =>
-  Option.zipWith(
-    Rational.divide(
-      tristimulus.X,
-      Rational.sum(Rational.sum(tristimulus.X, tristimulus.Y), tristimulus.Z),
-    ),
-    Rational.divide(
-      tristimulus.Y,
-      Rational.sum(Rational.sum(tristimulus.X, tristimulus.Y), tristimulus.Z),
-    ),
+export const ofTristimulus = (
+  tristimulus: Tristimulus.Tristimulus,
+): Option.Option<Chromaticity> => {
+  const total = Rational.sum(Rational.sum(tristimulus.X, tristimulus.Y), tristimulus.Z);
+  return Option.zipWith(
+    Rational.divide(tristimulus.X, total),
+    Rational.divide(tristimulus.Y, total),
     (x, y) => make({ x: x, y: y }),
   );
+};
 
 /**
  * The chromaticity coordinates of the white, the quotients of its tristimulus values $X$ and $Y$ and their sum.

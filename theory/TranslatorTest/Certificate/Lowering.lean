@@ -77,16 +77,15 @@ import all TypeScript.Name
 The module defines the check that the certificate of the declaration applies to the functions of
 the theory that the translator writes: for every function of Falkara Presentation, Falkara Cli, and
 Falkara Simulation that the reading reads, at its monad and at the identity monad, the kernel of
-Lean checks the theorem that the declaration that the implementation of the function is, wherever
-it is one, gives, in an environment of its module, a value that, called with a value for every
-parameter, gives a value that represents the definition applied to the values of the arguments,
-for every type of every type parameter and carrier and every monad where the monad is a parameter,
-given the assumptions that the model of JavaScript does not prove of the primitives that the body
-applies, the representation of the declarations of the theory, of the structures, and of the bundled
-structures that the body names, in the environment alone, and an environment that binds no name
-{lit}`undefined`. The check lists, for every function, the form of its declaration and the
-assumptions and the declarations that the theorem rests on, and for every function that it leaves
-out, the reason.
+Lean checks the theorem that the declaration that the implementation of the function is, wherever it
+is one, gives, in an environment of its module, a value that, called with a value for every
+parameter, gives a value that represents the definition applied to the values of the arguments, for
+every type of every type parameter and carrier and every monad where the monad is a parameter, given
+the assumptions that the model of JavaScript does not prove of the primitives that the body applies,
+the representation of the declarations of the theory, of the structures, and of the bundled
+structures that the body names, in the environment alone. The check lists, for every function, the
+form of its declaration and the assumptions and the declarations that the theorem rests on, and for
+every function that it leaves out, the reason.
 
 ## Implementation Notes
 
@@ -186,7 +185,8 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
     | .pipeable => `(Effect.FunctionForm.pipeable)
   -- Every other form ruled out by the form of the declaration, and `"args"` absent from dual reads.
   let conclusion ← `(∃ value, JavaScript.Declares host environment statement value ∧
-    Certificate.RepresentsCall host representation value (.ofList types) result
+    Certificate.RepresentsFunction host representation (.ofList types) true value [] result
+      (Certificate.Represents host representation result)
       (Certificate.ofParametersDenotation (meaning ())))
   let dual ← if form == .dual then
       `(fun _ h ↦ by
@@ -234,7 +234,7 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
           monad signature body = .ok statement →
         context.mainModule = written →
         ∀ (environment : JavaScript.Environment),
-        (∀ primitive ∈ term.primitives, primitive ∉ proved →
+        (∀ primitive ∈ term.primitives.flatMap Certificate.grounds, primitive ∉ proved →
           Certificate.Assumption host representation primitive) →
         (∀ global ∈ term.globals, Certificate.Global host representation
           (context.termContext bundles functions monad) environment global) →
@@ -243,18 +243,16 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
             (context.termContext bundles functions monad) environment reference interpreted) →
         (∀ reference ∈ interpretation.bundles, Certificate.Bundle host
           (context.termContext bundles functions monad) environment reference) →
-        environment.lookup "undefined" = none → $conclusion)
+        $conclusion)
       let certificate ← `(Certificate.represents_of_implementationOf host representation
             (types := types) (result := result) implemented covered
             (by rw [writtenIn]; exact free)
-            (fun primitive member ↦ by
-              by_cases isProved : primitive ∈ proved
-              · exact Certificate.assumption_of_proved host representation isProved
-              · exact assumed primitive member isProved)
-            named structured bundled unbound $dual $streams rfl denoted)
+            (fun primitive member ↦ Certificate.assumption_of_grounds host representation
+              fun ground grounded ↦ assumed ground (List.mem_flatMap.mpr ⟨_, member, grounded⟩))
+            named structured bundled $dual $streams rfl denoted)
       let proof ←
         `(fun host representation _ _ _ _ _ _ _ _ formed implemented writtenIn _ assumed named
-          structured bundled unbound ↦ $certificate)
+          structured bundled ↦ $certificate)
       let statementExpression ← Lean.Elab.Term.elabType statement
       let proofExpression ← Lean.Elab.Term.elabTermEnsuringType proof (some statementExpression)
       Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing
@@ -271,7 +269,8 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
       return (← Lean.getEnv).addDeclCore (Lean.Core.getMaxHeartbeats options).toUSize
         (Lean.maxRecDepth.get options).toUSize declaration none matches .ok _
   let assumed :=
-    (body.lambda.primitives.eraseDups.filter (!provedPrimitives.contains ·)).map (·.word)
+    ((body.lambda.primitives.flatMap Certificate.grounds).eraseDups.filter
+      (!provedPrimitives.contains ·)).map (·.word)
   -- A declaration by its number of arguments, `0` where the term names it without a call, and
   -- `()` where it calls it with none.
   let named := body.lambda.globals.eraseDups.map fun
@@ -331,7 +330,7 @@ info: [("Falkara.Presentation.Tristimulus.add",
   ("Falkara.Presentation.Chromaticity.z",
     "certified as an arrow function by the assumptions [rationalSubtract, rationalLiteral] and the declarations []"),
   ("Falkara.Presentation.Chromaticity.ofTristimulus",
-    "certified as an arrow function by the assumptions [optionMap₂, rationalDivide, rationalAdd] and the declarations []"),
+    "certified as an arrow function by the assumptions [rationalAdd, optionMap₂, rationalDivide] and the declarations []"),
   ("Falkara.Cli.isPortableFilenameCharacter",
     "certified as an arrow function by the assumptions [arrayContains] and the declarations [Falkara.Cli.portableFilenameCharacters/0]"),
   ("Falkara.Cli.isPortableFilename",
@@ -502,8 +501,8 @@ example (host : JavaScript.Host)
     (lowering : Effect.TermContext) (readers : lowering.readers = []) (body : TypeScript.Body)
     (lowered : Effect.lowerBody lowering (.call (.global calledReference []) []) = .ok body)
     (environment : JavaScript.Environment)
-    (named : Certificate.Global host representation lowering environment (calledReference, some 0))
-    (unbound : environment.lookup "undefined" = none) :
+    (named :
+      Certificate.Global host representation lowering environment (calledReference, some 0)) :
     Certificate.Computes host representation environment (Effect.expressionOf body) .natural
       (3 : ℕ) :=
   Certificate.computes_of_lowerBody (context := []) (type := .natural)
@@ -513,7 +512,7 @@ example (host : JavaScript.Host)
       simp only [Core.Term.globals, List.mem_singleton] at member
       exact member ▸ named)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
-    (Certificate.representsContext_nil host representation) unbound rfl rfl
+    (Certificate.representsContext_nil host representation) rfl rfl
 
 /-- info: [true, true, false, true, true] -/
 #guard_msgs in
@@ -531,7 +530,7 @@ example (host : JavaScript.Host)
     Core.Term.captureFree calledInterpretation (some `Other)
       (.lambda [⟨.name "called", none⟩] (.global calledReference [])),
     Core.Term.covered .unit && Effect.lowerBody lowering .unit matches
-      .ok (.expression (.identifier "undefined"))]
+      .ok (.expression (.literal .undefined))]
 
 /-- A positional two-argument callback passed to a higher-order positional function lowers to an
 expression that keeps its meaning, certified by the kernel of Lean via
@@ -550,8 +549,7 @@ example (host : JavaScript.Host)
     (fold : ℕ → (ℕ → ℕ → ℕ) → ℕ)
     (represented : Certificate.RepresentsContext host representation environment
       [("fold", .binary .natural (.binary .natural .natural .natural) .natural)]
-      (fold, ()))
-    (unbound : environment.lookup "undefined" = none) :
+      (fold, ())) :
     Certificate.Computes host representation environment (Effect.expressionOf body) .natural
       (fold 0 fun acc item ↦ cond (decide (acc ≤ item)) item acc) :=
   Certificate.computes_of_lowerBody
@@ -568,7 +566,7 @@ example (host : JavaScript.Host)
       · exact Certificate.assumption_naturalLessEqual host representation)
     (fun _ member ↦ nomatch member)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
-    represented unbound rfl rfl
+    represented rfl rfl
 
 /-- A conditional returning positional two-argument functions lowers to an expression that keeps
 its meaning at a positional semantic type, certified by the kernel of Lean. -/
@@ -583,8 +581,7 @@ example (host : JavaScript.Host)
       .ok body)
     (environment : JavaScript.Environment) (flag : Bool)
     (represented : Certificate.RepresentsContext host representation environment
-      [("flag", .boolean)] (flag, ()))
-    (unbound : environment.lookup "undefined" = none) :
+      [("flag", .boolean)] (flag, ())) :
     Certificate.Computes host representation environment (Effect.expressionOf body)
       (.binary .natural .natural .natural)
       (cond flag (fun left _ ↦ left) (fun _ right ↦ right)) :=
@@ -600,38 +597,7 @@ example (host : JavaScript.Host)
       exact Certificate.assumption_booleanCond host representation)
     (fun _ member ↦ nomatch member)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
-    represented unbound rfl rfl
-
-/-- The total quotient of two rational numbers is certified from the assumptions of option
-fallback, partial rational division, and rational literals alone. -/
-example (host : JavaScript.Host)
-    (representation : Certificate.Representation calledInterpretation)
-    (lowering : Effect.TermContext) (readers : lowering.readers = []) (body : TypeScript.Body)
-    (lowered : Effect.lowerBody lowering
-        (.primitive .rationalQuotient [.bound "left", .bound "right"]) = .ok body)
-    (environment : JavaScript.Environment) (left right : ℚ)
-    (represented : Certificate.RepresentsContext host representation environment
-      [("left", .rational), ("right", .rational)] (left, right, ()))
-    (unbound : environment.lookup "undefined" = none)
-    (optionGetD : Certificate.Assumption host representation .optionGetD)
-    (rationalDivide : Certificate.Assumption host representation .rationalDivide)
-    (rationalLiteral : Certificate.Assumption host representation .rationalLiteral) :
-    Certificate.Computes host representation environment (Effect.expressionOf body)
-      .rational (left / right) :=
-  Certificate.computes_of_lowerBody
-    (context := [("left", .rational), ("right", .rational)])
-    (type := .rational)
-    (meaning := fun values ↦ Rat.div values.1 values.2.1)
-    host representation readers rfl rfl lowered
-    (fun primitive member ↦ by
-      simp only [Core.Term.primitives, Core.Term.primitivesAll, List.append_nil,
-        List.mem_singleton] at member
-      subst member
-      exact Certificate.assumption_rationalQuotient host representation
-        optionGetD rationalDivide rationalLiteral)
-    (fun _ member ↦ nomatch member)
-    (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
-    represented unbound rfl rfl
+    represented rfl rfl
 
 /-- Looking up a masked name always returns {lit}`none`. -/
 private theorem lookup_mask_of_mem {blocked : List String} {name : String} (h : name ∈ blocked) :
@@ -655,14 +621,13 @@ example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScr
       [.constant none false "x" none (.identifier "x"), .«return» (.identifier "x")] value := by
   intro h
   cases h with
-  | constant _ _ init _ =>
+  | constant _ init _ =>
     generalize he : TypeScript.Expression.identifier "x" = e at init
     cases init with
     | identifier looked =>
       cases he
       rw [lookup_mask_of_mem (by simp [JavaScript.declaredNames])] at looked
       cases looked
-    | undefined _ => exact absurd (TypeScript.Expression.identifier.inj he) (by decide)
     | _ => cases he
 
 /-- The JavaScript model rejects reading a block constant declared later in the same block even when
@@ -674,14 +639,13 @@ example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScr
         .«return» (.identifier "y")] value := by
   intro h
   cases h with
-  | constant _ _ init _ =>
+  | constant _ init _ =>
     generalize he : TypeScript.Expression.identifier "x" = e at init
     cases init with
     | identifier looked =>
       cases he
       rw [lookup_mask_of_mem (by simp [JavaScript.declaredNames])] at looked
       cases looked
-    | undefined _ => exact absurd (TypeScript.Expression.identifier.inj he) (by decide)
     | _ => cases he
 
 /-- The JavaScript model rejects declaring the same block constant twice in one block. -/
@@ -692,7 +656,7 @@ example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScr
         .«return» (.identifier "x")] value := by
   intro h
   cases h with
-  | constant absent _ _ _ => exact absent (by simp [JavaScript.declaredNames])
+  | constant absent _ _ => exact absent (by simp [JavaScript.declaredNames])
 
 /-- info: [true, true, true, true, true, true, true, true, true, true, true] -/
 #guard_msgs in
@@ -735,7 +699,7 @@ info: [("Workspace.Box.Field.add", "certified as a dual function by the assumpti
   ("Workspace.Box.Field.multiply",
     "certified as a dual function by the assumptions [rationalMultiply] and the declarations []"),
   ("Workspace.Box.Field.divide",
-    "certified as a dual function by the assumptions [rationalQuotient] and the declarations []"),
+    "certified as a dual function by the assumptions [optionGetD, rationalDivide, rationalLiteral] and the declarations []"),
   ("Workspace.Box.LinearOrder.minimum",
     "certified as a dual function by the assumptions [rationalMinimum] and the declarations []"),
   ("Workspace.Box.LinearOrder.maximum",
@@ -746,17 +710,17 @@ info: [("Workspace.Box.Field.add", "certified as a dual function by the assumpti
     "certified as an arrow function by the assumptions [rationalLessEqual] and the declarations []"),
   ("Workspace.Box.LinearOrder.equal",
     "certified as an arrow function by the assumptions [rationalEquals] and the declarations []"),
-  ("Workspace.Box.BooleanAlgebra.and", "certified as a dual function by the assumptions [] and the declarations []"),
-  ("Workspace.Box.BooleanAlgebra.or", "certified as a dual function by the assumptions [] and the declarations []"),
+  ("Workspace.Box.BooleanAlgebra.and", "certified as an arrow function by the assumptions [] and the declarations []"),
+  ("Workspace.Box.BooleanAlgebra.or", "certified as an arrow function by the assumptions [] and the declarations []"),
   ("Workspace.Box.BooleanAlgebra.not", "certified as an arrow function by the assumptions [] and the declarations []"),
   ("Workspace.Box.BooleanAlgebra.implies",
-    "certified as a dual function by the assumptions [] and the declarations []"),
+    "certified as an arrow function by the assumptions [] and the declarations []"),
   ("Workspace.Box.BooleanAlgebra.exclusiveOr",
-    "certified as a dual function by the assumptions [] and the declarations []"),
+    "certified as an arrow function by the assumptions [] and the declarations []"),
   ("Workspace.Box.BooleanAlgebra.equivalent",
-    "certified as a dual function by the assumptions [] and the declarations []"),
+    "certified as an arrow function by the assumptions [] and the declarations []"),
   ("Workspace.Box.BooleanAlgebra.difference",
-    "certified as a dual function by the assumptions [] and the declarations []"),
+    "certified as an arrow function by the assumptions [] and the declarations []"),
   ("Workspace.Box.Bool.if", "certified as an arrow function by the assumptions [] and the declarations []")]
 -/
 #guard_msgs in

@@ -5,11 +5,11 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import Binding.Effect.Rules
 public import Translator.Refusal
 public import Translator.Target.Effect.Declaration
 public import TypeScript.Name
 
+import Binding.Effect.Rules
 import Translator.Path
 
 /-!
@@ -20,7 +20,8 @@ Effect: a variable by its name, or by the expression that reads it from the data
 the test draws it, the data by their name, the natural number of a rational literal as an integer of
 arbitrary size, a natural number as a number, a character and a string as a string, a list as an
 array, an element of a tuple by its index, a field by its name, a pair as a tuple or a record, the
-application of a function as a call, a function of one parameter as an arrow function, whose
+application of a function as a call, without arguments where it applies the function to the one
+value of the type of one value alone, a function of one parameter as an arrow function, whose
 parameter takes a pair apart as an array or an object and annotates its type where the core gives
 one, a value bound to a name as a constant of a block that returns the body, a structure by the
 constructor of its module, or by the primitive constructor of its module where it is bundled and
@@ -37,7 +38,9 @@ and so does every name that a pattern or a constant binds.
 
 A function whose body binds a value takes the block of the constants and the return of the body as
 its body, and a binding anywhere else is the call of a function of no parameters with that block,
-as an expression of TypeScript binds no constant. A function that gives an object takes it between
+as an expression of TypeScript binds no constant. A choice of which a branch binds a value is the
+choice between the blocks of its branches, {lit}`if (condition) { … } else { … }`, which a body
+holds as it is, rather than a condition between two such calls. A function that gives an object takes it between
 parentheses, which TypeScript would read as a block otherwise.
 
 The type of a parameter names every declaration of the theory after the namespace of its module,
@@ -171,6 +174,30 @@ def statementsOf : TypeScript.Body → List TypeScript.Statement
   | .expression expression => [.«return» expression]
   | .block statements => statements
 
+/-- Tells whether the arguments of a call are the one value of the type of one value alone, which
+the call writes as no arguments, as the function takes no parameters. -/
+def unitAlone : List Core.Term → Bool
+  | [.unit] => true
+  | _ => false
+
+/-- Gives the statements of a block that returns what an expression gives: the statements of the
+block that the expression calls a function of no parameters with, or the return of the
+expression. -/
+def tailOf : TypeScript.Expression → List TypeScript.Statement
+  | .call (.parenthesized (.arrow [] [] .inline none (.block statements))) [] => statements
+  | expression => [.«return» expression]
+
+/-- Gives the body that the rule of Effect writes for a primitive at the expressions of its
+arguments, or refuses where the rule names an argument that the application does not give. -/
+def ruleBodyOf (primitive : Core.Primitive) (arguments : List TypeScript.Expression) :
+    Except Refusal TypeScript.Body :=
+  match rule primitive with
+  | .implemented template _ =>
+    match template.instantiate arguments with
+    | .ok expression => return .expression expression
+    | .error .missingArgument => throw (.templateArity primitive.word)
+  | .unavailable _ => throw (.templateArity primitive.word)
+
 mutual
 
 /-- Tells whether TypeScript types a value of a type as the literal it is written as, rather than
@@ -214,7 +241,7 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .character value => pure (.expression (.literal (.string (String.singleton value))))
   | .text value => pure (.expression (.literal (.string value)))
   -- The one value of `void`.
-  | .unit => pure (.expression (.identifier "undefined"))
+  | .unit => pure (.expression (.literal .undefined))
   | .array elements => return .expression (.array (← lowerTerms context elements))
   | .element term index =>
     return .expression (.element (expressionOf (← lowerBody context term))
@@ -235,7 +262,7 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
       [expressionOf (← lowerBody context argument)])
   | .call function arguments =>
     return .expression (.call (expressionOf (← lowerBody context function))
-      (← lowerTerms context arguments))
+      (← if unitAlone arguments then pure [] else lowerTerms context arguments))
   -- The one value of the type of one value is the name `undefined`, which a binder of that name
   -- would capture.
   | .lambda binders body result => do
@@ -284,12 +311,14 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     return .expression (if arguments.isEmpty then target else .call target arguments)
   | .primitive primitive arguments => do
     let arguments ← lowerTerms context arguments
-    match rule primitive with
-    | .implemented template _ =>
-      match template.instantiate arguments with
-      | .ok expression => return .expression expression
-      | .error .missingArgument => throw (.templateArity primitive.word)
-    | .unavailable _ => throw (.templateArity primitive.word)
+    match primitive, arguments with
+    -- A choice of which a branch binds a value chooses between two blocks, as a body holds them,
+    -- rather than between two calls of functions of no parameters.
+    | .booleanCond, [condition, whenTrue, whenFalse] =>
+      if tailOf whenTrue matches [.«return» _] && tailOf whenFalse matches [.«return» _] then
+        ruleBodyOf .booleanCond [condition, whenTrue, whenFalse]
+      else return .block [.ifElse condition (tailOf whenTrue) (tailOf whenFalse)]
+    | primitive, arguments => ruleBodyOf primitive arguments
 
 /-- Gives the expressions of TypeScript that terms take, in order. -/
 def lowerTerms (context : TermContext) :

@@ -83,6 +83,8 @@ inductive Literal where
   | bigInt (value : Int)
   /-- A boolean, {lit}`true` or {lit}`false`. -/
   | boolean (value : Bool)
+  /-- The value {lit}`undefined`. -/
+  | undefined
   deriving Repr, DecidableEq
 
 /-- An operator of two operands. -/
@@ -293,6 +295,8 @@ inductive Statement where
   | returnWhen (condition value : Expression)
   /-- A return of a value, {lit}`return value;`. -/
   | «return» (value : Expression)
+  /-- A choice of two blocks by a condition, {lit}`if (condition) { … } else { … }`. -/
+  | ifElse (condition : Expression) (whenTrue whenFalse : List Statement)
   /-- A function, exported or not, with its documentation comment, which its first overload takes,
   its overloads, and its implementation by its type parameters, its parameters, the last of them
   optional where the overloads leave it out, its result, and the statements of its body. -/

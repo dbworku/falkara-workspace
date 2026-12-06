@@ -23,8 +23,9 @@ expression, and its value.
 
 The model is an assumption: that JavaScript evaluates every expression of the fragment to the value
 that the relation gives it, wherever the relation gives it one. It is the evaluation of JavaScript
-read off its specification for the fifteen expressions of the syntax, the three statements that a
-body of a function holds, a constant, a return, and a return where a condition holds, and the two
+read off its specification for the fifteen expressions of the syntax, the four statements that a
+body of a function holds, a constant, a return, a return where a condition holds, and a choice of
+two blocks by a condition, and the two
 declarations of a module that give a value, a constant and a function, and nothing else, so the
 types and the parentheses of TypeScript leave the value as it is, and the relation gives no value
 where JavaScript would throw. The relation gives fewer values than JavaScript in places, which keeps
@@ -33,10 +34,10 @@ a value of the host, an operator of comparison at two values of different kinds 
 equality of {lit}`undefined` and a value of the host, a condition that is no boolean, and a constant
 that a function reads before its block binds it, have no value in the model.
 
-The name {lit}`undefined` is the value {lit}`undefined` where no binding of the program shadows it,
-as the global object of JavaScript holds it as a property that no program changes. A value of the
-host is never {lit}`undefined`, which the model holds as a value of its own, so the two are not
-strictly equal.
+The literal {lit}`undefined` is the value {lit}`undefined`, as the global object of JavaScript holds
+the name as a property that no program changes, the translator refuses a function and a binding of
+the name, and no module of the theory declares a value of the name. A value of the host is never
+{lit}`undefined`, which the model holds as a value of its own, so the two are not strictly equal.
 
 A declaration of a module gives its name the value of the expression of a constant, or the closure
 of the parameters and the statements of a function over the environment of the module, as an arrow
@@ -119,6 +120,7 @@ def Value.ofLiteral : Literal → Value
   | .number value => .number value
   | .bigInt value => .bigInt value
   | .boolean value => .boolean value
+  | .undefined => .undefined
 
 /-- Gives the code units of UTF-16 of a string, one for a code point below $`2^{16}` and the two of
 its surrogate pair for every other. -/
@@ -222,11 +224,6 @@ inductive Evaluates (host : Host) : Environment → Expression → Value → Pro
   /-- A name the value that the environment binds it to. -/
   | identifier {environment : Environment} {name : String} {value : Value} :
     environment.lookup name = some value → Evaluates host environment (.identifier name) value
-  /-- The name {lit}`undefined`, which the environment binds to no value, the value
-  {lit}`undefined`. -/
-  | undefined {environment : Environment} :
-    environment.lookup "undefined" = none →
-    Evaluates host environment (.identifier "undefined") .undefined
   /-- A name that a file imports the value that the host gives it. -/
   | symbol {environment : Environment} {symbol : Symbol} :
     Evaluates host environment (.symbol symbol) (host.symbol symbol)
@@ -390,7 +387,6 @@ inductive EvaluatesStatements (host : Host) : Environment → List Statement →
     {type : Option TypeExpression} {expression : Expression} {rest : List Statement}
     {value result : Value} :
     name ∉ declaredNames rest →
-    "undefined" ∉ name :: declaredNames rest →
     Evaluates host (mask (name :: declaredNames rest) environment) expression value →
     EvaluatesStatements host ((name, value) :: environment) rest result →
     EvaluatesStatements host environment
@@ -404,7 +400,6 @@ inductive EvaluatesStatements (host : Host) : Environment → List Statement →
   masked out of the environment. -/
   | returnWhenTrue {environment : Environment} {condition expression : Expression}
     {rest : List Statement} {value : Value} :
-    "undefined" ∉ declaredNames rest →
     Evaluates host (mask (declaredNames rest) environment) condition (.boolean true) →
     Evaluates host (mask (declaredNames rest) environment) expression value →
     EvaluatesStatements host environment (.returnWhen condition expression :: rest) value
@@ -412,10 +407,18 @@ inductive EvaluatesStatements (host : Host) : Environment → List Statement →
   condition evaluated while every later block constant is masked out of the environment. -/
   | returnWhenFalse {environment : Environment} {condition expression : Expression}
     {rest : List Statement} {value : Value} :
-    "undefined" ∉ declaredNames rest →
     Evaluates host (mask (declaredNames rest) environment) condition (.boolean false) →
     EvaluatesStatements host environment rest value →
     EvaluatesStatements host environment (.returnWhen condition expression :: rest) value
+  /-- A choice of two blocks returns what the block that its condition chooses returns, with the
+  condition and the block evaluated while every later block constant is masked out of the
+  environment. -/
+  | ifElse {environment : Environment} {condition : Expression}
+    {whenTrue whenFalse rest : List Statement} {choice : Bool} {value : Value} :
+    Evaluates host (mask (declaredNames rest) environment) condition (.boolean choice) →
+    EvaluatesStatements host (mask (declaredNames rest) environment)
+      (cond choice whenTrue whenFalse) value →
+    EvaluatesStatements host environment (.ifElse condition whenTrue whenFalse :: rest) value
 
 end
 

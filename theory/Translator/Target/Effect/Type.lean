@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -21,8 +21,9 @@ value, {lit}`this['Target']` for the object of a type lambda, {lit}`Option.Optio
 {lit}`ReadonlyArray` for an array, {lit}`Stream.Stream` for a stream and a sequence, a read-only
 tuple for a product without a presentation and a record for one with it, {lit}`Result.Result` for a
 sum, {lit}`Effect.Effect` for a computation, {lit}`HKT.Kind` for the object of a type constructor,
-the name of a declaration with its arguments, and a function type for a function and for a
-morphism of the category of types, which takes the parameters of the function type that it gives
+the name of a declaration with its arguments, and a function type for a function, of no parameters
+where it takes the one value of the type of one value alone, and for a morphism of the category of
+types, which takes the parameters of the function type that it gives
 after its own, and the type lambda of Effect that a type constructor takes: its name, the type
 lambda of the label of the identity functor, {lit}`Option.OptionTypeLambda` for the options, and
 the name of a declaration with its arguments.
@@ -113,10 +114,13 @@ def lowerType (context : Context) : Core.TypeTerm → TypeScript.TypeExpression
         lowerType context argument]
   | .named reference arguments _ =>
     .reference (nameOf context reference) (arguments.map (lowerArgument context))
+  -- A function of the one value of the type of one value alone is a function of no parameters, as
+  -- a call writes it without arguments.
   | .function typeParameters parameters result =>
     .function (typeParameters.map fun name ↦ .mk .inferred name none none)
-      ((parameters.map (lowerNamedType context)).map fun (name, type) ↦
-        .mk (.identifier name) (some type))
+      (if parameters matches [.mk _ .unit] then [] else
+        (parameters.map (lowerNamedType context)).map fun (name, type) ↦
+          .mk (.identifier name) (some type))
       (lowerType context result)
   | .morphism domain codomain =>
     let (name, type) := lowerNamedType context domain

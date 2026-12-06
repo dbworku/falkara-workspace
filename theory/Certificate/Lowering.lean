@@ -30,19 +30,22 @@ theory states.
 
 The fragment covers a variable, a natural number, a character, a string, a list, an element of a
 pair, a field of a structure, of a pair that names its fields, and of a record, a pair, one that
-names its fields by two distinct names among them, an application of a function and of a
-morphism, a function by a pattern without names of fields, the morphism that a function gives, a
-binding, a structure and a bundled structure of distinct fields, a declaration of the theory, and
-a primitive, the natural number of a rational literal as the argument of the literal alone, and the
-one value of the type of one value, which the lowering writes as the name {lit}`undefined`, as it
-refuses a function or a binding that binds the name, so the value is the name in every environment
-that does not bind it at the outset. It covers as well a positional function of several parameters
-by patterns without names of fields and the call of a function with all of its arguments at once,
-alongside the call without arguments of a declaration that takes type parameters alone, which the
-module writes as a function without parameters and whose representation states the call. It leaves
-out a pattern that names its fields, as the lowering writes it as a pattern of an object, which the
-model takes apart only on a literal object. The meaning leaves out every other term, the integer of
-a rational literal outside the literal among them, which means nothing there.
+names its fields by two distinct names among them, an application of a function and of a morphism, a
+function by a pattern without names of fields, the morphism that a function gives, a binding, a
+structure and a bundled structure of distinct fields, a declaration of the theory, and a primitive,
+the natural number of a rational literal as the argument of the literal alone, and the one value of
+the type of one value, which the lowering writes as the literal {lit}`undefined`. It covers as well
+a positional function of several parameters by patterns without names of fields and the call of a
+function with all of its arguments at once, but for the one value of the type of one value alone,
+which the lowering writes as a call without arguments, whose value the host may give apart from the
+call with {lit}`undefined`, alongside the call without arguments of a declaration that takes type
+parameters alone, which the module writes as a function without parameters and whose representation
+states the call. A choice of which a branch binds a value is the choice between two blocks, which
+evaluates the condition that the rule of the choice writes to the value of the branch that it
+chooses, so it keeps the meaning that the assumption of the rule gives. It leaves out a pattern that
+names its fields, as the lowering writes it as a pattern of an object, which the model takes apart
+only on a literal object. The meaning leaves out every other term, the integer of a rational literal
+outside the literal among them, which means nothing there.
 
 A declaration of the theory is a value of the program around the term, by its name in the module
 or by the name that the file imports, so its representation is a hypothesis: the expression that
@@ -85,7 +88,8 @@ def Term.covered : Term → Bool
   | .construct _ _ fields => decide (fields.map (·.1)).Nodup && Term.coveredFields fields
   | .global _ arguments => Term.coveredAll arguments
   | .call (.global _ []) [] => true
-  | .call function (first :: rest) => function.covered && Term.coveredAll (first :: rest)
+  | .call function (first :: rest) =>
+    !Effect.unitAlone (first :: rest) && function.covered && Term.coveredAll (first :: rest)
   | .primitive .rationalLiteral [.natural _] => true
   | .primitive .rationalLiteral _ => false
   | .primitive _ arguments => Term.coveredAll arguments
@@ -310,8 +314,6 @@ structure EnvAssumptions (lowering : Effect.TermContext) (primitives : List Prim
   bundled : ∀ reference ∈ interpretation.bundles, ∀ scope : Environment, ∀ blocked : List String,
     (∀ entry ∈ scope, entry.1 ∈ names) → (∀ b ∈ blocked, b ∈ names) →
       Bundle host lowering (scope ++ mask blocked environment) reference
-  /-- The environment binds no name {lit}`undefined`. -/
-  unbound : environment.lookup "undefined" = none
 
 /-- Tells whether an expression keeps the meaning of a term under ambient environment
 assumptions, where the binders of the term bind names of their own. -/
@@ -372,6 +374,29 @@ theorem evaluatesStatements_of_evaluates {environment : Environment} {value : Va
         | closure bound evaluated =>
           cases bound; cases evaluated with | block evaluated => exact evaluated
         | host notClosure _ => exact absurd rfl (notClosure _ _ _)
+
+/-- A block that returns what an expression gives returns the value that the expression evaluates
+to. -/
+theorem evaluatesStatements_tailOf {environment : Environment} {value : Value}
+    {expression : TypeScript.Expression} (evaluated : Evaluates host environment expression value) :
+    EvaluatesStatements host environment (Effect.tailOf expression) value := by
+  unfold Effect.tailOf; split
+  · exact evaluatesStatements_of_evaluates host (body := .block _) evaluated
+  · exact .return evaluated
+
+/-- The rule of a primitive writes the body that it gives as the expression of the primitive. -/
+theorem ruleBodyOf_eq {primitive : Primitive} {expressions : List TypeScript.Expression}
+    {body : TypeScript.Body} (lowered : Effect.ruleBodyOf primitive expressions = .ok body) :
+    ∃ expression, Writes primitive expressions expression ∧ body = .expression expression := by
+  unfold Effect.ruleBodyOf at lowered
+  cases ruled : Effect.rule primitive with
+  | unavailable _ => simp only [ruled] at lowered; cases lowered
+  | implemented template trust =>
+    cases instantiated : template.instantiate expressions with
+    | error failure => cases failure; simp only [ruled, instantiated] at lowered; cases lowered
+    | ok expression =>
+      simp only [ruled, instantiated, pure, Except.pure, Except.ok.injEq] at lowered
+      exact ⟨expression, ⟨template, trust, ruled, instantiated⟩, lowered.symm⟩
 
 /-- The body of an arrow function gives the value that the expression it takes evaluates to. -/
 theorem evaluatesBody_of_evaluates {environment : Environment} {value : Value}
@@ -471,12 +496,11 @@ theorem representsContext_mask {environment : Environment} {context : Context}
   obtain ⟨bound, boundLooked, boundRep⟩ := represented name type get looked
   exact ⟨bound, (lookup_mask_of_absent fun h ↦ disjoint name h inCtx).trans boundLooked, boundRep⟩
 
-/-- Extending an environment by bindings whose names lie in {lit}`names` and exclude
-{lit}`undefined` preserves its ambient assumptions. -/
+/-- Extending an environment by bindings whose names lie in {lit}`names` preserves its ambient
+assumptions. -/
 theorem EnvAssumptions.extend {lowering primitives globals names environment}
     (env : EnvAssumptions host representation lowering primitives globals names environment)
-    {extra : Environment} (inNames : ∀ entry ∈ extra, entry.1 ∈ names)
-    (free : ∀ entry ∈ extra, entry.1 ≠ "undefined") :
+    {extra : Environment} (inNames : ∀ entry ∈ extra, entry.1 ∈ names) :
     EnvAssumptions host representation lowering primitives globals names (extra ++ environment) :=
   let join := fun (scope : Environment) (blocked : List String)
       (inside : ∀ e ∈ scope, e.1 ∈ names) entry member ↦
@@ -488,14 +512,12 @@ theorem EnvAssumptions.extend {lowering primitives globals names environment}
     fun r i f s b hs hb ↦ by
       rw [mask_append, ← List.append_assoc]; exact env.structured r i f _ b (join s b hs) hb,
     fun r m s b hs hb ↦ by
-      rw [mask_append, ← List.append_assoc]; exact env.bundled r m _ b (join s b hs) hb,
-    (lookup_append_of_absent free).trans env.unbound⟩
+      rw [mask_append, ← List.append_assoc]; exact env.bundled r m _ b (join s b hs) hb⟩
 
-/-- Masking names in {lit}`names` other than {lit}`undefined` preserves ambient assumptions. -/
+/-- Masking names in {lit}`names` preserves ambient assumptions. -/
 theorem EnvAssumptions.maskEnv {lowering primitives globals names environment}
     (env : EnvAssumptions host representation lowering primitives globals names environment)
-    {blocked : List String} (inNames : ∀ b ∈ blocked, b ∈ names)
-    (free : "undefined" ∉ blocked) :
+    {blocked : List String} (inNames : ∀ b ∈ blocked, b ∈ names) :
     EnvAssumptions host representation lowering primitives globals names
       (mask blocked environment) :=
   let join := fun (b : List String) (hb : ∀ x ∈ b, x ∈ names) x mx ↦
@@ -503,8 +525,7 @@ theorem EnvAssumptions.maskEnv {lowering primitives globals names environment}
   ⟨env.assumed,
     fun g m s b hs hb ↦ by simpa [mask_mask] using env.named g m s _ hs (join b hb),
     fun r i f s b hs hb ↦ by simpa [mask_mask] using env.structured r i f s _ hs (join b hb),
-    fun r m s b hs hb ↦ by simpa [mask_mask] using env.bundled r m s _ hs (join b hb),
-    (lookup_mask_of_absent free).trans env.unbound⟩
+    fun r m s b hs hb ↦ by simpa [mask_mask] using env.bundled r m s _ hs (join b hb)⟩
 
 /-- A pattern without names of fields binds a value that represents a value to names whose
 environment, after one that represents a context, represents the context that the pattern
@@ -867,14 +888,14 @@ theorem keeps_primitive {environment : Environment} {context : Context}
   exact computes_of_denoteApplied host representation keeps denoted
     (assumed inferred type domains operation signed environment) writes
 
-/-- The lowering of the binders of a function succeeds only where no binder binds {lit}`undefined`
-and every pattern lowers to the binding of its parameter. -/
+/-- The lowering of the binders of a function succeeds only where every pattern lowers to the
+binding of its parameter. -/
 theorem lowerBinders_eq {typeContext : Effect.Context} :
     ∀ {binders : List Binder} {parameters : List TypeScript.Parameter},
     Effect.lowerBinders typeContext binders = .ok parameters →
-    List.Forall₂ (fun binder parameter ↦ "undefined" ∉ Effect.boundOf binder.pattern ∧
-      ∃ binding type, Effect.bindingOf binder.pattern = .ok binding ∧
-        parameter = .mk binding type) binders parameters
+    List.Forall₂ (fun binder parameter ↦ ∃ binding type,
+      Effect.bindingOf binder.pattern = .ok binding ∧ parameter = .mk binding type) binders
+      parameters
   | [], _, lowered => by
     simp only [Effect.lowerBinders, pure, Except.pure, Except.ok.injEq] at lowered
     subst lowered; exact .nil
@@ -882,13 +903,10 @@ theorem lowerBinders_eq {typeContext : Effect.Context} :
     simp only [Effect.lowerBinders] at lowered
     split at lowered
     · cases lowered
-    rename_i free
     obtain ⟨binding, bound, lowered⟩ := except_bind_eq_ok lowered
     obtain ⟨parameters, loweredRest, lowered⟩ := except_bind_eq_ok lowered
     simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
-    have unnamed : "undefined" ∉ Effect.boundOf binder.pattern := fun h ↦
-      free (List.any_eq_true.mpr ⟨"undefined", h, rfl⟩)
-    exact .cons ⟨unnamed, binding, _, bound, rfl⟩ (lowerBinders_eq loweredRest)
+    exact .cons ⟨binding, _, bound, rfl⟩ (lowerBinders_eq loweredRest)
 
 /-- The lowering of a function without readers lowers its binders (or takes no parameter for a
 single binder of the one value of the type of one value) and gives an arrow function whose body
@@ -898,9 +916,9 @@ theorem lowerBody_lambda {lowering : Effect.TermContext} (readers : lowering.rea
     (lowered : Effect.lowerBody lowering (.lambda binders term resultType) = .ok result) :
     ∃ parameters inner arrowBody returnType,
       ((∃ annotation, binders = [⟨.unit, annotation⟩] ∧ parameters = []) ∨
-        List.Forall₂ (fun binder parameter ↦ "undefined" ∉ Effect.boundOf binder.pattern ∧
-          ∃ binding type, Effect.bindingOf binder.pattern = .ok binding ∧
-            parameter = .mk binding type) binders parameters) ∧
+        List.Forall₂ (fun binder parameter ↦ ∃ binding type,
+          Effect.bindingOf binder.pattern = .ok binding ∧ parameter = .mk binding type)
+          binders parameters) ∧
       Effect.lowerBody lowering term = .ok inner ∧
       result = .expression (.arrow [] parameters .inline returnType arrowBody) ∧
       (∀ environment value, Evaluates host environment (Effect.expressionOf inner) value →
@@ -974,26 +992,32 @@ private theorem declaredNames_eq_nil_of_nonBind {term : Term} {lowering : Effect
   cases term
   case bind => exact absurd rfl (notBind _ _ _)
   case morphism => exact absurd rfl (notMorph _)
+  case primitive =>
+    simp only [Effect.lowerBody] at lowered
+    obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
+    split at lowered
+    · split_ifs at lowered
+      · obtain ⟨_, _, rfl⟩ := ruleBodyOf_eq lowered; rfl
+      · cases lowered; rfl
+    · obtain ⟨_, _, rfl⟩ := ruleBodyOf_eq lowered; rfl
   case' pair fields _ _ => cases fields
   all_goals
     simp only [Effect.lowerBody, bind, Except.bind, pure, Except.pure] at lowered
     repeat' split at lowered
     all_goals first | (cases lowered; rfl) | cases lowered
 
-/-- Every constant declared by the lowered statements of a term is a name that the term binds,
-never {lit}`undefined`, and absent from every scope in which the binders of the term bind names
-of their own. -/
+/-- Every constant declared by the lowered statements of a term is a name that the term binds, and
+absent from every scope in which the binders of the term bind names of their own. -/
 theorem declaredNames_of_lowerBody {term : Term} :
     ∀ {lowering : Effect.TermContext} {body : TypeScript.Body},
     Effect.lowerBody lowering term = .ok body →
     ∀ x ∈ JavaScript.declaredNames (Effect.statementsOf body), x ∈ term.boundNames ∧
-      x ≠ "undefined" ∧ ∀ scope, Effect.ownNames scope term → x ∉ scope := by
+      ∀ scope, Effect.ownNames scope term → x ∉ scope := by
   cases term with
   | bind name value rest =>
     intro _ body lowered x hx
     simp only [Effect.lowerBody] at lowered
     split at lowered <;> [cases lowered; skip]
-    rename_i free
     obtain ⟨restBody, loweredRest, lowered⟩ := except_bind_eq_ok lowered
     obtain ⟨_, _, lowered⟩ := except_bind_eq_ok lowered
     simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
@@ -1001,9 +1025,9 @@ theorem declaredNames_of_lowerBody {term : Term} :
     simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
       decide_eq_false_iff_not]
     rcases hx with rfl | hrest
-    · exact ⟨List.mem_cons_self, fun h ↦ free (by subst h; rfl), fun _ own ↦ own.1.1⟩
-    · obtain ⟨hb, hu, hs⟩ := declaredNames_of_lowerBody loweredRest x hrest
-      exact ⟨List.mem_cons_of_mem _ (List.mem_append_right _ hb), hu,
+    · exact ⟨List.mem_cons_self, fun _ own ↦ own.1.1⟩
+    · obtain ⟨hb, hs⟩ := declaredNames_of_lowerBody loweredRest x hrest
+      exact ⟨List.mem_cons_of_mem _ (List.mem_append_right _ hb),
         fun _ own m ↦ hs _ own.2 (List.mem_cons_of_mem _ m)⟩
   | morphism inner => exact declaredNames_of_lowerBody (term := inner)
   | _ =>
@@ -1062,32 +1086,30 @@ theorem representsFunction_of_binders {lowering : Effect.TermContext}
       (∀ trailing, bindParameters? allParameters (prefixArgs ++ trailing) =
         (bindParameters? remainingParameters trailing).map (· ++ prefixBound)) →
       (∀ entry ∈ prefixBound, entry.1 ∈ names) →
-      (∀ entry ∈ prefixBound, entry.1 ≠ "undefined") →
       RepresentsContext host representation (prefixBound ++ captured) context values →
       Effect.ownNames ((binders.flatMap fun b ↦ Effect.boundOf b.pattern) ++ context.map (·.1))
         term →
       binders.all (·.pattern.covered) →
       (binders.flatMap fun binder ↦ Effect.boundOf binder.pattern) ⊆ names →
-      List.Forall₂ (fun binder parameter ↦ "undefined" ∉ Effect.boundOf binder.pattern ∧
-        ∃ binding type, Effect.bindingOf binder.pattern = .ok binding ∧
-          parameter = .mk binding type) binders remainingParameters →
+      List.Forall₂ (fun binder parameter ↦ ∃ binding type,
+        Effect.bindingOf binder.pattern = .ok binding ∧ parameter = .mk binding type)
+        binders remainingParameters →
       denoteBinders interpretation.types
         (fun extended codomain ↦ Term.denote interpretation extended term codomain) context
         binders domains codomain = some meaning →
       RepresentsFunction host representation domains true (.closure captured allParameters
         arrowBody) prefixArgs codomain (Represents host representation codomain) (meaning values)
   | [], [], prefixArgs, prefixBound, context, values, .nil, codomain, meaning, bindsPrefix,
-    prefixNamed, prefixFree, represented, own, _, _, .nil, denoted => by
+    prefixNamed, represented, own, _, _, .nil, denoted => by
     intro this extra _
     obtain ⟨result, evaluated, represents⟩ := sound _ _ _ _ primitivesSub globalsSub bodyNamesSub
-      (env.extend host representation prefixNamed prefixFree) context values represented
+      (env.extend host representation prefixNamed) context values represented
       (by simpa using own) _ _ denoted
     refine ⟨result, .closure ?_ (evaluatesBody _ _ evaluated), represents⟩
     rw [bindsPrefix extra]; simp [bindParameters?]
   | binder :: rest, _ :: restParameters, prefixArgs, prefixBound, context, values,
-    .cons domain restDomains, codomain, meaning, bindsPrefix, prefixNamed, prefixFree, represented,
-    own, covered, bindersNamesSub, .cons ⟨free, binding, _, bound, paramEq⟩ restLowered,
-    denoted => by
+    .cons domain restDomains, codomain, meaning, bindsPrefix, prefixNamed, represented, own,
+    covered, bindersNamesSub, .cons ⟨binding, _, bound, paramEq⟩ restLowered, denoted => by
     subst paramEq
     simp only [List.all_cons, Bool.and_eq_true] at covered
     simp only [List.flatMap_cons, List.append_subset] at bindersNamesSub
@@ -1117,7 +1139,7 @@ theorem representsFunction_of_binders {lowering : Effect.TermContext}
           · exact .inr hc) own
     refine representsFunction_of_binders sound evaluatesBody primitivesSub globalsSub
       bodyNamesSub env (prefixArgs := prefixArgs ++ [argument])
-      (prefixBound := boundEnvironment ++ prefixBound) ?_ ?_ ?_
+      (prefixBound := boundEnvironment ++ prefixBound) ?_ ?_
       (by simpa [List.append_assoc] using extendedRepresented) ownNext
       covered.2 bindersNamesSub.2 restLowered restDenoted
     · intro trailing
@@ -1127,14 +1149,10 @@ theorem representsFunction_of_binders {lowering : Effect.TermContext}
     · intro entry member
       exact (List.mem_append.mp member).elim (fun h ↦ bindersNamesSub.1 (boundNamed entry h))
         (prefixNamed entry)
-    · intro entry member same
-      exact (List.mem_append.mp member).elim
-        (fun h ↦ free (by simpa [same] using boundNamed entry h))
-        (fun h ↦ prefixFree entry h same)
-  | [], [], _, _, _, _, .cons _ _, _, _, _, _, _, _, _, _, _, _, denoted
-  | _ :: _, _ :: _, _, _, _, _, .nil, _, _, _, _, _, _, _, _, _, _, denoted => by cases denoted
-  | [], _ :: _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _
-  | _ :: _, [], _, _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _ => by cases shape
+  | [], [], _, _, _, _, .cons _ _, _, _, _, _, _, _, _, _, _, denoted
+  | _ :: _, _ :: _, _, _, _, _, .nil, _, _, _, _, _, _, _, _, _, denoted => by cases denoted
+  | [], _ :: _, _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _
+  | _ :: _, [], _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _ => by cases shape
 
 mutual
 
@@ -1169,7 +1187,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
   | .unit, _, _, lowered => by
     simp only [Effect.lowerBody, pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
     intro _ _ _ _ _ _ _ env _ _ _ _ type meaning denoted
-    cases type <;> cases denoted; exact ⟨_, .undefined env.unbound, rfl⟩
+    cases type <;> cases denoted; exact ⟨_, .literal, rfl⟩
   | .array elements, _, covered, lowered => by
     simp only [Term.covered] at covered
     simp only [Effect.lowerBody] at lowered
@@ -1351,13 +1369,11 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
           exact ⟨r, .closure rfl (evaluatesBody _ _ e), rep⟩
     · exact representsFunction_of_binders host representation sound evaluatesBody primitivesSub
         globalsSub namesSub.2 env (prefixArgs := []) (prefixBound := []) (fun _ ↦ by simp)
-        (by simp) (by simp) represented own.2 covered.1 namesSub.1 bindersLowered denoted
+        (by simp) represented own.2 covered.1 namesSub.1 bindersLowered denoted
   | .bind name value term, _, covered, lowered => by
     simp only [Term.covered, Bool.and_eq_true] at covered
     simp only [Effect.lowerBody, filter_readers readers] at lowered
     split at lowered <;> [cases lowered; skip]
-    rename_i free
-    have freeUndef : name ≠ "undefined" := fun h ↦ free (by subst h; rfl)
     obtain ⟨rest, loweredTerm, lowered⟩ := except_bind_eq_ok lowered
     obtain ⟨valueBody, loweredValue, lowered⟩ := except_bind_eq_ok lowered
     simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
@@ -1372,24 +1388,21 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     obtain ⟨_, vd, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨_, td, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
     have declared := declaredNames_of_lowerBody loweredTerm
-    have hNotDup := fun m ↦ (declared name m).2.2 _ own.2 List.mem_cons_self
+    have hNotDup := fun m ↦ (declared name m).2 _ own.2 List.mem_cons_self
     have hBlockedNames : ∀ b ∈ name :: JavaScript.declaredNames (Effect.statementsOf rest), b ∈ _ :=
       List.forall_mem_cons.mpr ⟨nSub.1, fun b hr ↦ nSub.2.2 (declared b hr).1⟩
-    have hBlockedUndef := List.not_mem_cons_of_ne_of_not_mem (Ne.symm freeUndef)
-      fun hr ↦ (declared _ hr).2.1 rfl
     have hBlockedCtx : ∀ b ∈ name :: JavaScript.declaredNames (Effect.statementsOf rest),
         b ∉ context.map (·.1) := List.forall_mem_cons.mpr
-      ⟨own.1.1, fun b hr mc ↦ (declared b hr).2.2 _ own.2 (List.mem_cons_of_mem _ mc)⟩
+      ⟨own.1.1, fun b hr mc ↦ (declared b hr).2 _ own.2 (List.mem_cons_of_mem _ mc)⟩
     obtain ⟨bound, ve, vr⟩ := vs _ _ _ _ pSub.1 gSub.1 nSub.2.1
-      (env.maskEnv host representation hBlockedNames hBlockedUndef) _ _
+      (env.maskEnv host representation hBlockedNames) _ _
       (representsContext_mask host representation rep hBlockedCtx) own.1.2 _ _ vd
     have extEnv := env.extend host representation (extra := [(name, bound)])
       (fun _ m ↦ by simp only [List.mem_singleton] at m; exact m ▸ nSub.1)
-      (fun _ m ↦ by simp only [List.mem_singleton] at m; exact m ▸ freeUndef)
     obtain ⟨res, e, r⟩ := ts _ _ _ _ pSub.2 gSub.2 nSub.2.2 extEnv _ _
       (representsContext_cons host representation rep vr) own.2 _ _ td
     exact ⟨res, .callParenthesized (.call (by simp) (by simp) .arrow .nil (.closure rfl
-      (.block (.constant hNotDup hBlockedUndef ve (evaluatesStatements_of_evaluates host e))))), r⟩
+      (.block (.constant hNotDup ve (evaluatesStatements_of_evaluates host e))))), r⟩
   | .construct reference carrier fields, body, covered, lowered => by
     simp only [Term.covered, Bool.and_eq_true, decide_eq_true_eq] at covered
     obtain ⟨properties, constructor, loweredFields, emptyLowered, shape⟩ :=
@@ -1517,8 +1530,10 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       simp only [List.nil_append, mask_nil] at evaluated
       exact evaluates_call host evaluated .nil fun this ↦ by simpa using calls this [] (.inr rfl)
     | cons first rest =>
-      simp only [Term.covered, Bool.and_eq_true] at covered
-      simp only [Effect.lowerBody] at lowered
+      simp only [Term.covered, Bool.and_eq_true, Bool.not_eq_true'] at covered
+      obtain ⟨⟨notUnit, functionCovered⟩, argumentsCovered⟩ := covered
+      have covered := And.intro functionCovered argumentsCovered
+      simp only [Effect.lowerBody, notUnit, Bool.false_eq_true, ↓reduceIte] at lowered
       obtain ⟨functionBody, loweredFunction, lowered⟩ := except_bind_eq_ok lowered
       obtain ⟨expressions, loweredArguments, lowered⟩ := except_bind_eq_ok lowered
       simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
@@ -1567,35 +1582,52 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
   | .primitive primitive terms, body, covered, lowered => by
     simp only [Effect.lowerBody] at lowered
     obtain ⟨expressions, loweredTerms, lowered⟩ := except_bind_eq_ok lowered
-    obtain ⟨expression, writes, rfl⟩ :
-        ∃ expression, Writes primitive expressions expression ∧ body = .expression expression := by
-      cases ruled : Effect.rule primitive with
-      | unavailable _ => simp only [ruled] at lowered; cases lowered
-      | implemented template trust =>
-        cases instantiated : template.instantiate expressions with
-        | error failure => cases failure; simp only [ruled, instantiated] at lowered; cases lowered
-        | ok expression =>
-          simp only [ruled, instantiated, pure, Except.pure, Except.ok.injEq] at lowered
-          exact ⟨expression, ⟨template, trust, ruled, instantiated⟩, lowered.symm⟩
-    intro _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented own type meaning denoted
-    simp only [Term.primitives, List.cons_subset] at primitivesSub
-    by_cases literal : primitive = .rationalLiteral
-    · subst literal
-      obtain ⟨n, rfl⟩ : ∃ n, terms = [.natural n] := by
-        rcases terms with _ | ⟨term, _ | ⟨_, _⟩⟩
-        all_goals try cases term
-        all_goals simp [Term.covered] at covered ⊢
-      simp only [Effect.lowerTerms, Effect.lowerBody, Effect.expressionOf, bind, Except.bind, pure,
-        Except.pure, Except.ok.injEq] at loweredTerms
-      subst loweredTerms
-      cases type <;> cases denoted
-      exact env.assumed _ primitivesSub.1 _ n expression writes
-    · have coveredAll : Term.coveredAll terms := by
-        cases primitive <;> first | exact absurd rfl literal | exact covered
-      have sounds := forall₂_sound_of_lowerTerms readers terms expressions coveredAll loweredTerms
-      exact keeps_primitive host representation literal (forall₂_keeps_of_forall₂_sound host
-        representation env represented sounds primitivesSub.2 globalsSub namesSub own) writes
-        (env.assumed primitive primitivesSub.1) type meaning denoted
+    have sounds : Term.coveredAll terms → List.Forall₂ (Sound host representation lowering) terms
+        expressions := fun coveredAll ↦
+      forall₂_sound_of_lowerTerms readers terms expressions coveredAll loweredTerms
+    -- The expression that the rule writes keeps the meaning of the application.
+    have ruled : ∀ {expression}, Writes primitive expressions expression →
+        Sound host representation lowering (.primitive primitive terms) expression := by
+      intro expression writes _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented own
+        type meaning denoted
+      simp only [Term.primitives, List.cons_subset] at primitivesSub
+      by_cases literal : primitive = .rationalLiteral
+      · subst literal
+        obtain ⟨n, rfl⟩ : ∃ n, terms = [.natural n] := by
+          rcases terms with _ | ⟨term, _ | ⟨_, _⟩⟩
+          all_goals try cases term
+          all_goals simp [Term.covered] at covered ⊢
+        simp only [Effect.lowerTerms, Effect.lowerBody, Effect.expressionOf, bind, Except.bind,
+          pure, Except.pure, Except.ok.injEq] at loweredTerms
+        subst loweredTerms
+        cases type <;> cases denoted
+        exact env.assumed _ primitivesSub.1 _ n expression writes
+      · have coveredAll : Term.coveredAll terms := by
+          cases primitive <;> first | exact absurd rfl literal | exact covered
+        exact keeps_primitive host representation literal (forall₂_keeps_of_forall₂_sound host
+          representation env represented (sounds coveredAll) primitivesSub.2 globalsSub namesSub
+          own) writes (env.assumed primitive primitivesSub.1) type meaning denoted
+    split at lowered
+    · split_ifs at lowered
+      · obtain ⟨_, writes, rfl⟩ := ruleBodyOf_eq lowered
+        exact ruled writes
+      -- A choice of two blocks evaluates the condition that the rule writes to the value of the
+      -- branch that it chooses.
+      · simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
+        intro _ _ _ environment primitivesSub globalsSub namesSub env _ _ represented own type
+          meaning denoted
+        obtain ⟨value, evaluated, represents⟩ := ruled writes_booleanCond _ _ _ _ primitivesSub
+          globalsSub namesSub env _ _ represented own type meaning denoted
+        refine ⟨value, .callParenthesized (.call (by simp) (by simp) .arrow .nil
+          (.closure rfl (.block ?_))), represents⟩
+        have unmasked : mask (declaredNames []) environment = environment := mask_nil _
+        cases evaluated with
+        | conditionalTrue condition branch | conditionalFalse condition branch =>
+          exact .ifElse (by simpa only [List.nil_append, unmasked] using condition)
+            (by simpa only [List.nil_append, unmasked, cond] using
+              evaluatesStatements_tailOf host branch)
+    · obtain ⟨_, writes, rfl⟩ := ruleBodyOf_eq lowered
+      exact ruled writes
   | .sample _, _, covered, _ | .natural _, _, covered, _ | .functorMap _ _, _, covered, _ => by
     simp [Term.covered] at covered
 
@@ -1711,9 +1743,6 @@ theorem evaluates_append_mask {scope environment : Environment} {blocked : List 
     | identifier looked =>
       exact .identifier ((lookup_append_of_absent absent).trans
         ((lookup_mask_of_absent unmasked).trans looked))
-    | undefined looked =>
-      exact .undefined ((lookup_append_of_absent absent).trans
-        ((lookup_mask_of_absent unmasked).trans looked))
 
 /-- A term free of capture in a module binds no name that the expression of a declaration of the
 module among those that it names, or the constructor of a structure or of a bundled structure of the
@@ -1779,8 +1808,7 @@ semantic type in a context whose variables an environment represents, the expres
 evaluates in the environment to a value that represents the meaning, given the model of JavaScript,
 the assumption of the rule of every primitive that the term applies, the representation in the
 environment of every declaration of the theory that the term names, at the number of arguments it
-gives it, of every structure of the theory, and of every bundled structure, and an environment that
-binds no name {lit}`undefined`. -/
+gives it, of every structure of the theory, and of every bundled structure. -/
 theorem computes_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.readers = [])
     {term : Term} (covered : term.covered) (free : term.captureFree interpretation lowering.module)
     {body : TypeScript.Body} (lowered : Effect.lowerBody lowering term = .ok body)
@@ -1793,7 +1821,6 @@ theorem computes_of_lowerBody {lowering : Effect.TermContext} (readers : lowerin
     (bundled : ∀ reference ∈ interpretation.bundles, Bundle host lowering environment reference)
     {context : Context} {values : context.Denotation interpretation.types}
     (represented : RepresentsContext host representation environment context values)
-    (unbound : environment.lookup "undefined" = none)
     (own : Effect.ownNames (context.map (·.1)) term)
     {type : SemanticType} {meaning : context.Denotation interpretation.types →
       type.Denotation interpretation.types}
@@ -1809,7 +1836,7 @@ theorem computes_of_lowerBody {lowering : Effect.TermContext} (readers : lowerin
     (List.Subset.refl _)
     ⟨assumed, fun g mg s b i hb ↦ (ext s b i hb).1 g mg,
       fun r x fx s b i hb ↦ (ext s b i hb).2.1 r x fx,
-      fun r mr s b i hb ↦ (ext s b i hb).2.2 r mr, unbound⟩
+      fun r mr s b i hb ↦ (ext s b i hb).2.2 r mr⟩
     context values represented own type meaning denoted
 
 end Translator.Certificate

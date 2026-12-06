@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -137,6 +137,8 @@ def Statement.symbols : Statement → List (Symbol × Usage)
       members.flatMap Member.symbols
   | .expression _ inner | .returnIf inner | .«return» inner => inner.symbols
   | .returnWhen condition value => condition.symbols ++ value.symbols
+  | .ifElse condition whenTrue whenFalse =>
+    condition.symbols ++ whenTrue.flatMap Statement.symbols ++ whenFalse.flatMap Statement.symbols
   | .function _ _ _ overloads typeParameters parameters _ result statements =>
     overloads.flatMap Member.symbols ++ typeParameters.flatMap TypeParameter.symbols ++
       parameters.flatMap Parameter.symbols ++ result.symbols ++

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -21,8 +21,9 @@ the streams it takes, which it passes on to the streams it gives, as {lit}`Strea
 does; the signature without its last parameter, which gives a function of a stream, where its last
 parameter is a stream, so that a stream pipes into the function; and the signature without its
 first parameter, as {lit}`Function.dual` of Effect gives it, where the function is an operation on
-a type, a function of two or more parameters whose first parameter has the type of its result or
-another type of the same declaration.
+a type of the domain, a function of two or more parameters whose first parameter has the type of its
+result or another type of the same declaration, and is no boolean, natural number, string,
+character, or value of the type of one value, which a pipe of Effect never carries as its subject.
 
 ## Implementation Notes
 
@@ -204,8 +205,9 @@ inductive FunctionForm where
 
 /-- Gives the form that a function of its parameters and its result takes in TypeScript: a second
 signature without its last parameter where the parameter is a stream, a second signature without its
-first parameter where the function has more than one parameter and the first is of the type of the
-result or of the same declaration, and one signature otherwise. -/
+first parameter where the function has more than one parameter and the first is of a type of the
+domain, no boolean, natural number, string, character, or value of the type of one value, of the
+type of the result or of the same declaration, and one signature otherwise. -/
 def formOf (parameters : List Core.NamedType) (result : Core.TypeTerm) : FunctionForm :=
   match parameters with
   | [] => .plain
@@ -215,7 +217,7 @@ def formOf (parameters : List Core.NamedType) (result : Core.TypeTerm) : Functio
       | .mk _ (.stream _) | .mk _ (.sequence _) => true
       | _ => false
     if parameters.getLast?.any isStream then .pipeable
-    else if !rest.isEmpty &&
+    else if !rest.isEmpty && !firstType matches .boolean | .natural | .string | .character | .unit &&
         (firstType == result || (headOf firstType).isSome && headOf firstType == headOf result)
     then .dual
     else .plain

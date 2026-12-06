@@ -58,6 +58,7 @@ def Literal.print : Literal → String
   | .number value => toString value
   | .bigInt value => s!"{value}n"
   | .boolean value => toString value
+  | .undefined => "undefined"
 
 /-- Gives the text of an operator of two operands. -/
 def BinaryOperator.print : BinaryOperator → String
@@ -297,6 +298,9 @@ def Statement.print : Statement → String
   | .returnIf condition => s!"if ({condition.print}) \{\nreturn;\n}\n"
   | .returnWhen condition value => s!"if ({condition.print}) return {value.print};\n"
   | .«return» value => s!"return {value.print};\n"
+  | .ifElse condition whenTrue whenFalse =>
+    s!"if ({condition.print}) \{\n{Statement.printBlock whenTrue}} else \{\n\
+      {Statement.printBlock whenFalse}}\n"
   | .function documentation exported name overloads typeParameters parameters optional result
       statements =>
     let export_ := printExport exported
