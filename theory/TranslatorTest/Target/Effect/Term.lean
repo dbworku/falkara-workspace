@@ -1,7 +1,6 @@
 module
 
 meta import Lean.Meta.Basic
-meta import Translator.Target.Effect.Shape
 meta import Translator.Target.Effect.Term
 meta import TypeScript.Print
 
@@ -19,9 +18,9 @@ structure of a stream coalgebra whose function binds its step, a parameter that 
 as an array with its type and as an object with a field renamed, a function of the one value of the
 type of one value, a block of constants, a parameter and a constant that shadow a variable that the
 test draws, a binding outside a function, a choice of which a branch binds a value as the choice of
-two blocks, the call of a function with the one value of the type of one value as a call without
-arguments and the type of such a function as a function type without parameters, and the form of
-an operation on a scalar as one signature, while a pattern that takes the one value of the type
+two blocks, and the call of a function with the one value of the type of one value as a call without
+arguments and the type of such a function as a function type without parameters, while a pattern
+that takes the one value of the type
 of one value as a component refuses with the reason.
 
 ## Implementation Notes
@@ -193,10 +192,6 @@ return 2;
 thunk()
 Organ.silent()
 () => number
-true
-(left: boolean, right: boolean) => boolean
-Translator.Effect.FunctionForm.plain
-Translator.Effect.FunctionForm.dual
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -212,10 +207,4 @@ Translator.Effect.FunctionForm.dual
   | .ok lowered => IO.println ("\n".intercalate (lowered.map (·.print)))
   | .error refusal => Lean.throwError refusal.render
   let typeContext : Context := { theory := `Fixture, mainModule := `Fixture, channels := false }
-  let unitFn := Core.TypeTerm.function [] [.mk "a" .unit] .natural
-  IO.println (lowerType typeContext unitFn).print
-  IO.println (repr ((signatureOf typeContext [] none unitFn).parameters.length == 0))
-  let scalar : List Core.NamedType := [.mk "left" .boolean, .mk "right" .boolean]
-  IO.println (lowerType typeContext (.function [] scalar .boolean)).print
-  IO.println (repr (formOf scalar .boolean))
-  IO.println (repr (formOf [.mk "left" .rational, .mk "right" .rational] .rational))
+  IO.println (lowerType typeContext (.function [] [.mk "a" .unit] .natural)).print

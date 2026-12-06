@@ -278,56 +278,42 @@ private def etaExpand (rules : List Translation.Rule) (type expression : Lean.Ex
       Lean.Meta.mkLambdaFVars #[parameter] (← etaExpand rules (body.instantiate1 parameter)
         (pushApp expression parameter) count)
 
-/-- A pattern that takes a pair apart, whose every component that it binds is an expression that a
-matcher takes apart, before the alternative of the matcher takes the components. -/
-private inductive Split where
-  /-- A component that the pattern binds. -/
-  | leaf (expression : Lean.Expr)
+/-- A pattern tree that takes pairs apart, with leaves holding expressions or parameter indices. -/
+private inductive PairTree (α : Type) where
+  /-- A leaf component that the pattern binds. -/
+  | leaf (value : α)
   /-- A pair taken apart, with the names of its fields where its type names them. -/
-  | pair (fields : Option (List (Lean.Name × String))) (first second : Split)
+  | pair (fields : Option (List (Lean.Name × String))) (first second : PairTree α)
 
-/-- Takes apart the component of a pattern that is an expression into two components, or gives none
-where the pattern binds no such component. -/
-private def Split.split? (target first second : Lean.Expr)
-    (fields : Option (List (Lean.Name × String))) : Split → Option Split
+/-- Takes apart the leaf matching {lit}`target` into two components, or gives none if absent. -/
+private def PairTree.split? (target first second : Lean.Expr)
+    (fields : Option (List (Lean.Name × String))) : PairTree Lean.Expr → Option (PairTree Lean.Expr)
   | .leaf expression =>
     if expression == target then some (.pair fields (.leaf first) (.leaf second)) else none
   | .pair pairFields left right =>
-    match left.split? target first second fields with
-    | some left => some (.pair pairFields left right)
-    | none => (right.split? target first second fields).map (.pair pairFields left ·)
+    (left.split? target first second fields).map (.pair pairFields · right) |>.orElse fun _ ↦
+      (right.split? target first second fields).map (.pair pairFields left ·)
 
-/-- A pattern that takes a pair apart, whose every component that it binds is the index of the
-parameter of the alternative of a matcher that takes it. -/
-private inductive Leaves where
-  /-- A component that the pattern binds, by the index of its parameter. -/
-  | leaf (index : Nat)
-  /-- A pair taken apart, with the names of its fields where its type names them. -/
-  | pair (fields : Option (List (Lean.Name × String))) (first second : Leaves)
-
-/-- Gives the pattern whose every component is the index of the argument that it is, or none where
-a component is no argument. -/
-private def Split.indexed (arguments : Array Lean.Expr) : Split → Option Leaves
-  | .leaf expression => (arguments.findIdx? (· == expression)).map .leaf
+/-- Replaces each leaf by a fallible function. -/
+private def PairTree.mapOption {α β : Type} (f : α → Option β) : PairTree α → Option (PairTree β)
+  | .leaf value => (f value).map .leaf
   | .pair fields first second => do
-    return .pair fields (← first.indexed arguments) (← second.indexed arguments)
+    return .pair fields (← first.mapOption f) (← second.mapOption f)
 
-/-- Gives the indices of the components that a pattern binds, in order. -/
-private def Leaves.indices : Leaves → List Nat
-  | .leaf index => [index]
-  | .pair _ first second => first.indices ++ second.indices
+/-- Lists the leaf values of a pattern tree in order. -/
+private def PairTree.leaves {α : Type} : PairTree α → List α
+  | .leaf value => [value]
+  | .pair _ first second => first.leaves ++ second.leaves
 
 /-- Gives the pattern that binds every component to the name at its index. -/
-private def Leaves.named (names : Array Lean.Name) : Leaves → PairPattern
+private def PairTree.named (names : Array Lean.Name) : PairTree Nat → PairPattern
   | .leaf index => .name (names[index]?.getD .anonymous)
   | .pair fields first second => .pair fields (first.named names) (second.named names)
 
 /-- Reads the pattern by which the body of a matcher takes a pair apart, where the eliminator of the
-product takes apart a component of the pattern again and again until the alternative takes the
-components, giving the pattern and the arguments of the alternative, or none where the body is no
-such chain. -/
+product takes apart a component again and again until the alternative takes the components. -/
 private def splitOf (rules : List Translation.Rule) (alternative : Lean.Expr) :
-    Nat → Split → Lean.Expr → Lean.MetaM (Option (Split × Array Lean.Expr))
+    Nat → PairTree Lean.Expr → Lean.Expr → Lean.MetaM (Option (PairTree Lean.Expr × Array Lean.Expr))
   | 0, _, _ => return none
   | fuel + 1, split, body => do
     if body.getAppFn == alternative then return some (split, body.getAppArgs)
@@ -345,7 +331,7 @@ private def splitOf (rules : List Translation.Rule) (alternative : Lean.Expr) :
 again where they are pairs, giving its discriminant, its pattern by the indices of the parameters of
 its alternative, their number, and its alternative lambda. -/
 private def matchPair? (rules : List Translation.Rule) (fuel : Nat) (expression : Lean.Expr) :
-    Lean.MetaM (Option (Lean.Expr × Leaves × Nat × Lean.Expr)) := do
+    Lean.MetaM (Option (Lean.Expr × PairTree Nat × Nat × Lean.Expr)) := do
   let some matcher ← Lean.Meta.matchMatcherApp? expression | return none
   let (#[pair], #[alternative], #[{ numFields, numOverlaps := 0, hasUnitThunk := false }], #[]) :=
       (matcher.discrs, matcher.alts, matcher.altInfos, matcher.remaining)
@@ -360,8 +346,8 @@ private def matchPair? (rules : List Translation.Rule) (fuel : Nat) (expression 
       (matcher.params ++ #[matcher.motive] ++ matcher.discrs ++ matcher.alts)
   let some (split, arguments) ← splitOf rules alternative fuel (.leaf pair) body | return none
   unless arguments.size == numFields do return none
-  let some leaves := split.indexed arguments | return none
-  let indices := leaves.indices
+  let some leaves := split.mapOption (fun e ↦ arguments.findIdx? (· == e)) | return none
+  let indices := leaves.leaves
   unless indices.length == numFields && (List.range numFields).all indices.contains do
     return none
   return some (pair, leaves, numFields, alternative)

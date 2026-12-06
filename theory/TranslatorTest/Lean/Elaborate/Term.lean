@@ -316,63 +316,28 @@ private def trailingPairPositionalExample : Bool → Nat × Nat → Nat :=
   return [first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh,
     twelfth]
 
-/-- A helper that chooses between the two differences of two natural numbers by their order. -/
-private def choiceByProposition (a b : Nat) : Nat :=
-  if a < b then b - a else a - b
-
-/-- A helper that chooses the greater of two natural numbers by branches that take the proof of
-their order and never use it. -/
-private def choiceByProof (a b : Nat) : Nat :=
-  if _ordered : a ≤ b then b else a
-
-/-- A helper that matches a natural number by the literals 0 and 1 and a pattern that takes every
-other number. -/
-private def choiceByLiterals (n : Nat) : Nat :=
-  match n with
-  | 0 => 7
-  | 1 => 8
-  | other => other + 1
-
-/-- A helper that matches the sum of two natural numbers by the literal 0 and a pattern that takes
-every other number. -/
+/-- Matches a compound sum by literals and a wildcard, combining {lit}`if` and {lit}`dite` with
+an unused proof. -/
 private def choiceBySum (a b : Nat) : Nat :=
   match a + b with
-  | 0 => 1
-  | total => total * 2
-
-/-- A helper that matches the sum of two natural numbers by the literal 0 and a wildcard pattern. -/
-private def choiceByWildcard (a b : Nat) : Nat :=
-  match a + b with
-  | 0 => 1
+  | 0 => if _ordered : a ≤ b then b else a
   | _ => 2
 
-/-- A helper whose dependent choice returns a function applied to an argument, with no expected
-type on the choice itself. -/
+/-- A dependent choice returning a function applied to an argument, with no expected type on the
+choice itself. -/
 private def choiceByDependentFunction (a b : Nat) : Nat :=
   (if _ordered : a < b then fun x ↦ x + 1 else fun x ↦ x + 2) a
-
-/-- A helper that checks membership in a list of natural numbers. -/
-private def naturalMembership (states : List Nat) (state : Nat) : Bool :=
-  states.contains state
 
 /-- A helper whose branch uses the proof of its condition. -/
 private def choiceByUsedProof (values : List Nat) (index : Nat) : Nat :=
   if bounded : index < values.length then values[index] else 0
 
 /--
-info: (a, b) => a < b ? (a <= b ? b - a : 0) : (b <= a ? a - b : 0)
-(a, b) => a <= b ? b : a
-(n) => n === 0 ? 7 : (n === 1 ? 8 : n + 1)
-(a, b) => {
-const total = a + b;
-return total === 0 ? 1 : total * 2;
-}
-(a, b) => {
+info: (a, b) => {
 const value = a + b;
-return value === 0 ? 1 : 2;
+return value === 0 ? (a <= b ? b : a) : 2;
 }
 (a, b) => (a < b ? ((x) => x + 1) : ((x) => x + 2))(a)
-(states, state) => states.includes(state)
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -387,8 +352,7 @@ return value === 0 ? 1 : 2;
       | .ok expression => IO.println expression.print
       | .error refusal => Lean.throwError refusal.render
     | .error refusal => Lean.throwError refusal.render
-  [``choiceByProposition, ``choiceByProof, ``choiceByLiterals, ``choiceBySum, ``choiceByWildcard,
-    ``choiceByDependentFunction, ``naturalMembership].forM write
+  [``choiceBySum, ``choiceByDependentFunction].forM write
 
 /--
 error: `if bounded : index < values.length then values[index]

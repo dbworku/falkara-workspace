@@ -63,9 +63,9 @@ def Constructs (lowering : Effect.TermContext) (environment : Environment) (refe
 /-- The properties that read every field of an object from the property of its name of the object
 of {lit}`fields`, before properties of given values, evaluate to the fields and then those values,
 where the object holds every field. -/
-theorem evaluatesProperties_fields {environment : Environment} {object : List (String × Value)}
-    (looked : environment.lookup "fields" = some (.object object)) {rest : List TypeScript.Property}
-    {restValues : List (String × Value)}
+private theorem evaluatesProperties_fields {environment : Environment}
+    {object : List (String × Value)} (looked : environment.lookup "fields" = some (.object object))
+    {rest : List TypeScript.Property} {restValues : List (String × Value)}
     (evaluatedRest : EvaluatesProperties host environment rest restValues) :
     ∀ {values : List (String × Value)}, (∀ entry ∈ values, object.lookup entry.1 = some entry.2) →
       EvaluatesProperties host environment
@@ -80,7 +80,7 @@ theorem evaluatesProperties_fields {environment : Environment} {object : List (S
 /-- The primitive constructor that the translator writes for a bundled structure of distinct names
 of its fields gives, called on a literal object of a property for every name in order at any value
 of {lit}`this`, a value that holds every property of the object. -/
-theorem calls_of_primitive {function : Value} {names : List String}
+private theorem calls_of_primitive {function : Value} {names : List String}
     (primitive : Primitive host function names) (distinct : names.Nodup)
     {values : List (String × Value)} (named : values.map (·.1) = names) (this : Value) :
     ∃ result, Calls host function this [.object values.reverse] result ∧
@@ -117,105 +117,69 @@ theorem bundle_of_constructs {lowering : Effect.TermContext} {environment : Envi
   ⟨function, evaluated, fun _ named distinct this ↦
     calls_of_primitive host primitive distinct named this⟩
 
-/-- The declaration of the primitive constructor of a bundled structure that the translator writes
-gives the primitive constructor of the names of the fields of the structure, where, after any object
-of the fields, {lit}`pipe` of its root evaluates to a value and the brand of its root to a string,
-and neither the string nor {lit}`pipe` names a field. -/
-theorem primitive_of_declares {context : Effect.Context} {reference : Reference} {root : Root}
-    {typeParameters : List (TypeParameter Argument)} {fields : List (Field TypeTerm)}
-    {environment : Environment} {function : Value} {key : String}
-    (declared : Declares host environment
-      (Effect.primitiveOf context reference root typeParameters fields) function)
-    (pipeAbsent : "pipe" ∉ fields.map (·.name)) (keyAbsent : key ∉ fields.map (·.name))
-    (evaluated : ∀ object,
-      (∃ value, Evaluates host (("fields", object) :: environment)
-        (Effect.rootMembersOf context reference root).1 value) ∧
-      Evaluates host (("fields", object) :: environment)
-        (Effect.rootMembersOf context reference root).2 (.string key)) :
-    Primitive host function (fields.map (·.name)) := by
-  unfold Effect.primitiveOf Effect.fieldsArrow at declared
-  cases declared with
-  | constant arrow =>
-    cases arrow
-    exact ⟨_, _, _, _, key, rfl, pipeAbsent, keyAbsent, evaluated⟩
-
 /-- A name of at least six characters other than {lit}`fields` gives a name other than
 {lit}`fields` after any other name. -/
 private theorem append_ne_fields {first second : String} (long : 6 ≤ second.length)
-    (differ : second ≠ "fields") : first ++ second ≠ "fields" := by
-  intro same
+    (differ : second ≠ "fields") : first ++ second ≠ "fields" := fun same ↦ by
   have length := congrArg String.length same
   rw [String.length_append, show "fields".length = 6 by decide] at length
   exact differ (by simpa [String.length_eq_zero_iff.mp (by omega : first.length = 0)] using same)
 
-/-- The name of the brand of a root is not {lit}`fields`. -/
-theorem typeIdNameOf_ne_fields {reference : Reference} :
-    Effect.typeIdNameOf reference ≠ "fields" := by
-  unfold Effect.typeIdNameOf
-  split <;> first | decide | exact append_ne_fields (by decide) (by decide)
-
-/-- The name of {lit}`pipe` of a root is not {lit}`fields`. -/
-theorem pipeNameOf_ne_fields {reference : Reference} :
-    Effect.pipeNameOf reference ≠ "fields" := by
-  unfold Effect.pipeNameOf
-  split <;> first | decide | exact append_ne_fields (by decide) (by decide)
-
-/-- An expression naming a root member—either an identifier other than {lit}`fields` or an imported
-symbol—evaluates to the same value after binding {lit}`fields`. -/
-private theorem evaluates_theoryMember_cons_fields {theory main : Lean.Name} {label : Reference}
-    {member : String} (neFields : member ≠ "fields") {environment : Environment}
-    {object value : Value}
-    (eval : Evaluates host environment (Effect.theoryMemberOf theory main label member) value) :
-    Evaluates host (("fields", object) :: environment)
-      (Effect.theoryMemberOf theory main label member) value := by
-  unfold Effect.theoryMemberOf at eval ⊢
-  split at eval <;> simp_all only [↓reduceIte, Bool.false_eq_true]
+/-- Neither the {lit}`pipe` member nor the brand of a root is named {lit}`fields`. -/
+private theorem rootMember_cons_fields {environment : Environment} {object value : Value}
+    {expression : TypeScript.Expression}
+    (form : (∃ name, name ≠ "fields" ∧ expression = .identifier name) ∨
+      ∃ symbol, expression = .symbol symbol)
+    (eval : Evaluates host environment expression value) :
+    Evaluates host (("fields", object) :: environment) expression value := by
+  rcases form with ⟨name, neFields, rfl⟩ | ⟨symbol, rfl⟩
   · cases eval with
     | identifier looked =>
       exact .identifier (by simp only [List.lookup, beq_eq_false_iff_ne.mpr neFields, looked])
   · cases eval; exact .symbol
 
-/-- The declaration of the primitive constructor that the translator writes for a bundled structure
-that is its own root gives the primitive constructor of the names of the fields of the structure in
-an environment of the module of the root that binds {lit}`pipe` to a value and the brand to a
-string, where neither the string nor {lit}`pipe` names a field. -/
-theorem primitive_of_declares_own {context : Effect.Context} {reference : Reference}
-    {primitive guard : Documentation} {typeParameters : List (TypeParameter Argument)}
-    {fields : List (Field TypeTerm)} {environment : Environment} {function pipeValue : Value}
-    {key : String}
+/-- The declaration of the primitive constructor of a bundled structure that the translator writes
+gives the primitive constructor of the names of the fields of the structure, whether the structure
+is its own root or applies another root, where {lit}`pipe` evaluates to a value and the brand to a
+string that names no field, and {lit}`pipe` names no field. -/
+theorem primitive_of_declares {context : Effect.Context} {reference : Reference} {root : Root}
+    {typeParameters : List (TypeParameter Argument)} {fields : List (Field TypeTerm)}
+    {environment : Environment} {function pipeValue : Value} {key : String}
     (declared : Declares host environment
-      (Effect.primitiveOf context reference (.own primitive guard) typeParameters fields) function)
+      (Effect.primitiveOf context reference root typeParameters fields) function)
     (pipeAbsent : "pipe" ∉ fields.map (·.name)) (keyAbsent : key ∉ fields.map (·.name))
-    (piped : environment.lookup (Effect.pipeNameOf reference) = some pipeValue)
-    (branded : environment.lookup (Effect.typeIdNameOf reference) = some (.string key)) :
-    Primitive host function (fields.map (·.name)) :=
-  primitive_of_declares host declared pipeAbsent keyAbsent fun _ ↦
-    ⟨⟨pipeValue, .identifier (by
-      simp only [List.lookup, beq_eq_false_iff_ne.mpr pipeNameOf_ne_fields, piped])⟩,
-      .identifier (by
-        simp only [List.lookup, beq_eq_false_iff_ne.mpr typeIdNameOf_ne_fields, branded])⟩
-
-/-- The declaration of the primitive constructor that the translator writes for a bundled structure
-that applies a root gives the primitive constructor of the names of the fields of the structure,
-where {lit}`pipe` evaluates to a value and the brand to a string that names no field, and
-{lit}`pipe` names no field. -/
-theorem primitive_of_declares_label {context : Effect.Context} {reference label : Reference}
-    {primitive : Documentation} {typeParameters : List (TypeParameter Argument)}
-    {fields : List (Field TypeTerm)} {environment : Environment} {function pipeValue : Value}
-    {key : String}
-    (declared : Declares host environment
-      (Effect.primitiveOf context reference (.label label primitive) typeParameters fields)
-      function)
-    (pipeAbsent : "pipe" ∉ fields.map (·.name)) (keyAbsent : key ∉ fields.map (·.name))
-    (piped : Evaluates host environment
-      (Effect.theoryMemberOf context.theory context.mainModule label (Effect.pipeNameOf label))
-      pipeValue)
-    (branded : Evaluates host environment
-      (Effect.theoryMemberOf context.theory context.mainModule label (Effect.typeIdNameOf label))
+    (piped : Evaluates host environment (Effect.rootMembersOf context reference root).1 pipeValue)
+    (branded : Evaluates host environment (Effect.rootMembersOf context reference root).2
       (.string key)) :
-    Primitive host function (fields.map (·.name)) :=
-  primitive_of_declares host declared pipeAbsent keyAbsent fun _ ↦
-    ⟨⟨pipeValue, evaluates_theoryMember_cons_fields host pipeNameOf_ne_fields piped⟩,
-      evaluates_theoryMember_cons_fields host typeIdNameOf_ne_fields branded⟩
+    Primitive host function (fields.map (·.name)) := by
+  have neFields : ∀ r : Reference,
+      Effect.pipeNameOf r ≠ "fields" ∧ Effect.typeIdNameOf r ≠ "fields" := fun r ↦ by
+    constructor
+    · unfold Effect.pipeNameOf
+      split <;> first | decide | exact append_ne_fields (by decide) (by decide)
+    · unfold Effect.typeIdNameOf
+      split <;> first | decide | exact append_ne_fields (by decide) (by decide)
+  have memberForm : ∀ member, member ≠ "fields" → ∀ r : Reference,
+      (∃ name, name ≠ "fields" ∧
+        Effect.theoryMemberOf context.theory context.mainModule r member = .identifier name) ∨
+      ∃ symbol,
+        Effect.theoryMemberOf context.theory context.mainModule r member = .symbol symbol := by
+    intro member neF r; unfold Effect.theoryMemberOf
+    split
+    · exact .inl ⟨member, neF, rfl⟩
+    · exact .inr ⟨_, rfl⟩
+  unfold Effect.primitiveOf Effect.fieldsArrow at declared
+  cases declared with
+  | constant arrow =>
+    cases arrow
+    refine ⟨_, _, _, _, key, rfl, pipeAbsent, keyAbsent, fun object ↦ ?_⟩
+    cases root with
+    | own _ _ =>
+      exact ⟨⟨pipeValue, rootMember_cons_fields host (.inl ⟨_, (neFields reference).1, rfl⟩) piped⟩,
+        rootMember_cons_fields host (.inl ⟨_, (neFields reference).2, rfl⟩) branded⟩
+    | label label _ =>
+      exact ⟨⟨pipeValue, rootMember_cons_fields host
+          (memberForm _ (neFields label).1 label) piped⟩,
+        rootMember_cons_fields host (memberForm _ (neFields label).2 label) branded⟩
 
 end Translator.Certificate
