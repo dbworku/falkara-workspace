@@ -251,7 +251,7 @@ readonly str: (v: V) => readonly [B, V];
 
 /--
 info: const ClockworkTypeId = '~@geometry/Clockwork';
-const ClockworkPrototype: Pipeable.Pipeable & { readonly [ClockworkTypeId]: typeof ClockworkTypeId } = { ...Pipeable.Prototype, [ClockworkTypeId]: ClockworkTypeId };
+const ClockworkPrototype: Pipeable.Pipeable & { readonly [ClockworkTypeId]: typeof ClockworkTypeId } = { pipe: Pipeable.Prototype.pipe, [ClockworkTypeId]: ClockworkTypeId };
 
 /** A clockwork that moves every state by a functor. */
 export interface Clockwork<out F extends HKT.TypeLambda, in out V> extends Pipeable.Pipeable {
@@ -267,7 +267,7 @@ readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
 }): Clockwork<F, V> => clockworkOf(fields);
 
 /** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
-export const clockworkOf = <Fields extends { readonly str: (v: never) => unknown }>(fields: Fields): Fields & typeof ClockworkPrototype => ({ ...ClockworkPrototype, ...fields });
+export const clockworkOf = <Fields extends { readonly str: (v: never) => unknown }>(fields: Fields): { readonly str: Fields['str'] } & typeof ClockworkPrototype => ({ pipe: Pipeable.Prototype.pipe, [ClockworkTypeId]: ClockworkTypeId, str: fields.str });
 
 /** Tells whether a value is a clockwork. */
 export const isClockwork = (u: unknown): u is Clockwork<HKT.TypeLambda, unknown> => Predicate.hasProperty(u, ClockworkTypeId);
@@ -343,7 +343,7 @@ readonly type: HKT.Kind<Follower, never, never, never, HKT.Kind<Driver, never, n
 
 /--
 info: const LanternTypeId = '~@geometry/Lantern';
-const LanternPrototype: Pipeable.Pipeable & { readonly [LanternTypeId]: typeof LanternTypeId } = { ...Pipeable.Prototype, [LanternTypeId]: LanternTypeId };
+const LanternPrototype: Pipeable.Pipeable & { readonly [LanternTypeId]: typeof LanternTypeId } = { pipe: Pipeable.Prototype.pipe, [LanternTypeId]: LanternTypeId };
 
 /** A lantern, a lamp that shows a light. */
 export interface Lantern<out Shade> extends Pipeable.Pipeable {
@@ -359,7 +359,7 @@ readonly beam: Shade;
 }): Lantern<Shade> => lanternOf(fields);
 
 /** Creates a lantern from its fields, as every other constructor of a lantern does. */
-export const lanternOf = <Fields extends { readonly beam: unknown }>(fields: Fields): Fields & typeof LanternPrototype => ({ ...LanternPrototype, ...fields });
+export const lanternOf = <Fields extends { readonly beam: unknown }>(fields: Fields): { readonly beam: Fields['beam'] } & typeof LanternPrototype => ({ pipe: Pipeable.Prototype.pipe, [LanternTypeId]: LanternTypeId, beam: fields.beam });
 
 /** Tells whether a value is a lantern. */
 export const isLantern = (u: unknown): u is Lantern<unknown> => Predicate.hasProperty(u, LanternTypeId);

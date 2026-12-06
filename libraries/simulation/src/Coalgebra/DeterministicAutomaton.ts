@@ -1,5 +1,5 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.DeterministicAutomaton`, so every change by hand is lost when the translator runs.
-import { Effect, Function, type HKT, Stream } from 'effect';
+import { Effect, type HKT, Stream } from 'effect';
 
 import * as Coalgebra from '#src/Coalgebra';
 import * as MealyMachine from '#src/Coalgebra/MealyMachine';
@@ -96,10 +96,14 @@ export function behavior<Input, Output, State, E, R>(
   | ((inputs: Stream.Stream<Input, E, R>) => Stream.Stream<Output, E, R>) {
   if (inputs === undefined) return (piped) => behavior(automaton, state, piped);
   return Stream.map(
-    Stream.scan(inputs, Function.constant(state), (current: State, input: Input) => {
-      const step = automaton.structure(current);
-      return step.next(input);
-    }),
+    Stream.scan(
+      inputs,
+      () => state,
+      (current: State, input: Input) => {
+        const step = automaton.structure(current);
+        return step.next(input);
+      },
+    ),
     (current: State) => {
       const step = automaton.structure(current);
       return step.output;
@@ -112,58 +116,71 @@ export function behavior<Input, Output, State, E, R>(
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
  */
-export const mapOutput: {
-  <Input, Output, MappedOutput, State, Monad extends HKT.TypeLambda>(
-    automaton: DeterministicAutomaton<Input, Output, State, Monad>,
-    f: (output: Output) => MappedOutput,
-  ): DeterministicAutomaton<Input, MappedOutput, State, Monad>;
-  <Output, MappedOutput>(
-    f: (output: Output) => MappedOutput,
-  ): <Input, State, Monad extends HKT.TypeLambda>(
-    automaton: DeterministicAutomaton<Input, Output, State, Monad>,
-  ) => DeterministicAutomaton<Input, MappedOutput, State, Monad>;
-} = Function.dual(
-  2,
-  <Input, Output, MappedOutput, State, Monad extends HKT.TypeLambda>(
-    automaton: DeterministicAutomaton<Input, Output, State, Monad>,
-    f: (output: Output) => MappedOutput,
-  ): DeterministicAutomaton<Input, MappedOutput, State, Monad> =>
-    of({
-      structure: (state: State) => {
-        const step = automaton.structure(state);
-        return { output: f(step.output), next: step.next };
-      },
-    }),
-);
+export function mapOutput<Input, Output, MappedOutput, State, Monad extends HKT.TypeLambda>(
+  automaton: DeterministicAutomaton<Input, Output, State, Monad>,
+  f: (output: Output) => MappedOutput,
+): DeterministicAutomaton<Input, MappedOutput, State, Monad>;
+export function mapOutput<Output, MappedOutput>(
+  f: (output: Output) => MappedOutput,
+): <Input, State, Monad extends HKT.TypeLambda>(
+  automaton: DeterministicAutomaton<Input, Output, State, Monad>,
+) => DeterministicAutomaton<Input, MappedOutput, State, Monad>;
+export function mapOutput<Input, Output, MappedOutput, State, Monad extends HKT.TypeLambda>(
+  ...args:
+    | readonly [
+        DeterministicAutomaton<Input, Output, State, Monad>,
+        (output: Output) => MappedOutput,
+      ]
+    | readonly [(output: Output) => MappedOutput]
+):
+  | DeterministicAutomaton<Input, MappedOutput, State, Monad>
+  | ((
+      automaton: DeterministicAutomaton<Input, Output, State, Monad>,
+    ) => DeterministicAutomaton<Input, MappedOutput, State, Monad>) {
+  if (args.length === 1) return (piped) => mapOutput(piped, args[0]);
+  const automaton = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) => {
+      const step = automaton.structure(state);
+      return { output: f(step.output), next: step.next };
+    },
+  });
+}
 
 /**
  * The automaton that maps every input by a function before a deterministic automaton takes it, upon the state space of the automaton.
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
  */
-export const mapInput: {
-  <Input, MappedInput, Output, State, Monad extends HKT.TypeLambda>(
-    automaton: DeterministicAutomaton<Input, Output, State, Monad>,
-    f: (input: MappedInput) => Input,
-  ): DeterministicAutomaton<MappedInput, Output, State, Monad>;
-  <Input, MappedInput>(
-    f: (input: MappedInput) => Input,
-  ): <Output, State, Monad extends HKT.TypeLambda>(
-    automaton: DeterministicAutomaton<Input, Output, State, Monad>,
-  ) => DeterministicAutomaton<MappedInput, Output, State, Monad>;
-} = Function.dual(
-  2,
-  <Input, MappedInput, Output, State, Monad extends HKT.TypeLambda>(
-    automaton: DeterministicAutomaton<Input, Output, State, Monad>,
-    f: (input: MappedInput) => Input,
-  ): DeterministicAutomaton<MappedInput, Output, State, Monad> =>
-    of({
-      structure: (state: State) => {
-        const step = automaton.structure(state);
-        return { output: step.output, next: (input) => step.next(f(input)) };
-      },
-    }),
-);
+export function mapInput<Input, MappedInput, Output, State, Monad extends HKT.TypeLambda>(
+  automaton: DeterministicAutomaton<Input, Output, State, Monad>,
+  f: (input: MappedInput) => Input,
+): DeterministicAutomaton<MappedInput, Output, State, Monad>;
+export function mapInput<Input, MappedInput>(
+  f: (input: MappedInput) => Input,
+): <Output, State, Monad extends HKT.TypeLambda>(
+  automaton: DeterministicAutomaton<Input, Output, State, Monad>,
+) => DeterministicAutomaton<MappedInput, Output, State, Monad>;
+export function mapInput<Input, MappedInput, Output, State, Monad extends HKT.TypeLambda>(
+  ...args:
+    | readonly [DeterministicAutomaton<Input, Output, State, Monad>, (input: MappedInput) => Input]
+    | readonly [(input: MappedInput) => Input]
+):
+  | DeterministicAutomaton<MappedInput, Output, State, Monad>
+  | ((
+      automaton: DeterministicAutomaton<Input, Output, State, Monad>,
+    ) => DeterministicAutomaton<MappedInput, Output, State, Monad>) {
+  if (args.length === 1) return (piped) => mapInput(piped, args[0]);
+  const automaton = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) => {
+      const step = automaton.structure(state);
+      return { output: step.output, next: (input) => step.next(f(input)) };
+    },
+  });
+}
 
 /**
  * The Mealy machine that a deterministic automaton runs as, which gives upon every input the output of the state and the state that the input leads to, upon the state space of the automaton.
@@ -224,10 +241,14 @@ export function behaviorEffect<Input, Output, State, E, R, E2, R2>(
   | ((inputs: Stream.Stream<Input, E2, R2>) => Stream.Stream<Output, E | E2, R | R2>) {
   if (inputs === undefined) return (piped) => behaviorEffect(automaton, state, piped);
   return Stream.map(
-    Stream.scanEffect(inputs, Function.constant(state), (current: State, input: Input) => {
-      const step = automaton.structure(current);
-      return step.next(input);
-    }),
+    Stream.scanEffect(
+      inputs,
+      () => state,
+      (current: State, input: Input) => {
+        const step = automaton.structure(current);
+        return step.next(input);
+      },
+    ),
     (current) => {
       const step = automaton.structure(current);
       return step.output;

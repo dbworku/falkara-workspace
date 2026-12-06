@@ -65,10 +65,16 @@ state: Rational.Rational,
 ): Rational.Rational => state;
 
 /** Rings a chime a count of times. */
-export const ring: { (chime: Chime, count: Rational.Rational): Chime; (count: Rational.Rational): (chime: Chime) => Chime } = Function.dual(2, (
-chime: Chime,
-count: Rational.Rational,
-): Chime => chime);
+export function ring(chime: Chime, count: Rational.Rational): Chime;
+export function ring(count: Rational.Rational): (chime: Chime) => Chime;
+export function ring(
+...args: readonly [Chime, Rational.Rational] | readonly [Rational.Rational]
+): Chime | ((chime: Chime) => Chime) {
+if (args.length === 1) return (piped) => ring(piped, args[0]);
+const chime = args[0];
+const count = args[1];
+return chime;
+}
 -/
 #guard_msgs in
 #eval

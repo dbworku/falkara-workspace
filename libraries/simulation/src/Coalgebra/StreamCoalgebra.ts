@@ -107,57 +107,68 @@ export const steps = <Output, State>(
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
  */
-export const mapOutput: {
-  <Output, MappedOutput, State>(
-    coalgebra: StreamCoalgebra<Output, State>,
-    f: (output: Output) => MappedOutput,
-  ): StreamCoalgebra<MappedOutput, State>;
-  <Output, MappedOutput>(
-    f: (output: Output) => MappedOutput,
-  ): <State>(coalgebra: StreamCoalgebra<Output, State>) => StreamCoalgebra<MappedOutput, State>;
-} = Function.dual(
-  2,
-  <Output, MappedOutput, State>(
-    coalgebra: StreamCoalgebra<Output, State>,
-    f: (output: Output) => MappedOutput,
-  ): StreamCoalgebra<MappedOutput, State> =>
-    of({
-      structure: (state: State) => {
-        const step = coalgebra.structure(state);
-        return { output: f(step.output), next: step.next };
-      },
-    }),
-);
+export function mapOutput<Output, MappedOutput, State>(
+  coalgebra: StreamCoalgebra<Output, State>,
+  f: (output: Output) => MappedOutput,
+): StreamCoalgebra<MappedOutput, State>;
+export function mapOutput<Output, MappedOutput>(
+  f: (output: Output) => MappedOutput,
+): <State>(coalgebra: StreamCoalgebra<Output, State>) => StreamCoalgebra<MappedOutput, State>;
+export function mapOutput<Output, MappedOutput, State>(
+  ...args:
+    | readonly [StreamCoalgebra<Output, State>, (output: Output) => MappedOutput]
+    | readonly [(output: Output) => MappedOutput]
+):
+  | StreamCoalgebra<MappedOutput, State>
+  | ((coalgebra: StreamCoalgebra<Output, State>) => StreamCoalgebra<MappedOutput, State>) {
+  if (args.length === 1) return (piped) => mapOutput(piped, args[0]);
+  const coalgebra = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) => {
+      const step = coalgebra.structure(state);
+      return { output: f(step.output), next: step.next };
+    },
+  });
+}
 
 /**
  * The coalgebra that maps every output of a stream coalgebra whose every step is an effect by a function, upon the state space of the coalgebra.
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
  */
-export const mapOutputEffect: {
-  <Output, MappedOutput, State, E, R>(
-    coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
-    f: (output: Output) => MappedOutput,
-  ): StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
-  <Output, MappedOutput>(
-    f: (output: Output) => MappedOutput,
-  ): <State, E, R>(
-    coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
-  ) => StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
-} = Function.dual(
-  2,
-  <Output, MappedOutput, State, E, R>(
-    coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
-    f: (output: Output) => MappedOutput,
-  ): StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>> =>
-    of({
-      structure: (state: State) =>
-        Effect.map(coalgebra.structure(state), (step) => ({
-          output: f(step.output),
-          next: step.next,
-        })),
-    }),
-);
+export function mapOutputEffect<Output, MappedOutput, State, E, R>(
+  coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+  f: (output: Output) => MappedOutput,
+): StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
+export function mapOutputEffect<Output, MappedOutput>(
+  f: (output: Output) => MappedOutput,
+): <State, E, R>(
+  coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+) => StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
+export function mapOutputEffect<Output, MappedOutput, State, E, R>(
+  ...args:
+    | readonly [
+        StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+        (output: Output) => MappedOutput,
+      ]
+    | readonly [(output: Output) => MappedOutput]
+):
+  | StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>
+  | ((
+      coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+    ) => StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>) {
+  if (args.length === 1) return (piped) => mapOutputEffect(piped, args[0]);
+  const coalgebra = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) =>
+      Effect.map(coalgebra.structure(state), (step) => ({
+        output: f(step.output),
+        next: step.next,
+      })),
+  });
+}
 
 /**
  * The Mealy machine that a stream coalgebra runs as, which takes inputs that carry nothing and gives upon every one of them the step of the coalgebra, upon the state space of the coalgebra.

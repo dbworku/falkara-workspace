@@ -285,7 +285,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Stream.mapAccum(s, Function.constant(state), Function.flow(f, ([output, next]) => [next, [output]] as const))` gives the first component of the pair that `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on. */
+  /** Checks that `Stream.mapAccum(s, () => state, Function.flow(f, ([output, next]) => [next, [output]] as const))` gives the first component of the pair that `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on. */
   it('streamMapAccum', () => {
     const actual = Effect.runSync(
       Stream.runCollect(
@@ -297,7 +297,7 @@ describe('Translation', () => {
               ]),
               [Rational.fromBigInt(1n)],
             ),
-            Function.constant(Rational.fromBigInt(0n)),
+            () => Rational.fromBigInt(0n),
             Function.flow(
               (total: Rational.Rational, number: Rational.Rational) =>
                 [
@@ -315,7 +315,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Stream.scan(s, Function.constant(state), f)` gives `state` and then the state that `f` gives from the state before upon every element of `s`, in order. */
+  /** Checks that `Stream.scan(s, () => state, f)` gives `state` and then the state that `f` gives from the state before upon every element of `s`, in order. */
   it('streamScan', () => {
     const actual = Effect.runSync(
       Stream.runCollect(
@@ -327,7 +327,7 @@ describe('Translation', () => {
               ]),
               [Rational.fromBigInt(1n)],
             ),
-            Function.constant(Rational.fromBigInt(1n)),
+            () => Rational.fromBigInt(1n),
             (total: Rational.Rational, number: Rational.Rational) =>
               Rational.sum(Rational.multiply(total, Rational.fromBigInt(2n)), number),
           ),
@@ -446,7 +446,7 @@ describe('Translation', () => {
                   Effect.map(
                     Option.getOrElse(
                       Option.map(current, (number: Rational.Rational) => Effect.succeed(number)),
-                      Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                      () => Effect.fail(Rational.fromBigInt(7n)),
                     ),
                     (number: Rational.Rational) =>
                       [number, [following, Option.none()] as const] as const,
@@ -524,7 +524,7 @@ describe('Translation', () => {
                     Effect.map(
                       Option.getOrElse(
                         Option.map(current, (number: Rational.Rational) => Effect.succeed(number)),
-                        Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                        () => Effect.fail(Rational.fromBigInt(7n)),
                       ),
                       (number: Rational.Rational) =>
                         Option.some([number, [following, Option.none()] as const] as const),
@@ -548,7 +548,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Stream.mapAccumEffect(s, Function.constant(state), Function.flow(f, Effect.map(([output, next]) => [next, [output]] as const)))` gives the first component of the pair that the effect of `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on, running an effect of `f` for every element, and fails where an effect or `s` fails. */
+  /** Checks that `Stream.mapAccumEffect(s, () => state, Function.flow(f, Effect.map(([output, next]) => [next, [output]] as const)))` gives the first component of the pair that the effect of `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on, running an effect of `f` for every element, and fails where an effect or `s` fails. */
   it('monadicStreamMapAccum', () => {
     const actual = [0, 1, 2, 3, 4].map((count) =>
       Effect.runSync(
@@ -562,13 +562,13 @@ describe('Translation', () => {
                   ]),
                   [Option.some(Rational.fromBigInt(1n))],
                 ),
-                Function.constant(Rational.fromBigInt(0n)),
+                () => Rational.fromBigInt(0n),
                 Function.flow(
                   (total: Rational.Rational, input: Option.Option<Rational.Rational>) =>
                     Effect.map(
                       Option.getOrElse(
                         Option.map(input, (number: Rational.Rational) => Effect.succeed(number)),
-                        Function.constant(Effect.fail(total)),
+                        () => Effect.fail(total),
                       ),
                       (number: Rational.Rational) =>
                         [
@@ -595,7 +595,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Stream.scanEffect(s, Function.constant(state), f)` gives `state` and then the state that the effect of `f` gives from the state before upon every element of `s`, in order, running an effect of `f` for every element after the first, and fails where an effect or `s` fails. */
+  /** Checks that `Stream.scanEffect(s, () => state, f)` gives `state` and then the state that the effect of `f` gives from the state before upon every element of `s`, in order, running an effect of `f` for every element after the first, and fails where an effect or `s` fails. */
   it('monadicStreamScan', () => {
     const actual = [0, 1, 2, 3, 4].map((count) =>
       Effect.runSync(
@@ -609,12 +609,12 @@ describe('Translation', () => {
                   ]),
                   [Option.some(Rational.fromBigInt(1n))],
                 ),
-                Function.constant(Rational.fromBigInt(1n)),
+                () => Rational.fromBigInt(1n),
                 (total: Rational.Rational, input: Option.Option<Rational.Rational>) =>
                   Effect.map(
                     Option.getOrElse(
                       Option.map(input, (number: Rational.Rational) => Effect.succeed(number)),
-                      Function.constant(Effect.fail(total)),
+                      () => Effect.fail(total),
                     ),
                     (number: Rational.Rational) =>
                       Rational.sum(Rational.multiply(total, Rational.fromBigInt(2n)), number),
@@ -651,12 +651,12 @@ describe('Translation', () => {
                     ]),
                     [Option.some(Rational.fromBigInt(1n))],
                   ),
-                  Function.constant(Rational.fromBigInt(1n)),
+                  () => Rational.fromBigInt(1n),
                   (total: Rational.Rational, input: Option.Option<Rational.Rational>) =>
                     Effect.map(
                       Option.getOrElse(
                         Option.map(input, (number: Rational.Rational) => Effect.succeed(number)),
-                        Function.constant(Effect.fail(total)),
+                        () => Effect.fail(total),
                       ),
                       (number: Rational.Rational) =>
                         Rational.sum(Rational.multiply(total, Rational.fromBigInt(2n)), number),
@@ -680,19 +680,18 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Option.getOrElse(o, Function.constant(x))` is the value of `o`, and `x` where `o` holds none. */
+  /** Checks that `Option.getOrElse(o, () => x)` is the value of `o`, and `x` where `o` holds none. */
   it('optionGetD', () => {
-    const actual = Option.getOrElse(
-      Option.some(Rational.fromBigInt(1n)),
-      Function.constant(Rational.fromBigInt(2n)),
+    const actual = Option.getOrElse(Option.some(Rational.fromBigInt(1n)), () =>
+      Rational.fromBigInt(2n),
     );
     const expected = Rational.fromBigInt(1n);
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Option.getOrElse(o, Function.constant(x))` is the value of `o`, and `x` where `o` holds none. */
+  /** Checks that `Option.getOrElse(o, () => x)` is the value of `o`, and `x` where `o` holds none. */
   it('optionGetD', () => {
-    const actual = Option.getOrElse(Option.none(), Function.constant(Rational.fromBigInt(2n)));
+    const actual = Option.getOrElse(Option.none(), () => Rational.fromBigInt(2n));
     const expected = Rational.fromBigInt(2n);
     expect(actual).toEqual(expected);
   });
@@ -785,7 +784,7 @@ describe('Translation', () => {
                                       [following, Option.none()] as const,
                                     ] as const),
                                   ),
-                                  Function.constant(Result.fail(Rational.fromBigInt(7n))),
+                                  () => Result.fail(Rational.fromBigInt(7n)),
                                 ),
                               (step) =>
                                 [
@@ -863,7 +862,7 @@ describe('Translation', () => {
                                     Option.map(current, (number: Rational.Rational) =>
                                       Effect.succeed(number),
                                     ),
-                                    Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                                    () => Effect.fail(Rational.fromBigInt(7n)),
                                   ),
                                   (number: Rational.Rational) =>
                                     Option.getOrElse(
@@ -875,7 +874,7 @@ describe('Translation', () => {
                                             [next, Option.none()] as const,
                                           ] as const),
                                       ),
-                                      Function.constant(Result.fail(number)),
+                                      () => Result.fail(number),
                                     ),
                                 ),
                               Effect.map(
@@ -953,7 +952,7 @@ describe('Translation', () => {
                                     Option.map(current, (number: Rational.Rational) =>
                                       Effect.succeed(number),
                                     ),
-                                    Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                                    () => Effect.fail(Rational.fromBigInt(7n)),
                                   ),
                                   (number: Rational.Rational) =>
                                     Option.getOrElse(
@@ -965,7 +964,7 @@ describe('Translation', () => {
                                             [next, Option.none()] as const,
                                           ] as const),
                                       ),
-                                      Function.constant(Result.fail(number)),
+                                      () => Result.fail(number),
                                     ),
                                 ),
                               Effect.map(
@@ -1010,7 +1009,7 @@ describe('Translation', () => {
   it('rationalDivide', () => {
     const actual = Option.getOrElse(
       Rational.divide(Rational.fromBigInt(4n), Rational.negate(Rational.fromBigInt(6n))),
-      Function.constant(Rational.fromBigInt(7n)),
+      () => Rational.fromBigInt(7n),
     );
     const expected = Rational.makeUnsafe(-2n, 3n);
     expect(actual).toEqual(expected);
@@ -1020,27 +1019,27 @@ describe('Translation', () => {
   it('rationalDivide', () => {
     const actual = Option.getOrElse(
       Rational.divide(Rational.fromBigInt(4n), Rational.fromBigInt(0n)),
-      Function.constant(Rational.fromBigInt(7n)),
+      () => Rational.fromBigInt(7n),
     );
     const expected = Rational.fromBigInt(7n);
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Option.getOrElse(Rational.divide(x, y), Function.constant(Rational.fromBigInt(0n)))` is `x / y`, and 0 where `y` is 0. */
+  /** Checks that `Option.getOrElse(Rational.divide(x, y), () => Rational.fromBigInt(0n))` is `x / y`, and 0 where `y` is 0. */
   it('rationalQuotient', () => {
     const actual = Option.getOrElse(
       Rational.divide(Rational.fromBigInt(4n), Rational.negate(Rational.fromBigInt(6n))),
-      Function.constant(Rational.fromBigInt(0n)),
+      () => Rational.fromBigInt(0n),
     );
     const expected = Rational.makeUnsafe(-2n, 3n);
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Option.getOrElse(Rational.divide(x, y), Function.constant(Rational.fromBigInt(0n)))` is `x / y`, and 0 where `y` is 0. */
+  /** Checks that `Option.getOrElse(Rational.divide(x, y), () => Rational.fromBigInt(0n))` is `x / y`, and 0 where `y` is 0. */
   it('rationalQuotient', () => {
     const actual = Option.getOrElse(
       Rational.divide(Rational.fromBigInt(4n), Rational.fromBigInt(0n)),
-      Function.constant(Rational.fromBigInt(0n)),
+      () => Rational.fromBigInt(0n),
     );
     const expected = Rational.fromBigInt(0n);
     expect(actual).toEqual(expected);
@@ -1056,13 +1055,11 @@ describe('Translation', () => {
   /** Checks that `Rational.min(x, y)` is the lesser of `x` and `y`. */
   it('rationalMinimum', () => {
     const actual = Rational.min(
-      Option.getOrElse(
-        Rational.divide(Rational.fromBigInt(1n), Rational.fromBigInt(2n)),
-        Function.constant(Rational.fromBigInt(0n)),
+      Option.getOrElse(Rational.divide(Rational.fromBigInt(1n), Rational.fromBigInt(2n)), () =>
+        Rational.fromBigInt(0n),
       ),
-      Option.getOrElse(
-        Rational.divide(Rational.fromBigInt(2n), Rational.fromBigInt(3n)),
-        Function.constant(Rational.fromBigInt(0n)),
+      Option.getOrElse(Rational.divide(Rational.fromBigInt(2n), Rational.fromBigInt(3n)), () =>
+        Rational.fromBigInt(0n),
       ),
     );
     const expected = Rational.makeUnsafe(1n, 2n);
@@ -1079,13 +1076,11 @@ describe('Translation', () => {
   /** Checks that `Rational.max(x, y)` is the greater of `x` and `y`. */
   it('rationalMaximum', () => {
     const actual = Rational.max(
-      Option.getOrElse(
-        Rational.divide(Rational.fromBigInt(1n), Rational.fromBigInt(2n)),
-        Function.constant(Rational.fromBigInt(0n)),
+      Option.getOrElse(Rational.divide(Rational.fromBigInt(1n), Rational.fromBigInt(2n)), () =>
+        Rational.fromBigInt(0n),
       ),
-      Option.getOrElse(
-        Rational.divide(Rational.fromBigInt(2n), Rational.fromBigInt(3n)),
-        Function.constant(Rational.fromBigInt(0n)),
+      Option.getOrElse(Rational.divide(Rational.fromBigInt(2n), Rational.fromBigInt(3n)), () =>
+        Rational.fromBigInt(0n),
       ),
     );
     const expected = Rational.makeUnsafe(2n, 3n);
@@ -1094,8 +1089,7 @@ describe('Translation', () => {
 
   /** Checks that `Rational.isLessThan(x, y)` holds where `x` is less than `y`. */
   it('rationalLessThan', () => {
-    const actual = Array.map(
-      [Rational.fromBigInt(1n), Rational.fromBigInt(2n), Rational.fromBigInt(3n)],
+    const actual = [Rational.fromBigInt(1n), Rational.fromBigInt(2n), Rational.fromBigInt(3n)].map(
       (x: Rational.Rational) => Rational.isLessThan(x, Rational.fromBigInt(2n)),
     );
     const expected = [true, false, false];
@@ -1104,8 +1098,7 @@ describe('Translation', () => {
 
   /** Checks that `Rational.isLessThanOrEqualTo(x, y)` holds where `x` is at most `y`. */
   it('rationalLessEqual', () => {
-    const actual = Array.map(
-      [Rational.fromBigInt(1n), Rational.fromBigInt(2n), Rational.fromBigInt(3n)],
+    const actual = [Rational.fromBigInt(1n), Rational.fromBigInt(2n), Rational.fromBigInt(3n)].map(
       (x: Rational.Rational) => Rational.isLessThanOrEqualTo(x, Rational.fromBigInt(2n)),
     );
     const expected = [true, true, false];
@@ -1114,8 +1107,7 @@ describe('Translation', () => {
 
   /** Checks that `Rational.equals(x, y)` holds where `x` and `y` are equal. */
   it('rationalEquals', () => {
-    const actual = Array.map(
-      [Rational.fromBigInt(1n), Rational.fromBigInt(2n), Rational.fromBigInt(3n)],
+    const actual = [Rational.fromBigInt(1n), Rational.fromBigInt(2n), Rational.fromBigInt(3n)].map(
       (x: Rational.Rational) => Rational.equals(x, Rational.fromBigInt(2n)),
     );
     const expected = [false, true, false];
@@ -1124,37 +1116,31 @@ describe('Translation', () => {
 
   /** Checks that `a || b` holds where either holds. */
   it('booleanOr', () => {
-    const actual = Array.map(
-      [
-        [false, false] as const,
-        [false, true] as const,
-        [true, false] as const,
-        [true, true] as const,
-      ],
-      ([a, b]: readonly [boolean, boolean]) => a || b,
-    );
+    const actual = [
+      [false, false] as const,
+      [false, true] as const,
+      [true, false] as const,
+      [true, true] as const,
+    ].map(([a, b]: readonly [boolean, boolean]) => a || b);
     const expected = [false, true, true, true];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `a || b` holds where either holds. */
   it('booleanOr', () => {
-    const actual = Array.map(
-      [
-        [false, false] as const,
-        [false, true] as const,
-        [true, false] as const,
-        [true, true] as const,
-      ],
-      ([first, second]: readonly [boolean, boolean]) => first || second,
-    );
+    const actual = [
+      [false, false] as const,
+      [false, true] as const,
+      [true, false] as const,
+      [true, true] as const,
+    ].map(([first, second]: readonly [boolean, boolean]) => first || second);
     const expected = [false, true, true, true];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `c ? a : b` is `a` where `c` holds and `b` where it does not. */
   it('booleanCond', () => {
-    const actual = Array.map([true, false], (c: boolean) =>
+    const actual = [true, false].map((c: boolean) =>
       c ? Rational.fromBigInt(1n) : Rational.fromBigInt(2n),
     );
     const expected = [Rational.fromBigInt(1n), Rational.fromBigInt(2n)];
@@ -1169,7 +1155,7 @@ describe('Translation', () => {
         Option.some(Rational.fromBigInt(2n)),
         (first: Rational.Rational, second: Rational.Rational) => Rational.subtract(first, second),
       ),
-      Function.constant(Rational.fromBigInt(7n)),
+      () => Rational.fromBigInt(7n),
     );
     const expected = Rational.fromBigInt(3n);
     expect(actual).toEqual(expected);
@@ -1183,7 +1169,7 @@ describe('Translation', () => {
         Option.some(Rational.fromBigInt(2n)),
         (first: Rational.Rational, second: Rational.Rational) => Rational.subtract(first, second),
       ),
-      Function.constant(Rational.fromBigInt(7n)),
+      () => Rational.fromBigInt(7n),
     );
     const expected = Rational.fromBigInt(7n);
     expect(actual).toEqual(expected);
@@ -1197,7 +1183,7 @@ describe('Translation', () => {
         Option.none(),
         (first: Rational.Rational, second: Rational.Rational) => Rational.subtract(first, second),
       ),
-      Function.constant(Rational.fromBigInt(7n)),
+      () => Rational.fromBigInt(7n),
     );
     const expected = Rational.fromBigInt(7n);
     expect(actual).toEqual(expected);
@@ -1271,7 +1257,7 @@ describe('Translation', () => {
                           Option.map(current, (number: Rational.Rational) =>
                             Result.succeed([number, [following, Option.none()] as const] as const),
                           ),
-                          Function.constant(Result.fail(Rational.fromBigInt(7n))),
+                          () => Result.fail(Rational.fromBigInt(7n)),
                         ),
                       (step) =>
                         [
@@ -1324,7 +1310,7 @@ describe('Translation', () => {
                                 Option.map(current, (number: Rational.Rational) =>
                                   Effect.succeed(number),
                                 ),
-                                Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                                () => Effect.fail(Rational.fromBigInt(7n)),
                               ),
                               (number: Rational.Rational) =>
                                 Option.getOrElse(
@@ -1334,7 +1320,7 @@ describe('Translation', () => {
                                       [next, Option.none()] as const,
                                     ] as const),
                                   ),
-                                  Function.constant(Result.fail(number)),
+                                  () => Result.fail(number),
                                 ),
                             ),
                           Effect.map(
@@ -1394,7 +1380,7 @@ describe('Translation', () => {
                                 Option.map(current, (number: Rational.Rational) =>
                                   Effect.succeed(number),
                                 ),
-                                Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                                () => Effect.fail(Rational.fromBigInt(7n)),
                               ),
                               (number: Rational.Rational) =>
                                 Option.getOrElse(
@@ -1404,7 +1390,7 @@ describe('Translation', () => {
                                       [next, Option.none()] as const,
                                     ] as const),
                                   ),
-                                  Function.constant(Result.fail(number)),
+                                  () => Result.fail(number),
                                 ),
                             ),
                           Effect.map(
@@ -1448,31 +1434,30 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Array.join(cs, '')` is the string of the characters `cs`. */
+  /** Checks that `cs.join('')` is the string of the characters `cs`. */
   it('stringOfCharacters', () => {
-    const actual = Array.join(['C', '😀'], '');
+    const actual = ['C', '😀'].join('');
     const expected = 'C😀';
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Array.length(xs)` is the number of the elements of `xs`. */
+  /** Checks that `xs.length` is the number of the elements of `xs`. */
   it('arrayLength', () => {
-    const actual = Array.length(Array.fromIterable('a😀'));
+    const actual = Array.fromIterable('a😀').length;
     const expected = 2;
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `a <= b` holds where `a` is at most `b`. */
   it('naturalLessEqual', () => {
-    const actual = Array.map([2, 3], (number: number) => number <= 2);
+    const actual = [2, 3].map((number: number) => number <= 2);
     const expected = [true, false];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `a && b` holds where both hold. */
   it('booleanAnd', () => {
-    const actual = Array.map(
-      [[true, false] as const, [true, true] as const, [false, true] as const],
+    const actual = [[true, false] as const, [true, true] as const, [false, true] as const].map(
       ([first, second]: readonly [boolean, boolean]) => first && second,
     );
     const expected = [false, true, false];
@@ -1481,115 +1466,98 @@ describe('Translation', () => {
 
   /** Checks that `a && b` holds where both hold. */
   it('booleanAnd', () => {
-    const actual = Array.map(
-      [
-        [false, false] as const,
-        [false, true] as const,
-        [true, false] as const,
-        [true, true] as const,
-      ],
-      ([first, second]: readonly [boolean, boolean]) => first && second,
-    );
+    const actual = [
+      [false, false] as const,
+      [false, true] as const,
+      [true, false] as const,
+      [true, true] as const,
+    ].map(([first, second]: readonly [boolean, boolean]) => first && second);
     const expected = [false, false, false, true];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `!a` holds where `a` does not. */
   it('booleanNot', () => {
-    const actual = Array.map([true, false], (value: boolean) => !value);
+    const actual = [true, false].map((value: boolean) => !value);
     const expected = [false, true];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `!a` holds where `a` does not. */
   it('booleanNot', () => {
-    const actual = Array.map([true, false], (value: boolean) => !value);
+    const actual = [true, false].map((value: boolean) => !value);
     const expected = [false, true];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `!a || b` holds where `a` implies `b`. */
   it('booleanImplies', () => {
-    const actual = Array.map(
-      [
-        [false, false] as const,
-        [false, true] as const,
-        [true, false] as const,
-        [true, true] as const,
-      ],
-      ([first, second]: readonly [boolean, boolean]) => !first || second,
-    );
+    const actual = [
+      [false, false] as const,
+      [false, true] as const,
+      [true, false] as const,
+      [true, true] as const,
+    ].map(([first, second]: readonly [boolean, boolean]) => !first || second);
     const expected = [true, true, false, true];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `a !== b` holds where exactly one of the booleans `a` and `b` holds. */
   it('booleanExclusiveOr', () => {
-    const actual = Array.map(
-      [
-        [false, false] as const,
-        [false, true] as const,
-        [true, false] as const,
-        [true, true] as const,
-      ],
-      ([first, second]: readonly [boolean, boolean]) => first !== second,
-    );
+    const actual = [
+      [false, false] as const,
+      [false, true] as const,
+      [true, false] as const,
+      [true, true] as const,
+    ].map(([first, second]: readonly [boolean, boolean]) => first !== second);
     const expected = [false, true, true, false];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `a === b` holds where the booleans `a` and `b` both hold or neither does. */
   it('booleanEquivalent', () => {
-    const actual = Array.map(
-      [
-        [false, false] as const,
-        [false, true] as const,
-        [true, false] as const,
-        [true, true] as const,
-      ],
-      ([first, second]: readonly [boolean, boolean]) => first === second,
-    );
+    const actual = [
+      [false, false] as const,
+      [false, true] as const,
+      [true, false] as const,
+      [true, true] as const,
+    ].map(([first, second]: readonly [boolean, boolean]) => first === second);
     const expected = [true, false, false, true];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `a && !b` holds where `a` holds and `b` does not. */
   it('booleanDifference', () => {
-    const actual = Array.map(
-      [
-        [false, false] as const,
-        [false, true] as const,
-        [true, false] as const,
-        [true, true] as const,
-      ],
-      ([first, second]: readonly [boolean, boolean]) => first && !second,
-    );
+    const actual = [
+      [false, false] as const,
+      [false, true] as const,
+      [true, false] as const,
+      [true, true] as const,
+    ].map(([first, second]: readonly [boolean, boolean]) => first && !second);
     const expected = [false, false, true, false];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Array.every(xs, p)` holds where `p` holds of every element of `xs`. */
+  /** Checks that `xs.every(p)` holds where `p` holds of every element of `xs`. */
   it('arrayEvery', () => {
-    const actual = Array.map([['a', 'b'], ['a', '.'], []], (characters: ReadonlyArray<string>) =>
-      Array.every(characters, (character: string) => character !== '.'),
+    const actual = [['a', 'b'], ['a', '.'], []].map((characters: ReadonlyArray<string>) =>
+      characters.every((character: string) => character !== '.'),
     );
     const expected = [true, false, true];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Array.contains(xs, x)` holds where `x` is an element of `xs`. */
+  /** Checks that `xs.includes(x)` holds where `x` is an element of `xs`. */
   it('arrayContains', () => {
-    const actual = Array.map(['NUL', 'nul'], (name: string) =>
-      Array.contains(['CON', 'NUL'], name),
-    );
+    const actual = ['NUL', 'nul'].map((name: string) => ['CON', 'NUL'].includes(name));
     const expected = [true, false];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Array.contains(xs, x)` holds where `x` is an element of `xs`. */
+  /** Checks that `xs.includes(x)` holds where `x` is an element of `xs`. */
   it('arrayContains', () => {
-    const actual = Array.map(Array.fromIterable('bc'), (character: string) =>
-      Array.contains(['a', 'b'], character),
+    const actual = Array.fromIterable('bc').map((character: string) =>
+      ['a', 'b'].includes(character),
     );
     const expected = [true, false];
     expect(actual).toEqual(expected);
@@ -1597,7 +1565,7 @@ describe('Translation', () => {
 
   /** Checks that `Array.head(xs)` holds the first element of `xs`, and none where `xs` is empty. */
   it('arrayHead', () => {
-    const actual = Array.map([['-', 'a'], ['a', '-'], []], (characters: ReadonlyArray<string>) =>
+    const actual = [['-', 'a'], ['a', '-'], []].map((characters: ReadonlyArray<string>) =>
       Option.exists(Array.head(characters), (character: string) => character === '-'),
     );
     const expected = [true, false, false];
@@ -1606,7 +1574,7 @@ describe('Translation', () => {
 
   /** Checks that `Array.last(xs)` holds the last element of `xs`, and none where `xs` is empty. */
   it('arrayLast', () => {
-    const actual = Array.map([['-', 'a'], ['a', '-'], []], (characters: ReadonlyArray<string>) =>
+    const actual = [['-', 'a'], ['a', '-'], []].map((characters: ReadonlyArray<string>) =>
       Option.exists(Array.last(characters), (character: string) => character === '-'),
     );
     const expected = [false, true, false];
@@ -1615,7 +1583,7 @@ describe('Translation', () => {
 
   /** Checks that `Option.exists(o, p)` holds where `o` holds a value of which `p` holds. */
   it('optionAny', () => {
-    const actual = Array.map([['-', 'a'], ['a', '-'], []], (characters: ReadonlyArray<string>) =>
+    const actual = [['-', 'a'], ['a', '-'], []].map((characters: ReadonlyArray<string>) =>
       Option.exists(Array.head(characters), (character: string) => character === '-'),
     );
     const expected = [true, false, false];
@@ -1624,7 +1592,7 @@ describe('Translation', () => {
 
   /** Checks that `Option.exists(o, p)` holds where `o` holds a value of which `p` holds. */
   it('optionAny', () => {
-    const actual = Array.map([['-', 'a'], ['a', '-'], []], (characters: ReadonlyArray<string>) =>
+    const actual = [['-', 'a'], ['a', '-'], []].map((characters: ReadonlyArray<string>) =>
       Option.exists(Array.last(characters), (character: string) => character === '-'),
     );
     const expected = [false, true, false];
@@ -1641,9 +1609,9 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Array.map(xs, f)` gives `f` of every element of `xs`, in order. */
+  /** Checks that `xs.map(f)` gives `f` of every element of `xs`, in order. */
   it('arrayMap', () => {
-    const actual = Array.map(['a', 'z', 'A', 'ı', 'ß', '{', '`'], (character: string) =>
+    const actual = ['a', 'z', 'A', 'ı', 'ß', '{', '`'].map((character: string) =>
       'a' <= character && character <= 'z' ? character.toUpperCase() : character,
     );
     const expected = ['A', 'Z', 'A', 'ı', 'ß', '{', '`'];
@@ -1652,7 +1620,7 @@ describe('Translation', () => {
 
   /** Checks that `'a' <= c && c <= 'z' ? c.toUpperCase() : c` is the capital of a letter `c` from `a` to `z`, and `c` otherwise. */
   it('characterToUpper', () => {
-    const actual = Array.map(['a', 'z', 'A', 'ı', 'ß', '{', '`'], (character: string) =>
+    const actual = ['a', 'z', 'A', 'ı', 'ß', '{', '`'].map((character: string) =>
       'a' <= character && character <= 'z' ? character.toUpperCase() : character,
     );
     const expected = ['A', 'Z', 'A', 'ı', 'ß', '{', '`'];
@@ -1661,14 +1629,14 @@ describe('Translation', () => {
 
   /** Checks that `a === b` holds where the characters `a` and `b` are one. */
   it('characterEquals', () => {
-    const actual = Array.map(Array.fromIterable('aA'), (character: string) => character === 'a');
+    const actual = Array.fromIterable('aA').map((character: string) => character === 'a');
     const expected = [true, false];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `a !== b` holds where the characters `a` and `b` differ. */
   it('characterNotEquals', () => {
-    const actual = Array.map(Array.fromIterable('aA'), (character: string) => character !== 'a');
+    const actual = Array.fromIterable('aA').map((character: string) => character !== 'a');
     const expected = [false, true];
     expect(actual).toEqual(expected);
   });

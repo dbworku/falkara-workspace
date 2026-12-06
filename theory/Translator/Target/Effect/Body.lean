@@ -16,14 +16,9 @@ import Translator.Target.Effect.Term
 # Body
 
 The module defines the implementation that a function of the core with a body takes in Effect: a
-constant of the type that its arrow function gives, or of its two signatures where a pipe applies
-it, an arrow function of its type parameters and of its parameters, each with its type, that gives
-the body of the function, as the term of the body takes
-it, at the type of the result of the function, and the arrow function as the implementation of
-{lit}`Function.dual` of Effect where the function is an operation on a type, so that a pipe applies
-it as well. A function whose last parameter is a stream takes an overloaded declaration instead, the
-two signatures of its interface and an implementation whose last parameter is optional, which gives
-a function that waits for the stream where the stream is missing, so that a stream pipes into it.
+plain arrow function of its parameters, an overloaded dual function unpacking {lit}`...args` where
+the function is an operation on a type, or an overloaded pipeable function whose last parameter is
+an optional stream.
 
 ## Implementation Notes
 
@@ -35,14 +30,10 @@ A bundled structure is the call of the primitive constructor of its module on th
 fields, which takes the types of the fields from the result, and every other structure and every
 function that the body names lies in the module of its declaration.
 
-A function whose last parameter is a stream takes the channels {lit}`E` and {lit}`R` of the stream,
-which the theory does not state, and passes them on to the stream it gives, as its signature does.
-A function at the monad of Effect takes the channels of every parameter that names the monad apart,
-and its result their unions, as its signature does. The channels add no trust: TypeScript checks
-that the body gives the stream or the effect of the channels, as every function of Effect that a
-rule names gives the channels of what it takes. {lit}`Function.dual` cannot write a function whose
-last parameter is a stream, as it passes the value that a pipe applies it to first, while the
-function takes the stream last.
+A dual operation checks {lit}`args.length === n - 1` to return a data-last callback for piping, and
+otherwise unpacks {lit}`args[0]`, ..., {lit}`args[n - 1]` into the lowered body with no runtime
+wrapper or type assertion. A function whose last parameter is a stream takes the channels {lit}`E`
+and {lit}`R` of the stream and passes them on, checking whether the stream is {lit}`undefined`.
 -/
 
 public section
@@ -63,9 +54,9 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   let (parameters, result) := signature.parametersAndResult
   unless parameters.length == body.parameters.length do
     throw (.bodyParameters reference.declaration)
-  -- The one value of the type of one value is the name `undefined`, which a parameter of that name
-  -- would capture.
-  if body.parameters.contains "undefined" then throw .undefinedBinder
+  -- Strict-mode JavaScript forbids reserved or duplicate parameter names.
+  if body.parameters.any TypeScript.isForbiddenBinder ||
+      body.parameters.eraseDups.length != body.parameters.length then throw .undefinedBinder
   let form := formOf parameters result
   -- The parameters take the names of the body, and every type parameter and channel of the
   -- signature, without its default where overloads give the defaults, and with it in a plain
@@ -76,18 +67,22 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   let generics := lowered.typeParameters.map fun
     | .mk variance name constraint default => TypeScript.TypeParameter.mk variance name constraint
       (if form == .plain then default else none)
-  -- The channels take the names `E`, `R`, `E2`, `R2`, and so on, and the body that waits for a
-  -- stream the name `piped`, for their own.
+  let name := valueNameOf reference
+  -- The channels take the names `E`, `R`, `E2`, `R2`, and so on, and overloaded implementations
+  -- take `piped`, `args`, and the function name for their own.
   let channels := lowered.channels.flatten
   let ordinary := typeParameters.filter (!channels.contains ·)
-  let reserved := channels ++ (if form == .pipeable then ["E", "R", "piped"] else [])
-  for name in reserved do
-    if ordinary.contains name || body.parameters.contains name then
-      throw (.reservedName reference.declaration name)
+  let reserved := channels ++ match form with
+    | .pipeable => ["E", "R", "piped", name]
+    | .dual => ["args", "piped", name]
+    | .plain => []
+  if let some clash := reserved.find? fun r ↦ ordinary.contains r || body.parameters.contains r then
+    throw (.reservedName reference.declaration clash)
   let termContext : TermContext :=
     { theory := context.theory, readers := [], module := some context.mainModule, bundles,
       functions, monad }
   let loweredBody := arrowBodyOf (← lowerBody termContext body.term)
+  if shadows body.parameters (statementsOf loweredBody) then throw .undefinedBinder
   let resultType := lowered.result
   -- The signatures of the interface of the function, the one with the stream and the one that waits
   -- for it, or the one with the value and the one that a pipe applies.
@@ -97,25 +92,32 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
     | _ => []
   match form, body.parameters.getLast?, written.getLast? with
     | .pipeable, some last, some lastParameter => do
-      let name := valueNameOf reference
-      pure (TypeScript.Statement.function (some (documentationOf documentation)) true name
-        members generics written true
+      pure (.function (some (documentationOf documentation)) true name members generics written true
         (.union [resultType, .function [] [lastParameter] resultType])
         (.returnWhen (.binary .strictEquals (.identifier last) (.identifier "undefined"))
             (.arrow [] [.mk (.identifier "piped") none] .inline none
               (.expression (.call (.identifier name)
                 ((body.parameters.dropLast.map .identifier) ++ [.identifier "piped"])))) ::
           statementsOf loweredBody))
+    | .dual, _, _ => do
+      let paramTypes := written.map fun | .mk _ t => t.getD (.keyword .unknown)
+      let restParam : TypeScript.Parameter :=
+        .mk (.rest "args") (some (.union [.tuple paramTypes, .tuple paramTypes.tail]))
+      let firstParam := written.headD (.mk (.identifier "piped") none)
+      let argAt := fun i ↦ TypeScript.Expression.element (.identifier "args") (.literal (.number i))
+      let check := TypeScript.Statement.returnWhen
+        (.binary .strictEquals (.member (.identifier "args") "length")
+          (.literal (.number (body.parameters.length - 1))))
+        (.arrow [] [.mk (.identifier "piped") none] .inline none
+          (.expression (.call (.identifier name)
+            (.identifier "piped" :: (List.range (body.parameters.length - 1)).map argAt))))
+      let unpack := body.parameters.zipIdx.map fun (param, i) ↦
+        TypeScript.Statement.constant none false param none (argAt i)
+      pure (.function (some (documentationOf documentation)) true name members generics [restParam]
+        false (.union [resultType, .function [] [firstParam] resultType])
+        (check :: unpack ++ statementsOf loweredBody))
     | _, _, _ =>
-      let arrow := TypeScript.Expression.arrow generics written .lines (some resultType)
-        loweredBody
-      let value := if form == .dual then
-          TypeScript.Expression.call (.symbol (.effect "Function" "dual"))
-            [.literal (.number parameters.length), arrow]
-        else arrow
-      -- A module declares no type of a signature, so a function that a pipe applies takes the type
-      -- of its two signatures and every other function the type that its arrow gives.
-      pure (.constant (some (documentationOf documentation)) true (valueNameOf reference)
-        (if form == .dual then some (.object members) else none) value)
+      pure (.constant (some (documentationOf documentation)) true name none
+        (.arrow generics written .lines (some resultType) loweredBody))
 
 end Translator.Effect

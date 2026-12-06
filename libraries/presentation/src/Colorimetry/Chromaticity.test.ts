@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Presentation.Colorimetry.Chromaticity`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Equal, Function, Option, Rational, Schema } from 'effect';
+import { Equal, Option, Rational, Schema } from 'effect';
 
 import * as Chromaticity from '#src/Colorimetry/Chromaticity';
 import * as Tristimulus from '#src/Colorimetry/Tristimulus';
@@ -57,9 +57,7 @@ describe('Colorimetry/Chromaticity', () => {
           Z: Rational.fromBigInt(3n),
         }),
       ),
-      Function.constant(
-        Chromaticity.make({ x: Rational.fromBigInt(7n), y: Rational.fromBigInt(7n) }),
-      ),
+      () => Chromaticity.make({ x: Rational.fromBigInt(7n), y: Rational.fromBigInt(7n) }),
     );
     const expected = Chromaticity.make({
       x: Rational.makeUnsafe(1n, 6n),
@@ -78,9 +76,7 @@ describe('Colorimetry/Chromaticity', () => {
           Z: Rational.fromBigInt(2n),
         }),
       ),
-      Function.constant(
-        Chromaticity.make({ x: Rational.fromBigInt(7n), y: Rational.fromBigInt(7n) }),
-      ),
+      () => Chromaticity.make({ x: Rational.fromBigInt(7n), y: Rational.fromBigInt(7n) }),
     );
     const expected = Chromaticity.make({ x: Rational.fromBigInt(7n), y: Rational.fromBigInt(7n) });
     expect(actual).toEqual(expected);

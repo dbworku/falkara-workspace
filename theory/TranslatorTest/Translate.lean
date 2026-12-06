@@ -78,7 +78,7 @@ coordinate: Coordinate.Coordinate,
 
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Coordinate`, so every change by hand is lost when the translator runs.
-import { Brand, Function, Rational, Schema } from 'effect';
+import { Brand, Rational, Schema } from 'effect';
 
 /** A schema of a coordinate of a point, which decodes its value. */
 export const Coordinate = Schema.Struct({
@@ -96,10 +96,16 @@ export const make = Brand.nominal<Coordinate>();
 export const unit: Coordinate = make({ value: Rational.fromBigInt(1n) });
 
 /** The coordinate shifted by an offset. */
-export const shift: { (coordinate: Coordinate, offset: Rational.Rational): Coordinate; (offset: Rational.Rational): (coordinate: Coordinate) => Coordinate } = Function.dual(2, (
-coordinate: Coordinate,
-offset: Rational.Rational,
-): Coordinate => make({ value: Rational.sum(coordinate.value, offset) }));
+export function shift(coordinate: Coordinate, offset: Rational.Rational): Coordinate;
+export function shift(offset: Rational.Rational): (coordinate: Coordinate) => Coordinate;
+export function shift(
+...args: readonly [Coordinate, Rational.Rational] | readonly [Rational.Rational]
+): Coordinate | ((coordinate: Coordinate) => Coordinate) {
+if (args.length === 1) return (piped) => shift(piped, args[0]);
+const coordinate = args[0];
+const offset = args[1];
+return make({ value: Rational.sum(coordinate.value, offset) });
+}
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -192,7 +198,7 @@ export const chimingClockOf = <B, V>(fields: {
 readonly str: (v: V) => readonly [B, V];
 }): ChimingClock<B, V> => clockworkOf(fields);
 const ClockworkTypeId = '~@translatortest/Clockwork';
-const ClockworkPrototype: Pipeable.Pipeable & { readonly [ClockworkTypeId]: typeof ClockworkTypeId } = { ...Pipeable.Prototype, [ClockworkTypeId]: ClockworkTypeId };
+const ClockworkPrototype: Pipeable.Pipeable & { readonly [ClockworkTypeId]: typeof ClockworkTypeId } = { pipe: Pipeable.Prototype.pipe, [ClockworkTypeId]: ClockworkTypeId };
 
 /** A clockwork that moves every state by a functor. */
 export interface Clockwork<out F extends HKT.TypeLambda, in out V> extends Pipeable.Pipeable {
@@ -208,7 +214,7 @@ readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
 }): Clockwork<F, V> => clockworkOf(fields);
 
 /** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
-export const clockworkOf = <Fields extends { readonly str: (v: never) => unknown }>(fields: Fields): Fields & typeof ClockworkPrototype => ({ ...ClockworkPrototype, ...fields });
+export const clockworkOf = <Fields extends { readonly str: (v: never) => unknown }>(fields: Fields): { readonly str: Fields['str'] } & typeof ClockworkPrototype => ({ pipe: Pipeable.Prototype.pipe, [ClockworkTypeId]: ClockworkTypeId, str: fields.str });
 
 /** Tells whether a value is a clockwork. */
 export const isClockwork = (u: unknown): u is Clockwork<HKT.TypeLambda, unknown> => Predicate.hasProperty(u, ClockworkTypeId);
@@ -371,15 +377,21 @@ return [step, step[1]] as const;
 }, Effect.succeed));
 
 /** The carillon that rings two carillons side by side and keeps the chime of the first after a choice, upon the pairs of their states. */
-export const pair: { <B, FirstV, SecondV>(first: Carillon<B, FirstV>, second: Carillon<B, SecondV>, choice: (chime: B) => B): Carillon<B, readonly [FirstV, SecondV]>; <B, SecondV>(second: Carillon<B, SecondV>, choice: (chime: B) => B): <FirstV>(first: Carillon<B, FirstV>) => Carillon<B, readonly [FirstV, SecondV]> } = Function.dual(3, <B, FirstV, SecondV>(
-first: Carillon<B, FirstV>,
-second: Carillon<B, SecondV>,
-choice: (chime: B) => B,
-): Carillon<B, readonly [FirstV, SecondV]> => of({ str: ([firstState, secondState]: readonly [FirstV, SecondV]) => {
+export function pair<B, FirstV, SecondV>(first: Carillon<B, FirstV>, second: Carillon<B, SecondV>, choice: (chime: B) => B): Carillon<B, readonly [FirstV, SecondV]>;
+export function pair<B, SecondV>(second: Carillon<B, SecondV>, choice: (chime: B) => B): <FirstV>(first: Carillon<B, FirstV>) => Carillon<B, readonly [FirstV, SecondV]>;
+export function pair<B, FirstV, SecondV>(
+...args: readonly [Carillon<B, FirstV>, Carillon<B, SecondV>, (chime: B) => B] | readonly [Carillon<B, SecondV>, (chime: B) => B]
+): Carillon<B, readonly [FirstV, SecondV]> | ((first: Carillon<B, FirstV>) => Carillon<B, readonly [FirstV, SecondV]>) {
+if (args.length === 2) return (piped) => pair(piped, args[0], args[1]);
+const first = args[0];
+const second = args[1];
+const choice = args[2];
+return of({ str: ([firstState, secondState]: readonly [FirstV, SecondV]) => {
 const firstStep = first.str(firstState);
 const secondStep = second.str(secondState);
 return [choice(firstStep[0]), [firstStep[1], secondStep[1]] as const] as const;
-} }));
+} });
+}
 
 /** The tolls of a carillon, a pause before every chime that it rings. */
 export const tolls = <B, V>(
@@ -423,7 +435,7 @@ export const portableFilenameCharacters: ReadonlyArray<string> = ['A', 'B', 'C',
  */
 export const isPortableFilenameCharacter = (
 character: string,
-): boolean => Array.contains(portableFilenameCharacters, character);
+): boolean => portableFilenameCharacters.includes(character);
 
 /**
  * Tells whether a name is a portable filename, 1 to 255 characters of the portable filename character set.
@@ -434,7 +446,7 @@ export const isPortableFilename = (
 name: string,
 ): boolean => {
 const characters = Array.fromIterable(name);
-return 1 <= Array.length(characters) && Array.length(characters) <= maximumFilenameLength && Array.every(characters, (character) => isPortableFilenameCharacter(character));
+return 1 <= characters.length && characters.length <= maximumFilenameLength && characters.every((character) => isPortableFilenameCharacter(character));
 };
 
 /**
@@ -462,7 +474,7 @@ name: string,
  */
 export const isReservedName = (
 name: string,
-): boolean => Array.contains(reservedNames, Array.join(Array.map(Array.takeWhile(Array.fromIterable(name), (character) => character !== '.'), (character) => 'a' <= character && character <= 'z' ? character.toUpperCase() : character), ''));
+): boolean => reservedNames.includes(Array.takeWhile(Array.fromIterable(name), (character) => character !== '.').map((character) => 'a' <= character && character <= 'z' ? character.toUpperCase() : character).join(''));
 
 /**
  * Tells whether a name is a filename that names a file or a directory in the same way on every system, a portable filename that starts with no hyphen-minus, ends with no period, and is no name that Windows reserves.

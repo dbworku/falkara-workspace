@@ -139,15 +139,15 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `streamMapAccum`
 
 - Read from: `Stream'.mapAccum`
-- Written as: `Stream.mapAccum($2, Function.constant($1), Function.flow($0, ([output, next]) => [next, [output]] as const))`
-- Assumes: `Stream.mapAccum(s, Function.constant(state), Function.flow(f, ([output, next]) => [next, [output]] as const))` gives the first component of the pair that `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on
+- Written as: `Stream.mapAccum($2, () => $1, Function.flow($0, ([output, next]) => [next, [output]] as const))`
+- Assumes: `Stream.mapAccum(s, () => state, Function.flow(f, ([output, next]) => [next, [output]] as const))` gives the first component of the pair that `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on
 - Vectors: `Falkara.Translation.Vectors.streamMapAccum`
 
 ### `streamScan`
 
 - Read from: `Stream'.scanl`
-- Written as: `Stream.scan($2, Function.constant($1), $0)`
-- Assumes: `Stream.scan(s, Function.constant(state), f)` gives `state` and then the state that `f` gives from the state before upon every element of `s`, in order
+- Written as: `Stream.scan($2, () => $1, $0)`
+- Assumes: `Stream.scan(s, () => state, f)` gives `state` and then the state that `f` gives from the state before upon every element of `s`, in order
 - Vectors: `Falkara.Translation.Vectors.streamScan`
 
 ### `monadPure`
@@ -195,15 +195,15 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `monadicStreamMapAccum`
 
 - Read from: `Falkara.Simulation.MonadicStream.mapAccum`
-- Written as: `Stream.mapAccumEffect($2, Function.constant($1), Function.flow($0, Effect.map(([output, next]) => [next, [output]] as const)))`
-- Assumes: `Stream.mapAccumEffect(s, Function.constant(state), Function.flow(f, Effect.map(([output, next]) => [next, [output]] as const)))` gives the first component of the pair that the effect of `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on, running an effect of `f` for every element, and fails where an effect or `s` fails
+- Written as: `Stream.mapAccumEffect($2, () => $1, Function.flow($0, Effect.map(([output, next]) => [next, [output]] as const)))`
+- Assumes: `Stream.mapAccumEffect(s, () => state, Function.flow(f, Effect.map(([output, next]) => [next, [output]] as const)))` gives the first component of the pair that the effect of `f` gives from the state upon every element of `s`, in order, each from the second component of the pair before, from `state` on, running an effect of `f` for every element, and fails where an effect or `s` fails
 - Vectors: `Falkara.Translation.Vectors.monadicStreamMapAccum`
 
 ### `monadicStreamScan`
 
 - Read from: `Falkara.Simulation.MonadicStream.scan`
-- Written as: `Stream.scanEffect($2, Function.constant($1), $0)`
-- Assumes: `Stream.scanEffect(s, Function.constant(state), f)` gives `state` and then the state that the effect of `f` gives from the state before upon every element of `s`, in order, running an effect of `f` for every element after the first, and fails where an effect or `s` fails
+- Written as: `Stream.scanEffect($2, () => $1, $0)`
+- Assumes: `Stream.scanEffect(s, () => state, f)` gives `state` and then the state that the effect of `f` gives from the state before upon every element of `s`, in order, running an effect of `f` for every element after the first, and fails where an effect or `s` fails
 - Vectors: `Falkara.Translation.Vectors.monadicStreamScan`
 
 ### `monadicStreamMap`
@@ -216,8 +216,8 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `optionGetD`
 
 - Read from: `Option.getD`
-- Written as: `Option.getOrElse($0, Function.constant($1))`
-- Assumes: `Option.getOrElse(o, Function.constant(x))` is the value of `o`, and `x` where `o` holds none
+- Written as: `Option.getOrElse($0, () => $1)`
+- Assumes: `Option.getOrElse(o, () => x)` is the value of `o`, and `x` where `o` holds none
 - Vectors: `Falkara.Translation.Vectors.optionGetD`, `Falkara.Translation.Vectors.optionGetDNone`
 
 ### `sumMap`
@@ -251,8 +251,8 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `rationalQuotient`
 
 - Read from: `HDiv.hDiv` at `Rat`
-- Written as: `Option.getOrElse(Rational.divide($0, $1), Function.constant(Rational.fromBigInt(0n)))`
-- Assumes: `Option.getOrElse(Rational.divide(x, y), Function.constant(Rational.fromBigInt(0n)))` is `x / y`, and 0 where `y` is 0
+- Written as: `Option.getOrElse(Rational.divide($0, $1), () => Rational.fromBigInt(0n))`
+- Assumes: `Option.getOrElse(Rational.divide(x, y), () => Rational.fromBigInt(0n))` is `x / y`, and 0 where `y` is 0
 - Vectors: `Falkara.Translation.Vectors.rationalQuotient`, `Falkara.Translation.Vectors.rationalQuotientZero`
 
 ### `rationalMinimum`
@@ -342,15 +342,15 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `stringOfCharacters`
 
 - Read from: `String.ofList`
-- Written as: `Array.join($0, '')`
-- Assumes: `Array.join(cs, '')` is the string of the characters `cs`
+- Written as: `$0.join('')`
+- Assumes: `cs.join('')` is the string of the characters `cs`
 - Vectors: `Falkara.Translation.Vectors.stringOfCharacters`
 
 ### `arrayLength`
 
 - Read from: `List.length`
-- Written as: `Array.length($0)`
-- Assumes: `Array.length(xs)` is the number of the elements of `xs`
+- Written as: `$0.length`
+- Assumes: `xs.length` is the number of the elements of `xs`
 - Vectors: `Falkara.Translation.Vectors.arrayLength`
 
 ### `naturalLessEqual`
@@ -405,15 +405,15 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `arrayEvery`
 
 - Read from: `List.all`
-- Written as: `Array.every($0, $1)`
-- Assumes: `Array.every(xs, p)` holds where `p` holds of every element of `xs`
+- Written as: `$0.every($1)`
+- Assumes: `xs.every(p)` holds where `p` holds of every element of `xs`
 - Vectors: `Falkara.Translation.Vectors.arrayEvery`
 
 ### `arrayContains`
 
 - Read from: `List.contains` at `String`, `List.contains` at `Char`
-- Written as: `Array.contains($0, $1)`
-- Assumes: `Array.contains(xs, x)` holds where `x` is an element of `xs`
+- Written as: `$0.includes($1)`
+- Assumes: `xs.includes(x)` holds where `x` is an element of `xs`
 - Vectors: `Falkara.Translation.Vectors.arrayContainsString`, `Falkara.Translation.Vectors.arrayContainsCharacter`
 
 ### `arrayHead`
@@ -447,8 +447,8 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `arrayMap`
 
 - Read from: `List.map`
-- Written as: `Array.map($1, $0)`
-- Assumes: `Array.map(xs, f)` gives `f` of every element of `xs`, in order
+- Written as: `$1.map($0)`
+- Assumes: `xs.map(f)` gives `f` of every element of `xs`, in order
 - Vectors: `Falkara.Translation.Vectors.arrayMap`
 
 ### `characterToUpper`

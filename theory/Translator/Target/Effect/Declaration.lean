@@ -66,11 +66,10 @@ schema runs on decoding.
 A bundled structure takes its brand and {lit}`pipe` from the primitive constructor of its root,
 which every constructor and every function that builds one calls, at every monad, so a value that a
 caller writes as an object of its fields alone is none in TypeScript. The primitive constructor
-spreads the prototype and the fields into a new object rather than creating an object of the
-prototype and assigning the fields, as a value of the theory holds every field as a property of its
-own and no expression that the translator writes changes an object. The parameter of a constructor
-is the object of the fields that a caller writes, with every parameter with a default value at its
-default, as the interface holds the brand and {lit}`pipe` beside the fields.
+constructs a fixed-shape object literal with {lit}`pipe`, the brand, and each named field directly,
+avoiding dynamic object spreads. The parameter of a constructor is the object of the fields that a
+caller writes, with every parameter with a default value at its default, as the interface holds the
+brand and {lit}`pipe` beside the fields.
 
 The primitive constructor of the root takes the fields of any structure that applies it and gives
 them with the prototype, and every other bundled structure takes a primitive constructor of its own
@@ -177,6 +176,9 @@ def broadestOf : TypeScript.TypeExpression → TypeScript.TypeExpression
     .function [] (parameters.map fun | .mk binding _ => .mk binding (some (.keyword .never)))
       (.keyword .unknown)
   | _ => .keyword .unknown
+
+private def typeLambda : TypeScript.TypeExpression :=
+  .reference (.symbol (.effect "HKT" "TypeLambda")) []
 
 /-- Gives the expression of a member of the module that holds a declaration, in a module: the name
 alone where the module is the same, and the symbol of the module of the declaration otherwise,
@@ -368,17 +370,17 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
     | .own primitive guard =>
       let typeId := privateNameOf reference "TypeId"
       let prototype := privateNameOf reference "Prototype"
-      let pipeable :=
-        TypeScript.TypeExpression.reference (.symbol (.effect "Pipeable" "Pipeable")) []
+      let pipeable : TypeScript.TypeExpression :=
+        .reference (.symbol (.effect "Pipeable" "Pipeable")) []
+      let pipeProp : TypeScript.Property :=
+        .mk none "pipe" (.member (.symbol (.effect "Pipeable" "Prototype")) "pipe")
       let brand := TypeScript.Member.computed typeId (.query (.identifier typeId))
       let fieldsType := TypeScript.TypeExpression.reference (.identifier "Fields") []
       [.constant none false typeId none (.literal (.string
           s!"~@{context.theory.toString.toLower.replace "." "/"}/{typeName}")),
         .constant none false prototype (some (.intersection [pipeable, .object [brand]]))
-          (.object [.spread (.symbol (.effect "Pipeable" "Prototype")),
-            .computed typeId (.identifier typeId)]),
-        interfaceOf (some pipeable) [brand],
-        made,
+          (.object [pipeProp, .computed typeId (.identifier typeId)]),
+        interfaceOf (some pipeable) [brand], made,
         .constant (some (documentationOf primitive)) true (primitiveNameOf reference) none
           (.arrow
             [.mk .inferred "Fields"
@@ -386,28 +388,30 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
                 | .property _ name type => .property none name (broadestOf type)
                 | member => member))) none]
             [.mk (.identifier "fields") (some fieldsType)] .inline
-            (some (.intersection [fieldsType, .query (.identifier prototype)]))
-            (.expression (.parenthesized
-              (.object [.spread (.identifier prototype), .spread (.identifier "fields")])))),
+            (some (.intersection
+              [.object (fields.map fun field ↦
+                  .property none field.name (.indexed fieldsType (.literal (.string field.name)))),
+                .query (.identifier prototype)]))
+            (.expression (.parenthesized (.object (pipeProp :: .computed typeId (.identifier typeId)
+              :: fields.map fun field ↦
+                .mk none field.name (.member (.identifier "fields") field.name)))))),
         .constant (some (documentationOf guard)) true s!"is{typeName}" none
           (.arrow [] [.mk (.identifier "u") (some (.keyword .unknown))] .inline
             (some (.predicate "u" (.reference (.identifier typeName)
               (typeParameters.map fun parameter ↦ if parameter.kind == .type then .keyword .unknown
-                else .reference (.symbol (.effect "HKT" "TypeLambda")) []))))
+                else typeLambda))))
             (.expression (.call (.symbol (.effect "Predicate" "hasProperty"))
               [.identifier "u", .identifier typeId])))]
   | .lambda reference documentation typeParameters object =>
     [.interface (some (documentationOf documentation)) true (typeNameOf reference)
-      (typeParametersOf context [object] typeParameters)
-      (some (.reference (.symbol (.effect "HKT" "TypeLambda")) []))
+      (typeParametersOf context [object] typeParameters) (some typeLambda)
       [.property none "type" (lowerType context object)]]
   | .curried reference documentation typeParameters parameter object record =>
     let lambda := fun (type : TypeScript.TypeExpression) ↦ TypeScript.Statement.interface
       (some (documentationOf documentation)) true (typeNameOf reference)
       (typeParametersOf context [object] typeParameters ++
         [.mk (varianceOf parameter [object]) parameter none none])
-      (some (.reference (.symbol (.effect "HKT" "TypeLambda")) []))
-      [.property none "type" type]
+      (some typeLambda) [.property none "type" type]
     match record with
     | none => [lambda (lowerType context object)]
     -- An object that is a structure whose fields the theory names takes an interface of its own,
@@ -422,13 +426,11 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
         lambda (.reference (.identifier record.name) (record.arguments.map (lowerType context)))]
   | .functorClass reference documentation constructor axioms functor fields laws =>
     let typeName := typeNameOf reference
-    let generic : TypeScript.TypeParameter :=
-      .mk .inferred functor (some (.reference (.symbol (.effect "HKT" "TypeLambda")) [])) none
+    let generic : TypeScript.TypeParameter := .mk .inferred functor (some typeLambda) none
     let instanceType := TypeScript.TypeExpression.reference (.identifier typeName)
       [.reference (.identifier functor) []]
     [.interface (some (documentationOf documentation)) true typeName
-        [.mk (varianceOf functor (fields.map (·.type))) functor
-          (some (.reference (.symbol (.effect "HKT" "TypeLambda")) [])) none]
+        [.mk (varianceOf functor (fields.map (·.type))) functor (some typeLambda) none]
         (some (.reference (.symbol (.effect "HKT" "TypeClass"))
           [.reference (.identifier functor) []]))
         (membersOf context fields),

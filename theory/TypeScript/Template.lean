@@ -56,8 +56,12 @@ inductive Template where
   | conditional (condition whenTrue whenFalse : Template)
   /-- The negation of a boolean. -/
   | not (operand : Template)
+  /-- A property read on an object by its name. -/
+  | member (object : Template) (name : String)
   /-- A call of a method of an object by its name. -/
   | method (object : Template) (name : String) (arguments : List Template)
+  /-- A zero-parameter arrow function returning a template body without binding any name. -/
+  | thunk (body : Template)
   deriving Repr, BEq
 
 /-- The failure of a template to take an expression at the expressions of the arguments. -/
@@ -87,9 +91,12 @@ def Template.instantiate (arguments : List Expression) :
       (← Template.instantiate arguments whenTrue)
       (← Template.instantiate arguments whenFalse)
   | .not operand => .not <$> Template.instantiate arguments operand
+  | .member object name => (.member · name) <$> Template.instantiate arguments object
   | .method object name templates => do
     return .call (.member (← Template.instantiate arguments object) name)
       (← instantiateAll templates)
+  | .thunk body =>
+    (.arrow [] [] .inline none ∘ .expression) <$> Template.instantiate arguments body
 where
   /-- Gives the expressions that the templates take, in order. -/
   instantiateAll : List Template → Except Template.Failure (List Expression)
@@ -102,7 +109,7 @@ def bindingNamesOf : Nat → Binding → List String
   | 0, _ => []
   | fuel + 1, binding =>
     match binding with
-    | .identifier name => [name]
+    | .identifier name | .rest name => [name]
     | .object properties => properties.flatMap fun (_, binding) ↦ bindingNamesOf fuel binding
     | .array elements => elements.flatMap (bindingNamesOf fuel)
 
@@ -144,7 +151,7 @@ def Template.closedOf : Template → List Expression
   | .binary _ left right => Template.closedOf left ++ Template.closedOf right
   | .conditional condition whenTrue whenFalse =>
     Template.closedOf condition ++ Template.closedOf whenTrue ++ Template.closedOf whenFalse
-  | .not operand => Template.closedOf operand
+  | .member object _ | .not object | .thunk object => Template.closedOf object
   | .method object _ templates => Template.closedOf object ++ templates.attach.flatMap
       fun ⟨template, _⟩ ↦ Template.closedOf template
   | .argument _ | .symbol _ | .literal _ => []

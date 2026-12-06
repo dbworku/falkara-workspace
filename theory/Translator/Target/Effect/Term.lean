@@ -8,6 +8,7 @@ module
 public import Binding.Effect.Rules
 public import Translator.Refusal
 public import Translator.Target.Effect.Declaration
+public import TypeScript.Name
 
 import Translator.Path
 
@@ -148,19 +149,36 @@ def literalTypedFields : List Core.NamedType → Bool
 
 end
 
-/-- Gives the body that an arrow function takes to give what a body gives: an object between
-parentheses, which JavaScript would read as a block without them, and every other body itself. -/
+/-- Tells whether an expression prints starting with an opening brace, which JavaScript would read
+as a block body after {lit}`=>`. -/
+def startsWithBrace : TypeScript.Expression → Bool
+  | .object _ => true
+  | .member whole _ | .element whole _ | .call whole _ | .instantiation whole _
+  | .asConst whole | .binary _ whole _ | .conditional whole _ _ => startsWithBrace whole
+  | _ => false
+
+/-- Gives the body that an arrow function takes to give what a body gives: an expression opening
+with a brace between parentheses, which JavaScript would read as a block without them, and every
+other body itself. -/
 def arrowBodyOf : TypeScript.Body → TypeScript.Body
-  | .expression (.object properties) => .expression (.parenthesized (.object properties))
+  | .expression expression =>
+    if startsWithBrace expression then .expression (.parenthesized expression)
+    else .expression expression
   | body => body
 
+/-- Tells whether any top-level constant in a statement list declares a name in a list. -/
+def shadows (names : List String) (statements : List TypeScript.Statement) : Bool :=
+  statements.any fun
+    | .constant _ _ declared _ _ => names.contains declared
+    | _ => false
+
 /-- Gives the parameters of TypeScript that the binders of a positional function take, or refuses
-where a binder binds {lit}`undefined` or takes the one value of the type of one value. -/
+where a binder binds a forbidden name or takes the one value of the type of one value. -/
 def lowerBinders (typeContext : Context) :
     List Core.Binder → Except Refusal (List TypeScript.Parameter)
   | [] => pure []
   | binder :: rest =>
-    if (boundOf binder.pattern).contains "undefined" then throw .undefinedBinder else do
+    if (boundOf binder.pattern).any TypeScript.isForbiddenBinder then throw .undefinedBinder else do
     let binding ← bindingOf binder.pattern
     let parameter := TypeScript.Parameter.mk binding (binder.type.map (lowerType typeContext))
     return parameter :: (← lowerBinders typeContext rest)
@@ -209,21 +227,27 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     let parameters ← match binders with
       | [⟨.unit, _⟩] => pure []
       | binders => lowerBinders typeContext binders
-    -- Every name that a binder binds shadows a variable of the same name.
+    -- Every name that a binder binds shadows a variable of the same name; duplicate parameter names
+    -- and top-level constants shadowing a parameter are syntax errors in strict-mode JavaScript.
     let bound := binders.flatMap fun binder ↦ boundOf binder.pattern
+    if bound.eraseDups.length != bound.length then throw .undefinedBinder
     let body ← lowerBody { context with readers := context.readers.filter (!bound.contains ·.1) }
       body
+    if shadows bound (statementsOf body) then throw .undefinedBinder
     -- The type of the value is written only where TypeScript would infer the literal in its place,
     -- a tuple of constants, as it widens a literal that a function gives alone.
     return .expression (.arrow [] parameters .inline
       ((result.filter fun type ↦ type matches .product .. && literalTyped type).map
         (lowerType typeContext)) (arrowBodyOf body))
   | .bind name value body =>
-    if name = "undefined" then throw .undefinedBinder else do
-    -- The name shadows a variable of the same name.
+    if TypeScript.isForbiddenBinder name then throw .undefinedBinder else do
+    -- The name shadows a variable of the same name, but two `const` declarations of the same name
+    -- in one block are a syntax error in JavaScript.
     let rest ← lowerBody { context with readers := context.readers.filter (·.1 != name) } body
+    let statements := statementsOf rest
+    if shadows [name] statements then throw .undefinedBinder
     return .block (.constant none false name none (expressionOf (← lowerBody context value)) ::
-      statementsOf rest)
+      statements)
   | .construct reference _ fields => do
     let object := TypeScript.Expression.object (← lowerFields context fields)
     let constructor := match context.module with

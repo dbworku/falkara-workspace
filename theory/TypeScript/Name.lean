@@ -15,7 +15,7 @@ and in camel case for a value, and the reserved words of JavaScript, which no bi
 name.
 -/
 
-public section
+@[expose] public section
 
 namespace Translator.TypeScript
 
@@ -26,6 +26,11 @@ def reservedWords : List String :=
     "if", "implements", "import", "in", "instanceof", "interface", "let", "new", "null",
     "package", "private", "protected", "public", "return", "static", "super", "switch", "this",
     "throw", "true", "try", "typeof", "var", "void", "while", "with", "yield"]
+
+/-- Tells whether a name is forbidden as a local binding in strict-mode JavaScript. -/
+def isForbiddenBinder (name : String) : Bool :=
+  name == "undefined" || name == "arguments" || name == "eval" || name == "__proto__" ||
+    reservedWords.contains name
 
 /-- Gives the words joined in Pascal case, each capitalized. -/
 def pascalCaseOf (words : List String) : String :=

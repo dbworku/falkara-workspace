@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.DeterministicAutomaton`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Function, Option, Rational, Result, Schema, Stream } from 'effect';
+import { Effect, Option, Rational, Result, Schema, Stream } from 'effect';
 
 import * as DeterministicAutomaton from '#src/Coalgebra/DeterministicAutomaton';
 import * as MealyMachine from '#src/Coalgebra/MealyMachine';
@@ -467,7 +467,7 @@ describe('Coalgebra/DeterministicAutomaton', () => {
                           Option.map(input, (number: Rational.Rational) =>
                             Effect.succeed(Rational.sum(state, number)),
                           ),
-                          Function.constant(Effect.fail(state)),
+                          () => Effect.fail(state),
                         ),
                     }),
                   }),
@@ -512,7 +512,7 @@ describe('Coalgebra/DeterministicAutomaton', () => {
                         Option.map(input, (number: Rational.Rational) =>
                           Effect.succeed(Rational.sum(state, number)),
                         ),
-                        Function.constant(Effect.fail(state)),
+                        () => Effect.fail(state),
                       ),
                   }),
                 }),

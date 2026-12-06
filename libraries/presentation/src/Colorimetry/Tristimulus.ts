@@ -1,5 +1,5 @@
 // Written by the translator from `Falkara.Presentation.Colorimetry.Tristimulus`, so every change by hand is lost when the translator runs.
-import { Brand, Function, Rational, Schema } from 'effect';
+import { Brand, Rational, Schema } from 'effect';
 
 /**
  * A schema that decodes tristimulus values from their amounts $X$, $Y$, and $Z$.
@@ -46,32 +46,40 @@ export const make = Brand.nominal<Tristimulus>();
  *
  * @see https://cie.co.at/eilvterm/17-23-040
  */
-export const add: {
-  (first: Tristimulus, second: Tristimulus): Tristimulus;
-  (second: Tristimulus): (first: Tristimulus) => Tristimulus;
-} = Function.dual(2, (first: Tristimulus, second: Tristimulus): Tristimulus =>
-  make({
+export function add(first: Tristimulus, second: Tristimulus): Tristimulus;
+export function add(second: Tristimulus): (first: Tristimulus) => Tristimulus;
+export function add(
+  ...args: readonly [Tristimulus, Tristimulus] | readonly [Tristimulus]
+): Tristimulus | ((first: Tristimulus) => Tristimulus) {
+  if (args.length === 1) return (piped) => add(piped, args[0]);
+  const first = args[0];
+  const second = args[1];
+  return make({
     X: Rational.sum(first.X, second.X),
     Y: Rational.sum(first.Y, second.Y),
     Z: Rational.sum(first.Z, second.Z),
-  }),
-);
+  });
+}
 
 /**
  * Gives the tristimulus values of a factor $c$ of units of a color stimulus as the products of the factor and its amounts, $cX$, $cY$, and $cZ$.
  *
  * @see https://cie.co.at/eilvterm/17-23-040
  */
-export const scale: {
-  (tristimulus: Tristimulus, factor: Rational.Rational): Tristimulus;
-  (factor: Rational.Rational): (tristimulus: Tristimulus) => Tristimulus;
-} = Function.dual(2, (tristimulus: Tristimulus, factor: Rational.Rational): Tristimulus =>
-  make({
+export function scale(tristimulus: Tristimulus, factor: Rational.Rational): Tristimulus;
+export function scale(factor: Rational.Rational): (tristimulus: Tristimulus) => Tristimulus;
+export function scale(
+  ...args: readonly [Tristimulus, Rational.Rational] | readonly [Rational.Rational]
+): Tristimulus | ((tristimulus: Tristimulus) => Tristimulus) {
+  if (args.length === 1) return (piped) => scale(piped, args[0]);
+  const tristimulus = args[0];
+  const factor = args[1];
+  return make({
     X: Rational.multiply(factor, tristimulus.X),
     Y: Rational.multiply(factor, tristimulus.Y),
     Z: Rational.multiply(factor, tristimulus.Z),
-  }),
-);
+  });
+}
 
 /**
  * The tristimulus values of the white, those of CIE standard illuminant D65 scaled so that their luminance factor $Y$ is 1, $X = \sum_{\lambda} S(\lambda)\,\bar{x}(\lambda) / \sum_{\lambda} S(\lambda)\,\bar{y}(\lambda)$, $Y = 1$, and $Z = \sum_{\lambda} S(\lambda)\,\bar{z}(\lambda) / \sum_{\lambda} S(\lambda)\,\bar{y}(\lambda)$.

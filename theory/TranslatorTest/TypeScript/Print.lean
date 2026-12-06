@@ -418,3 +418,14 @@ export const isWalker = (u: unknown): u is Walker => Predicate.hasProperty(u, Ty
         (some (.predicate "u" (.reference (.identifier "Walker") [])))
         (.expression (.call (.symbol (.effect "Predicate" "hasProperty"))
           [.identifier "u", .identifier "TypeId"])))])
+
+/-- info: ["((x) => x)(1)", "(1).toString", "(a && b) as const", "'a\\rb'", "/** a *\\/ b */\n"] -/
+#guard_msgs in
+#eval
+  let id := Expression.arrow [] [.mk (.identifier "x") none] .inline none
+    (.expression (.identifier "x"))
+  [Expression.print (.call id [.literal (.number 1)]),
+    Expression.print (.member (.literal (.number 1)) "toString"),
+    Expression.print (.asConst (.binary .and (.identifier "a") (.identifier "b"))),
+    Literal.print (.string "a\rb"),
+    Documentation.print ⟨"a */ b", []⟩]
