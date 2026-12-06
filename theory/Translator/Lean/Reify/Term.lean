@@ -529,6 +529,9 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
     | .fvar binder => return .bound (← binder.getUserName).toString expression
     | .lit (.natVal value) => return .literal value expression
     | .lit (.strVal value) => return .text value expression
+    -- An annotation, such as that of a borrowed parameter on the type of a numeral, reads as the
+    -- expression it annotates.
+    | .mdata _ annotated => reifyTerm rules packageNamespace fuel expected annotated cap
     | .lam .. =>
       let arity ← if cap > 0 then pure cap else do
         pure (max 1 (← arityOf rules 64 (← expected.getDM (Lean.Meta.inferType expression))))
@@ -569,6 +572,10 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
         | some (Lean.Expr.fvar _) => .parameter
         | _ => .every
       let rule := Translation.ruleOf? rules name arguments.length domain
+      -- An unfolding reads the definition of the constant at the arguments instead.
+      if rule.any (·.action == .unfold) then
+        if let some unfolded ← Lean.Meta.unfoldDefinition? expression then
+          return ← reifyTerm rules packageNamespace fuel expected unfolded.headBeta cap
       if rule.isNone then
         -- A constant applied to more arguments than its rule takes calls the value of the rule with
         -- the rest.

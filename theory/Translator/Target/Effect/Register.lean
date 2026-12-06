@@ -58,6 +58,8 @@ def holedOf : TypeScript.Template → TypeScript.Expression
   | .conditional condition whenTrue whenFalse =>
     .conditional (holedOf condition) (holedOf whenTrue) (holedOf whenFalse)
   | .not operand => .not (holedOf operand)
+  | .unary operator operand => .unary operator (holedOf operand)
+  | .element object index => .element (holedOf object) (holedOf index)
   | .member object name => .member (holedOf object) name
   | .method object name arguments =>
     .call (.member (holedOf object) name) (arguments.attach.map fun ⟨argument, _⟩ ↦

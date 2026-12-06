@@ -358,7 +358,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Read from: `LE.le` at `Nat`
 - Written as: `$0 <= $1`
 - Assumes: `a <= b` holds where `a` is at most `b`
-- Vectors: `Falkara.Translation.Vectors.naturalLessEqual`
+- Vectors: `Falkara.Translation.Vectors.naturalLessEqual`, `Falkara.Translation.Vectors.naturalOrder`
 
 ### `booleanAnd`
 
@@ -476,14 +476,14 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `Eq` at `Nat`
 - Written as: `$0 === $1`
-- Assumes: `a === b` holds where the natural numbers `a` and `b` are equal
+- Assumes: `a === b` holds where the numbers `a` and `b` are equal
 - Vectors: `Falkara.Translation.Vectors.naturalEquals`
 
 ### `naturalNotEquals`
 
 - Read from: `Ne` at `Nat`
 - Written as: `$0 !== $1`
-- Assumes: `a !== b` holds where the natural numbers `a` and `b` differ
+- Assumes: `a !== b` holds where the numbers `a` and `b` differ
 - Vectors: `Falkara.Translation.Vectors.naturalNotEquals`
 
 ### `naturalLessThan`
@@ -491,7 +491,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Read from: `LT.lt` at `Nat`
 - Written as: `$0 < $1`
 - Assumes: `a < b` holds where `a` is less than `b`
-- Vectors: `Falkara.Translation.Vectors.naturalLessThan`
+- Vectors: `Falkara.Translation.Vectors.naturalLessThan`, `Falkara.Translation.Vectors.naturalOrder`
 
 ### `naturalAdd`
 
@@ -518,14 +518,14 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `Min.min` at `Nat`
 - Written as: `$0 <= $1 ? $0 : $1`
-- Assumes: `a <= b ? a : b` is the lesser of the natural numbers `a` and `b`
+- Assumes: `a <= b ? a : b` is the lesser of the numbers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.naturalMin`
 
 ### `naturalMax`
 
 - Read from: `Max.max` at `Nat`
 - Written as: `$0 <= $1 ? $1 : $0`
-- Assumes: `a <= b ? b : a` is the greater of the natural numbers `a` and `b`
+- Assumes: `a <= b ? b : a` is the greater of the numbers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.naturalMax`
 
 ### `arrayFoldl`
@@ -541,6 +541,591 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Written as: `$0 + $1`
 - Assumes: `s + c` is the string `s` followed by the character `c`
 - Vectors: `Falkara.Translation.Vectors.stringPush`
+
+### `naturalDiv`
+
+- Read from: `HDiv.hDiv` at `Nat`
+- Written as: `$1 === 0 ? 0 : globalThis.Math.floor($0 / $1)`
+- Assumes: `b === 0 ? 0 : globalThis.Math.floor(a / b)` is the quotient of the natural numbers `a` and `b` rounded down, and 0 where `b` is 0
+- Vectors: `Falkara.Translation.Vectors.naturalDivMod`
+
+### `naturalMod`
+
+- Read from: `HMod.hMod` at `Nat`
+- Written as: `$1 === 0 ? $0 : $0 % $1`
+- Assumes: `b === 0 ? a : a % b` is the remainder of the natural number `a` by `b`, and `a` where `b` is 0
+- Vectors: `Falkara.Translation.Vectors.naturalDivMod`
+
+### `integerNegate`
+
+- Read from: `Neg.neg` at `Int`
+- Written as: `0 - $0`
+- Assumes: `0 - a` is the negation of the integer `a`, and never `-0`
+- Vectors: `Falkara.Translation.Vectors.integerArithmetic`
+
+### `integerAdd`
+
+- Read from: `HAdd.hAdd` at `Int`
+- Written as: `$0 + $1`
+- Assumes: `a + b` is the sum of the integers `a` and `b`, exactly where it lies between -2^53 and 2^53
+- Vectors: `Falkara.Translation.Vectors.integerArithmetic`
+
+### `integerSub`
+
+- Read from: `HSub.hSub` at `Int`
+- Written as: `$0 - $1`
+- Assumes: `a - b` is the difference of the integers `a` and `b`, exactly where it lies between -2^53 and 2^53
+- Vectors: `Falkara.Translation.Vectors.integerArithmetic`
+
+### `integerMul`
+
+- Read from: `HMul.hMul` at `Int`
+- Written as: `$0 * $1 + 0`
+- Assumes: `a * b + 0` is the product of the integers `a` and `b`, and never `-0`, exactly where it lies between -2^53 and 2^53
+- Vectors: `Falkara.Translation.Vectors.integerArithmetic`
+
+### `integerDiv`
+
+- Read from: `HDiv.hDiv` at `Int`
+- Written as: `0 < $1 ? globalThis.Math.floor($0 / $1) : ($1 < 0 ? globalThis.Math.ceil($0 / $1) + 0 : 0)`
+- Assumes: `0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) + 0 : 0` is the Euclidean quotient of the integers `a` and `b`, and 0 where `b` is 0
+- Vectors: `Falkara.Translation.Vectors.integerArithmetic`
+
+### `integerMod`
+
+- Read from: `HMod.hMod` at `Int`
+- Written as: `$1 === 0 ? $0 : ($0 % $1 < 0 ? $0 % $1 + globalThis.Math.abs($1) : $0 % $1 + 0)`
+- Assumes: `b === 0 ? a : a % b < 0 ? a % b + globalThis.Math.abs(b) : a % b + 0` is the Euclidean remainder of the integer `a` by `b`, and `a` where `b` is 0
+- Vectors: `Falkara.Translation.Vectors.integerArithmetic`
+
+### `integerEquals`
+
+- Read from: `Eq` at `Int`
+- Written as: `$0 === $1`
+- Assumes: `a === b` holds where the numbers `a` and `b` are equal
+- Vectors: `Falkara.Translation.Vectors.integerOrder`
+
+### `integerNotEquals`
+
+- Read from: `Ne` at `Int`
+- Written as: `$0 !== $1`
+- Assumes: `a !== b` holds where the numbers `a` and `b` differ
+- Vectors: `Falkara.Translation.Vectors.integerOrder`
+
+### `integerLessThan`
+
+- Read from: `LT.lt` at `Int`
+- Written as: `$0 < $1`
+- Assumes: `a < b` holds where `a` is less than `b`
+- Vectors: `Falkara.Translation.Vectors.integerOrder`
+
+### `integerLessEqual`
+
+- Read from: `LE.le` at `Int`
+- Written as: `$0 <= $1`
+- Assumes: `a <= b` holds where `a` is at most `b`
+- Vectors: `Falkara.Translation.Vectors.integerOrder`
+
+### `integerMin`
+
+- Read from: `Min.min` at `Int`
+- Written as: `$0 <= $1 ? $0 : $1`
+- Assumes: `a <= b ? a : b` is the lesser of the numbers `a` and `b`
+- Vectors: `Falkara.Translation.Vectors.integerArithmetic`
+
+### `integerMax`
+
+- Read from: `Max.max` at `Int`
+- Written as: `$0 <= $1 ? $1 : $0`
+- Assumes: `a <= b ? b : a` is the greater of the numbers `a` and `b`
+- Vectors: `Falkara.Translation.Vectors.integerArithmetic`
+
+### `integerToNatural`
+
+- Read from: `Int.toNat`
+- Written as: `0 < $0 ? $0 : 0`
+- Assumes: `0 < a ? a : 0` is the integer `a` where it is positive, and 0 otherwise
+- Vectors: `Falkara.Translation.Vectors.integerToNatural`
+
+### `integerAbsolute`
+
+- Read from: `Int.natAbs`
+- Written as: `globalThis.Math.abs($0)`
+- Assumes: `globalThis.Math.abs(a)` is the absolute value of the integer `a`
+- Vectors: `Falkara.Translation.Vectors.integerToNatural`
+
+### `uint8OfNatural`
+
+- Read from: `UInt8.ofNat`
+- Written as: `$0 & 255`
+- Assumes: `a & 255` is the remainder of the number `a` by 2^8
+- Vectors: `Falkara.Translation.Vectors.uintConversions`
+
+### `uint8Add`
+
+- Read from: `HAdd.hAdd` at `UInt8`
+- Written as: `$0 + $1 & 255`
+- Assumes: `(a + b) & 255` is the sum of `a` and `b` modulo 2^8
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8Sub`
+
+- Read from: `HSub.hSub` at `UInt8`
+- Written as: `$0 - $1 & 255`
+- Assumes: `(a - b) & 255` is the difference of `a` and `b` modulo 2^8
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8Mul`
+
+- Read from: `HMul.hMul` at `UInt8`
+- Written as: `$0 * $1 & 255`
+- Assumes: `(a * b) & 255` is the product of `a` and `b` modulo 2^8
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8Div`
+
+- Read from: `HDiv.hDiv` at `UInt8`
+- Written as: `$0 / $1 >>> 0`
+- Assumes: `(a / b) >>> 0` is the quotient of `a` and `b` rounded down, and 0 where `b` is 0
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8Mod`
+
+- Read from: `HMod.hMod` at `UInt8`
+- Written as: `$1 === 0 ? $0 : $0 % $1`
+- Assumes: `b === 0 ? a : a % b` is the remainder of `a` by `b`, and `a` where `b` is 0
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8And`
+
+- Read from: `HAnd.hAnd` at `UInt8`
+- Written as: `$0 & $1`
+- Assumes: `a & b` is the conjunction of `a` and `b`, bit by bit
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8Or`
+
+- Read from: `HOr.hOr` at `UInt8`
+- Written as: `$0 | $1`
+- Assumes: `a | b` is the disjunction of `a` and `b`, bit by bit
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8Xor`
+
+- Read from: `HXor.hXor` at `UInt8`
+- Written as: `$0 ^ $1`
+- Assumes: `a ^ b` is the exclusive or of `a` and `b`, bit by bit
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8Complement`
+
+- Read from: `Complement.complement` at `UInt8`
+- Written as: `$0 ^ 255`
+- Assumes: `a ^ 255` is the complement of `a`, bit by bit
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8ShiftLeft`
+
+- Read from: `HShiftLeft.hShiftLeft` at `UInt8`
+- Written as: `$0 << ($1 & 7) & 255`
+- Assumes: `(a << (b & 7)) & 255` is `a` shifted to the left by `b` modulo 8, modulo 2^8
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8ShiftRight`
+
+- Read from: `HShiftRight.hShiftRight` at `UInt8`
+- Written as: `$0 >>> ($1 & 7)`
+- Assumes: `a >>> (b & 7)` is `a` shifted to the right by `b` modulo 8
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8Equals`
+
+- Read from: `Eq` at `UInt8`
+- Written as: `$0 === $1`
+- Assumes: `a === b` holds where the numbers `a` and `b` are equal
+- Vectors: `Falkara.Translation.Vectors.uint8Order`
+
+### `uint8NotEquals`
+
+- Read from: `Ne` at `UInt8`
+- Written as: `$0 !== $1`
+- Assumes: `a !== b` holds where the numbers `a` and `b` differ
+- Vectors: `Falkara.Translation.Vectors.uint8Order`
+
+### `uint8LessThan`
+
+- Read from: `LT.lt` at `UInt8`
+- Written as: `$0 < $1`
+- Assumes: `a < b` holds where `a` is less than `b`
+- Vectors: `Falkara.Translation.Vectors.uint8Order`
+
+### `uint8LessEqual`
+
+- Read from: `LE.le` at `UInt8`
+- Written as: `$0 <= $1`
+- Assumes: `a <= b` holds where `a` is at most `b`
+- Vectors: `Falkara.Translation.Vectors.uint8Order`
+
+### `uint32OfNatural`
+
+- Read from: `UInt32.ofNat`
+- Written as: `$0 >>> 0`
+- Assumes: `a >>> 0` is the remainder of the number `a` by 2^32
+- Vectors: `Falkara.Translation.Vectors.uintConversions`
+
+### `uint32Add`
+
+- Read from: `HAdd.hAdd` at `UInt32`
+- Written as: `$0 + $1 >>> 0`
+- Assumes: `(a + b) >>> 0` is the sum of `a` and `b` modulo 2^32
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32Sub`
+
+- Read from: `HSub.hSub` at `UInt32`
+- Written as: `$0 - $1 >>> 0`
+- Assumes: `(a - b) >>> 0` is the difference of `a` and `b` modulo 2^32
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32Mul`
+
+- Read from: `HMul.hMul` at `UInt32`
+- Written as: `globalThis.Math.imul($0, $1) >>> 0`
+- Assumes: `globalThis.Math.imul(a, b) >>> 0` is the product of `a` and `b` modulo 2^32
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32Div`
+
+- Read from: `HDiv.hDiv` at `UInt32`
+- Written as: `$0 / $1 >>> 0`
+- Assumes: `(a / b) >>> 0` is the quotient of `a` and `b` rounded down, and 0 where `b` is 0
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32Mod`
+
+- Read from: `HMod.hMod` at `UInt32`
+- Written as: `$1 === 0 ? $0 : $0 % $1`
+- Assumes: `b === 0 ? a : a % b` is the remainder of `a` by `b`, and `a` where `b` is 0
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32And`
+
+- Read from: `HAnd.hAnd` at `UInt32`
+- Written as: `($0 & $1) >>> 0`
+- Assumes: `(a & b) >>> 0` is the conjunction of `a` and `b`, bit by bit
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32Or`
+
+- Read from: `HOr.hOr` at `UInt32`
+- Written as: `($0 | $1) >>> 0`
+- Assumes: `(a | b) >>> 0` is the disjunction of `a` and `b`, bit by bit
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32Xor`
+
+- Read from: `HXor.hXor` at `UInt32`
+- Written as: `($0 ^ $1) >>> 0`
+- Assumes: `(a ^ b) >>> 0` is the exclusive or of `a` and `b`, bit by bit
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32Complement`
+
+- Read from: `Complement.complement` at `UInt32`
+- Written as: `~$0 >>> 0`
+- Assumes: `~a >>> 0` is the complement of `a`, bit by bit
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32ShiftLeft`
+
+- Read from: `HShiftLeft.hShiftLeft` at `UInt32`
+- Written as: `$0 << $1 >>> 0`
+- Assumes: `(a << b) >>> 0` is `a` shifted to the left by `b` modulo 32, modulo 2^32
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32ShiftRight`
+
+- Read from: `HShiftRight.hShiftRight` at `UInt32`
+- Written as: `$0 >>> $1`
+- Assumes: `a >>> b` is `a` shifted to the right by `b` modulo 32
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32Equals`
+
+- Read from: `Eq` at `UInt32`
+- Written as: `$0 === $1`
+- Assumes: `a === b` holds where the numbers `a` and `b` are equal
+- Vectors: `Falkara.Translation.Vectors.uint32Order`
+
+### `uint32NotEquals`
+
+- Read from: `Ne` at `UInt32`
+- Written as: `$0 !== $1`
+- Assumes: `a !== b` holds where the numbers `a` and `b` differ
+- Vectors: `Falkara.Translation.Vectors.uint32Order`
+
+### `uint32LessThan`
+
+- Read from: `LT.lt` at `UInt32`
+- Written as: `$0 < $1`
+- Assumes: `a < b` holds where `a` is less than `b`
+- Vectors: `Falkara.Translation.Vectors.uint32Order`
+
+### `uint32LessEqual`
+
+- Read from: `LE.le` at `UInt32`
+- Written as: `$0 <= $1`
+- Assumes: `a <= b` holds where `a` is at most `b`
+- Vectors: `Falkara.Translation.Vectors.uint32Order`
+
+### `uint32ToUInt8`
+
+- Read from: `UInt32.toUInt8`
+- Written as: `$0 & 255`
+- Assumes: `a & 255` is the remainder of the number `a` by 2^8
+- Vectors: `Falkara.Translation.Vectors.uintConversions`
+
+### `floatOfNatural`
+
+- Read from: `Float.ofNat`
+- Written as: `$0`
+- Assumes: the number `a` is the float of the natural number `a`, below 2^53
+- Vectors: `Falkara.Translation.Vectors.floatOfNatural`
+
+### `floatNegate`
+
+- Read from: `Neg.neg` at `Float`
+- Written as: `-$0`
+- Assumes: `-a` is the negation of the float `a`
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
+
+### `floatAdd`
+
+- Read from: `HAdd.hAdd` at `Float`
+- Written as: `$0 + $1`
+- Assumes: `a + b` is the sum of the floats
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
+
+### `floatSub`
+
+- Read from: `HSub.hSub` at `Float`
+- Written as: `$0 - $1`
+- Assumes: `a - b` is the difference of the floats
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
+
+### `floatMul`
+
+- Read from: `HMul.hMul` at `Float`
+- Written as: `$0 * $1`
+- Assumes: `a * b` is the product of the floats
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
+
+### `floatDiv`
+
+- Read from: `HDiv.hDiv` at `Float`
+- Written as: `$0 / $1`
+- Assumes: `a / b` is the quotient of the floats
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
+
+### `floatLessThan`
+
+- Read from: `LT.lt` at `Float`
+- Written as: `$0 < $1`
+- Assumes: `a < b` holds where `a` is less than `b`
+- Vectors: `Falkara.Translation.Vectors.floatOrder`
+
+### `floatLessEqual`
+
+- Read from: `LE.le` at `Float`
+- Written as: `$0 <= $1`
+- Assumes: `a <= b` holds where `a` is at most `b`
+- Vectors: `Falkara.Translation.Vectors.floatOrder`
+
+### `floatEquals`
+
+- Read from: `BEq.beq` at `Float`
+- Written as: `$0 === $1`
+- Assumes: `a === b` holds where the numbers `a` and `b` are equal
+- Vectors: `Falkara.Translation.Vectors.floatOrder`
+
+### `floatNotEquals`
+
+- Read from: `bne` at `Float`
+- Written as: `$0 !== $1`
+- Assumes: `a !== b` holds where the numbers `a` and `b` differ
+- Vectors: `Falkara.Translation.Vectors.floatOrder`
+
+### `floatMin`
+
+- Read from: `Min.min` at `Float`
+- Written as: `globalThis.Math.min($0, $1)`
+- Assumes: `globalThis.Math.min(a, b)` is the minimum of the floats
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
+
+### `floatMax`
+
+- Read from: `Max.max` at `Float`
+- Written as: `globalThis.Math.max($0, $1)`
+- Assumes: `globalThis.Math.max(a, b)` is the maximum of the floats
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
+
+### `floatFloor`
+
+- Read from: `Float.floor`
+- Written as: `globalThis.Math.floor($0)`
+- Assumes: `globalThis.Math.floor(a)` is the float `a` rounded down
+- Vectors: `Falkara.Translation.Vectors.floatFloor`
+
+### `floatCeil`
+
+- Read from: `Float.ceil`
+- Written as: `globalThis.Math.ceil($0)`
+- Assumes: `globalThis.Math.ceil(a)` is the float `a` rounded up
+- Vectors: `Falkara.Translation.Vectors.floatCeil`
+
+### `floatRound`
+
+- Read from: `Float.round`
+- Written as: `globalThis.Math.sign($0) * globalThis.Math.round(globalThis.Math.abs($0))`
+- Assumes: `globalThis.Math.sign(a) * globalThis.Math.round(globalThis.Math.abs(a))` is the float `a` rounded to the nearest integer, half away from 0
+- Vectors: `Falkara.Translation.Vectors.floatRound`
+
+### `floatSqrt`
+
+- Read from: `Float.sqrt`
+- Written as: `globalThis.Math.sqrt($0)`
+- Assumes: `globalThis.Math.sqrt(a)` is the square root of the float `a`
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
+
+### `floatAbsolute`
+
+- Read from: `Float.abs`
+- Written as: `globalThis.Math.abs($0)`
+- Assumes: `globalThis.Math.abs(a)` is the absolute value of the float `a`
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
+
+### `floatToUInt8`
+
+- Read from: `Float.toUInt8`
+- Written as: `0 <= $0 ? ($0 < 256 ? $0 >>> 0 : 255) : 0`
+- Assumes: `0 <= a ? (a < 256 ? a >>> 0 : 255) : 0` is the float `a` truncated and bounded to the integers from 0 to 255, and 0 where `a` is NaN
+- Vectors: `Falkara.Translation.Vectors.floatToUInt`
+
+### `floatToUInt32`
+
+- Read from: `Float.toUInt32`
+- Written as: `0 <= $0 ? ($0 < 4294967296 ? $0 >>> 0 : 4294967295) : 0`
+- Assumes: `0 <= a ? (a < 4294967296 ? a >>> 0 : 4294967295) : 0` is the float `a` truncated and bounded to the integers from 0 to 2^32 - 1, and 0 where `a` is NaN
+- Vectors: `Falkara.Translation.Vectors.floatToUInt`
+
+### `byteArrayOfArray`
+
+- Read from: `ByteArray.mk`
+- Written as: `globalThis.Uint8Array.from($0)`
+- Assumes: `globalThis.Uint8Array.from(a)` holds the bytes of the array `a`, in order
+- Vectors: `Falkara.Translation.Vectors.byteArray`
+
+### `byteArraySize`
+
+- Read from: `ByteArray.size`
+- Written as: `$0.length`
+- Assumes: `a.length` is the number of the elements of the array `a`
+- Vectors: `Falkara.Translation.Vectors.byteArray`
+
+### `byteArrayGet`
+
+- Read from: `ByteArray.get!`, `GetElem?.getElem!` at `ByteArray`
+- Written as: `$0[$1] ?? 0`
+- Assumes: `a[i] ?? 0` is the element of the typed array `a` at `i`, and 0 where `i` lies beyond its end
+- Vectors: `Falkara.Translation.Vectors.byteArray`
+
+### `byteArrayPush`
+
+- Read from: `ByteArray.push`
+- Written as: `((array, element) => {
+  const copy = new globalThis.Uint8Array(array.length + 1);
+  copy.set(array);
+  copy.set([element], array.length);
+  return copy;
+  })($0, $1)`
+- Assumes: the function of the rule gives a copy of the bytes `a` followed by `b`
+- Vectors: `Falkara.Translation.Vectors.byteArray`
+
+### `byteArraySet`
+
+- Read from: `ByteArray.set!`
+- Written as: `((array, index, element) => {
+  const copy = array.slice();
+  copy.set([element], index);
+  return copy;
+  })($0, $1, $2)`
+- Assumes: the function of the rule gives a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length
+- Vectors: `Falkara.Translation.Vectors.byteArray`
+
+### `floatArrayOfArray`
+
+- Read from: `FloatArray.mk`
+- Written as: `globalThis.Float64Array.from($0)`
+- Assumes: `globalThis.Float64Array.from(a)` holds the floats of the array `a`, in order
+- Vectors: `Falkara.Translation.Vectors.floatArray`
+
+### `floatArraySize`
+
+- Read from: `FloatArray.size`
+- Written as: `$0.length`
+- Assumes: `a.length` is the number of the elements of the array `a`
+- Vectors: `Falkara.Translation.Vectors.floatArray`
+
+### `floatArrayGet`
+
+- Read from: `FloatArray.get!`, `GetElem?.getElem!` at `FloatArray`
+- Written as: `$0[$1] ?? 0`
+- Assumes: `a[i] ?? 0` is the element of the typed array `a` at `i`, and 0 where `i` lies beyond its end
+- Vectors: `Falkara.Translation.Vectors.floatArray`
+
+### `floatArrayPush`
+
+- Read from: `FloatArray.push`
+- Written as: `((array, element) => {
+  const copy = new globalThis.Float64Array(array.length + 1);
+  copy.set(array);
+  copy.set([element], array.length);
+  return copy;
+  })($0, $1)`
+- Assumes: the function of the rule gives a copy of the floats `a` followed by `b`
+- Vectors: `Falkara.Translation.Vectors.floatArray`
+
+### `floatArraySet`
+
+- Read from: `FloatArray.set!`
+- Written as: `((array, index, element) => {
+  const copy = array.slice();
+  copy.set([element], index);
+  return copy;
+  })($0, $1, $2)`
+- Assumes: the function of the rule gives a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length
+- Vectors: `Falkara.Translation.Vectors.floatArray`
+
+### `arrayGet`
+
+- Read from: `GetElem?.getElem!` at `Array`
+- Written as: `Array.getUnsafe($0, $1)`
+- Assumes: `Array.getUnsafe(xs, i)` is the element of `xs` at `i`, where `i` lies below its length
+- Vectors: `Falkara.Translation.Vectors.arrayGet`
+
+### `arrayGetOption`
+
+- Read from: `GetElem?.getElem?` at `Array`
+- Written as: `Array.get($0, $1)`
+- Assumes: `Array.get(xs, i)` holds the element of `xs` at `i`, and none where `i` lies beyond its end
+- Vectors: `Falkara.Translation.Vectors.arrayGet`
+
+### `arraySize`
+
+- Read from: `Array.size`
+- Written as: `$0.length`
+- Assumes: `a.length` is the number of the elements of the array `a`
+- Vectors: `Falkara.Translation.Vectors.arrayGet`
 
 ## Structural rules
 
@@ -586,6 +1171,42 @@ A structural rule maps a constructor of Lean to a constructor of Effect that hol
 
 - Read from: `Bool.false`
 - Written as: `false`
+- Vectors: none
+
+### `integerOfNatural`
+
+- Read from: `Int.ofNat`, `Nat.cast` at `Int`
+- Written as: `$0`
+- Vectors: none
+
+### `uint8ToNatural`
+
+- Read from: `UInt8.toNat`
+- Written as: `$0`
+- Vectors: none
+
+### `uint8ToUInt32`
+
+- Read from: `UInt8.toUInt32`
+- Written as: `$0`
+- Vectors: none
+
+### `uint32ToNatural`
+
+- Read from: `UInt32.toNat`
+- Written as: `$0`
+- Vectors: none
+
+### `byteArrayEmpty`
+
+- Read from: `ByteArray.empty`
+- Written as: `globalThis.Uint8Array.of()`
+- Vectors: none
+
+### `floatArrayEmpty`
+
+- Read from: `FloatArray.empty`
+- Written as: `globalThis.Float64Array.of()`
 - Vectors: none
 
 ## Erasures

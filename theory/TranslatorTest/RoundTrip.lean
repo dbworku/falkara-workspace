@@ -117,6 +117,7 @@ meta section
 
 deriving instance Lean.ToExpr for Core.Reference
 deriving instance Lean.ToExpr for Core.Primitive
+deriving instance Lean.ToExpr for Core.Former
 deriving instance Lean.ToExpr for Core.TypeTerm, Core.Constructor, Core.Argument, Core.NamedType
 deriving instance Lean.ToExpr for Core.Pattern
 deriving instance Lean.ToExpr for Core.Binder
@@ -127,7 +128,8 @@ deriving instance Lean.ToExpr for Core.SemanticType, Core.SemanticTypes
 -- The instances take the names that Lean gives an instance of a type of another library.
 attribute [nolint defsWithUnderscore] instToExprReference_translatorTest
   instToExprReference_translatorTest.toExpr instToExprPrimitive_translatorTest
-  instToExprPrimitive_translatorTest.toExpr instToExprTypeTerm_translatorTest
+  instToExprPrimitive_translatorTest.toExpr instToExprFormer_translatorTest
+  instToExprFormer_translatorTest.toExpr instToExprTypeTerm_translatorTest
   instToExprConstructor_translatorTest instToExprArgument_translatorTest
   instToExprNamedType_translatorTest instToExprPattern_translatorTest
   instToExprPattern_translatorTest.toExpr instToExprBinder_translatorTest

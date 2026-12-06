@@ -427,6 +427,21 @@ theorem assumption_naturalSub : Assumption host representation .naturalSub := by
       by simp [Value.ofLiteral, Primitive.denote, Nat.sub_eq_zero_of_le (Nat.le_of_not_le order)],
       bounded⟩
 
+/-- The rule of the remainder of two natural numbers writes {lit}`b === 0 ? a : a % b`, so its
+assumption holds in the model. -/
+theorem assumption_naturalMod : Assumption host representation .naturalMod := by
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ (x : ℕ) ⟨_, le, rfl, xb⟩ _ (y : ℕ) ⟨_, re, rfl, yb⟩ _ w
+  cases writes_eq (primitive := .naturalMod) rfl w
+  by_cases zero : y = 0
+  · subst zero
+    exact ⟨_, .conditionalTrue (.compare re .literal (by simp [compare?, strictlyEqual?,
+      Value.ofLiteral])) le, by simp [Primitive.denote], by simpa [Primitive.denote] using xb⟩
+  · have bounded : x % y < 2 ^ 53 := lt_of_le_of_lt (Nat.mod_le x y) xb
+    exact ⟨_, .conditionalFalse (.compare re .literal (by simp [compare?, strictlyEqual?,
+      Value.ofLiteral, zero])) (.arithmetic le re (by simp [arithmetic?, zero]) xb yb bounded),
+      rfl, bounded⟩
+
 /-- The rule of the lesser of two natural numbers writes {lit}`a <= b ? a : b`, so its assumption
 holds in the model. -/
 theorem assumption_naturalMin : Assumption host representation .naturalMin := by
@@ -825,14 +840,14 @@ def provedPrimitives : List Primitive :=
     .booleanEquivalent, .booleanDifference, .arrayLength, .naturalEquals, .naturalNotEquals,
     .naturalLessThan, .naturalSub, .naturalMin, .naturalMax, .arrayEvery, .arrayContains,
     .arrayMap, .stringOfCharacters, .characterToUpper, .stringCharacters, .arrayTakeWhile,
-    .arrayFoldl]
+    .arrayFoldl, .naturalMod]
 
 /-- Every primitive in {name}`provedPrimitives` satisfies its assumption in the JavaScript model. -/
 theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPrimitives) :
     Assumption host representation primitive := by
   simp only [provedPrimitives, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   exacts [assumption_booleanTrue host representation, assumption_booleanFalse host representation,
     assumption_booleanAnd host representation, assumption_booleanNot host representation,
     assumption_naturalLessEqual host representation, assumption_characterEquals host representation,
@@ -848,7 +863,8 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
     assumption_arrayMap host representation, assumption_stringOfCharacters host representation,
     assumption_characterToUpper host representation,
     assumption_stringCharacters host representation,
-    assumption_arrayTakeWhile host representation, assumption_arrayFoldl host representation]
+    assumption_arrayTakeWhile host representation, assumption_arrayFoldl host representation,
+    assumption_naturalMod host representation]
 
 /-- Gives the primitives whose assumptions the assumption of a primitive follows from: the three
 that the rule of the total quotient of two rational numbers composes, and the primitive itself

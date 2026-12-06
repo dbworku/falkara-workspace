@@ -1,21 +1,22 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
 public import Core.Reference
+public import Core.Vocabulary
 
 /-!
 # Type
 
 The module defines the types of the core of the translator, which neither the theory nor a target
-dictates: the primitive types, the characters and the natural numbers among them, the type
-parameters, the object of a type lambda, options, arrays, streams, sequences, products, sums,
-computations, objects of type constructors, declarations of the theory with their arguments,
-functions, and morphisms of the category of types, with the type constructors and the arguments
-they take, and the schemas of the types of data.
+dictates: the primitive types, the characters and the natural numbers among them, the other types of
+numbers and of arrays of numbers, the type parameters, the object of a type lambda, options, arrays,
+streams, sequences, products, sums, computations, objects of type constructors, declarations of the
+theory with their arguments, functions, and morphisms of the category of types, with the type
+constructors and the arguments they take, and the schemas of the types of data.
 
 ## Implementation Notes
 
@@ -62,6 +63,9 @@ inductive TypeTerm where
   | character
   /-- The natural numbers. -/
   | natural
+  /-- A type of numbers other than the natural numbers, or of finite arrays of numbers, that every
+  target holds as a type of its own, by its former. -/
+  | numeric (former : Former)
   /-- A type parameter by its name. -/
   | parameter (name : String)
   /-- The object of a type lambda, the type it maps. -/

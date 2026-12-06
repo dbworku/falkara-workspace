@@ -110,6 +110,31 @@ inductive BinaryOperator where
   | strictEquals
   /-- The strict inequality of two values, {lit}`!==`. -/
   | strictNotEquals
+  /-- The quotient of two numbers, {lit}`/`. -/
+  | divide
+  /-- The remainder of two numbers, with the sign of the dividend, {lit}`%`. -/
+  | remainder
+  /-- The conjunction of two integers of 32 bits, bit by bit, {lit}`&`. -/
+  | bitwiseAnd
+  /-- The disjunction of two integers of 32 bits, bit by bit, {lit}`|`. -/
+  | bitwiseOr
+  /-- The exclusive or of two integers of 32 bits, bit by bit, {lit}`^`. -/
+  | bitwiseExclusiveOr
+  /-- An integer of 32 bits shifted to the left, {lit}`<<`. -/
+  | shiftLeft
+  /-- An integer of 32 bits without sign shifted to the right, {lit}`>>>`. -/
+  | unsignedShiftRight
+  /-- The left operand, or the right where the left is {lit}`undefined` or {lit}`null`,
+  {lit}`??`. -/
+  | coalesce
+  deriving Repr, DecidableEq
+
+/-- An operator of one operand on numbers. -/
+inductive UnaryOperator where
+  /-- The negation of a number, {lit}`-`. -/
+  | negate
+  /-- The complement of an integer of 32 bits, bit by bit, {lit}`~`. -/
+  | complement
   deriving Repr, DecidableEq
 
 /-- A type that a keyword names. -/
@@ -256,6 +281,12 @@ inductive Expression where
   | array (elements : List Expression)
   /-- The negation of a boolean. -/
   | not (operand : Expression)
+  /-- An operator on numbers applied to one operand, such as {lit}`-x`. -/
+  | unary (operator : UnaryOperator) (operand : Expression)
+  /-- A number by its decimal digits and the power of ten that scales them, such as {lit}`2.5`. -/
+  | numeral (mantissa : Nat) (exponent : Int)
+  /-- A new object of a constructor, such as {lit}`new Uint8Array(n)`. -/
+  | construct (constructor : Expression) (arguments : List Expression)
   /-- An expression between parentheses. -/
   | parenthesized (expression : Expression)
   /-- An expression whose arrays TypeScript reads as read-only tuples, such as

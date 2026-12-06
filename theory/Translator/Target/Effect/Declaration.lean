@@ -214,11 +214,34 @@ def kindOf (functor : String) (object : TypeScript.TypeExpression) : TypeScript.
   .reference (.symbol (.effect "HKT" "Kind"))
     [.reference (.identifier functor) [], .keyword .never, .keyword .never, .keyword .never, object]
 
+/-- Gives the expression of TypeScript that writes a float exactly: the decimal digits of its
+magnitude, which every binary fraction has, or the conversion of the big integer of its magnitude
+by {lit}`Number` where the magnitude is an integer beyond $`2^{53}`, as Oxlint refuses a literal
+whose digits the number loses, after {lit}`-` where its sign is set, and the property of
+{lit}`Number` that holds an infinity or NaN. -/
+def floatOf (value : Float) : TypeScript.Expression :=
+  let bits := value.toBits.toNat
+  let exponent := bits / 2 ^ 52 % 2 ^ 11
+  let fraction := bits % 2 ^ 52
+  let number := TypeScript.Expression.member (.symbol (.global "Number"))
+  if exponent == 2047 && fraction != 0 then number "NaN" else
+  let magnitude := if exponent == 2047 then number "POSITIVE_INFINITY" else
+    let mantissa := if exponent == 0 then fraction else fraction + 2 ^ 52
+    -- The magnitude is the mantissa, rid of its factors of 2, times the rest of a power of 2.
+    let twos := ((List.range 53).find? fun twos ↦ mantissa % 2 ^ (twos + 1) != 0).getD 0
+    let power := ((max exponent 1 : Nat) : Int) - 1075 + twos
+    let odd := mantissa / 2 ^ twos
+    if power < 0 then .numeral (odd * 5 ^ power.natAbs) power
+    else if odd * 2 ^ power.toNat ≤ 2 ^ 53 then .numeral (odd * 2 ^ power.toNat) 0
+    else .call (.symbol (.global "Number")) [.literal (.bigInt (odd * 2 ^ power.toNat))]
+  if bits < 2 ^ 63 then magnitude else .unary .negate magnitude
+
 /-- Gives the expression of TypeScript that writes a value of the core, a rational number by
 {lit}`Rational.fromBigInt` or {lit}`Rational.makeUnsafe`, a structure by its constructor with a
 value for every field, the constructor of the module being written unless a constructor is given,
 as a test names it in the module of the package, a pair as a tuple, a list as an array, a boolean
-and a natural number as their literals, and a character and a string as a string. -/
+and a natural number as their literals, an integer as its literal after {lit}`-` where it is
+negative, a float by {name}`floatOf`, and a character and a string as a string. -/
 def initializerOf (value : Core.Value)
     (constructorOf : Core.Reference → TypeScript.Expression :=
       fun declaration ↦ .identifier (constructorNameOf declaration)) :
@@ -236,6 +259,10 @@ def initializerOf (value : Core.Value)
   | .array elements => .array (elementsOf elements)
   | .boolean value => .literal (.boolean value)
   | .natural value => .literal (.number value)
+  | .integer _ value =>
+    if value < 0 then .unary .negate (.literal (.number value.natAbs))
+    else .literal (.number value.toNat)
+  | .float value => floatOf value
   | .character value => .literal (.string (String.singleton value))
   | .string value => .literal (.string value)
 where

@@ -82,7 +82,11 @@ def lowerType (context : Context) : Core.TypeTerm → TypeScript.TypeExpression
   | .boolean => .keyword .boolean
   | .unit => .keyword .void
   | .character => .keyword .string
-  | .natural => .keyword .number
+  | .natural | .numeric .integer | .numeric .uint8 | .numeric .uint32 | .numeric .float =>
+    .keyword .number
+  | .numeric .byteArray => .reference (.identifier "Uint8Array") []
+  | .numeric .floatArray => .reference (.identifier "Float64Array") []
+  | .numeric _ => .keyword .unknown
   | .parameter name => .reference (.identifier name) []
   | .target => .indexed .this (.literal (.string "Target"))
   | .option element => .reference (.symbol (.effect "Option" "Option")) [lowerType context element]

@@ -109,7 +109,7 @@ def Term.freshen (kept : List String) (names : List (String × String)) : Term �
   | .primitive operation arguments => .primitive operation (Term.freshenAll kept names arguments)
   | .functorMap functor mapped => .functorMap functor (mapped.freshen kept names)
   | term@(.sample _) | term@(.natural _) | term@(.number _) | term@(.character _)
-  | term@(.text _) | term@.unit => term
+  | term@(.text _) | term@.unit | term@(.numeral ..) => term
 
 /-- Gives terms whose binders bind names of their own. -/
 def Term.freshenAll (kept : List String) (names : List (String × String)) : List Term → List Term

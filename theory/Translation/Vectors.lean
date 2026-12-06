@@ -14,9 +14,9 @@ import Translation.Command
 # Vectors
 
 The module gives every primitive whose rule assumes a statement of its target a vector: a closed
-declaration that applies the primitive to values, whose value the kernel of Lean computes, against
-which a target checks the expression that its rule gives the same application. A rational number
-takes its value, and a stream and a sequence the values of their first elements.
+declaration that applies the primitive to values, whose value Lean computes, against which a target
+checks the expression that its rule gives the same application. A rational number takes its value,
+and a stream and a sequence the values of their first elements.
 
 ## Implementation Notes
 
@@ -84,7 +84,18 @@ are different strings. The sum and the product of two natural numbers take a num
 which a target that computes in fewer bits fails, the truncated difference a subtrahend greater than
 the minuend, which a target that gives a negative number fails, and the choice by a boolean takes
 vectors of its readings, a choice by a decided proposition, one whose branches take its proof, and a
-match by literals. -/
+match by literals.
+
+The functions of the other numbers take vectors at the edges where the usual wrong rule fails: a
+quotient and a remainder by 0, integers of every pair of signs, whose quotient and remainder are
+those of Euclid, and results that JavaScript writes as {lit}`-0`, integers of 8 and of 32 bits whose
+sums, differences, and products wrap and whose shifts reach the width and beyond it, a numeral
+beyond 8 bits, floats of {lit}`-0`, of NaN, and beyond the greatest float, halves, which a target
+that rounds a half up fails, and floats beyond the integers of a width. Every list of floats is
+computed by the compiled code of Lean rather than by the kernel, which unfolds no rounding of a
+float. An array of bytes or of floats takes its first element after a push, which a target that
+pushes onto an empty copy fails, and an element beyond its end, which takes the default of its
+elements. -/
 
 @[expose] public section
 
@@ -553,107 +564,239 @@ def choiceByLiterals : List ℕ :=
     | 1 => 8
     | other => other + 1
 
-end Falkara.Translation.Vectors
+/-- Whether 1, 2, and 3 are at least 2 and greater than 2, by the orders that unfold to the order
+of the natural numbers with their operands swapped. -/
+def naturalOrder : List (Bool × Bool) :=
+  [1, 2, 3].map fun (number : ℕ) ↦ (decide (number ≥ 2), decide (number > 2))
 
-translation_vector rationalLiteral Falkara.Translation.Vectors.rationalLiteral
-translation_vector rationalNegate Falkara.Translation.Vectors.rationalNegate
-translation_vector rationalAdd Falkara.Translation.Vectors.rationalAdd
-translation_vector rationalSubtract Falkara.Translation.Vectors.rationalSubtract
-translation_vector rationalMultiply Falkara.Translation.Vectors.rationalMultiply
-translation_vector streamConst Falkara.Translation.Vectors.streamConst
-translation_vector streamCons Falkara.Translation.Vectors.streamCons
-translation_vector streamTail Falkara.Translation.Vectors.streamTail
-translation_vector streamZip Falkara.Translation.Vectors.streamZip
-translation_vector streamMap Falkara.Translation.Vectors.streamMap
-translation_vector sequenceCons Falkara.Translation.Vectors.sequenceCons
-translation_vector sequenceMap Falkara.Translation.Vectors.sequenceMap
-translation_vector streamUnfold Falkara.Translation.Vectors.streamUnfold
-translation_vector streamUnfold Falkara.Translation.Vectors.streamUnfoldPattern
-translation_vector optionMap Falkara.Translation.Vectors.sequenceUnfold
-translation_vector sequenceUnfold Falkara.Translation.Vectors.sequenceUnfold
-translation_vector sumGetRight Falkara.Translation.Vectors.sumGetRight
-translation_vector streamMapAccum Falkara.Translation.Vectors.streamMapAccum
-translation_vector streamScan Falkara.Translation.Vectors.streamScan
-translation_vector monadPure Falkara.Translation.Vectors.monadPure
-translation_vector monadMap Falkara.Translation.Vectors.monadMap
-translation_vector monadMap Falkara.Translation.Vectors.monadMapFails
-translation_vector monadBind Falkara.Translation.Vectors.monadBind
-translation_vector monadBind Falkara.Translation.Vectors.monadBindFirstFails
-translation_vector monadBind Falkara.Translation.Vectors.monadBindSecondFails
-translation_vector computationFail Falkara.Translation.Vectors.monadBindSecondFails
-translation_vector monadMap₂ Falkara.Translation.Vectors.monadMap₂
-translation_vector monadMap₂ Falkara.Translation.Vectors.monadMap₂FirstFails
-translation_vector monadMap₂ Falkara.Translation.Vectors.monadMap₂SecondFails
-translation_vector sumMap Falkara.Translation.Vectors.sumMap
-translation_vector sumMap Falkara.Translation.Vectors.sumMapLeft
-translation_vector optionGetD Falkara.Translation.Vectors.optionGetD
-translation_vector optionGetD Falkara.Translation.Vectors.optionGetDNone
-translation_vector monadicStreamUnfold Falkara.Translation.Vectors.monadicStreamUnfold
-translation_vector monadicStreamUnfoldOption Falkara.Translation.Vectors.monadicStreamUnfoldOption
-translation_vector monadicStreamUnfoldOption
-  Falkara.Translation.Vectors.monadicStreamUnfoldOptionFails
-translation_vector monadicStreamMapAccum Falkara.Translation.Vectors.monadicStreamMapAccum
-translation_vector monadicStreamScan Falkara.Translation.Vectors.monadicStreamScan
-translation_vector monadicStreamMap Falkara.Translation.Vectors.monadicStreamMap
-translation_vector resumptionUnfold Falkara.Translation.Vectors.resumptionUnfold
-translation_vector monadicResumptionUnfold Falkara.Translation.Vectors.monadicResumptionUnfold
-translation_vector monadicResumptionUnfold
-  Falkara.Translation.Vectors.monadicResumptionUnfoldFails
-translation_vector rationalDivide Falkara.Translation.Vectors.rationalDivide
-translation_vector rationalDivide Falkara.Translation.Vectors.rationalDivideZero
-translation_vector rationalQuotient Falkara.Translation.Vectors.rationalQuotient
-translation_vector rationalQuotient Falkara.Translation.Vectors.rationalQuotientZero
-translation_vector rationalMinimum Falkara.Translation.Vectors.rationalMinimum
-translation_vector rationalMinimum Falkara.Translation.Vectors.rationalMinimumFirst
-translation_vector rationalMaximum Falkara.Translation.Vectors.rationalMaximum
-translation_vector rationalMaximum Falkara.Translation.Vectors.rationalMaximumSecond
-translation_vector rationalLessThan Falkara.Translation.Vectors.rationalLessThan
-translation_vector rationalLessEqual Falkara.Translation.Vectors.rationalLessEqual
-translation_vector rationalEquals Falkara.Translation.Vectors.rationalEquals
-translation_vector booleanOr Falkara.Translation.Vectors.booleanOr
-translation_vector booleanCond Falkara.Translation.Vectors.booleanCond
-translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂
-translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂First
-translation_vector optionMap₂ Falkara.Translation.Vectors.optionMap₂Second
-translation_vector resumptionOutputs Falkara.Translation.Vectors.resumptionOutputs
-translation_vector monadicResumptionOutputs Falkara.Translation.Vectors.monadicResumptionOutputs
-translation_vector monadicResumptionOutputs
-  Falkara.Translation.Vectors.monadicResumptionOutputsFails
-translation_vector stringCharacters Falkara.Translation.Vectors.stringCharacters
-translation_vector stringOfCharacters Falkara.Translation.Vectors.stringOfCharacters
-translation_vector arrayLength Falkara.Translation.Vectors.arrayLength
-translation_vector naturalLessEqual Falkara.Translation.Vectors.naturalLessEqual
-translation_vector booleanAnd Falkara.Translation.Vectors.booleanAnd
-translation_vector booleanNot Falkara.Translation.Vectors.booleanNot
-translation_vector booleanAnd Falkara.Translation.Vectors.booleanInf
-translation_vector booleanOr Falkara.Translation.Vectors.booleanSup
-translation_vector booleanNot Falkara.Translation.Vectors.booleanCompl
-translation_vector booleanImplies Falkara.Translation.Vectors.booleanImplies
-translation_vector booleanExclusiveOr Falkara.Translation.Vectors.booleanExclusiveOr
-translation_vector booleanEquivalent Falkara.Translation.Vectors.booleanEquivalent
-translation_vector booleanDifference Falkara.Translation.Vectors.booleanDifference
-translation_vector arrayEvery Falkara.Translation.Vectors.arrayEvery
-translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsString
-translation_vector arrayContains Falkara.Translation.Vectors.arrayContainsCharacter
-translation_vector arrayHead Falkara.Translation.Vectors.arrayHead
-translation_vector arrayLast Falkara.Translation.Vectors.arrayLast
-translation_vector optionAny Falkara.Translation.Vectors.arrayHead
-translation_vector optionAny Falkara.Translation.Vectors.arrayLast
-translation_vector arrayTakeWhile Falkara.Translation.Vectors.arrayTakeWhile
-translation_vector arrayMap Falkara.Translation.Vectors.arrayMap
-translation_vector characterToUpper Falkara.Translation.Vectors.arrayMap
-translation_vector characterEquals Falkara.Translation.Vectors.characterEquals
-translation_vector characterNotEquals Falkara.Translation.Vectors.characterNotEquals
-translation_vector naturalEquals Falkara.Translation.Vectors.naturalEquals
-translation_vector naturalNotEquals Falkara.Translation.Vectors.naturalNotEquals
-translation_vector naturalLessThan Falkara.Translation.Vectors.naturalLessThan
-translation_vector naturalAdd Falkara.Translation.Vectors.naturalAdd
-translation_vector naturalSub Falkara.Translation.Vectors.naturalSub
-translation_vector naturalMul Falkara.Translation.Vectors.naturalMul
-translation_vector naturalMin Falkara.Translation.Vectors.naturalMin
-translation_vector naturalMax Falkara.Translation.Vectors.naturalMax
-translation_vector arrayFoldl Falkara.Translation.Vectors.arrayFoldl
-translation_vector stringPush Falkara.Translation.Vectors.stringPush
-translation_vector booleanCond Falkara.Translation.Vectors.choiceByProposition
-translation_vector booleanCond Falkara.Translation.Vectors.choiceByProof
-translation_vector booleanCond Falkara.Translation.Vectors.choiceByLiterals
+/-- The quotients and the remainders of 7 by 2 and by 0, of 0 by 3, and of $`2^{53} - 1` by 2. -/
+def naturalDivMod : List (ℕ × ℕ) :=
+  [(7, 2), (7, 0), (0, 3), (9007199254740991, 2)].map fun ((a, b) : ℕ × ℕ) ↦ (a / b, a % b)
+
+/-- The sum, the difference, the product, the quotient, the remainder, the lesser, the greater, and
+the negation of the first of integers of every pair of signs, by 0, and of 0, whose results hold
+no {lit}`-0`. -/
+def integerArithmetic : List (List ℤ) :=
+  [(7, 2), (-7, 2), (7, -2), (-7, -2), (7, 0), (0, -2), (-4, 2), (-4, -2)].map
+    fun ((a, b) : ℤ × ℤ) ↦ [a + b, a - b, a * b, a / b, a % b, min a b, max a b, -a]
+
+/-- Whether two integers are equal, differ, and are in order, for three pairs of them. -/
+def integerOrder : List (List Bool) :=
+  [(2, 3), (3, 3), (-3, 2)].map fun ((a, b) : ℤ × ℤ) ↦
+    [decide (a = b), decide (a ≠ b), decide (a < b), decide (a ≤ b)]
+
+/-- The natural numbers that integers of both signs, an integer of a natural number, and its
+constructor give, by truncation and by their absolute values. -/
+def integerToNatural : List (ℕ × ℕ) :=
+  [-3, 0, 4, ((5 : ℕ) : ℤ), Int.ofNat 6].map fun (a : ℤ) ↦ (a.toNat, a.natAbs)
+
+/-- The sum, the difference, the product, the quotient, the remainder, the conjunction, the
+disjunction, the exclusive or, and the shifts of integers of 8 bits, by 0, by shifts of 8 bits and
+beyond, and of a numeral beyond 8 bits, and the complement of the first. -/
+def uint8Arithmetic : List (List UInt8) :=
+  [(200, 100), (3, 5), (7, 0), (255, 2), (300, 9)].map fun ((a, b) : UInt8 × UInt8) ↦
+    [a + b, a - b, a * b, a / b, a % b, a &&& b, a ||| b, a ^^^ b, a <<< b, a >>> b, ~~~a]
+
+/-- Whether two integers of 8 bits are equal, differ, and are in order, for three pairs of them. -/
+def uint8Order : List (List Bool) :=
+  [(2, 3), (3, 3), (200, 2)].map fun ((a, b) : UInt8 × UInt8) ↦
+    [decide (a = b), decide (a ≠ b), decide (a < b), decide (a ≤ b)]
+
+/-- The integers of 8 and of 32 bits of natural numbers within and beyond both sizes, and their
+conversions to each other, as natural numbers. -/
+def uintConversions : List (List ℕ) :=
+  [0, 255, 256, 4294967301].map fun (number : ℕ) ↦
+    [(UInt8.ofNat number).toNat, (UInt8.ofNat number).toUInt32.toNat,
+      (UInt32.ofNat number).toNat, (UInt32.ofNat number).toUInt8.toNat]
+
+/-- The sum, the difference, the product, the quotient, the remainder, the conjunction, the
+disjunction, the exclusive or, and the shifts of integers of 32 bits, by 0, by a shift beyond 32
+bits, and a product beyond 32 bits, and the complement of the first. -/
+def uint32Arithmetic : List (List UInt32) :=
+  [(4000000000, 500000000), (3, 5), (7, 0), (65537, 65537), (1, 33)].map
+    fun ((a, b) : UInt32 × UInt32) ↦
+      [a + b, a - b, a * b, a / b, a % b, a &&& b, a ||| b, a ^^^ b, a <<< b, a >>> b, ~~~a]
+
+/-- Whether two integers of 32 bits are equal, differ, and are in order, for three pairs of them. -/
+def uint32Order : List (List Bool) :=
+  [(2, 3), (3, 3), (4000000000, 2)].map fun ((a, b) : UInt32 × UInt32) ↦
+    [decide (a = b), decide (a ≠ b), decide (a < b), decide (a ≤ b)]
+
+/-- The sum, the difference, the product, the quotient, the minimum, and the maximum of floats,
+by 0, of 0 and of {lit}`-0`, and beyond the greatest float, and the negation, the square root, and
+the absolute value of the first. -/
+def floatArithmetic : List (List Float) :=
+  [(2.5, -0.5), (0.1, 0.2), (1, 0), (-1, 0), (0, 0), (-0.0, 0), (1e300, 1e300)].map
+    fun ((a, b) : Float × Float) ↦
+      [a + b, a - b, a * b, a / b, min a b, max a b, -a, a.sqrt, a.abs]
+
+/-- Whether two floats are in order, equal, and differ, for two pairs of them and for NaN. -/
+def floatOrder : List (List Bool) :=
+  [(1, 2), (2, 2), (0 / 0, 0 / 0)].map fun ((a, b) : Float × Float) ↦
+    [decide (a < b), decide (a ≤ b), a == b, a != b]
+
+/-- The floats rounded down of floats of both signs, of halves, of {lit}`-0`, of an infinity, and of
+NaN. -/
+def floatFloor : List Float :=
+  [2.5, -2.5, -0.4, 0.5, -0.0, 1 / 0, 0 / 0].map fun float ↦ float.floor
+
+/-- The floats rounded up of floats of both signs, of halves, of {lit}`-0`, of an infinity, and of
+NaN. -/
+def floatCeil : List Float :=
+  [2.5, -2.5, -0.4, 0.5, -0.0, 1 / 0, 0 / 0].map fun float ↦ float.ceil
+
+/-- The floats rounded to the nearest integer of floats of both signs, of halves, which round away
+from 0, of {lit}`-0`, of an infinity, and of NaN. -/
+def floatRound : List Float :=
+  [2.5, -2.5, -0.4, 0.5, -0.0, 1 / 0, 0 / 0].map fun float ↦ float.round
+
+/-- The floats of natural numbers below $`2^{53}`. -/
+def floatOfNatural : List Float := [0, 3, 4503599627370497].map Float.ofNat
+
+/-- The integers of 8 and of 32 bits of floats within both sizes, beyond them, negative, and NaN, as
+natural numbers. -/
+def floatToUInt : List (ℕ × ℕ) :=
+  [255.9, 300.7, -3, 1e20, 0 / 0].map fun (x : Float) ↦ (x.toUInt8.toNat, x.toUInt32.toNat)
+
+/-- The size of an array of bytes, its first byte and its byte past its end after a byte pushed, its
+first byte after it is set, its first byte before, and its byte beyond its end, for two arrays. -/
+def byteArray : List (ℕ × UInt8 × UInt8 × UInt8 × UInt8 × UInt8) :=
+  [ByteArray.empty.push 4, ByteArray.mk #[1, 2, 255]].map fun (bytes : ByteArray) ↦
+    (bytes.size, (bytes.push 7).get! 0, (bytes.push 7).get! bytes.size, (bytes.set! 0 9).get! 0,
+      bytes.get! 0, bytes[5]!)
+
+/-- The size of an array of floats, its first float and its float past its end after a float pushed,
+its first float after it is set, its first float before, and its float beyond its end, for two
+arrays. -/
+def floatArray : List (ℕ × Float × Float × Float × Float × Float) :=
+  [FloatArray.empty.push 4, FloatArray.mk #[-0.0, 2.5]].map fun (floats : FloatArray) ↦
+    (floats.size, (floats.push 7).get! 0, (floats.push 7).get! floats.size,
+      (floats.set! 0 9).get! 0, floats.get! 0, floats[5]!)
+
+/-- The first element of the arrays of two lists, their size, and their second element, or 9 where
+there is none. -/
+def arrayGet : List (ℕ × ℕ × ℕ) :=
+  [[1, 2, 3], [4]].map fun (numbers : List ℕ) ↦
+    (numbers.toArray[0]!, numbers.toArray.size, numbers.toArray[1]?.getD 9)
+
+translation_vector rationalLiteral rationalLiteral
+translation_vector rationalNegate rationalNegate
+translation_vector rationalAdd rationalAdd
+translation_vector rationalSubtract rationalSubtract
+translation_vector rationalMultiply rationalMultiply
+translation_vector streamConst streamConst
+translation_vector streamCons streamCons
+translation_vector streamTail streamTail
+translation_vector streamZip streamZip
+translation_vector streamMap streamMap
+translation_vector sequenceCons sequenceCons
+translation_vector sequenceMap sequenceMap
+translation_vector streamUnfold streamUnfold
+translation_vector streamUnfold streamUnfoldPattern
+translation_vector optionMap sequenceUnfold sequenceUnfold
+translation_vector sumGetRight sumGetRight
+translation_vector streamMapAccum streamMapAccum
+translation_vector streamScan streamScan
+translation_vector monadPure monadPure
+translation_vector monadMap monadMap
+translation_vector monadMap monadMapFails
+translation_vector monadBind monadBind
+translation_vector monadBind monadBindFirstFails
+translation_vector monadBind computationFail monadBindSecondFails
+translation_vector monadMap₂ monadMap₂
+translation_vector monadMap₂ monadMap₂FirstFails
+translation_vector monadMap₂ monadMap₂SecondFails
+translation_vector sumMap sumMap
+translation_vector sumMap sumMapLeft
+translation_vector optionGetD optionGetD
+translation_vector optionGetD optionGetDNone
+translation_vector monadicStreamUnfold monadicStreamUnfold
+translation_vector monadicStreamUnfoldOption monadicStreamUnfoldOption
+translation_vector monadicStreamUnfoldOption monadicStreamUnfoldOptionFails
+translation_vector monadicStreamMapAccum monadicStreamMapAccum
+translation_vector monadicStreamScan monadicStreamScan
+translation_vector monadicStreamMap monadicStreamMap
+translation_vector resumptionUnfold resumptionUnfold
+translation_vector monadicResumptionUnfold monadicResumptionUnfold
+translation_vector monadicResumptionUnfold monadicResumptionUnfoldFails
+translation_vector rationalDivide rationalDivide
+translation_vector rationalDivide rationalDivideZero
+translation_vector rationalQuotient rationalQuotient
+translation_vector rationalQuotient rationalQuotientZero
+translation_vector rationalMinimum rationalMinimum
+translation_vector rationalMinimum rationalMinimumFirst
+translation_vector rationalMaximum rationalMaximum
+translation_vector rationalMaximum rationalMaximumSecond
+translation_vector rationalLessThan rationalLessThan
+translation_vector rationalLessEqual rationalLessEqual
+translation_vector rationalEquals rationalEquals
+translation_vector booleanOr booleanOr
+translation_vector booleanCond booleanCond
+translation_vector optionMap₂ optionMap₂
+translation_vector optionMap₂ optionMap₂First
+translation_vector optionMap₂ optionMap₂Second
+translation_vector resumptionOutputs resumptionOutputs
+translation_vector monadicResumptionOutputs monadicResumptionOutputs
+translation_vector monadicResumptionOutputs monadicResumptionOutputsFails
+translation_vector stringCharacters stringCharacters
+translation_vector stringOfCharacters stringOfCharacters
+translation_vector arrayLength arrayLength
+translation_vector naturalLessEqual naturalLessEqual
+translation_vector booleanAnd booleanAnd
+translation_vector booleanNot booleanNot
+translation_vector booleanAnd booleanInf
+translation_vector booleanOr booleanSup
+translation_vector booleanNot booleanCompl
+translation_vector booleanImplies booleanImplies
+translation_vector booleanExclusiveOr booleanExclusiveOr
+translation_vector booleanEquivalent booleanEquivalent
+translation_vector booleanDifference booleanDifference
+translation_vector arrayEvery arrayEvery
+translation_vector arrayContains arrayContainsString
+translation_vector arrayContains arrayContainsCharacter
+translation_vector arrayHead optionAny arrayHead
+translation_vector arrayLast optionAny arrayLast
+translation_vector arrayTakeWhile arrayTakeWhile
+translation_vector arrayMap characterToUpper arrayMap
+translation_vector characterEquals characterEquals
+translation_vector characterNotEquals characterNotEquals
+translation_vector naturalEquals naturalEquals
+translation_vector naturalNotEquals naturalNotEquals
+translation_vector naturalLessThan naturalLessThan
+translation_vector naturalAdd naturalAdd
+translation_vector naturalSub naturalSub
+translation_vector naturalMul naturalMul
+translation_vector naturalMin naturalMin
+translation_vector naturalMax naturalMax
+translation_vector arrayFoldl arrayFoldl
+translation_vector stringPush stringPush
+translation_vector booleanCond choiceByProposition
+translation_vector booleanCond choiceByProof
+translation_vector booleanCond choiceByLiterals
+translation_vector naturalLessEqual naturalLessThan naturalOrder
+translation_vector naturalDiv naturalMod naturalDivMod
+translation_vector integerNegate integerAdd integerSub integerMul integerDiv integerMod integerMin
+  integerMax integerArithmetic
+translation_vector integerEquals integerNotEquals integerLessThan integerLessEqual integerOrder
+translation_vector integerToNatural integerAbsolute integerToNatural
+translation_vector uint8Add uint8Sub uint8Mul uint8Div uint8Mod uint8And uint8Or uint8Xor
+  uint8ShiftLeft uint8ShiftRight uint8Complement uint8Arithmetic
+translation_vector uint8Equals uint8NotEquals uint8LessThan uint8LessEqual uint8Order
+translation_vector uint32Add uint32Sub uint32Mul uint32Div uint32Mod uint32And uint32Or uint32Xor
+  uint32ShiftLeft uint32ShiftRight uint32Complement uint32Arithmetic
+translation_vector uint32Equals uint32NotEquals uint32LessThan uint32LessEqual uint32Order
+translation_vector uint8OfNatural uint32OfNatural uint32ToUInt8 uintConversions
+translation_vector floatNegate floatAdd floatSub floatMul floatDiv floatMin floatMax floatSqrt
+  floatAbsolute floatArithmetic
+translation_vector floatLessThan floatLessEqual floatEquals floatNotEquals floatOrder
+translation_vector floatFloor floatFloor
+translation_vector floatCeil floatCeil
+translation_vector floatRound floatRound
+translation_vector floatOfNatural floatOfNatural
+translation_vector floatToUInt8 floatToUInt32 floatToUInt
+translation_vector byteArrayOfArray byteArraySize byteArrayGet byteArrayPush byteArraySet byteArray
+translation_vector floatArrayOfArray floatArraySize floatArrayGet floatArrayPush floatArraySet
+  floatArray
+translation_vector arrayGet arrayGetOption arraySize arrayGet
+
+end Falkara.Translation.Vectors

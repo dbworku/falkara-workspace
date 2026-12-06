@@ -107,6 +107,10 @@ inductive Value where
   | boolean (value : Bool)
   /-- A natural number. -/
   | natural (value : Nat)
+  /-- An integer of a type of numbers other than the natural numbers, by its former. -/
+  | integer (former : Former) (value : Int)
+  /-- A float. -/
+  | float (value : Float)
   /-- A character. -/
   | character (value : Char)
   /-- A string. -/

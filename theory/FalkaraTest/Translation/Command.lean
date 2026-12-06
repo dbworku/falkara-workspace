@@ -146,7 +146,7 @@ info: [some (Falkara.Translation.Action.erase 1),
   let rules := Falkara.Translation.rulesOf (← Lean.getEnv)
   return [(Falkara.Translation.ruleOf? rules ``Checks.scale 2 (.constant ``Nat)).map (·.action),
     (Falkara.Translation.ruleOf? rules ``Checks.scale 2 .parameter).map (·.action),
-    (Falkara.Translation.ruleOf? rules ``Checks.scale 2 (.constant ``Int)).map (·.action)]
+    (Falkara.Translation.ruleOf? rules ``Checks.scale 2 (.constant ``Int16)).map (·.action)]
 
 /-- info: [{ primitive := Translator.Core.Primitive.rationalMultiply, declaration := `Checks.doubledThree }] -/
 #guard_msgs in
@@ -180,7 +180,7 @@ info: [some (Falkara.Translation.Action.primitive (Translator.Core.Primitive.rat
 #eval show Lean.CoreM (List (Option Falkara.Translation.Action)) from do
   let rules := Falkara.Translation.rulesOf (← Lean.getEnv)
   return [(Falkara.Translation.ruleOf? rules ``HAdd.hAdd 6 (.constant ``Rat)).map (·.action),
-    (Falkara.Translation.ruleOf? rules ``HAdd.hAdd 6 (.constant ``Int)).map (·.action)]
+    (Falkara.Translation.ruleOf? rules ``HAdd.hAdd 6 (.constant ``Int16)).map (·.action)]
 
 /--
 info: [some (Falkara.Translation.Action.primitive (Translator.Core.Primitive.monadMap)),
@@ -243,7 +243,7 @@ error: An erasure keeps one of the 2 arguments of the application, so its index 
 translation_rule Checks.scale 2 at Int erase 2
 
 /--
-error: `rationals` is no former, as the formers are `rational`, `string`, `boolean`, `unit`, `option`, `array`, `stream`, `sequence`, `product`, `sum`, `reader`, `except`, `identity`, `monadicStream`, `resumption`, `monadicResumption`, `character`, `natural`.
+error: `rationals` is no former, as the formers are `rational`, `string`, `boolean`, `unit`, `option`, `array`, `stream`, `sequence`, `product`, `sum`, `reader`, `except`, `identity`, `monadicStream`, `resumption`, `monadicResumption`, `character`, `natural`, `integer`, `uint8`, `uint32`, `float`, `byteArray`, `floatArray`.
 -/
 #guard_msgs in
 translation_rule Checks.scale 0 type rationals

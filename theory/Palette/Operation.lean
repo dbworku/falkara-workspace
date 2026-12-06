@@ -11,6 +11,7 @@ public import Translation.Rule
 public import TypeScript.Syntax
 
 import Binding.Effect.Rules
+import Core.Command
 import Lean.DocString
 import Lean.Meta.Tactic.Delta
 import Translator.Lean.Elaborate.Term
@@ -88,12 +89,7 @@ inductive Category where
   | conditional
   deriving Repr, BEq
 
-/-- Gives the word that names a category in the palette of the editor. -/
-def Category.word : Category → String
-  | .field => "field"
-  | .order => "order"
-  | .booleanAlgebra => "booleanAlgebra"
-  | .conditional => "conditional"
+vocabulary Category
 
 /-- An operation that the palette offers. -/
 structure Operation where

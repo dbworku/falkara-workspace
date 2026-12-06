@@ -257,11 +257,13 @@ def stringsOf? : List Value → Option (List String)
 
 /-- Gives the exact number that an arithmetic operator gives at two numbers, or none where the
 exact number is no natural number or the operator is no arithmetic operator: the sum, the
-difference where the subtrahend is at most the minuend, and the product. -/
+difference where the subtrahend is at most the minuend, the product, and the remainder by a divisor
+other than 0. -/
 def arithmetic? : BinaryOperator → ℕ → ℕ → Option ℕ
   | .add, left, right => some (left + right)
   | .subtract, left, right => if right ≤ left then some (left - right) else none
   | .multiply, left, right => some (left * right)
+  | .remainder, left, right => if right = 0 then none else some (left % right)
   | _, _, _ => none
 
 mutual

@@ -92,14 +92,16 @@ mutual
 /-- Gives the symbols of an expression in order, each of its own as a value and each of its types
 as a type alone. -/
 def Expression.symbols : Expression → List (Symbol × Usage)
-  | .identifier _ | .literal _ => []
+  | .identifier _ | .literal _ | .numeral .. => []
   | .symbol imported => [(imported, .value)]
-  | .member whole _ | .not whole | .parenthesized whole | .asConst whole => whole.symbols
+  | .member whole _ | .not whole | .unary _ whole | .parenthesized whole | .asConst whole =>
+    whole.symbols
   | .binary _ left right => left.symbols ++ right.symbols
   | .conditional condition whenTrue whenFalse =>
     condition.symbols ++ whenTrue.symbols ++ whenFalse.symbols
   | .element whole index => whole.symbols ++ index.symbols
-  | .call callee arguments => callee.symbols ++ arguments.flatMap Expression.symbols
+  | .call callee arguments | .construct callee arguments =>
+    callee.symbols ++ arguments.flatMap Expression.symbols
   | .instantiation generic typeArguments =>
     generic.symbols ++ typeArguments.flatMap TypeExpression.symbols
   | .arrow typeParameters parameters _ result body =>

@@ -8,6 +8,7 @@ module
 public import Lean.Meta.Basic
 public import Translator.Lean.Tree.Term
 
+import Lean.Meta.Eval
 import Translator.Lean.Evaluate
 import Translator.Lean.Reify.Term
 
@@ -28,11 +29,27 @@ fails.
 
 A stream never ends, so a vector compares a prefix of it, of three elements, as a vector repeats
 a value from its third element on, and a sequence that ends before takes its every element.
+
+The kernel of Lean unfolds no rounding of a float to an integer, which Lean declares opaque, so the
+compiled code of Lean computes a vector of a list of floats, by {lit}`evalExpr`, which is
+{lit}`unsafe` and which an {lit}`opaque` declaration implements, as the initializers of
+{lit}`Translator.Lean.Source` are.
 -/
 
 public section
 
 namespace Translator.Lean
+
+/-- Gives the floats that the compiled code of Lean computes for a closed expression of a list of
+floats, as {lit}`evalExpr` does. -/
+unsafe def evaluateFloatsUnsafe (expression : Lean.Expr) : Lean.MetaM (List Float) :=
+  Lean.Meta.evalExpr (List Float) (Lean.mkApp (Lean.mkConst ``List [.zero]) (Lean.mkConst ``Float))
+    expression
+
+/-- Gives the floats that the compiled code of Lean computes for a closed expression of a list of
+floats, which {name}`evaluateFloatsUnsafe` implements. -/
+@[implemented_by evaluateFloatsUnsafe]
+opaque evaluateFloats : Lean.Expr → Lean.MetaM (List Float)
 
 /-- Gives the tree of the term that the declaration of a vector gives and the value that the kernel
 of Lean computes for it, given the namespace of the theory of the package whose functions the term
@@ -74,11 +91,16 @@ def reifyVector (packageNamespace declaration : Lean.Name) :
           unfoldingDepth information.type expression 4 |>.map Core.Expected.resumptionPrefixes)
       | _ => pure (Evaluate.valueOf environment packageNamespace declaration unfoldingDepth
         information.type expression |>.map Core.Expected.value)
-    | .app (.const former _) _ =>
+    | .app (.const former _) element =>
       if Falkara.Translation.formerOf? rules former == some .stream ||
           Falkara.Translation.formerOf? rules former == some .sequence then
         pure (Evaluate.prefixOf environment packageNamespace declaration unfoldingDepth
           information.type expression 3 |>.map Core.Expected.prefix)
+      -- The kernel unfolds no rounding of a float to an integer, so the compiled code of Lean
+      -- computes a list of floats.
+      else if Falkara.Translation.formerOf? rules former == some .array &&
+          (element.constName?.bind (Falkara.Translation.formerOf? rules ·)) == some .float then
+        return (tree, .value (.array ((← evaluateFloats expression).map .float)))
       else pure (Evaluate.valueOf environment packageNamespace declaration unfoldingDepth
         information.type expression |>.map Core.Expected.value)
     | type => pure (Evaluate.valueOf environment packageNamespace declaration unfoldingDepth

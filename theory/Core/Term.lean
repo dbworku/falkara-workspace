@@ -6,19 +6,18 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Core.Type
-public import Core.Vocabulary
 
 /-!
 # Term
 
 The module defines the terms of the core of the translator, which neither the theory nor a target
-dictates: a variable, the data that a test draws for a variable, a natural number as the integer
-of a rational literal and as a value of its own, a character, a string, the one value of the type
-of one value, a list, an element of a tuple, a field of a record or a structure, a pair, the
-application of a function or of a morphism of the category of types, a function of parameters taken
-at once by the patterns that take their arguments apart, a value bound to a name in a term, the
-construction of a structure of the theory from its fields, the call of a function of the theory, and
-the application of a primitive of a target.
+dictates: a variable, the data that a test draws for a variable, a natural number as the integer of
+a rational literal and as a value of its own, a number of another type of numbers, a character, a
+string, the one value of the type of one value, a list, an element of a tuple, a field of a record
+or a structure, a pair, the application of a function or of a morphism of the category of types, a
+function of parameters taken at once by the patterns that take their arguments apart, a value bound
+to a name in a term, the construction of a structure of the theory from its fields, the call of a
+function of the theory, and the application of a primitive of a target.
 
 ## Implementation Notes
 
@@ -83,6 +82,9 @@ inductive Term where
   | natural (value : Nat)
   /-- A natural number of the type of the natural numbers. -/
   | number (value : Nat)
+  /-- A number of another type of numbers by its former, its digits, and the power of ten that
+  scales them. -/
+  | numeral (former : Former) (mantissa : Nat) (exponent : Int)
   /-- A character. -/
   | character (value : Char)
   /-- A string. -/
@@ -128,7 +130,7 @@ mutual
 not. -/
 @[expose] def Term.mentions (name : String) : Term → Bool
   | .bound given | .sample given => given == name
-  | .natural _ | .number _ | .character _ | .text _ | .unit => false
+  | .natural _ | .number _ | .numeral .. | .character _ | .text _ | .unit => false
   | .array terms | .global _ terms | .primitive _ terms => Term.mentionsAll name terms
   | .element inner _ | .field inner _ | .morphism inner | .functorMap _ inner
   | .lambda _ inner _ => inner.mentions name

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -106,6 +106,14 @@ def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Nam
         (Falkara.Translation.formerOf? (Falkara.Translation.rulesOf environment) ·)) with
     | .const ``Rat _, _ => rationalOf environment fuel expression
     | _, some .natural => return .natural (← naturalOf environment fuel expression)
+    | _, some .integer => return .integer .integer (← integerOf environment fuel expression)
+    | _, some .uint8 => return .integer .uint8 (← naturalOf environment fuel
+        (Lean.mkApp (Lean.mkConst ``UInt8.toNat) expression))
+    | _, some .uint32 => return .integer .uint32 (← naturalOf environment fuel
+        (Lean.mkApp (Lean.mkConst ``UInt32.toNat) expression))
+    | _, some .float => return .float (Float.ofBits (.ofNat (← naturalOf environment fuel
+        (Lean.mkApp (Lean.mkConst ``UInt64.toNat) (Lean.mkApp (Lean.mkConst ``Float.toBits)
+          expression)))))
     | _, some .character =>
       return .character (Char.ofNat (← naturalOf environment fuel
         (Lean.mkApp (Lean.mkConst ``Char.toNat) expression)))
@@ -302,7 +310,8 @@ def foreignStructureOf? (module : Lean.Name) : Core.Value → Option Lean.Name
     if declaration.module != module then some declaration.declaration else fieldsOf fields
   | .pair first second => foreignStructureOf? module first <|> foreignStructureOf? module second
   | .array elements => elementsOf elements
-  | .rational .. | .boolean _ | .natural _ | .character _ | .string _ => none
+  | .rational .. | .boolean _ | .natural _ | .character _ | .string _ | .integer .. | .float _ =>
+    none
 where
   /-- Gives a structure in another module that the value of a field holds. -/
   fieldsOf : List (String × Core.Value) → Option Lean.Name

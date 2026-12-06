@@ -95,7 +95,8 @@ def Core.Term.atIdentity (name : Lean.Name) : Nat → Core.Term → Except Refus
   | fuel + 1, term =>
     let erase := Core.Term.atIdentity name fuel
     match term with
-    | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ | .unit => pure term
+    | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ | .unit
+      | .numeral .. => pure term
     | .array elements => return .array (← elements.mapM erase)
     | .element inner index => return .element (← erase inner) index
     | .field inner field => return .field (← erase inner) field
@@ -267,6 +268,21 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
         | .structural .morphism, [function] => return .morphism (← translate function)
         | .structural .characterLiteral, [.literal value _] => pure (.character (Char.ofNat value))
         | .structural .naturalLiteral, [.literal value _] => pure (.number value)
+        -- A numeral of another type of numbers takes the former of its type, its first argument,
+        -- and a scientific literal the sign of its exponent, which is negative where it is true.
+        | .structural .numeral, explicit =>
+          let numeral := fun (mantissa : Nat) (exponent : Int) ↦
+            match TermTree.domainOf arguments with
+            | .constant domain => match Translation.formerOf? context.rules domain with
+              | some former => pure (Core.Term.numeral former mantissa exponent)
+              | none => throw (.noTestExpression source)
+            | _ => throw (.noTestExpression source)
+          match explicit with
+          | [.literal value _] => numeral value 0
+          | [.literal mantissa _, .apply sign _ [] _ _, .literal exponent _] =>
+            numeral mantissa (if (Translation.constantsOf context.rules (.primitive .booleanTrue)
+              ).contains sign then -exponent else exponent)
+          | _ => throw (.noTestExpression source)
         | .structural .arrayNil, [] => pure (.array [])
         | .structural .unitValue, [] => pure .unit
         | .structural .arrayCons, [head, tail] => do

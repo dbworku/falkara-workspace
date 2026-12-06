@@ -150,6 +150,54 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .naturalMax => ULift (ℕ → ℕ → ℕ)
   | .arrayFoldl => (α β : Type u) → (α → β → α) → α → List β → α
   | .stringPush => ULift (String → Char → String)
+  | .naturalDiv | .naturalMod => ULift (ℕ → ℕ → ℕ)
+  | .integerOfNatural => ULift (ℕ → ℤ)
+  | .integerNegate => ULift (ℤ → ℤ)
+  | .integerAdd | .integerSub | .integerMul | .integerDiv | .integerMod | .integerMin
+  | .integerMax => ULift (ℤ → ℤ → ℤ)
+  | .integerEquals | .integerNotEquals | .integerLessThan | .integerLessEqual =>
+    ULift (ℤ → ℤ → Prop)
+  | .integerToNatural | .integerAbsolute => ULift (ℤ → ℕ)
+  | .uint8OfNatural => ULift (ℕ → UInt8)
+  | .uint8ToNatural => ULift (UInt8 → ℕ)
+  | .uint8Add | .uint8Sub | .uint8Mul | .uint8Div | .uint8Mod | .uint8And | .uint8Or | .uint8Xor
+  | .uint8ShiftLeft | .uint8ShiftRight => ULift (UInt8 → UInt8 → UInt8)
+  | .uint8Complement => ULift (UInt8 → UInt8)
+  | .uint8Equals | .uint8NotEquals | .uint8LessThan | .uint8LessEqual =>
+    ULift (UInt8 → UInt8 → Prop)
+  | .uint8ToUInt32 => ULift (UInt8 → UInt32)
+  | .uint32OfNatural => ULift (ℕ → UInt32)
+  | .uint32ToNatural => ULift (UInt32 → ℕ)
+  | .uint32Add | .uint32Sub | .uint32Mul | .uint32Div | .uint32Mod | .uint32And | .uint32Or
+  | .uint32Xor | .uint32ShiftLeft | .uint32ShiftRight => ULift (UInt32 → UInt32 → UInt32)
+  | .uint32Complement => ULift (UInt32 → UInt32)
+  | .uint32Equals | .uint32NotEquals | .uint32LessThan | .uint32LessEqual =>
+    ULift (UInt32 → UInt32 → Prop)
+  | .uint32ToUInt8 => ULift (UInt32 → UInt8)
+  | .floatOfNatural => ULift (ℕ → Float)
+  | .floatNegate | .floatFloor | .floatCeil | .floatRound | .floatSqrt | .floatAbsolute =>
+    ULift (Float → Float)
+  | .floatAdd | .floatSub | .floatMul | .floatDiv | .floatMin | .floatMax =>
+    ULift (Float → Float → Float)
+  | .floatLessThan | .floatLessEqual => ULift (Float → Float → Prop)
+  | .floatEquals | .floatNotEquals => ULift (Float → Float → Bool)
+  | .floatToUInt8 => ULift (Float → UInt8)
+  | .floatToUInt32 => ULift (Float → UInt32)
+  | .byteArrayEmpty => ULift ByteArray
+  | .byteArrayOfArray => ULift (Array UInt8 → ByteArray)
+  | .byteArraySize => ULift (ByteArray → ℕ)
+  | .byteArrayGet => ULift (ByteArray → ℕ → UInt8)
+  | .byteArrayPush => ULift (ByteArray → UInt8 → ByteArray)
+  | .byteArraySet => ULift (ByteArray → ℕ → UInt8 → ByteArray)
+  | .floatArrayEmpty => ULift FloatArray
+  | .floatArrayOfArray => ULift (Array Float → FloatArray)
+  | .floatArraySize => ULift (FloatArray → ℕ)
+  | .floatArrayGet => ULift (FloatArray → ℕ → Float)
+  | .floatArrayPush => ULift (FloatArray → Float → FloatArray)
+  | .floatArraySet => ULift (FloatArray → ℕ → Float → FloatArray)
+  | .arrayGet => (α : Type u) → [Inhabited α] → Array α → ℕ → α
+  | .arrayGetOption => (α : Type u) → Array α → ℕ → Option α
+  | .arraySize => (α : Type u) → Array α → ℕ
 
 /-- Gives the value of Lean that a primitive stands for. -/
 def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
@@ -235,5 +283,92 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .naturalMax => ULift.up fun a b ↦ max a b
   | .arrayFoldl => @List.foldl
   | .stringPush => ULift.up String.push
+  | .naturalDiv => ULift.up fun a b ↦ a / b
+  | .naturalMod => ULift.up fun a b ↦ a % b
+  | .integerOfNatural => ULift.up Int.ofNat
+  | .integerNegate => ULift.up fun a ↦ -a
+  | .integerAdd => ULift.up fun a b ↦ a + b
+  | .integerSub => ULift.up fun a b ↦ a - b
+  | .integerMul => ULift.up fun a b ↦ a * b
+  | .integerDiv => ULift.up fun a b ↦ a / b
+  | .integerMod => ULift.up fun a b ↦ a % b
+  | .integerMin => ULift.up fun a b ↦ min a b
+  | .integerMax => ULift.up fun a b ↦ max a b
+  | .integerEquals => ULift.up fun a b ↦ a = b
+  | .integerNotEquals => ULift.up fun a b ↦ a ≠ b
+  | .integerLessThan => ULift.up fun a b ↦ a < b
+  | .integerLessEqual => ULift.up fun a b ↦ a ≤ b
+  | .integerToNatural => ULift.up Int.toNat
+  | .integerAbsolute => ULift.up Int.natAbs
+  | .uint8OfNatural => ULift.up UInt8.ofNat
+  | .uint8ToNatural => ULift.up UInt8.toNat
+  | .uint8Add => ULift.up fun a b ↦ a + b
+  | .uint8Sub => ULift.up fun a b ↦ a - b
+  | .uint8Mul => ULift.up fun a b ↦ a * b
+  | .uint8Div => ULift.up fun a b ↦ a / b
+  | .uint8Mod => ULift.up fun a b ↦ a % b
+  | .uint8And => ULift.up fun a b ↦ a &&& b
+  | .uint8Or => ULift.up fun a b ↦ a ||| b
+  | .uint8Xor => ULift.up fun a b ↦ a ^^^ b
+  | .uint8ShiftLeft => ULift.up fun a b ↦ a <<< b
+  | .uint8ShiftRight => ULift.up fun a b ↦ a >>> b
+  | .uint8Complement => ULift.up fun a ↦ ~~~a
+  | .uint8Equals => ULift.up fun a b ↦ a = b
+  | .uint8NotEquals => ULift.up fun a b ↦ a ≠ b
+  | .uint8LessThan => ULift.up fun a b ↦ a < b
+  | .uint8LessEqual => ULift.up fun a b ↦ a ≤ b
+  | .uint8ToUInt32 => ULift.up UInt8.toUInt32
+  | .uint32OfNatural => ULift.up UInt32.ofNat
+  | .uint32ToNatural => ULift.up UInt32.toNat
+  | .uint32Add => ULift.up fun a b ↦ a + b
+  | .uint32Sub => ULift.up fun a b ↦ a - b
+  | .uint32Mul => ULift.up fun a b ↦ a * b
+  | .uint32Div => ULift.up fun a b ↦ a / b
+  | .uint32Mod => ULift.up fun a b ↦ a % b
+  | .uint32And => ULift.up fun a b ↦ a &&& b
+  | .uint32Or => ULift.up fun a b ↦ a ||| b
+  | .uint32Xor => ULift.up fun a b ↦ a ^^^ b
+  | .uint32ShiftLeft => ULift.up fun a b ↦ a <<< b
+  | .uint32ShiftRight => ULift.up fun a b ↦ a >>> b
+  | .uint32Complement => ULift.up fun a ↦ ~~~a
+  | .uint32Equals => ULift.up fun a b ↦ a = b
+  | .uint32NotEquals => ULift.up fun a b ↦ a ≠ b
+  | .uint32LessThan => ULift.up fun a b ↦ a < b
+  | .uint32LessEqual => ULift.up fun a b ↦ a ≤ b
+  | .uint32ToUInt8 => ULift.up UInt32.toUInt8
+  | .floatOfNatural => ULift.up Float.ofNat
+  | .floatNegate => ULift.up fun a ↦ -a
+  | .floatAdd => ULift.up fun a b ↦ a + b
+  | .floatSub => ULift.up fun a b ↦ a - b
+  | .floatMul => ULift.up fun a b ↦ a * b
+  | .floatDiv => ULift.up fun a b ↦ a / b
+  | .floatLessThan => ULift.up fun a b ↦ a < b
+  | .floatLessEqual => ULift.up fun a b ↦ a ≤ b
+  | .floatEquals => ULift.up fun a b ↦ a == b
+  | .floatNotEquals => ULift.up fun a b ↦ a != b
+  | .floatMin => ULift.up fun a b ↦ min a b
+  | .floatMax => ULift.up fun a b ↦ max a b
+  | .floatFloor => ULift.up Float.floor
+  | .floatCeil => ULift.up Float.ceil
+  | .floatRound => ULift.up Float.round
+  | .floatSqrt => ULift.up Float.sqrt
+  | .floatAbsolute => ULift.up Float.abs
+  | .floatToUInt8 => ULift.up Float.toUInt8
+  | .floatToUInt32 => ULift.up Float.toUInt32
+  | .byteArrayEmpty => ULift.up ByteArray.empty
+  | .byteArrayOfArray => ULift.up ByteArray.mk
+  | .byteArraySize => ULift.up ByteArray.size
+  | .byteArrayGet => ULift.up ByteArray.get!
+  | .byteArrayPush => ULift.up ByteArray.push
+  | .byteArraySet => ULift.up ByteArray.set!
+  | .floatArrayEmpty => ULift.up FloatArray.empty
+  | .floatArrayOfArray => ULift.up FloatArray.mk
+  | .floatArraySize => ULift.up FloatArray.size
+  | .floatArrayGet => ULift.up FloatArray.get!
+  | .floatArrayPush => ULift.up FloatArray.push
+  | .floatArraySet => ULift.up FloatArray.set!
+  | .arrayGet => fun _ _ array index ↦ array[index]!
+  | .arrayGetOption => fun _ array index ↦ array[index]?
+  | .arraySize => @Array.size
 
 end Translator.Core

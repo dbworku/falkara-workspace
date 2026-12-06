@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -14,26 +14,27 @@ public import Lean.EnvExtension
 The module defines the rules by which a translator reads the constants of Lean that the theory
 builds on, such as {name}`Rat`, {name}`Prod.mk`, or {lit}`CategoryTheory.Functor.obj`, and the
 record of every rule, which the command {lit}`translation_rule` of {lit}`Translation.Command` fills
-while a module compiles and a translator reads when it runs. A rule names a constant, the number
-of arguments that an application of it takes, where it holds: at every type, at the type that its
-first argument names, such as the sum of rational numbers, or at a type constructor that is a
-parameter, such as the map of a monad that a function takes, and its action, a value of a
-vocabulary of the core, {module}`Core.Vocabulary`: a former of a type of the core, such as the
-rational numbers or the options, a structural part of a term or a type, such as a pair or the
-object of a functor, a primitive of a target, an operation of a library that a target implements by
-a rule of its own, such as the sum of two rational numbers, a combinator of the wiring of machines,
-a function of the theory that the compiler of a diagram of signals applies, such as two machines in
-series, or the erasure of the application to one of its arguments. A vector gives
-a primitive a closed declaration of the theory whose value the kernel of Lean computes, against
-which a target checks the rule that implements the primitive, and a vector of a function gives a
-function of the theory such a declaration that applies it, against which a target checks the
-function that it writes from the definition. The equation of an instance gives a
-functor that the theory gives an instance the theorem that states its action on a morphism at a
-value, which a translator reads as the body of the instance, and the sample of a functor that takes
-functors gives it a declaration that applies it to functors with instances, at which a translator
-tests the laws of its instance. The equation of a value gives a closed declaration the theorem that
-states its value as a closed term, which the kernel of Lean checks once, as the theory builds, and
-a translator reads in place of the reduction of the declaration.
+while a module compiles and a translator reads when it runs. A rule names a constant, the number of
+arguments that an application of it takes, where it holds: at every type, at the type that its first
+argument names, such as the sum of rational numbers, or at a type constructor that is a parameter,
+such as the map of a monad that a function takes, and its action, a value of a vocabulary of the
+core, {module}`Core.Vocabulary`: a former of a type of the core, such as the rational numbers or the
+options, a structural part of a term or a type, such as a pair or the object of a functor, a
+primitive of a target, an operation of a library that a target implements by a rule of its own, such
+as the sum of two rational numbers, a combinator of the wiring of machines, a function of the theory
+that the compiler of a diagram of signals applies, such as two machines in series, the erasure of
+the application to one of its arguments, or the unfolding of the definition of the constant, such as
+{name}`GE.ge`, which is {name}`LE.le` of its arguments in turn. A vector gives a primitive a closed
+declaration of the theory whose value the kernel of Lean computes, against which a target checks the
+rule that implements the primitive, and a vector of a function gives a function of the theory such a
+declaration that applies it, against which a target checks the function that it writes from the
+definition. The equation of an instance gives a functor that the theory gives an instance the
+theorem that states its action on a morphism at a value, which a translator reads as the body of the
+instance, and the sample of a functor that takes functors gives it a declaration that applies it to
+functors with instances, at which a translator tests the laws of its instance. The equation of a
+value gives a closed declaration the theorem that states its value as a closed term, which the
+kernel of Lean checks once, as the theory builds, and a translator reads in place of the reduction
+of the declaration.
 
 ## Implementation Notes
 
@@ -77,6 +78,9 @@ inductive Action where
   | combinator (combinator : Translator.Core.Combinator)
   /-- The argument of the application at an index, which the application stands for. -/
   | erase (kept : Nat)
+  /-- The definition of the constant unfolded at the arguments, which the application stands
+  for. -/
+  | unfold
   deriving Repr, DecidableEq
 
 /-- Where a rule holds, by the first argument of an application of its constant. -/

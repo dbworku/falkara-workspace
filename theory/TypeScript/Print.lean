@@ -72,6 +72,14 @@ def BinaryOperator.print : BinaryOperator → String
   | .multiply => "*"
   | .strictEquals => "==="
   | .strictNotEquals => "!=="
+  | .divide => "/"
+  | .remainder => "%"
+  | .bitwiseAnd => "&"
+  | .bitwiseOr => "|"
+  | .bitwiseExclusiveOr => "^"
+  | .shiftLeft => "<<"
+  | .unsignedShiftRight => ">>>"
+  | .coalesce => "??"
 
 /-- Gives the precedence of an operator of two operands, as the table of the operators of
 JavaScript ranks it, where an operator of a greater precedence binds tighter.
@@ -81,10 +89,17 @@ See [the table of the operators of JavaScript](https://developer.mozilla.org/en-
 def BinaryOperator.precedence : BinaryOperator → Nat
   | .or => 3
   | .and => 4
+  | .bitwiseOr => 5
+  | .bitwiseExclusiveOr => 6
+  | .bitwiseAnd => 7
   | .strictEquals | .strictNotEquals => 8
   | .lessEqual | .lessThan => 9
+  | .shiftLeft | .unsignedShiftRight => 10
   | .add | .subtract => 11
-  | .multiply => 12
+  | .multiply | .divide | .remainder => 12
+  -- JavaScript refuses {lit}`??` beside {lit}`&&` and {lit}`||` without parentheses, so the
+  -- operands of {lit}`??` bind tighter than both, and {lit}`??` binds as loosely as a condition.
+  | .coalesce => 5
 
 /-- Gives the text of a type that a keyword names. -/
 def Keyword.print : Keyword → String
@@ -219,10 +234,11 @@ def Expression.startsWithBrace : Expression → Bool
 values bind tighter. -/
 def Expression.precedence : Expression → Nat
   | .arrow .. => 1
-  | .conditional .. => 2
+  | .conditional .. | .binary .coalesce .. => 2
   | .binary operator .. => operator.precedence
   | .asConst _ => 9
-  | .not _ => 14
+  | .not _ | .unary .. => 14
+  | .construct .. => 16
   | _ => 17
 
 /-- Parenthesizes the text of an expression when its precedence is below {lit}`least` or when a
@@ -267,6 +283,20 @@ def Expression.print : Expression → String
     else s!"\{ {", ".intercalate (properties.map Property.print)} }"
   | .array elements => s!"[{", ".intercalate (elements.map Expression.print)}]"
   | .not operand => s!"!{parenthesize 14 operand operand.print}"
+  -- An operand that opens with an operator takes parentheses, so that two minus signs never read
+  -- as a decrement.
+  | .unary operator operand =>
+    s!"{if operator == .negate then "-" else "~"}{parenthesize 15 operand operand.print}"
+  | .numeral mantissa exponent =>
+    let digits := toString mantissa
+    if exponent = 0 || mantissa = 0 then digits
+    else if 0 < exponent then s!"{digits}e{exponent}"
+    else if exponent.natAbs < digits.length then
+      s!"{digits.dropEnd exponent.natAbs}.{digits.takeEnd exponent.natAbs}"
+    else s!"0.{String.ofList (List.replicate (exponent.natAbs - digits.length) '0')}{digits}"
+  | .construct constructor arguments =>
+    s!"new {parenthesize 17 constructor constructor.print}\
+      ({", ".intercalate (arguments.map Expression.print)})"
   | .parenthesized inner => s!"({inner.print})"
   | .asConst inner => s!"{parenthesize 10 inner inner.print} as const"
   | .binary operator left right =>

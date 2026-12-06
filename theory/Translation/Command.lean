@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -31,15 +31,15 @@ translation_vector Falkara.Simulation.MealyMachine.series Checks.doubleThenAccum
 with the constant, the number of arguments that an application of it takes, after {lit}`at` the
 constant that its first argument names, or {lit}`parameter` for a first argument that is a
 parameter, where the rule holds there alone, and the action of the rule: {lit}`type` with the word
-of a former, {lit}`structural` with the word of a structural part, {lit}`primitive` with the word
-of a primitive, {lit}`combinator` with the word of a combinator, or {lit}`erase` with the index of
-the argument that the application stands for. A vector takes the word of its primitive, or a
-function of the theory, and a closed declaration of the theory, which applies the function, the
-equation of an instance, {lit}`translation_instance`, a functor and the theorem that states its
-action on a morphism at a value, the sample of a functor that takes functors,
-{lit}`translation_sample`, the functor and a declaration that applies it to functors with
-instances, and the equation of a value, {lit}`translation_value`, a closed declaration and the
-theorem that states it equal to a closed term.
+of a former, {lit}`structural` with the word of a structural part, {lit}`primitive` with the word of
+a primitive, {lit}`combinator` with the word of a combinator, {lit}`erase` with the index of the
+argument that the application stands for, or {lit}`unfold`. A vector takes the words of its
+primitives, or functions of the theory, and a closed declaration of the theory, which applies each
+function, the equation of an instance, {lit}`translation_instance`, a functor and the theorem that
+states its action on a morphism at a value, the sample of a functor that takes functors,
+{lit}`translation_sample`, the functor and a declaration that applies it to functors with instances,
+and the equation of a value, {lit}`translation_value`, a closed declaration and the theorem that
+states it equal to a closed term.
 
 ## Implementation Notes
 
@@ -50,10 +50,10 @@ A rule refuses a number of arguments beyond the binders of the type of its const
 of an argument beyond the number of arguments, so an application that the rule names can take the
 arguments it reads.
 
-A vector reads its first identifier as the word of a primitive where it is one and as a constant
-otherwise, as a word names no constant of the theory and a function is named by its whole name, and
-a vector of a function refuses a declaration whose value never names the function, so every vector
-of a function applies it.
+A vector reads every identifier before its last as the word of a primitive where it is one and as a
+constant otherwise, as a word names no constant of the theory and a function is named by its whole
+name, and a vector of a function refuses a declaration whose value never names the function, so
+every vector of a function applies it.
 
 The commands run while a module compiles, so they lie in a meta section, and they write into the
 record of {module}`Translation.Rule`, which they import at both phases.
@@ -64,9 +64,10 @@ public meta section
 namespace Falkara.TranslationRule
 
 /-- The syntax of the action of a rule: a former, a structural part, a primitive, or a combinator by
-its word, or the erasure of an application to the argument at an index. -/
+its word, the erasure of an application to the argument at an index, or the unfolding of the
+definition of the constant. -/
 syntax translationAction := (&"type" ident) <|> (&"structural" ident) <|> (&"primitive" ident) <|>
-  (&"combinator" ident) <|> (&"erase" num)
+  (&"combinator" ident) <|> (&"erase" num) <|> &"unfold"
 
 /-- The syntax of where a rule holds: at a first argument that is a parameter, or at one that a
 constant names. -/
@@ -77,9 +78,9 @@ of it takes, where it holds where it holds at one domain alone, and its action. 
 syntax (name := translationRule) "translation_rule " ident ppSpace num
   (" at " translationDomain)? ppSpace translationAction : command
 
-/-- The syntax of a vector: the word of a primitive or a function of the theory, and a closed
-declaration. -/
-syntax (name := translationVector) "translation_vector " ident ppSpace ident : command
+/-- The syntax of a vector: the words of primitives or functions of the theory, and a closed
+declaration that is the vector of each. -/
+syntax (name := translationVector) "translation_vector " (ident ppSpace)+ : command
 
 /-- The syntax of the equation of an instance: the functor and the theorem that states its action
 on a morphism at a value. -/
@@ -130,8 +131,9 @@ def actionOf (action : Lean.TSyntax ``translationAction) :
     .combinator <$>
       wordOf "combinator" Translator.Core.Combinator.all Translator.Core.Combinator.word ⟨argument⟩
   | "erase", _, some kept => pure (.erase kept)
-  | _, _, _ => Lean.throwErrorAt action "An action is a former, a structural part, a primitive, \
-      a combinator, or an erasure."
+  | "unfold", _, _ => pure .unfold
+  | _, _, _ => Lean.throwErrorAt action "An action is a former, a structural part, a primitive, a \
+      combinator, an erasure, or an unfolding."
 
 /-- The command that gives a constant a rule of a translator, refusing a name that names no
 constant, a number of arguments beyond the binders of the type of the constant, an erasure of an
@@ -168,29 +170,31 @@ def elaborateRule : Lean.Elab.Command.CommandElab := fun command ↦ do
     Lean.throwErrorAt constant m!"`{name}` has a rule at {arity.getNat} arguments already."
   Lean.modifyEnv (Translation.translationExtension.addEntry · (.rule rule))
 
-/-- The command that gives a primitive or a function of the theory a vector, refusing an identifier
+/-- The command that gives primitives or functions of the theory a vector, refusing an identifier
 that names neither a primitive nor a constant, a name that names no constant, and a declaration
-whose value never names the function. -/
+whose value never names a function. -/
 @[command_elab translationVector]
 def elaborateVector : Lean.Elab.Command.CommandElab := fun command ↦ do
-  let `(translation_vector $subject:ident $declaration:ident) := command
-    | Lean.throwErrorAt command "A vector takes a primitive or a function and a closed \
-        declaration."
+  let `(translation_vector $identifiers:ident*) := command | Lean.Elab.throwUnsupportedSyntax
+  let some declaration := identifiers.back? | Lean.Elab.throwUnsupportedSyntax
+  if identifiers.size < 2 then
+    Lean.throwErrorAt command "A vector takes primitives or functions and a closed declaration."
   let declarationName ← constantOf declaration
-  match Translator.Core.Primitive.all.find? (·.word == subject.getId.toString) with
-  | some primitive =>
-    Lean.modifyEnv (Translation.translationExtension.addEntry ·
-      (.vector { primitive, declaration := declarationName }))
-  | none =>
-    let function ← try constantOf subject catch _ =>
-      Lean.throwErrorAt subject m!"`{subject.getId}` is neither the word of a primitive nor a \
-        constant."
-    unless ((← Lean.getEnv).find? declarationName).any fun information ↦
-        information.value?.any fun value ↦ (value.find? (·.isConstOf function)).isSome do
-      Lean.throwErrorAt declaration m!"`{declarationName}` is no vector of `{function}`, as its \
-        value never names `{function}`."
-    Lean.modifyEnv (Translation.translationExtension.addEntry ·
-      (.functionVector { function, declaration := declarationName }))
+  for subject in identifiers.pop do
+    match Translator.Core.Primitive.all.find? (·.word == subject.getId.toString) with
+    | some primitive =>
+      Lean.modifyEnv (Translation.translationExtension.addEntry ·
+        (.vector { primitive, declaration := declarationName }))
+    | none =>
+      let function ← try constantOf subject catch _ =>
+        Lean.throwErrorAt subject m!"`{subject.getId}` is neither the word of a primitive nor a \
+          constant."
+      unless ((← Lean.getEnv).find? declarationName).any fun information ↦
+          information.value?.any fun value ↦ (value.find? (·.isConstOf function)).isSome do
+        Lean.throwErrorAt declaration m!"`{declarationName}` is no vector of `{function}`, as its \
+          value never names `{function}`."
+      Lean.modifyEnv (Translation.translationExtension.addEntry ·
+        (.functionVector { function, declaration := declarationName }))
 
 /-- The command that gives a functor the equation of its instance, refusing a name that names no
 constant, an equation that is no theorem, and a second equation of one functor. -/

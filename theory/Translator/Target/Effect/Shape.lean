@@ -53,7 +53,7 @@ mutual
 /-- Gives the polarities at which a type parameter occurs in a type, {name}`true` for a positive
 occurrence and {name}`false` for a negative one, given the polarity of the type. -/
 def polaritiesOf (parameter : String) (positive : Bool) : Core.TypeTerm → List Bool
-  | .rational | .string | .boolean | .unit | .character | .natural | .target => []
+  | .rational | .string | .boolean | .unit | .character | .natural | .numeric _ | .target => []
   | .parameter name => if name == parameter then [positive] else []
   | .option element | .array element | .stream element | .sequence element =>
     polaritiesOf parameter positive element
@@ -131,7 +131,8 @@ mutual
 
 /-- Tells whether a type names a type parameter. -/
 def TypeTerm.mentions (name : String) : Core.TypeTerm → Bool
-  | .rational | .string | .boolean | .unit | .character | .natural | .target => false
+  | .rational | .string | .boolean | .unit | .character | .natural | .numeric _ | .target =>
+    false
   | .parameter parameter => parameter == name
   | .option element | .array element | .stream element | .sequence element =>
     TypeTerm.mentions name element
@@ -178,6 +179,7 @@ def headOf : Core.TypeTerm → Option String
   | .unit => some "PUnit"
   | .character => some "Char"
   | .natural => some "Nat"
+  | .numeric former => some former.word
   | .option _ => some "Option"
   | .array _ => some "Array"
   | .stream _ => some "Stream'"
@@ -206,7 +208,7 @@ inductive FunctionForm where
 /-- Gives the form that a function of its parameters and its result takes in TypeScript: a second
 signature without its last parameter where the parameter is a stream, a second signature without its
 first parameter where the function has more than one parameter and the first is of a type of the
-domain, no boolean, natural number, string, character, or value of the type of one value, of the
+domain, no boolean, number, string, character, or value of the type of one value, of the
 type of the result or of the same declaration, and one signature otherwise. -/
 def formOf (parameters : List Core.NamedType) (result : Core.TypeTerm) : FunctionForm :=
   match parameters with
@@ -218,7 +220,7 @@ def formOf (parameters : List Core.NamedType) (result : Core.TypeTerm) : Functio
       | _ => false
     if parameters.getLast?.any isStream then .pipeable
     else if !rest.isEmpty &&
-        !firstType matches .boolean | .natural | .string | .character | .unit &&
+        !firstType matches .boolean | .natural | .numeric _ | .string | .character | .unit &&
         (firstType == result || (headOf firstType).isSome && headOf firstType == headOf result)
     then .dual
     else .plain

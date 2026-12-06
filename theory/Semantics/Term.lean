@@ -582,7 +582,8 @@ def Term.type? (context : Context) : Term → Option SemanticType
   | .primitive .booleanDifference _ | .primitive .naturalEquals _
   | .primitive .naturalNotEquals _ | .primitive .naturalLessThan _ => some .boolean
   | .primitive .naturalAdd _ | .primitive .naturalSub _ | .primitive .naturalMul _
-  | .primitive .naturalMin _ | .primitive .naturalMax _ => some .natural
+  | .primitive .naturalMin _ | .primitive .naturalMax _ | .primitive .naturalDiv _
+  | .primitive .naturalMod _ => some .natural
   | .primitive .booleanCond [_, whenTrue, _] => Term.type? context whenTrue
   | .primitive .stringCharacters _ => some (.array .character)
   | .primitive .stringOfCharacters _ | .primitive .stringPush _ => some .string
@@ -757,6 +758,10 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
     some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalMin).down⟩
   | .naturalMax, [], .natural =>
     some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalMax).down⟩
+  | .naturalDiv, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalDiv).down⟩
+  | .naturalMod, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalMod).down⟩
   | .stringCharacters, [], .array .character =>
     some ⟨.ofList [.string], (Primitive.denote.{0} .stringCharacters).down⟩
   | .stringOfCharacters, [], .string =>

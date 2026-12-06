@@ -148,7 +148,8 @@ def ownNames (scope : List String) : Core.Term → Bool
   | .bind name value body =>
     !scope.contains name && ownNames scope value && ownNames (name :: scope) body
   | .construct _ _ fields => ownNamesFields scope fields
-  | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ | .unit => true
+  | .bound _ | .sample _ | .natural _ | .number _ | .numeral .. | .character _ | .text _ | .unit =>
+    true
 
 /-- Tells whether the binders of terms bind names of their own. -/
 def ownNamesAll (scope : List String) : List Core.Term → Bool
@@ -231,6 +232,10 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .sample name => pure (.expression (.identifier name))
   | .natural value => pure (.expression (.literal (.bigInt value)))
   | .number value => pure (.expression (.literal (.number value)))
+  -- A numeral of an integer of fixed size is its remainder by the size, as Lean reads it.
+  | .numeral .uint8 value _ => pure (.expression (.literal (.number (value % 2 ^ 8))))
+  | .numeral .uint32 value _ => pure (.expression (.literal (.number (value % 2 ^ 32))))
+  | .numeral _ mantissa exponent => pure (.expression (.numeral mantissa exponent))
   | .character value => pure (.expression (.literal (.string (String.singleton value))))
   | .text value => pure (.expression (.literal (.string value)))
   -- The one value of `void`.

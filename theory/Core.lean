@@ -1,5 +1,6 @@
 module  -- shake: keep-all --deprecated_module: ignore
 
+public import Core.Command
 public import Core.Declaration
 public import Core.Json
 public import Core.Reference

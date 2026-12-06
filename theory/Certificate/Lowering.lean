@@ -121,7 +121,8 @@ def Term.primitives : Term → List Primitive
   | .call function arguments => function.primitives ++ Term.primitivesAll arguments
   | .construct _ _ fields => Term.primitivesFields fields
   | .primitive applied arguments => applied :: Term.primitivesAll arguments
-  | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ | .unit => []
+  | .bound _ | .sample _ | .natural _ | .number _ | .numeral .. | .character _ | .text _ | .unit =>
+    []
 
 /-- Gives every primitive that the terms of a list apply, in order. -/
 def Term.primitivesAll : List Term → List Primitive
@@ -151,7 +152,8 @@ def Term.globals : Term → List (Reference × Option ℕ)
   | .global reference arguments =>
     (reference, if arguments.isEmpty then none else some arguments.length) ::
       Term.globalsAll arguments
-  | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ | .unit => []
+  | .bound _ | .sample _ | .natural _ | .number _ | .numeral .. | .character _ | .text _ | .unit =>
+    []
 
 /-- Gives every declaration of the theory that the terms of a list name, with the number of their
 arguments, in order. -/
@@ -180,7 +182,8 @@ def Term.boundNames : Term → List String
     (binders.flatMap fun binder ↦ Effect.boundOf binder.pattern) ++ body.boundNames
   | .bind name value body => name :: (value.boundNames ++ body.boundNames)
   | .construct _ _ fields => Term.boundNamesFields fields
-  | .bound _ | .sample _ | .natural _ | .number _ | .character _ | .text _ | .unit => []
+  | .bound _ | .sample _ | .natural _ | .number _ | .numeral .. | .character _ | .text _ | .unit =>
+    []
 
 /-- Gives every name that the terms of a list bind, in order. -/
 def Term.boundNamesAll : List Term → List String
@@ -985,7 +988,8 @@ mutual
 theorem ownNames_mono : ∀ {term : Term} {s₁ s₂ : List String},
     s₁ ⊆ s₂ → Effect.ownNames s₂ term → Effect.ownNames s₁ term
   | .bound _, _, _, _, _ | .sample _, _, _, _, _ | .natural _, _, _, _, _ | .number _, _, _, _, _
-  | .character _, _, _, _, _ | .text _, _, _, _, _ | .unit, _, _, _, _ => rfl
+  | .character _, _, _, _, _ | .text _, _, _, _, _ | .unit, _, _, _, _
+  | .numeral .., _, _, _, _ => rfl
   | .array ts, _, _, sub, h | .global _ ts, _, _, sub, h | .primitive _ ts, _, _, sub, h =>
     ownNamesAll_mono sub h
   | .element t _, _, _, sub, h => ownNames_mono (term := t) sub h
@@ -1055,6 +1059,7 @@ private theorem declaredNames_eq_nil_of_nonBind {term : Term} {lowering : Effect
       · exact ofRule lowered
     | _ => exact ofRule lowered
   case' pair fields _ _ => cases fields
+  case' numeral former _ _ => cases former
   all_goals
     simp only [Effect.lowerBody, bind, Except.bind, pure, Except.pure] at lowered
     repeat' split at lowered

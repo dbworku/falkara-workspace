@@ -167,7 +167,7 @@ def schemaOf (packageNamespace : Lean.Name) (type : Lean.Expr) : Lean.MetaM Stri
   | .error refusal => Lean.throwError refusal.render
 
 /-- Gives the roles of the functions that the translator derives from a declaration of a kind, in
-the order of {name}`Falkara.ExportTypeScript.Derived.order`: the schema and the constructor of a
+the order of {name}`Falkara.ExportTypeScript.Derived.all`: the schema and the constructor of a
 structure of data, the constructor of any other structure and of a bundled structure, the schema of
 a refinement, the constructor and the axioms of a class of functors, and the instance of a functor,
 a curried functor, and a type constructor, beside the primitive constructor and the guard of a
@@ -208,7 +208,7 @@ def surplusOf (name : Lean.Name) : Lean.MetaM (List Refusal) := do
     let ownRoot ← if kind matches .bundled then pure ((← rootOf name) == name) else pure false
     pure (derivedOf kind ++ (if ownRoot then [.primitiveConstructor, .guard] else []) ++
       (if effectConstructor then [.effectConstructor] else []) ++ if effect then [.effect] else [])
-  return (Falkara.ExportTypeScript.Derived.order.filter fun role ↦ !derived.contains role &&
+  return (Falkara.ExportTypeScript.Derived.all.filter fun role ↦ !derived.contains role &&
     (Falkara.ExportTypeScript.derivedCommentOf? environment name role).isSome).map
       (.surplusComment name)
 

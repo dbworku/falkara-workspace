@@ -133,6 +133,10 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
         let (failure, requirements) ← channels
         return .computationResumption element result failure requirements
       | none => throw (.foreignMonadicResumption monad.source)
+    | some former, [] =>
+      if former matches .integer | .uint8 | .uint32 | .float | .byteArray | .floatArray then
+        pure (.numeric former)
+      else throw (.notExported name)
     | _, _ => throw (.notExported name)
   | .declared reference _ arguments _ => do
     let (ordered, variances) :=

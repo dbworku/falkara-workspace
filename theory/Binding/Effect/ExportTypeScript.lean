@@ -246,7 +246,7 @@ def elaborateExport : Lean.Elab.Command.CommandElab := fun command ↦ do
       | Lean.throwErrorAt derivedComment "A comment of a function that the translator derives \
           takes the word of its role and its text."
     -- The syntax of a role holds its word in a node of the word alone.
-    let some role := Derived.order.find? (·.word == word.raw[0][0].getAtomVal)
+    let some role := Derived.all.find? (·.word == word.raw[0][0].getAtomVal)
       | Lean.throwErrorAt word "A role is one of `schema`, `constructor`, \
           `primitiveConstructor`, `guard`, `effectConstructor`, `axioms`, `instance`, and \
           `effect`."
@@ -257,7 +257,7 @@ def elaborateExport : Lean.Elab.Command.CommandElab := fun command ↦ do
     let earlier := (derived.take index).map (·.2.1)
     if earlier.contains role then
       Lean.throwErrorAt word m!"`{role.word}` takes one comment alone."
-    let position := Derived.order.idxOf
+    let position := Derived.all.idxOf
     if let some later := earlier.find? (position · > position role) then
       Lean.throwErrorAt word m!"`{role.word}` stands before `{later.word}`, as the comments take \
         the order `schema`, `constructor`, `primitiveConstructor`, `guard`, \

@@ -85,6 +85,7 @@ def TypeTerm.toLean (context : Context) : Core.TypeTerm → Except String String
   | .unit => constantOf context (.type .unit)
   | .character => constantOf context (.type .character)
   | .natural => constantOf context (.type .natural)
+  | .numeric former => constantOf context (.type former)
   | .parameter name => pure ((context.parameters.lookup name).getD name)
   | .target => pure context.target
   | .option element => do
@@ -190,6 +191,9 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
     | .sample name => throw s!"the data `{name}` of a test have no term of Lean"
     | .natural value => pure (toString value)
     | .number value => return s!"({value} : {← constantOf context.toContext (.type .natural)})"
+    | .numeral former mantissa exponent =>
+      return s!"({mantissa}{if exponent == 0 then "" else s!"e{exponent}"} : \
+        {← constantOf context.toContext (.type former)})"
     | .character value => pure value.quote
     | .text value => pure value.quote
     | .unit => constantOf context.toContext (.structural .unitValue)
@@ -256,6 +260,8 @@ def Value.toLean (context : Context) : Core.Value → Except String String
     return s!"[{", ".intercalate (← elementsToLean elements)}]"
   | .boolean value => pure (toString value)
   | .natural value => return s!"({value} : {← constantOf context (.type .natural)})"
+  | .integer former value => return s!"({value} : {← constantOf context (.type former)})"
+  | .float value => return s!"({← constantOf context (.type .float)}.ofBits {value.toBits})"
   | .character value => pure value.quote
   | .string value => pure value.quote
 where
