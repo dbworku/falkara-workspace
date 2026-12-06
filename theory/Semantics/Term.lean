@@ -606,43 +606,52 @@ def Term.type? (context : Context) : Term → Option SemanticType
   | .primitive .streamScan [_, state, _] => return .stream (← Term.type? context state)
   | .primitive .monadicStreamScan [_, state, _] =>
     return .monadicStream (← Term.type? context state)
+  | .primitive .sequenceMap [function, _] => do
+    let .function (.cons _ .nil) codomain ← Term.type? context function | none
+    return .sequence codomain
+  | .primitive .streamCons [head, _] | .primitive .streamConst [head] =>
+    return .stream (← Term.type? context head)
+  | .primitive .streamTail [stream] => Term.type? context stream
+  | .primitive .sequenceCons [head, _] => return .sequence (← Term.type? context head)
+  | .primitive .resumptionOutputs [resumption] => do
+    let .resumption output _ ← Term.type? context resumption | none
+    return .sequence output
+  | .primitive .monadicResumptionOutputs [resumption] => do
+    let .monadicResumption output _ ← Term.type? context resumption | none
+    return .monadicStream output
   | _ => none
 
 /-- Infers the auxiliary semantic types that a primitive application takes from its arguments, or
 none where an argument lacks the expected head type. -/
 def Primitive.inferTypes? (context : Context) (op : Primitive) (arguments : List Term) :
     Option (List SemanticType) :=
+  let ty := Term.type? interpretation context
   match op, arguments with
   | .optionMap, [_, x] | .optionAny, [_, x] =>
-    match Term.type? interpretation context x with | some (.option a) => some [a] | _ => none
+    match ty x with | some (.option a) => some [a] | _ => none
   | .optionMap₂, [_, x, y] =>
-    match Term.type? interpretation context x, Term.type? interpretation context y with
-    | some (.option a), some (.option b) => some [a, b]
-    | _, _ => none
-  | .sumGetRight, [x] =>
-    match Term.type? interpretation context x with | some (.sum a _) => some [a] | _ => none
-  | .sumMap, [_, x] =>
-    match Term.type? interpretation context x with | some (.sum _ a) => some [a] | _ => none
+    match ty x, ty y with | some (.option a), some (.option b) => some [a, b] | _, _ => none
+  | .sumGetRight, [x] => match ty x with | some (.sum a _) => some [a] | _ => none
+  | .sumMap, [_, x] => match ty x with | some (.sum _ a) => some [a] | _ => none
   | .arrayLength, [x] | .arrayEvery, [x, _] | .arrayContains, [x, _] | .arrayMap, [_, x] =>
-    match Term.type? interpretation context x with | some (.array a) => some [a] | _ => none
+    match ty x with | some (.array a) => some [a] | _ => none
   | .streamMap, [_, x] | .streamScan, [_, _, x] | .monadicStreamScan, [_, _, x] =>
-    match Term.type? interpretation context x with | some (.stream a) => some [a] | _ => none
+    match ty x with | some (.stream a) => some [a] | _ => none
+  | .sequenceMap, [_, x] => match ty x with | some (.sequence a) => some [a] | _ => none
+  | .resumptionOutputs, [x] => match ty x with | some (.resumption _ b) => some [b] | _ => none
+  | .monadicResumptionOutputs, [x] =>
+    match ty x with | some (.monadicResumption _ b) => some [b] | _ => none
   | .streamMapAccum, [_, s, x] | .monadicStreamMapAccum, [_, s, x] =>
-    match Term.type? interpretation context s, Term.type? interpretation context x with
-    | some a, some (.stream b) => some [a, b]
-    | _, _ => none
+    match ty s, ty x with | some a, some (.stream b) => some [a, b] | _, _ => none
   | .streamUnfold, [_, s] | .sequenceUnfold, [_, s] | .resumptionUnfold, [_, s]
   | .monadicStreamUnfold, [_, s] | .monadicStreamUnfoldOption, [_, s]
-  | .monadicResumptionUnfold, [_, s] =>
-    (Term.type? interpretation context s).map (· :: [])
+  | .monadicResumptionUnfold, [_, s] => (ty s).map ([·])
   | .monadMap, [_, x] | .monadBind, [x, _] =>
-    match Term.type? interpretation context x with | some (.monadic a) => some [a] | _ => none
+    match ty x with | some (.monadic a) => some [a] | _ => none
   | .monadMap₂, [_, x, y] =>
-    match Term.type? interpretation context x, Term.type? interpretation context y with
-    | some (.monadic a), some (.monadic b) => some [a, b]
-    | _, _ => none
+    match ty x, ty y with | some (.monadic a), some (.monadic b) => some [a, b] | _, _ => none
   | .monadicStreamMap, [_, x] =>
-    match Term.type? interpretation context x with | some (.monadicStream a) => some [a] | _ => none
+    match ty x with | some (.monadicStream a) => some [a] | _ => none
   | _, _ => some []
 
 /-- Gives the parameter types and denotation of a covered primitive other than a rational literal,
@@ -745,6 +754,25 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
     some ⟨.ofList [.unary domain codomain, .array domain], Primitive.denote.{0} .arrayMap _ _⟩
   | .streamMap, [domain], .stream codomain =>
     some ⟨.ofList [.unary domain codomain, .stream domain], Primitive.denote.{0} .streamMap _ _⟩
+  | .sequenceMap, [domain], .sequence codomain =>
+    some ⟨.ofList [.unary domain codomain, .sequence domain],
+      Primitive.denote.{0} .sequenceMap _ _⟩
+  | .streamCons, [], .stream item =>
+    some ⟨.ofList [item, .stream item], Primitive.denote.{0} .streamCons _⟩
+  | .streamTail, [], .stream item =>
+    some ⟨.ofList [.stream item], Primitive.denote.{0} .streamTail _⟩
+  | .streamConst, [], .stream item =>
+    some ⟨.ofList [item], Primitive.denote.{0} .streamConst _⟩
+  | .sequenceNil, [], .sequence item =>
+    some ⟨.nil, Primitive.denote.{0} .sequenceNil (item.Denotation interpretation.types)⟩
+  | .sequenceCons, [], .sequence item =>
+    some ⟨.ofList [item, .sequence item], Primitive.denote.{0} .sequenceCons _⟩
+  | .resumptionOutputs, [res], .sequence output =>
+    some ⟨.ofList [.resumption output res], Primitive.denote.{0} .resumptionOutputs _ _⟩
+  | .monadicResumptionOutputs, [res], .monadicStream output =>
+    some ⟨.ofList [.monadicResumption output res],
+      letI := interpretation.monadInstance
+      Primitive.denote.{0} .monadicResumptionOutputs interpretation.types.monad _ _⟩
   | .streamMapAccum, [stateType, input], .stream output =>
     some ⟨.ofList [.binary stateType input (.product none output stateType), stateType,
       .stream input], Primitive.denote.{0} .streamMapAccum _ _ _⟩

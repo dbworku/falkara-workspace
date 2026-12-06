@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.ResumptionCoalgebra`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Array, Channel, Effect, Function, Option, Rational, Result, Schema, Stream } from 'effect';
+import { Array, Channel, Effect, Option, Rational, Result, Schema, Stream } from 'effect';
 
 import * as ResumptionCoalgebra from '#src/Coalgebra/ResumptionCoalgebra';
 import * as SequenceCoalgebra from '#src/Coalgebra/SequenceCoalgebra';
@@ -131,7 +131,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                         next: [state[1][0], [state[1][1], state[1][1]] as const] as const,
                       }),
                     ),
-                    Function.constant(Result.fail(Rational.fromBigInt(7n))),
+                    () => Result.fail(Rational.fromBigInt(7n)),
                   ),
               }),
             ),
@@ -172,7 +172,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                           Option.map(state[0], (number: Rational.Rational) =>
                             Effect.succeed(number),
                           ),
-                          Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                          () => Effect.fail(Rational.fromBigInt(7n)),
                         ),
                         (number: Rational.Rational) =>
                           Option.getOrElse(
@@ -182,7 +182,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                                 next: [next, [state[1][1], state[1][1]] as const] as const,
                               }),
                             ),
-                            Function.constant(Result.fail(number)),
+                            () => Result.fail(number),
                           ),
                       ),
                   }),
@@ -228,7 +228,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                       next: [state[1][0], [state[1][1], state[1][1]] as const] as const,
                     }),
                   ),
-                  Function.constant(Result.fail(Rational.fromBigInt(7n))),
+                  () => Result.fail(Rational.fromBigInt(7n)),
                 ),
             }),
             [
@@ -265,7 +265,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                         next: [state[1][0], [state[1][1], state[1][1]] as const] as const,
                       }),
                     ),
-                    Function.constant(Result.fail(Rational.fromBigInt(7n))),
+                    () => Result.fail(Rational.fromBigInt(7n)),
                   ),
               }),
               [
@@ -280,10 +280,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                 readonly [Option.Option<Rational.Rational>, Option.Option<Rational.Rational>],
               ];
             }) =>
-              [
-                step.output,
-                Option.getOrElse(step.next[0], Function.constant(Rational.fromBigInt(0n))),
-              ] as const,
+              [step.output, Option.getOrElse(step.next[0], () => Rational.fromBigInt(0n))] as const,
           ),
           3,
         ),
@@ -317,7 +314,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                     Effect.map(
                       Option.getOrElse(
                         Option.map(state[0], (number: Rational.Rational) => Effect.succeed(number)),
-                        Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                        () => Effect.fail(Rational.fromBigInt(7n)),
                       ),
                       (number: Rational.Rational) =>
                         Option.getOrElse(
@@ -327,7 +324,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                               next: [next, [state[1][1], state[1][1]] as const] as const,
                             }),
                           ),
-                          Function.constant(Result.fail(number)),
+                          () => Result.fail(number),
                         ),
                     ),
                 }),
@@ -376,7 +373,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                           Option.map(state[0], (number: Rational.Rational) =>
                             Effect.succeed(number),
                           ),
-                          Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                          () => Effect.fail(Rational.fromBigInt(7n)),
                         ),
                         (number: Rational.Rational) =>
                           Option.getOrElse(
@@ -386,7 +383,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                                 next: [next, [state[1][1], state[1][1]] as const] as const,
                               }),
                             ),
-                            Function.constant(Result.fail(number)),
+                            () => Result.fail(number),
                           ),
                       ),
                   }),
@@ -398,7 +395,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                 (step) =>
                   [
                     step.output,
-                    Option.getOrElse(step.next[0], Function.constant(Rational.fromBigInt(0n))),
+                    Option.getOrElse(step.next[0], () => Rational.fromBigInt(0n)),
                   ] as const,
               ),
               count,
@@ -445,7 +442,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                                 next: [state[1][0], [state[1][1], state[1][1]] as const] as const,
                               }),
                             ),
-                            Function.constant(Result.fail(Rational.fromBigInt(7n))),
+                            () => Result.fail(Rational.fromBigInt(7n)),
                           ),
                       }),
                       [
@@ -511,7 +508,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                               Option.map(state[0], (number: Rational.Rational) =>
                                 Effect.succeed(number),
                               ),
-                              Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                              () => Effect.fail(Rational.fromBigInt(7n)),
                             ),
                             (number: Rational.Rational) =>
                               Option.getOrElse(
@@ -521,7 +518,7 @@ describe('Coalgebra/ResumptionCoalgebra', () => {
                                     next: [next, [state[1][1], state[1][1]] as const] as const,
                                   }),
                                 ),
-                                Function.constant(Result.fail(number)),
+                                () => Result.fail(number),
                               ),
                           ),
                       }),

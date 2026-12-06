@@ -133,56 +133,67 @@ export const steps = <Output, State>(
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
  */
-export const mapOutput: {
-  <Output, MappedOutput, State>(
-    coalgebra: SequenceCoalgebra<Output, State>,
-    f: (output: Output) => MappedOutput,
-  ): SequenceCoalgebra<MappedOutput, State>;
-  <Output, MappedOutput>(
-    f: (output: Output) => MappedOutput,
-  ): <State>(coalgebra: SequenceCoalgebra<Output, State>) => SequenceCoalgebra<MappedOutput, State>;
-} = Function.dual(
-  2,
-  <Output, MappedOutput, State>(
-    coalgebra: SequenceCoalgebra<Output, State>,
-    f: (output: Output) => MappedOutput,
-  ): SequenceCoalgebra<MappedOutput, State> =>
-    of({
-      structure: (state: State) => {
-        const step = coalgebra.structure(state);
-        return Option.map(step, (step) => ({ output: f(step.output), next: step.next }));
-      },
-    }),
-);
+export function mapOutput<Output, MappedOutput, State>(
+  coalgebra: SequenceCoalgebra<Output, State>,
+  f: (output: Output) => MappedOutput,
+): SequenceCoalgebra<MappedOutput, State>;
+export function mapOutput<Output, MappedOutput>(
+  f: (output: Output) => MappedOutput,
+): <State>(coalgebra: SequenceCoalgebra<Output, State>) => SequenceCoalgebra<MappedOutput, State>;
+export function mapOutput<Output, MappedOutput, State>(
+  ...args:
+    | readonly [SequenceCoalgebra<Output, State>, (output: Output) => MappedOutput]
+    | readonly [(output: Output) => MappedOutput]
+):
+  | SequenceCoalgebra<MappedOutput, State>
+  | ((coalgebra: SequenceCoalgebra<Output, State>) => SequenceCoalgebra<MappedOutput, State>) {
+  if (args.length === 1) return (piped) => mapOutput(piped, args[0]);
+  const coalgebra = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) => {
+      const step = coalgebra.structure(state);
+      return Option.map(step, (step) => ({ output: f(step.output), next: step.next }));
+    },
+  });
+}
 
 /**
  * The coalgebra that maps every output of a sequence coalgebra whose every step is an effect by a function, upon the state space of the coalgebra.
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
  */
-export const mapOutputEffect: {
-  <Output, MappedOutput, State, E, R>(
-    coalgebra: SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
-    f: (output: Output) => MappedOutput,
-  ): SequenceCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
-  <Output, MappedOutput>(
-    f: (output: Output) => MappedOutput,
-  ): <State, E, R>(
-    coalgebra: SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
-  ) => SequenceCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
-} = Function.dual(
-  2,
-  <Output, MappedOutput, State, E, R>(
-    coalgebra: SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
-    f: (output: Output) => MappedOutput,
-  ): SequenceCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>> =>
-    of({
-      structure: (state: State) =>
-        Effect.map(coalgebra.structure(state), (step) =>
-          Option.map(step, (step) => ({ output: f(step.output), next: step.next })),
-        ),
-    }),
-);
+export function mapOutputEffect<Output, MappedOutput, State, E, R>(
+  coalgebra: SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+  f: (output: Output) => MappedOutput,
+): SequenceCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
+export function mapOutputEffect<Output, MappedOutput>(
+  f: (output: Output) => MappedOutput,
+): <State, E, R>(
+  coalgebra: SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+) => SequenceCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
+export function mapOutputEffect<Output, MappedOutput, State, E, R>(
+  ...args:
+    | readonly [
+        SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+        (output: Output) => MappedOutput,
+      ]
+    | readonly [(output: Output) => MappedOutput]
+):
+  | SequenceCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>
+  | ((
+      coalgebra: SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
+    ) => SequenceCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>) {
+  if (args.length === 1) return (piped) => mapOutputEffect(piped, args[0]);
+  const coalgebra = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) =>
+      Effect.map(coalgebra.structure(state), (step) =>
+        Option.map(step, (step) => ({ output: f(step.output), next: step.next })),
+      ),
+  });
+}
 
 /**
  * The behavior of a sequence coalgebra whose every step is an effect, which gives from every state the sequence of the outputs that the coalgebra gives from the state on until it gives nothing, and fails where a step fails.

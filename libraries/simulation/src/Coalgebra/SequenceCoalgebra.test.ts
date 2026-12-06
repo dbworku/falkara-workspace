@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.SequenceCoalgebra`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Function, Option, Rational, Result, Schema, Stream } from 'effect';
+import { Effect, Option, Rational, Result, Schema, Stream } from 'effect';
 
 import * as SequenceCoalgebra from '#src/Coalgebra/SequenceCoalgebra';
 
@@ -127,7 +127,7 @@ describe('Coalgebra/SequenceCoalgebra', () => {
               Option.map(step, (step) =>
                 Stream.prepend(SequenceCoalgebra.behavior(coalgebra, step.next), [step.output]),
               ),
-              Function.constant(Stream.empty),
+              () => Stream.empty,
             ),
             6,
           ),
@@ -163,7 +163,7 @@ describe('Coalgebra/SequenceCoalgebra', () => {
               Option.map(step, (step) =>
                 Stream.prepend(SequenceCoalgebra.steps(coalgebra, step.next), [step]),
               ),
-              Function.constant(Stream.empty),
+              () => Stream.empty,
             ),
             6,
           ),
@@ -307,10 +307,7 @@ describe('Coalgebra/SequenceCoalgebra', () => {
                 readonly [Option.Option<Rational.Rational>, Option.Option<Rational.Rational>],
               ];
             }) =>
-              [
-                step.output,
-                Option.getOrElse(step.next[0], Function.constant(Rational.fromBigInt(0n))),
-              ] as const,
+              [step.output, Option.getOrElse(step.next[0], () => Rational.fromBigInt(0n))] as const,
           ),
           3,
         ),
@@ -381,7 +378,7 @@ describe('Coalgebra/SequenceCoalgebra', () => {
                           Option.map(state[0], (number: Rational.Rational) =>
                             Effect.succeed(number),
                           ),
-                          Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                          () => Effect.fail(Rational.fromBigInt(7n)),
                         ),
                         (number: Rational.Rational) =>
                           Option.some({
@@ -431,7 +428,7 @@ describe('Coalgebra/SequenceCoalgebra', () => {
                     Effect.map(
                       Option.getOrElse(
                         Option.map(state[0], (number: Rational.Rational) => Effect.succeed(number)),
-                        Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                        () => Effect.fail(Rational.fromBigInt(7n)),
                       ),
                       (number: Rational.Rational) =>
                         Option.some({
@@ -485,7 +482,7 @@ describe('Coalgebra/SequenceCoalgebra', () => {
                           Option.map(state[0], (number: Rational.Rational) =>
                             Effect.succeed(number),
                           ),
-                          Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                          () => Effect.fail(Rational.fromBigInt(7n)),
                         ),
                         (number: Rational.Rational) =>
                           Option.some({
@@ -502,7 +499,7 @@ describe('Coalgebra/SequenceCoalgebra', () => {
                 (step) =>
                   [
                     step.output,
-                    Option.getOrElse(step.next[0], Function.constant(Rational.fromBigInt(0n))),
+                    Option.getOrElse(step.next[0], () => Rational.fromBigInt(0n)),
                   ] as const,
               ),
               count,

@@ -49,13 +49,19 @@ readonly str: (v: V) => (key: Key) => { readonly tone: Tone; readonly next: V };
 }): Organ<Key, Tone, V> => Clock.clockworkOf(fields);
 
 /** The organ that transposes every tone of an organ by an interval, upon the state space of the organ. */
-export const transpose: { <Key, Tone, Transposed, V>(organ: Organ<Key, Tone, V>, interval: (tone: Tone) => Transposed): Organ<Key, Transposed, V>; <Tone, Transposed>(interval: (tone: Tone) => Transposed): <Key, V>(organ: Organ<Key, Tone, V>) => Organ<Key, Transposed, V> } = Function.dual(2, <Key, Tone, Transposed, V>(
-organ: Organ<Key, Tone, V>,
-interval: (tone: Tone) => Transposed,
-): Organ<Key, Transposed, V> => of({ str: (state: V) => {
+export function transpose<Key, Tone, Transposed, V>(organ: Organ<Key, Tone, V>, interval: (tone: Tone) => Transposed): Organ<Key, Transposed, V>;
+export function transpose<Tone, Transposed>(interval: (tone: Tone) => Transposed): <Key, V>(organ: Organ<Key, Tone, V>) => Organ<Key, Transposed, V>;
+export function transpose<Key, Tone, Transposed, V>(
+...args: readonly [Organ<Key, Tone, V>, (tone: Tone) => Transposed] | readonly [(tone: Tone) => Transposed]
+): Organ<Key, Transposed, V> | ((organ: Organ<Key, Tone, V>) => Organ<Key, Transposed, V>) {
+if (args.length === 1) return (piped) => transpose(piped, args[0]);
+const organ = args[0];
+const interval = args[1];
+return of({ str: (state: V) => {
 const step = organ.str(state);
 return (key: Key) => ({ tone: interval(step(key).tone), next: step(key).next });
-} }));
+} });
+}
 
 /** A music box that sounds a tone from every state and moves to its next state upon a key. */
 export interface MusicBox<in Key, out Tone, in out V> extends Clock.Clockwork<Clock.GearTrain<Clock.DialsFunctor<Key>, TonesFunctor<Tone>>, V> {
@@ -100,7 +106,7 @@ readonly str: (v: V) => { readonly tone: Tone; readonly next: (key: Key) => V };
 
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Coordinate`, so every change by hand is lost when the translator runs.
-import { Brand, Function, Rational, Schema } from 'effect';
+import { Brand, Rational, Schema } from 'effect';
 
 /** A schema of a coordinate of a point, which decodes its value. */
 export const Coordinate = Schema.Struct({
@@ -118,10 +124,16 @@ export const make = Brand.nominal<Coordinate>();
 export const unit: Coordinate = make({ value: Rational.fromBigInt(1n) });
 
 /** The coordinate shifted by an offset. */
-export const shift: { (coordinate: Coordinate, offset: Rational.Rational): Coordinate; (offset: Rational.Rational): (coordinate: Coordinate) => Coordinate } = Function.dual(2, (
-coordinate: Coordinate,
-offset: Rational.Rational,
-): Coordinate => make({ value: Rational.sum(coordinate.value, offset) }));
+export function shift(coordinate: Coordinate, offset: Rational.Rational): Coordinate;
+export function shift(offset: Rational.Rational): (coordinate: Coordinate) => Coordinate;
+export function shift(
+...args: readonly [Coordinate, Rational.Rational] | readonly [Rational.Rational]
+): Coordinate | ((coordinate: Coordinate) => Coordinate) {
+if (args.length === 1) return (piped) => shift(piped, args[0]);
+const coordinate = args[0];
+const offset = args[1];
+return make({ value: Rational.sum(coordinate.value, offset) });
+}
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do

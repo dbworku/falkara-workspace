@@ -40,7 +40,7 @@ export const axioms = <Endofunctor extends HKT.TypeLambda>(
   map_id: <X>(value: HKT.Kind<Endofunctor, never, never, never, X>): boolean =>
     equivalence<X>(
       instance.map<X, X>(Function.identity<X>)(value),
-      (Function.identity<HKT.Kind<Endofunctor, never, never, never, X>>)(value),
+      Function.identity<HKT.Kind<Endofunctor, never, never, never, X>>(value),
     ),
   /** The predicate that tells whether the instance preserves composition. */
   map_comp: <X, Y, Z>(

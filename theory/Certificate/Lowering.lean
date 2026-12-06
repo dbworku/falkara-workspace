@@ -8,6 +8,8 @@ module
 public import Certificate.Assumption
 public import Translator.Target.Effect.Term
 
+import Batteries.Tactic.SeqFocus
+
 import all Translator.Target.Effect.Declaration
 import all Translator.Target.Effect.Term
 
@@ -383,8 +385,10 @@ theorem evaluatesBody_arrowBodyOf {environment : Environment} {value : Value}
   cases body with
   | block => exact evaluatesBody_of_evaluates host evaluated
   | expression expression =>
-    cases expression <;>
-      first | exact .expression (.parenthesized evaluated) | exact .expression evaluated
+    simp only [Effect.arrowBodyOf]
+    split
+    · exact .expression (.parenthesized evaluated)
+    · exact .expression evaluated
 
 /-- Every environment represents the context without variables. -/
 theorem representsContext_nil {environment : Environment} :
@@ -577,10 +581,9 @@ theorem calls_of_denoteArguments {environment : Environment} {context : Context}
   | [], [], .nil, codomain, type, functionMeaning, meaning, accumulated, .nil, denoted, call => by
     change (if same : codomain = type then some (same ▸ functionMeaning) else none) =
       some meaning at denoted
-    split at denoted
-    · rename_i same; subst same; cases denoted
-      exact ⟨[], .nil, fun this ↦ by simpa using call this [] (.inr rfl)⟩
-    · cases denoted
+    split at denoted <;> [skip; cases denoted]
+    rename_i same; subst same; cases denoted
+    exact ⟨[], .nil, fun this ↦ by simpa using call this [] (.inr rfl)⟩
   | _ :: _, _ :: _, .cons domain restDomains, codomain, type, functionMeaning, meaning, accumulated,
     .cons keeps keepsRest, denoted, call => by
     obtain ⟨argumentMeaning, argumentDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
@@ -613,16 +616,15 @@ theorem evaluatesProperties_of_denoteFields {environment : Environment} {context
         let restMeaning ← Term.denoteFields interpretation context _ declared
         return fun values ↦ (firstMeaning values, restMeaning values)) else none) =
       some _ at denoted
-    split at denoted
-    · rename_i same; subst same
-      obtain ⟨firstMeaning, firstDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-      obtain ⟨restMeaning, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-      cases denoted
-      obtain ⟨value, evaluated, represents⟩ := keeps type firstMeaning firstDenoted
-      obtain ⟨rest, evaluatedRest, representsRest⟩ :=
-        evaluatesProperties_of_denoteFields keepsRest restDenoted
-      exact ⟨(name, value) :: rest, .cons evaluated evaluatedRest, rfl, represents, representsRest⟩
-    · cases denoted
+    split at denoted <;> [skip; cases denoted]
+    rename_i same; subst same
+    obtain ⟨firstMeaning, firstDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+    obtain ⟨restMeaning, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+    cases denoted
+    obtain ⟨value, evaluated, represents⟩ := keeps type firstMeaning firstDenoted
+    obtain ⟨rest, evaluatedRest, representsRest⟩ :=
+      evaluatesProperties_of_denoteFields keepsRest restDenoted
+    exact ⟨(name, value) :: rest, .cons evaluated evaluatedRest, rfl, represents, representsRest⟩
   | _ :: _, _ :: _, [], _, _, denoted => by cases denoted
 
 /-- A literal object whose properties take distinct names holds every property of the list of its
@@ -654,21 +656,20 @@ theorem property_of_field? :
     cases fields with
     | none => cases looked
     | some names =>
-      obtain ⟨firstName, secondName⟩ := names
-      obtain ⟨_, _, firstHeld, secondHeld, firstRepresents, secondRepresents⟩ := represents
+      obtain ⟨_, _⟩ := names
+      obtain ⟨_, _, firstHeld, secondHeld, firstRep, secondRep⟩ := represents
       simp only [SemanticType.field?] at looked
       split at looked
-      · rename_i same; subst same; cases looked; exact ⟨_, firstHeld, firstRepresents⟩
-      · split at looked
-        · rename_i same; subst same; cases looked; exact ⟨_, secondHeld, secondRepresents⟩
-        · cases looked
+      · rename_i same; subst same; cases looked; exact ⟨_, firstHeld, firstRep⟩
+      · split at looked <;> [skip; cases looked]
+        rename_i same; subst same; cases looked; exact ⟨_, secondHeld, secondRep⟩
   | recordCons _ _ _ =>
-    obtain ⟨⟨_, held, fieldRepresents⟩, restRepresents⟩ := represents
+    obtain ⟨⟨_, held, fieldRep⟩, restRep⟩ := represents
     simp only [SemanticType.field?] at looked
     split at looked
-    · rename_i same; subst same; cases looked; exact ⟨_, held, fieldRepresents⟩
+    · rename_i same; subst same; cases looked; exact ⟨_, held, fieldRep⟩
     · obtain ⟨⟨_, _⟩, innerLooked, equal⟩ := Option.map_eq_some_iff.mp looked
-      cases equal; exact property_of_field? innerLooked restRepresents
+      cases equal; exact property_of_field? innerLooked restRep
   | _ => cases looked
 
 /-- The expressions that keep the meanings of the values of the fields of a bundled structure
@@ -700,19 +701,18 @@ theorem evaluatesProperties_of_denoteRecord {environment : Environment} {context
           let restMeaning ← Term.denoteRecord interpretation context _ restRecord
           return fun values ↦ (firstMeaning values, restMeaning values)) else none) =
         some _ at denoted
-      split at denoted
-      · rename_i same; subst same
-        obtain ⟨firstMeaning, firstDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-        obtain ⟨restMeaning, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-        cases denoted
-        obtain ⟨value, evaluated, represents⟩ := keep type firstMeaning firstDenoted
-        obtain ⟨rest, evaluatedRest, named, representsRest⟩ :=
-          evaluatesProperties_of_denoteRecord keepsRest restDenoted
-        refine ⟨(name, value) :: rest, .cons evaluated evaluatedRest, by simp [named], ?_⟩
-        intro object holds
-        exact ⟨⟨value, holds _ List.mem_cons_self, represents⟩,
-          representsRest object fun entry member ↦ holds entry (List.mem_cons_of_mem _ member)⟩
-      · cases denoted
+      split at denoted <;> [skip; cases denoted]
+      rename_i same; subst same
+      obtain ⟨firstMeaning, firstDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      obtain ⟨restMeaning, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      cases denoted
+      obtain ⟨value, evaluated, represents⟩ := keep type firstMeaning firstDenoted
+      obtain ⟨rest, evaluatedRest, named, representsRest⟩ :=
+        evaluatesProperties_of_denoteRecord keepsRest restDenoted
+      refine ⟨(name, value) :: rest, .cons evaluated evaluatedRest, by simp [named], ?_⟩
+      intro object holds
+      exact ⟨⟨value, holds _ List.mem_cons_self, represents⟩,
+        representsRest object fun entry member ↦ holds entry (List.mem_cons_of_mem _ member)⟩
     | _ => cases denoted
 
 /-- A context of lowering without readers is itself with its readers filtered. -/
@@ -821,7 +821,9 @@ theorem lowerBinders_eq {typeContext : Effect.Context} :
     obtain ⟨binding, bound, lowered⟩ := except_bind_eq_ok lowered
     obtain ⟨parameters, loweredRest, lowered⟩ := except_bind_eq_ok lowered
     simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
-    exact .cons ⟨by simpa using free, binding, _, bound, rfl⟩ (lowerBinders_eq loweredRest)
+    have unnamed : "undefined" ∉ Effect.boundOf binder.pattern := fun h ↦
+      free (List.any_eq_true.mpr ⟨"undefined", h, rfl⟩)
+    exact .cons ⟨unnamed, binding, _, bound, rfl⟩ (lowerBinders_eq loweredRest)
 
 /-- The lowering of a function without readers lowers its binders (or takes no parameter for a
 single binder of the one value of the type of one value) and gives an arrow function whose body
@@ -840,14 +842,17 @@ theorem lowerBody_lambda {lowering : Effect.TermContext} (readers : lowering.rea
         EvaluatesBody host environment arrowBody value) := by
   simp only [Effect.lowerBody, filter_readers readers] at lowered
   split at lowered
-  · rename_i annotation
-    simp only [pure, Except.pure, bind, Except.bind] at lowered
+  · simp only [pure, Except.pure, bind, Except.bind] at lowered
+    split at lowered <;> [cases lowered; skip]
     obtain ⟨inner, loweredTerm, lowered⟩ := except_bind_eq_ok lowered
+    split at lowered <;> [cases lowered; skip]
     simp only [Except.ok.injEq] at lowered; subst lowered
-    exact ⟨[], inner, _, _, .inl ⟨annotation, rfl, rfl⟩, loweredTerm, rfl,
+    exact ⟨[], inner, _, _, .inl ⟨_, rfl, rfl⟩, loweredTerm, rfl,
       fun _ _ ↦ evaluatesBody_arrowBodyOf host⟩
   · obtain ⟨parameters, loweredBinders, lowered⟩ := except_bind_eq_ok lowered
+    split at lowered <;> [cases lowered; skip]
     obtain ⟨inner, loweredTerm, lowered⟩ := except_bind_eq_ok lowered
+    split at lowered <;> [cases lowered; skip]
     simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
     exact ⟨parameters, inner, _, _, .inr (lowerBinders_eq loweredBinders), loweredTerm, rfl,
       fun _ _ ↦ evaluatesBody_arrowBodyOf host⟩
@@ -906,32 +911,30 @@ theorem representsFunction_of_binders {lowering : Effect.TermContext}
           rest restDomains codomain
         return fun values argument ↦ restValue (bindValues (argument, values))) else none) =
       some meaning at denoted
-    split at denoted
-    · obtain ⟨⟨extended, bindValues⟩, extendedFound, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-      obtain ⟨restMeaning, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-      cases denoted
-      intro argument x argumentRepresents
-      obtain ⟨boundEnvironment, binds, boundNamed, extendedRepresented⟩ :=
-        bind?_of_extend? host representation covered.1 bound extendedFound argumentRepresents
-          represented
-      refine representsFunction_of_binders sound evaluatesBody primitivesSub globalsSub
-        bodyNamesSub env (prefixArgs := prefixArgs ++ [argument])
-        (prefixBound := boundEnvironment ++ prefixBound) ?_ ?_ ?_
-        (by simpa [List.append_assoc] using extendedRepresented)
-        covered.2 bindersNamesSub.2 restLowered restDenoted
-      · intro trailing
-        rw [List.append_assoc, List.singleton_append, bindsPrefix (argument :: trailing)]
-        simp only [bindParameters?, binds, List.headD_cons, List.tail_cons, Option.bind_eq_bind,
-          Option.bind_some, Option.pure_def]
-        cases bindParameters? restParameters trailing <;> simp [List.append_assoc]
-      · intro entry member
-        exact (List.mem_append.mp member).elim (fun h ↦ bindersNamesSub.1 (boundNamed entry h))
-          (prefixNamed entry)
-      · intro entry member same
-        exact (List.mem_append.mp member).elim
-          (fun h ↦ free (by simpa [same] using boundNamed entry h))
-          (fun h ↦ prefixFree entry h same)
-    · cases denoted
+    split at denoted <;> [skip; cases denoted]
+    obtain ⟨⟨extended, bindValues⟩, extendedFound, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+    obtain ⟨restMeaning, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+    cases denoted
+    intro argument x argumentRepresents
+    obtain ⟨boundEnvironment, binds, boundNamed, extendedRepresented⟩ :=
+      bind?_of_extend? host representation covered.1 bound extendedFound argumentRepresents
+        represented
+    refine representsFunction_of_binders sound evaluatesBody primitivesSub globalsSub
+      bodyNamesSub env (prefixArgs := prefixArgs ++ [argument])
+      (prefixBound := boundEnvironment ++ prefixBound) ?_ ?_ ?_
+      (by simpa [List.append_assoc] using extendedRepresented)
+      covered.2 bindersNamesSub.2 restLowered restDenoted
+    · intro trailing
+      rw [List.append_assoc, List.singleton_append, bindsPrefix (argument :: trailing),
+        bindParameters?_cons_of_bind? binds]
+      cases bindParameters? restParameters trailing <;> simp [List.append_assoc]
+    · intro entry member
+      exact (List.mem_append.mp member).elim (fun h ↦ bindersNamesSub.1 (boundNamed entry h))
+        (prefixNamed entry)
+    · intro entry member same
+      exact (List.mem_append.mp member).elim
+        (fun h ↦ free (by simpa [same] using boundNamed entry h))
+        (fun h ↦ prefixFree entry h same)
   | [], [], _, _, _, _, .cons _ _, _, _, _, _, _, _, _, _, _, denoted
   | _ :: _, _ :: _, _, _, _, _, .nil, _, _, _, _, _, _, _, _, _, denoted => by cases denoted
   | [], _ :: _, _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _
@@ -992,106 +995,88 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     intro _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented type meaning denoted
     rcases index with _ | _ | index
     · obtain ⟨_, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-      split at denoted
-      · obtain ⟨_, tupleDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-        obtain ⟨_, evaluated, first, _, rfl, represents, _⟩ :=
-          sound _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented _ _ tupleDenoted
-        exact ⟨first, .element (position := 0) evaluated .literal, represents⟩
-      · cases denoted
+      split at denoted <;> [skip; cases denoted]
+      obtain ⟨_, tupleDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+      obtain ⟨_, evaluated, first, _, rfl, represents, _⟩ :=
+        sound _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented _ _ tupleDenoted
+      exact ⟨first, .element (position := 0) evaluated .literal, represents⟩
     · obtain ⟨_, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-      split at denoted
-      · obtain ⟨_, tupleDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-        obtain ⟨_, evaluated, _, second, rfl, _, represents⟩ :=
-          sound _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented _ _ tupleDenoted
-        exact ⟨second, .element (position := 1) evaluated .literal, represents⟩
-      · cases denoted
+      split at denoted <;> [skip; cases denoted]
+      obtain ⟨_, tupleDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+      obtain ⟨_, evaluated, _, second, rfl, _, represents⟩ :=
+        sound _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented _ _ tupleDenoted
+      exact ⟨second, .element (position := 1) evaluated .literal, represents⟩
     · cases denoted
   | .field whole name, _, covered, lowered => by
     simp only [Term.covered] at covered
     simp only [Effect.lowerBody] at lowered
-    obtain ⟨wholeBody, loweredWhole, lowered⟩ := except_bind_eq_ok lowered
+    obtain ⟨wb, lw, lowered⟩ := except_bind_eq_ok lowered
     simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
-    have sound := sound_of_lowerBody readers whole wholeBody covered loweredWhole
-    intro _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented type meaning denoted
+    have sound := sound_of_lowerBody readers whole wb covered lw
+    intro _ _ _ _ pSub gSub nSub env _ _ rep type meaning denoted
     obtain ⟨wholeType, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     cases wholeType <;> try cases denoted
     case product | recordCons =>
       obtain ⟨⟨_, _⟩, looked, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-      obtain ⟨_, wholeDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-      split at denoted
-      · rename_i same; subst same; cases denoted
-        obtain ⟨_, evaluated, represents⟩ :=
-          sound _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented _ _ wholeDenoted
-        obtain ⟨field, held, fieldRepresents⟩ :=
-          property_of_field? host representation looked represents
-        exact ⟨field, .member evaluated held, fieldRepresents⟩
-      · cases denoted
+      obtain ⟨_, wd, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      split at denoted <;> [skip; cases denoted]
+      rename_i same; subst same; cases denoted
+      obtain ⟨_, e, r⟩ := sound _ _ _ _ pSub gSub nSub env _ _ rep _ _ wd
+      obtain ⟨f, h, fr⟩ := property_of_field? host representation looked r
+      exact ⟨f, .member e h, fr⟩
     rename_i reference _
-    obtain ⟨interpreted, interpretedFound, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+    obtain ⟨interp, found, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨⟨_, _⟩, looked, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨_, wholeDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    split at denoted
-    · rename_i same; subst same; cases denoted
-      obtain ⟨_, evaluated, represents⟩ :=
-        sound _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented _ _ wholeDenoted
-      obtain ⟨fieldsHeld, _⟩ := env.structured reference interpreted interpretedFound [] (by simp)
-      obtain ⟨field, held, fieldRepresents⟩ := fieldsHeld _ _ name _ _ represents looked
-      exact ⟨field, .member evaluated held, fieldRepresents⟩
-    · cases denoted
+    obtain ⟨_, wd, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+    split at denoted <;> [skip; cases denoted]
+    rename_i same; subst same; cases denoted
+    obtain ⟨_, e, r⟩ := sound _ _ _ _ pSub gSub nSub env _ _ rep _ _ wd
+    obtain ⟨fieldsHeld, _⟩ := env.structured reference interp found [] (by simp)
+    obtain ⟨f, h, fr⟩ := fieldsHeld _ _ name _ _ r looked
+    exact ⟨f, .member e h, fr⟩
   | .pair fields first second, _, covered, lowered => by
     rcases fields with _ | ⟨firstName, secondName⟩
     · simp only [Term.covered, Bool.and_eq_true] at covered
       simp only [Effect.lowerBody] at lowered
-      obtain ⟨firstBody, loweredFirst, lowered⟩ := except_bind_eq_ok lowered
-      obtain ⟨secondBody, loweredSecond, lowered⟩ := except_bind_eq_ok lowered
+      obtain ⟨fb, lf, lowered⟩ := except_bind_eq_ok lowered
+      obtain ⟨sb, ls, lowered⟩ := except_bind_eq_ok lowered
       simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
-      have firstSound := sound_of_lowerBody readers first firstBody covered.1 loweredFirst
-      have secondSound := sound_of_lowerBody readers second secondBody covered.2 loweredSecond
-      intro _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented type meaning denoted
+      have fs := sound_of_lowerBody readers first fb covered.1 lf
+      have ss := sound_of_lowerBody readers second sb covered.2 ls
+      intro _ _ _ _ pSub gSub nSub env _ _ rep type meaning denoted
       simp only [Term.primitives, Term.globals, Term.boundNames, List.append_subset]
-        at primitivesSub globalsSub namesSub
+        at pSub gSub nSub
       cases type <;> try cases denoted
-      rename_i typeFields _ _
-      cases typeFields <;> try cases denoted
-      obtain ⟨_, firstDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-      obtain ⟨_, secondDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-      obtain ⟨fv, fe, fr⟩ :=
-        firstSound _ _ _ _ primitivesSub.1 globalsSub.1 namesSub.1 env _ _ represented _ _
-          firstDenoted
-      obtain ⟨sv, se, sr⟩ :=
-        secondSound _ _ _ _ primitivesSub.2 globalsSub.2 namesSub.2 env _ _ represented _ _
-          secondDenoted
+      rename_i tf _ _; cases tf <;> try cases denoted
+      obtain ⟨_, fd, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      obtain ⟨_, sd, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+      obtain ⟨fv, fe, fr⟩ := fs _ _ _ _ pSub.1 gSub.1 nSub.1 env _ _ rep _ _ fd
+      obtain ⟨sv, se, sr⟩ := ss _ _ _ _ pSub.2 gSub.2 nSub.2 env _ _ rep _ _ sd
       exact ⟨_, .asConst (.array (.cons fe (.cons se .nil))), fv, sv, rfl, fr, sr⟩
     · simp only [Term.covered, Bool.and_eq_true, bne_iff_ne, ne_eq] at covered
       simp only [Effect.lowerBody] at lowered
-      obtain ⟨firstBody, loweredFirst, lowered⟩ := except_bind_eq_ok lowered
-      obtain ⟨secondBody, loweredSecond, lowered⟩ := except_bind_eq_ok lowered
+      obtain ⟨fb, lf, lowered⟩ := except_bind_eq_ok lowered
+      obtain ⟨sb, ls, lowered⟩ := except_bind_eq_ok lowered
       simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
-      have firstSound := sound_of_lowerBody readers first firstBody covered.1.2 loweredFirst
-      have secondSound := sound_of_lowerBody readers second secondBody covered.2 loweredSecond
-      intro _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented type meaning denoted
+      have fs := sound_of_lowerBody readers first fb covered.1.2 lf
+      have ss := sound_of_lowerBody readers second sb covered.2 ls
+      intro _ _ _ _ pSub gSub nSub env _ _ rep type meaning denoted
       simp only [Term.primitives, Term.globals, Term.boundNames, List.append_subset]
-        at primitivesSub globalsSub namesSub
+        at pSub gSub nSub
       cases type <;> try cases denoted
-      rename_i typeFields firstType secondType
-      change (if some (firstName, secondName) = typeFields then (do
-          let firstValue ← Term.denote interpretation _ first firstType
-          let secondValue ← Term.denote interpretation _ second secondType
-          return fun values ↦ (firstValue values, secondValue values)) else none) =
-        some meaning at denoted
-      split at denoted
-      · rename_i same; subst same
-        obtain ⟨_, firstDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-        obtain ⟨_, secondDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-        obtain ⟨fv, fe, fr⟩ :=
-          firstSound _ _ _ _ primitivesSub.1 globalsSub.1 namesSub.1 env _ _ represented _ _
-            firstDenoted
-        obtain ⟨sv, se, sr⟩ :=
-          secondSound _ _ _ _ primitivesSub.2 globalsSub.2 namesSub.2 env _ _ represented _ _
-            secondDenoted
-        refine ⟨_, .object (.cons fe (.cons se .nil)), fv, sv, ?_, by simp [Host.Property], fr, sr⟩
-        simp [Host.Property, List.lookup, beq_eq_false_iff_ne.mpr covered.1.1]
-      · cases denoted
+      rename_i tf ft st
+      change (if some (firstName, secondName) = tf then (do
+          let fv ← Term.denote interpretation _ first ft
+          let sv ← Term.denote interpretation _ second st
+          return fun values ↦ (fv values, sv values)) else none) = some meaning at denoted
+      split at denoted <;> [skip; cases denoted]
+      rename_i same; subst same
+      obtain ⟨_, fd, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      obtain ⟨_, sd, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+      obtain ⟨fv, fe, fr⟩ := fs _ _ _ _ pSub.1 gSub.1 nSub.1 env _ _ rep _ _ fd
+      obtain ⟨sv, se, sr⟩ := ss _ _ _ _ pSub.2 gSub.2 nSub.2 env _ _ rep _ _ sd
+      refine ⟨_, .object (.cons fe (.cons se .nil)), fv, sv, ?_, by simp [Host.Property], fr, sr⟩
+      simp [Host.Property, List.lookup, beq_eq_false_iff_ne.mpr covered.1.1]
   | .applyMorphism arrow argument, _, covered, lowered => by
     simp only [Term.covered, Bool.and_eq_true] at covered
     simp only [Effect.lowerBody] at lowered
@@ -1147,57 +1132,52 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
                 [] (.cons head tail) codomain
               return fun values argument ↦ restValue (bindValues (argument, values))) else none) =
             some meaning at denoted
-          split at denoted
-          · obtain ⟨⟨_, _⟩, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-            obtain ⟨_, restDenoted, _⟩ := Option.bind_eq_some_iff.mp denoted; cases restDenoted
-          · cases denoted
+          split at denoted <;> [skip; cases denoted]
+          obtain ⟨⟨_, _⟩, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+          obtain ⟨_, rd, _⟩ := Option.bind_eq_some_iff.mp denoted; cases rd
         | nil =>
           change (if annotation.all (·.semantic? {} == some domain) then (do
               let ⟨extended, bindValues⟩ ← Pattern.unit.extend? interpretation.types domain _
               let bodyValue ← Term.denote interpretation extended term codomain
               return fun values argument ↦ bodyValue (bindValues (argument, values))) else none) =
             some meaning at denoted
-          split at denoted
-          · obtain ⟨⟨_, _⟩, extendedFound, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-            obtain ⟨_, bodyDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-            cases domain <;> cases extendedFound
-            intro argument x _ this extra _
-            obtain ⟨result, evaluated, represents⟩ :=
-              sound _ _ _ _ primitivesSub globalsSub namesSub.2 env _ _ represented _ _ bodyDenoted
-            exact ⟨result, .closure rfl (evaluatesBody _ _ evaluated), represents⟩
-          · cases denoted
+          split at denoted <;> [skip; cases denoted]
+          obtain ⟨⟨_, _⟩, ef, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+          obtain ⟨_, bd, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+          cases domain <;> cases ef
+          intro _ _ _ _ _ _
+          obtain ⟨r, e, rep⟩ := sound _ _ _ _ primitivesSub globalsSub namesSub.2 env _ _
+            represented _ _ bd
+          exact ⟨r, .closure rfl (evaluatesBody _ _ e), rep⟩
     · exact representsFunction_of_binders host representation sound evaluatesBody primitivesSub
         globalsSub namesSub.2 env (prefixArgs := []) (prefixBound := []) (fun _ ↦ by simp)
         (by simp) (by simp) represented covered.1 namesSub.1 bindersLowered denoted
   | .bind name value term, _, covered, lowered => by
     simp only [Term.covered, Bool.and_eq_true] at covered
     simp only [Effect.lowerBody, filter_readers readers] at lowered
-    split at lowered
-    · cases lowered
+    split at lowered <;> [cases lowered; skip]
     rename_i free
+    have freeUndef : name ≠ "undefined" := fun h ↦ free (by subst h; rfl)
     obtain ⟨rest, loweredTerm, lowered⟩ := except_bind_eq_ok lowered
+    split at lowered <;> [cases lowered; skip]
     obtain ⟨valueBody, loweredValue, lowered⟩ := except_bind_eq_ok lowered
     simp only [pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
-    have valueSound := sound_of_lowerBody readers value valueBody covered.1 loweredValue
-    have termSound := sound_of_lowerBody readers term rest covered.2 loweredTerm
-    intro _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented type meaning denoted
+    have vs := sound_of_lowerBody readers value valueBody covered.1 loweredValue
+    have ts := sound_of_lowerBody readers term rest covered.2 loweredTerm
+    intro _ _ _ _ pSub gSub nSub env _ _ rep type meaning denoted
     simp only [Term.primitives, Term.globals, Term.boundNames, List.append_subset,
-      List.cons_subset] at primitivesSub globalsSub namesSub
+      List.cons_subset] at pSub gSub nSub
     obtain ⟨_, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨_, valueDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨_, termDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-    obtain ⟨bound, valueEvaluated, valueRepresents⟩ :=
-      valueSound _ _ _ _ primitivesSub.1 globalsSub.1 namesSub.2.1 env _ _ represented _ _
-        valueDenoted
+    obtain ⟨_, vd, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+    obtain ⟨_, td, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+    obtain ⟨bound, ve, vr⟩ := vs _ _ _ _ pSub.1 gSub.1 nSub.2.1 env _ _ rep _ _ vd
     have extEnv := env.extend host representation (extra := [(name, bound)])
-      (fun entry m ↦ by simp only [List.mem_singleton] at m; exact m ▸ namesSub.1)
-      (fun entry m ↦ by simp only [List.mem_singleton] at m; exact m ▸ free)
-    obtain ⟨result, evaluated, represents⟩ :=
-      termSound _ _ _ _ primitivesSub.2 globalsSub.2 namesSub.2.2 extEnv _ _
-        (representsContext_cons host representation represented valueRepresents) _ _ termDenoted
-    exact ⟨result, .callParenthesized (.call (by simp) (by simp) .arrow .nil (.closure rfl
-      (.block (.constant valueEvaluated (evaluatesStatements_of_evaluates host evaluated))))),
-      represents⟩
+      (fun _ m ↦ by simp only [List.mem_singleton] at m; exact m ▸ nSub.1)
+      (fun _ m ↦ by simp only [List.mem_singleton] at m; exact m ▸ freeUndef)
+    obtain ⟨res, e, r⟩ := ts _ _ _ _ pSub.2 gSub.2 nSub.2.2 extEnv _ _
+      (representsContext_cons host representation rep vr) _ _ td
+    exact ⟨res, .callParenthesized (.call (by simp) (by simp) .arrow .nil (.closure rfl
+      (.block (.constant ve (evaluatesStatements_of_evaluates host e))))), r⟩
   | .construct reference carrier fields, body, covered, lowered => by
     simp only [Term.covered, Bool.and_eq_true, decide_eq_true_eq] at covered
     obtain ⟨properties, constructor, loweredFields, emptyLowered, shape⟩ :=
@@ -1214,24 +1194,23 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
         Computes host representation environment (Effect.expressionOf body)
           (.recordCons name record rest) (recordMeaning values) := by
       intro name record rest _ recordDenoted
-      split at recordDenoted
-      · rename_i isBundle
-        obtain ⟨bundle, member, same⟩ := List.any_eq_true.mp isBundle
-        obtain rfl : bundle = reference := of_decide_eq_true same
-        obtain ⟨evaluated, evaluatedProperties, evaluatedNames, representsOf⟩ :=
-          evaluatesProperties_of_denoteRecord host representation
-            (forall₂_keeps_of_forall₂_sound_fields host representation env represented sounds
-              primitivesSub globalsSub namesSub) recordDenoted
-        obtain ⟨_, functionEvaluated, calls⟩ :=
-          env.bundled bundle member [] (by simp) constructor emptyLowered
-        cases shape
-        refine evaluates_call host functionEvaluated (.cons (.object evaluatedProperties) .nil)
-          fun this ↦ ?_
-        obtain ⟨result, called, holds⟩ := calls evaluated.reverse this
-        refine ⟨result, called, representsOf result fun entry member ↦ holds _ _ ?_⟩
-        exact lookup_of_mem (by simpa [List.map_reverse, evaluatedNames] using covered.1)
-          (List.mem_reverse.mpr member)
-      · cases recordDenoted
+      split at recordDenoted <;> [skip; cases recordDenoted]
+      rename_i isBundle
+      obtain ⟨bundle, member, same⟩ := List.any_eq_true.mp isBundle
+      obtain rfl : bundle = reference := of_decide_eq_true same
+      obtain ⟨evaluated, evaluatedProperties, evaluatedNames, representsOf⟩ :=
+        evaluatesProperties_of_denoteRecord host representation
+          (forall₂_keeps_of_forall₂_sound_fields host representation env represented sounds
+            primitivesSub globalsSub namesSub) recordDenoted
+      obtain ⟨_, functionEvaluated, calls⟩ :=
+        env.bundled bundle member [] (by simp) constructor emptyLowered
+      cases shape
+      refine evaluates_call host functionEvaluated (.cons (.object evaluatedProperties) .nil)
+        fun this ↦ ?_
+      obtain ⟨result, called, holds⟩ := calls evaluated.reverse this
+      refine ⟨result, called, representsOf result fun entry member ↦ holds _ _ ?_⟩
+      exact lookup_of_mem (by simpa [List.map_reverse, evaluatedNames] using covered.1)
+        (List.mem_reverse.mpr member)
     cases carrier with
     | some _ =>
       cases type <;> try cases denoted
@@ -1245,20 +1224,19 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
           let fieldValues ← Term.denoteFields interpretation _ fields interpreted.fields
           return fun values ↦ interpreted.make (fieldValues values)) else none) =
         some meaning at denoted
-      split at denoted
-      · rename_i same; subst same
-        obtain ⟨interpreted, found, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-        obtain ⟨_, fieldsDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-        obtain ⟨evaluated, evaluatedProperties, fieldsRepresent⟩ :=
-          evaluatesProperties_of_denoteFields host representation
-            (forall₂_keeps_of_forall₂_sound_fields host representation env represented sounds
-              primitivesSub globalsSub namesSub) fieldsDenoted
-        obtain ⟨_, called⟩ := env.structured reference interpreted found [] (by simp)
-        cases shape
-        obtain ⟨_, functionEvaluated, calls⟩ := called constructor emptyLowered
-        exact evaluates_call host functionEvaluated (.cons (.object evaluatedProperties) .nil)
-          (calls evaluated _ fieldsRepresent)
-      · cases denoted
+      split at denoted <;> [skip; cases denoted]
+      rename_i same; subst same
+      obtain ⟨interpreted, found, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      obtain ⟨_, fieldsDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+      obtain ⟨evaluated, evaluatedProperties, fieldsRepresent⟩ :=
+        evaluatesProperties_of_denoteFields host representation
+          (forall₂_keeps_of_forall₂_sound_fields host representation env represented sounds
+            primitivesSub globalsSub namesSub) fieldsDenoted
+      obtain ⟨_, called⟩ := env.structured reference interpreted found [] (by simp)
+      cases shape
+      obtain ⟨_, functionEvaluated, calls⟩ := called constructor emptyLowered
+      exact evaluates_call host functionEvaluated (.cons (.object evaluatedProperties) .nil)
+        (calls evaluated _ fieldsRepresent)
   | .global reference terms, _, covered, lowered => by
     simp only [Term.covered] at covered
     obtain ⟨expression, expressions, emptyLowered, loweredTerms, rfl⟩ := lowerBody_global lowered
@@ -1288,18 +1266,15 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     | nil =>
       obtain ⟨reference, rfl⟩ : ∃ reference, function = .global reference [] := by
         cases function with
-        | global reference callArguments =>
-          cases callArguments with
-          | nil => exact ⟨reference, rfl⟩
-          | cons => simp [Term.covered] at covered
+        | global ref args =>
+          cases args <;> first | exact ⟨ref, rfl⟩ | simp [Term.covered] at covered
         | _ => simp [Term.covered] at covered
       simp only [Effect.lowerBody] at lowered
       obtain ⟨fnBody, emptyLowered, lowered⟩ := except_bind_eq_ok lowered
-      obtain ⟨expressions, loweredEmpty, lowered⟩ := except_bind_eq_ok lowered
+      obtain ⟨_, loweredEmpty, lowered⟩ := except_bind_eq_ok lowered
       simp only [Effect.lowerTerms, pure, Except.pure, Except.ok.injEq] at loweredEmpty lowered
       subst loweredEmpty; subst lowered
-      obtain ⟨expression, emptyTerms, emptyEq, loweredEmptyTerms, fnEq⟩ :=
-        lowerBody_global emptyLowered
+      obtain ⟨expression, _, emptyEq, loweredEmptyTerms, fnEq⟩ := lowerBody_global emptyLowered
       simp only [Effect.lowerTerms, pure, Except.pure, Except.ok.injEq] at loweredEmptyTerms
       subst loweredEmptyTerms; subst fnEq
       intro _ _ _ _ _ globalsSub _ env _ _ _ type meaning denoted
@@ -1308,20 +1283,17 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       obtain ⟨functionMeaning, functionDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
       change (if same : functionType = type then some (same ▸ functionMeaning) else none) =
         some meaning at denoted
-      split at denoted
-      · rename_i same; subst same; cases denoted
-        obtain ⟨⟨globalType, value⟩, looked, functionDenoted⟩ :=
-          Option.bind_eq_some_iff.mp functionDenoted
-        change (if same : globalType = functionType then some (same ▸ fun _ ↦ value) else none) =
-          some functionMeaning at functionDenoted
-        split at functionDenoted
-        · rename_i same; subst same; cases functionDenoted
-          obtain ⟨_, evaluated, calls⟩ :=
-            env.named _ globalsSub [] (by simp) globalType value expression looked emptyEq
-          exact evaluates_call host evaluated .nil fun this ↦ by
-            simpa using calls this [] (.inr rfl)
-        · cases functionDenoted
-      · cases denoted
+      split at denoted <;> [skip; cases denoted]
+      rename_i same; subst same; cases denoted
+      obtain ⟨⟨globalType, value⟩, looked, functionDenoted⟩ :=
+        Option.bind_eq_some_iff.mp functionDenoted
+      change (if same : globalType = functionType then some (same ▸ fun _ ↦ value) else none) =
+        some functionMeaning at functionDenoted
+      split at functionDenoted <;> [skip; cases functionDenoted]
+      rename_i same; subst same; cases functionDenoted
+      obtain ⟨_, evaluated, calls⟩ :=
+        env.named _ globalsSub [] (by simp) globalType value expression looked emptyEq
+      exact evaluates_call host evaluated .nil fun this ↦ by simpa using calls this [] (.inr rfl)
     | cons first rest =>
       simp only [Term.covered, Bool.and_eq_true] at covered
       simp only [Effect.lowerBody] at lowered
@@ -1358,13 +1330,12 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
                 some fun values ↦ h ▸ CategoryTheory.ConcreteCategory.hom
                   (functionMeaning values) (argumentMeaning values) else none) =
               some meaning at denoted
-            split at denoted
-            · rename_i same; subst same; cases denoted
-              obtain ⟨argumentValue, argumentEvaluated, argumentRepresents⟩ :=
-                firstKeeps domain argumentMeaning argumentDenoted
-              exact evaluates_call host functionEvaluated (.cons argumentEvaluated .nil)
-                fun this ↦ functionRepresents this argumentValue _ [] argumentRepresents
-            · cases denoted
+            split at denoted <;> [skip; cases denoted]
+            rename_i same; subst same; cases denoted
+            obtain ⟨argumentValue, argumentEvaluated, argumentRepresents⟩ :=
+              firstKeeps domain argumentMeaning argumentDenoted
+            exact evaluates_call host functionEvaluated (.cons argumentEvaluated .nil)
+              fun this ↦ functionRepresents this argumentValue _ [] argumentRepresents
           | cons => cases denoted
       | _ => cases denoted
   | .primitive primitive terms, body, covered, lowered => by
@@ -1525,6 +1496,49 @@ theorem absent_of_captureFree {module : Option Lean.Name} {term : Term}
   rw [same, List.contains_iff_mem.mpr read] at excluded
   exact absurd excluded (by decide)
 
+/-- The globals, structures, and bundles of a term represented in an environment. -/
+def TermEnvironment (lowering : Effect.TermContext) (term : Term) (env : Environment) : Prop :=
+  (∀ g ∈ term.globals, Global host representation lowering env g) ∧
+  (∀ r x, interpretation.structure? r = some x → Structure host representation lowering env r x) ∧
+  (∀ r ∈ interpretation.bundles, Bundle host lowering env r)
+
+/-- Extending an environment with bindings whose names a term does not read preserves its
+{name}`TermEnvironment`. -/
+theorem extend_environment {lowering : Effect.TermContext} {term : Term}
+    {environment scope : Environment}
+    (absent : ∀ entry ∈ scope, entry.1 ∉ term.readNames interpretation lowering.module)
+    (env : TermEnvironment host representation lowering term environment) :
+    TermEnvironment host representation lowering term (scope ++ environment) := by
+  have lift : ∀ {e v}, ((∃ s, e = .symbol s) ∨
+      ∃ n ∈ term.readNames interpretation lowering.module, e = .identifier n) →
+      Evaluates host environment e v → Evaluates host (scope ++ environment) e v := fun shape ↦
+    evaluates_append host (shape.imp id fun ⟨n, r, eq⟩ ↦ ⟨n, eq, fun _ m h ↦ absent _ m (h ▸ r)⟩)
+  have cReads : ∀ ref ∈ interpretation.structures.map (·.1) ++ interpretation.bundles, ∀ {c},
+      Effect.lowerBody lowering (.construct ref none []) =
+        .ok (.expression (.call c [.object []])) →
+      (∃ s, c = .symbol s) ∨
+        ∃ n ∈ term.readNames interpretation lowering.module, c = .identifier n :=
+    fun ref dec _ h ↦ (reads_of_lowerBody_construct h).imp id fun ⟨n, r, im, eq⟩ ↦
+      ⟨n, List.mem_append_right _
+        (List.mem_flatMap.mpr ⟨ref, List.mem_filter.mpr ⟨dec, im⟩, r⟩), eq⟩
+  refine ⟨?_, ?_, ?_⟩
+  · intro ⟨ref, _⟩ m gt v expr lk h
+    obtain ⟨fn, ev, rep⟩ := env.1 _ m gt v expr lk h
+    exact ⟨fn, lift ((reads_of_lowerBody_global h).imp id fun ⟨n, r, im, eq⟩ ↦
+      ⟨n, List.mem_append_left _ (List.mem_flatMap.mpr ⟨ref,
+        List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, m, rfl⟩, im⟩, r⟩), eq⟩) ev, rep⟩
+  · intro ref interp found
+    obtain ⟨fields, constructed⟩ := env.2.1 ref interp found
+    refine ⟨fields, fun c h ↦ ?_⟩
+    obtain ⟨fn, ev, calls⟩ := constructed c h
+    obtain ⟨e, m, ef⟩ := List.exists_of_findSome?_eq_some found
+    split at ef <;> [rename_i same; cases ef]
+    exact ⟨fn, lift (cReads ref
+      (List.mem_append_left _ (List.mem_map.mpr ⟨e, m, same⟩)) h) ev, calls⟩
+  · intro ref m c h
+    obtain ⟨fn, ev, calls⟩ := env.2.2 ref m c h
+    exact ⟨fn, lift (cReads ref (List.mem_append_right _ m) h) ev, calls⟩
+
 /-- The lowering keeps the meaning of a term: where the lowering without readers gives a covered
 term free of capture a body, and the term means a value at a semantic type in a context whose
 variables an environment represents, the expression of the body evaluates in the environment to a
@@ -1549,49 +1563,14 @@ theorem computes_of_lowerBody {lowering : Effect.TermContext} (readers : lowerin
     {type : SemanticType} {meaning : context.Denotation interpretation.types →
       type.Denotation interpretation.types}
     (denoted : Term.denote interpretation context term type = some meaning) :
-    Computes host representation environment (Effect.expressionOf body) type (meaning values) := by
-  have reads : ∀ scope : Environment, (∀ entry ∈ scope, entry.1 ∈ term.boundNames) →
-      ∀ expression, ((∃ symbol, expression = .symbol symbol) ∨
-        ∃ name ∈ term.readNames interpretation lowering.module, expression = .identifier name) →
-      ∀ value, Evaluates host environment expression value →
-        Evaluates host (scope ++ environment) expression value := fun scope inside _ shape _ eval ↦
-    evaluates_append host (shape.imp id fun ⟨name, read, same⟩ ↦
-      ⟨name, same, absent_of_captureFree free read inside⟩) eval
-  have constructs : ∀ reference ∈ interpretation.structures.map (·.1) ++ interpretation.bundles,
-      ∀ constructor, Effect.lowerBody lowering (.construct reference none []) =
-        .ok (.expression (.call constructor [.object []])) →
-      (∃ symbol, constructor = .symbol symbol) ∨
-        ∃ name ∈ term.readNames interpretation lowering.module, constructor = .identifier name :=
-    fun reference declared _ emptyLowered ↦
-      (reads_of_lowerBody_construct emptyLowered).imp id fun ⟨name, read, inModule, same⟩ ↦
-        ⟨name, List.mem_append_right _
-          (List.mem_flatMap.mpr ⟨reference, List.mem_filter.mpr ⟨declared, inModule⟩, read⟩), same⟩
-  refine sound_of_lowerBody host representation readers term body covered lowered term.primitives
+    Computes host representation environment (Effect.expressionOf body) type (meaning values) :=
+  have ext := fun scope inside ↦ extend_environment host representation (scope := scope)
+    (fun e m r ↦ absent_of_captureFree free r inside e m rfl) ⟨named, structured, bundled⟩
+  sound_of_lowerBody host representation readers term body covered lowered term.primitives
     term.globals term.boundNames environment (List.Subset.refl _) (List.Subset.refl _)
-    (List.Subset.refl _) ⟨assumed, ?_, ?_, ?_, unbound⟩ context values represented type meaning
-    denoted
-  · intro ⟨reference, arity⟩ member scope inside globalType value expression looked emptyLowered
-    obtain ⟨function, evaluated, represents⟩ :=
-      named _ member globalType value expression looked emptyLowered
-    refine ⟨function, reads scope inside expression ?_ function evaluated, represents⟩
-    exact (reads_of_lowerBody_global emptyLowered).imp id fun ⟨name, read, inModule, same⟩ ↦
-      ⟨name, List.mem_append_left _ (List.mem_flatMap.mpr ⟨reference,
-        List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, member, rfl⟩, inModule⟩, read⟩), same⟩
-  · intro reference interpreted found scope inside
-    obtain ⟨fields, constructed⟩ := structured reference interpreted found
-    refine ⟨fields, fun constructor emptyLowered ↦ ?_⟩
-    obtain ⟨function, evaluated, calls⟩ := constructed constructor emptyLowered
-    obtain ⟨entry, member, entryFound⟩ := List.exists_of_findSome?_eq_some found
-    split at entryFound
-    · rename_i same
-      exact ⟨function, reads scope inside constructor (constructs reference
-        (List.mem_append_left _ (List.mem_map.mpr ⟨entry, member, same⟩)) constructor emptyLowered)
-        function evaluated, calls⟩
-    · cases entryFound
-  · intro reference member scope inside constructor emptyLowered
-    obtain ⟨function, evaluated, calls⟩ := bundled reference member constructor emptyLowered
-    exact ⟨function, reads scope inside constructor
-      (constructs reference (List.mem_append_right _ member) constructor emptyLowered) function
-      evaluated, calls⟩
+    (List.Subset.refl _)
+    ⟨assumed, fun g mg s i ↦ (ext s i).1 g mg, fun r x fx s i ↦ (ext s i).2.1 r x fx,
+      fun r mr s i ↦ (ext s i).2.2 r mr, unbound⟩
+    context values represented type meaning denoted
 
 end Translator.Certificate

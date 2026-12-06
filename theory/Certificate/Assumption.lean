@@ -254,82 +254,54 @@ private theorem writes_eq {primitive : Primitive} {template : TypeScript.Templat
   obtain ⟨rfl, rfl⟩ := same
   exact instantiated
 
-/-- The rule of the boolean that holds writes the literal {lit}`true`, so its assumption holds in
-the model. -/
+/-- The rule of the boolean that holds writes {lit}`true`, so its assumption holds in the model. -/
 theorem assumption_booleanTrue : Assumption host representation .booleanTrue := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  intro expr writes
-  have inst := writes_eq (primitive := .booleanTrue) rfl writes
-  cases inst; exact ⟨_, .literal, rfl⟩
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ w; cases writes_eq (primitive := .booleanTrue) rfl w; exact ⟨_, .literal, rfl⟩
 
-/-- The rule of the boolean that does not hold writes the literal {lit}`false`, so its assumption
-holds in the model. -/
+/-- The rule of the boolean that does not hold writes {lit}`false`, so its assumption holds. -/
 theorem assumption_booleanFalse : Assumption host representation .booleanFalse := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  intro expr writes
-  have inst := writes_eq (primitive := .booleanFalse) rfl writes
-  cases inst; exact ⟨_, .literal, rfl⟩
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ w; cases writes_eq (primitive := .booleanFalse) rfl w; exact ⟨_, .literal, rfl⟩
 
-/-- The rule of the conjunction of two booleans writes {lit}`&&`, so its assumption holds in the
-model. -/
+/-- The rule of boolean conjunction writes {lit}`&&`, so its assumption holds in the model. -/
 theorem assumption_booleanAnd : Assumption host representation .booleanAnd := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  intro left x ⟨lVal, lEval, lRep⟩ right y ⟨rVal, rEval, rRep⟩ expr writes
-  have inst := writes_eq (primitive := .booleanAnd) rfl writes
-  cases inst; obtain rfl : lVal = .boolean x := lRep
-  cases x
-  · exact ⟨_, .andFalse lEval, rfl⟩
-  · exact ⟨_, .andTrue lEval rEval, rRep⟩
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ x ⟨_, le, lr⟩ _ _ ⟨_, re, rr⟩ _ w
+  cases writes_eq (primitive := .booleanAnd) rfl w; obtain rfl := lr
+  cases x; · exact ⟨_, .andFalse le, rfl⟩
+  · exact ⟨_, .andTrue le re, rr⟩
 
-/-- The rule of the disjunction of two booleans writes {lit}`||`, so its assumption holds in the
-model. -/
+/-- The rule of boolean disjunction writes {lit}`||`, so its assumption holds in the model. -/
 theorem assumption_booleanOr : Assumption host representation .booleanOr := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  intro left x ⟨lVal, lEval, lRep⟩ right y ⟨rVal, rEval, rRep⟩ expr writes
-  have inst := writes_eq (primitive := .booleanOr) rfl writes
-  cases inst; obtain rfl : lVal = .boolean x := lRep
-  cases x
-  · exact ⟨_, .orFalse lEval rEval, rRep⟩
-  · exact ⟨_, .orTrue lEval, rfl⟩
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ x ⟨_, le, lr⟩ _ _ ⟨_, re, rr⟩ _ w
+  cases writes_eq (primitive := .booleanOr) rfl w; obtain rfl := lr
+  cases x; · exact ⟨_, .orFalse le re, rr⟩
+  · exact ⟨_, .orTrue le, rfl⟩
 
-/-- The rule of the choice of two values by a boolean writes {lit}`? :`, so its assumption holds in
-the model. -/
+/-- The rule of conditional choice writes {lit}`? :`, so its assumption holds in the model. -/
 theorem assumption_booleanCond : Assumption host representation .booleanCond := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases h
-  intro cond c ⟨cVal, cEval, cRep⟩ whenTrue x ⟨tVal, tEval, tRep⟩ whenFalse y ⟨fVal, fEval, fRep⟩
-    expr writes
-  have inst := writes_eq (primitive := .booleanCond) rfl writes
-  cases inst; obtain rfl : cVal = .boolean c := cRep
-  cases c
-  · exact ⟨_, .conditionalFalse cEval fEval, fRep⟩
-  · exact ⟨_, .conditionalTrue cEval tEval, tRep⟩
+  intro i _ _ _ h _; cases i <;> cases h
+  intro _ c ⟨_, ce, cr⟩ _ _ ⟨_, te, tr⟩ _ _ ⟨_, fe, fr⟩ _ w
+  cases writes_eq (primitive := .booleanCond) rfl w; obtain rfl := cr
+  cases c; · exact ⟨_, .conditionalFalse ce fe, fr⟩
+  · exact ⟨_, .conditionalTrue ce te, tr⟩
 
-/-- The rule of the negation of a boolean writes {lit}`!`, so its assumption holds in the model. -/
+/-- The rule of boolean negation writes {lit}`!`, so its assumption holds in the model. -/
 theorem assumption_booleanNot : Assumption host representation .booleanNot := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  intro boolean x ⟨value, eval, rep⟩ expr writes
-  have inst := writes_eq (primitive := .booleanNot) rfl writes
-  cases inst; obtain rfl : value = .boolean x := rep
-  exact ⟨_, .not eval, rfl⟩
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ _ ⟨_, e, r⟩ _ w
+  cases writes_eq (primitive := .booleanNot) rfl w; obtain rfl := r; exact ⟨_, .not e, rfl⟩
 
-/-- The rule of the material implication of two booleans writes {lit}`!a || b`, so its assumption
-holds in the model. -/
+/-- The rule of material implication writes {lit}`!a || b`, so its assumption holds in the model. -/
 theorem assumption_booleanImplies : Assumption host representation .booleanImplies := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  intro left x ⟨lVal, lEval, lRep⟩ right y ⟨rVal, rEval, rRep⟩ expr writes
-  have inst := writes_eq (primitive := .booleanImplies) rfl writes
-  cases inst; obtain rfl : lVal = .boolean x := lRep; obtain rfl : rVal = .boolean y := rRep
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ x ⟨_, le, lr⟩ _ y ⟨_, re, rr⟩ _ w
+  cases writes_eq (primitive := .booleanImplies) rfl w; obtain rfl := lr; obtain rfl := rr
   cases x
-  · exact ⟨_, .orTrue (.not lEval), congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
-  · exact ⟨_, .orFalse (.not lEval) rEval,
-      congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
+  · exact ⟨_, .orTrue (.not le), congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
+  · exact ⟨_, .orFalse (.not le) re, congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
 
 /-- A binary comparison operator whose result in JavaScript matches its denotation computes the
 operation. -/
@@ -344,75 +316,50 @@ private theorem computesOp_compare {primitive : Primitive} {domain : SemanticTyp
       JavaScript.compare? operator lv rv = some (f x y)) :
     ComputesOp host representation primitive environment (.ofList [domain, domain]) .boolean f
       [] := by
-  intro left x ⟨lVal, lEval, lRep⟩ right y ⟨rVal, rEval, rRep⟩ expr writes
-  obtain ⟨_, r⟩ := ruled
-  have inst := writes_eq r writes
-  cases inst
-  exact ⟨_, .compare lEval rEval (agrees x y lVal rVal lRep rRep), rfl⟩
+  intro _ x ⟨lv, le, lr⟩ _ y ⟨rv, re, rr⟩ _ w
+  obtain ⟨_, r⟩ := ruled; cases writes_eq r w
+  exact ⟨_, .compare le re (agrees x y lv rv lr rr), rfl⟩
 
-/-- The rule of the exclusive or of two booleans writes {lit}`!==`, so its assumption holds in the
-model. -/
+/-- The rule of boolean exclusive or writes {lit}`!==`, so its assumption holds in the model. -/
 theorem assumption_booleanExclusiveOr : Assumption host representation .booleanExclusiveOr := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : Bool) _ _ lRep rRep ↦ by
-    obtain rfl := lRep; obtain rfl := rRep; cases x <;> cases y <;> rfl
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : Bool) _ _ lr rr ↦ by
+    obtain rfl := lr; obtain rfl := rr; cases x <;> cases y <;> rfl
 
-/-- The rule of the equivalence of two booleans writes {lit}`===`, so its assumption holds in the
-model. -/
+/-- The rule of boolean equivalence writes {lit}`===`, so its assumption holds in the model. -/
 theorem assumption_booleanEquivalent : Assumption host representation .booleanEquivalent := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : Bool) _ _ lRep rRep ↦ by
-    obtain rfl := lRep; obtain rfl := rRep; cases x <;> cases y <;> rfl
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : Bool) _ _ lr rr ↦ by
+    obtain rfl := lr; obtain rfl := rr; cases x <;> cases y <;> rfl
 
-/-- The rule of the difference of two booleans writes {lit}`a && !b`, so its assumption holds in
-the model. -/
+/-- The rule of boolean difference writes {lit}`a && !b`, so its assumption holds in the model. -/
 theorem assumption_booleanDifference : Assumption host representation .booleanDifference := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  intro left x ⟨leftValue, leftEvaluates, leftRepresents⟩ right y
-    ⟨rightValue, rightEvaluates, rightRepresents⟩ expression writes
-  have instantiated := writes_eq (primitive := .booleanDifference) rfl writes
-  cases instantiated
-  obtain rfl : leftValue = .boolean x := leftRepresents
-  obtain rfl : rightValue = .boolean y := rightRepresents
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ x ⟨_, le, lr⟩ _ y ⟨_, re, rr⟩ _ w
+  cases writes_eq (primitive := .booleanDifference) rfl w; obtain rfl := lr; obtain rfl := rr
   cases x
-  · exact ⟨_, .andFalse leftEvaluates, congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
-  · exact ⟨_, .andTrue leftEvaluates (.not rightEvaluates),
-      congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
+  · exact ⟨_, .andFalse le, congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
+  · exact ⟨_, .andTrue le (.not re), congrArg JavaScript.Value.boolean (by cases y <;> decide)⟩
 
-/-- The rule of the order of two natural numbers writes {lit}`<=`, so its assumption holds in the
-model. -/
+/-- The rule of natural number order writes {lit}`<=`, so its assumption holds in the model. -/
 theorem assumption_naturalLessEqual : Assumption host representation .naturalLessEqual := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  exact computesOp_compare host representation ⟨_, rfl⟩ fun _ _ _ _ lRep rRep ↦ by
-    obtain rfl := lRep; obtain rfl := rRep; rfl
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  exact computesOp_compare host representation ⟨_, rfl⟩ fun _ _ _ _ lr rr ↦ by
+    obtain rfl := lr; obtain rfl := rr; rfl
 
-/-- The rule of the equality of two characters writes {lit}`===`, so its assumption holds in the
-model. -/
+/-- The rule of character equality writes {lit}`===`, so its assumption holds in the model. -/
 theorem assumption_characterEquals : Assumption host representation .characterEquals := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : Char) _ _ lRep rRep ↦ by
-    obtain rfl := lRep; obtain rfl := rRep
-    change some (String.singleton x == String.singleton y) = some (x == y)
-    simp [String.singleton_inj]
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : Char) _ _ lr rr ↦ by
+    obtain rfl := lr; obtain rfl := rr
+    simp [compare?, strictlyEqual?, Primitive.denote, String.singleton_inj]
 
-/-- The rule of the inequality of two characters writes {lit}`!==`, so its assumption holds in the
-model. -/
+/-- The rule of character inequality writes {lit}`!==`, so its assumption holds in the model. -/
 theorem assumption_characterNotEquals : Assumption host representation .characterNotEquals := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : Char) _ _ lRep rRep ↦ by
-    obtain rfl := lRep; obtain rfl := rRep
-    change some (!(String.singleton x == String.singleton y)) = some (x != y)
-    by_cases same : x = y
-    · simp [same]
-    · have differ : String.singleton x ≠ String.singleton y := fun eq ↦
-        same (String.singleton_inj.mp eq)
-      rw [beq_eq_false_iff_ne.mpr differ, bne_iff_ne.mpr same]; rfl
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  exact computesOp_compare host representation ⟨_, rfl⟩ fun (x y : Char) _ _ lr rr ↦ by
+    obtain rfl := lr; obtain rfl := rr
+    simp [compare?, strictlyEqual?, Primitive.denote, bne, String.singleton_inj]
 
 /-- The rule of the total quotient of two rational numbers composes {name}`Primitive.optionGetD`,
 {name}`Primitive.rationalDivide`, and {name}`Primitive.rationalLiteral`, so its assumption follows
@@ -422,21 +369,49 @@ theorem assumption_rationalQuotient
     (divide : Assumption host representation .rationalDivide)
     (literal : Assumption host representation .rationalLiteral) :
     Assumption host representation .rationalQuotient := by
-  intro inferred type domains operation h environment
-  cases inferred <;> cases type <;> cases h
-  intro left (x : ℚ) leftComputes right (y : ℚ) rightComputes expr writes
-  have inst := writes_eq (primitive := .rationalQuotient) rfl writes
-  cases inst
-  have divComputes := divide [] (.option .rational) _ _ rfl environment left x leftComputes
-    right y rightComputes _ ⟨_, _, rfl, rfl⟩
-  have zeroComputes := literal environment 0 _ ⟨_, _, rfl, rfl⟩
+  intro i t _ _ h env; cases i <;> cases t <;> cases h
+  intro _ (x : ℚ) lc _ (y : ℚ) rc _ w; cases writes_eq (primitive := .rationalQuotient) rfl w
+  have divC := divide [] (.option .rational) _ _ rfl env _ x lc _ y rc _ ⟨_, _, rfl, rfl⟩
+  have zeroC := literal env 0 _ ⟨_, _, rfl, rfl⟩
   have total : Primitive.denote.{0} .optionGetD _ ((Primitive.denote.{0} .rationalDivide).down x y)
       ((Primitive.denote.{0} .rationalLiteral).down 0) =
       (Primitive.denote.{0} .rationalQuotient).down x y := by
     change (Rat.div? x y).getD ((0 : ℕ) : Rat) = (x / y : Rat)
-    unfold Rat.div?
-    split <;> simp [*, Rat.div_def, Rat.inv_def]
-  exact total ▸ getD [] .rational _ _ rfl environment _ _ divComputes _ _ zeroComputes _
-    ⟨_, _, rfl, rfl⟩
+    unfold Rat.div?; split <;> simp [*, Rat.div_def, Rat.inv_def]
+  exact total ▸ getD [] .rational _ _ rfl env _ _ divC _ _ zeroC _ ⟨_, _, rfl, rfl⟩
+
+/-- The rule of array length writes {lit}`xs.length`, so its assumption holds directly from
+{name}`Host.Property`. -/
+theorem assumption_arrayLength : Assumption host representation .arrayLength := by
+  intro i t _ _ h _
+  cases i with
+  | nil => cases h
+  | cons _ r =>
+    cases r <;> cases t <;> cases h
+    intro _ _ ⟨_, e, r⟩ _ w
+    cases writes_eq (primitive := .arrayLength) rfl w
+    obtain ⟨vs, rfl, all⟩ := r
+    exact ⟨.number vs.length, .member e rfl, congrArg Value.number all.length_eq⟩
+
+/-- Gives the primitives whose assumptions the certificate proves directly from the JavaScript
+model. -/
+def provedPrimitives : List Primitive :=
+  [.booleanTrue, .booleanFalse, .booleanAnd, .booleanNot, .naturalLessEqual, .characterEquals,
+    .characterNotEquals, .booleanOr, .booleanCond, .booleanImplies, .booleanExclusiveOr,
+    .booleanEquivalent, .booleanDifference, .arrayLength]
+
+/-- Every primitive in {name}`provedPrimitives` satisfies its assumption in the JavaScript model. -/
+theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPrimitives) :
+    Assumption host representation primitive := by
+  simp only [provedPrimitives, List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  exacts [assumption_booleanTrue host representation, assumption_booleanFalse host representation,
+    assumption_booleanAnd host representation, assumption_booleanNot host representation,
+    assumption_naturalLessEqual host representation, assumption_characterEquals host representation,
+    assumption_characterNotEquals host representation, assumption_booleanOr host representation,
+    assumption_booleanCond host representation, assumption_booleanImplies host representation,
+    assumption_booleanExclusiveOr host representation,
+    assumption_booleanEquivalent host representation,
+    assumption_booleanDifference host representation, assumption_arrayLength host representation]
 
 end Translator.Certificate

@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.StreamCoalgebra`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Function, Option, Rational, Result, Schema, Stream } from 'effect';
+import { Effect, Option, Rational, Result, Schema, Stream } from 'effect';
 
 import * as MealyMachine from '#src/Coalgebra/MealyMachine';
 import * as StreamCoalgebra from '#src/Coalgebra/StreamCoalgebra';
@@ -414,7 +414,7 @@ describe('Coalgebra/StreamCoalgebra', () => {
                           Option.map(state[0], (number: Rational.Rational) =>
                             Effect.succeed(number),
                           ),
-                          Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                          () => Effect.fail(Rational.fromBigInt(7n)),
                         ),
                         (number: Rational.Rational) => ({
                           output: number,
@@ -488,7 +488,7 @@ describe('Coalgebra/StreamCoalgebra', () => {
                     Effect.map(
                       Option.getOrElse(
                         Option.map(state[0], (number: Rational.Rational) => Effect.succeed(number)),
-                        Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                        () => Effect.fail(Rational.fromBigInt(7n)),
                       ),
                       (number: Rational.Rational) => ({
                         output: number,
@@ -541,7 +541,7 @@ describe('Coalgebra/StreamCoalgebra', () => {
                           Option.map(state[0], (number: Rational.Rational) =>
                             Effect.succeed(number),
                           ),
-                          Function.constant(Effect.fail(Rational.fromBigInt(7n))),
+                          () => Effect.fail(Rational.fromBigInt(7n)),
                         ),
                         (number: Rational.Rational) => ({
                           output: number,
@@ -557,7 +557,7 @@ describe('Coalgebra/StreamCoalgebra', () => {
                 (step) =>
                   [
                     step.output,
-                    Option.getOrElse(step.next[0], Function.constant(Rational.fromBigInt(0n))),
+                    Option.getOrElse(step.next[0], () => Rational.fromBigInt(0n)),
                   ] as const,
               ),
               count,

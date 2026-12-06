@@ -58,9 +58,11 @@ def holedOf : TypeScript.Template → TypeScript.Expression
   | .conditional condition whenTrue whenFalse =>
     .conditional (holedOf condition) (holedOf whenTrue) (holedOf whenFalse)
   | .not operand => .not (holedOf operand)
+  | .member object name => .member (holedOf object) name
   | .method object name arguments =>
     .call (.member (holedOf object) name) (arguments.attach.map fun ⟨argument, _⟩ ↦
       holedOf argument)
+  | .thunk body => .arrow [] [] .inline none (.expression (holedOf body))
 
 /-- Gives the register of the assumptions of the binding of Effect as Markdown, given the rules of
 the translator, the vectors of every primitive, the model of an effect, as its declaration applied

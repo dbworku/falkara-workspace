@@ -1,6 +1,6 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Effect, Function, Option, Rational, Result, Schema, Stream } from 'effect';
+import { Effect, Option, Rational, Result, Schema, Stream } from 'effect';
 
 import * as MealyMachine from '#src/Coalgebra/MealyMachine';
 
@@ -1285,7 +1285,7 @@ describe('Coalgebra/MealyMachine', () => {
                             Option.map(input, (number: Rational.Rational) =>
                               Effect.succeed(number),
                             ),
-                            Function.constant(Effect.fail(state)),
+                            () => Effect.fail(state),
                           ),
                           (number: Rational.Rational) => ({
                             output: Rational.subtract(state, number),
@@ -1410,7 +1410,7 @@ describe('Coalgebra/MealyMachine', () => {
                             Option.map(input, (number: Rational.Rational) =>
                               Effect.succeed(number),
                             ),
-                            Function.constant(Effect.fail(state)),
+                            () => Effect.fail(state),
                           ),
                           (number: Rational.Rational) => ({
                             output: Rational.subtract(state, number),
@@ -1513,7 +1513,7 @@ describe('Coalgebra/MealyMachine', () => {
                             Option.map(input, (number: Rational.Rational) =>
                               Effect.succeed(number),
                             ),
-                            Function.constant(Effect.fail(state)),
+                            () => Effect.fail(state),
                           ),
                           (number: Rational.Rational) => ({
                             output: Rational.subtract(state, number),
@@ -1532,9 +1532,7 @@ describe('Coalgebra/MealyMachine', () => {
                             Option.map(input, (number: Rational.Rational) =>
                               Effect.succeed(number),
                             ),
-                            Function.constant(
-                              Effect.fail(Rational.sum(state, Rational.fromBigInt(100n))),
-                            ),
+                            () => Effect.fail(Rational.sum(state, Rational.fromBigInt(100n))),
                           ),
                           (number: Rational.Rational) => ({
                             output: Rational.sum(state, number),
@@ -1755,7 +1753,7 @@ describe('Coalgebra/MealyMachine', () => {
                             Option.map(pair[0], (number: Rational.Rational) =>
                               Effect.succeed(number),
                             ),
-                            Function.constant(Effect.fail(state)),
+                            () => Effect.fail(state),
                           ),
                           (number: Rational.Rational) => ({
                             output: [
@@ -1805,7 +1803,7 @@ describe('Coalgebra/MealyMachine', () => {
                       Effect.map(
                         Option.getOrElse(
                           Option.map(input, (number: Rational.Rational) => Effect.succeed(number)),
-                          Function.constant(Effect.fail(state)),
+                          () => Effect.fail(state),
                         ),
                         (number: Rational.Rational) => ({
                           output: Rational.subtract(state, number),
@@ -1857,7 +1855,7 @@ describe('Coalgebra/MealyMachine', () => {
                             Option.map(input, (number: Rational.Rational) =>
                               Effect.succeed(number),
                             ),
-                            Function.constant(Effect.fail(state)),
+                            () => Effect.fail(state),
                           ),
                           (number: Rational.Rational) => ({
                             output: Rational.subtract(state, number),

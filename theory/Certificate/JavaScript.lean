@@ -110,6 +110,7 @@ structure Host where
 property, and the host every other value. -/
 def Host.Property (host : Host) : Value → String → Value → Prop
   | .object properties, name, value => properties.lookup name = some value
+  | .array values, "length", value => value = .number values.length
   | other, name, value => host.member other name value
 
 /-- Gives the value of a literal. -/
@@ -185,9 +186,23 @@ bound last first, {lit}`undefined` for a parameter past the last argument, and n
 argument past the last parameter. -/
 def bindParameters? : List Parameter → List Value → Option Environment
   | [], _ => some []
+  | .mk (.rest name) _ :: [], values => some [(name, .array values)]
   | .mk binding _ :: rest, values => do
     let first ← bind? binding (values.headD .undefined)
     return (← bindParameters? rest values.tail) ++ first
+
+/-- Consuming a non-rest parameter whose pattern binds the leading argument reduces
+{name}`bindParameters?` to binding the remaining parameters. -/
+theorem bindParameters?_cons_of_bind? {binding : Binding} {type : Option TypeExpression}
+    {rest : List Parameter} {argument : Value} {trailing : List Value} {bound : Environment}
+    (h : bind? binding argument = some bound) :
+    bindParameters? (.mk binding type :: rest) (argument :: trailing) =
+      (bindParameters? rest trailing).map (· ++ bound) := by
+  cases binding with
+  | rest _ => simp [bind?] at h
+  | identifier _ | object _ | array _ =>
+    simp only [bindParameters?, List.headD_cons, List.tail_cons, h, bind, Option.bind_some, pure]
+    cases bindParameters? rest trailing <;> rfl
 
 mutual
 

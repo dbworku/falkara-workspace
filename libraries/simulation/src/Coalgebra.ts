@@ -5,7 +5,7 @@ import type * as Functor from '#src/Functor';
 
 const TypeId = '~@falkara/simulation/Coalgebra';
 const Prototype: Pipeable.Pipeable & { readonly [TypeId]: typeof TypeId } = {
-  ...Pipeable.Prototype,
+  pipe: Pipeable.Prototype.pipe,
   [TypeId]: TypeId,
 };
 
@@ -41,7 +41,11 @@ export const make =
  */
 export const of = <Fields extends { readonly structure: (state: never) => unknown }>(
   fields: Fields,
-): Fields & typeof Prototype => ({ ...Prototype, ...fields });
+): { readonly structure: Fields['structure'] } & typeof Prototype => ({
+  pipe: Pipeable.Prototype.pipe,
+  [TypeId]: TypeId,
+  structure: fields.structure,
+});
 
 /**
  * Tells whether a value is a system of any kind.

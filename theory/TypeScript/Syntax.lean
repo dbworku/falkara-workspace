@@ -154,6 +154,8 @@ inductive Binding where
   | object (properties : List (String × Binding))
   /-- A pattern for every element of the value in order, such as {lit}`[first, second]`. -/
   | array (elements : List Binding)
+  /-- A rest parameter binding all remaining arguments as an array, such as {lit}`...args`. -/
+  | rest (name : String)
   deriving Repr, BEq
 
 mutual

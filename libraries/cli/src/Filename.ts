@@ -117,7 +117,7 @@ export const portableFilenameCharacters: ReadonlyArray<string> = [
  * @see https://doi.org/10.1109/IEEESTD.2024.10555529 3.265
  */
 export const isPortableFilenameCharacter = (character: string): boolean =>
-  Array.contains(portableFilenameCharacters, character);
+  portableFilenameCharacters.includes(character);
 
 /**
  * Tells whether a name is a portable filename, 1 to 255 characters of the portable filename character set.
@@ -127,9 +127,9 @@ export const isPortableFilenameCharacter = (character: string): boolean =>
 export const isPortableFilename = (name: string): boolean => {
   const characters = Array.fromIterable(name);
   return (
-    1 <= Array.length(characters) &&
-    Array.length(characters) <= maximumFilenameLength &&
-    Array.every(characters, (character) => isPortableFilenameCharacter(character))
+    1 <= characters.length &&
+    characters.length <= maximumFilenameLength &&
+    characters.every((character) => isPortableFilenameCharacter(character))
   );
 };
 
@@ -155,15 +155,12 @@ export const hasTrailingPeriod = (name: string): boolean =>
  * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions
  */
 export const isReservedName = (name: string): boolean =>
-  Array.contains(
-    reservedNames,
-    Array.join(
-      Array.map(
-        Array.takeWhile(Array.fromIterable(name), (character) => character !== '.'),
-        (character) => ('a' <= character && character <= 'z' ? character.toUpperCase() : character),
-      ),
-      '',
-    ),
+  reservedNames.includes(
+    Array.takeWhile(Array.fromIterable(name), (character) => character !== '.')
+      .map((character) =>
+        'a' <= character && character <= 'z' ? character.toUpperCase() : character,
+      )
+      .join(''),
   );
 
 /**

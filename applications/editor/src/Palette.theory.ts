@@ -1,5 +1,5 @@
 // Written by the palette program from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the palette program runs.
-import { Function, Option, Rational } from 'effect';
+import { Option, Rational } from 'effect';
 
 import type * as Palette from '#src/Palette';
 
@@ -814,12 +814,12 @@ export const operations: ReadonlyArray<Palette.Operation> = [
       delay: false,
       source: {
         lean: `first / second`,
-        effect: `Option.getOrElse(Rational.divide(first, second), Function.constant(Rational.fromBigInt(0n)))`,
+        effect: `Option.getOrElse(Rational.divide(first, second), () => Rational.fromBigInt(0n))`,
       },
     },
     category: 'field',
     operate: (first: Rational.Rational, second: Rational.Rational): Rational.Rational =>
-      Option.getOrElse(Rational.divide(first, second), Function.constant(Rational.fromBigInt(0n))),
+      Option.getOrElse(Rational.divide(first, second), () => Rational.fromBigInt(0n)),
   },
   {
     primitive: {

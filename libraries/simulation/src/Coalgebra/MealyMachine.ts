@@ -104,7 +104,7 @@ export function behavior<Input, Output, State, E, R>(
   if (inputs === undefined) return (piped) => behavior(machine, state, piped);
   return Stream.mapAccum(
     inputs,
-    Function.constant(state),
+    () => state,
     Function.flow(
       (current: State, input: Input) => {
         const step = machine.structure(current);
@@ -144,7 +144,7 @@ export function steps<Input, Output, State, E, R>(
   if (inputs === undefined) return (piped) => steps(machine, state, piped);
   return Stream.mapAccum(
     inputs,
-    Function.constant(state),
+    () => state,
     Function.flow(
       (current: State, input: Input) => {
         const step = machine.structure(current);
@@ -161,296 +161,378 @@ export function steps<Input, Output, State, E, R>(
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
  */
-export const mapOutput: {
-  <Input, Output, MappedOutput, State>(
-    machine: MealyMachine<Input, Output, State>,
-    f: (output: Output) => MappedOutput,
-  ): MealyMachine<Input, MappedOutput, State>;
-  <Output, MappedOutput>(
-    f: (output: Output) => MappedOutput,
-  ): <Input, State>(
-    machine: MealyMachine<Input, Output, State>,
-  ) => MealyMachine<Input, MappedOutput, State>;
-} = Function.dual(
-  2,
-  <Input, Output, MappedOutput, State>(
-    machine: MealyMachine<Input, Output, State>,
-    f: (output: Output) => MappedOutput,
-  ): MealyMachine<Input, MappedOutput, State> =>
-    of({
-      structure: (state: State) => {
-        const step = machine.structure(state);
-        return (input: Input) => {
-          const result = step(input);
-          return { output: f(result.output), next: result.next };
-        };
-      },
-    }),
-);
+export function mapOutput<Input, Output, MappedOutput, State>(
+  machine: MealyMachine<Input, Output, State>,
+  f: (output: Output) => MappedOutput,
+): MealyMachine<Input, MappedOutput, State>;
+export function mapOutput<Output, MappedOutput>(
+  f: (output: Output) => MappedOutput,
+): <Input, State>(
+  machine: MealyMachine<Input, Output, State>,
+) => MealyMachine<Input, MappedOutput, State>;
+export function mapOutput<Input, Output, MappedOutput, State>(
+  ...args:
+    | readonly [MealyMachine<Input, Output, State>, (output: Output) => MappedOutput]
+    | readonly [(output: Output) => MappedOutput]
+):
+  | MealyMachine<Input, MappedOutput, State>
+  | ((machine: MealyMachine<Input, Output, State>) => MealyMachine<Input, MappedOutput, State>) {
+  if (args.length === 1) return (piped) => mapOutput(piped, args[0]);
+  const machine = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) => {
+      const step = machine.structure(state);
+      return (input: Input) => {
+        const result = step(input);
+        return { output: f(result.output), next: result.next };
+      };
+    },
+  });
+}
 
 /**
  * The machine that maps every output of a Mealy machine whose every step is an effect by a function, upon the state space of the machine.
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
  */
-export const mapOutputEffect: {
-  <Input, Output, MappedOutput, State, E, R>(
-    machine: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
-    f: (output: Output) => MappedOutput,
-  ): MealyMachine<Input, MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
-  <Output, MappedOutput>(
-    f: (output: Output) => MappedOutput,
-  ): <Input, State, E, R>(
-    machine: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
-  ) => MealyMachine<Input, MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
-} = Function.dual(
-  2,
-  <Input, Output, MappedOutput, State, E, R>(
-    machine: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
-    f: (output: Output) => MappedOutput,
-  ): MealyMachine<Input, MappedOutput, State, EffectFunctor.EffectFunctor<E, R>> =>
-    of({
-      structure: (state: State) => {
-        const step = machine.structure(state);
-        return (input: Input) =>
-          Effect.map(step(input), (result) => ({ output: f(result.output), next: result.next }));
-      },
-    }),
-);
+export function mapOutputEffect<Input, Output, MappedOutput, State, E, R>(
+  machine: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
+  f: (output: Output) => MappedOutput,
+): MealyMachine<Input, MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
+export function mapOutputEffect<Output, MappedOutput>(
+  f: (output: Output) => MappedOutput,
+): <Input, State, E, R>(
+  machine: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
+) => MealyMachine<Input, MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>;
+export function mapOutputEffect<Input, Output, MappedOutput, State, E, R>(
+  ...args:
+    | readonly [
+        MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
+        (output: Output) => MappedOutput,
+      ]
+    | readonly [(output: Output) => MappedOutput]
+):
+  | MealyMachine<Input, MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>
+  | ((
+      machine: MealyMachine<Input, Output, State, EffectFunctor.EffectFunctor<E, R>>,
+    ) => MealyMachine<Input, MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>) {
+  if (args.length === 1) return (piped) => mapOutputEffect(piped, args[0]);
+  const machine = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) => {
+      const step = machine.structure(state);
+      return (input: Input) =>
+        Effect.map(step(input), (result) => ({ output: f(result.output), next: result.next }));
+    },
+  });
+}
 
 /**
  * The machine that maps every input by a function before a Mealy machine takes it, upon the state space of the machine.
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra.functorOfNatTrans
  */
-export const mapInput: {
-  <Input, MappedInput, Output, State, Monad extends HKT.TypeLambda>(
-    machine: MealyMachine<Input, Output, State, Monad>,
-    f: (input: MappedInput) => Input,
-  ): MealyMachine<MappedInput, Output, State, Monad>;
-  <Input, MappedInput>(
-    f: (input: MappedInput) => Input,
-  ): <Output, State, Monad extends HKT.TypeLambda>(
-    machine: MealyMachine<Input, Output, State, Monad>,
-  ) => MealyMachine<MappedInput, Output, State, Monad>;
-} = Function.dual(
-  2,
-  <Input, MappedInput, Output, State, Monad extends HKT.TypeLambda>(
-    machine: MealyMachine<Input, Output, State, Monad>,
-    f: (input: MappedInput) => Input,
-  ): MealyMachine<MappedInput, Output, State, Monad> =>
-    of({
-      structure: (state: State) => {
-        const step = machine.structure(state);
-        return (input: MappedInput) => step(f(input));
-      },
-    }),
-);
+export function mapInput<Input, MappedInput, Output, State, Monad extends HKT.TypeLambda>(
+  machine: MealyMachine<Input, Output, State, Monad>,
+  f: (input: MappedInput) => Input,
+): MealyMachine<MappedInput, Output, State, Monad>;
+export function mapInput<Input, MappedInput>(
+  f: (input: MappedInput) => Input,
+): <Output, State, Monad extends HKT.TypeLambda>(
+  machine: MealyMachine<Input, Output, State, Monad>,
+) => MealyMachine<MappedInput, Output, State, Monad>;
+export function mapInput<Input, MappedInput, Output, State, Monad extends HKT.TypeLambda>(
+  ...args:
+    | readonly [MealyMachine<Input, Output, State, Monad>, (input: MappedInput) => Input]
+    | readonly [(input: MappedInput) => Input]
+):
+  | MealyMachine<MappedInput, Output, State, Monad>
+  | ((
+      machine: MealyMachine<Input, Output, State, Monad>,
+    ) => MealyMachine<MappedInput, Output, State, Monad>) {
+  if (args.length === 1) return (piped) => mapInput(piped, args[0]);
+  const machine = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) => {
+      const step = machine.structure(state);
+      return (input: MappedInput) => step(f(input));
+    },
+  });
+}
 
 /**
  * The machine that feeds every output of a Mealy machine into another as its input, upon the pairs of the states of the two machines.
  *
  * @see https://doi.org/10.1051/ita:2002009 Definition 2.4
  */
-export const series: {
-  <Input, Middle, Output, FirstState, SecondState>(
-    first: MealyMachine<Input, Middle, FirstState>,
-    second: MealyMachine<Middle, Output, SecondState>,
-  ): MealyMachine<Input, Output, readonly [FirstState, SecondState]>;
-  <Middle, Output, SecondState>(
-    second: MealyMachine<Middle, Output, SecondState>,
-  ): <Input, FirstState>(
-    first: MealyMachine<Input, Middle, FirstState>,
-  ) => MealyMachine<Input, Output, readonly [FirstState, SecondState]>;
-} = Function.dual(
-  2,
-  <Input, Middle, Output, FirstState, SecondState>(
-    first: MealyMachine<Input, Middle, FirstState>,
-    second: MealyMachine<Middle, Output, SecondState>,
-  ): MealyMachine<Input, Output, readonly [FirstState, SecondState]> =>
-    of({
-      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-        const firstStep = first.structure(firstState);
-        const secondStep = second.structure(secondState);
-        return (input: Input) => {
-          const firstResult = firstStep(input);
-          const secondResult = secondStep(firstResult.output);
-          return {
-            output: secondResult.output,
-            next: [firstResult.next, secondResult.next] as const,
-          };
+export function series<Input, Middle, Output, FirstState, SecondState>(
+  first: MealyMachine<Input, Middle, FirstState>,
+  second: MealyMachine<Middle, Output, SecondState>,
+): MealyMachine<Input, Output, readonly [FirstState, SecondState]>;
+export function series<Middle, Output, SecondState>(
+  second: MealyMachine<Middle, Output, SecondState>,
+): <Input, FirstState>(
+  first: MealyMachine<Input, Middle, FirstState>,
+) => MealyMachine<Input, Output, readonly [FirstState, SecondState]>;
+export function series<Input, Middle, Output, FirstState, SecondState>(
+  ...args:
+    | readonly [MealyMachine<Input, Middle, FirstState>, MealyMachine<Middle, Output, SecondState>]
+    | readonly [MealyMachine<Middle, Output, SecondState>]
+):
+  | MealyMachine<Input, Output, readonly [FirstState, SecondState]>
+  | ((
+      first: MealyMachine<Input, Middle, FirstState>,
+    ) => MealyMachine<Input, Output, readonly [FirstState, SecondState]>) {
+  if (args.length === 1) return (piped) => series(piped, args[0]);
+  const first = args[0];
+  const second = args[1];
+  return of({
+    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+      const firstStep = first.structure(firstState);
+      const secondStep = second.structure(secondState);
+      return (input: Input) => {
+        const firstResult = firstStep(input);
+        const secondResult = secondStep(firstResult.output);
+        return {
+          output: secondResult.output,
+          next: [firstResult.next, secondResult.next] as const,
         };
-      },
-    }),
-);
+      };
+    },
+  });
+}
 
 /**
  * The machine that feeds every output of a Mealy machine whose every step is an effect into another as its input, upon the pairs of the states of the two machines, running the effect of the first machine before the effect of the second.
  *
  * @see https://doi.org/10.1051/ita:2002009 Definition 2.4
  */
-export const seriesEffect: {
-  <Input, Middle, Output, FirstState, SecondState, E, R, E2, R2>(
-    first: MealyMachine<Input, Middle, FirstState, EffectFunctor.EffectFunctor<E, R>>,
-    second: MealyMachine<Middle, Output, SecondState, EffectFunctor.EffectFunctor<E2, R2>>,
-  ): MealyMachine<
-    Input,
-    Output,
-    readonly [FirstState, SecondState],
-    EffectFunctor.EffectFunctor<E | E2, R | R2>
-  >;
-  <Middle, Output, SecondState, E2, R2>(
-    second: MealyMachine<Middle, Output, SecondState, EffectFunctor.EffectFunctor<E2, R2>>,
-  ): <Input, FirstState, E, R>(
-    first: MealyMachine<Input, Middle, FirstState, EffectFunctor.EffectFunctor<E, R>>,
-  ) => MealyMachine<
-    Input,
-    Output,
-    readonly [FirstState, SecondState],
-    EffectFunctor.EffectFunctor<E | E2, R | R2>
-  >;
-} = Function.dual(
-  2,
-  <Input, Middle, Output, FirstState, SecondState, E, R, E2, R2>(
-    first: MealyMachine<Input, Middle, FirstState, EffectFunctor.EffectFunctor<E, R>>,
-    second: MealyMachine<Middle, Output, SecondState, EffectFunctor.EffectFunctor<E2, R2>>,
-  ): MealyMachine<
-    Input,
-    Output,
-    readonly [FirstState, SecondState],
-    EffectFunctor.EffectFunctor<E | E2, R | R2>
-  > =>
-    of({
-      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-        const firstStep = first.structure(firstState);
-        const secondStep = second.structure(secondState);
-        return (input: Input) =>
-          Effect.flatMap(firstStep(input), (firstResult) =>
-            Effect.map(secondStep(firstResult.output), (secondResult) => ({
-              output: secondResult.output,
-              next: [firstResult.next, secondResult.next] as const,
-            })),
-          );
-      },
-    }),
-);
+export function seriesEffect<Input, Middle, Output, FirstState, SecondState, E, R, E2, R2>(
+  first: MealyMachine<Input, Middle, FirstState, EffectFunctor.EffectFunctor<E, R>>,
+  second: MealyMachine<Middle, Output, SecondState, EffectFunctor.EffectFunctor<E2, R2>>,
+): MealyMachine<
+  Input,
+  Output,
+  readonly [FirstState, SecondState],
+  EffectFunctor.EffectFunctor<E | E2, R | R2>
+>;
+export function seriesEffect<Middle, Output, SecondState, E2, R2>(
+  second: MealyMachine<Middle, Output, SecondState, EffectFunctor.EffectFunctor<E2, R2>>,
+): <Input, FirstState, E, R>(
+  first: MealyMachine<Input, Middle, FirstState, EffectFunctor.EffectFunctor<E, R>>,
+) => MealyMachine<
+  Input,
+  Output,
+  readonly [FirstState, SecondState],
+  EffectFunctor.EffectFunctor<E | E2, R | R2>
+>;
+export function seriesEffect<Input, Middle, Output, FirstState, SecondState, E, R, E2, R2>(
+  ...args:
+    | readonly [
+        MealyMachine<Input, Middle, FirstState, EffectFunctor.EffectFunctor<E, R>>,
+        MealyMachine<Middle, Output, SecondState, EffectFunctor.EffectFunctor<E2, R2>>,
+      ]
+    | readonly [MealyMachine<Middle, Output, SecondState, EffectFunctor.EffectFunctor<E2, R2>>]
+):
+  | MealyMachine<
+      Input,
+      Output,
+      readonly [FirstState, SecondState],
+      EffectFunctor.EffectFunctor<E | E2, R | R2>
+    >
+  | ((
+      first: MealyMachine<Input, Middle, FirstState, EffectFunctor.EffectFunctor<E, R>>,
+    ) => MealyMachine<
+      Input,
+      Output,
+      readonly [FirstState, SecondState],
+      EffectFunctor.EffectFunctor<E | E2, R | R2>
+    >) {
+  if (args.length === 1) return (piped) => seriesEffect(piped, args[0]);
+  const first = args[0];
+  const second = args[1];
+  return of({
+    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+      const firstStep = first.structure(firstState);
+      const secondStep = second.structure(secondState);
+      return (input: Input) =>
+        Effect.flatMap(firstStep(input), (firstResult) =>
+          Effect.map(secondStep(firstResult.output), (secondResult) => ({
+            output: secondResult.output,
+            next: [firstResult.next, secondResult.next] as const,
+          })),
+        );
+    },
+  });
+}
 
 /**
  * The machine that runs two Mealy machines side by side, each upon its part of every input, upon the pairs of the states of the two machines.
  *
  * @see https://doi.org/10.1051/ita:2002009 Definition 2.4
  */
-export const parallel: {
-  <FirstInput, FirstOutput, SecondInput, SecondOutput, FirstState, SecondState>(
-    first: MealyMachine<FirstInput, FirstOutput, FirstState>,
-    second: MealyMachine<SecondInput, SecondOutput, SecondState>,
-  ): MealyMachine<
-    readonly [FirstInput, SecondInput],
-    readonly [FirstOutput, SecondOutput],
-    readonly [FirstState, SecondState]
-  >;
-  <SecondInput, SecondOutput, SecondState>(
-    second: MealyMachine<SecondInput, SecondOutput, SecondState>,
-  ): <FirstInput, FirstOutput, FirstState>(
-    first: MealyMachine<FirstInput, FirstOutput, FirstState>,
-  ) => MealyMachine<
-    readonly [FirstInput, SecondInput],
-    readonly [FirstOutput, SecondOutput],
-    readonly [FirstState, SecondState]
-  >;
-} = Function.dual(
-  2,
-  <FirstInput, FirstOutput, SecondInput, SecondOutput, FirstState, SecondState>(
-    first: MealyMachine<FirstInput, FirstOutput, FirstState>,
-    second: MealyMachine<SecondInput, SecondOutput, SecondState>,
-  ): MealyMachine<
-    readonly [FirstInput, SecondInput],
-    readonly [FirstOutput, SecondOutput],
-    readonly [FirstState, SecondState]
-  > =>
-    of({
-      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-        const firstStep = first.structure(firstState);
-        const secondStep = second.structure(secondState);
-        return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) => {
-          const firstResult = firstStep(firstInput);
-          const secondResult = secondStep(secondInput);
-          return {
-            output: [firstResult.output, secondResult.output] as const,
-            next: [firstResult.next, secondResult.next] as const,
-          };
+export function parallel<
+  FirstInput,
+  FirstOutput,
+  SecondInput,
+  SecondOutput,
+  FirstState,
+  SecondState,
+>(
+  first: MealyMachine<FirstInput, FirstOutput, FirstState>,
+  second: MealyMachine<SecondInput, SecondOutput, SecondState>,
+): MealyMachine<
+  readonly [FirstInput, SecondInput],
+  readonly [FirstOutput, SecondOutput],
+  readonly [FirstState, SecondState]
+>;
+export function parallel<SecondInput, SecondOutput, SecondState>(
+  second: MealyMachine<SecondInput, SecondOutput, SecondState>,
+): <FirstInput, FirstOutput, FirstState>(
+  first: MealyMachine<FirstInput, FirstOutput, FirstState>,
+) => MealyMachine<
+  readonly [FirstInput, SecondInput],
+  readonly [FirstOutput, SecondOutput],
+  readonly [FirstState, SecondState]
+>;
+export function parallel<
+  FirstInput,
+  FirstOutput,
+  SecondInput,
+  SecondOutput,
+  FirstState,
+  SecondState,
+>(
+  ...args:
+    | readonly [
+        MealyMachine<FirstInput, FirstOutput, FirstState>,
+        MealyMachine<SecondInput, SecondOutput, SecondState>,
+      ]
+    | readonly [MealyMachine<SecondInput, SecondOutput, SecondState>]
+):
+  | MealyMachine<
+      readonly [FirstInput, SecondInput],
+      readonly [FirstOutput, SecondOutput],
+      readonly [FirstState, SecondState]
+    >
+  | ((
+      first: MealyMachine<FirstInput, FirstOutput, FirstState>,
+    ) => MealyMachine<
+      readonly [FirstInput, SecondInput],
+      readonly [FirstOutput, SecondOutput],
+      readonly [FirstState, SecondState]
+    >) {
+  if (args.length === 1) return (piped) => parallel(piped, args[0]);
+  const first = args[0];
+  const second = args[1];
+  return of({
+    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+      const firstStep = first.structure(firstState);
+      const secondStep = second.structure(secondState);
+      return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) => {
+        const firstResult = firstStep(firstInput);
+        const secondResult = secondStep(secondInput);
+        return {
+          output: [firstResult.output, secondResult.output] as const,
+          next: [firstResult.next, secondResult.next] as const,
         };
-      },
-    }),
-);
+      };
+    },
+  });
+}
 
 /**
  * The machine that runs two Mealy machines whose every step is an effect side by side, each upon its part of every input, upon the pairs of the states of the two machines, running the effect of the first machine before the effect of the second.
  *
  * @see https://doi.org/10.1051/ita:2002009 Definition 2.4
  */
-export const parallelEffect: {
-  <FirstInput, FirstOutput, SecondInput, SecondOutput, FirstState, SecondState, E, R, E2, R2>(
-    first: MealyMachine<FirstInput, FirstOutput, FirstState, EffectFunctor.EffectFunctor<E, R>>,
-    second: MealyMachine<
-      SecondInput,
-      SecondOutput,
-      SecondState,
-      EffectFunctor.EffectFunctor<E2, R2>
-    >,
-  ): MealyMachine<
-    readonly [FirstInput, SecondInput],
-    readonly [FirstOutput, SecondOutput],
-    readonly [FirstState, SecondState],
-    EffectFunctor.EffectFunctor<E | E2, R | R2>
-  >;
-  <SecondInput, SecondOutput, SecondState, E2, R2>(
-    second: MealyMachine<
-      SecondInput,
-      SecondOutput,
-      SecondState,
-      EffectFunctor.EffectFunctor<E2, R2>
-    >,
-  ): <FirstInput, FirstOutput, FirstState, E, R>(
-    first: MealyMachine<FirstInput, FirstOutput, FirstState, EffectFunctor.EffectFunctor<E, R>>,
-  ) => MealyMachine<
-    readonly [FirstInput, SecondInput],
-    readonly [FirstOutput, SecondOutput],
-    readonly [FirstState, SecondState],
-    EffectFunctor.EffectFunctor<E | E2, R | R2>
-  >;
-} = Function.dual(
-  2,
-  <FirstInput, FirstOutput, SecondInput, SecondOutput, FirstState, SecondState, E, R, E2, R2>(
-    first: MealyMachine<FirstInput, FirstOutput, FirstState, EffectFunctor.EffectFunctor<E, R>>,
-    second: MealyMachine<
-      SecondInput,
-      SecondOutput,
-      SecondState,
-      EffectFunctor.EffectFunctor<E2, R2>
-    >,
-  ): MealyMachine<
-    readonly [FirstInput, SecondInput],
-    readonly [FirstOutput, SecondOutput],
-    readonly [FirstState, SecondState],
-    EffectFunctor.EffectFunctor<E | E2, R | R2>
-  > =>
-    of({
-      structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
-        const firstStep = first.structure(firstState);
-        const secondStep = second.structure(secondState);
-        return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) =>
-          Effect.zipWith(
-            firstStep(firstInput),
-            secondStep(secondInput),
-            (firstResult, secondResult) => ({
-              output: [firstResult.output, secondResult.output] as const,
-              next: [firstResult.next, secondResult.next] as const,
-            }),
-          );
-      },
-    }),
-);
+export function parallelEffect<
+  FirstInput,
+  FirstOutput,
+  SecondInput,
+  SecondOutput,
+  FirstState,
+  SecondState,
+  E,
+  R,
+  E2,
+  R2,
+>(
+  first: MealyMachine<FirstInput, FirstOutput, FirstState, EffectFunctor.EffectFunctor<E, R>>,
+  second: MealyMachine<SecondInput, SecondOutput, SecondState, EffectFunctor.EffectFunctor<E2, R2>>,
+): MealyMachine<
+  readonly [FirstInput, SecondInput],
+  readonly [FirstOutput, SecondOutput],
+  readonly [FirstState, SecondState],
+  EffectFunctor.EffectFunctor<E | E2, R | R2>
+>;
+export function parallelEffect<SecondInput, SecondOutput, SecondState, E2, R2>(
+  second: MealyMachine<SecondInput, SecondOutput, SecondState, EffectFunctor.EffectFunctor<E2, R2>>,
+): <FirstInput, FirstOutput, FirstState, E, R>(
+  first: MealyMachine<FirstInput, FirstOutput, FirstState, EffectFunctor.EffectFunctor<E, R>>,
+) => MealyMachine<
+  readonly [FirstInput, SecondInput],
+  readonly [FirstOutput, SecondOutput],
+  readonly [FirstState, SecondState],
+  EffectFunctor.EffectFunctor<E | E2, R | R2>
+>;
+export function parallelEffect<
+  FirstInput,
+  FirstOutput,
+  SecondInput,
+  SecondOutput,
+  FirstState,
+  SecondState,
+  E,
+  R,
+  E2,
+  R2,
+>(
+  ...args:
+    | readonly [
+        MealyMachine<FirstInput, FirstOutput, FirstState, EffectFunctor.EffectFunctor<E, R>>,
+        MealyMachine<SecondInput, SecondOutput, SecondState, EffectFunctor.EffectFunctor<E2, R2>>,
+      ]
+    | readonly [
+        MealyMachine<SecondInput, SecondOutput, SecondState, EffectFunctor.EffectFunctor<E2, R2>>,
+      ]
+):
+  | MealyMachine<
+      readonly [FirstInput, SecondInput],
+      readonly [FirstOutput, SecondOutput],
+      readonly [FirstState, SecondState],
+      EffectFunctor.EffectFunctor<E | E2, R | R2>
+    >
+  | ((
+      first: MealyMachine<FirstInput, FirstOutput, FirstState, EffectFunctor.EffectFunctor<E, R>>,
+    ) => MealyMachine<
+      readonly [FirstInput, SecondInput],
+      readonly [FirstOutput, SecondOutput],
+      readonly [FirstState, SecondState],
+      EffectFunctor.EffectFunctor<E | E2, R | R2>
+    >) {
+  if (args.length === 1) return (piped) => parallelEffect(piped, args[0]);
+  const first = args[0];
+  const second = args[1];
+  return of({
+    structure: ([firstState, secondState]: readonly [FirstState, SecondState]) => {
+      const firstStep = first.structure(firstState);
+      const secondStep = second.structure(secondState);
+      return ([firstInput, secondInput]: readonly [FirstInput, SecondInput]) =>
+        Effect.zipWith(
+          firstStep(firstInput),
+          secondStep(secondInput),
+          (firstResult, secondResult) => ({
+            output: [firstResult.output, secondResult.output] as const,
+            next: [firstResult.next, secondResult.next] as const,
+          }),
+        );
+    },
+  });
+}
 
 /**
  * The machine that gives upon every input the value of a function at the input, upon a state that holds nothing.
@@ -562,7 +644,7 @@ export function behaviorEffect<Input, Output, State, E, R, E2, R2>(
   if (inputs === undefined) return (piped) => behaviorEffect(machine, state, piped);
   return Stream.mapAccumEffect(
     inputs,
-    Function.constant(state),
+    () => state,
     Function.flow(
       (current: State, input: Input) => {
         const step = machine.structure(current);
@@ -601,7 +683,7 @@ export function stepsEffect<Input, Output, State, E, R, E2, R2>(
   if (inputs === undefined) return (piped) => stepsEffect(machine, state, piped);
   return Stream.mapAccumEffect(
     inputs,
-    Function.constant(state),
+    () => state,
     Function.flow(
       (current: State, input: Input) => {
         const step = machine.structure(current);
