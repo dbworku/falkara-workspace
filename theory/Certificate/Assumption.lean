@@ -122,6 +122,9 @@ def Represents : (type : SemanticType) → Value → type.Denotation interpretat
   | .sum left right, value, x =>
     ∃ inner, representation.result value inner ∧
       Sum.LiftRel (Represents left) (Represents right) inner x
+  | .function (.cons .unit .nil) codomain, value, f =>
+    RepresentsFunction (.cons .unit .nil) true value [] codomain (Represents codomain) f ∧
+      ∀ this, ∃ result, Calls host value this [] result ∧ Represents codomain result (f ())
   | .function domains codomain, value, f =>
     RepresentsFunction domains true value [] codomain (Represents codomain) f
   | .parameter name, value, x => representation.parameters name value x
@@ -139,6 +142,12 @@ def Represents : (type : SemanticType) → Value → type.Denotation interpretat
     ∃ firstValue secondValue, host.Property value firstName firstValue ∧
       host.Property value secondName secondValue ∧
       Represents first firstValue x.1 ∧ Represents second secondValue x.2
+  | .morphism .unit codomain, value, f =>
+    (∀ this argument x rest, Represents .unit argument x →
+      ∃ result, Calls host value this (argument :: rest) result ∧
+        Represents codomain result (CategoryTheory.ConcreteCategory.hom f x)) ∧
+    ∀ this, ∃ result, Calls host value this [] result ∧
+      Represents codomain result (CategoryTheory.ConcreteCategory.hom f ())
   | .morphism domain codomain, value, f =>
     ∀ this argument x rest, Represents domain argument x →
       ∃ result, Calls host value this (argument :: rest) result ∧
@@ -162,7 +171,7 @@ def Represents : (type : SemanticType) → Value → type.Denotation interpretat
 termination_by structural type => type
 
 /-- Tells whether a function, called with arguments accumulated so far and then the remaining
-parameters (and any trailing arguments where {lit}`trailing` holds), gives a value that satisfies
+parameters and any trailing arguments where {lit}`trailing` holds, gives a value that satisfies
 {lit}`representsResult`. -/
 def RepresentsFunction :
     (domains : SemanticTypes) → Bool → Value → List Value →
@@ -179,19 +188,38 @@ termination_by structural domains => domains
 
 end
 
+/-- Every value representing a function satisfies {name}`RepresentsFunction`. -/
+theorem representsFunction_of_represents {domains : SemanticTypes} {codomain : SemanticType}
+    {value : Value}
+    {f : domains.Denotation interpretation.types (codomain.Denotation interpretation.types)}
+    (represented : Represents host representation (.function domains codomain) value f) :
+    RepresentsFunction host representation domains true value [] codomain
+      (Represents host representation codomain) f := by
+  cases domains with
+  | nil => exact represented
+  | cons domain rest =>
+    cases domain <;> cases rest <;> first | exact represented.1 | exact represented
+
 /-- Tells whether an expression evaluates in an environment to a value that represents a value of
 Lean of a semantic type. -/
 def Computes (environment : Environment) (expression : TypeScript.Expression) (type : SemanticType)
     (x : type.Denotation interpretation.types) : Prop :=
   ∃ value, Evaluates host environment expression value ∧ Represents host representation type value x
 
-/-- Tells whether an environment binds every variable of a context to a value that represents its
-value. -/
-def RepresentsContext (environment : Environment) (context : Context)
+/-- Tells whether an environment binds every variable of a context satisfying {lit}`needed` to a
+value that represents its value. -/
+def RepresentsContextOn (needed : String → Prop) (environment : Environment) (context : Context)
     (values : context.Denotation interpretation.types) : Prop :=
-  ∀ name type value, context.lookup? interpretation.types name = some ⟨type, value⟩ →
+  ∀ name type value, needed name →
+    context.lookup? interpretation.types name = some ⟨type, value⟩ →
     ∃ bound, environment.lookup name = some bound ∧
       Represents host representation type bound (value values)
+
+/-- Tells whether an environment binds every variable of a context to a value that represents its
+value. -/
+abbrev RepresentsContext (environment : Environment) (context : Context)
+    (values : context.Denotation interpretation.types) : Prop :=
+  RepresentsContextOn host representation (fun _ ↦ True) environment context values
 
 /-- Tells whether the properties of an object, in order, represent the values of the fields of a
 structure, each by the name of its field. -/
@@ -202,15 +230,6 @@ def RepresentsFields : List (String × Value) → (fields : Context) →
     name = field ∧ Represents host representation type value x.1 ∧
       RepresentsFields values fields x.2
   | _, _, _ => False
-
-/-- Tells whether a function, called with all of its arguments at once (without trailing
-arguments) and any value of {lit}`this`, gives a value that represents the value of a function of
-Lean at the values that the arguments represent. -/
-abbrev RepresentsCall (function : Value) (domains : SemanticTypes) (codomain : SemanticType)
-    (f : domains.Denotation interpretation.types (codomain.Denotation interpretation.types)) :
-    Prop :=
-  RepresentsFunction host representation domains false function [] codomain
-    (Represents host representation codomain) f
 
 /-- Tells whether the rule of Effect writes the application of a primitive to the expressions of
 its arguments as an expression. -/

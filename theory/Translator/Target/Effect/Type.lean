@@ -68,6 +68,11 @@ def nameOf (context : Context) (reference : Core.Reference) : TypeScript.TypeNam
       (TypeScript.pascalCaseOf reference.words))
   | _ => .identifier (TypeScript.pascalCaseOf reference.words)
 
+/-- Tells whether a parameter list consists solely of the one value of the type of one value. -/
+@[expose] def isUnitParameters : List Core.NamedType → Bool
+  | [.mk _ .unit] => true
+  | _ => false
+
 mutual
 
 /-- Gives the type of TypeScript that a type of the core takes. -/
@@ -118,7 +123,7 @@ def lowerType (context : Context) : Core.TypeTerm → TypeScript.TypeExpression
   -- a call writes it without arguments.
   | .function typeParameters parameters result =>
     .function (typeParameters.map fun name ↦ .mk .inferred name none none)
-      (if parameters matches [.mk _ .unit] then [] else
+      (if isUnitParameters parameters then [] else
         (parameters.map (lowerNamedType context)).map fun (name, type) ↦
           .mk (.identifier name) (some type))
       (lowerType context result)

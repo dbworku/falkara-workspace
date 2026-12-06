@@ -191,7 +191,9 @@ return 2;
 }
 })()]
 thunk()
+Organ.silent()
 () => number
+true
 (left: boolean, right: boolean) => boolean
 Translator.Effect.FunctionForm.plain
 Translator.Effect.FunctionForm.dual
@@ -201,13 +203,18 @@ Translator.Effect.FunctionForm.dual
   let context : TermContext := { theory := `Fixture, readers := [] }
   let choice : Core.Term :=
     .primitive .booleanCond [.bound "flag", .bind "value" (.number 1) (.bound "value"), .number 2]
+  let silent : Core.Reference :=
+    { declaration := `Organ.silent, module := `Fixture.Organ, words := ["silent"] }
   let terms : List Core.Term :=
-    [.lambda [⟨.name "flag", none⟩] choice, .array [choice], .call (.bound "thunk") [.unit]]
+    [.lambda [⟨.name "flag", none⟩] choice, .array [choice], .call (.bound "thunk") [.unit],
+      .global silent [.unit]]
   match terms.mapM (lowerTerm context) with
   | .ok lowered => IO.println ("\n".intercalate (lowered.map (·.print)))
   | .error refusal => Lean.throwError refusal.render
   let typeContext : Context := { theory := `Fixture, mainModule := `Fixture, channels := false }
-  IO.println (lowerType typeContext (.function [] [.mk "a" .unit] .natural)).print
+  let unitFn := Core.TypeTerm.function [] [.mk "a" .unit] .natural
+  IO.println (lowerType typeContext unitFn).print
+  IO.println (repr ((signatureOf typeContext [] none unitFn).parameters.length == 0))
   let scalar : List Core.NamedType := [.mk "left" .boolean, .mk "right" .boolean]
   IO.println (lowerType typeContext (.function [] scalar .boolean)).print
   IO.println (repr (formOf scalar .boolean))

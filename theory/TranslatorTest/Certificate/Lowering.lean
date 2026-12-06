@@ -193,12 +193,10 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
   -- The call with every argument, and the call that leaves out the argument that a pipe gives,
   -- where the environment binds the name of the declaration to a value that represents the
   -- function, the first of a dual function and the last, the stream, of every other.
-  let represents ← `(Certificate.RepresentsFunction host representation (.ofList types) true value
-    [] result (Certificate.Represents host representation result)
-    (Certificate.ofParametersDenotation (meaning ())))
-  let selfRepresents ← `(Certificate.RepresentsFunction host representation (.ofList types) true
-    self [] result (Certificate.Represents host representation result)
-    (Certificate.ofParametersDenotation (meaning ())))
+  let represents ← `(Certificate.Represents host representation (.function (.ofList types) result)
+    value (Certificate.ofParametersDenotation (meaning ())))
+  let selfRepresents ← `(Certificate.Represents host representation
+    (.function (.ofList types) result) self (Certificate.ofParametersDenotation (meaning ())))
   let meant ← `(Certificate.ofParametersDenotation (types := types) (result := result)
     (meaning ()))
   let codomain ← `(result.Denotation interpretation.types)
@@ -239,6 +237,11 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
     | .pipeable, some true => `(fun _ ↦ ⟨_, .inl rfl⟩)
     | .pipeable, _ => `(fun _ ↦ ⟨_, .inr rfl⟩)
     | _, _ => `(fun isPipeable ↦ absurd (formed.symm.trans isPipeable) (by decide))
+  let unitName ←
+    if Effect.isUnitParameters signature.parametersAndResult.1 then `(true) else `(false)
+  let unitParam ← if Effect.isUnitParameters signature.parametersAndResult.1 then
+      `(fun _ ↦ rfl)
+    else `(fun h ↦ absurd (isUnit.symm.trans h) (by decide))
   -- Whether the kernel accepts the theorem, given the proof that the term means the meaning.
   let accepts := fun (denotedValue : Lean.Expr) ↦
   Lean.Meta.withLetDecl `interpretation (Lean.mkConst ``Core.Interpretation) interpretation
@@ -276,6 +279,7 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
           (monad : Option Core.FunctionMonad) (statement : TypeScript.Statement),
         Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
           $formName →
+        Effect.isUnitParameters signature.parametersAndResult.1 = $unitName →
         Effect.implementationOf context bundles functions reference documentation typeParameters
           monad signature body = .ok statement →
         context.mainModule = written →
@@ -297,24 +301,26 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
               fun ground grounded ↦ assumed ground (List.mem_flatMap.mpr ⟨_, member, grounded⟩))
             named structured (fun bundle member ↦
               Certificate.bundle_of_constructs host (constructed bundle member))
-            $dual $streams rfl denoted)
+            $dual $streams $unitParam rfl denoted)
       let certificate ← match form with
         | .dual => `(by
             obtain ⟨value, declared, represents⟩ := $certificate
             exact ⟨value, declared, represents, fun self bound selfRepresents ↦
               Certificate.representsFunction_dataLastDenotation_of_implementationOf host
                 representation implemented formed bound (first := first) (types := rest) rfl
-                selfRepresents declared⟩)
+                (Certificate.representsFunction_of_represents host representation selfRepresents)
+                declared⟩)
         | .pipeable => `(by
             obtain ⟨value, declared, represents⟩ := $certificate
             exact ⟨value, declared, represents, fun self bound selfRepresents ↦
               Certificate.representsFunction_curriedLastDenotation_of_implementationOf host
                 representation implemented formed bound (types := initial) (piped := piped) rfl
-                selfRepresents declared⟩)
+                (Certificate.representsFunction_of_represents host representation selfRepresents)
+                declared⟩)
         | .plain => pure certificate
       let proof ←
-        `(fun host representation _ _ _ _ _ _ _ _ formed implemented writtenIn _ assumed named
-          structured constructed ↦ $certificate)
+        `(fun host representation _ _ _ _ _ _ _ _ formed isUnit implemented writtenIn _ assumed
+          named structured constructed ↦ $certificate)
       let statementExpression ← Lean.Elab.Term.elabType statement
       let proofExpression ← Lean.Elab.Term.elabTermEnsuringType proof (some statementExpression)
       Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing
@@ -810,3 +816,74 @@ info: [("Workspace.Box.Field.add",
       meaning `Workspace (some operation.box)
     return (operation.box.toString, match ← Lean.withoutModifyingEnv certificate with
       | .ok outcome | .error outcome => outcome)
+
+/-- A top-level function taking the one value of the type of one value lowers to a zero-parameter
+arrow function whose representation composes directly with calls without arguments, and a tail
+choice whose branch binds a value lowers to an {lit}`if`/`else` block that keeps its meaning, both
+certified by the kernel of Lean. -/
+example (host : JavaScript.Host)
+    (representation : Certificate.Representation calledInterpretation)
+    (lowering : Effect.TermContext) (readers : lowering.readers = [])
+    (body : TypeScript.Body)
+    (lowered : Effect.lowerBody lowering
+        (.call (.bound "thunk") [.unit]) = .ok body)
+    (environment : JavaScript.Environment) (thunk : Unit → ℕ)
+    (represented : Certificate.RepresentsContext host representation environment
+      [("thunk", .unary .unit .natural)] (thunk, ())) :
+    Certificate.Computes host representation environment (Effect.expressionOf body) .natural
+      (thunk ()) :=
+  Certificate.computes_of_lowerBody (context := [("thunk", .unary .unit .natural)])
+    (type := .natural) (meaning := fun values ↦ values.1 ())
+    host representation readers rfl rfl lowered
+    (fun _ member ↦ nomatch member) (fun _ member ↦ nomatch member)
+    (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
+    represented rfl rfl
+
+/-- A tail choice whose branch binds a value lowers to a block of {lit}`if`/`else` that keeps its
+meaning, certified by the kernel of Lean. -/
+example (host : JavaScript.Host)
+    (representation : Certificate.Representation calledInterpretation)
+    (lowering : Effect.TermContext) (readers : lowering.readers = [])
+    (body : TypeScript.Body)
+    (lowered : Effect.lowerBody lowering
+        (.primitive .booleanCond
+          [.bound "flag", .bind "value" (.number 1) (.bound "value"), .number 2]) = .ok body)
+    (environment : JavaScript.Environment) (flag : Bool)
+    (represented : Certificate.RepresentsContext host representation environment
+      [("flag", .boolean)] (flag, ())) :
+    Certificate.Computes host representation environment (Effect.expressionOf body) .natural
+      (cond flag (1 : ℕ) (2 : ℕ)) :=
+  Certificate.computes_of_lowerBody (context := [("flag", .boolean)]) (type := .natural)
+    (meaning := fun values ↦ cond values.1 (1 : ℕ) (2 : ℕ))
+    host representation readers rfl rfl lowered
+    (fun primitive member ↦ by
+      simp only [Core.Term.primitives, Core.Term.primitivesAll, List.append_nil,
+        List.mem_singleton] at member
+      subst member
+      exact Certificate.assumption_booleanCond host representation)
+    (fun _ member ↦ nomatch member)
+    (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
+    represented rfl rfl
+
+/-- A top-level {lit}`Unit → ℕ` declaration is certified at
+{name}`Translator.Certificate.Represents`, and its conclusion composes directly as a
+{name}`Translator.Certificate.Global` hypothesis for callers without any adapter. -/
+example (host : JavaScript.Host)
+    (representation : Certificate.Representation calledInterpretation)
+    (context : Effect.Context) (written : context.mainModule = `Called)
+    (signature : Core.TypeTerm)
+    (plain : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 = .plain)
+    (statement : TypeScript.Statement)
+    (implemented : Effect.implementationOf context [] [] calledReference
+      { text := "", addresses := [] } [] none signature
+      { parameters := ["a"], term := .number 3 } = .ok statement)
+    (environment : JavaScript.Environment) :
+    ∃ value, JavaScript.Declares host environment statement value ∧
+      Certificate.Represents host representation (.unary .unit .natural) value (fun _ ↦ (3 : ℕ)) :=
+  Certificate.represents_of_implementationOf host representation
+    (interpretation := calledInterpretation) (types := [.unit]) (result := .natural)
+    (meaning := fun _ _ ↦ (3 : ℕ))
+    implemented rfl (by rw [written]; rfl) (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
+    (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
+    (fun h ↦ absurd (plain.symm.trans h) (by decide))
+    (fun h ↦ absurd (plain.symm.trans h) (by decide)) (fun _ ↦ rfl) rfl rfl

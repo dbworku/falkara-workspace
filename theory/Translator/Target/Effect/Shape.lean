@@ -217,7 +217,8 @@ def formOf (parameters : List Core.NamedType) (result : Core.TypeTerm) : Functio
       | .mk _ (.stream _) | .mk _ (.sequence _) => true
       | _ => false
     if parameters.getLast?.any isStream then .pipeable
-    else if !rest.isEmpty && !firstType matches .boolean | .natural | .string | .character | .unit &&
+    else if !rest.isEmpty &&
+        !firstType matches .boolean | .natural | .string | .character | .unit &&
         (firstType == result || (headOf firstType).isSome && headOf firstType == headOf result)
     then .dual
     else .plain
@@ -338,8 +339,8 @@ def signatureOf (context : Context) (typeParameters : List String)
     else []
   { typeParameters := ordinary.map (fun name ↦ .mk .inferred name none none) ++ monadParameters ++
       channels ++ unnamed
-    parameters := lowered.map fun (name, _, written) ↦
-      .mk (.identifier name) (some (rename name written))
+    parameters := if isUnitParameters parameters then [] else
+      lowered.map fun (name, _, written) ↦ .mk (.identifier name) (some (rename name written))
     result := resultType
     named := lowered.map fun (name, type, _) ↦
       (typeParameters.filter fun parameter ↦
