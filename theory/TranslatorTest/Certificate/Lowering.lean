@@ -395,17 +395,17 @@ info: [("Falkara.Presentation.Tristimulus.add",
   ("Falkara.Presentation.Chromaticity.ofTristimulus",
     "certified as an arrow function by the assumptions [rationalAdd, optionMap₂, rationalDivide] and the declarations []"),
   ("Falkara.Cli.isPortableFilenameCharacter",
-    "certified as an arrow function by the assumptions [arrayContains] and the declarations [Falkara.Cli.portableFilenameCharacters/0]"),
+    "certified as an arrow function by the assumptions [] and the declarations [Falkara.Cli.portableFilenameCharacters/0]"),
   ("Falkara.Cli.isPortableFilename",
-    "certified as an arrow function by the assumptions [stringCharacters, arrayEvery] and the declarations [Falkara.Cli.maximumFilenameLength/0, Falkara.Cli.isPortableFilenameCharacter/1]"),
+    "certified as an arrow function by the assumptions [] and the declarations [Falkara.Cli.maximumFilenameLength/0, Falkara.Cli.isPortableFilenameCharacter/1]"),
   ("Falkara.Cli.hasLeadingHyphenMinus",
-    "certified as an arrow function by the assumptions [optionAny, arrayHead, stringCharacters] and the declarations []"),
+    "certified as an arrow function by the assumptions [optionAny, arrayHead] and the declarations []"),
   ("Falkara.Cli.hasTrailingPeriod",
-    "certified as an arrow function by the assumptions [optionAny, arrayLast, stringCharacters] and the declarations []"),
+    "certified as an arrow function by the assumptions [optionAny, arrayLast] and the declarations []"),
   ("Falkara.Cli.isReservedName",
-    "certified as an arrow function by the assumptions [arrayContains, stringOfCharacters, arrayMap, characterToUpper, arrayTakeWhile, stringCharacters] and the declarations [Falkara.Cli.reservedNames/0]"),
+    "certified as an arrow function by the assumptions [] and the declarations [Falkara.Cli.reservedNames/0]"),
   ("Falkara.Cli.isFilename",
-    "certified as an arrow function by the assumptions [] and the declarations [Falkara.Cli.isPortableFilename/1, Falkara.Cli.hasLeadingHyphenMinus/1, Falkara.Cli.hasTrailingPeriod/1, Falkara.Cli.isReservedName/1]")]
+    "certified as an arrow function by the assumptions [optionAny, arrayHead, arrayLast] and the declarations [Falkara.Cli.maximumFilenameLength/0, Falkara.Cli.isPortableFilenameCharacter/1, Falkara.Cli.reservedNames/0]")]
 -/
 #guard_msgs in
 #eval show Lean.Elab.TermElabM (List (String × String)) from do

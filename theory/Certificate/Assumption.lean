@@ -22,10 +22,10 @@ representation that the assumptions constrain and the rest by their values in Ja
 every primitive, the assumption of its rule of Effect as a proposition: that the expression that its
 template takes at the expressions of the arguments evaluates to a value that represents the meaning
 of the primitive at the values that those expressions represent. The module proves the assumption of
-every rule whose template is an operator or a literal of JavaScript from the model alone, but for
-the sum and the product of two natural numbers, which may lie beyond $`2^{53}` where the numbers lie
-below it, and derives {name}`Translator.Core.Primitive.rationalQuotient` from its component
-assumptions.
+every rule whose template is an operator, a literal, or a call of a built-in object of JavaScript
+from the model alone, but for the sum and the product of two natural numbers, which may lie beyond
+$`2^{53}` where the numbers lie below it, and derives
+{name}`Translator.Core.Primitive.rationalQuotient` from its component assumptions.
 
 ## Implementation Notes
 
@@ -36,18 +36,19 @@ fragment is represented by the values of JavaScript that the translator writes f
 natural number as a number, a string, a character as the string of its code point, the one value of
 the type of one value as {lit}`undefined`, a list as an array, and a pair without names as an array
 of two elements. A natural number is represented only below $`2^{53}`, where JavaScript holds every
-natural number exactly, and a list only below $`2^{32}` elements, the bound of the length of an
-array of JavaScript, which keeps the length of a list below $`2^{53}` as well. A pair that names its
-fields and a record are represented by every value whose properties of those names represent the
-fields, whatever else it holds, as the lowering writes them as objects and a constructor of a kind
-of system may give a value of its own. A type parameter and a computation are represented as the
-representation gives, a computation by a relation that lifts what represents its values, as the
-model of JavaScript holds no runtime of Effect. A stream, a sequence, a resumption, and a stream or
-a resumption in a monad are values of the host that the host observes by their prefixes alone: every
-prefix that the host takes of the value, or that a computation of the host collects, represents the
-prefix of the meaning, as a value of the host is observed and never compared whole. What represents
-a stream and a sequence is a value of the host by the relation as well, as a function that a stream
-pipes into tells the stream apart from {lit}`undefined`.
+natural number exactly, a list only below $`2^{32}` elements, the bound of the length of an array of
+JavaScript, which keeps the length of a list below $`2^{53}` as well, and a string only below
+$`2^{32}` code points, so that the array of its characters is an array of JavaScript. A pair that
+names its fields and a record are represented by every value whose properties of those names
+represent the fields, whatever else it holds, as the lowering writes them as objects and a
+constructor of a kind of system may give a value of its own. A type parameter and a computation are
+represented as the representation gives, a computation by a relation that lifts what represents its
+values, as the model of JavaScript holds no runtime of Effect. A stream, a sequence, a resumption,
+and a stream or a resumption in a monad are values of the host that the host observes by their
+prefixes alone: every prefix that the host takes of the value, or that a computation of the host
+collects, represents the prefix of the meaning, as a value of the host is observed and never
+compared whole. What represents a stream and a sequence is a value of the host by the relation as
+well, as a function that a stream pipes into tells the stream apart from {lit}`undefined`.
 
 A function is represented by every value whose call, with any value of {lit}`this` and any further
 arguments after its parameters, gives a value that represents the value of the function at values
@@ -105,7 +106,7 @@ mutual
 /-- Tells whether a value of JavaScript represents a value of Lean of a semantic type. -/
 def Represents : (type : SemanticType) → Value → type.Denotation interpretation.types → Prop
   | .rational, value, x => representation.rational value x
-  | .string, value, x => value = .string x
+  | .string, value, x => value = .string x ∧ x.toList.length < 2 ^ 32
   | .boolean, value, x => value = .boolean x
   | .unit, value, _ => value = .undefined
   | .character, value, x => value = .string (String.singleton x)
@@ -479,20 +480,295 @@ theorem assumption_arrayLength : Assumption host representation .arrayLength := 
     rw [← all.length_eq]
     exact lt_trans bound (Nat.pow_lt_pow_right (by decide) (by decide))
 
+/-- A callback that represents a function into the booleans gives, at the elements that represent
+a list, whether the function holds of every element. -/
+private theorem every_of_forall₂ {item : SemanticType} {callback whole : Value}
+    {p : item.Denotation interpretation.types → Bool}
+    (called : ∀ argument x, Represents host representation item argument x → ∀ extra,
+      Calls host callback .undefined (argument :: extra) (.boolean (p x))) :
+    ∀ {index : ℕ} {values : List Value} {xs : List (item.Denotation interpretation.types)},
+      List.Forall₂ (Represents host representation item) values xs →
+      Every host callback whole index values (xs.all p)
+  | _, [], [], .nil => .nil
+  | index, value :: _, x :: _, .cons represents rest => by
+    cases holds : p x
+    · simpa [holds] using
+        Every.stop (rest := _) (holds ▸ called value x represents [.number index, whole])
+    · simpa [holds] using
+        Every.next (holds ▸ called value x represents [.number index, whole])
+          (every_of_forall₂ called rest)
+
+/-- A callback that represents a function gives, at the elements that represent a list, values
+that represent the map of the function over the list. -/
+private theorem maps_of_forall₂ {domain codomain : SemanticType} {callback whole : Value}
+    {f : domain.Denotation interpretation.types → codomain.Denotation interpretation.types}
+    (called : ∀ argument x, Represents host representation domain argument x → ∀ extra,
+      ∃ result, Calls host callback .undefined (argument :: extra) result ∧
+        Represents host representation codomain result (f x)) :
+    ∀ {index : ℕ} {values : List Value} {xs : List (domain.Denotation interpretation.types)},
+      List.Forall₂ (Represents host representation domain) values xs →
+      ∃ results, Maps host callback whole index values results ∧
+        results.length = values.length ∧
+        List.Forall₂ (Represents host representation codomain) results (xs.map f)
+  | _, [], [], .nil => ⟨[], .nil, rfl, .nil⟩
+  | index, value :: _, x :: _, .cons represents rest => by
+    obtain ⟨result, call, resultRepresents⟩ := called value x represents [.number index, whole]
+    obtain ⟨results, maps, length, all⟩ := maps_of_forall₂ called rest
+    exact ⟨result :: results, .cons call maps, by simp [length], .cons resultRepresents all⟩
+
+/-- The rule of the test of every element of a list writes {lit}`xs.every(p)`, so its assumption
+holds in the model. -/
+theorem assumption_arrayEvery : Assumption host representation .arrayEvery := by
+  intro i t _ _ h _
+  rcases i with _ | ⟨item, _ | _⟩ <;> cases t <;> cases h
+  intro _ xs ⟨_, listed, listRepresents⟩ _ p ⟨_, predicate, predicateRepresents⟩ _ w
+  cases writes_eq (primitive := .arrayEvery) rfl w
+  obtain ⟨values, rfl, _, all⟩ := listRepresents
+  refine ⟨_, .method listed rfl (.cons predicate .nil) (.arrayEvery
+    (every_of_forall₂ host representation (fun argument x represents extra ↦ ?_) all)), rfl⟩
+  obtain ⟨_, call, rfl⟩ := predicateRepresents argument x represents .undefined extra (.inl rfl)
+  simpa using call
+
+
+/-- An array whose elements represent a list holds a value that represents a value where the list
+contains it, as the strict equality of the value and every element is the equality of Lean. -/
+private theorem includes?_of_forall₂ {α : Type} {_ : BEq α} {represents : Value → α → Prop}
+    {target : Value} {x : α}
+    (compared : ∀ value y, represents value y → strictlyEqual? target value = some (x == y)) :
+    ∀ {values : List Value} {xs : List α}, List.Forall₂ represents values xs →
+      includes? target values = some (xs.contains x)
+  | [], [], .nil => rfl
+  | value :: _, y :: _, .cons represented rest => by
+    simp only [includes?, compared value y represented, Option.bind_eq_bind, Option.bind_some,
+      List.contains_cons, includes?_of_forall₂ compared rest]
+    cases x == y <;> rfl
+
+/-- Two strings of one code point each are equal where the code points are. -/
+private theorem singleton_beq_singleton (first second : Char) :
+    (String.singleton first == String.singleton second) = (first == second) := by
+  rw [Bool.eq_iff_iff]; simp [String.singleton_inj]
+
+/-- The rule of the membership of a value in a list writes {lit}`xs.includes(x)`, so its assumption
+holds in the model. -/
+theorem assumption_arrayContains : Assumption host representation .arrayContains := by
+  intro i t _ _ h _
+  rcases i with _ | ⟨item, _ | _⟩ <;> cases t <;> try cases h
+  cases item <;> cases h
+  all_goals
+    intro _ xs ⟨_, listed, listRepresents⟩ _ x ⟨target, targeted, targetRepresents⟩ _ w
+    cases writes_eq (primitive := .arrayContains) rfl w
+    obtain ⟨values, rfl, _, all⟩ := listRepresents
+    refine ⟨_, .method listed rfl (.cons targeted .nil) (.arrayIncludes
+      (includes?_of_forall₂ (fun value y represented ↦ ?_) all)), rfl⟩
+  · obtain ⟨rfl, _⟩ := targetRepresents; obtain ⟨rfl, _⟩ := represented; rfl
+  · obtain rfl := targetRepresents; obtain rfl := represented; rfl
+  · obtain rfl := targetRepresents; obtain rfl := represented
+    exact congrArg some (singleton_beq_singleton x y)
+  · obtain ⟨rfl, _⟩ := targetRepresents; obtain ⟨rfl, _⟩ := represented; rfl
+
+/-- The rule of the map of a function over a list writes {lit}`xs.map(f)`, so its assumption holds
+in the model. -/
+theorem assumption_arrayMap : Assumption host representation .arrayMap := by
+  intro i t _ _ h _
+  rcases i with _ | ⟨domain, _ | _⟩ <;> cases t <;> cases h
+  intro _ f ⟨_, mapped, functionRepresents⟩ _ xs ⟨_, listed, listRepresents⟩ _ w
+  cases writes_eq (primitive := .arrayMap) rfl w
+  obtain ⟨values, rfl, bound, all⟩ := listRepresents
+  obtain ⟨results, maps, length, resultsRepresent⟩ := maps_of_forall₂ host representation
+    (callback := _) (whole := .array values) (index := 0)
+    (fun argument x represents extra ↦ by
+      simpa using functionRepresents argument x represents .undefined extra (.inl rfl)) all
+  refine ⟨_, .method listed rfl (.cons mapped .nil) (.arrayMap bound maps), results, rfl, ?_,
+    resultsRepresent⟩
+  rw [length]; exact bound
+
+/-- The strings of one code point each, joined, are the string of the code points. -/
+private theorem intercalate_singleton (characters : List Char) :
+    "".intercalate (characters.map String.singleton) = String.ofList characters := by
+  apply String.ext
+  simp only [String.toList_intercalate, List.map_map, String.toList_ofList]
+  induction characters with
+  | nil => rfl
+  | cons _ rest _ => cases rest <;> simp_all [List.intercalate]
+
+/-- The array of the strings of the code points of the elements of a list of characters. -/
+private theorem stringsOf?_of_forall₂ : ∀ {values : List Value} {characters : List Char},
+    List.Forall₂ (fun value c ↦ value = .string (String.singleton c)) values characters →
+    stringsOf? values = some (characters.map String.singleton)
+  | [], [], .nil => rfl
+  | _ :: _, _ :: _, .cons rfl rest => by simp [stringsOf?, stringsOf?_of_forall₂ rest]
+
+/-- The string of a list of characters holds as many code points as the list holds characters. -/
+private theorem length_toList_ofList (characters : List Char) :
+    (String.ofList characters).toList.length = characters.length := by
+  simp
+
+/-- The rule of the string of a list of characters writes {lit}`cs.join('')`, so its assumption
+holds in the model. -/
+theorem assumption_stringOfCharacters : Assumption host representation .stringOfCharacters := by
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ cs ⟨_, listed, listRepresents⟩ _ w
+  cases writes_eq (primitive := .stringOfCharacters) rfl w
+  obtain ⟨values, rfl, bound, all⟩ := listRepresents
+  refine ⟨_, .method listed rfl (.cons .literal .nil) (.arrayJoin (stringsOf?_of_forall₂ all)),
+    congrArg JavaScript.Value.string (intercalate_singleton cs), ?_⟩
+  exact (length_toList_ofList cs).trans_lt (all.length_eq ▸ bound)
+
+/-- The rule of the characters of a string writes {lit}`globalThis.Array.from(s)`, so its
+assumption holds in the model. -/
+theorem assumption_stringCharacters : Assumption host representation .stringCharacters := by
+  intro i t _ _ h _
+  cases i with
+  | cons _ _ => cases h
+  | nil =>
+    cases t with
+    | array item =>
+      cases item <;> cases h
+      intro _ s ⟨_, stringed, rfl, bound⟩ _ w
+      cases writes_eq (primitive := .stringCharacters) rfl w
+      refine ⟨_, .method .symbol rfl (.cons stringed .nil) (.arrayFrom bound), _, rfl,
+        by simpa using bound, ?_⟩
+      exact List.forall₂_map_left_iff.mpr (List.forall₂_same.mpr fun _ _ ↦ rfl)
+    | _ => cases h
+
+
+/-- The code units of UTF-16 of a character from {lit}`a` to {lit}`z`, and beyond the order of
+{lit}`a` and of {lit}`z` otherwise: whether {lit}`'a' <= c` and {lit}`c <= 'z'` hold of the string
+of a character. -/
+private theorem compare?_letter (character : Char) :
+    compare? .lessEqual (.string "a") (.string (String.singleton character)) =
+        some (decide (97 ≤ character.toNat)) ∧
+      (97 ≤ character.toNat → compare? .lessEqual (.string (String.singleton character))
+        (.string "z") = some (decide (character.toNat ≤ 122))) := by
+  have units : codeUnitsOf (String.singleton character) =
+      if character.toNat < 0x10000 then [character.toNat]
+      else [0xD800 + (character.toNat - 0x10000) / 0x400,
+        0xDC00 + (character.toNat - 0x10000) % 0x400] := by
+    simp [codeUnitsOf]
+  simp only [compare?, units, Option.some.injEq, decide_eq_decide]
+  constructor
+  · split
+    · rw [show codeUnitsOf "a" = [97] from rfl, List.cons_le_cons_iff]; simp; omega
+    · rw [show codeUnitsOf "a" = [97] from rfl, List.cons_le_cons_iff]; simp; omega
+  · intro _
+    split
+    · rw [show codeUnitsOf "z" = [122] from rfl, List.cons_le_cons_iff]; simp; omega
+    · rw [show codeUnitsOf "z" = [122] from rfl, List.cons_le_cons_iff]; simp; omega
+
+/-- The capital of a character other than a letter from {lit}`a` to {lit}`z` is the character. -/
+private theorem toUpper_of_not_letter {character : Char}
+    (outside : ¬(97 ≤ character.toNat ∧ character.toNat ≤ 122)) :
+    character.toUpper = character := by
+  unfold Char.toUpper
+  refine dite_eq_right_iff.mpr fun inside ↦ absurd ?_ outside
+  exact ⟨UInt32.le_iff_toNat_le.mp inside.1, UInt32.le_iff_toNat_le.mp inside.2⟩
+
+/-- The rule of the capital of a character writes
+{lit}`'a' <= c && c <= 'z' ? c.toUpperCase() : c`, so its assumption holds in the model. -/
+theorem assumption_characterToUpper : Assumption host representation .characterToUpper := by
+  intro i t _ _ h _; cases i <;> cases t <;> cases h
+  intro _ (c : Char) ⟨_, evaluated, represents⟩ _ w
+  cases writes_eq (primitive := .characterToUpper) rfl w
+  obtain rfl := represents
+  obtain ⟨atLeast, atMost⟩ := compare?_letter c
+  have unchanged : ¬(97 ≤ c.toNat ∧ c.toNat ≤ 122) →
+      JavaScript.Value.string (String.singleton c) = .string (String.singleton c.toUpper) :=
+    fun outside ↦ by rw [toUpper_of_not_letter outside]
+  by_cases lower : 97 ≤ c.toNat
+  · by_cases upper : c.toNat ≤ 122
+    · refine ⟨_, .conditionalTrue (.andTrue (.compare .literal evaluated
+        (atLeast.trans (by simp [lower]))) (.compare evaluated .literal
+          ((atMost lower).trans (by simp [upper]))))
+        (.method evaluated rfl .nil (.stringToUpperCase (by simp; omega))), ?_⟩
+      change _ = JavaScript.Value.string (String.singleton c.toUpper)
+      congr 1; apply String.ext; simp [String.toList_map]
+    · exact ⟨_, .conditionalFalse (.andTrue (.compare .literal evaluated
+        (atLeast.trans (by simp [lower]))) (.compare evaluated .literal
+          ((atMost lower).trans (by simp [upper])))) evaluated, unchanged (by omega)⟩
+  · exact ⟨_, .conditionalFalse (.andFalse (.compare .literal evaluated
+      (atLeast.trans (by simp [lower])))) evaluated, unchanged (by omega)⟩
+
+/-- The first {lit}`false` among the booleans that a predicate gives at the elements of a list of
+which it fails somewhere lies at the length of the prefix of the elements of which it holds, and
+the elements that represent the list up to that index represent the prefix. -/
+private theorem indexOf?_of_forall₂ {α : Type} {represents : Value → α → Prop} {p : α → Bool} :
+    ∀ {values results : List Value} {xs : List α}, List.Forall₂ represents values xs →
+      List.Forall₂ (fun result x ↦ result = .boolean (p x)) results xs → xs.all p = false →
+      ∃ index, indexOf? (.boolean false) results = some index ∧
+        List.Forall₂ represents (values.take index) (xs.takeWhile p)
+  | _, _, _, .nil, .nil, failed => by simp at failed
+  | _, _, x :: _, .cons represented rest, .cons rfl results, failed => by
+    cases holds : p x
+    · exact ⟨0, by simp [indexOf?, strictlyEqual?], by simp [holds]⟩
+    · obtain ⟨index, found, prefixRepresents⟩ :=
+        indexOf?_of_forall₂ rest results (by simpa [holds] using failed)
+      exact ⟨index + 1, by simp [indexOf?, strictlyEqual?, found],
+        by simpa [holds] using List.Forall₂.cons represented prefixRepresents⟩
+
+/-- The prefix of a list of whose elements a predicate holds throughout is the list. -/
+private theorem takeWhile_of_all {α : Type} {p : α → Bool} :
+    ∀ {xs : List α}, xs.all p = true → xs.takeWhile p = xs
+  | [], _ => rfl
+  | _ :: _, holds => by
+    simp only [List.all_cons, Bool.and_eq_true] at holds
+    simp [List.takeWhile, holds.1, takeWhile_of_all holds.2]
+
+/-- The rule of the prefix of a list of whose elements a predicate holds writes
+{lit}`xs.every(p) ? xs : xs.slice(0, xs.map(p).indexOf(false))`, so its assumption holds in the
+model. -/
+theorem assumption_arrayTakeWhile : Assumption host representation .arrayTakeWhile := by
+  intro i t _ _ h _
+  cases i with
+  | cons _ _ => cases h
+  | nil =>
+    cases t with
+    | array item =>
+      cases h
+      intro _ p ⟨_, predicate, predicateRepresents⟩ _ xs ⟨_, listed, listRepresents⟩ _ w
+      cases writes_eq (primitive := .arrayTakeWhile) rfl w
+      obtain ⟨values, rfl, bound, all⟩ := listRepresents
+      have called : ∀ argument x, Represents host representation item argument x → ∀ extra,
+          Calls host _ .undefined (argument :: extra) (.boolean (p x)) :=
+        fun argument x represents extra ↦ by
+          obtain ⟨_, call, rfl⟩ :=
+            predicateRepresents argument x represents .undefined extra (.inl rfl)
+          simpa using call
+      have every := Evaluates.method (name := "every") listed rfl (.cons predicate .nil)
+        (.arrayEvery (every_of_forall₂ host representation (index := 0) called all))
+      cases holds : (xs : List _).all p
+      · obtain ⟨results, maps, _, resultsRepresent⟩ := maps_of_forall₂ host representation
+          (whole := .array values) (index := 0) (codomain := .boolean)
+          (fun argument x represents extra ↦ ⟨_, called argument x represents extra, rfl⟩) all
+        obtain ⟨index, found, prefixRepresents⟩ := indexOf?_of_forall₂ all
+          (List.forall₂_map_right_iff.mp resultsRepresent :
+            List.Forall₂ (fun result x ↦ Represents host representation .boolean result (p x))
+              results xs) holds
+        refine ⟨_, .conditionalFalse (holds ▸ every) (.method listed rfl
+          (.cons .literal (.cons (.method (.method listed rfl (.cons predicate .nil)
+            (.arrayMap bound maps)) rfl (.cons .literal .nil) (.arrayIndexOf found)) .nil))
+          (.arraySlice bound)), _, rfl,
+          by simpa using (List.length_take_le' index values).trans_lt bound, prefixRepresents⟩
+      · refine ⟨_, .conditionalTrue (holds ▸ every) listed, values, rfl, bound, ?_⟩
+        change List.Forall₂ _ values ((xs : List _).takeWhile p)
+        rw [takeWhile_of_all holds]
+        exact all
+    | _ => cases h
+
 /-- Gives the primitives whose assumptions the certificate proves directly from the JavaScript
 model. -/
 def provedPrimitives : List Primitive :=
   [.booleanTrue, .booleanFalse, .booleanAnd, .booleanNot, .naturalLessEqual, .characterEquals,
     .characterNotEquals, .booleanOr, .booleanCond, .booleanImplies, .booleanExclusiveOr,
     .booleanEquivalent, .booleanDifference, .arrayLength, .naturalEquals, .naturalNotEquals,
-    .naturalLessThan, .naturalSub, .naturalMin, .naturalMax]
+    .naturalLessThan, .naturalSub, .naturalMin, .naturalMax, .arrayEvery, .arrayContains,
+    .arrayMap, .stringOfCharacters, .characterToUpper, .stringCharacters, .arrayTakeWhile]
 
 /-- Every primitive in {name}`provedPrimitives` satisfies its assumption in the JavaScript model. -/
 theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPrimitives) :
     Assumption host representation primitive := by
   simp only [provedPrimitives, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   exacts [assumption_booleanTrue host representation, assumption_booleanFalse host representation,
     assumption_booleanAnd host representation, assumption_booleanNot host representation,
     assumption_naturalLessEqual host representation, assumption_characterEquals host representation,
@@ -503,7 +779,12 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
     assumption_booleanDifference host representation, assumption_arrayLength host representation,
     assumption_naturalEquals host representation, assumption_naturalNotEquals host representation,
     assumption_naturalLessThan host representation, assumption_naturalSub host representation,
-    assumption_naturalMin host representation, assumption_naturalMax host representation]
+    assumption_naturalMin host representation, assumption_naturalMax host representation,
+    assumption_arrayEvery host representation, assumption_arrayContains host representation,
+    assumption_arrayMap host representation, assumption_stringOfCharacters host representation,
+    assumption_characterToUpper host representation,
+    assumption_stringCharacters host representation,
+    assumption_arrayTakeWhile host representation]
 
 /-- Gives the primitives whose assumptions the assumption of a primitive follows from: the three
 that the rule of the total quotient of two rational numbers composes, and the primitive itself

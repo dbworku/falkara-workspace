@@ -335,8 +335,8 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `stringCharacters`
 
 - Read from: `String.toList`
-- Written as: `Array.fromIterable($0)`
-- Assumes: `Array.fromIterable(s)` gives the characters of a well-formed string `s`, one for every code point
+- Written as: `globalThis.Array.from($0)`
+- Assumes: `globalThis.Array.from(s)` gives the characters of a well-formed string `s`, one for every code point
 - Vectors: `Falkara.Translation.Vectors.stringCharacters`
 
 ### `stringOfCharacters`
@@ -440,8 +440,8 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `arrayTakeWhile`
 
 - Read from: `List.takeWhile`
-- Written as: `Array.takeWhile($1, $0)`
-- Assumes: `Array.takeWhile(xs, p)` gives the elements of `xs` before the first of which `p` does not hold
+- Written as: `$1.every($0) ? $1 : $1.slice(0, $1.map($0).indexOf(false))`
+- Assumes: `xs.every(p) ? xs : xs.slice(0, xs.map(p).indexOf(false))` gives the elements of `xs` before the first of which `p` does not hold
 - Vectors: `Falkara.Translation.Vectors.arrayTakeWhile`
 
 ### `arrayMap`

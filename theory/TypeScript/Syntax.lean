@@ -69,6 +69,9 @@ inductive Symbol where
   /-- A declaration that a file of tests makes itself, such as {lit}`tableOf`, which it imports
   from no module. -/
   | declared (member : String)
+  /-- A property of the global object, such as {lit}`Array`, which the file reads as a property of
+  {lit}`globalThis`, as a module of Effect that the file imports may take the same name. -/
+  | global (member : String)
   deriving Repr, DecidableEq
 
 /-- A literal of a value, which a type names as well. -/

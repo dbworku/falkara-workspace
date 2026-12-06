@@ -1454,9 +1454,9 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Array.fromIterable(s)` gives the characters of a well-formed string `s`, one for every code point. */
+  /** Checks that `globalThis.Array.from(s)` gives the characters of a well-formed string `s`, one for every code point. */
   it('stringCharacters', () => {
-    const actual = Array.fromIterable('a😀.');
+    const actual = globalThis.Array.from('a😀.');
     const expected = ['a', '😀', '.'];
     expect(actual).toEqual(expected);
   });
@@ -1470,7 +1470,7 @@ describe('Translation', () => {
 
   /** Checks that `xs.length` is the number of the elements of `xs`. */
   it('arrayLength', () => {
-    const actual = Array.fromIterable('a😀').length;
+    const actual = globalThis.Array.from('a😀').length;
     const expected = 2;
     expect(actual).toEqual(expected);
   });
@@ -1583,7 +1583,7 @@ describe('Translation', () => {
 
   /** Checks that `xs.includes(x)` holds where `x` is an element of `xs`. */
   it('arrayContains', () => {
-    const actual = Array.fromIterable('bc').map((character: string) =>
+    const actual = globalThis.Array.from('bc').map((character: string) =>
       ['a', 'b'].includes(character),
     );
     const expected = [true, false];
@@ -1626,12 +1626,16 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Array.takeWhile(xs, p)` gives the elements of `xs` before the first of which `p` does not hold. */
+  /** Checks that `xs.every(p) ? xs : xs.slice(0, xs.map(p).indexOf(false))` gives the elements of `xs` before the first of which `p` does not hold. */
   it('arrayTakeWhile', () => {
-    const actual = Array.takeWhile(
-      Array.fromIterable('a.b.c'),
-      (character: string) => character !== '.',
-    );
+    const actual = globalThis.Array.from('a.b.c').every((character: string) => character !== '.')
+      ? globalThis.Array.from('a.b.c')
+      : globalThis.Array.from('a.b.c').slice(
+          0,
+          globalThis.Array.from('a.b.c')
+            .map((character: string) => character !== '.')
+            .indexOf(false),
+        );
     const expected = ['a'];
     expect(actual).toEqual(expected);
   });
@@ -1656,14 +1660,14 @@ describe('Translation', () => {
 
   /** Checks that `a === b` holds where the characters `a` and `b` are one. */
   it('characterEquals', () => {
-    const actual = Array.fromIterable('aA').map((character: string) => character === 'a');
+    const actual = globalThis.Array.from('aA').map((character: string) => character === 'a');
     const expected = [true, false];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `a !== b` holds where the characters `a` and `b` differ. */
   it('characterNotEquals', () => {
-    const actual = Array.fromIterable('aA').map((character: string) => character !== 'a');
+    const actual = globalThis.Array.from('aA').map((character: string) => character !== 'a');
     const expected = [false, true];
     expect(actual).toEqual(expected);
   });

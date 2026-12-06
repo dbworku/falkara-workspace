@@ -36,13 +36,14 @@ def Documentation.print (documentation : Documentation) : String :=
   else s!"/**\n * {text}\n *\n\
     {String.join (documentation.addresses.map (s!" * @see {escape ·}\n"))} */\n"
 
-/-- Gives the text of a symbol: the name of its member after the namespace of its module, and the
-name of a declaration of the file alone. -/
+/-- Gives the text of a symbol: the name of its member after the namespace of its module, the name
+of a declaration of the file alone, and a property of the global object after {lit}`globalThis`. -/
 def Symbol.print : Symbol → String
   | .effect qualifier member => s!"{qualifier}.{member}"
   | .theory qualifier _ member => s!"{qualifier}.{member}"
   | .package qualifier _ member => s!"{qualifier}.{member}"
   | .declared member => member
+  | .global member => s!"globalThis.{member}"
 
 /-- Gives the text of a literal, a string with every backslash, quote, and line break escaped, and a
 string of lines with every backslash, backtick, and opening of a substitution escaped. -/

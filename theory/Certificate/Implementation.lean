@@ -219,7 +219,7 @@ theorem representsFunction_of_closure {environment : Environment} {names : List 
         subst bound
         exact .closure (bindParameters?_of_named writtenNamed argsLength)
           (finished arguments represented result evaluated)
-      | host notClosure _ => exact absurd rfl (notClosure _ _ _)⟩) .nil (fun _ _ _ ↦ represents)
+      | host notClosure _ _ => exact absurd rfl (notClosure _ _ _)⟩) .nil (fun _ _ _ ↦ represents)
 
 /-- The block constants declared by unpacking rest-array elements before a tail of statements are
 the unpacked parameter names followed by the constants declared by the tail. -/
@@ -567,7 +567,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
       refine ⟨.inl rfl, fun res called ↦ ?_⟩
       have lenEq : allArgs.length = body.parameters.length := rep.length_eq.symm.trans typed
       cases called with
-      | host nc _ => exact absurd rfl (nc _ _ _)
+      | host nc _ _ => exact absurd rfl (nc _ _ _)
       | closure bound evalBody =>
         rw [bindParameters?_of_named parameters lenEq, Option.some.injEq] at bound
         subst bound

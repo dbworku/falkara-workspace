@@ -461,7 +461,7 @@ character: string,
 export const isPortableFilename = (
 name: string,
 ): boolean => {
-const characters = Array.fromIterable(name);
+const characters = globalThis.Array.from(name);
 return 1 <= characters.length && characters.length <= maximumFilenameLength && characters.every((character) => isPortableFilenameCharacter(character));
 };
 
@@ -472,7 +472,7 @@ return 1 <= characters.length && characters.length <= maximumFilenameLength && c
  */
 export const hasLeadingHyphenMinus = (
 name: string,
-): boolean => Option.exists(Array.head(Array.fromIterable(name)), (character) => character === '-');
+): boolean => Option.exists(Array.head(globalThis.Array.from(name)), (character) => character === '-');
 
 /**
  * Tells whether a name ends with a period, which Windows drops from the name of a file or a directory.
@@ -481,7 +481,7 @@ name: string,
  */
 export const hasTrailingPeriod = (
 name: string,
-): boolean => Option.exists(Array.last(Array.fromIterable(name)), (character) => character === '.');
+): boolean => Option.exists(Array.last(globalThis.Array.from(name)), (character) => character === '.');
 
 /**
  * Tells whether a name is one that Windows reserves for a device, alone or followed by an extension, in either case.
@@ -490,7 +490,10 @@ name: string,
  */
 export const isReservedName = (
 name: string,
-): boolean => reservedNames.includes(Array.takeWhile(Array.fromIterable(name), (character) => character !== '.').map((character) => 'a' <= character && character <= 'z' ? character.toUpperCase() : character).join(''));
+): boolean => {
+const characters = globalThis.Array.from(name);
+return reservedNames.includes((characters.every((character) => character !== '.') ? characters : characters.slice(0, characters.map((character) => character !== '.').indexOf(false))).map((character) => 'a' <= character && character <= 'z' ? character.toUpperCase() : character).join(''));
+};
 
 /**
  * Tells whether a name is a filename that names a file or a directory in the same way on every system, a portable filename that starts with no hyphen-minus, ends with no period, and is no name that Windows reserves.
@@ -499,7 +502,10 @@ name: string,
  */
 export const isFilename = (
 name: string,
-): boolean => isPortableFilename(name) && !hasLeadingHyphenMinus(name) && !hasTrailingPeriod(name) && !isReservedName(name);
+): boolean => {
+const characters = globalThis.Array.from(name);
+return 1 <= characters.length && characters.length <= maximumFilenameLength && characters.every((character) => isPortableFilenameCharacter(character)) && !Option.exists(Array.head(characters), (character) => character === '-') && !Option.exists(Array.last(characters), (character) => character === '.') && !reservedNames.includes((characters.every((character) => character !== '.') ? characters : characters.slice(0, characters.map((character) => character !== '.').indexOf(false))).map((character) => 'a' <= character && character <= 'z' ? character.toUpperCase() : character).join(''));
+};
 
 /**
  * A schema that decodes a filename from a string, failing where the string would name a file or a directory differently on some system.

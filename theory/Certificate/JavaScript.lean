@@ -49,9 +49,35 @@ to.
 
 A value that the model does not make itself, such as a rational number of Effect or a function of a
 module, is a value of the host, and the host gives the value of every name that a file imports, the
-call of every function that is no arrow function of the model, and every property of a value that
-is no literal object. So the model holds nothing of Effect, and every statement about Effect lies
-in the assumptions of the rules.
+call of every function that is neither an arrow function nor a built-in object of the model, and
+every property of a value that is no literal object but those of the arrays, the strings, and the
+built-in objects that the model gives. So the model holds nothing of Effect, and every statement
+about Effect lies in the assumptions of the rules.
+
+The model gives the built-in objects that the rules of the primitives on plain data call, each as
+the clause of ECMA-262 of its name states it for the values that the model holds, and no program
+replaces them, as no file that the translator writes changes a built-in object: the constructor
+{lit}`Array`, which a file reads from {lit}`globalThis`, and its function {lit}`Array.from` at a
+string alone, whose iterator, {lit}`String.prototype[Symbol.iterator]`, gives the string of every
+code point in order; the methods {lit}`Array.prototype.every` and {lit}`Array.prototype.map` at a
+callback alone, which they call with {lit}`undefined` as {lit}`this` and with the element, its
+index, and the array, {lit}`every` up to the first element at which the callback gives
+{lit}`false` and {lit}`map` at every element; the methods {lit}`Array.prototype.includes` and
+{lit}`Array.prototype.indexOf` at a value alone, by the strict equality of the value and each
+element in order, which equals the comparison {lit}`SameValueZero` of {lit}`includes` at two values
+of one primitive kind, as the model holds no {lit}`NaN`; the method {lit}`Array.prototype.join` at
+a string, on an array of strings; the method {lit}`Array.prototype.slice` at two numbers; and the
+method {lit}`String.prototype.toUpperCase` on a string of code points below $`2^{7}`, where the
+default case conversion of Unicode maps every letter from {lit}`a` to {lit}`z` to its capital and
+keeps every other code point, as {name}`Char.toUpper` does.
+
+The built-in objects give fewer values than JavaScript as well: {lit}`every` only where the callback
+gives a boolean, which JavaScript converts from any value, {lit}`indexOf` only where an element
+equals the value, as the index {lit}`-1` that JavaScript gives otherwise is no natural number, and
+{lit}`Array.from`, {lit}`map`, and {lit}`slice` only where the array that they give holds fewer
+than $`2^{32}` elements, which JavaScript refuses beyond. The model takes the callback of
+{lit}`every` and {lit}`map` as a function, as the type check of TypeScript refuses a call whose
+callback is no function, which JavaScript refuses even on an empty array.
 
 A number of the model is a natural number and a string a string of Lean, a list of code points, as
 JavaScript holds a natural number exactly below $`2^{53}` and every string that Lean holds as a
@@ -80,6 +106,28 @@ namespace Translator.JavaScript
 
 open TypeScript
 
+/-- A built-in object of ECMAScript whose behavior the model gives. -/
+inductive Intrinsic where
+  /-- The constructor {lit}`Array`. -/
+  | array
+  /-- The function {lit}`Array.from`. -/
+  | arrayFrom
+  /-- The method {lit}`every` of the arrays. -/
+  | arrayEvery
+  /-- The method {lit}`includes` of the arrays. -/
+  | arrayIncludes
+  /-- The method {lit}`map` of the arrays. -/
+  | arrayMap
+  /-- The method {lit}`join` of the arrays. -/
+  | arrayJoin
+  /-- The method {lit}`slice` of the arrays. -/
+  | arraySlice
+  /-- The method {lit}`indexOf` of the arrays. -/
+  | arrayIndexOf
+  /-- The method {lit}`toUpperCase` of the strings. -/
+  | stringToUpperCase
+  deriving DecidableEq
+
 /-- A value of JavaScript. -/
 inductive Value where
   /-- The value {lit}`undefined`. -/
@@ -98,6 +146,8 @@ inductive Value where
   | object (properties : List (String × Value))
   /-- An arrow function by the environment it closes over, its parameters, and its body. -/
   | closure (environment : List (String × Value)) (parameters : List Parameter) (body : Body)
+  /-- A built-in object whose behavior the model gives. -/
+  | intrinsic (intrinsic : Intrinsic)
   /-- A value that the host makes, which the model does not look into. -/
   | host (identity : ℕ)
 
@@ -114,11 +164,28 @@ structure Host where
   /-- The value of a property of a value that is no literal object. -/
   member : Value → String → Value → Prop
 
+/-- Gives the value of a name that a file imports or reads from the global object: the constructor
+{lit}`Array` its intrinsic, and the host the value of every other. -/
+def Host.symbolValue (host : Host) : Symbol → Value
+  | .global "Array" => .intrinsic .array
+  | symbol => host.symbol symbol
+
 /-- Tells whether a value holds a property of a name of a value: a literal object the value of its
-property, and the host every other value. -/
+property, an array its length and the intrinsics of its methods {lit}`every`, {lit}`includes`,
+{lit}`map`, {lit}`join`, {lit}`slice`, and {lit}`indexOf`, a string the intrinsic
+of its method {lit}`toUpperCase`, the constructor {lit}`Array` the intrinsic of its function
+{lit}`from`, and the host every other value. -/
 def Host.Property (host : Host) : Value → String → Value → Prop
   | .object properties, name, value => properties.lookup name = some value
   | .array values, "length", value => value = .number values.length
+  | .array _, "every", value => value = .intrinsic .arrayEvery
+  | .array _, "includes", value => value = .intrinsic .arrayIncludes
+  | .array _, "map", value => value = .intrinsic .arrayMap
+  | .array _, "join", value => value = .intrinsic .arrayJoin
+  | .array _, "slice", value => value = .intrinsic .arraySlice
+  | .array _, "indexOf", value => value = .intrinsic .arrayIndexOf
+  | .string _, "toUpperCase", value => value = .intrinsic .stringToUpperCase
+  | .intrinsic .array, "from", value => value = .intrinsic .arrayFrom
   | other, name, value => host.member other name value
 
 /-- Gives the value of a literal. -/
@@ -161,6 +228,26 @@ def compare? : BinaryOperator → Value → Value → Option Bool
   | .strictEquals, left, right => strictlyEqual? left right
   | .strictNotEquals, left, right => (strictlyEqual? left right).map (!·)
   | _, _, _ => none
+
+/-- Gives whether an array holds a value, by the strict equality of the value and each element in
+order up to the first that equals it, or none where a comparison before it has no value in the
+model. -/
+def includes? (target : Value) : List Value → Option Bool
+  | [] => some false
+  | value :: rest => do if ← strictlyEqual? target value then return true else includes? target rest
+
+/-- Gives the index of the first element of an array that is strictly equal to a value, or none
+where no element is or a comparison before it has no value in the model. -/
+def indexOf? (target : Value) : List Value → Option ℕ
+  | [] => none
+  | value :: rest => do
+    if ← strictlyEqual? target value then return 0 else return (← indexOf? target rest) + 1
+
+/-- Gives the strings that the elements of an array are, or none where an element is no string. -/
+def stringsOf? : List Value → Option (List String)
+  | [] => some []
+  | .string value :: rest => (value :: ·) <$> stringsOf? rest
+  | _ :: _ => none
 
 /-- Gives the exact number that an arithmetic operator gives at two numbers, or none where the
 exact number is no natural number or the operator is no arithmetic operator: the sum, the
@@ -244,7 +331,7 @@ inductive Evaluates (host : Host) : Environment → Expression → Value → Pro
     environment.lookup name = some value → Evaluates host environment (.identifier name) value
   /-- A name that a file imports the value that the host gives it. -/
   | symbol {environment : Environment} {symbol : Symbol} :
-    Evaluates host environment (.symbol symbol) (host.symbol symbol)
+    Evaluates host environment (.symbol symbol) (host.symbolValue symbol)
   /-- A literal its value. -/
   | literal {environment : Environment} {literal : Literal} :
     Evaluates host environment (.literal literal) (.ofLiteral literal)
@@ -394,10 +481,85 @@ inductive Calls (host : Host) : Value → Value → List Value → Value → Pro
     bindParameters? parameters arguments = some bound →
     EvaluatesBody host (bound ++ captured) body result →
     Calls host (.closure captured parameters body) this arguments result
+  /-- The function {lit}`from` of the constructor {lit}`Array` at a string with fewer than
+  $`2^{32}` code points the array of the strings of its code points, in order. -/
+  | arrayFrom {string : String} :
+    string.toList.length < 2 ^ 32 →
+    Calls host (.intrinsic .arrayFrom) (.intrinsic .array) [.string string]
+      (.array (string.toList.map fun character ↦ .string (String.singleton character)))
+  /-- The method {lit}`every` of an array at a callback whether the callback gives {lit}`true` at
+  every element, up to the first at which it gives {lit}`false`. -/
+  | arrayEvery {values : List Value} {callback : Value} {result : Bool} :
+    Every host callback (.array values) 0 values result →
+    Calls host (.intrinsic .arrayEvery) (.array values) [callback] (.boolean result)
+  /-- The method {lit}`includes` of an array at a value whether an element equals the value. -/
+  | arrayIncludes {values : List Value} {target : Value} {result : Bool} :
+    includes? target values = some result →
+    Calls host (.intrinsic .arrayIncludes) (.array values) [target] (.boolean result)
+  /-- The method {lit}`map` of an array of fewer than $`2^{32}` elements at a callback the array of
+  the values that the callback gives at its elements, in order. -/
+  | arrayMap {values : List Value} {callback : Value} {results : List Value} :
+    values.length < 2 ^ 32 → Maps host callback (.array values) 0 values results →
+    Calls host (.intrinsic .arrayMap) (.array values) [callback] (.array results)
+  /-- The method {lit}`join` of an array of strings at a string the strings of the array with the
+  string between every two of them. -/
+  | arrayJoin {values : List Value} {separator : String} {strings : List String} :
+    stringsOf? values = some strings →
+    Calls host (.intrinsic .arrayJoin) (.array values) [.string separator]
+      (.string (separator.intercalate strings))
+  /-- The method {lit}`slice` of an array of fewer than $`2^{32}` elements at two numbers the
+  elements from the first index up to the second, the end of the array where the second lies
+  past it. -/
+  | arraySlice {values : List Value} {start finish : ℕ} :
+    values.length < 2 ^ 32 →
+    Calls host (.intrinsic .arraySlice) (.array values) [.number start, .number finish]
+      (.array ((values.drop start).take (finish - start)))
+  /-- The method {lit}`indexOf` of an array at a value the index of the first element that equals
+  the value. -/
+  | arrayIndexOf {values : List Value} {target : Value} {index : ℕ} :
+    indexOf? target values = some index →
+    Calls host (.intrinsic .arrayIndexOf) (.array values) [target] (.number index)
+  /-- The method {lit}`toUpperCase` of a string of code points below $`2^{7}` the string of their
+  capitals, as {name}`Char.toUpper` gives them. -/
+  | stringToUpperCase {string : String} {arguments : List Value} :
+    (∀ character ∈ string.toList, character.toNat < 2 ^ 7) →
+    Calls host (.intrinsic .stringToUpperCase) (.string string) arguments
+      (.string (string.map Char.toUpper))
   /-- Every other function the value that the host gives its call. -/
   | host {function this : Value} {arguments : List Value} {result : Value} :
     (∀ captured parameters body, function ≠ .closure captured parameters body) →
+    (∀ intrinsic, function ≠ .intrinsic intrinsic) →
     host.call function this arguments result → Calls host function this arguments result
+
+/-- Whether a callback gives {lit}`true` at every element of an array from an index on, up to the
+first element at which it gives {lit}`false`, each called with {lit}`undefined` as {lit}`this` and
+with the element, its index, and the whole array. -/
+inductive Every (host : Host) : Value → Value → ℕ → List Value → Bool → Prop
+  /-- No elements {lit}`true`. -/
+  | nil {callback whole : Value} {index : ℕ} : Every host callback whole index [] true
+  /-- An element at which the callback gives {lit}`false` {lit}`false`, without the rest. -/
+  | stop {callback whole : Value} {index : ℕ} {value : Value} {rest : List Value} :
+    Calls host callback .undefined [value, .number index, whole] (.boolean false) →
+    Every host callback whole index (value :: rest) false
+  /-- An element at which the callback gives {lit}`true` what the rest give. -/
+  | next {callback whole : Value} {index : ℕ} {value : Value} {rest : List Value}
+    {result : Bool} :
+    Calls host callback .undefined [value, .number index, whole] (.boolean true) →
+    Every host callback whole (index + 1) rest result →
+    Every host callback whole index (value :: rest) result
+
+/-- The values that a callback gives at the elements of an array from an index on, in order, each
+called with {lit}`undefined` as {lit}`this` and with the element, its index, and the whole
+array. -/
+inductive Maps (host : Host) : Value → Value → ℕ → List Value → List Value → Prop
+  /-- No elements no values. -/
+  | nil {callback whole : Value} {index : ℕ} : Maps host callback whole index [] []
+  /-- The value at the first element before those at the rest. -/
+  | cons {callback whole : Value} {index : ℕ} {value result : Value}
+    {rest results : List Value} :
+    Calls host callback .undefined [value, .number index, whole] result →
+    Maps host callback whole (index + 1) rest results →
+    Maps host callback whole index (value :: rest) (result :: results)
 
 /-- The value that the body of an arrow function gives in an environment. -/
 inductive EvaluatesBody (host : Host) : Environment → Body → Value → Prop

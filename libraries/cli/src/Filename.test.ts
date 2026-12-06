@@ -1,6 +1,5 @@
 // Written by the translator from `Falkara.Cli.Filename`, so every change by hand is lost when the translator runs.
 import { describe, expect, it } from '@effect/vitest';
-import { Array } from 'effect';
 
 import * as Filename from '#src/Filename';
 
@@ -84,7 +83,7 @@ describe('Filename', () => {
 
   /** Checks the value that the kernel of Lean computes for whether a letter, a digit, a period, an underscore, a hyphen-minus, a space, a slash, and a character beyond the units of UTF-16 are portable filename characters. */
   it('isPortableFilenameCharacter', () => {
-    const actual = Array.fromIterable('z9._- /😀').map((character: string) =>
+    const actual = globalThis.Array.from('z9._- /😀').map((character: string) =>
       Filename.isPortableFilenameCharacter(character),
     );
     const expected = [true, true, true, true, true, false, false, false];

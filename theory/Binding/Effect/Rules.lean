@@ -80,11 +80,22 @@ the channel ends with.
 
 A boolean is {lit}`true` or {lit}`false`, structurally, a natural number a number, a character a
 string of one code point, a string a string, and a list an array, as Effect takes an array for a
-list. Pure array operations ({lit}`.length`, {lit}`.every`, {lit}`.includes`, {lit}`.map`,
-{lit}`.join('')`) use native {lit}`ReadonlyArray` properties and methods, while {lit}`Array.head`,
-{lit}`Array.last`, {lit}`Array.takeWhile`, and {lit}`Array.fromIterable` come from Effect. The order
-of natural numbers, boolean operators, character equality, and ASCII {lit}`toUpperCase` are operators
-of TypeScript.
+list. An operation on plain data is the JavaScript of the language itself, whose model proves its
+rule: the length, {lit}`every`, {lit}`includes`, {lit}`map`, and {lit}`join('')` of an array, the
+characters of a string by {lit}`globalThis.Array.from`, as the module {lit}`Array` of Effect that a
+file imports takes the name {lit}`Array`, the capital of a character by {lit}`toUpperCase` between
+{lit}`a` and {lit}`z`, the operators of the order, of the equality, and of the booleans, and the
+prefix of a list of whose elements a predicate holds by {lit}`every`, {lit}`slice`, {lit}`map`, and
+{lit}`indexOf`, as an array of JavaScript has no method of the prefix: the whole list where the
+predicate holds of every element, and else the elements before the first {lit}`false` of the map.
+
+The first and the last element of a list are an option, which {lit}`Array.head` and
+{lit}`Array.last` of Effect give, as Effect gives the options, and an option that a rule built of
+an element read by its index would hold the type of the element or {lit}`undefined`, which
+TypeScript gives an element read by its index. Every function of the options and of the sums, such
+as {lit}`Option.exists`, {lit}`Option.getOrElse`, {lit}`Option.map`, {lit}`Option.zipWith`, and
+{lit}`Result.map`, is that of Effect, as Effect gives the types of the domain with their
+operations, so the rule names the operation of Effect rather than reading the tag of an option.
 
 The equality, the order, and the arithmetic of the natural numbers are the operators of numbers of
 TypeScript. The difference takes 0 where the subtrahend is the greater, {lit}`b <= a ? a - b : 0`,
@@ -258,9 +269,9 @@ def rule : Core.Primitive → Target.Rule
         ends where `c` ends, without its result")
   | .booleanTrue => .implemented (.literal (.boolean true)) .structural
   | .booleanFalse => .implemented (.literal (.boolean false)) .structural
-  | .stringCharacters => .implemented (call "Array" "fromIterable" [.argument 0])
-      (.assumption "`Array.fromIterable(s)` gives the characters of a well-formed string `s`, one \
-        for every code point")
+  | .stringCharacters => .implemented (.method (.symbol (.global "Array")) "from" [.argument 0])
+      (.assumption "`globalThis.Array.from(s)` gives the characters of a well-formed string `s`, \
+        one for every code point")
   | .stringOfCharacters => .implemented (.method (.argument 0) "join" [.literal (.string "")])
       (.assumption "`cs.join('')` is the string of the characters `cs`")
   | .arrayLength => .implemented (.member (.argument 0) "length")
@@ -300,9 +311,13 @@ def rule : Core.Primitive → Target.Rule
       (.assumption "`Array.last(xs)` holds the last element of `xs`, and none where `xs` is empty")
   | .optionAny => .implemented (call "Option" "exists" [.argument 1, .argument 0])
       (.assumption "`Option.exists(o, p)` holds where `o` holds a value of which `p` holds")
-  | .arrayTakeWhile => .implemented (call "Array" "takeWhile" [.argument 1, .argument 0])
-      (.assumption "`Array.takeWhile(xs, p)` gives the elements of `xs` before the first of which \
-        `p` does not hold")
+  | .arrayTakeWhile => .implemented
+      (.conditional (.method (.argument 1) "every" [.argument 0]) (.argument 1)
+        (.method (.argument 1) "slice" [.literal (.number 0),
+          .method (.method (.argument 1) "map" [.argument 0]) "indexOf"
+            [.literal (.boolean false)]]))
+      (.assumption "`xs.every(p) ? xs : xs.slice(0, xs.map(p).indexOf(false))` gives the elements \
+        of `xs` before the first of which `p` does not hold")
   | .arrayMap => .implemented (.method (.argument 1) "map" [.argument 0])
       (.assumption "`xs.map(f)` gives `f` of every element of `xs`, in order")
   | .characterToUpper => .implemented

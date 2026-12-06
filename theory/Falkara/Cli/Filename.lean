@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -18,8 +18,10 @@ directory it starts at, as such a filename is neither dot nor dot-dot.
 ## Implementation Notes
 
 A filename is a subtype of a string by a condition that gives a boolean, as the kernel of Lean
-computes the condition. The condition joins four conditions, each of which states the item of a
-single work, so a theorem of a filename rests on the condition it needs alone.
+computes the condition. The four conditions of a filename each state the item of a single work and
+read the characters of a name on their own, while the condition of a filename reads them once and
+checks the four on them, which equals their conjunction, so a theorem of a filename rests on the
+condition it needs alone.
 
 The conditions read a name as a list of characters, as the kernel of Lean reduces a list and gets
 stuck on the functions of a string that walk its bytes, such as {name}`String.all`. The portable
@@ -103,8 +105,9 @@ extension, in either case.
 
 [{cite "microsoft2024naming"}[naming-conventions]](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions) -/
 def isReservedName (name : String) : Bool :=
+  let characters := name.toList
   reservedNames.contains
-    (String.ofList ((name.toList.takeWhile fun character ↦ character != '.').map
+    (String.ofList ((characters.takeWhile fun character ↦ character != '.').map
       fun character ↦ character.toUpper))
 
 /-- Tells whether a name is a filename that names a file or a directory in the same way on every
@@ -113,8 +116,14 @@ that Windows reserves.
 
 {cite "ieee2024posix"}[3.146] -/
 def isFilename (name : String) : Bool :=
-  isPortableFilename name && !hasLeadingHyphenMinus name && !hasTrailingPeriod name &&
-    !isReservedName name
+  let characters := name.toList
+  1 ≤ characters.length && characters.length ≤ maximumFilenameLength &&
+    (characters.all fun character ↦ isPortableFilenameCharacter character) &&
+    !(characters.head?.any fun character ↦ character == '-') &&
+    !(characters.getLast?.any fun character ↦ character == '.') &&
+    !reservedNames.contains
+      (String.ofList ((characters.takeWhile fun character ↦ character != '.').map
+        fun character ↦ character.toUpper))
 
 /-- A filename that names a file or a directory in the same way on every system.
 
@@ -132,7 +141,8 @@ theorem isFilename_iff (name : String) :
     isFilename name = true ↔
       isPortableFilename name = true ∧ hasLeadingHyphenMinus name = false ∧
         hasTrailingPeriod name = false ∧ isReservedName name = false := by
-  simp only [isFilename, Bool.and_eq_true, Bool.not_eq_true', and_assoc]
+  simp only [isFilename, isPortableFilename, hasLeadingHyphenMinus, hasTrailingPeriod,
+    isReservedName, Bool.and_eq_true, Bool.not_eq_true', and_assoc]
 
 /-- Dot is no filename, as it ends with a period.
 
