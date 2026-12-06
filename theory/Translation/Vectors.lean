@@ -74,14 +74,17 @@ The functions of the strings, the characters, the lists, the natural numbers, an
 vectors that the usual wrong rule fails: a string of a character beyond the units of UTF-16, which a
 target that splits a string into its units fails, the capitals of letters beyond {lit}`a` to
 {lit}`z`, which a target that capitalizes every letter fails, a predicate that fails at the last
-element and a list that is empty, and a prefix that ends at the first element of which the predicate
-fails, which a target that filters fails. A boolean, a character, and a natural number that a vector
-compares come from the elements of a list that a function maps, so that a target compares no two
-literals, which TypeScript refuses where they are different strings. The sum and the product of two
-natural numbers take a number near $`2^{53}`, which a target that computes in fewer bits fails, the
-truncated difference a subtrahend greater than the minuend, which a target that gives a negative
-number fails, and the choice by a boolean takes vectors of its readings, a choice by a decided
-proposition, one whose branches take its proof, and a match by literals. -/
+element and a list that is empty, a prefix that ends at the first element of which the predicate
+fails, which a target that filters fails, a left fold whose function tells its two parameters and
+the order of the elements apart, which a target that folds from the right or swaps the parameters
+fails, and a string followed by a character, which a target that puts the character first fails. A
+boolean, a character, and a natural number that a vector compares come from the elements of a list
+that a function maps, so that a target compares no two literals, which TypeScript refuses where they
+are different strings. The sum and the product of two natural numbers take a number near $`2^{53}`,
+which a target that computes in fewer bits fails, the truncated difference a subtrahend greater than
+the minuend, which a target that gives a negative number fails, and the choice by a boolean takes
+vectors of its readings, a choice by a decided proposition, one whose branches take its proof, and a
+match by literals. -/
 
 @[expose] public section
 
@@ -522,6 +525,16 @@ def naturalMin : List ℕ := [2, 5].map fun (number : ℕ) ↦ min number 3
 /-- The greater of 2 and 3 and of 5 and 3. -/
 def naturalMax : List ℕ := [2, 5].map fun (number : ℕ) ↦ max number 3
 
+/-- The left folds from 5 of the list of 1, 2, and 3 and of the empty list by doubling the value
+before and adding the element. -/
+def arrayFoldl : List ℕ :=
+  [[1, 2, 3], []].map fun (numbers : List ℕ) ↦
+    numbers.foldl (fun accumulator number ↦ accumulator * 2 + number) 5
+
+/-- The empty string and the string of the letter {lit}`a`, each followed by the letter
+{lit}`b`. -/
+def stringPush : List String := ["", "a"].map fun (string : String) ↦ string.push 'b'
+
 /-- The distances of 1 and of 4 from 3, by a choice by a decided proposition of their order. -/
 def choiceByProposition : List ℕ :=
   [1, 4].map fun (number : ℕ) ↦ if number < 3 then 3 - number else number - 3
@@ -639,6 +652,8 @@ translation_vector naturalSub Falkara.Translation.Vectors.naturalSub
 translation_vector naturalMul Falkara.Translation.Vectors.naturalMul
 translation_vector naturalMin Falkara.Translation.Vectors.naturalMin
 translation_vector naturalMax Falkara.Translation.Vectors.naturalMax
+translation_vector arrayFoldl Falkara.Translation.Vectors.arrayFoldl
+translation_vector stringPush Falkara.Translation.Vectors.stringPush
 translation_vector booleanCond Falkara.Translation.Vectors.choiceByProposition
 translation_vector booleanCond Falkara.Translation.Vectors.choiceByProof
 translation_vector booleanCond Falkara.Translation.Vectors.choiceByLiterals

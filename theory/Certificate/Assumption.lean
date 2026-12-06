@@ -24,7 +24,8 @@ template takes at the expressions of the arguments evaluates to a value that rep
 of the primitive at the values that those expressions represent. The module proves the assumption of
 every rule whose template is an operator, a literal, or a call of a built-in object of JavaScript
 from the model alone, but for the sum and the product of two natural numbers, which may lie beyond
-$`2^{53}` where the numbers lie below it, and derives
+$`2^{53}` where the numbers lie below it, and the string of a string followed by a character, which
+may hold $`2^{32}` code points where the string holds fewer, and derives
 {name}`Translator.Core.Primitive.rationalQuotient` from its component assumptions.
 
 ## Implementation Notes
@@ -603,6 +604,47 @@ theorem assumption_arrayMap : Assumption host representation .arrayMap := by
     resultsRepresent⟩
   rw [length]; exact bound
 
+/-- A callback that represents a function of two parameters gives, from a value that represents an
+initial value on, at the elements that represent a list, a value that represents the left fold of
+the function over the list from the initial value. -/
+private theorem reduces_of_forall₂ {accumulator item : SemanticType} {callback whole : Value}
+    {f : accumulator.Denotation interpretation.types → item.Denotation interpretation.types →
+      accumulator.Denotation interpretation.types}
+    (called : ∀ before y, Represents host representation accumulator before y →
+      ∀ argument x, Represents host representation item argument x → ∀ extra,
+        ∃ result, Calls host callback .undefined (before :: argument :: extra) result ∧
+          Represents host representation accumulator result (f y x)) :
+    ∀ {index : ℕ} {initial : Value} {y : accumulator.Denotation interpretation.types}
+      {values : List Value} {xs : List (item.Denotation interpretation.types)},
+      Represents host representation accumulator initial y →
+      List.Forall₂ (Represents host representation item) values xs →
+      ∃ result, Reduces host callback whole index initial values result ∧
+        Represents host representation accumulator result (xs.foldl f y)
+  | _, _, _, [], [], represented, .nil => ⟨_, .nil, represented⟩
+  | index, initial, y, value :: _, x :: _, represented, .cons elementRepresents rest => by
+    obtain ⟨next, call, nextRepresents⟩ :=
+      called initial y represented value x elementRepresents [.number index, whole]
+    obtain ⟨result, reduces, resultRepresents⟩ := reduces_of_forall₂ called nextRepresents rest
+    exact ⟨result, .cons call reduces, resultRepresents⟩
+
+/-- The rule of the left fold of a list writes {lit}`xs.reduce(f, a)`, so its assumption holds in
+the model. -/
+theorem assumption_arrayFoldl : Assumption host representation .arrayFoldl := by
+  intro i t _ _ h _
+  rcases i with _ | ⟨item, _ | _⟩ <;> cases h
+  intro _ f ⟨_, folded, functionRepresents⟩ _ y ⟨_, initialized, initialRepresents⟩
+    _ xs ⟨_, listed, listRepresents⟩ _ w
+  cases writes_eq (primitive := .arrayFoldl) rfl w
+  obtain ⟨values, rfl, _, all⟩ := listRepresents
+  obtain ⟨result, reduces, resultRepresents⟩ := reduces_of_forall₂ host representation
+    (whole := .array values) (index := 0)
+    (fun before y represents argument x argumentRepresents extra ↦ by
+      simpa using (representsFunction_of_represents host representation functionRepresents)
+        before y represents argument x argumentRepresents .undefined extra (.inl rfl))
+    initialRepresents all
+  exact ⟨result, .method listed rfl (.cons folded (.cons initialized .nil)) (.arrayReduce reduces),
+    resultRepresents⟩
+
 /-- The strings of one code point each, joined, are the string of the code points. -/
 private theorem intercalate_singleton (characters : List Char) :
     "".intercalate (characters.map String.singleton) = String.ofList characters := by
@@ -782,14 +824,15 @@ def provedPrimitives : List Primitive :=
     .characterNotEquals, .booleanOr, .booleanCond, .booleanImplies, .booleanExclusiveOr,
     .booleanEquivalent, .booleanDifference, .arrayLength, .naturalEquals, .naturalNotEquals,
     .naturalLessThan, .naturalSub, .naturalMin, .naturalMax, .arrayEvery, .arrayContains,
-    .arrayMap, .stringOfCharacters, .characterToUpper, .stringCharacters, .arrayTakeWhile]
+    .arrayMap, .stringOfCharacters, .characterToUpper, .stringCharacters, .arrayTakeWhile,
+    .arrayFoldl]
 
 /-- Every primitive in {name}`provedPrimitives` satisfies its assumption in the JavaScript model. -/
 theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPrimitives) :
     Assumption host representation primitive := by
   simp only [provedPrimitives, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   exacts [assumption_booleanTrue host representation, assumption_booleanFalse host representation,
     assumption_booleanAnd host representation, assumption_booleanNot host representation,
     assumption_naturalLessEqual host representation, assumption_characterEquals host representation,
@@ -805,7 +848,7 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
     assumption_arrayMap host representation, assumption_stringOfCharacters host representation,
     assumption_characterToUpper host representation,
     assumption_stringCharacters host representation,
-    assumption_arrayTakeWhile host representation]
+    assumption_arrayTakeWhile host representation, assumption_arrayFoldl host representation]
 
 /-- Gives the primitives whose assumptions the assumption of a primitive follows from: the three
 that the rule of the total quotient of two rational numbers composes, and the primitive itself

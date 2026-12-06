@@ -54,8 +54,8 @@ constructor of the structure.
 A value bound to a name is read under a local that holds the value, so the type of the local
 follows its value as the type of a local that a {lit}`have` of a theorem binds does. A match is
 read as a pair taken apart where its matcher takes one discriminant apart by the eliminator of the
-product once, in one alternative that takes both components, and as an application of its matcher
-otherwise, as the matcher of a nested pattern takes a component apart again. A match on a natural
+product, and a component of it again wherever the pattern nests a pair in a pair, in one alternative
+that takes every component, and as an application of its matcher otherwise. A match on a natural
 number by literals and a last pattern that takes every other number is read as the choice by the
 equality of the number to every literal in turn, by the rule of the choice by a boolean, as no
 target has a match of its own, and binds a number that is no local to the name of the last pattern,
@@ -278,24 +278,93 @@ private def etaExpand (rules : List Translation.Rule) (type expression : Lean.Ex
       Lean.Meta.mkLambdaFVars #[parameter] (← etaExpand rules (body.instantiate1 parameter)
         (pushApp expression parameter) count)
 
-/-- Matches a single-alternative pair destructuring {lit}`match` expression, giving its discriminant,
-its optional record field names, and its alternative lambda. -/
+/-- A pattern that takes a pair apart, whose every component that it binds is an expression that a
+matcher takes apart, before the alternative of the matcher takes the components. -/
+private inductive Split where
+  /-- A component that the pattern binds. -/
+  | leaf (expression : Lean.Expr)
+  /-- A pair taken apart, with the names of its fields where its type names them. -/
+  | pair (fields : Option (List (Lean.Name × String))) (first second : Split)
+
+/-- Takes apart the component of a pattern that is an expression into two components, or gives none
+where the pattern binds no such component. -/
+private def Split.split? (target first second : Lean.Expr)
+    (fields : Option (List (Lean.Name × String))) : Split → Option Split
+  | .leaf expression =>
+    if expression == target then some (.pair fields (.leaf first) (.leaf second)) else none
+  | .pair pairFields left right =>
+    match left.split? target first second fields with
+    | some left => some (.pair pairFields left right)
+    | none => (right.split? target first second fields).map (.pair pairFields left ·)
+
+/-- A pattern that takes a pair apart, whose every component that it binds is the index of the
+parameter of the alternative of a matcher that takes it. -/
+private inductive Leaves where
+  /-- A component that the pattern binds, by the index of its parameter. -/
+  | leaf (index : Nat)
+  /-- A pair taken apart, with the names of its fields where its type names them. -/
+  | pair (fields : Option (List (Lean.Name × String))) (first second : Leaves)
+
+/-- Gives the pattern whose every component is the index of the argument that it is, or none where
+a component is no argument. -/
+private def Split.indexed (arguments : Array Lean.Expr) : Split → Option Leaves
+  | .leaf expression => (arguments.findIdx? (· == expression)).map .leaf
+  | .pair fields first second => do
+    return .pair fields (← first.indexed arguments) (← second.indexed arguments)
+
+/-- Gives the indices of the components that a pattern binds, in order. -/
+private def Leaves.indices : Leaves → List Nat
+  | .leaf index => [index]
+  | .pair _ first second => first.indices ++ second.indices
+
+/-- Gives the pattern that binds every component to the name at its index. -/
+private def Leaves.named (names : Array Lean.Name) : Leaves → PairPattern
+  | .leaf index => .name (names[index]?.getD .anonymous)
+  | .pair fields first second => .pair fields (first.named names) (second.named names)
+
+/-- Reads the pattern by which the body of a matcher takes a pair apart, where the eliminator of the
+product takes apart a component of the pattern again and again until the alternative takes the
+components, giving the pattern and the arguments of the alternative, or none where the body is no
+such chain. -/
+private def splitOf (rules : List Translation.Rule) (alternative : Lean.Expr) :
+    Nat → Split → Lean.Expr → Lean.MetaM (Option (Split × Array Lean.Expr))
+  | 0, _, _ => return none
+  | fuel + 1, split, body => do
+    if body.getAppFn == alternative then return some (split, body.getAppArgs)
+    let .const (.str product "casesOn") _ := body.getAppFn | return none
+    unless Translation.formerOf? rules product == some .product do return none
+    let arguments := body.getAppArgs
+    let (some minor, some major) := (arguments.back?, arguments.pop.back?) | return none
+    let fields ← recordFieldsOf? rules (← shapeOf rules fuel major)
+    Lean.Meta.lambdaBoundedTelescope minor 2 fun components inner ↦ do
+      let #[first, second] := components | return none
+      let some split := split.split? major first second fields | return none
+      splitOf rules alternative fuel split inner
+
+/-- Matches a single-alternative {lit}`match` expression that takes a pair apart, its components
+again where they are pairs, giving its discriminant, its pattern by the indices of the parameters of
+its alternative, their number, and its alternative lambda. -/
 private def matchPair? (rules : List Translation.Rule) (fuel : Nat) (expression : Lean.Expr) :
-    Lean.MetaM (Option (Lean.Expr × Option (List (Lean.Name × String)) × Lean.Expr)) := do
+    Lean.MetaM (Option (Lean.Expr × Leaves × Nat × Lean.Expr)) := do
   let some matcher ← Lean.Meta.matchMatcherApp? expression | return none
-  let (#[pair], #[alternative],
-      #[{ numFields := 2, numOverlaps := 0, hasUnitThunk := false }], #[]) :=
+  let (#[pair], #[alternative], #[{ numFields, numOverlaps := 0, hasUnitThunk := false }], #[]) :=
       (matcher.discrs, matcher.alts, matcher.altInfos, matcher.remaining)
     | return none
-  let some definition := (← Lean.getConstInfo matcher.matcherName).value? | return none
-  let isPair ← Lean.Meta.lambdaTelescope definition fun _ body ↦ do
-    match body.getAppFn, body.getAppArgs.back? with
-    | .const (.str product "casesOn") _, some (.lam _ _ (.lam _ _ passed _) _) =>
-      return Translation.formerOf? rules product == some .product &&
-        passed.getAppFn.isFVar && passed.getAppArgs == #[.bvar 1, .bvar 0]
-    | _, _ => return false
-  if !isPair then return none
-  return some (pair, ← recordFieldsOf? rules (← shapeOf rules fuel pair), alternative)
+  if numFields < 2 then return none
+  let information ← Lean.getConstInfo matcher.matcherName
+  let some definition := information.value? | return none
+  -- The body of the matcher at the arguments of the match, whose alternative is the one of the
+  -- match.
+  let body := (definition.instantiateLevelParams information.levelParams
+    matcher.matcherLevels.toList).beta
+      (matcher.params ++ #[matcher.motive] ++ matcher.discrs ++ matcher.alts)
+  let some (split, arguments) ← splitOf rules alternative fuel (.leaf pair) body | return none
+  unless arguments.size == numFields do return none
+  let some leaves := split.indexed arguments | return none
+  let indices := leaves.indices
+  unless indices.length == numFields && (List.range numFields).all indices.contains do
+    return none
+  return some (pair, leaves, numFields, alternative)
 
 /-- Gives the choice that a match on a natural number by literals and a last pattern that takes
 every other number makes, as the choice by the equality of the number to every literal in turn,
@@ -396,21 +465,17 @@ private def finishLambda (rules : List Translation.Rule) (packageNamespace : Lea
   | 0 => Lean.throwError (Refusal.render (.fuel source))
   | fuel + 1 =>
     if binders.length > 1 then
-      if let some (.fvar id, fields, alternative) ← matchPair? rules fuel expression then
+      if let some (.fvar id, leaves, count, alternative) ← matchPair? rules fuel expression then
         if binders.any fun (fvar, binder) ↦ fvar == id && binder.pair.isNone then
-          let folded ← Lean.Meta.lambdaBoundedTelescope alternative 2 fun components inner ↦ do
-            match components with
-            | #[.fvar first, .fvar second] =>
-              if inner.containsFVar id then return none
-              let firstName ← first.getUserName
-              let secondName ← second.getUserName
-              let updated := binders.map fun (fvar, binder) ↦
-                if fvar == id then
-                  (fvar, { binder with pair := some (fields, firstName, secondName) })
-                else (fvar, binder)
-              return some (← finishLambda rules packageNamespace fuel expected
-                (first :: second :: fvars) updated inner source)
-            | _ => return none
+          let folded ← Lean.Meta.lambdaBoundedTelescope alternative count fun components inner ↦ do
+            let some components := components.mapM (·.fvarId?) | return none
+            unless components.size == count do return none
+            if inner.containsFVar id then return none
+            let pattern := leaves.named (← components.mapM (·.getUserName))
+            let updated := binders.map fun (fvar, binder) ↦
+              if fvar == id then (fvar, { binder with pair := some pattern }) else (fvar, binder)
+            return some (← finishLambda rules packageNamespace fuel expected
+              (components.toList ++ fvars) updated inner source)
           if let some tree := folded then return tree
     let body ← reifyTerm rules packageNamespace fuel expected expression
     let codomain := expected.filter fun type ↦ fvars.all (!type.containsFVar ·)
@@ -486,13 +551,15 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
         | if expression.isApp then callRest 0 else return .other expression
       if let some choice ← matchLiterals? rules expression then
         return ← reifyTerm rules packageNamespace fuel expected choice cap
-      if let some (pair, fields, alternative) ← matchPair? rules fuel expression then
+      if let some (pair, leaves, count, alternative) ← matchPair? rules fuel expression then
         let tree ← reifyTerm rules packageNamespace fuel none pair
-        let destructured ← Lean.Meta.lambdaBoundedTelescope alternative 2 fun components body ↦ do
-          let #[.fvar first, .fvar second] := components | pure none
-          return some (TermTree.destructure tree fields (← first.getUserName)
-            (← second.getUserName) (← reifyTerm rules packageNamespace fuel expected body cap)
-            expression)
+        let destructured ← Lean.Meta.lambdaBoundedTelescope alternative count
+          fun components body ↦ do
+            let some components := components.mapM (·.fvarId?) | return none
+            unless components.size == count do return none
+            let names ← components.mapM (·.getUserName)
+            return some (TermTree.destructure tree (leaves.named names)
+              (← reifyTerm rules packageNamespace fuel expected body cap) expression)
         if let some tree := destructured then return tree
       let information ← Lean.Meta.getFunInfoNArgs function arguments.length
       let explicit := (List.range arguments.length).map fun index ↦

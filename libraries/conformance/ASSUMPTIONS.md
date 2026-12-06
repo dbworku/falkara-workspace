@@ -528,6 +528,20 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Assumes: `a <= b ? b : a` is the greater of the natural numbers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.naturalMax`
 
+### `arrayFoldl`
+
+- Read from: `List.foldl`
+- Written as: `$2.reduce($0, $1)`
+- Assumes: `xs.reduce(f, a)` gives `a` where `xs` is empty, and otherwise `f` of what the elements before the last give and the last element
+- Vectors: `Falkara.Translation.Vectors.arrayFoldl`
+
+### `stringPush`
+
+- Read from: `String.push`
+- Written as: `$0 + $1`
+- Assumes: `s + c` is the string `s` followed by the character `c`
+- Vectors: `Falkara.Translation.Vectors.stringPush`
+
 ## Structural rules
 
 A structural rule maps a constructor of Lean to a constructor of Effect that holds the same values, so it holds by its form.

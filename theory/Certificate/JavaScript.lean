@@ -61,22 +61,25 @@ replaces them, as no file that the translator writes changes a built-in object: 
 string alone, whose iterator, {lit}`String.prototype[Symbol.iterator]`, gives the string of every
 code point in order; the methods {lit}`Array.prototype.every` and {lit}`Array.prototype.map` at a
 callback alone, which they call with {lit}`undefined` as {lit}`this` and with the element, its
-index, and the array, {lit}`every` up to the first element at which the callback gives
-{lit}`false` and {lit}`map` at every element; the methods {lit}`Array.prototype.includes` and
-{lit}`Array.prototype.indexOf` at a value alone, by the strict equality of the value and each
-element in order, which equals the comparison {lit}`SameValueZero` of {lit}`includes` at two values
-of one primitive kind, as the model holds no {lit}`NaN`; the method {lit}`Array.prototype.join` at
-a string, on an array of strings; the method {lit}`Array.prototype.slice` at two numbers; and the
-method {lit}`String.prototype.toUpperCase` on a string of code points below $`2^{7}`, where the
-default case conversion of Unicode maps every letter from {lit}`a` to {lit}`z` to its capital and
-keeps every other code point, as {name}`Char.toUpper` does.
+index, and the array, {lit}`every` up to the first element at which the callback gives {lit}`false`
+and {lit}`map` at every element; the method {lit}`Array.prototype.reduce` at a callback and an
+initial value, which it calls with {lit}`undefined` as {lit}`this` and with the value that the call
+before gives, from the initial value on, the element, its index, and the array, at every element;
+the methods {lit}`Array.prototype.includes` and {lit}`Array.prototype.indexOf` at a value alone, by
+the strict equality of the value and each element in order, which equals the comparison
+{lit}`SameValueZero` of {lit}`includes` at two values of one primitive kind, as the model holds no
+{lit}`NaN`; the method {lit}`Array.prototype.join` at a string, on an array of strings; the method
+{lit}`Array.prototype.slice` at two numbers; and the method {lit}`String.prototype.toUpperCase` on a
+string of code points below $`2^{7}`, where the default case conversion of Unicode maps every letter
+from {lit}`a` to {lit}`z` to its capital and keeps every other code point, as {name}`Char.toUpper`
+does.
 
 The built-in objects give fewer values than JavaScript as well: {lit}`every` only where the callback
 gives a boolean, which JavaScript converts from any value, {lit}`indexOf` only where an element
 equals the value, as the index {lit}`-1` that JavaScript gives otherwise is no natural number, and
-{lit}`Array.from`, {lit}`map`, and {lit}`slice` only where the array that they give holds fewer
-than $`2^{32}` elements, which JavaScript refuses beyond. The model takes the callback of
-{lit}`every` and {lit}`map` as a function, as the type check of TypeScript refuses a call whose
+{lit}`Array.from`, {lit}`map`, and {lit}`slice` only where the array that they give holds fewer than
+$`2^{32}` elements, which JavaScript refuses beyond. The model takes the callback of {lit}`every`,
+{lit}`map`, and {lit}`reduce` as a function, as the type check of TypeScript refuses a call whose
 callback is no function, which JavaScript refuses even on an empty array.
 
 A number of the model is a natural number and a string a string of Lean, a list of code points, as
@@ -118,6 +121,8 @@ inductive Intrinsic where
   | arrayIncludes
   /-- The method {lit}`map` of the arrays. -/
   | arrayMap
+  /-- The method {lit}`reduce` of the arrays. -/
+  | arrayReduce
   /-- The method {lit}`join` of the arrays. -/
   | arrayJoin
   /-- The method {lit}`slice` of the arrays. -/
@@ -172,7 +177,7 @@ def Host.symbolValue (host : Host) : Symbol → Value
 
 /-- Tells whether a value holds a property of a name of a value: a literal object the value of its
 property, an array its length and the intrinsics of its methods {lit}`every`, {lit}`includes`,
-{lit}`map`, {lit}`join`, {lit}`slice`, and {lit}`indexOf`, a string the intrinsic
+{lit}`map`, {lit}`reduce`, {lit}`join`, {lit}`slice`, and {lit}`indexOf`, a string the intrinsic
 of its method {lit}`toUpperCase`, the constructor {lit}`Array` the intrinsic of its function
 {lit}`from`, and the host every other value. -/
 def Host.Property (host : Host) : Value → String → Value → Prop
@@ -181,6 +186,7 @@ def Host.Property (host : Host) : Value → String → Value → Prop
   | .array _, "every", value => value = .intrinsic .arrayEvery
   | .array _, "includes", value => value = .intrinsic .arrayIncludes
   | .array _, "map", value => value = .intrinsic .arrayMap
+  | .array _, "reduce", value => value = .intrinsic .arrayReduce
   | .array _, "join", value => value = .intrinsic .arrayJoin
   | .array _, "slice", value => value = .intrinsic .arraySlice
   | .array _, "indexOf", value => value = .intrinsic .arrayIndexOf
@@ -501,6 +507,11 @@ inductive Calls (host : Host) : Value → Value → List Value → Value → Pro
   | arrayMap {values : List Value} {callback : Value} {results : List Value} :
     values.length < 2 ^ 32 → Maps host callback (.array values) 0 values results →
     Calls host (.intrinsic .arrayMap) (.array values) [callback] (.array results)
+  /-- The method {lit}`reduce` of an array at a callback and an initial value the value that the
+  callback gives from the initial value on at every element in turn. -/
+  | arrayReduce {values : List Value} {callback initial result : Value} :
+    Reduces host callback (.array values) 0 initial values result →
+    Calls host (.intrinsic .arrayReduce) (.array values) [callback, initial] result
   /-- The method {lit}`join` of an array of strings at a string the strings of the array with the
   string between every two of them. -/
   | arrayJoin {values : List Value} {separator : String} {strings : List String} :
@@ -560,6 +571,20 @@ inductive Maps (host : Host) : Value → Value → ℕ → List Value → List V
     Calls host callback .undefined [value, .number index, whole] result →
     Maps host callback whole (index + 1) rest results →
     Maps host callback whole index (value :: rest) (result :: results)
+
+/-- The value that a callback gives from a value on at the elements of an array from an index on,
+in order, each called with {lit}`undefined` as {lit}`this` and with the value that the call before
+gives, the element, its index, and the whole array. -/
+inductive Reduces (host : Host) : Value → Value → ℕ → Value → List Value → Value → Prop
+  /-- No elements the value. -/
+  | nil {callback whole accumulator : Value} {index : ℕ} :
+    Reduces host callback whole index accumulator [] accumulator
+  /-- The first element the value that the callback gives at the value and the element, from which
+  the rest go on. -/
+  | cons {callback whole accumulator value next result : Value} {index : ℕ} {rest : List Value} :
+    Calls host callback .undefined [accumulator, value, .number index, whole] next →
+    Reduces host callback whole (index + 1) next rest result →
+    Reduces host callback whole index accumulator (value :: rest) result
 
 /-- The value that the body of an arrow function gives in an environment. -/
 inductive EvaluatesBody (host : Host) : Environment → Body → Value → Prop

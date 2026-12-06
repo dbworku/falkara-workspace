@@ -461,6 +461,14 @@ theorem denote_naturalMin : (denote.{u} .naturalMin).down = fun a b : ℕ ↦ mi
 theorem denote_naturalMax : (denote.{u} .naturalMax).down = fun a b : ℕ ↦ max a b :=
   rfl
 
+/-- The left fold of a list is the left fold of the lists of Lean. -/
+theorem denote_arrayFoldl (α β : Type u) : denote .arrayFoldl α β = fun f a l ↦ List.foldl f a l :=
+  rfl
+
+/-- A string followed by a character is the string with the character pushed onto its end. -/
+theorem denote_stringPush : (denote.{u} .stringPush).down = fun s c ↦ String.push s c :=
+  rfl
+
 end Translator.Core.Primitive
 
 open Lean Meta

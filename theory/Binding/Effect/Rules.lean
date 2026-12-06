@@ -81,13 +81,14 @@ the channel ends with.
 A boolean is {lit}`true` or {lit}`false`, structurally, a natural number a number, a character a
 string of one code point, a string a string, and a list an array, as Effect takes an array for a
 list. An operation on plain data is the JavaScript of the language itself, whose model proves its
-rule: the length, {lit}`every`, {lit}`includes`, {lit}`map`, and {lit}`join('')` of an array, the
-characters of a string by {lit}`globalThis.Array.from`, as the module {lit}`Array` of Effect that a
-file imports takes the name {lit}`Array`, the capital of a character by {lit}`toUpperCase` between
-{lit}`a` and {lit}`z`, the operators of the order, of the equality, and of the booleans, and the
-prefix of a list of whose elements a predicate holds by {lit}`every`, {lit}`slice`, {lit}`map`, and
-{lit}`indexOf`, as an array of JavaScript has no method of the prefix: the whole list where the
-predicate holds of every element, and else the elements before the first {lit}`false` of the map.
+rule: the length, {lit}`every`, {lit}`includes`, {lit}`map`, {lit}`reduce` at an initial value,
+and {lit}`join('')` of an array, the characters of a string by {lit}`globalThis.Array.from`, as the
+module {lit}`Array` of Effect that a file imports takes the name {lit}`Array`, the capital of a
+character by {lit}`toUpperCase` between {lit}`a` and {lit}`z`, the operators of the order, of the
+equality, and of the booleans, and the prefix of a list of whose elements a predicate holds by
+{lit}`every`, {lit}`slice`, {lit}`map`, and {lit}`indexOf`, as an array of JavaScript has no method
+of the prefix: the whole list where the predicate holds of every element, and else the elements
+before the first {lit}`false` of the map.
 
 The first and the last element of a list are an option, which {lit}`Array.head` and
 {lit}`Array.last` of Effect give, as Effect gives the options, and an option that a rule built of
@@ -104,6 +105,10 @@ and {lit}`a <= b ? b : a`. A number of JavaScript is exact below $`2^{53}`, and 
 lesser, and the greater of two numbers below $`2^{53}` lie below it as well, while their sum and
 their product may lie beyond it, so the rules of the sum and the product assume them exact only
 where they lie below $`2^{53}`.
+
+A string followed by a character is the concatenation of two strings, {lit}`s + c`, as a character
+is a string of one code point, and the rule assumes it, as a string that JavaScript holds is bounded
+in length.
 -/
 
 public section
@@ -353,6 +358,11 @@ def rule : Core.Primitive → Target.Rule
   | .naturalMax => .implemented
       (.conditional (.binary .lessEqual (.argument 0) (.argument 1)) (.argument 1) (.argument 0))
       (.assumption "`a <= b ? b : a` is the greater of the natural numbers `a` and `b`")
+  | .arrayFoldl => .implemented (.method (.argument 2) "reduce" [.argument 0, .argument 1])
+      (.assumption "`xs.reduce(f, a)` gives `a` where `xs` is empty, and otherwise `f` of what \
+        the elements before the last give and the last element")
+  | .stringPush => .implemented (.binary .add (.argument 0) (.argument 1))
+      (.assumption "`s + c` is the string `s` followed by the character `c`")
 where
   /-- The page of {lit}`Stream.paginate` that a step of a resumption takes: the {lit}`Take` of its
   output, or of the exit of its result, and its next state where it goes on. -/

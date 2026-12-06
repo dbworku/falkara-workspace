@@ -585,7 +585,7 @@ def Term.type? (context : Context) : Term → Option SemanticType
   | .primitive .naturalMin _ | .primitive .naturalMax _ => some .natural
   | .primitive .booleanCond [_, whenTrue, _] => Term.type? context whenTrue
   | .primitive .stringCharacters _ => some (.array .character)
-  | .primitive .stringOfCharacters _ => some .string
+  | .primitive .stringOfCharacters _ | .primitive .stringPush _ => some .string
   | .primitive .characterToUpper _ => some .character
   | .primitive .arrayLength _ => some .natural
   | .primitive .optionSome [value] => return .option (← Term.type? context value)
@@ -609,6 +609,7 @@ def Term.type? (context : Context) : Term → Option SemanticType
     let .array item ← Term.type? context list | none
     return .option item
   | .primitive .arrayTakeWhile [_, list] => Term.type? context list
+  | .primitive .arrayFoldl [_, initial, _] => Term.type? context initial
   | .primitive .arrayMap [function, _] => do
     let .function (.cons _ .nil) codomain ← Term.type? context function | none
     return .array codomain
@@ -642,7 +643,8 @@ def Primitive.inferTypes? (context : Context) (op : Primitive) (arguments : List
     match ty x, ty y with | some (.option a), some (.option b) => some [a, b] | _, _ => none
   | .sumGetRight, [x] => match ty x with | some (.sum a _) => some [a] | _ => none
   | .sumMap, [_, x] => match ty x with | some (.sum _ a) => some [a] | _ => none
-  | .arrayLength, [x] | .arrayEvery, [x, _] | .arrayContains, [x, _] | .arrayMap, [_, x] =>
+  | .arrayLength, [x] | .arrayEvery, [x, _] | .arrayContains, [x, _] | .arrayMap, [_, x]
+  | .arrayFoldl, [_, _, x] =>
     match ty x with | some (.array a) => some [a] | _ => none
   | .streamMap, [_, x] | .streamScan, [_, _, x] | .monadicStreamScan, [_, _, x] =>
     match ty x with | some (.stream a) => some [a] | _ => none
@@ -781,6 +783,11 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
     some ⟨.ofList [.unary item .boolean, .array item], Primitive.denote.{0} .arrayTakeWhile _⟩
   | .arrayMap, [domain], .array codomain =>
     some ⟨.ofList [.unary domain codomain, .array domain], Primitive.denote.{0} .arrayMap _ _⟩
+  | .arrayFoldl, [item], accumulator =>
+    some ⟨.ofList [.binary accumulator item accumulator, accumulator, .array item],
+      Primitive.denote.{0} .arrayFoldl _ _⟩
+  | .stringPush, [], .string =>
+    some ⟨.ofList [.string, .character], (Primitive.denote.{0} .stringPush).down⟩
   | .streamMap, [domain], .stream codomain =>
     some ⟨.ofList [.unary domain codomain, .stream domain], Primitive.denote.{0} .streamMap _ _⟩
   | .sequenceMap, [domain], .sequence codomain =>

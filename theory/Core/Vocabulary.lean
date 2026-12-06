@@ -373,6 +373,11 @@ inductive Primitive where
   | naturalMin
   /-- The greater of two natural numbers. -/
   | naturalMax
+  /-- The value that a function gives from an initial value at the value before and every element
+  of a list in turn, the left fold of the list. -/
+  | arrayFoldl
+  /-- The string of a string followed by a character. -/
+  | stringPush
   deriving Repr, DecidableEq
 
 /-- Every primitive, in the order of its declaration. -/
@@ -392,7 +397,8 @@ def Primitive.all : List Primitive :=
     .arrayEvery,
     .arrayContains, .arrayHead, .arrayLast, .optionAny, .arrayTakeWhile, .arrayMap,
     .characterToUpper, .characterEquals, .characterNotEquals, .naturalEquals, .naturalNotEquals,
-    .naturalLessThan, .naturalAdd, .naturalSub, .naturalMul, .naturalMin, .naturalMax]
+    .naturalLessThan, .naturalAdd, .naturalSub, .naturalMul, .naturalMin, .naturalMax,
+    .arrayFoldl, .stringPush]
 
 /-- Gives the word that names a primitive in a rule. -/
 def Primitive.word : Primitive → String
@@ -476,6 +482,8 @@ def Primitive.word : Primitive → String
   | .naturalMul => "naturalMul"
   | .naturalMin => "naturalMin"
   | .naturalMax => "naturalMax"
+  | .arrayFoldl => "arrayFoldl"
+  | .stringPush => "stringPush"
 
 /-- A combinator of the wiring of machines, a function of the theory that the compiler of a diagram
 of signals applies to build the machine of the diagram. -/

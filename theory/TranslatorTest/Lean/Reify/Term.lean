@@ -81,11 +81,17 @@ meta def linesOf : Nat → Nat → TermTree → List String
     | .bind name value body _ =>
       s!"{indentation}have {nameOf name}" :: linesOf fuel (depth + 1) value ++
         linesOf fuel depth body
-    | .destructure pair fields first second body _ =>
-      let named := match fields with
+    | .destructure pair pattern body _ =>
+      let named := fun (fields : Option (List (Lean.Name × String))) ↦ match fields with
         | some fields => s!" \{{", ".intercalate (fields.map Prod.snd)}}"
         | none => ""
-      s!"{indentation}take apart into {nameOf first}, {nameOf second}{named}" ::
+      let rec patternOf : PairPattern → String
+        | .name name => nameOf name
+        | .pair fields first second => s!"({patternOf first}, {patternOf second}{named fields})"
+      let taken := match pattern with
+        | .name name => nameOf name
+        | .pair fields first second => s!"{patternOf first}, {patternOf second}{named fields}"
+      s!"{indentation}take apart into {taken}" ::
         linesOf fuel (depth + 1) pair ++ linesOf fuel depth body
     | .other _ => [s!"{indentation}other"]
 

@@ -60,7 +60,17 @@ inductive Head where
   | function (reference : Core.Reference) (nullary : Bool)
   deriving Repr, BEq
 
-/-- A binder of a function tree, with the names of a pair it takes apart where the body matches
+/-- A pattern that takes a pair apart: a name for every component that it binds, and a pattern of
+its own for every component that it takes apart again. -/
+inductive PairPattern where
+  /-- A component bound to a name. -/
+  | name (name : Lean.Name)
+  /-- A pair taken apart into its two components, with the names of its fields where its type names
+  them. -/
+  | pair (fields : Option (List (Lean.Name × String))) (first second : PairPattern)
+  deriving Repr, BEq
+
+/-- A binder of a function tree, with the pattern of a pair it takes apart where the body matches
 it immediately before further binders. -/
 structure TermBinder where
   /-- The binder name as Lean gives it. -/
@@ -69,8 +79,8 @@ structure TermBinder where
   domain : Lean.Expr
   /-- Whether the body mentions the parameter. -/
   used : Bool
-  /-- The optional field names and component names of an immediate pair destructuring. -/
-  pair : Option (Option (List (Lean.Name × String)) × Lean.Name × Lean.Name) := none
+  /-- The pattern of an immediate pair destructuring. -/
+  pair : Option PairPattern := none
   deriving Repr, BEq
 
 mutual
@@ -96,10 +106,8 @@ inductive TermTree where
       (source : Lean.Expr)
   /-- A value bound to a name in a body. -/
   | bind (name : Lean.Name) (value body : TermTree) (source : Lean.Expr)
-  /-- A pair taken apart into its two components by the names that the body binds them to, with
-  the names of the fields of the pair where its type names them. -/
-  | destructure (pair : TermTree) (fields : Option (List (Lean.Name × String)))
-      (first second : Lean.Name) (body : TermTree) (source : Lean.Expr)
+  /-- A pair taken apart by a pattern into the components that the body binds to its names. -/
+  | destructure (pair : TermTree) (pattern : PairPattern) (body : TermTree) (source : Lean.Expr)
   /-- An expression of any other form. -/
   | other (source : Lean.Expr)
 
@@ -115,7 +123,7 @@ deriving instance Repr, BEq for TermTree, TermArgument
 /-- Gives the expression of Lean that a term tree reads. -/
 def TermTree.source : TermTree → Lean.Expr
   | .bound _ source | .literal _ source | .text _ source | .apply _ _ _ _ source | .call _ _ source
-  | .lambda _ _ _ source | .bind _ _ _ source | .destructure _ _ _ _ _ source | .other source =>
+  | .lambda _ _ _ source | .bind _ _ _ source | .destructure _ _ _ source | .other source =>
     source
 
 /-- The tree of a theorem: the data that a test draws for its variables, its hypotheses, the leading

@@ -503,8 +503,13 @@ return reservedNames.includes((characters.every((character) => character !== '.'
 export const isFilename = (
 name: string,
 ): boolean => {
-const characters = globalThis.Array.from(name);
-return 1 <= characters.length && characters.length <= maximumFilenameLength && characters.every((character) => isPortableFilenameCharacter(character)) && !Option.exists(Array.head(characters), (character) => character === '-') && !Option.exists(Array.last(characters), (character) => character === '.') && !reservedNames.includes((characters.every((character) => character !== '.') ? characters : characters.slice(0, characters.map((character) => character !== '.').indexOf(false))).map((character) => 'a' <= character && character <= 'z' ? character.toUpperCase() : character).join(''));
+const state = globalThis.Array.from(name).reduce(([count, [portable, [leadingHyphenMinus, [_trailingPeriod, [extended, device]]]]]: readonly [number, readonly [boolean, readonly [boolean, readonly [boolean, readonly [boolean, string]]]]], character): readonly [number, readonly [boolean, readonly [boolean, readonly [boolean, readonly [boolean, string]]]]] => [count + 1, [portable && isPortableFilenameCharacter(character), [leadingHyphenMinus || count === 0 && character === '-', [character === '.', [extended || character === '.', extended || character === '.' ? device : device + ('a' <= character && character <= 'z' ? character.toUpperCase() : character)] as const] as const] as const] as const] as const, [0, [true, [false, [false, [false, ''] as const] as const] as const] as const] as const);
+const count = state[0];
+const portable = state[1][0];
+const leadingHyphenMinus = state[1][1][0];
+const trailingPeriod = state[1][1][1][0];
+const device = state[1][1][1][1][1];
+return 1 <= count && count <= maximumFilenameLength && portable && !leadingHyphenMinus && !trailingPeriod && !reservedNames.includes(device);
 };
 
 /**

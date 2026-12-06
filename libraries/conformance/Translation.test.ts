@@ -1727,4 +1727,20 @@ describe('Translation', () => {
     const expected = [3, 5];
     expect(actual).toEqual(expected);
   });
+
+  /** Checks that `xs.reduce(f, a)` gives `a` where `xs` is empty, and otherwise `f` of what the elements before the last give and the last element. */
+  it('arrayFoldl', () => {
+    const actual = [[1, 2, 3], []].map((numbers: ReadonlyArray<number>) =>
+      numbers.reduce((accumulator: number, number: number) => accumulator * 2 + number, 5),
+    );
+    const expected = [51, 5];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `s + c` is the string `s` followed by the character `c`. */
+  it('stringPush', () => {
+    const actual = ['', 'a'].map((string: string) => string + 'b');
+    const expected = ['b', 'ab'];
+    expect(actual).toEqual(expected);
+  });
 });

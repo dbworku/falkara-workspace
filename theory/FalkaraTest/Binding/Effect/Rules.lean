@@ -106,6 +106,8 @@ naturalSub: b <= a ? a - b : 0 (assumption)
 naturalMul: a * b (assumption)
 naturalMin: a <= b ? a : b (assumption)
 naturalMax: a <= b ? b : a (assumption)
+arrayFoldl: c.reduce(a, b) (assumption)
+stringPush: a + b (assumption)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Translator.Core.Primitive.all.map fun primitive ↦

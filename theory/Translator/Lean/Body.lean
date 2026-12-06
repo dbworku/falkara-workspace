@@ -41,8 +41,10 @@ gives it, {lit}`FirstState` where several parameters bundle types and {lit}`Stat
 the type parameters of a function name its carriers, so the type of a product of carriers names
 the type parameters of the function. A type parameter of the definition is the type parameter of
 the signature of the same name. Every function of the body whose parameter is of such a type, or of
-a product of them, takes the type, as a target infers no type of the parameters of a function that
-it composes before it passes it on, such as the step of an accumulating map.
+a product of them and of the types of the core without parameters, such as the natural numbers,
+takes the type, as a target infers no type of the parameters of a function that it composes before
+it passes it on, such as the step of an accumulating map, and infers the type of the state of a
+left fold from the initial value alone, whose literals are narrower than the state.
 -/
 
 public section
@@ -53,7 +55,8 @@ namespace Translator.Lean
 given every projection of the carrier of a parameter with the name of its type parameter: the type
 parameter for a carrier of a parameter, the type of one value for the type of one value, such as
 the carrier of the machine of a function, and the product of the types of its components for a
-product, or none for any other type. -/
+product, where a component may as well be a rational number, a string, a boolean, a character, or a
+natural number, or none for any other type. -/
 def carrierTypeOf (rules : List Falkara.Translation.Rule)
     (carriers : List (Lean.Expr × String)) : Nat → Lean.Expr → Option Core.TypeTerm
   | 0, _ => none
@@ -64,8 +67,19 @@ def carrierTypeOf (rules : List Falkara.Translation.Rule)
       if Falkara.Translation.formerOf? rules unit == some .unit then some .unit else none
     | none, .const product _, #[first, second] =>
       if Falkara.Translation.formerOf? rules product == some .product then do
-        return .product none [.mk "fst" (← carrierTypeOf rules carriers fuel first),
-          .mk "snd" (← carrierTypeOf rules carriers fuel second)]
+        -- A component of a product of carriers may be a type of the core without parameters.
+        let component := fun (component : Lean.Expr) ↦
+          match component with
+          | .const former [] =>
+            match Falkara.Translation.formerOf? rules former with
+            | some .rational => some .rational
+            | some .string => some .string
+            | some .boolean => some .boolean
+            | some .character => some .character
+            | some .natural => some .natural
+            | _ => carrierTypeOf rules carriers fuel component
+          | _ => carrierTypeOf rules carriers fuel component
+        return .product none [.mk "fst" (← component first), .mk "snd" (← component second)]
       else none
     | none, _, _ => none
 

@@ -383,7 +383,7 @@ def boundOf : Nat → TermTree → List (Lean.FVarId × String)
     | .call function arguments _ => boundOf fuel function ++ arguments.flatMap (boundOf fuel)
     | .lambda _ body _ _ => boundOf fuel body
     | .bind _ value body _ => boundOf fuel value ++ boundOf fuel body
-    | .destructure pair _ _ _ body _ => boundOf fuel pair ++ boundOf fuel body
+    | .destructure pair _ body _ => boundOf fuel pair ++ boundOf fuel body
 
 /-- Gives the binding of the core that the term of a checked box takes, where the boxes wired into
 it are locals by the names of their bindings, or refuses with the reason where the term has no term

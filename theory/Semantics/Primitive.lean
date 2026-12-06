@@ -148,6 +148,8 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .naturalMul => ULift (ℕ → ℕ → ℕ)
   | .naturalMin => ULift (ℕ → ℕ → ℕ)
   | .naturalMax => ULift (ℕ → ℕ → ℕ)
+  | .arrayFoldl => (α β : Type u) → (α → β → α) → α → List β → α
+  | .stringPush => ULift (String → Char → String)
 
 /-- Gives the value of Lean that a primitive stands for. -/
 def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
@@ -231,5 +233,7 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .naturalMul => ULift.up fun a b ↦ a * b
   | .naturalMin => ULift.up fun a b ↦ min a b
   | .naturalMax => ULift.up fun a b ↦ max a b
+  | .arrayFoldl => @List.foldl
+  | .stringPush => ULift.up String.push
 
 end Translator.Core

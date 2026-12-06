@@ -154,13 +154,31 @@ def TermTree.explicitOf (arguments : List TermArgument) : List TermTree :=
 private def pairFieldsOf (fields : Option (List (Lean.Name × String))) : Option (String × String) :=
   fields.bind fun names ↦ do return (← names.lookup `fst, ← names.lookup `snd)
 
+/-- Gives the pattern of the core that a pattern of a pair takes, or refuses with the reason where
+it binds a component to no name. -/
+private def patternOf (source : Lean.Expr) : PairPattern → Except Refusal Core.Pattern
+  | .name name =>
+    if name.hasMacroScopes then throw (.unnamedBinder source) else pure (.name name.toString)
+  | .pair fields first second =>
+    return .pair (pairFieldsOf fields) (← patternOf source first) (← patternOf source second)
+
+/-- Gives every name that a pattern of a pair binds, in order, with the component of a term that the
+pattern binds it to: the field of a record where the type of a pair names its fields, and the
+element of a tuple otherwise. -/
+private def componentsOf (whole : Core.Term) : PairPattern → List (Lean.Name × Core.Term)
+  | .name name => [(name, whole)]
+  | .pair fields first second =>
+    let component := fun (field : Lean.Name) (index : Nat) ↦
+      match fields.bind (·.lookup field) with
+      | some name => Core.Term.field whole name
+      | none => .element whole index
+    componentsOf (component `fst 0) first ++ componentsOf (component `snd 1) second
+
 /-- Gives the core binder for a single binder of a function tree. -/
 private def binderOf (context : Elaborate.TermContext) (alone : Bool) (source : Lean.Expr)
     (binder : TermBinder) : Except Refusal Core.Binder := do
-  if let some (fields, first, second) := binder.pair then
-    if first.hasMacroScopes || second.hasMacroScopes then throw (.unnamedBinder source)
-    return ⟨.pair (pairFieldsOf fields) (.name first.toString) (.name second.toString),
-      context.types.lookup binder.domain⟩
+  if let some pattern := binder.pair then
+    return ⟨← patternOf source pattern, context.types.lookup binder.domain⟩
   let isUnit := match binder.domain with
     | .const unit _ => Translation.formerOf? context.rules unit == some .unit
     | _ => false
@@ -184,9 +202,9 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
     | .lambda binders body codomain source => do
       let result := codomain.bind (context.types.lookup ·)
       match binders, body with
-      | [single], .destructure (.bound pair _) fields first second inner _ =>
+      | [single], .destructure (.bound pair _) pattern inner _ =>
         if pair != single.name.toString then throw (.unboundPattern body.source)
-        let binder ← binderOf context true source { single with pair := some (fields, first, second) }
+        let binder ← binderOf context true source { single with pair := some pattern }
         return .lambda [binder] (← translate inner) result
       | binders, body =>
         let alone := binders.length == 1
@@ -194,7 +212,17 @@ def TermTree.toTerm (context : Elaborate.TermContext) : Nat → TermTree → Exc
     | .bind name value body source =>
       if name.hasMacroScopes then throw (.unnamedBinder source)
       else return .bind name.toString (← translate value) (← translate body)
-    | .destructure _ _ _ _ _ source => throw (.unboundPattern source)
+    | .destructure (.bound pair _) pattern inner source => do
+      -- A local taken apart binds every component that the body names to its projection of the
+      -- local, in the order of the pattern.
+      let inner ← translate inner
+      let components := componentsOf (.bound pair) pattern
+      if components.any (·.1.toString == pair) then throw (.unboundPattern source)
+      components.foldrM (init := inner) fun (name, component) body ↦ do
+        if !inner.mentions name.toString then return body
+        if name.hasMacroScopes then throw (.unnamedBinder source)
+        return .bind name.toString component body
+    | .destructure _ _ _ source => throw (.unboundPattern source)
     | .apply constant head arguments fields source =>
       -- A component of a pair is the field of its record where the type of the pair names it, and
       -- the element of its tuple otherwise.

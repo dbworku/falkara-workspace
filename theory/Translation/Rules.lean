@@ -228,6 +228,8 @@ translation_rule List.getLast? 2 primitive arrayLast
 translation_rule Option.any 3 primitive optionAny
 translation_rule List.takeWhile 3 primitive arrayTakeWhile
 translation_rule List.map 4 primitive arrayMap
+translation_rule List.foldl 5 primitive arrayFoldl
+translation_rule String.push 2 primitive stringPush
 translation_rule Char.toUpper 1 primitive characterToUpper
 translation_rule BEq.beq 4 at Char primitive characterEquals
 translation_rule bne 4 at Char primitive characterNotEquals
