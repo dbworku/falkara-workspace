@@ -486,6 +486,14 @@ def arrayContainsString : List Bool :=
 def arrayContainsCharacter : List Bool :=
   "bc".toList.map fun character ↦ ['a', 'b'].contains character
 
+/-- Whether two natural numbers are elements of a list of natural numbers. -/
+def arrayContainsNatural : List Bool :=
+  [2, 3].map fun (number : ℕ) ↦ [1, 2].contains number
+
+/-- Whether two booleans are elements of a list of booleans. -/
+def arrayContainsBoolean : List Bool :=
+  [true, false].map fun (value : Bool) ↦ [true].contains value
+
 /-- Whether three lists start with a hyphen-minus: one that does, one that ends with it, and the
 empty list. -/
 def arrayHead : List Bool :=
@@ -754,6 +762,8 @@ translation_vector booleanDifference booleanDifference
 translation_vector arrayEvery arrayEvery
 translation_vector arrayContains arrayContainsString
 translation_vector arrayContains arrayContainsCharacter
+translation_vector arrayContains arrayContainsNatural
+translation_vector arrayContains arrayContainsBoolean
 translation_vector arrayHead optionAny arrayHead
 translation_vector arrayLast optionAny arrayLast
 translation_vector arrayTakeWhile arrayTakeWhile

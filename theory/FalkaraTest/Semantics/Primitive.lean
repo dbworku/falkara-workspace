@@ -30,9 +30,9 @@ right the constant of the rule applied to as many arguments as the rule takes, u
 of a function, with a first argument that the domain of the rule admits, as the kernel decides it.
 A theorem states a rule that the kernel does not decide by its own reading: a rule at a type
 that heads no parameter of the meaning, the operations of a monad at {name}`ReaderT` and the test
-of a list at {name}`String` and at {name}`Char`, and a choice by a decided proposition, which means
-the choice by the boolean that decides the proposition, so its theorem applies the meaning to that
-boolean and the proof is {name (full := Bool.cond_decide)}`cond_decide`.
+of a list at {name}`String`, {name}`Char`, {name}`Nat`, and {name}`Bool`, and a choice by a decided
+proposition, which means the choice by the boolean that decides the proposition, so its theorem
+applies the meaning to that boolean and the proof is {name (full := Bool.cond_decide)}`cond_decide`.
 
 The meaning quantifies over every type and every monad that the rule admits, and takes the instance
 that Lean synthesizes at them, so a check says nothing of a term that applies the constant with
@@ -92,6 +92,14 @@ theorem denote_arrayContains_string :
 
 /-- Whether a character is an element of a list is the test of the lists of Lean. -/
 theorem denote_arrayContains_char : denote .arrayContains Char = fun l a ↦ List.contains l a :=
+  rfl
+
+/-- Whether a natural number is an element of a list is the test of the lists of Lean. -/
+theorem denote_arrayContains_nat : denote .arrayContains ℕ = fun l a ↦ List.contains l a :=
+  rfl
+
+/-- Whether a boolean is an element of a list is the test of the lists of Lean. -/
+theorem denote_arrayContains_bool : denote .arrayContains Bool = fun l a ↦ List.contains l a :=
   rfl
 
 end Translator.Core.Primitive

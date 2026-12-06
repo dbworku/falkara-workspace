@@ -411,10 +411,10 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 ### `arrayContains`
 
-- Read from: `List.contains` at `String`, `List.contains` at `Char`
+- Read from: `List.contains` at `String`, `List.contains` at `Char`, `List.contains` at `Nat`, `List.contains` at `Bool`
 - Written as: `$0.includes($1)`
 - Assumes: `xs.includes(x)` holds where `x` is an element of `xs`
-- Vectors: `Falkara.Translation.Vectors.arrayContainsString`, `Falkara.Translation.Vectors.arrayContainsCharacter`
+- Vectors: `Falkara.Translation.Vectors.arrayContainsString`, `Falkara.Translation.Vectors.arrayContainsCharacter`, `Falkara.Translation.Vectors.arrayContainsNatural`, `Falkara.Translation.Vectors.arrayContainsBoolean`
 
 ### `arrayHead`
 
@@ -440,8 +440,8 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `arrayTakeWhile`
 
 - Read from: `List.takeWhile`
-- Written as: `$1.every($0) ? $1 : $1.slice(0, $1.map($0).indexOf(false))`
-- Assumes: `xs.every(p) ? xs : xs.slice(0, xs.map(p).indexOf(false))` gives the elements of `xs` before the first of which `p` does not hold
+- Written as: `(<A>(values: ReadonlyArray<A>, predicate: (value: A) => boolean) => values.every(predicate) ? values : values.slice(0, values.findIndex((value) => !predicate(value))))($1, $0)`
+- Assumes: `(<A>(values: ReadonlyArray<A>, predicate: (value: A) => boolean) => values.every(predicate) ? values : values.slice(0, values.findIndex((value) => !predicate(value))))(xs, p)` gives the elements of `xs` before the first of which `p` does not hold
 - Vectors: `Falkara.Translation.Vectors.arrayTakeWhile`
 
 ### `arrayMap`
@@ -517,15 +517,15 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `naturalMin`
 
 - Read from: `Min.min` at `Nat`
-- Written as: `$0 <= $1 ? $0 : $1`
-- Assumes: `a <= b ? a : b` is the lesser of the numbers `a` and `b`
+- Written as: `globalThis.Math.min($0, $1)`
+- Assumes: `globalThis.Math.min(a, b)` is the lesser of the natural numbers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.naturalMin`
 
 ### `naturalMax`
 
 - Read from: `Max.max` at `Nat`
-- Written as: `$0 <= $1 ? $1 : $0`
-- Assumes: `a <= b ? b : a` is the greater of the numbers `a` and `b`
+- Written as: `globalThis.Math.max($0, $1)`
+- Assumes: `globalThis.Math.max(a, b)` is the greater of the natural numbers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.naturalMax`
 
 ### `arrayFoldl`
@@ -629,15 +629,15 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `integerMin`
 
 - Read from: `Min.min` at `Int`
-- Written as: `$0 <= $1 ? $0 : $1`
-- Assumes: `a <= b ? a : b` is the lesser of the numbers `a` and `b`
+- Written as: `globalThis.Math.min($0, $1)`
+- Assumes: `globalThis.Math.min(a, b)` is the lesser of the integers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.integerArithmetic`
 
 ### `integerMax`
 
 - Read from: `Max.max` at `Int`
-- Written as: `$0 <= $1 ? $1 : $0`
-- Assumes: `a <= b ? b : a` is the greater of the numbers `a` and `b`
+- Written as: `globalThis.Math.max($0, $1)`
+- Assumes: `globalThis.Math.max(a, b)` is the greater of the integers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.integerArithmetic`
 
 ### `integerToNatural`

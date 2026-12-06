@@ -341,12 +341,12 @@ def primitiveOf (context : Context) (reference : Core.Reference) (root : Core.Ro
     (fields : List (Core.Field Core.TypeTerm)) : TypeScript.Statement :=
   let documentation := match root with
     | .own primitive _ | .label _ primitive => primitive
+  let (pipe, brand) := rootMembersOf context reference root
   .constant (some (documentationOf documentation)) true (primitiveNameOf reference) none
     (fieldsArrow (typeParameters.map (typeParameterOf context .inferred))
       (.object (membersOf context fields))
       (.reference (.identifier (typeNameOf reference)) (parameterRefs typeParameters))
-      (bundleObjectOf (fields.map (·.name)) (rootMembersOf context reference root).1
-        (rootMembersOf context reference root).2))
+      (bundleObjectOf (fields.map (·.name)) pipe brand))
 
 /-- Gives the declarations of TypeScript that a declaration of the core takes in a file of a
 module of the theory, with the class of functors, where the theory gives one. -/

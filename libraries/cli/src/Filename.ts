@@ -157,10 +157,13 @@ export const hasTrailingPeriod = (name: string): boolean =>
 export const isReservedName = (name: string): boolean => {
   const characters = globalThis.Array.from(name);
   return reservedNames.includes(
-    (characters.every((character) => character !== '.')
-      ? characters
-      : characters.slice(0, characters.map((character) => character !== '.').indexOf(false))
-    )
+    (<A>(values: ReadonlyArray<A>, predicate: (value: A) => boolean) =>
+      values.every(predicate)
+        ? values
+        : values.slice(
+            0,
+            values.findIndex((value) => !predicate(value)),
+          ))(characters, (character) => character !== '.')
       .map((character) =>
         'a' <= character && character <= 'z' ? character.toUpperCase() : character,
       )

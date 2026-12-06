@@ -57,16 +57,18 @@ about Effect lies in the assumptions of the rules.
 The model gives the built-in objects that the rules of the primitives on plain data call, each as
 the clause of ECMA-262 of its name states it for the values that the model holds, and no program
 replaces them, as no file that the translator writes changes a built-in object: the constructor
-{lit}`Array`, which a file reads from {lit}`globalThis`, and its function {lit}`Array.from` at a
-string alone, whose iterator, {lit}`String.prototype[Symbol.iterator]`, gives the string of every
-code point in order; the methods {lit}`Array.prototype.every` and {lit}`Array.prototype.map` at a
-callback alone, which they call with {lit}`undefined` as {lit}`this` and with the element, its
-index, and the array, {lit}`every` up to the first element at which the callback gives {lit}`false`
-and {lit}`map` at every element; the method {lit}`Array.prototype.reduce` at a callback and an
-initial value, which it calls with {lit}`undefined` as {lit}`this` and with the value that the call
-before gives, from the initial value on, the element, its index, and the array, at every element;
-the methods {lit}`Array.prototype.includes` and {lit}`Array.prototype.indexOf` at a value alone, by
-the strict equality of the value and each element in order, which equals the comparison
+{lit}`Array` and the namespace {lit}`Math`, which a file reads from {lit}`globalThis`, with
+{lit}`Array.from` at a string alone, whose iterator, {lit}`String.prototype[Symbol.iterator]`,
+gives the string of every code point in order, and {lit}`Math.min` and {lit}`Math.max` at two
+numbers below $`2^{53}`; the methods {lit}`Array.prototype.every`, {lit}`Array.prototype.findIndex`,
+and {lit}`Array.prototype.map` at a callback alone, which they call with {lit}`undefined` as
+{lit}`this` and with the element, its index, and the array, {lit}`every` up to the first element at
+which the callback gives {lit}`false`, {lit}`findIndex` up to the first at which it gives
+{lit}`true`, and {lit}`map` at every element; the method {lit}`Array.prototype.reduce` at a callback
+and an initial value, which it calls with {lit}`undefined` as {lit}`this` and with the value that
+the call before gives, from the initial value on, the element, its index, and the array, at every
+element; the method {lit}`Array.prototype.includes` at a value alone, by the strict equality of the
+value and each element in order, which equals the comparison
 {lit}`SameValueZero` of {lit}`includes` at two values of one primitive kind, as the model holds no
 {lit}`NaN`; the method {lit}`Array.prototype.join` at a string, on an array of strings; the method
 {lit}`Array.prototype.slice` at two numbers; and the method {lit}`String.prototype.toUpperCase` on a
@@ -74,13 +76,14 @@ string of code points below $`2^{7}`, where the default case conversion of Unico
 from {lit}`a` to {lit}`z` to its capital and keeps every other code point, as {name}`Char.toUpper`
 does.
 
-The built-in objects give fewer values than JavaScript as well: {lit}`every` only where the callback
-gives a boolean, which JavaScript converts from any value, {lit}`indexOf` only where an element
-equals the value, as the index {lit}`-1` that JavaScript gives otherwise is no natural number, and
-{lit}`Array.from`, {lit}`map`, and {lit}`slice` only where the array that they give holds fewer than
-$`2^{32}` elements, which JavaScript refuses beyond. The model takes the callback of {lit}`every`,
-{lit}`map`, and {lit}`reduce` as a function, as the type check of TypeScript refuses a call whose
-callback is no function, which JavaScript refuses even on an empty array.
+The built-in objects give fewer values than JavaScript as well: {lit}`every` and {lit}`findIndex`
+only where the callback gives a boolean, which JavaScript converts from any value, {lit}`findIndex`
+only where an element matches, as the index {lit}`-1` that JavaScript gives otherwise is no natural
+number, and {lit}`Array.from`, {lit}`map`, and {lit}`slice` only where the array that they give
+holds fewer than $`2^{32}` elements, which JavaScript refuses beyond. The model takes the callback
+of {lit}`every`, {lit}`findIndex`, {lit}`map`, and {lit}`reduce` as a function, as the type check
+of TypeScript refuses a call whose callback is no function, which JavaScript refuses even on an
+empty array.
 
 A number of the model is a natural number and a string a string of Lean, a list of code points, as
 JavaScript holds a natural number exactly below $`2^{53}` and every string that Lean holds as a
@@ -127,8 +130,14 @@ inductive Intrinsic where
   | arrayJoin
   /-- The method {lit}`slice` of the arrays. -/
   | arraySlice
-  /-- The method {lit}`indexOf` of the arrays. -/
-  | arrayIndexOf
+  /-- The method {lit}`findIndex` of the arrays. -/
+  | arrayFindIndex
+  /-- The namespace {lit}`Math`. -/
+  | math
+  /-- The function {lit}`Math.min`. -/
+  | mathMin
+  /-- The function {lit}`Math.max`. -/
+  | mathMax
   /-- The method {lit}`toUpperCase` of the strings. -/
   | stringToUpperCase
   deriving DecidableEq
@@ -170,16 +179,19 @@ structure Host where
   member : Value → String → Value → Prop
 
 /-- Gives the value of a name that a file imports or reads from the global object: the constructor
-{lit}`Array` its intrinsic, and the host the value of every other. -/
+{lit}`Array` and the namespace {lit}`Math` their intrinsics, and the host the value of every
+other. -/
 def Host.symbolValue (host : Host) : Symbol → Value
   | .global "Array" => .intrinsic .array
+  | .global "Math" => .intrinsic .math
   | symbol => host.symbol symbol
 
 /-- Tells whether a value holds a property of a name of a value: a literal object the value of its
 property, an array its length and the intrinsics of its methods {lit}`every`, {lit}`includes`,
-{lit}`map`, {lit}`reduce`, {lit}`join`, {lit}`slice`, and {lit}`indexOf`, a string the intrinsic
+{lit}`map`, {lit}`reduce`, {lit}`join`, {lit}`slice`, and {lit}`findIndex`, a string the intrinsic
 of its method {lit}`toUpperCase`, the constructor {lit}`Array` the intrinsic of its function
-{lit}`from`, and the host every other value. -/
+{lit}`from`, the namespace {lit}`Math` those of {lit}`min` and {lit}`max`, and the host every other
+value. -/
 def Host.Property (host : Host) : Value → String → Value → Prop
   | .object properties, name, value => properties.lookup name = some value
   | .array values, "length", value => value = .number values.length
@@ -189,9 +201,11 @@ def Host.Property (host : Host) : Value → String → Value → Prop
   | .array _, "reduce", value => value = .intrinsic .arrayReduce
   | .array _, "join", value => value = .intrinsic .arrayJoin
   | .array _, "slice", value => value = .intrinsic .arraySlice
-  | .array _, "indexOf", value => value = .intrinsic .arrayIndexOf
+  | .array _, "findIndex", value => value = .intrinsic .arrayFindIndex
   | .string _, "toUpperCase", value => value = .intrinsic .stringToUpperCase
   | .intrinsic .array, "from", value => value = .intrinsic .arrayFrom
+  | .intrinsic .math, "min", value => value = .intrinsic .mathMin
+  | .intrinsic .math, "max", value => value = .intrinsic .mathMax
   | other, name, value => host.member other name value
 
 /-- Gives the value of a literal. -/
@@ -241,13 +255,6 @@ model. -/
 def includes? (target : Value) : List Value → Option Bool
   | [] => some false
   | value :: rest => do if ← strictlyEqual? target value then return true else includes? target rest
-
-/-- Gives the index of the first element of an array that is strictly equal to a value, or none
-where no element is or a comparison before it has no value in the model. -/
-def indexOf? (target : Value) : List Value → Option ℕ
-  | [] => none
-  | value :: rest => do
-    if ← strictlyEqual? target value then return 0 else return (← indexOf? target rest) + 1
 
 /-- Gives the strings that the elements of an array are, or none where an element is no string. -/
 def stringsOf? : List Value → Option (List String)
@@ -527,11 +534,21 @@ inductive Calls (host : Host) : Value → Value → List Value → Value → Pro
     values.length < 2 ^ 32 →
     Calls host (.intrinsic .arraySlice) (.array values) [.number start, .number finish]
       (.array ((values.drop start).take (finish - start)))
-  /-- The method {lit}`indexOf` of an array at a value the index of the first element that equals
-  the value. -/
-  | arrayIndexOf {values : List Value} {target : Value} {index : ℕ} :
-    indexOf? target values = some index →
-    Calls host (.intrinsic .arrayIndexOf) (.array values) [target] (.number index)
+  /-- The method {lit}`findIndex` of an array at a callback the index of the first element at which
+  the callback gives {lit}`true`. -/
+  | arrayFindIndex {values : List Value} {callback : Value} {index : ℕ} :
+    FindsIndex host callback (.array values) 0 values index →
+    Calls host (.intrinsic .arrayFindIndex) (.array values) [callback] (.number index)
+  /-- The function {lit}`min` of {lit}`Math` at two numbers below $`2^{53}` the lesser. -/
+  | mathMin {left right : ℕ} :
+    left < 2 ^ 53 → right < 2 ^ 53 →
+    Calls host (.intrinsic .mathMin) (.intrinsic .math) [.number left, .number right]
+      (.number (min left right))
+  /-- The function {lit}`max` of {lit}`Math` at two numbers below $`2^{53}` the greater. -/
+  | mathMax {left right : ℕ} :
+    left < 2 ^ 53 → right < 2 ^ 53 →
+    Calls host (.intrinsic .mathMax) (.intrinsic .math) [.number left, .number right]
+      (.number (max left right))
   /-- The method {lit}`toUpperCase` of a string of code points below $`2^{7}` the string of their
   capitals, as {name}`Char.toUpper` gives them. -/
   | stringToUpperCase {string : String} {arguments : List Value} :
@@ -560,6 +577,20 @@ inductive Every (host : Host) : Value → Value → ℕ → List Value → Bool 
     Calls host callback .undefined [value, .number index, whole] (.boolean true) →
     Every host callback whole (index + 1) rest result →
     Every host callback whole index (value :: rest) result
+
+/-- The index of the first element of an array from an index on at which a callback gives
+{lit}`true`, each called with {lit}`undefined` as {lit}`this` and with the element, its index, and
+the whole array. -/
+inductive FindsIndex (host : Host) : Value → Value → ℕ → List Value → ℕ → Prop
+  /-- An element at which the callback gives {lit}`true` its index. -/
+  | found {callback whole : Value} {index : ℕ} {value : Value} {rest : List Value} :
+    Calls host callback .undefined [value, .number index, whole] (.boolean true) →
+    FindsIndex host callback whole index (value :: rest) index
+  /-- An element at which the callback gives {lit}`false` what the rest give. -/
+  | next {callback whole : Value} {index result : ℕ} {value : Value} {rest : List Value} :
+    Calls host callback .undefined [value, .number index, whole] (.boolean false) →
+    FindsIndex host callback whole (index + 1) rest result →
+    FindsIndex host callback whole index (value :: rest) result
 
 /-- The values that a callback gives at the elements of an array from an index on, in order, each
 called with {lit}`undefined` as {lit}`this` and with the element, its index, and the whole

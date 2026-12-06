@@ -146,24 +146,34 @@ private theorem append_ne_fields {first second : String} (long : 6 ≤ second.le
   intro same
   have length := congrArg String.length same
   rw [String.length_append, show "fields".length = 6 by decide] at length
-  obtain rfl : first = "" := String.length_eq_zero_iff.mp (by omega)
-  exact differ (by simpa using same)
+  exact differ (by simpa [String.length_eq_zero_iff.mp (by omega : first.length = 0)] using same)
 
 /-- The name of the brand of a root is not {lit}`fields`. -/
 theorem typeIdNameOf_ne_fields {reference : Reference} :
     Effect.typeIdNameOf reference ≠ "fields" := by
   unfold Effect.typeIdNameOf
-  split
-  · decide
-  · exact append_ne_fields (by decide) (by decide)
+  split <;> first | decide | exact append_ne_fields (by decide) (by decide)
 
 /-- The name of {lit}`pipe` of a root is not {lit}`fields`. -/
 theorem pipeNameOf_ne_fields {reference : Reference} :
     Effect.pipeNameOf reference ≠ "fields" := by
   unfold Effect.pipeNameOf
-  split
-  · decide
-  · exact append_ne_fields (by decide) (by decide)
+  split <;> first | decide | exact append_ne_fields (by decide) (by decide)
+
+/-- An expression naming a root member—either an identifier other than {lit}`fields` or an imported
+symbol—evaluates to the same value after binding {lit}`fields`. -/
+private theorem evaluates_theoryMember_cons_fields {theory main : Lean.Name} {label : Reference}
+    {member : String} (neFields : member ≠ "fields") {environment : Environment}
+    {object value : Value}
+    (eval : Evaluates host environment (Effect.theoryMemberOf theory main label member) value) :
+    Evaluates host (("fields", object) :: environment)
+      (Effect.theoryMemberOf theory main label member) value := by
+  unfold Effect.theoryMemberOf at eval ⊢
+  split at eval <;> simp_all only [↓reduceIte, Bool.false_eq_true]
+  · cases eval with
+    | identifier looked =>
+      exact .identifier (by simp only [List.lookup, beq_eq_false_iff_ne.mpr neFields, looked])
+  · cases eval; exact .symbol
 
 /-- The declaration of the primitive constructor that the translator writes for a bundled structure
 that is its own root gives the primitive constructor of the names of the fields of the structure in
@@ -183,7 +193,29 @@ theorem primitive_of_declares_own {context : Effect.Context} {reference : Refere
     ⟨⟨pipeValue, .identifier (by
       simp only [List.lookup, beq_eq_false_iff_ne.mpr pipeNameOf_ne_fields, piped])⟩,
       .identifier (by
-        simp only [List.lookup, beq_eq_false_iff_ne.mpr typeIdNameOf_ne_fields,
-          branded])⟩
+        simp only [List.lookup, beq_eq_false_iff_ne.mpr typeIdNameOf_ne_fields, branded])⟩
+
+/-- The declaration of the primitive constructor that the translator writes for a bundled structure
+that applies a root gives the primitive constructor of the names of the fields of the structure,
+where {lit}`pipe` evaluates to a value and the brand to a string that names no field, and
+{lit}`pipe` names no field. -/
+theorem primitive_of_declares_label {context : Effect.Context} {reference label : Reference}
+    {primitive : Documentation} {typeParameters : List (TypeParameter Argument)}
+    {fields : List (Field TypeTerm)} {environment : Environment} {function pipeValue : Value}
+    {key : String}
+    (declared : Declares host environment
+      (Effect.primitiveOf context reference (.label label primitive) typeParameters fields)
+      function)
+    (pipeAbsent : "pipe" ∉ fields.map (·.name)) (keyAbsent : key ∉ fields.map (·.name))
+    (piped : Evaluates host environment
+      (Effect.theoryMemberOf context.theory context.mainModule label (Effect.pipeNameOf label))
+      pipeValue)
+    (branded : Evaluates host environment
+      (Effect.theoryMemberOf context.theory context.mainModule label (Effect.typeIdNameOf label))
+      (.string key)) :
+    Primitive host function (fields.map (·.name)) :=
+  primitive_of_declares host declared pipeAbsent keyAbsent fun _ ↦
+    ⟨⟨pipeValue, evaluates_theoryMember_cons_fields host pipeNameOf_ne_fields piped⟩,
+      evaluates_theoryMember_cons_fields host typeIdNameOf_ne_fields branded⟩
 
 end Translator.Certificate
