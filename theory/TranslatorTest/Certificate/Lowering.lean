@@ -85,9 +85,13 @@ every type of every type parameter and carrier and every monad where the monad i
 the assumptions that the model of JavaScript does not prove of the primitives that the body applies,
 the representation of the declarations of the theory and of the structures that the body names, and
 the primitive constructor that the translator writes for every bundled structure that the body
-names, in the environment alone. The check lists, for every function, the form of its declaration
-and the assumptions and the declarations that the theorem rests on, and for every function that it
-leaves out, the reason.
+names, in the environment alone. Of a dual function and of a function that a stream pipes into, the
+theorem claims as well that the value, called with a value for every parameter but the one that a
+pipe gives, gives a function that, called with a value for that parameter, gives a value that
+represents the definition applied to the values of the arguments, wherever the environment binds
+the name of the declaration to a value that represents the definition. The check lists, for every
+function, the form of its declaration and the assumptions and the declarations that the theorem
+rests on, and for every function that it leaves out, the reason.
 
 ## Implementation Notes
 
@@ -101,8 +105,9 @@ which reduces them by definition, as the round trip closes the meaning of the bo
 two steps of an unfold differ by the eta rule of pairs within an option, by the congruence by which
 the round trip closes it. The kernel of Lean does not reduce the equality of two types of the core,
 which the form of the declaration compares, so the theorem takes the form as the translator
-computes it, and the semantic type of the last parameter, a stream or a sequence, where a stream
-pipes into the function. The check adds the theorem to no environment, so a condition that fails is
+computes it, the semantic type of the last parameter, a stream or a sequence, where a stream pipes
+into the function, and the semantic type of the parameter that a pipe gives apart from those of the
+rest. The check adds the theorem to no environment, so a condition that fails is
 a type error of the kernel.
 
 The assumptions of the rules whose templates are operators or literals of JavaScript are theorems
@@ -185,11 +190,45 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
     | .plain => `(Effect.FunctionForm.plain)
     | .dual => `(Effect.FunctionForm.dual)
     | .pipeable => `(Effect.FunctionForm.pipeable)
+  -- The call with every argument, and the call that leaves out the argument that a pipe gives,
+  -- where the environment binds the name of the declaration to a value that represents the
+  -- function, the first of a dual function and the last, the stream, of every other.
+  let represents ← `(Certificate.RepresentsFunction host representation (.ofList types) true value
+    [] result (Certificate.Represents host representation result)
+    (Certificate.ofParametersDenotation (meaning ())))
+  let selfRepresents ← `(Certificate.RepresentsFunction host representation (.ofList types) true
+    self [] result (Certificate.Represents host representation result)
+    (Certificate.ofParametersDenotation (meaning ())))
+  let meant ← `(Certificate.ofParametersDenotation (types := types) (result := result)
+    (meaning ()))
+  let codomain ← `(result.Denotation interpretation.types)
+  let conclusion ← match form with
+    | .dual => `(∃ value, JavaScript.Declares host environment statement value ∧ $represents ∧
+        ∀ self,
+          environment.lookup (Effect.valueNameOf (Effect.functionReferenceOf monad reference)) =
+            some self → $selfRepresents →
+          Certificate.RepresentsFunction host representation (.ofList rest) false value []
+            (.unary first result) (Certificate.Represents host representation (.unary first result))
+            (Certificate.dataLastDenotation (first := first) (rest := rest) (codomain := $codomain)
+              $meant))
+    | .pipeable => `(∃ value, JavaScript.Declares host environment statement value ∧
+        $represents ∧
+        ∀ self,
+          environment.lookup (Effect.valueNameOf (Effect.functionReferenceOf monad reference)) =
+            some self → $selfRepresents →
+          Certificate.RepresentsFunction host representation (.ofList initial) false value []
+              (.unary piped result)
+              (Certificate.Represents host representation (.unary piped result))
+              (Certificate.curriedLastDenotation (init := initial) (last := piped)
+                (codomain := $codomain) $meant) ∧
+            Certificate.RepresentsFunction host representation (.ofList (initial ++ [.unit])) false
+              value [] (.unary piped result)
+              (Certificate.Represents host representation (.unary piped result))
+              (Certificate.unitLastDenotation (init := initial)
+                (Certificate.curriedLastDenotation (init := initial) (last := piped)
+                  (codomain := $codomain) $meant)))
+    | .plain => `(∃ value, JavaScript.Declares host environment statement value ∧ $represents)
   -- Every other form ruled out by the form of the declaration, and `"args"` absent from dual reads.
-  let conclusion ← `(∃ value, JavaScript.Declares host environment statement value ∧
-    Certificate.RepresentsFunction host representation (.ofList types) true value [] result
-      (Certificate.Represents host representation result)
-      (Certificate.ofParametersDenotation (meaning ())))
   let dual ← if form == .dual then
       `(fun _ h ↦ by
         rw [writtenIn] at h
@@ -212,6 +251,11 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
     Lean.Meta.withLetDecl `types semantics (Lean.toExpr types) fun typesVariable ↦
     Lean.Meta.withLetDecl `result semantic (Lean.toExpr result) fun resultVariable ↦
     Lean.Meta.withLetDecl `type semantic (Lean.toExpr type) fun typeVariable ↦
+    Lean.Meta.withLetDecl `first semantic (Lean.toExpr (types.headD .unit)) fun firstVariable ↦
+    Lean.Meta.withLetDecl `rest semantics (Lean.toExpr types.tail) fun restVariable ↦
+    Lean.Meta.withLetDecl `initial semantics (Lean.toExpr types.dropLast) fun initialVariable ↦
+    Lean.Meta.withLetDecl `piped semantic (Lean.toExpr (types.getLastD .unit))
+      fun pipedVariable ↦
     Lean.Meta.withLetDecl `meaning meaningType meaning fun meaningVariable ↦
     Lean.Meta.withLetDecl `proved (Lean.mkApp (Lean.mkConst ``List [0])
       (Lean.mkConst ``Core.Primitive)) (Lean.toExpr provedPrimitives) fun provedVariable ↦
@@ -254,6 +298,20 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
             named structured (fun bundle member ↦
               Certificate.bundle_of_constructs host (constructed bundle member))
             $dual $streams rfl denoted)
+      let certificate ← match form with
+        | .dual => `(by
+            obtain ⟨value, declared, represents⟩ := $certificate
+            exact ⟨value, declared, represents, fun self bound selfRepresents ↦
+              Certificate.representsFunction_dataLastDenotation_of_implementationOf host
+                representation implemented formed bound (first := first) (types := rest) rfl
+                selfRepresents declared⟩)
+        | .pipeable => `(by
+            obtain ⟨value, declared, represents⟩ := $certificate
+            exact ⟨value, declared, represents, fun self bound selfRepresents ↦
+              Certificate.representsFunction_curriedLastDenotation_of_implementationOf host
+                representation implemented formed bound (types := initial) (piped := piped) rfl
+                selfRepresents declared⟩)
+        | .plain => pure certificate
       let proof ←
         `(fun host representation _ _ _ _ _ _ _ _ formed implemented writtenIn _ assumed named
           structured constructed ↦ $certificate)
@@ -261,7 +319,8 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
       let proofExpression ← Lean.Elab.Term.elabTermEnsuringType proof (some statementExpression)
       Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing
       let fixed := #[interpretationVariable, bodyVariable, signatureVariable, termVariable,
-        typesVariable, resultVariable, typeVariable, meaningVariable, provedVariable,
+        typesVariable, resultVariable, typeVariable, firstVariable, restVariable, initialVariable,
+        pipedVariable, meaningVariable, provedVariable,
         coveredVariable, writtenVariable, freeVariable, denotedVariable]
       let type ← Lean.instantiateMVars (← Lean.Meta.mkForallFVars quantified
         (← Lean.Meta.mkLetFVars fixed statementExpression))
@@ -283,8 +342,8 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
     | (reference, some arity) => s!"{reference.declaration}/{arity}"
   let declared := match form with
     | .plain => "an arrow function"
-    | .dual => "a dual function"
-    | .pipeable => "a function that a stream pipes into"
+    | .dual => "a dual function with and without the first argument"
+    | .pipeable => "a function that a stream pipes into with and without the stream"
   let certified :=
     s!"certified as {declared} by the assumptions {assumed} and the declarations {named}"
   if ← accepts (← Lean.Meta.mkEqRefl denotation) then return .ok certified
@@ -328,9 +387,9 @@ end
 
 /--
 info: [("Falkara.Presentation.Tristimulus.add",
-    "certified as a dual function by the assumptions [rationalAdd] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [rationalAdd] and the declarations []"),
   ("Falkara.Presentation.Tristimulus.scale",
-    "certified as a dual function by the assumptions [rationalMultiply] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [rationalMultiply] and the declarations []"),
   ("Falkara.Presentation.Chromaticity.z",
     "certified as an arrow function by the assumptions [rationalSubtract, rationalLiteral] and the declarations []"),
   ("Falkara.Presentation.Chromaticity.ofTristimulus",
@@ -368,23 +427,23 @@ info: [("Falkara.Presentation.Tristimulus.add",
 
 /--
 info: [("Falkara.Simulation.MealyMachine.behavior",
-    "certified as a function that a stream pipes into by the assumptions [streamMapAccum] and the declarations []"),
+    "certified as a function that a stream pipes into with and without the stream by the assumptions [streamMapAccum] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.steps",
-    "certified as a function that a stream pipes into by the assumptions [streamMapAccum] and the declarations []"),
+    "certified as a function that a stream pipes into with and without the stream by the assumptions [streamMapAccum] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.mapOutput",
-    "certified as a dual function by the assumptions [monadMap] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [monadMap] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.mapOutput at the identity monad",
-    "certified as a dual function by the assumptions [] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.mapInput",
-    "certified as a dual function by the assumptions [] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.series",
-    "certified as a dual function by the assumptions [monadBind, monadMap] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [monadBind, monadMap] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.series at the identity monad",
-    "certified as a dual function by the assumptions [] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.parallel",
-    "certified as a dual function by the assumptions [monadMap₂] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [monadMap₂] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.parallel at the identity monad",
-    "certified as a dual function by the assumptions [] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.ofFunction",
     "certified as an arrow function by the assumptions [monadPure] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.ofFunction at the identity monad",
@@ -398,29 +457,29 @@ info: [("Falkara.Simulation.MealyMachine.behavior",
   ("Falkara.Simulation.MealyMachine.feedback at the identity monad",
     "certified as an arrow function by the assumptions [] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.behaviorM",
-    "certified as a function that a stream pipes into by the assumptions [monadicStreamMapAccum, monadMap] and the declarations []"),
+    "certified as a function that a stream pipes into with and without the stream by the assumptions [monadicStreamMapAccum, monadMap] and the declarations []"),
   ("Falkara.Simulation.MealyMachine.stepsM",
-    "certified as a function that a stream pipes into by the assumptions [monadicStreamMapAccum, monadMap] and the declarations []"),
+    "certified as a function that a stream pipes into with and without the stream by the assumptions [monadicStreamMapAccum, monadMap] and the declarations []"),
   ("Falkara.Simulation.DeterministicAutomaton.behavior",
-    "certified as a function that a stream pipes into by the assumptions [streamMap, streamScan] and the declarations []"),
+    "certified as a function that a stream pipes into with and without the stream by the assumptions [streamMap, streamScan] and the declarations []"),
   ("Falkara.Simulation.DeterministicAutomaton.mapOutput",
-    "certified as a dual function by the assumptions [] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [] and the declarations []"),
   ("Falkara.Simulation.DeterministicAutomaton.mapInput",
-    "certified as a dual function by the assumptions [] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [] and the declarations []"),
   ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine",
     "certified as an arrow function by the assumptions [monadMap] and the declarations []"),
   ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine at the identity monad",
     "certified as an arrow function by the assumptions [] and the declarations []"),
   ("Falkara.Simulation.DeterministicAutomaton.behaviorM",
-    "certified as a function that a stream pipes into by the assumptions [monadicStreamMap, monadicStreamScan] and the declarations []"),
+    "certified as a function that a stream pipes into with and without the stream by the assumptions [monadicStreamMap, monadicStreamScan] and the declarations []"),
   ("Falkara.Simulation.SequenceCoalgebra.behavior",
     "certified as an arrow function by the assumptions [sequenceUnfold, optionMap] and the declarations [], its meaning by a congruence"),
   ("Falkara.Simulation.SequenceCoalgebra.steps",
     "certified as an arrow function by the assumptions [sequenceUnfold, optionMap] and the declarations []"),
   ("Falkara.Simulation.SequenceCoalgebra.mapOutput",
-    "certified as a dual function by the assumptions [monadMap, optionMap] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [monadMap, optionMap] and the declarations []"),
   ("Falkara.Simulation.SequenceCoalgebra.mapOutput at the identity monad",
-    "certified as a dual function by the assumptions [optionMap] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [optionMap] and the declarations []"),
   ("Falkara.Simulation.SequenceCoalgebra.behaviorM",
     "certified as an arrow function by the assumptions [monadicStreamUnfoldOption, monadMap, optionMap] and the declarations []"),
   ("Falkara.Simulation.SequenceCoalgebra.stepsM",
@@ -446,9 +505,9 @@ info: [("Falkara.Simulation.MealyMachine.behavior",
   ("Falkara.Simulation.StreamCoalgebra.steps",
     "certified as an arrow function by the assumptions [streamUnfold] and the declarations []"),
   ("Falkara.Simulation.StreamCoalgebra.mapOutput",
-    "certified as a dual function by the assumptions [monadMap] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [monadMap] and the declarations []"),
   ("Falkara.Simulation.StreamCoalgebra.mapOutput at the identity monad",
-    "certified as a dual function by the assumptions [] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [] and the declarations []"),
   ("Falkara.Simulation.StreamCoalgebra.toMealyMachine",
     "certified as an arrow function by the assumptions [] and the declarations []"),
   ("Falkara.Simulation.StreamCoalgebra.behaviorM",
@@ -697,17 +756,18 @@ example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScr
         (.global calledReference [])) == false]
 
 /--
-info: [("Workspace.Box.Field.add", "certified as a dual function by the assumptions [rationalAdd] and the declarations []"),
+info: [("Workspace.Box.Field.add",
+    "certified as a dual function with and without the first argument by the assumptions [rationalAdd] and the declarations []"),
   ("Workspace.Box.Field.subtract",
-    "certified as a dual function by the assumptions [rationalSubtract] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [rationalSubtract] and the declarations []"),
   ("Workspace.Box.Field.multiply",
-    "certified as a dual function by the assumptions [rationalMultiply] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [rationalMultiply] and the declarations []"),
   ("Workspace.Box.Field.divide",
-    "certified as a dual function by the assumptions [optionGetD, rationalDivide, rationalLiteral] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [optionGetD, rationalDivide, rationalLiteral] and the declarations []"),
   ("Workspace.Box.LinearOrder.minimum",
-    "certified as a dual function by the assumptions [rationalMinimum] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [rationalMinimum] and the declarations []"),
   ("Workspace.Box.LinearOrder.maximum",
-    "certified as a dual function by the assumptions [rationalMaximum] and the declarations []"),
+    "certified as a dual function with and without the first argument by the assumptions [rationalMaximum] and the declarations []"),
   ("Workspace.Box.LinearOrder.lessThan",
     "certified as an arrow function by the assumptions [rationalLessThan] and the declarations []"),
   ("Workspace.Box.LinearOrder.atMost",

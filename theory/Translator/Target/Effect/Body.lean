@@ -86,9 +86,10 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   let reserved := channels ++ (if form == .pipeable then ["E", "R"] else []) ++ kept
   if let some clash := reserved.find? fun r ↦ ordinary.contains r || body.parameters.contains r then
     throw (.reservedName reference.declaration clash)
-  -- No two parameters share a name, and no binder of the body binds a parameter, a name of the
-  -- implementation, or a name of a binder around it again.
-  unless ownNames (kept ++ body.parameters) body.term && decide body.parameters.Nodup do
+  -- No two of the parameters and the names of the implementation share a name, and no binder of
+  -- the body binds a parameter, a name of the implementation, or a name of a binder around it
+  -- again.
+  unless ownNames (kept ++ body.parameters) body.term && decide (kept ++ body.parameters).Nodup do
     throw .forbiddenBinder
   let loweredBody ← lowerBody (context.termContext bundles functions monad) body.term
   let resultType := lowered.result

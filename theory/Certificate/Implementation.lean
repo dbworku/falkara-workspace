@@ -23,7 +23,12 @@ is a declaration and the function of its parameters that the body is means a val
 declaration gives its name, in every environment of the module that represents the declarations of
 the theory, a value that, called with a value for every parameter and any arguments after them,
 gives a value that represents the function of Lean applied to the values that the arguments
-represent.
+represent. The declaration of a dual function or of a function that a stream pipes into gives as
+well a value that, called with a value for every parameter but the one that a pipe gives, the first
+of a dual function and the stream of the other, gives a function that, called with a value for that
+parameter, gives a value that represents the function applied to the values that the arguments
+represent, where the environment binds the name of the declaration to a value that represents the
+function.
 
 ## Implementation Notes
 
@@ -37,14 +42,21 @@ environment that binds every parameter to its argument.
 
 A dual operation on a type checks {lit}`args.length === n - 1` and returns a data-last callback
 when called with one fewer argument, and otherwise unpacks {lit}`args[0]`, ..., {lit}`args[n - 1]`
-into the lowered body, in the other block. The theorem proves the full-arity call directly from
-the JavaScript model without any host assumption for {lit}`Function.dual`.
+into the lowered body, in the other block. The theorems prove both calls from the model of
+JavaScript alone, with no assumption of the host for {lit}`Function.dual`.
 
 A function whose last parameter is a stream returns, where the stream is {lit}`undefined`, a
-function that waits for the stream and calls the function by its own name, and the lowered body
-otherwise. The theorem claims the call with the stream, which a value of the host represents and so
-is never {lit}`undefined`, and leaves out the call without the stream, as the function that it
-returns reads the function by its name in the environment of the module, which the model is given.
+function that waits for the stream, and the lowered body otherwise. The theorem of the call with
+every argument claims the call with the stream, which a value of the host represents and so is never
+{lit}`undefined`, and the theorem of the call without the stream claims the call that gives
+{lit}`undefined` for it, the value that represents the one value of the type of one value, or no
+argument at all.
+
+The function that waits for the argument that a pipe gives calls the function by its own name, which
+it reads in the environment of the module, which the model is given. So the theorems of the calls
+without that argument take a value that the environment binds the name to and that represents the
+function, as the theorem of the call with every argument proves of the value that the declaration
+gives, and the statements compose without a circle.
 -/
 
 @[expose] public section
@@ -64,6 +76,32 @@ def ofParametersDenotation {t : Types} :
       (SemanticTypes.ofList types).Denotation t (result.Denotation t)
   | [], _, value => value
   | _ :: _, _, value => value
+
+/-- Gives the denotation of a function of parameters that takes its first parameter after the
+others, alone. -/
+def dataLastDenotation {t : Types} {first : SemanticType} {codomain : Type} :
+    ∀ {rest : List SemanticType},
+      (first.Denotation t → (SemanticTypes.ofList rest).Denotation t codomain) →
+      (SemanticTypes.ofList rest).Denotation t (first.Denotation t → codomain)
+  | [], g => g
+  | _ :: _, g => fun y ↦ dataLastDenotation fun x ↦ g x y
+
+/-- Gives the denotation of a function of parameters that takes its last parameter after the
+others, alone. -/
+def curriedLastDenotation {t : Types} {last : SemanticType} {codomain : Type} :
+    ∀ {init : List SemanticType},
+      (SemanticTypes.ofList (init ++ [last])).Denotation t codomain →
+      (SemanticTypes.ofList init).Denotation t (last.Denotation t → codomain)
+  | [], g => g
+  | _ :: _, g => fun y ↦ curriedLastDenotation (g y)
+
+/-- Gives the denotation of a function of parameters that takes the one value of the type of one
+value after them and ignores it. -/
+def unitLastDenotation {t : Types} {codomain : Type} :
+    ∀ {init : List SemanticType}, (SemanticTypes.ofList init).Denotation t codomain →
+      (SemanticTypes.ofList (init ++ [.unit])).Denotation t codomain
+  | [], g => fun _ ↦ g
+  | _ :: _, g => fun y ↦ unitLastDenotation (g y)
 
 /-- The lowering of parameter binders without forbidden names gives identifier parameters in
 order. -/
@@ -265,28 +303,46 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
       ∃ inner written,
         Effect.lowerBody (context.termContext bundles functions monad) body.term = .ok inner ∧
           Named body.parameters written ∧
-        ((∃ documentation exported name type typeParameters result,
+        (((Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 ≠ .dual ∧
+            (Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
+              .pipeable → body.parameters = [])) ∧
+          ∃ documentation exported name type typeParameters result,
             statement = .constant documentation exported name type
               (.arrow typeParameters written .lines result inner)) ∨
           (Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 = .dual ∧
             "args" ∉ body.parameters ∧ 2 ≤ body.parameters.length ∧
             Effect.ownNames ("args" :: body.parameters) body.term ∧
-            ∃ documentation exported name overloads typeParameters argsType result piping,
+            ∃ name documentation exported overloads typeParameters argsType result,
+              name = Effect.valueNameOf (Effect.functionReferenceOf monad reference) ∧
+              (["args", "piped", name] ++ body.parameters).Nodup ∧
+              Effect.ownNames (["args", "piped", name] ++ body.parameters) body.term ∧
               statement = .function documentation exported name overloads typeParameters
                 [.mk (.rest "args") argsType] false result
                 [.ifElse (.binary .strictEquals (.member (.identifier "args") "length")
-                  (.literal (.number (body.parameters.length - 1)))) piping
+                  (.literal (.number (body.parameters.length - 1))))
+                    (((body.parameters.tail.zipIdx 0).map fun (param, i) ↦
+                      TypeScript.Statement.constant none false param none
+                        (.element (.identifier "args") (.literal (.number i)))) ++
+                      [.return (.arrow [] [.mk (.identifier "piped") none] .inline none
+                        (.expression (.call (.identifier name)
+                          (.identifier "piped" :: body.parameters.tail.map .identifier))))])
                     (((body.parameters.zipIdx 0).map fun (param, i) ↦
                       TypeScript.Statement.constant none false param none
                         (.element (.identifier "args") (.literal (.number i)))) ++
                     Effect.statementsOf inner)]) ∨
           (Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
               .pipeable ∧
-            ∃ last documentation exported name overloads typeParameters optional result piped,
+            ∃ last name documentation exported overloads typeParameters optional result,
               body.parameters.getLast? = some last ∧
+              name = Effect.valueNameOf (Effect.functionReferenceOf monad reference) ∧
+              (["piped", name] ++ body.parameters).Nodup ∧
+              Effect.ownNames (["piped", name] ++ body.parameters) body.term ∧
               statement = .function documentation exported name overloads typeParameters written
                 optional result (.returnWhen (.binary .strictEquals (.identifier last)
-                  (.literal .undefined)) piped ::
+                  (.literal .undefined))
+                    (.arrow [] [.mk (.identifier "piped") none] .inline none
+                      (.expression (.call (.identifier name)
+                        (body.parameters.dropLast.map .identifier ++ [.identifier "piped"])))) ::
                     Effect.statementsOf inner))) := by
   unfold Effect.implementationOf at implemented
   simp only [bind, Except.bind] at implemented
@@ -301,7 +357,8 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
   split at implemented <;> [skip; cases implemented]
   rename_i ownAndNodup
   simp only [Bool.and_eq_true, decide_eq_true_eq] at ownAndNodup
-  obtain ⟨ownKept, nodup⟩ := ownAndNodup
+  obtain ⟨ownKept, nodupKept⟩ := ownAndNodup
+  have nodup : body.parameters.Nodup := nodupKept.of_append_right
   have ownParams : Effect.ownNames body.parameters body.term :=
     ownNames_mono (List.subset_append_right _ _) ownKept
   split at implemented <;> [cases implemented; skip]
@@ -315,7 +372,9 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
   split at implemented
   · rename_i _ _ _ last _ isPipeable lastNamed _
     simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
-    exact .inr (.inr ⟨isPipeable, last, _, _, _, _, _, _, _, _, lastNamed, rfl⟩)
+    simp only [isPipeable, Effect.keptNamesOf] at nodupKept ownKept
+    exact .inr (.inr ⟨isPipeable, last, _, _, _, _, _, _, _, lastNamed, rfl, nodupKept, ownKept,
+      rfl⟩)
   · rename_i _ _ _ _ _ isDual
     simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
     have ge2 : 2 ≤ body.parameters.length := by
@@ -332,9 +391,24 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
     have ownDual : Effect.ownNames ("args" :: body.parameters) body.term :=
       ownNames_mono (List.cons_subset.mpr ⟨List.mem_append_left _
         (by simp [isDual, Effect.keptNamesOf]), List.subset_append_right _ _⟩) ownKept
-    exact .inr (.inl ⟨isDual, argsAbsent, ge2, ownDual, _, _, _, _, _, _, _, _, rfl⟩)
-  · simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
-    exact .inl ⟨_, _, _, _, _, _, rfl⟩
+    simp only [isDual, Effect.keptNamesOf] at nodupKept ownKept
+    exact .inr (.inl ⟨isDual, argsAbsent, ge2, ownDual, _, _, _, _, _, _, _, rfl, nodupKept,
+      ownKept, rfl⟩)
+  · rename_i notDual notPipeable
+    simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
+    refine .inl ⟨⟨notDual, fun isPipeable ↦ ?_⟩, _, _, _, _, _, _, rfl⟩
+    cases lastNamed : body.parameters.getLast? with
+    | none => exact List.getLast?_eq_none_iff.mp lastNamed
+    | some last =>
+      refine (notPipeable last _ isPipeable lastNamed
+        (List.getLast?_eq_some_getLast fun empty ↦ ?_)).elim
+      have zero := congrArg List.length empty
+      have nonempty : body.parameters ≠ [] := fun same ↦ by simp [same] at lastNamed
+      simp only [List.length_map, List.length_zip, List.length_nil,
+        signatureOf_parameters_length] at zero
+      simp only [beq_iff_eq] at length
+      have := List.length_pos_iff.mpr nonempty
+      omega
 
 /-- The last of names bound in order to as many arguments is bound to the last argument. -/
 theorem lookup_zip_reverse {names : List String} {arguments : List Value} {last : String}
@@ -475,9 +549,9 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
           parameters typed finished represents
   have baseEnv : TermEnvironment host representation ctx body.lambda environment :=
     ⟨named, structured, bundled⟩
-  rcases shape with ⟨_, _, _, _, _, _, rfl⟩ |
-    ⟨isDual, argsAbsent, ge2, ownDual, _, _, _, _, _, _, _, _, rfl⟩ |
-    ⟨isPipeable, last, _, _, _, _, _, _, _, _, lastNamed, rfl⟩
+  rcases shape with ⟨_, _, _, _, _, _, _, rfl⟩ |
+    ⟨isDual, argsAbsent, ge2, ownDual, _, _, _, _, _, _, _, _, _, _, rfl⟩ |
+    ⟨isPipeable, last, _, _, _, _, _, _, _, lastNamed, _, _, _, rfl⟩
   · exact ⟨_, .constant .arrow, closureAt environment baseEnv true _ fun _ _ _ e ↦ e⟩
   · have args : "args" ∉ body.parameters ++ declaredNames (Effect.statementsOf inner) :=
       List.not_mem_append argsAbsent fun hm ↦
@@ -534,5 +608,307 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
         (lookup_zip_reverse lastNamed lastArgument length)))
       .literal rfl)
       (evaluatesStatements_of_evaluatesBody host evaluated))
+
+/-- Parameters that bind names in order bind the same names to arguments and to the arguments
+followed by {lit}`undefined`. -/
+theorem bindParameters?_append_undefined_of_named :
+    ∀ {names : List String} {parameters : List TypeScript.Parameter} {arguments : List Value},
+      Named names parameters →
+      bindParameters? parameters (arguments ++ [.undefined]) = bindParameters? parameters arguments
+  | [], [], _, .nil => rfl
+  | _ :: _, _ :: _, [], .cons ⟨_, rfl⟩ _ => by simp [bindParameters?]
+  | _ :: _, _ :: _, _ :: _, .cons ⟨_, rfl⟩ rest => by
+    simp only [List.cons_append, bindParameters?, List.headD_cons, List.tail_cons,
+      bindParameters?_append_undefined_of_named rest]
+
+/-- Distinct names bound in order to as many arguments before an environment are each bound to its
+argument. -/
+theorem lookup_zip_reverse_of_nodup :
+    ∀ {names : List String} {arguments : List Value} {environment : Environment},
+      names.Nodup → names.length = arguments.length →
+      List.Forall₂ (fun name argument ↦
+        ((names.zip arguments).reverse ++ environment).lookup name = some argument) names arguments
+  | [], [], _, _, _ => .nil
+  | _ :: _, [], _, _, length => by simp at length
+  | [], _ :: _, _, _, length => by simp at length
+  | name :: names, argument :: arguments, environment, nodup, length => by
+    obtain ⟨absent, distinct⟩ := List.nodup_cons.mp nodup
+    have shifted : ((name :: names).zip (argument :: arguments)).reverse ++ environment =
+        (names.zip arguments).reverse ++ (name, argument) :: environment := by
+      simp [List.zip_cons_cons, List.reverse_cons, List.append_assoc]
+    rw [shifted]
+    refine .cons ?_ (lookup_zip_reverse_of_nodup distinct (by simpa using length))
+    rw [lookup_append_of_absent fun entry member same ↦ absent (by
+      obtain ⟨key, value⟩ := entry
+      exact same ▸ (List.of_mem_zip (List.mem_reverse.mp member)).1)]
+    simp [List.lookup]
+
+/-- Names that an environment binds to values evaluate, in order, to the values. -/
+theorem evaluatesAll_map_identifier_of_forall₂ {environment : Environment} :
+    ∀ {names : List String} {values : List Value},
+      List.Forall₂ (fun name value ↦ environment.lookup name = some value) names values →
+      EvaluatesAll host environment (names.map .identifier) values
+  | [], [], .nil => .nil
+  | _ :: _, _ :: _, .cons looked rest =>
+    .cons (.identifier looked) (evaluatesAll_map_identifier_of_forall₂ rest)
+
+/-- A value whose call with all arguments but the first gives a function that calls another value
+with the first argument before them represents the function that takes the first parameter last,
+where the other value represents the function. -/
+private theorem representsFunction_dataLastDenotation {declared self : Value}
+    {first result : SemanticType} {count : ℕ}
+    (calls : ∀ (given : List Value) this, given.length = count →
+      ∃ callback, Calls host declared this given callback ∧
+        ∀ argument extra value, Calls host self .undefined (argument :: given) value →
+          ∀ this, Calls host callback this (argument :: extra) value) :
+    ∀ {rest : List SemanticType} {given : List Value}
+      {g : first.Denotation interpretation.types →
+        (SemanticTypes.ofList rest).Denotation interpretation.types
+          (result.Denotation interpretation.types)},
+      given.length + rest.length = count →
+      (∀ argument x, Represents host representation first argument x →
+        RepresentsFunction host representation (.ofList rest) true self (argument :: given) result
+          (Represents host representation result) (g x)) →
+      RepresentsFunction host representation (.ofList rest) false declared given
+        (.unary first result) (Represents host representation (.unary first result))
+        (dataLastDenotation g)
+  | [], given, g, length, represents => fun this extra narrow ↦ by
+    obtain rfl : extra = [] := narrow.resolve_left Bool.false_ne_true
+    obtain ⟨callback, called, forwards⟩ := calls given this (by simpa using length)
+    refine ⟨callback, by simpa using called, ?_⟩
+    change RepresentsFunction host representation (.cons first .nil) true callback [] result
+      (Represents host representation result) g
+    intro argument x argumentRepresents this' extra' _
+    obtain ⟨value, selfCalled, valueRepresents⟩ :=
+      represents argument x argumentRepresents .undefined [] (.inl rfl)
+    exact ⟨value, forwards argument extra' value (by simpa using selfCalled) this',
+      valueRepresents⟩
+  | _ :: _, given, _, length, represents => fun argument y argumentRepresents ↦
+    representsFunction_dataLastDenotation calls (given := given ++ [argument])
+      (by simp at length ⊢; omega)
+      fun first x firstRepresents ↦ represents first x firstRepresents argument y argumentRepresents
+
+/-- A value whose call with all arguments but the last and then nothing or {lit}`undefined` gives a
+function that calls another value with the last argument after them represents the function that
+takes the last parameter alone, where the other value represents the function. -/
+private theorem representsFunction_curriedLastDenotation {declared self : Value}
+    {piped result : SemanticType} {count : ℕ}
+    (calls : ∀ (given missing : List Value) this, given.length = count →
+      (missing = [] ∨ missing = [.undefined]) →
+      ∃ callback, Calls host declared this (given ++ missing) callback ∧
+        ∀ argument extra value, Calls host self .undefined (given ++ [argument]) value →
+          ∀ this, Calls host callback this (argument :: extra) value) :
+    ∀ {types : List SemanticType} {given : List Value}
+      {g : (SemanticTypes.ofList (types ++ [piped])).Denotation interpretation.types
+        (result.Denotation interpretation.types)},
+      given.length + types.length = count →
+      RepresentsFunction host representation (.ofList (types ++ [piped])) true self given result
+        (Represents host representation result) g →
+      RepresentsFunction host representation (.ofList types) false declared given
+          (.unary piped result) (Represents host representation (.unary piped result))
+          (curriedLastDenotation g) ∧
+        RepresentsFunction host representation (.ofList (types ++ [.unit])) false declared given
+          (.unary piped result) (Represents host representation (.unary piped result))
+          (unitLastDenotation (curriedLastDenotation g))
+  | [], given, g, length, represents => by
+    have waits : ∀ missing, (missing = [] ∨ missing = [.undefined]) → ∀ this,
+        ∃ callback, Calls host declared this (given ++ missing) callback ∧
+          Represents host representation (.unary piped result) callback g := by
+      intro missing missed this
+      obtain ⟨callback, called, forwards⟩ := calls given missing this (by simpa using length) missed
+      refine ⟨callback, called, ?_⟩
+      change RepresentsFunction host representation (.cons piped .nil) true callback [] result
+        (Represents host representation result) g
+      intro argument x argumentRepresents this' extra' _
+      obtain ⟨value, selfCalled, valueRepresents⟩ :=
+        represents argument x argumentRepresents .undefined [] (.inl rfl)
+      exact ⟨value, forwards argument extra' value (by simpa using selfCalled) this',
+        valueRepresents⟩
+    refine ⟨fun this extra narrow ↦ ?_, fun unit _ unitRepresents this extra narrow ↦ ?_⟩
+    · obtain rfl : extra = [] := narrow.resolve_left Bool.false_ne_true
+      exact waits [] (.inl rfl) this
+    · obtain rfl : extra = [] := narrow.resolve_left Bool.false_ne_true
+      obtain rfl : unit = .undefined := unitRepresents
+      obtain ⟨callback, called, callbackRepresents⟩ := waits [.undefined] (.inr rfl) this
+      exact ⟨callback, by simpa using called, callbackRepresents⟩
+  | _ :: _, given, _, length, represents =>
+    ⟨fun argument y argumentRepresents ↦
+      (representsFunction_curriedLastDenotation calls (given := given ++ [argument])
+        (by simp at length ⊢; omega) (represents argument y argumentRepresents)).1,
+      fun argument y argumentRepresents ↦
+      (representsFunction_curriedLastDenotation calls (given := given ++ [argument])
+        (by simp at length ⊢; omega) (represents argument y argumentRepresents)).2⟩
+
+/-- The declaration that the translator writes for a dual function of the theory declares a value
+that, called with values for every parameter but the first at any value of {lit}`this`, gives a
+function that, called with a value for the first parameter and any arguments after it, gives a
+value that represents the function applied to the values that the arguments represent, given that
+the environment of the module binds the name of the declaration to a value that represents the
+function. -/
+theorem representsFunction_dataLastDenotation_of_implementationOf {context : Effect.Context}
+    {bundles : List Reference} {functions : List (Lean.Name × String)} {reference : Reference}
+    {documentation : Documentation} {typeParameters : List String}
+    {monad : Option FunctionMonad} {signature : TypeTerm} {body : Body}
+    {statement : TypeScript.Statement}
+    (implemented : Effect.implementationOf context bundles functions reference documentation
+      typeParameters monad signature body = .ok statement)
+    (dual : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 = .dual)
+    {environment : Environment} {self : Value}
+    (bound : environment.lookup (Effect.valueNameOf (Effect.functionReferenceOf monad reference)) =
+      some self)
+    {first : SemanticType} {types : List SemanticType} {result : SemanticType}
+    (typed : types.length + 1 = body.parameters.length)
+    {f : (SemanticTypes.ofList (first :: types)).Denotation interpretation.types
+      (result.Denotation interpretation.types)}
+    (represents : RepresentsFunction host representation (.ofList (first :: types)) true self []
+      result (Represents host representation result) f)
+    {value : Value} (declared : Declares host environment statement value) :
+    RepresentsFunction host representation (.ofList types) false value [] (.unary first result)
+      (Represents host representation (.unary first result)) (dataLastDenotation f) := by
+  obtain ⟨_, nodup, _, inner, _, _, _, shape⟩ := implementationOf_eq implemented
+  rcases shape with ⟨⟨notDual, _⟩, _⟩ |
+    ⟨_, argsAbsent, _, _, name, _, _, _, _, _, _, named, kept, _, rfl⟩ |
+    ⟨isPipeable, _⟩
+  · exact absurd dual notDual
+  rotate_left
+  · exact absurd (dual.symm.trans isPipeable) (by decide)
+  cases declared
+  rw [← named] at bound
+  simp only [List.cons_append, List.nil_append, List.nodup_cons, List.mem_cons, not_or] at kept
+  obtain ⟨⟨_, argsName, _⟩, ⟨pipedName, pipedAbsent⟩, nameAbsent, -⟩ := kept
+  have tailNodup : body.parameters.tail.Nodup := nodup.sublist (List.tail_sublist _)
+  refine representsFunction_dataLastDenotation host representation
+    (count := body.parameters.length - 1) (fun given this length ↦ ?_) (by simp; omega)
+    fun argument x argumentRepresents ↦ represents argument x argumentRepresents
+  refine ⟨.closure ((body.parameters.tail.zip given).reverse ++
+      ("args", .array given) :: environment) [.mk (.identifier "piped") none]
+    (.expression (.call (.identifier name)
+      (.identifier "piped" :: body.parameters.tail.map .identifier))), ?_, ?_⟩
+  · refine .closure (bound := [("args", .array given)]) (by simp [bindParameters?])
+      (.block (.ifElse (choice := true) ?_ ?_)) <;> simp only [declaredNames, mask_nil]
+    · refine .compare (.member (whole := .array given) (value := .number given.length)
+        (.identifier (by simp)) rfl) .literal ?_
+      change some (given.length == body.parameters.length - 1) = some true
+      simp [length]
+    · refine evaluatesStatements_unpack host (values := given) body.parameters.tail 0
+        (("args", .array given) :: environment) (by simp) ?_ tailNodup (by simp [declaredNames])
+        (by simp [length]) (by rw [List.drop_zero]; exact .return .arrow)
+      simpa [declaredNames] using fun member ↦ argsAbsent (List.mem_of_mem_tail member)
+  · intro argument extra value called this
+    refine .closure (bound := [("piped", argument)]) (by simp [bindParameters?, bind?])
+      (.expression (.call (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h) (.identifier ?_)
+        (evaluatesAll_map_identifier_of_forall₂ host (names := "piped" :: body.parameters.tail)
+          (.cons (by simp) ?_)) called))
+    · rw [List.singleton_append, List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm pipedName),
+        lookup_append_of_absent fun entry member same ↦ nameAbsent (by
+          obtain ⟨key, _⟩ := entry
+          exact List.mem_of_mem_tail (same ▸ (List.of_mem_zip (List.mem_reverse.mp member)).1))]
+      simpa [List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm argsName)] using bound
+    · refine ((List.forall₂_and_left _ _).mpr ⟨fun _ member ↦ member,
+        lookup_zip_reverse_of_nodup (environment := ("args", .array given) :: environment)
+          tailNodup (by simp [length])⟩).imp fun parameter _ ⟨member, looked⟩ ↦ ?_
+      have differ : parameter ≠ "piped" := fun same ↦
+        pipedAbsent (same ▸ List.mem_of_mem_tail member)
+      simpa [List.lookup, beq_eq_false_iff_ne.mpr differ] using looked
+
+/-- The declaration that the translator writes for a function of the theory that a stream pipes
+into declares a value that, called at any value of {lit}`this` with values for every parameter but
+the last and then nothing or {lit}`undefined`, gives a function that, called with a value for the
+last parameter and any arguments after it, gives a value that represents the function applied to
+the values that the arguments represent, given that the environment of the module binds the name of
+the declaration to a value that represents the function. -/
+theorem representsFunction_curriedLastDenotation_of_implementationOf {context : Effect.Context}
+    {bundles : List Reference} {functions : List (Lean.Name × String)} {reference : Reference}
+    {documentation : Documentation} {typeParameters : List String}
+    {monad : Option FunctionMonad} {signature : TypeTerm} {body : Body}
+    {statement : TypeScript.Statement}
+    (implemented : Effect.implementationOf context bundles functions reference documentation
+      typeParameters monad signature body = .ok statement)
+    (pipeable : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
+      .pipeable)
+    {environment : Environment} {self : Value}
+    (bound : environment.lookup (Effect.valueNameOf (Effect.functionReferenceOf monad reference)) =
+      some self)
+    {types : List SemanticType} {piped result : SemanticType}
+    (typed : types.length + 1 = body.parameters.length)
+    {f : (SemanticTypes.ofList (types ++ [piped])).Denotation interpretation.types
+      (result.Denotation interpretation.types)}
+    (represents : RepresentsFunction host representation (.ofList (types ++ [piped])) true self []
+      result (Represents host representation result) f)
+    {value : Value} (declared : Declares host environment statement value) :
+    RepresentsFunction host representation (.ofList types) false value [] (.unary piped result)
+        (Represents host representation (.unary piped result)) (curriedLastDenotation f) ∧
+      RepresentsFunction host representation (.ofList (types ++ [.unit])) false value []
+        (.unary piped result) (Represents host representation (.unary piped result))
+        (unitLastDenotation (curriedLastDenotation f)) := by
+  obtain ⟨_, nodup, ownParams, inner, written, lowered, parameters, shape⟩ :=
+    implementationOf_eq implemented
+  rcases shape with ⟨⟨_, empty⟩, _⟩ | ⟨isDual, _⟩ |
+    ⟨_, last, name, _, _, _, _, _, _, lastNamed, named, kept, ownKept, rfl⟩
+  · simp [empty pipeable] at typed
+  · exact absurd (pipeable.symm.trans isDual) (by decide)
+  cases declared
+  rw [← named] at bound
+  simp only [List.cons_append, List.nil_append, List.nodup_cons, List.mem_cons, not_or] at kept
+  obtain ⟨⟨pipedName, pipedAbsent⟩, nameAbsent, -⟩ := kept
+  obtain ⟨initial, split⟩ := List.getLast?_eq_some_iff.mp lastNamed
+  have initialNodup : initial.Nodup := (split ▸ nodup).sublist (List.sublist_append_left _ _)
+  have lastAbsent : last ∉ initial :=
+    fun member ↦ (List.nodup_append.mp (split ▸ nodup)).2.2 _ member last
+      (List.mem_singleton_self last) rfl
+  have initialLength : initial.length = types.length := by
+    simpa [split] using typed.symm
+  let declared := Effect.statementsOf inner
+  have absent : ∀ kept ∈ ["piped", name] ++ body.parameters, kept ∉ declaredNames declared :=
+    fun _ member declaredMember ↦
+      (declaredNames_of_lowerBody lowered _ declaredMember).2 _ ownKept member
+  refine (representsFunction_curriedLastDenotation host representation
+    (count := types.length) (fun given missing this length missed ↦ ?_) (by simp)
+    represents).imp id id
+  have zipped : (body.parameters.zip (given ++ [.undefined])).reverse =
+      (last, .undefined) :: (initial.zip given).reverse := by
+    rw [split, List.zip_append (by omega)]; simp
+  let captured := mask (declaredNames declared)
+    ((body.parameters.zip (given ++ [.undefined])).reverse ++ environment)
+  refine ⟨.closure captured [.mk (.identifier "piped") none]
+    (.expression (.call (.identifier name)
+      (body.parameters.dropLast.map .identifier ++ [.identifier "piped"]))), ?_, ?_⟩
+  · have bound : bindParameters? written (given ++ missing) =
+        some (body.parameters.zip (given ++ [.undefined])).reverse := by
+      rcases missed with rfl | rfl
+      · rw [List.append_nil, ← bindParameters?_append_undefined_of_named parameters]
+        simpa using bindParameters?_of_named (extra := []) parameters (by simp [split]; omega)
+      · simpa using bindParameters?_of_named (extra := []) parameters (by simp [split]; omega)
+    refine .closure bound (.block (.returnWhenTrue
+      (.compare (leftValue := .undefined) (.identifier ?_) .literal rfl)
+      .arrow))
+    rw [lookup_mask_of_absent (absent last (by simp [split])), zipped]
+    simp
+  · intro argument extra value called this
+    refine .closure (bound := [("piped", argument)]) (by simp [bindParameters?, bind?])
+      (.expression (.call (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h) (.identifier ?_) ?_
+        called))
+    · rw [List.singleton_append, List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm pipedName),
+        lookup_mask_of_absent (absent name (by simp)),
+        lookup_append_of_absent fun entry member same ↦ nameAbsent (by
+          obtain ⟨key, _⟩ := entry
+          exact same ▸ (List.of_mem_zip (List.mem_reverse.mp member)).1)]
+      simpa using bound
+    · have initialLooked : List.Forall₂ (fun parameter element ↦
+          ([("piped", argument)] ++ captured).lookup parameter = some element) initial given := by
+        refine ((List.forall₂_and_left _ _).mpr ⟨fun _ member ↦ member,
+          lookup_zip_reverse_of_nodup (environment := environment) initialNodup
+            (by omega)⟩).imp fun parameter _ ⟨member, looked⟩ ↦ ?_
+        have inParameters : parameter ∈ body.parameters := by simp [split, member]
+        have differ : parameter ≠ "piped" := fun same ↦ pipedAbsent (same ▸ inParameters)
+        have notLast : parameter ≠ last := fun same ↦ lastAbsent (same ▸ member)
+        rw [List.singleton_append, List.lookup, beq_eq_false_iff_ne.mpr differ,
+          lookup_mask_of_absent (absent parameter (by simp [inParameters])), zipped]
+        simpa [List.lookup, beq_eq_false_iff_ne.mpr notLast] using looked
+      have evaluated := evaluatesAll_map_identifier_of_forall₂ host
+        (environment := [("piped", argument)] ++ captured) (names := initial ++ ["piped"])
+        (values := given ++ [argument]) (List.rel_append initialLooked (.cons (by simp) .nil))
+      rw [split, List.dropLast_concat]
+      simpa using evaluated
 
 end Translator.Certificate
