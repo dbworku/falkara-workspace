@@ -5,9 +5,8 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import Core.Vocabulary
 public import Falkara.Presentation.Rational
-public import Falkara.Simulation.MonadicResumption
+public import Semantics.Primitive.Denotation
 
 /-!
 # Primitive
@@ -17,18 +16,6 @@ stands for, such as the sum of two rational numbers or the accumulating map of a
 on the primitive, with the type of that value.
 
 ## Implementation Notes
-
-The primitives take values of different types, so the meaning of a primitive is a value of a type
-that the primitive gives, a dependent function rather than a function into one type. A primitive
-whose value is polymorphic, such as the map of a stream, means the whole family of its values, a
-function of its type parameters, each an explicit parameter in the order in which its constant of
-Lean takes it as an implicit one, so a reading instantiates the family at the types of a term, and
-every type parameter lies in one universe, as the streams and the resumptions in a monad of the
-theory take theirs.
-
-A family over types lies one universe above them, while a primitive of fixed types, such as the
-sum of two rational numbers, gives a value of a type in the lowest universe, which Lean lifts to
-the universe of the families by {name}`ULift`, as the universes of Lean are not cumulative.
 
 An operation of a monad holds at every monad, whatever class its constant of Lean asks for, such as
 {name}`Pure` for the value of a computation, as the core states every function in a monad for a
@@ -60,151 +47,9 @@ namespace Translator.Core
 
 universe u
 
-/-- Gives the type of the value of Lean that a primitive stands for, a function of its type
-parameters where the value is polymorphic. -/
-def Primitive.Denotation : Primitive → Type (u + 1)
-  | .rationalLiteral => ULift (ℕ → Rat)
-  | .rationalNegate => ULift (Rat → Rat)
-  | .rationalAdd => ULift (Rat → Rat → Rat)
-  | .rationalSubtract => ULift (Rat → Rat → Rat)
-  | .rationalMultiply => ULift (Rat → Rat → Rat)
-  | .optionSome => (α : Type u) → α → Option α
-  | .optionNone => (α : Type u) → Option α
-  | .streamMap => (α β : Type u) → (α → β) → Stream' α → Stream' β
-  | .sequenceMap => (α β : Type u) → (α → β) → Stream'.Seq α → Stream'.Seq β
-  | .streamZip => (α β δ : Type u) → (α → β → δ) → Stream' α → Stream' β → Stream' δ
-  | .streamCons => (α : Type u) → α → Stream' α → Stream' α
-  | .streamTail => (α : Type u) → Stream' α → Stream' α
-  | .sequenceDestruct => (α : Type u) → Stream'.Seq α → Option (Stream'.Seq1 α)
-  | .streamConst => (α : Type u) → α → Stream' α
-  | .sequenceNil => (α : Type u) → Stream'.Seq α
-  | .sequenceCons => (α : Type u) → α → Stream'.Seq α → Stream'.Seq α
-  | .optionMap => (α β : Type u) → (α → β) → Option α → Option β
-  | .streamUnfold => (α β : Type u) → (α → β × α) → α → Stream' β
-  | .sequenceUnfold => (α β : Type u) → (β → Option (α × β)) → β → Stream'.Seq α
-  | .sumGetRight => (α β : Type u) → α ⊕ β → Option β
-  | .sumRight => (α β : Type u) → β → α ⊕ β
-  | .streamMapAccum => (σ α β : Type u) → (σ → α → β × σ) → σ → Stream' α → Stream' β
-  | .streamScan => (σ α : Type u) → (σ → α → σ) → σ → Stream' α → Stream' σ
-  | .monadPure => (m : Type u → Type u) → [Monad m] → (α : Type u) → α → m α
-  | .monadMap => (m : Type u → Type u) → [Monad m] → (α β : Type u) → (α → β) → m α → m β
-  | .monadBind => (m : Type u → Type u) → [Monad m] → (α β : Type u) → m α → (α → m β) → m β
-  | .computationFail =>
-    (ε : Type u) → (m : Type u → Type u) → [MonadExcept ε m] → (α : Type u) → ε → m α
-  | .monadicStreamUnfold => (m : Type u → Type u) → [Monad m] → (σ β : Type u) →
-    (σ → m (β × σ)) → σ → Falkara.Simulation.MonadicStream m β
-  | .monadicStreamUnfoldOption => (m : Type u → Type u) → [Monad m] → (σ β : Type u) →
-    (σ → m (Option (β × σ))) → σ → Falkara.Simulation.MonadicStream m β
-  | .monadicStreamMapAccum => (m : Type u → Type u) → [Monad m] → (σ α β : Type u) →
-    (σ → α → m (β × σ)) → σ → Stream' α → Falkara.Simulation.MonadicStream m β
-  | .monadicStreamScan => (m : Type u → Type u) → [Monad m] → (σ α : Type u) →
-    (σ → α → m σ) → σ → Stream' α → Falkara.Simulation.MonadicStream m σ
-  | .monadicStreamMap => (m : Type u → Type u) → [Monad m] → (α β : Type u) →
-    (α → β) → Falkara.Simulation.MonadicStream m α → Falkara.Simulation.MonadicStream m β
-  | .optionGetD => (α : Type u) → Option α → α → α
-  | .sumMap => (ε α β : Type u) → (α → β) → ε ⊕ α → ε ⊕ β
-  | .sumLeft => (α β : Type u) → α → α ⊕ β
-  | .resumptionUnfold => (α β σ : Type u) →
-    (σ → β ⊕ (α × σ)) → σ → Falkara.Simulation.Resumption α β
-  | .monadicResumptionUnfold => (m : Type u → Type u) → [Monad m] → (α β σ : Type u) →
-    (σ → m (β ⊕ (α × σ))) → σ → Falkara.Simulation.MonadicResumption m α β
-  | .rationalDivide => ULift (Rat → Rat → Option Rat)
-  | .rationalQuotient => ULift (Rat → Rat → Rat)
-  | .rationalMinimum => ULift (Rat → Rat → Rat)
-  | .rationalMaximum => ULift (Rat → Rat → Rat)
-  | .rationalLessThan => ULift (Rat → Rat → Prop)
-  | .rationalLessEqual => ULift (Rat → Rat → Prop)
-  | .rationalEquals => ULift (Rat → Rat → Prop)
-  | .booleanOr => ULift (Bool → Bool → Bool)
-  | .booleanCond => (α : Type u) → Bool → α → α → α
-  | .optionMap₂ => (α β γ : Type u) → (α → β → γ) → Option α → Option β → Option γ
-  | .monadMap₂ => (m : Type u → Type u) → [Monad m] → (α β γ : Type u) →
-    (α → β → γ) → m α → m β → m γ
-  | .resumptionOutputs => (α β : Type u) → Falkara.Simulation.Resumption α β → Stream'.Seq α
-  | .monadicResumptionOutputs => (m : Type u → Type u) → [Monad m] → (α β : Type u) →
-    Falkara.Simulation.MonadicResumption m α β → Falkara.Simulation.MonadicStream m α
-  | .booleanTrue => ULift Bool
-  | .booleanFalse => ULift Bool
-  | .stringCharacters => ULift (String → List Char)
-  | .stringOfCharacters => ULift (List Char → String)
-  | .arrayLength => (α : Type u) → List α → ℕ
-  | .naturalLessEqual => ULift (ℕ → ℕ → Prop)
-  | .booleanAnd => ULift (Bool → Bool → Bool)
-  | .booleanNot => ULift (Bool → Bool)
-  | .booleanImplies => ULift (Bool → Bool → Bool)
-  | .booleanExclusiveOr => ULift (Bool → Bool → Bool)
-  | .booleanEquivalent => ULift (Bool → Bool → Bool)
-  | .booleanDifference => ULift (Bool → Bool → Bool)
-  | .arrayEvery => (α : Type u) → List α → (α → Bool) → Bool
-  | .arrayContains => (α : Type u) → [BEq α] → List α → α → Bool
-  | .arrayHead => (α : Type u) → List α → Option α
-  | .arrayLast => (α : Type u) → List α → Option α
-  | .optionAny => (α : Type u) → (α → Bool) → Option α → Bool
-  | .arrayTakeWhile => (α : Type u) → (α → Bool) → List α → List α
-  | .arrayMap => (α β : Type u) → (α → β) → List α → List β
-  | .characterToUpper => ULift (Char → Char)
-  | .characterEquals => ULift (Char → Char → Bool)
-  | .characterNotEquals => ULift (Char → Char → Bool)
-  | .naturalEquals | .naturalNotEquals | .naturalLessThan => ULift (ℕ → ℕ → Prop)
-  | .naturalAdd | .naturalSub | .naturalMul | .naturalMin | .naturalMax | .naturalDiv
-  | .naturalMod => ULift (ℕ → ℕ → ℕ)
-  | .arrayFoldl => (α β : Type u) → (α → β → α) → α → List β → α
-  | .stringPush => ULift (String → Char → String)
-  | .integerOfNatural => ULift (ℕ → ℤ)
-  | .integerNegate => ULift (ℤ → ℤ)
-  | .integerAdd | .integerSub | .integerMul | .integerDiv | .integerMod | .integerMin
-  | .integerMax => ULift (ℤ → ℤ → ℤ)
-  | .integerEquals | .integerNotEquals | .integerLessThan | .integerLessEqual =>
-    ULift (ℤ → ℤ → Prop)
-  | .integerToNatural | .integerAbsolute => ULift (ℤ → ℕ)
-  | .uint8OfNatural => ULift (ℕ → UInt8)
-  | .uint8ToNatural => ULift (UInt8 → ℕ)
-  | .uint8Add | .uint8Sub | .uint8Mul | .uint8Div | .uint8Mod | .uint8And | .uint8Or | .uint8Xor
-  | .uint8ShiftLeft | .uint8ShiftRight => ULift (UInt8 → UInt8 → UInt8)
-  | .uint8Complement => ULift (UInt8 → UInt8)
-  | .uint8Equals | .uint8NotEquals | .uint8LessThan | .uint8LessEqual =>
-    ULift (UInt8 → UInt8 → Prop)
-  | .uint8ToUInt32 => ULift (UInt8 → UInt32)
-  | .uint32OfNatural => ULift (ℕ → UInt32)
-  | .uint32ToNatural => ULift (UInt32 → ℕ)
-  | .uint32Add | .uint32Sub | .uint32Mul | .uint32Div | .uint32Mod | .uint32And | .uint32Or
-  | .uint32Xor | .uint32ShiftLeft | .uint32ShiftRight => ULift (UInt32 → UInt32 → UInt32)
-  | .uint32Complement => ULift (UInt32 → UInt32)
-  | .uint32Equals | .uint32NotEquals | .uint32LessThan | .uint32LessEqual =>
-    ULift (UInt32 → UInt32 → Prop)
-  | .uint32ToUInt8 => ULift (UInt32 → UInt8)
-  | .floatOfNatural => ULift (ℕ → Float)
-  | .floatNegate | .floatFloor | .floatCeil | .floatRound | .floatSqrt | .floatAbsolute =>
-    ULift (Float → Float)
-  | .floatAdd | .floatSub | .floatMul | .floatDiv | .floatMin | .floatMax =>
-    ULift (Float → Float → Float)
-  | .floatLessThan | .floatLessEqual => ULift (Float → Float → Prop)
-  | .floatEquals | .floatNotEquals => ULift (Float → Float → Bool)
-  | .floatToUInt8 => ULift (Float → UInt8)
-  | .floatToUInt32 => ULift (Float → UInt32)
-  | .byteArrayEmpty => ULift ByteArray
-  | .byteArrayOfArray => ULift (Array UInt8 → ByteArray)
-  | .byteArraySize => ULift (ByteArray → ℕ)
-  | .byteArrayGet => ULift (ByteArray → ℕ → UInt8)
-  | .byteArrayPush => ULift (ByteArray → UInt8 → ByteArray)
-  | .byteArraySet => ULift (ByteArray → ℕ → UInt8 → ByteArray)
-  | .floatArrayEmpty => ULift FloatArray
-  | .floatArrayOfArray => ULift (Array Float → FloatArray)
-  | .floatArraySize => ULift (FloatArray → ℕ)
-  | .floatArrayGet => ULift (FloatArray → ℕ → Float)
-  | .floatArrayPush => ULift (FloatArray → Float → FloatArray)
-  | .floatArraySet => ULift (FloatArray → ℕ → Float → FloatArray)
-  | .arrayGet => (α : Type u) → Array α → ℕ → α → α
-  | .arrayGetOption => (α : Type u) → Array α → ℕ → Option α
-  | .arraySize => (α : Type u) → Array α → ℕ
-
 /-- Gives the value of Lean that a primitive stands for. -/
 def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .rationalLiteral => ULift.up fun n ↦ (n : Rat)
-  | .rationalNegate => ULift.up fun x ↦ -x
-  | .rationalAdd => ULift.up fun x y ↦ x + y
-  | .rationalSubtract => ULift.up fun x y ↦ x - y
-  | .rationalMultiply => ULift.up fun x y ↦ x * y
   | .optionSome => @Option.some
   | .optionNone => @Option.none
   | .streamMap => @Stream'.map
@@ -238,12 +83,6 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .resumptionUnfold => @Falkara.Simulation.Resumption.corec
   | .monadicResumptionUnfold => @Falkara.Simulation.MonadicResumption.unfold
   | .rationalDivide => ULift.up Rat.div?
-  | .rationalQuotient => ULift.up fun x y ↦ x / y
-  | .rationalMinimum => ULift.up fun x y ↦ min x y
-  | .rationalMaximum => ULift.up fun x y ↦ max x y
-  | .rationalLessThan => ULift.up fun x y ↦ x < y
-  | .rationalLessEqual => ULift.up fun x y ↦ x ≤ y
-  | .rationalEquals => ULift.up fun x y ↦ x = y
   | .booleanOr => ULift.up fun a b ↦ a || b
   | .booleanCond => @cond
   | .optionMap₂ => @Option.map₂
@@ -255,7 +94,6 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .stringCharacters => ULift.up String.toList
   | .stringOfCharacters => ULift.up String.ofList
   | .arrayLength => @List.length
-  | .naturalLessEqual => ULift.up fun a b ↦ a ≤ b
   | .booleanAnd => ULift.up fun a b ↦ a && b
   | .booleanNot => ULift.up fun a ↦ !a
   | .booleanImplies => ULift.up fun a b ↦ a ⇨ b
@@ -270,29 +108,33 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .arrayTakeWhile => @List.takeWhile
   | .arrayMap => @List.map
   | .characterToUpper => ULift.up Char.toUpper
-  | .characterEquals => ULift.up fun a b ↦ a == b
-  | .characterNotEquals => ULift.up fun a b ↦ a != b
-  | .naturalEquals | .integerEquals | .uint8Equals | .uint32Equals => ULift.up (· = ·)
+  | .rationalEquals | .naturalEquals | .integerEquals | .uint8Equals | .uint32Equals =>
+    ULift.up (· = ·)
   | .naturalNotEquals | .integerNotEquals | .uint8NotEquals | .uint32NotEquals => ULift.up (· ≠ ·)
-  | .naturalLessThan | .integerLessThan | .uint8LessThan | .uint32LessThan | .floatLessThan =>
-    ULift.up (· < ·)
-  | .integerLessEqual | .uint8LessEqual | .uint32LessEqual | .floatLessEqual => ULift.up (· ≤ ·)
-  | .naturalAdd | .integerAdd | .uint8Add | .uint32Add | .floatAdd => ULift.up (· + ·)
-  | .naturalSub | .integerSub | .uint8Sub | .uint32Sub | .floatSub => ULift.up (· - ·)
-  | .naturalMul | .integerMul | .uint8Mul | .uint32Mul | .floatMul => ULift.up (· * ·)
-  | .naturalDiv | .integerDiv | .uint8Div | .uint32Div | .floatDiv => ULift.up (· / ·)
+  | .rationalLessThan | .naturalLessThan | .integerLessThan | .uint8LessThan | .uint32LessThan
+  | .floatLessThan => ULift.up (· < ·)
+  | .rationalLessEqual | .naturalLessEqual | .integerLessEqual | .uint8LessEqual | .uint32LessEqual
+  | .floatLessEqual => ULift.up (· ≤ ·)
+  | .rationalAdd | .naturalAdd | .integerAdd | .uint8Add | .uint32Add | .floatAdd =>
+    ULift.up (· + ·)
+  | .rationalSubtract | .naturalSub | .integerSub | .uint8Sub | .uint32Sub | .floatSub =>
+    ULift.up (· - ·)
+  | .rationalMultiply | .naturalMul | .integerMul | .uint8Mul | .uint32Mul | .floatMul =>
+    ULift.up (· * ·)
+  | .rationalQuotient | .naturalDiv | .integerDiv | .uint8Div | .uint32Div | .floatDiv =>
+    ULift.up (· / ·)
   | .naturalMod | .integerMod | .uint8Mod | .uint32Mod => ULift.up (· % ·)
-  | .naturalMin | .integerMin | .floatMin => ULift.up min
-  | .naturalMax | .integerMax | .floatMax => ULift.up max
-  | .integerNegate | .floatNegate => ULift.up (- ·)
+  | .rationalMinimum | .naturalMin | .integerMin | .floatMin => ULift.up min
+  | .rationalMaximum | .naturalMax | .integerMax | .floatMax => ULift.up max
+  | .rationalNegate | .integerNegate | .floatNegate => ULift.up (- ·)
   | .uint8And | .uint32And => ULift.up (· &&& ·)
   | .uint8Or | .uint32Or => ULift.up (· ||| ·)
   | .uint8Xor | .uint32Xor => ULift.up (· ^^^ ·)
   | .uint8ShiftLeft | .uint32ShiftLeft => ULift.up (· <<< ·)
   | .uint8ShiftRight | .uint32ShiftRight => ULift.up (· >>> ·)
   | .uint8Complement | .uint32Complement => ULift.up (~~~ ·)
-  | .floatEquals => ULift.up (· == ·)
-  | .floatNotEquals => ULift.up (· != ·)
+  | .characterEquals | .floatEquals => ULift.up (· == ·)
+  | .characterNotEquals | .floatNotEquals => ULift.up (· != ·)
   | .arrayFoldl => @List.foldl
   | .stringPush => ULift.up String.push
   | .integerOfNatural => ULift.up Int.ofNat

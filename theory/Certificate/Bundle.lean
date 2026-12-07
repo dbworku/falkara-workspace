@@ -5,7 +5,7 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import Certificate.Lowering
+public import Certificate.Lowering -- shake: keep
 
 import all Translator.Target.Effect.Declaration
 
