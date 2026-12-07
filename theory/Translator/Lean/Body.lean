@@ -5,10 +5,10 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import Core.Declaration
 public import Lean.Meta.Basic
 public import Translator.Lean.Elaborate.Type
 
-public import Core.Declaration
 import Translator.Lean.Term
 
 /-!

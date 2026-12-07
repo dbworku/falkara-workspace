@@ -16,8 +16,9 @@ import Lean.AddDecl
 import Palette.Grammar
 import Palette.Module
 import Palette.Operations
+import Palette.Primitive.Declaration
 import Translator.Lean.Body
-import Translator.Translate
+import Translator.Translate.Declaration
 import TypeScript.Print
 
 /-!

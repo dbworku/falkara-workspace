@@ -5,8 +5,8 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import Translator.Target.Effect.Shape
-public import Translator.Target.Effect.Term
+public import Translator.Target.Effect.Term -- shake: keep
+
 
 /-!
 # Body

@@ -6,7 +6,7 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Design.Core
-public import Translator.Refusal
+public import Translator.Refusal -- shake: keep
 public import TypeScript.Syntax
 
 import Binding.Effect.Harness

@@ -7,7 +7,7 @@ module
 
 public import Core.Declaration
 public import Lean.CoreM
-public import Translator.Refusal
+public import Translator.Refusal -- shake: keep
 
 import Lean.Elab.DocString.Builtin
 
@@ -292,9 +292,8 @@ def modulesOf (directoryOfTheory : String) : IO (List Lean.Name) := do
 unsafe def enableInitializersUnsafe : IO Unit := Lean.enableInitializersExecution
 
 /-- Enables the initializers of the imported modules before a program imports the theory and its
-binding, which the extensions of the environment, the instances of the monads, the information of
-the matchers, and the notations of the theory and of Mathlib that the parser of a term of Lean
-takes are loaded by. -/
+binding, which load the extensions of the environment, the instances of the monads, the information
+of the matchers, and the notations of the theory and of Mathlib that a term of Lean parses by. -/
 @[implemented_by enableInitializersUnsafe]
 opaque enableInitializers : IO Unit
 
