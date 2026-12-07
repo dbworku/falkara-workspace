@@ -109,8 +109,7 @@ def extendBindersType? (types : Types) (codomain : Context → Option SemanticTy
 /-- Extends a context by the binders of a function and builds its denotation from the denotation of
 its body in the extended context at the codomain, or none where a binder disagrees with its domain
 or fails to extend the context. -/
-def denoteBinders (types : Types)
-    (body : (extended : Context) → (codomain : SemanticType) →
+def denoteBinders (types : Types) (body : (extended : Context) → (codomain : SemanticType) →
       Option (extended.Denotation types → codomain.Denotation types))
     (context : Context) : List Binder → (domains : SemanticTypes) → (codomain : SemanticType) →
     Option (context.Denotation types → domains.Denotation types (codomain.Denotation types))

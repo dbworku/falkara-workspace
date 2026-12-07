@@ -37,8 +37,7 @@ variable {interpretation : Interpretation} (host : Host)
   (representation : Representation interpretation)
 
 /-- Gives the denotation of a function of parameters over their list of semantic types. -/
-def ofParametersDenotation {t : Types} :
-    ∀ {types : List SemanticType} {result : SemanticType},
+def ofParametersDenotation {t : Types} : ∀ {types : List SemanticType} {result : SemanticType},
       (SemanticType.ofParameters types result).Denotation t →
       (SemanticTypes.ofList types).Denotation t (result.Denotation t)
   | [], _, value => value
@@ -56,8 +55,7 @@ def dataLastDenotation {t : Types} {first : SemanticType} {codomain : Type} :
 /-- Gives the denotation of a function of parameters that takes its last parameter after the
 others, alone. -/
 def curriedLastDenotation {t : Types} {last : SemanticType} {codomain : Type} :
-    ∀ {init : List SemanticType},
-      (SemanticTypes.ofList (init ++ [last])).Denotation t codomain →
+    ∀ {init : List SemanticType}, (SemanticTypes.ofList (init ++ [last])).Denotation t codomain →
       (SemanticTypes.ofList init).Denotation t (last.Denotation t → codomain)
   | [], g => g
   | _ :: _, g => fun y ↦ curriedLastDenotation (g y)
@@ -133,8 +131,7 @@ theorem evaluatesStatements_of_evaluatesBody {environment : Environment} {value 
 arguments and the trailing arguments of the call represents every function call that the source
 family represents. -/
 theorem representsFunction_map {source : List Value → List Value → Value} {target : Value}
-    {codomain : SemanticType} :
-    ∀ {types consumed : List SemanticType} {arguments : List Value}
+    {codomain : SemanticType} : ∀ {types consumed : List SemanticType} {arguments : List Value}
       {f : (SemanticTypes.ofList types).Denotation interpretation.types
         (codomain.Denotation interpretation.types)},
       (∀ allArgs, List.Forall₂ (fun t a ↦ ∃ x, Represents host representation t a x)
@@ -154,8 +151,7 @@ theorem representsFunction_map {source : List Value → List Value → Value} {t
     obtain ⟨result, called, resultRep⟩ := represents arguments extra rep this extra (.inl rfl)
     exact ⟨result, transfer arguments rep this extra result called, resultRep⟩
   | type :: rest, consumed, arguments, _, transfer, represented, represents =>
-    fun argument x argRep ↦
-      representsFunction_map (consumed := consumed ++ [type])
+    fun argument x argRep ↦ representsFunction_map (consumed := consumed ++ [type])
         (arguments := arguments ++ [argument]) (by simpa [List.append_assoc] using transfer)
         (List.rel_append represented (.cons ⟨x, argRep⟩ .nil))
         fun all extra rep ↦ represents all extra (by simpa [List.append_assoc] using rep) argument x
@@ -175,20 +171,17 @@ theorem representsFunction_of_closure {environment : Environment} {names : List 
       ∀ value, EvaluatesBody host ((names.zip arguments).reverse ++ environment) inner value →
         EvaluatesBody host ((names.zip arguments).reverse ++ environment) final value)
     (represents : RepresentsFunction host representation (SemanticTypes.ofList types) true
-      (.closure environment source inner) [] codomain
-      (Represents host representation codomain) f) :
+      (.closure environment source inner) [] codomain (Represents host representation codomain) f) :
     RepresentsFunction host representation (SemanticTypes.ofList types) true
       (.closure environment written final) [] codomain
       (Represents host representation codomain) f :=
   representsFunction_map host representation (source := fun _ _ ↦ .closure environment source inner)
     (consumed := []) (fun arguments represented _ _ result called ↦ by
-      have argsLength : arguments.length = names.length :=
-        represented.length_eq.symm.trans length
+      have argsLength : arguments.length = names.length := represented.length_eq.symm.trans length
       cases called with
       | closure bound evaluated =>
         rw [bindParameters?_of_named sourceNamed argsLength, Option.some.injEq] at bound
-        subst bound
-        exact .closure (bindParameters?_of_named writtenNamed argsLength)
+        subst bound; exact .closure (bindParameters?_of_named writtenNamed argsLength)
           (finished arguments represented result evaluated)
       | host notClosure _ _ => exact absurd rfl (notClosure _ _ _))
     .nil (fun _ _ _ ↦ represents)
@@ -196,8 +189,7 @@ theorem representsFunction_of_closure {environment : Environment} {names : List 
 /-- The block constants declared by unpacking rest-array elements before a tail of statements are
 the unpacked parameter names followed by the constants declared by the tail. -/
 theorem declaredNames_unpack {argsName : String} {rest : List TypeScript.Statement} :
-    ∀ (names : List String) (k : ℕ),
-      declaredNames ((names.zipIdx k).map (fun (param, i) ↦
+    ∀ (names : List String) (k : ℕ), declaredNames ((names.zipIdx k).map (fun (param, i) ↦
         TypeScript.Statement.constant none false param none
           (.element (.identifier argsName) (.literal (.number i)))) ++ rest) =
         names ++ declaredNames rest
@@ -212,8 +204,7 @@ theorem evaluatesStatements_unpack {argsName : String} {values : List Value}
     {rest : List TypeScript.Statement} {result : Value} :
     ∀ (names : List String) (k : ℕ) (env : Environment),
       env.lookup argsName = some (.array values) → argsName ∉ names ++ declaredNames rest →
-      names.Nodup →
-      (∀ n ∈ names, n ∉ declaredNames rest) → k + names.length ≤ values.length →
+      names.Nodup → (∀ n ∈ names, n ∉ declaredNames rest) → k + names.length ≤ values.length →
       EvaluatesStatements host ((names.zip (values.drop k)).reverse ++ env) rest result →
       EvaluatesStatements host env
         ((names.zipIdx k).map (fun (param, i) ↦ TypeScript.Statement.constant none false param
@@ -226,8 +217,7 @@ theorem evaluatesStatements_unpack {argsName : String} {values : List Value}
       (List.cons_getElem_drop_succ (h := hlt)).symm
     have hget : values.getD k .undefined = values[k] := by
       simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
-    simp only [List.zipIdx_cons, List.map_cons, List.cons_append]
-    refine .constant
+    simp only [List.zipIdx_cons, List.map_cons, List.cons_append]; refine .constant
       (by rw [declaredNames_unpack]; exact List.not_mem_append notTail (disjoint name (.head _)))
       (hget ▸ Evaluates.element (.identifier ((lookup_mask_of_absent
         (by rw [declaredNames_unpack]; exact absent)).trans looked)) .literal)
@@ -244,11 +234,9 @@ theorem ne_this_of_named {names : List String} {parameters : List TypeScript.Par
     (named : Named names parameters)
     (valid : ∀ name ∈ names, TypeScript.isForbiddenBinder name = false) :
     ∀ type rest, parameters ≠ .mk (.identifier "this") type :: rest := by
-  intro type rest same; subst same
-  cases named with
+  intro type rest same; subst same; cases named with
   | cons head _ =>
-    obtain ⟨_, same⟩ := head; cases same
-    exact absurd (valid _ List.mem_cons_self) (by decide)
+    obtain ⟨_, same⟩ := head; cases same; exact absurd (valid _ List.mem_cons_self) (by decide)
 
 /-- The parameters of a function of a form other than the plain one are not the one value of the
 type of one value alone. -/
@@ -266,7 +254,6 @@ theorem signatureOf_parameters_length {context : Effect.Context}
     {typeParameters : List String} {monad : Option FunctionMonad} {signature : TypeTerm}
     (notUnit : Effect.isUnitParameters signature.parametersAndResult.1 = false) :
     (Effect.signatureOf context typeParameters monad signature).parameters.length =
-      signature.parametersAndResult.1.length := by
-  simp [Effect.signatureOf, notUnit]
+      signature.parametersAndResult.1.length := by simp [Effect.signatureOf, notUnit]
 
 end Translator.Certificate

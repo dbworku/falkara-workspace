@@ -147,8 +147,7 @@ def Represents : (type : SemanticType) → Value → type.Denotation interpretat
       ∃ result, Calls host value this (argument :: rest) result ∧
         Represents codomain result (CategoryTheory.ConcreteCategory.hom f x)
   | .monadic item, value, x => representation.monadic (Represents item) value x
-  | .monadicStream item, value, x => ∀ count, ∃ effect,
-    representation.collects value count effect ∧
+  | .monadicStream item, value, x => ∀ count, ∃ effect, representation.collects value count effect ∧
       representation.monadic (fun outcome collected ↦ ∃ elements,
         representation.takes outcome count elements ∧
           List.Forall₂ (Represents item) elements collected) effect (x count)
@@ -167,8 +166,7 @@ termination_by structural type => type
 /-- Tells whether a function, called with arguments accumulated so far and then the remaining
 parameters and any trailing arguments where {lit}`trailing` holds, gives a value that satisfies
 {lit}`representsResult`. -/
-def RepresentsFunction :
-    (domains : SemanticTypes) → Bool → Value → List Value →
+def RepresentsFunction : (domains : SemanticTypes) → Bool → Value → List Value →
     (codomain : SemanticType) → (Value → codomain.Denotation interpretation.types → Prop) →
     domains.Denotation interpretation.types (codomain.Denotation interpretation.types) → Prop
   | .nil, trailing, value, arguments, _, representsResult, x =>
@@ -204,8 +202,7 @@ def Computes (environment : Environment) (expression : TypeScript.Expression) (t
 value that represents its value. -/
 def RepresentsContextOn (needed : String → Prop) (environment : Environment) (context : Context)
     (values : context.Denotation interpretation.types) : Prop :=
-  ∀ name type value, needed name →
-    context.lookup? interpretation.types name = some ⟨type, value⟩ →
+  ∀ name type value, needed name → context.lookup? interpretation.types name = some ⟨type, value⟩ →
     ∃ bound, environment.lookup name = some bound ∧
       Represents host representation type bound (value values)
 
@@ -251,8 +248,7 @@ a value that represents the meaning of the primitive at the values that the expr
 arguments represent, at every semantic type that it takes. -/
 def Assumption (primitive : Primitive) : Prop :=
   if primitive = .rationalLiteral then
-    ∀ environment (n : ℕ) expression,
-      Writes .rationalLiteral [.literal (.bigInt n)] expression →
+    ∀ environment (n : ℕ) expression, Writes .rationalLiteral [.literal (.bigInt n)] expression →
       Computes host representation environment expression .rational
         ((Primitive.denote.{0} .rationalLiteral).down n)
   else ∀ inferred type domains operation,

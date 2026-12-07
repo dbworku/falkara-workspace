@@ -46,8 +46,7 @@ theorem ownNames_mono : ∀ {term : Term} {s₁ s₂ : List String},
   | .numeral .., _, _, _, _ => rfl
   | .array ts, _, _, sub, h | .global _ ts, _, _, sub, h => ownNamesAll_mono sub h
   | .primitive _ ts, _, _, sub, h => by
-    simp only [Effect.ownNames] at h ⊢
-    split at h
+    simp only [Effect.ownNames] at h ⊢; split at h
     · simpa [*] using ownNamesEach_mono sub h
     · simpa [*] using ownNamesAll_mono sub h
   | .element t _, _, _, sub, h | .field t _, _, _, sub, h | .morphism t, _, _, sub, h
@@ -108,8 +107,7 @@ each in a block of its own. -/
 theorem ownNamesEach_of_primitive {scope : List String} {primitive : Primitive}
     {terms : List Term} (own : Effect.ownNames scope (.primitive primitive terms)) :
     Effect.ownNamesEach scope terms := by
-  simp only [Effect.ownNames] at own
-  split at own
+  simp only [Effect.ownNames] at own; split at own
   · exact own
   · exact ownNamesEach_of_ownNamesAll own
 
@@ -131,8 +129,7 @@ theorem expression_of_lowers {lowering : Effect.TermContext} {term : Term} {body
     (lowers : Lowers host representation lowering false term body) :
     ∃ expression, body = .expression expression ∧
       Sound host representation lowering term expression := by
-  obtain ⟨shape, -, sound⟩ := lowers
-  obtain ⟨expression, rfl⟩ := shape rfl
+  obtain ⟨shape, -, sound⟩ := lowers; obtain ⟨expression, rfl⟩ := shape rfl
   exact ⟨expression, rfl, sound⟩
 
 /-- Weakening the variable predicate preserves {name}`RepresentsContextOn`. -/
@@ -143,10 +140,20 @@ theorem representsContextOn_mono {p q : String → Prop} {environment : Environm
     RepresentsContextOn host representation q environment context values :=
   fun name type value needed ↦ represented name type value (sub name needed)
 
+/-- An environment that represents the variables of a context that a term mentions represents those
+that a subterm of the term mentions. -/
+theorem RepresentsContextOn.sub {host : Host} {representation : Representation interpretation}
+    {p q : String → Prop} {environment : Environment} {context : Context}
+    {values : context.Denotation interpretation.types}
+    (represented : RepresentsContextOn host representation p environment context values)
+    (sub : ∀ name, q name → p name := by
+      intro _ h; simp_all [Term.mentions, Term.mentionsAll, Term.mentionsFields]) :
+    RepresentsContextOn host representation q environment context values :=
+  fun name type value needed ↦ represented name type value (sub name needed)
+
 /-- Every environment represents the context without variables. -/
 theorem representsContext_nil {environment : Environment} :
-    RepresentsContext host representation environment [] () :=
-  fun _ _ _ _ looked ↦ by cases looked
+    RepresentsContext host representation environment [] () := fun _ _ _ _ looked ↦ by cases looked
 
 /-- An environment that binds a name to a value that represents a value represents the context
 that binds the name to the value after a context that the environment represents. -/
@@ -157,14 +164,12 @@ theorem representsContext_cons {needed : String → Prop} {environment : Environ
     (represents : Represents host representation type value x) :
     RepresentsContextOn host representation needed ((name, value) :: environment)
       ((name, type) :: context) (x, values) := by
-  intro found foundType get hNeeded looked
-  by_cases same : name = found
+  intro found foundType get hNeeded looked; by_cases same : name = found
   · subst same
     simp only [Context.lookup?, ite_true, Option.some.injEq] at looked
     cases looked; exact ⟨value, by simp, represents⟩
   · simp only [Context.lookup?, same, ite_false, Option.map_eq_some_iff] at looked
-    obtain ⟨⟨innerType, inner⟩, innerLooked, equal⟩ := looked
-    cases equal
+    obtain ⟨⟨innerType, inner⟩, innerLooked, equal⟩ := looked; cases equal
     obtain ⟨bound, boundLooked, boundRepresents⟩ :=
       represented found innerType inner hNeeded innerLooked
     exact ⟨bound, by simp [List.lookup, boundLooked, beq_eq_false_iff_ne.mpr (Ne.symm same)],
@@ -182,8 +187,7 @@ theorem lookup_append_of_absent {name : String} {environment : Environment} :
     exact lookup_append_of_absent fun entry member ↦ absent entry (List.mem_cons_of_mem _ member)
 
 /-- Masking no names leaves an environment unchanged. -/
-theorem mask_nil (environment : Environment) : mask [] environment = environment := by
-  simp [mask]
+theorem mask_nil (environment : Environment) : mask [] environment = environment := by simp [mask]
 
 /-- Masking an appended environment masks both parts. -/
 private theorem mask_append (blocked : List String) (first second : Environment) :
@@ -193,8 +197,7 @@ private theorem mask_append (blocked : List String) (first second : Environment)
 /-- Masking twice masks the union of both name lists. -/
 private theorem mask_mask (first second : List String) (environment : Environment) :
     mask first (mask second environment) = mask (first ++ second) environment := by
-  simp only [mask, List.filter_filter]
-  congr 1; funext entry; simp
+  simp only [mask, List.filter_filter]; congr 1; funext entry; simp
 
 /-- Looking up a name outside a dead-zone mask agrees with looking it up in the unmasked
 environment. -/
@@ -202,8 +205,7 @@ theorem lookup_mask_of_absent {blocked : List String} {name : String} (absent : 
     ∀ {environment : Environment}, (mask blocked environment).lookup name = environment.lookup name
   | [] => rfl
   | (key, value) :: rest => by
-    simp only [mask, List.filter_cons]
-    by_cases h : key ∈ blocked
+    simp only [mask, List.filter_cons]; by_cases h : key ∈ blocked
     · have hne : (name == key) = false := beq_eq_false_iff_ne.mpr fun same ↦ absent (same ▸ h)
       simp only [List.contains_iff_mem.mpr h, Bool.not_true, List.lookup, hne]
       exact lookup_mask_of_absent absent
@@ -218,14 +220,11 @@ theorem representsContext_mask {needed : String → Prop} {environment : Environ
     (represented : RepresentsContextOn host representation needed environment context values)
     (disjoint : ∀ name ∈ blocked, name ∉ context.map (·.1)) :
     RepresentsContextOn host representation needed (mask blocked environment) context values := by
-  intro name type get hNeeded looked
-  have inCtx : name ∈ context.map (·.1) := by
-    clear represented disjoint values hNeeded
-    induction context with
+  intro name type get hNeeded looked; have inCtx : name ∈ context.map (·.1) := by
+    clear represented disjoint values hNeeded; induction context with
     | nil => cases looked
     | cons head tail ih =>
-      obtain ⟨bound, _⟩ := head
-      by_cases same : bound = name
+      obtain ⟨bound, _⟩ := head; by_cases same : bound = name
       · subst same; exact List.mem_cons_self
       · simp only [Context.lookup?, same, ite_false, Option.map_eq_some_iff] at looked
         obtain ⟨⟨_, inner⟩, innerLooked, equal⟩ := looked
@@ -243,8 +242,7 @@ theorem EnvAssumptions.extend {lowering primitives globals names environment}
       (inside : ∀ e ∈ scope, e.1 ∈ names) entry member ↦
     (List.mem_append.mp member).elim (inside entry)
       fun hm ↦ inNames entry (List.mem_of_mem_filter hm)
-  ⟨env.assumed,
-    fun g m s b hs hb ↦ by
+  ⟨env.assumed, fun g m s b hs hb ↦ by
       rw [mask_append, ← List.append_assoc]; exact env.named g m _ b (join s b hs) hb,
     fun r i f s b hs hb ↦ by
       rw [mask_append, ← List.append_assoc]; exact env.structured r i f _ b (join s b hs) hb,
@@ -259,8 +257,7 @@ theorem EnvAssumptions.maskEnv {lowering primitives globals names environment}
       (mask blocked environment) :=
   let join := fun (b : List String) (hb : ∀ x ∈ b, x ∈ names) x mx ↦
     (List.mem_append.mp mx).elim (hb x) (inNames x)
-  ⟨env.assumed,
-    fun g m s b hs hb ↦ by simpa [mask_mask] using env.named g m s _ hs (join b hb),
+  ⟨env.assumed, fun g m s b hs hb ↦ by simpa [mask_mask] using env.named g m s _ hs (join b hb),
     fun r i f s b hs hb ↦ by simpa [mask_mask] using env.structured r i f s _ hs (join b hb),
     fun r m s b hs hb ↦ by simpa [mask_mask] using env.bundled r m s _ hs (join b hb)⟩
 

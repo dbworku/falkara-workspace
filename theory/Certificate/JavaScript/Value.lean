@@ -2,13 +2,6 @@
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
 Authors: Filip Falcon, Daniel Worku
-
-A literal object holds its properties last first, so the property of a name that it holds twice is
-the later one, as in JavaScript. A computed property takes the string that its key evaluates to as
-its name, as JavaScript does, and has no value in the model where its key evaluates to any other
-value, which JavaScript converts to a string or takes as a symbol, which the model does not hold.
-The model reads a property named {lit}`__proto__` as a property, where JavaScript sets the prototype
-of the object, so it covers the objects whose properties take other names.
 -/
 module
 
@@ -37,6 +30,13 @@ call of every function that is neither an arrow function nor a built-in object o
 every property of a value that is no literal object but those of the arrays, the strings, and the
 built-in objects that the model gives. So the model holds nothing of Effect, and every statement
 about Effect lies in the assumptions of the rules.
+
+A literal object holds its properties last first, so the property of a name that it holds twice is
+the later one, as in JavaScript. A computed property takes the string that its key evaluates to as
+its name, as JavaScript does, and has no value in the model where its key evaluates to any other
+value, which JavaScript converts to a string or takes as a symbol, which the model does not hold.
+The model reads a property named {lit}`__proto__` as a property, where JavaScript sets the prototype
+of the object, so it covers the objects whose properties take other names.
 
 A number of the model is a natural number and a string a string of Lean, a list of code points, as
 JavaScript holds a natural number exactly below $`2^{53}` and every string that Lean holds as a
@@ -165,8 +165,7 @@ def Value.ofLiteral : Literal → Value
 /-- Gives the code units of UTF-16 of a string, one for a code point below $`2^{16}` and the two of
 its surrogate pair for every other. -/
 def codeUnitsOf (string : String) : List ℕ :=
-  string.toList.flatMap fun character ↦
-    if character.toNat < 0x10000 then [character.toNat]
+  string.toList.flatMap fun character ↦ if character.toNat < 0x10000 then [character.toNat]
     else [0xD800 + (character.toNat - 0x10000) / 0x400,
       0xDC00 + (character.toNat - 0x10000) % 0x400]
 

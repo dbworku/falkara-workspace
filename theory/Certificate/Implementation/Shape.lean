@@ -47,8 +47,7 @@ inductive ImplementedShape (signature : TypeTerm) (reference : Reference)
     (monad : Option FunctionMonad) (body : Body) (inner : TypeScript.Body)
     (statement : TypeScript.Statement) : Prop where
   /-- An arrow function of all the parameters at once. -/
-  | plain
-      (notDual : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 ≠
+  | plain (notDual : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 ≠
         .dual)
       (pipeEmpty : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
         .pipeable → body.parameters = [])
@@ -65,8 +64,7 @@ inductive ImplementedShape (signature : TypeTerm) (reference : Reference)
         (.arrow typeParameters [] .lines result
           (Effect.unitBodyOf param (body.term.mentions param) inner)))
   /-- A dual function that unpacks its arguments from the rest array {lit}`args`. -/
-  | dual
-      (isDual : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
+  | dual (isDual : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
         .dual)
       (ge2 : 2 ≤ body.parameters.length) (written : List TypeScript.Parameter)
       {documentation exported overloads typeParameters argsType result}
@@ -114,21 +112,17 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
       body.parameters.Nodup ∧ Effect.ownNames body.parameters body.term ∧
       ∃ inner, Effect.lowerBody (context.termContext bundles functions monad) body.term =
           .ok inner ∧ ImplementedShape signature reference monad body inner statement := by
-  unfold Effect.implementationOf at implemented
-  simp only [bind, Except.bind] at implemented
+  unfold Effect.implementationOf at implemented; simp only [bind, Except.bind] at implemented
   by_cases length : (signature.parametersAndResult.1.length == body.parameters.length) = true
   · simp only [length, ↓reduceIte] at implemented
-    split at implemented <;> [cases implemented; skip]
-    rename_i validParams
+    split at implemented <;> [cases implemented; skip]; rename_i validParams
     have allValid : ∀ p ∈ body.parameters, TypeScript.isForbiddenBinder p = false := fun p m ↦
       Bool.eq_false_iff.mpr fun h ↦
         validParams (by simp only [Bool.or_eq_true, List.any_eq_true]; exact .inr ⟨p, m, h⟩)
     split at implemented <;> [cases implemented; skip]
-    split at implemented <;> [skip; cases implemented]
-    rename_i ownAndNodup
+    split at implemented <;> [skip; cases implemented]; rename_i ownAndNodup
     simp only [Bool.and_eq_true, decide_eq_true_eq] at ownAndNodup
-    obtain ⟨ownKept, nodupKept⟩ := ownAndNodup
-    split at implemented <;> [cases implemented; skip]
+    obtain ⟨ownKept, nodupKept⟩ := ownAndNodup; split at implemented <;> [cases implemented; skip]
     rename_i inner lowered
     refine ⟨allValid, nodupKept.of_append_right,
       ownNames_mono (List.subset_append_right _ _) ownKept, inner, lowered, ?_⟩
@@ -151,8 +145,7 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
       simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
       simp only [isDual, Effect.keptNamesOf] at nodupKept ownKept
       have ge2 : 2 ≤ body.parameters.length := by
-        rw [← beq_iff_eq.mp length]
-        rcases h : signature.parametersAndResult.1 with _ | ⟨_, _ | _⟩
+        rw [← beq_iff_eq.mp length]; rcases h : signature.parametersAndResult.1 with _ | ⟨_, _ | _⟩
         · simp [Effect.formOf, h] at isDual
         · rw [h] at isDual; dsimp only [Effect.formOf] at isDual; split at isDual <;> simp at isDual
         · simp

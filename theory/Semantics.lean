@@ -6,4 +6,5 @@ public import Semantics.Primitive.Denotation
 public import Semantics.Reading
 public import Semantics.Signature
 public import Semantics.Term
+public import Semantics.Term.Equation
 public import Semantics.Type

@@ -6,6 +6,7 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Certificate.Lowering.Body
+public import Semantics.Term.Equation
 
 import Batteries.Tactic.SeqFocus
 import Certificate.Lowering.Binder
@@ -38,8 +39,7 @@ theorem soundAt_applyMorphism {lowering : Effect.TermContext} {arrow argument : 
     (soundArrow : SoundAt host representation lowering arrow)
     (soundArgument : SoundAt host representation lowering argument) :
     SoundAt host representation lowering (.applyMorphism arrow argument) := by
-  intro _ _ covered lowered
-  simp only [Term.covered, Bool.and_eq_true] at covered
+  intro _ _ covered lowered; simp only [Term.covered, Bool.and_eq_true] at covered
   simp only [Effect.lowerBody, except_bind_eq_ok, pure, Except.pure, Except.ok.injEq] at lowered
   obtain ⟨arrowBody, loweredArrow, argumentBody, loweredArgument, rfl⟩ := lowered
   obtain ⟨_, rfl, arrowSound⟩ := expression_of_lowers host representation
@@ -51,19 +51,16 @@ theorem soundAt_applyMorphism {lowering : Effect.TermContext} {arrow argument : 
   simp only [Term.primitives, Term.globals, Term.boundNames, List.append_subset]
     at primitivesSub globalsSub namesSub
   simp only [Effect.ownNames, Bool.and_eq_true] at own
-  obtain ⟨arrowType, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-  cases arrowType with
+  obtain ⟨arrowType, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases arrowType with
   | morphism domain codomain =>
     obtain ⟨_, arrowDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨_, argumentDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
     obtain ⟨_, arrowEvaluated, arrowRepresents⟩ :=
       arrowSound _ _ _ _ primitivesSub.1 globalsSub.1 namesSub.1 env _ _
-        (representsContextOn_mono host representation (fun _ h ↦ by simp [Term.mentions, h])
-          represented) own.1 _ _ arrowDenoted
+        represented.sub own.1 _ _ arrowDenoted
     obtain ⟨argumentValue, argumentEvaluated, argumentRepresents⟩ :=
       argumentSound _ _ _ _ primitivesSub.2 globalsSub.2 namesSub.2 env _ _
-        (representsContextOn_mono host representation (fun _ h ↦ by simp [Term.mentions, h])
-          represented) (ownNames_append own.2) _ _ argumentDenoted
+        represented.sub (ownNames_append own.2) _ _ argumentDenoted
     exact evaluates_call host arrowEvaluated (.cons argumentEvaluated .nil) fun this ↦ by
       cases domain <;>
         first
@@ -75,8 +72,7 @@ theorem soundAt_applyMorphism {lowering : Effect.TermContext} {arrow argument : 
 theorem soundAt_morphism {lowering : Effect.TermContext} {function : Term}
     (soundFunction : SoundAt host representation lowering function) :
     SoundAt host representation lowering (.morphism function) := by
-  intro _ body covered lowered
-  obtain ⟨_, rfl, sound⟩ := expression_of_lowers host representation
+  intro _ body covered lowered; obtain ⟨_, rfl, sound⟩ := expression_of_lowers host representation
     (soundFunction false body covered lowered)
   refine lowers_expression host representation ?_
   intro _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented own type meaning denoted
@@ -85,13 +81,11 @@ theorem soundAt_morphism {lowering : Effect.TermContext} {function : Term}
     obtain ⟨_, functionDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
     obtain ⟨value, evaluated, represents⟩ :=
       sound _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented own _ _ functionDenoted
-    refine ⟨value, evaluated, ?_⟩
-    cases domain with
+    refine ⟨value, evaluated, ?_⟩; cases domain with
     | unit =>
       exact ⟨fun this argument x rest ar ↦ represents.1 argument x ar this rest (.inl rfl),
         represents.2⟩
-    | _ =>
-      exact fun this argument x rest ar ↦ represents argument x ar this rest (.inl rfl)
+    | _ => exact fun this argument x rest ar ↦ represents argument x ar this rest (.inl rfl)
   | _ => cases denoted
 
 /-- The lowering without readers keeps the meaning of a function whose body it keeps the meaning
@@ -100,40 +94,27 @@ theorem soundAt_lambda {lowering : Effect.TermContext} (readers : lowering.reade
     {binders : List Binder} {term : Term} {result : Option TypeTerm}
     (soundTerm : SoundAt host representation lowering term) :
     SoundAt host representation lowering (.lambda binders term result) := by
-  intro _ _ covered lowered
-  simp only [Term.covered, Bool.and_eq_true] at covered
+  intro _ _ covered lowered; simp only [Term.covered, Bool.and_eq_true] at covered
   obtain ⟨parameters, inner, arrowBody, _, shape, loweredTerm, rfl, evaluatesBody⟩ :=
     lowerBody_lambda host readers lowered
   have sound := (soundTerm true inner covered.2 loweredTerm).2.2
   refine lowers_expression host representation ?_
   intro _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented own type meaning denoted
   simp only [Term.boundNames, List.append_subset] at namesSub
-  simp only [Effect.ownNames, Bool.and_eq_true] at own
-  cases type <;> try cases denoted
-  rename_i domains codomain
-  refine ⟨_, .arrow, ?_⟩
+  simp only [Effect.ownNames, Bool.and_eq_true] at own; cases type <;> try cases denoted
+  rename_i domains codomain; refine ⟨_, .arrow, ?_⟩
   rcases shape with ⟨annotation, rfl, rfl⟩ | bindersLowered
   · cases domains with
     | nil => cases denoted
     | cons domain restDomains =>
       cases restDomains with
       | cons head tail =>
-        change (if annotation.all (·.semantic? {} == some domain) then (do
-            let ⟨extended, bindValues⟩ ← Pattern.unit.extend? interpretation.types domain _
-            let restValue ← denoteBinders interpretation.types
-              (fun extended codomain ↦ Term.denote interpretation extended term codomain) extended
-              [] (.cons head tail) codomain
-            return fun values argument ↦ restValue (bindValues (argument, values))) else none) =
-          some meaning at denoted
+        simp only [Term.denote_lambda, denoteBinders_cons] at denoted
         split at denoted <;> [skip; cases denoted]
         obtain ⟨⟨_, _⟩, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
         obtain ⟨_, rd, _⟩ := Option.bind_eq_some_iff.mp denoted; cases rd
       | nil =>
-        change (if annotation.all (·.semantic? {} == some domain) then (do
-            let ⟨extended, bindValues⟩ ← Pattern.unit.extend? interpretation.types domain _
-            let bodyValue ← Term.denote interpretation extended term codomain
-            return fun values argument ↦ bodyValue (bindValues (argument, values))) else none) =
-          some meaning at denoted
+        simp only [Term.denote_lambda, denoteBinders_cons, denoteBinders_nil] at denoted
         split at denoted <;> [skip; cases denoted]
         obtain ⟨⟨_, _⟩, ef, denoted⟩ := Option.bind_eq_some_iff.mp denoted
         obtain ⟨_, bd, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
@@ -157,12 +138,10 @@ theorem soundAt_lambda {lowering : Effect.TermContext} (readers : lowering.reade
       | @cons b _ _ _ hFirst hRest =>
         cases hRest with
         | nil =>
-          obtain ⟨binding, _, bound, rfl⟩ := hFirst
-          cases hCall with
+          obtain ⟨binding, _, bound, rfl⟩ := hFirst; cases hCall with
           | host nc _ => exact absurd rfl (nc _ _ _)
           | closure hBind hBody =>
-            refine ⟨res, .closure ?_ hBody, hRes⟩
-            cases hp : b.pattern with
+            refine ⟨res, .closure ?_ hBody, hRes⟩; cases hp : b.pattern with
             | unit => simp [hp, Effect.bindingOf] at bound
             | name _ =>
               simp only [hp, Effect.bindingOf, pure, Except.pure, Except.ok.injEq] at bound
@@ -171,16 +150,9 @@ theorem soundAt_lambda {lowering : Effect.TermContext} (readers : lowering.reade
               cases fields <;>
               · simp only [hp, Effect.bindingOf, except_bind_eq_ok, pure, Except.pure,
                   Except.ok.injEq] at bound
-                obtain ⟨_, _, _, _, rfl⟩ := bound
-                simpa [bindParameters?] using hBind
+                obtain ⟨_, _, _, _, rfl⟩ := bound; simpa [bindParameters?] using hBind
         | @cons b₂ _ l₁ _ _ _ =>
-          change (if b.type.all (·.semantic? {} == some .unit) then (do
-              let ⟨extended, bindValues⟩ ← b.pattern.extend? interpretation.types .unit _
-              let restValue ← denoteBinders interpretation.types
-                (fun extended codomain ↦ Term.denote interpretation extended term codomain)
-                extended (b₂ :: l₁) .nil codomain
-              return fun values argument ↦ restValue (bindValues (argument, values)))
-            else none) = some meaning at denoted
+          simp only [Term.denote_lambda, denoteBinders_cons] at denoted
           split at denoted <;> [skip; cases denoted]
           obtain ⟨⟨_, _⟩, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
           obtain ⟨_, rd, _⟩ := Option.bind_eq_some_iff.mp denoted; cases rd
@@ -191,8 +163,7 @@ theorem soundAt_bind {lowering : Effect.TermContext} (readers : lowering.readers
     {name : String} {value term : Term} (soundValue : SoundAt host representation lowering value)
     (soundTerm : SoundAt host representation lowering term) :
     SoundAt host representation lowering (.bind name value term) := by
-  intro _ _ covered lowered
-  simp only [Term.covered, Bool.and_eq_true] at covered
+  intro _ _ covered lowered; simp only [Term.covered, Bool.and_eq_true] at covered
   obtain ⟨⟨rfl, valueCovered⟩, termCovered⟩ := covered
   simp only [Effect.lowerBody, filter_readers readers] at lowered
   split at lowered <;> [cases lowered; skip]
@@ -200,8 +171,7 @@ theorem soundAt_bind {lowering : Effect.TermContext} (readers : lowering.readers
   obtain ⟨rest, loweredTerm, valueBody, loweredValue, rfl⟩ := lowered
   obtain ⟨_, rfl, vs⟩ := expression_of_lowers host representation
     (soundValue false valueBody valueCovered loweredValue)
-  obtain ⟨-, declared, ts⟩ := soundTerm _ rest termCovered loweredTerm
-  rw [andThen_expression]
+  obtain ⟨-, declared, ts⟩ := soundTerm _ rest termCovered loweredTerm; rw [andThen_expression]
   refine ⟨nofun, fun x member ↦ ?_, ?_⟩
   · change x ∈ declaredNames (.constant none false name none _ :: Effect.statementsOf rest)
       at member
@@ -230,14 +200,11 @@ theorem soundAt_bind {lowering : Effect.TermContext} (readers : lowering.readers
       (declared b hr).2 _ own.2 (List.mem_cons_of_mem _ (List.mem_append_right _ mc))⟩
   obtain ⟨bound, ve, vr⟩ := vs _ _ _ _ pSub.1 gSub.1 nSub.2.1
     (env.maskEnv host representation hBlockedNames) _ _
-    (representsContext_mask host representation
-      (representsContextOn_mono host representation (fun _ h ↦ by simp [Term.mentions, h]) rep)
-      hBlockedCtx) own.1.2 _ _ vd
+    (representsContext_mask host representation rep.sub hBlockedCtx) own.1.2 _ _ vd
   have extEnv := env.extend host representation (extra := [(name, bound)])
     (fun _ m ↦ by simp only [List.mem_singleton] at m; exact m ▸ nSub.1)
   obtain ⟨res, e, r⟩ := ts _ _ _ _ pSub.2 gSub.2 nSub.2.2 extEnv _ _
-    (representsContext_cons host representation
-      (representsContextOn_mono host representation (fun _ h ↦ by simp [Term.mentions, h]) rep)
+    (representsContext_cons host representation rep.sub
       vr) (ownNames_mono (List.cons_subset_cons name (List.subset_append_right _ _)) own.2) _ _ td
   exact ⟨res, .callParenthesized (.call (by simp) (by simp) .arrow .nil (.closure rfl
     (.block (.constant hNotDup ve (evaluatesStatements_of_evaluates host e))))), r⟩

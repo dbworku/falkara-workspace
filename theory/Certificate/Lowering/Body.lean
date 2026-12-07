@@ -8,6 +8,7 @@ module
 public import Certificate.Lowering.Sound
 
 import Certificate.Lowering.Scope
+import Semantics.Term.Equation
 
 import all Translator.Target.Effect.Declaration
 import all Translator.Target.Effect.Term
@@ -63,14 +64,12 @@ argument is the one value of the type of one value alone. -/
 theorem lowerBody_global {lowering : Effect.TermContext} {reference : Reference}
     {terms : List Term} {body : TypeScript.Body}
     (lowered : Effect.lowerBody lowering (.global reference terms) = .ok body) :
-    ∃ expression,
-      Effect.lowerBody lowering (.global reference []) = .ok (.expression expression) ∧
+    ∃ expression, Effect.lowerBody lowering (.global reference []) = .ok (.expression expression) ∧
       ((terms = [.unit] ∧ body = .expression (.call expression [])) ∨
         (terms ≠ [.unit] ∧ ∃ bodies, Effect.lowerTerms lowering terms = .ok bodies ∧
           body = Effect.combine bodies fun expressions ↦
             if bodies.isEmpty then expression else .call expression expressions)) := by
-  have empty := lowerBody_global_nil lowering reference
-  simp only [Effect.lowerBody] at lowered
+  have empty := lowerBody_global_nil lowering reference; simp only [Effect.lowerBody] at lowered
   by_cases hUnit : Effect.unitAlone terms
   · obtain rfl := eq_unit_of_unitAlone hUnit
     simp only [Effect.unitAlone, ↓reduceIte, pure, Except.pure, Except.ok.injEq] at lowered
@@ -89,8 +88,7 @@ theorem lowerBody_construct {lowering : Effect.TermContext} {reference : Referen
     ∃ bodies constructor, Effect.lowerFields lowering fields = .ok bodies ∧
       Effect.lowerBody lowering (.construct reference none []) =
         .ok (.expression (.call constructor [.object []])) ∧
-      body = Effect.combine bodies fun expressions ↦
-        .call constructor
+      body = Effect.combine bodies fun expressions ↦ .call constructor
           [.object (List.zipWith (.mk none) (fields.map (·.1)) expressions)] := by
   simp only [Effect.lowerBody, except_bind_eq_ok, pure, Except.pure, Except.ok.injEq] at lowered
   obtain ⟨bodies, loweredFields, rfl⟩ := lowered
@@ -131,15 +129,12 @@ theorem keeps_primitive {environment : Environment} {context : Context}
     {values : context.Denotation interpretation.types} {primitive : Primitive} {terms : List Term}
     {expressions : List TypeScript.Expression} {expression : TypeScript.Expression}
     (literal : primitive ≠ .rationalLiteral)
-    (keeps : List.Forall₂ (Keeps host representation environment context values) terms
-      expressions)
+    (keeps : List.Forall₂ (Keeps host representation environment context values) terms expressions)
     (writes : Writes primitive expressions expression)
     (assumed : Assumption host representation primitive) :
     Keeps host representation environment context values (.primitive primitive terms)
       expression := by
-  intro type meaning denoted
-  change (if primitive = .rationalLiteral then _ else _) = some meaning at denoted
-  simp only [literal, ↓reduceIte] at denoted
+  intro type meaning denoted; simp only [Term.denote_primitive, literal, ↓reduceIte] at denoted
   simp only [Assumption, literal, ↓reduceIte] at assumed
   obtain ⟨inferred, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
   obtain ⟨⟨domains, operation⟩, signed, denoted⟩ := Option.bind_eq_some_iff.mp denoted
@@ -159,14 +154,12 @@ theorem lowerTerms_cons {lowering : Effect.TermContext} {term : Term} {rest : Li
 /-- Applying a function to {name}`Term.unit` alone means it takes {name}`SemanticType.unit` alone
 and evaluates to its value at {lit}`()`. -/
 theorem denoteApplied_unit_eq {context : Context} {domains : SemanticTypes}
-    {codomain : SemanticType}
-    {f : context.Denotation interpretation.types →
+    {codomain : SemanticType} {f : context.Denotation interpretation.types →
       domains.Denotation interpretation.types (codomain.Denotation interpretation.types)}
     {meaning : context.Denotation interpretation.types → codomain.Denotation interpretation.types}
     (denoted : Term.denoteApplied interpretation context [.unit] domains codomain f =
       some meaning) :
-    ∃ h : domains = .cons .unit .nil,
-      meaning = fun values ↦ (h ▸ f values) () := by
+    ∃ h : domains = .cons .unit .nil, meaning = fun values ↦ (h ▸ f values) () := by
   cases domains with
   | nil => cases denoted
   | cons domain rest =>
@@ -181,17 +174,13 @@ module, an identifier among the names that may be read in its module. -/
 private theorem reads_of_memberOf {lowering : Effect.TermContext} {reference : Reference}
     {member : String} {names : List String}
     (memberIn : ∀ module, lowering.module = some module → member ∈ names) :
-    (∃ symbol, Effect.memberOf lowering reference member = .symbol symbol) ∨
-      ∃ name ∈ names,
+    (∃ symbol, Effect.memberOf lowering reference member = .symbol symbol) ∨ ∃ name ∈ names,
         lowering.module.any (fun written ↦ @decide (reference.module = written) (nameDecEq _ _)) ∧
           Effect.memberOf lowering reference member = .identifier name := by
   cases h : lowering.module with
-  | none =>
-    simp only [Effect.memberOf, h]
-    exact .inl ⟨_, rfl⟩
+  | none => simp only [Effect.memberOf, h]; exact .inl ⟨_, rfl⟩
   | some module =>
-    simp only [Effect.memberOf, h, Effect.theoryMemberOf, Option.any_some]
-    split
+    simp only [Effect.memberOf, h, Effect.theoryMemberOf, Option.any_some]; split
     · rename_i inModule
       exact .inr ⟨member, memberIn module h,
         @decide_eq_true _ (nameDecEq _ _) (beq_iff_eq.mp inModule), rfl⟩
@@ -209,8 +198,7 @@ theorem reads_of_lowerBody_global {lowering : Effect.TermContext} {reference : R
   simp only [Effect.lowerBody, Effect.unitAlone, Bool.false_eq_true, ↓reduceIte, Effect.lowerTerms,
     bind, Except.bind, pure, Except.pure, List.isEmpty_nil, Except.ok.injEq, Effect.combine,
     Effect.expressionsOf, TypeScript.Body.expression.injEq] at lowered
-  subst lowered
-  exact reads_of_memberOf fun _ _ ↦ by
+  subst lowered; exact reads_of_memberOf fun _ _ ↦ by
     split
     · cases lowering.monad with
       | none => simp [Reference.valueNames, Effect.functionReferenceOf]

@@ -102,8 +102,7 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
   · intro i t _ _ h _; cases i <;> cases t <;> cases h
     intro _ (x : ℕ) ⟨_, le, rfl, xb⟩ _ (y : ℕ) ⟨_, re, rfl, yb⟩ _ w
     cases writes_eq (primitive := .naturalSub) rfl w
-    have bounded : x - y < 2 ^ 53 := lt_of_le_of_lt (Nat.sub_le x y) xb
-    by_cases order : y ≤ x
+    have bounded : x - y < 2 ^ 53 := lt_of_le_of_lt (Nat.sub_le x y) xb; by_cases order : y ≤ x
     · exact ⟨_, .conditionalTrue (.compare re le (by simp [compare?, order]))
         (.arithmetic le re (by simp [arithmetic?, order]) xb yb bounded), rfl, bounded⟩
     · exact ⟨_, .conditionalFalse (.compare re le (by simp [compare?, order])) .literal,
@@ -137,8 +136,7 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
     intro _ _ ⟨_, mapped, functionRepresents⟩ _ _ ⟨_, listed, listRep⟩ _ w
     cases writes_eq (primitive := .arrayMap) rfl w; obtain ⟨values, rfl, bound, all⟩ := listRep
     obtain ⟨results, maps, length, resultsRepresent⟩ := maps_of_forall₂ host representation
-      (callback := _) (whole := .array values) (index := 0)
-      (fun argument x represents extra ↦ by
+      (callback := _) (whole := .array values) (index := 0) (fun argument x represents extra ↦ by
         simpa using (representsFunction_of_represents host representation functionRepresents)
           argument x represents .undefined extra (.inl rfl)) all
     exact ⟨_, .method listed rfl (.cons mapped .nil) (.intrinsic (.arrayMap bound maps)), results,
@@ -177,15 +175,13 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
   · intro i t _ _ h _; rcases i with _ | _ <;> try cases h
     cases t with
     | array item =>
-      cases item <;> cases h
-      intro _ s ⟨_, stringed, rfl, bound⟩ _ w
+      cases item <;> cases h; intro _ s ⟨_, stringed, rfl, bound⟩ _ w
       cases writes_eq (primitive := .stringCharacters) rfl w
       exact ⟨_, .method .symbol rfl (.cons stringed .nil) (.intrinsic (.arrayFrom bound)), _, rfl,
         by simpa using bound, List.forall₂_map_left_iff.mpr (List.forall₂_same.mpr fun _ _ ↦ rfl)⟩
     | _ => cases h
   · intro i t _ _ h env; rcases i with _ | _ <;> cases t <;> cases h
-    rename_i item
-    intro _ p ⟨predVal, predicate, predicateRepresents⟩ _ xs ⟨_, listed, listRep⟩ _ w
+    rename_i item; intro _ p ⟨predVal, predicate, predicateRepresents⟩ _ xs ⟨_, listed, listRep⟩ _ w
     cases writes_eq (primitive := .arrayTakeWhile) rfl w
     obtain ⟨values, rfl, bound, all⟩ := listRep
     have called := calls_predicate host representation predicateRepresents
@@ -238,8 +234,7 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
       (.intrinsic (.arrayReduce reduces)), resultRepresents⟩
   · intro i t _ _ h _; cases i <;> cases t <;> cases h
     intro _ (x : ℕ) ⟨_, le, rfl, xb⟩ _ (y : ℕ) ⟨_, re, rfl, yb⟩ _ w
-    cases writes_eq (primitive := .naturalMod) rfl w
-    by_cases zero : y = 0
+    cases writes_eq (primitive := .naturalMod) rfl w; by_cases zero : y = 0
     · subst zero
       exact ⟨_, .conditionalTrue (.compare re .literal (by simp [compare?, strictlyEqual?,
         Value.ofLiteral])) le, by simp [Primitive.denote], by simpa [Primitive.denote] using xb⟩

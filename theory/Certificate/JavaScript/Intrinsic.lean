@@ -127,8 +127,7 @@ inductive Intrinsic.Calls (calls : Host → Value → Value → List Value → V
     Host → Intrinsic → Value → List Value → Value → Prop
   /-- The function {lit}`from` of the constructor {lit}`Array` at a string with fewer than
   $`2^{32}` code points the array of the strings of its code points, in order. -/
-  | arrayFrom {host : Host} {string : String} :
-    string.toList.length < 2 ^ 32 →
+  | arrayFrom {host : Host} {string : String} : string.toList.length < 2 ^ 32 →
     Intrinsic.Calls calls host .arrayFrom (.intrinsic .array) [.string string]
       (.array (string.toList.map fun character ↦ .string (String.singleton character)))
   /-- The method {lit}`every` of an array at a callback whether the callback gives {lit}`true` at
@@ -159,8 +158,7 @@ inductive Intrinsic.Calls (calls : Host → Value → Value → List Value → V
   /-- The method {lit}`slice` of an array of fewer than $`2^{32}` elements at two numbers the
   elements from the first index up to the second, the end of the array where the second lies
   past it. -/
-  | arraySlice {host : Host} {values : List Value} {start finish : ℕ} :
-    values.length < 2 ^ 32 →
+  | arraySlice {host : Host} {values : List Value} {start finish : ℕ} : values.length < 2 ^ 32 →
     Intrinsic.Calls calls host .arraySlice (.array values) [.number start, .number finish]
       (.array ((values.drop start).take (finish - start)))
   /-- The method {lit}`findIndex` of an array at a callback the index of the first element at which

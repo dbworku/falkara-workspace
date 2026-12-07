@@ -7,6 +7,8 @@ module
 
 public import Certificate.Lowering -- shake: keep
 
+import Certificate.Lowering.Argument
+
 import all Translator.Target.Effect.Declaration
 
 /-!
@@ -156,26 +158,21 @@ theorem primitive_of_declares {context : Effect.Context} {reference : Reference}
       Effect.pipeNameOf r ≠ "fields" ∧ Effect.typeIdNameOf r ≠ "fields" := fun r ↦ by
     refine ⟨?_, ?_⟩ <;> simp only [Effect.pipeNameOf, Effect.typeIdNameOf] <;>
       split <;> first | decide | exact append_ne_fields (by decide) (by decide)
-  have memberForm : ∀ member, member ≠ "fields" → ∀ r : Reference,
-      (∃ name, name ≠ "fields" ∧
+  have memberForm : ∀ member, member ≠ "fields" → ∀ r : Reference, (∃ name, name ≠ "fields" ∧
         Effect.theoryMemberOf context.theory context.mainModule r member = .identifier name) ∨
       ∃ symbol,
         Effect.theoryMemberOf context.theory context.mainModule r member = .symbol symbol := by
-    intro member neF r; unfold Effect.theoryMemberOf
-    split
+    intro member neF r; unfold Effect.theoryMemberOf; split
     exacts [.inl ⟨member, neF, rfl⟩, .inr ⟨_, rfl⟩]
-  unfold Effect.primitiveOf Effect.fieldsArrow at declared
-  cases declared with
+  unfold Effect.primitiveOf Effect.fieldsArrow at declared; cases declared with
   | constant arrow =>
-    cases arrow
-    refine ⟨_, _, _, _, key, rfl, pipeAbsent, keyAbsent, fun object ↦ ?_⟩
+    cases arrow; refine ⟨_, _, _, _, key, rfl, pipeAbsent, keyAbsent, fun object ↦ ?_⟩
     cases root with
     | own _ _ =>
       exact ⟨⟨pipeValue, rootMember_cons_fields host (.inl ⟨_, (neFields reference).1, rfl⟩) piped⟩,
         rootMember_cons_fields host (.inl ⟨_, (neFields reference).2, rfl⟩) branded⟩
     | label label _ =>
-      exact ⟨⟨pipeValue, rootMember_cons_fields host
-          (memberForm _ (neFields label).1 label) piped⟩,
+      exact ⟨⟨pipeValue, rootMember_cons_fields host (memberForm _ (neFields label).1 label) piped⟩,
         rootMember_cons_fields host (memberForm _ (neFields label).2 label) branded⟩
 
 end Translator.Certificate

@@ -7,9 +7,9 @@ module
 
 public import Certificate.Bundle
 public import Certificate.Implementation.Curried
-public import Certificate.Implementation.Declaration -- shake: keep
-public import Certificate.Implementation.Parameter -- shake: keep
-public import Certificate.Implementation.Shape -- shake: keep
+public import Certificate.Implementation.Declaration
+
+import Certificate.Implementation.Shape
 
 import all Translator.Target.Effect.Body
 import all Translator.Target.Effect.Shape
@@ -81,8 +81,7 @@ theorem representsFunction_dataLastDenotation_of_implementationOf {context : Eff
     {value : Value} (declared : Declares host environment statement value) :
     RepresentsFunction host representation (.ofList types) false value [] (.unary first result)
       (Represents host representation (.unary first result)) (dataLastDenotation f) := by
-  obtain ⟨_, nodup, _, inner, _, shape⟩ := implementationOf_eq implemented
-  cases shape with
+  obtain ⟨_, nodup, _, inner, _, shape⟩ := implementationOf_eq implemented; cases shape with
   | plain notDual _ _ _ => exact absurd dual notDual
   | unit hUnit _ _ _ =>
     rw [isUnitParameters_eq_false_of_formOf_ne_plain (by rw [dual]; decide)] at hUnit; cases hUnit
@@ -100,8 +99,7 @@ theorem representsFunction_dataLastDenotation_of_implementationOf {context : Eff
       (.expression (.call
         (.identifier (Effect.valueNameOf (Effect.functionReferenceOf monad reference)))
         (.identifier "piped" :: body.parameters.tail.map .identifier))), ?_,
-      fun argument args value called hArgs this ↦
-        calls_piped_callback host ?_ ?_ called hArgs this⟩
+      fun argument args value called hArgs this ↦ calls_piped_callback host ?_ ?_ called hArgs this⟩
     · refine .closure (bound := [("args", .array given)]) (by simp [bindParameters?])
         (.block (.ifElse (choice := true) ?_ ?_)) <;> simp only [declaredNames, mask_nil]
       · refine .compare (.member (whole := .array given) (value := .number given.length)
@@ -163,12 +161,10 @@ def FormRepresents (form : Effect.FunctionForm) (reference : Reference)
 
 /-- Eliminates a false equality between two distinct {name}`Effect.FunctionForm` values. -/
 theorem of_form_ne {f₁ f₂ : Effect.FunctionForm} {P : Prop} (ne : (f₁ == f₂) = false)
-    (eq : f₁ = f₂) : P := by
-  subst eq; cases f₁ <;> cases ne
+    (eq : f₁ = f₂) : P := by subst eq; cases f₁ <;> cases ne
 
 /-- Eliminates a false equality between two distinct {name}`Bool` values. -/
-theorem of_bool_ne {b₁ b₂ : Bool} {P : Prop} (ne : (b₁ == b₂) = false)
-    (eq : b₁ = b₂) : P := by
+theorem of_bool_ne {b₁ b₂ : Bool} {P : Prop} (ne : (b₁ == b₂) = false) (eq : b₁ = b₂) : P := by
   subst eq; cases b₁ <;> cases ne
 
 /-- Unified form-indexed declaration certificate: proves direct evaluation and, for dual and
@@ -178,8 +174,7 @@ theorem certifies_of_implementationOf (interpretation : Interpretation) (body : 
     (signature : TypeTerm) (types : List SemanticType) (result : SemanticType)
     (meaning : Context.Denotation interpretation.types [] →
       (SemanticType.ofParameters types result).Denotation interpretation.types)
-    (written : Lean.Name)
-    (covered : body.lambda.covered true = true)
+    (written : Lean.Name) (covered : body.lambda.covered true = true)
     (free : body.lambda.captureFree interpretation (some written) = true)
     (dualFree : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
         .dual →
@@ -198,8 +193,7 @@ theorem certifies_of_implementationOf (interpretation : Interpretation) (body : 
       (monad : Option FunctionMonad) (statement : TypeScript.Statement),
       Effect.implementationOf context bundles functions reference documentation typeParameters monad
         signature body = .ok statement →
-      context.mainModule = written →
-      ∀ (environment : Environment),
+      context.mainModule = written → ∀ (environment : Environment),
       (∀ primitive ∈ body.lambda.primitives.flatMap grounds, primitive ∉ provedPrimitives →
         Assumption host representation primitive) →
       (∀ global ∈ body.lambda.globals, Global host representation
@@ -209,8 +203,7 @@ theorem certifies_of_implementationOf (interpretation : Interpretation) (body : 
           reference interpreted) →
       (∀ bundle ∈ interpretation.bundles, Constructs host
         (context.termContext bundles functions monad) environment bundle.1 bundle.2) →
-      ∃ value, Declares host environment statement value ∧
-        FormRepresents host representation
+      ∃ value, Declares host environment statement value ∧ FormRepresents host representation
           (Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2)
           reference monad environment value types result (ofParametersDenotation (meaning ())) := by
   intro host representation context bundles functions reference documentation typeParameters monad
@@ -236,8 +229,7 @@ theorem certifies_of_implementationOf (interpretation : Interpretation) (body : 
         implemented hForm bound (by simpa using typed)
         (representsFunction_of_represents host representation selfRepresents) declared
   | pipeable =>
-    intro initial piped split self bound selfRepresents
-    subst split
+    intro initial piped split self bound selfRepresents; subst split
     exact representsFunction_curriedLastDenotation_of_implementationOf host representation
       implemented covered hForm bound (by simpa using typed)
       (representsFunction_of_represents host representation selfRepresents) declared
@@ -256,8 +248,7 @@ theorem certifies_of_lowerBody (interpretation : Interpretation) (body : Body)
     ∀ (host : Host) (representation : Representation interpretation)
       (lowering : Effect.TermContext) (loweredBody : TypeScript.Body),
       lowering.readers = [] → lowering.module = none →
-      Effect.lowerBody lowering body.lambda = .ok loweredBody →
-      ∀ (environment : Environment),
+      Effect.lowerBody lowering body.lambda = .ok loweredBody → ∀ (environment : Environment),
       (∀ primitive ∈ body.lambda.primitives.flatMap grounds, primitive ∉ provedPrimitives →
         Assumption host representation primitive) →
       (∀ global ∈ body.lambda.globals, Global host representation lowering environment global) →
@@ -269,8 +260,7 @@ theorem certifies_of_lowerBody (interpretation : Interpretation) (body : Body)
   intro host representation lowering loweredBody readers noModule lowered environment assumed named
     structured constructed
   exact computes_of_lowerBody host representation readers covered (by rw [noModule]; exact free)
-    lowered
-    (fun primitive member ↦ assumption_of_grounds host representation
+    lowered (fun primitive member ↦ assumption_of_grounds host representation
       fun ground grounded ↦ assumed ground (List.mem_flatMap.mpr ⟨_, member, grounded⟩))
     named structured (fun bundle member ↦ bundle_of_constructs host (constructed bundle member))
     (representsContext_nil host representation) own denoted

@@ -53,13 +53,11 @@ variable {interpretation : Interpretation} (host : Host)
 an environment to a value that represents the value of the declaration, by itself where the term
 names it without a call, and called with all its arguments at once otherwise, with none where it
 takes type parameters alone and is written as a function without parameters. -/
-def Global (lowering : Effect.TermContext) (environment : Environment) :
-    Reference × Option ℕ → Prop
+def Global (lowering : Effect.TermContext) (environment : Environment) : Reference × Option ℕ → Prop
   | (reference, arity) => ∀ type value expression,
     interpretation.globals.lookup reference = some ⟨type, value⟩ →
     Effect.lowerBody lowering (.global reference []) = .ok (.expression expression) →
-    ∃ function, Evaluates host environment expression function ∧
-      match arity with
+    ∃ function, Evaluates host environment expression function ∧ match arity with
       | none => Represents host representation type function value
       | some 0 => Represents host representation (.function .nil type) function value
       | some arity => match type, value with
@@ -145,8 +143,7 @@ def Sound (lowering : Effect.TermContext) (term : Term) (expression : TypeScript
 /-- A monadic bind of {name}`Except` returns {name}`Except.ok` exactly where its first step does
 and the rest returns it at the value of the first step. -/
 theorem except_bind_eq_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {b : β} :
-    (x >>= f) = .ok b ↔ ∃ a, x = .ok a ∧ f a = .ok b := by
-  cases x <;> simp [bind, Except.bind]
+    (x >>= f) = .ok b ↔ ∃ a, x = .ok a ∧ f a = .ok b := by cases x <;> simp [bind, Except.bind]
 
 /-- The call of an expression evaluates to a value of a property where the call of the value of
 the expression gives one at every value of {lit}`this`. -/
@@ -186,8 +183,7 @@ theorem evaluatesStatements_of_evaluates {environment : Environment} {value : Va
     | callParenthesized evaluated =>
       cases evaluated with
       | call _ _ evaluated arguments called =>
-        cases evaluated; cases arguments
-        cases called with
+        cases evaluated; cases arguments; cases called with
         | closure bound evaluated =>
           cases bound; cases evaluated with | block evaluated => exact evaluated
         | host notClosure _ _ => exact absurd rfl (notClosure _ _ _)
@@ -196,8 +192,7 @@ theorem evaluatesStatements_of_evaluates {environment : Environment} {value : Va
 theorem ruleBodyOf_eq {primitive : Primitive} {expressions : List TypeScript.Expression}
     {body : TypeScript.Body} (lowered : Effect.ruleBodyOf primitive expressions = .ok body) :
     ∃ expression, Writes primitive expressions expression ∧ body = .expression expression := by
-  unfold Effect.ruleBodyOf at lowered
-  cases ruled : Effect.rule primitive with
+  unfold Effect.ruleBodyOf at lowered; cases ruled : Effect.rule primitive with
   | unavailable _ => simp only [ruled] at lowered; cases lowered
   | implemented template trust =>
     cases instantiated : template.instantiate expressions with
@@ -224,22 +219,19 @@ theorem expressionsOf_map (expressions : List TypeScript.Expression) :
 theorem combine_map (expressions : List TypeScript.Expression)
     (expression : List TypeScript.Expression → TypeScript.Expression) :
     Effect.combine (expressions.map .expression) expression =
-      .expression (expression expressions) := by
-  simp [Effect.combine, expressionsOf_map]
+      .expression (expression expressions) := by simp [Effect.combine, expressionsOf_map]
 
 /-- The application of a primitive to the bodies of expressions is what its rule writes. -/
 theorem appliedOf_map (primitive : Primitive) (expressions : List TypeScript.Expression) :
     Effect.appliedOf primitive (expressions.map .expression) =
-      Effect.ruleBodyOf primitive expressions := by
-  simp [Effect.appliedOf, expressionsOf_map]
+      Effect.ruleBodyOf primitive expressions := by simp [Effect.appliedOf, expressionsOf_map]
 
 /-- The statements that run the return of an expression and then a continuation are those that
 the continuation writes at the expression. -/
 theorem andThen_expression (continuation : TypeScript.Expression → List TypeScript.Statement)
     (expression : TypeScript.Expression) :
     Effect.andThen continuation (Effect.statementsOf (.expression expression)) =
-      continuation expression := by
-  simp only [Effect.statementsOf, Effect.andThen]
+      continuation expression := by simp only [Effect.statementsOf, Effect.andThen]
 
 /-- Tells whether a body that the lowering gives a term keeps its meaning: it is an expression in
 the place of an expression, where {lit}`block` fails, every constant that its statements declare is
