@@ -4,7 +4,6 @@ meta import all TranslatorTest.RoundTrip
 public meta import Certificate.Bundle
 import Certificate.Implementation
 public meta import Lean.Elab.Term
-meta import Lean.Elab.Tactic
 meta import Palette.Operations
 meta import Translator.Fresh
 meta import TypeScript.Print
@@ -27,7 +26,6 @@ import Binding.Effect.Simulation.Functor.BinaryCoproductFunctor
 import Binding.Effect.Simulation.Functor.BinaryProductFunctor
 import Binding.Effect.Simulation.Functor.EffectFunctor
 import Binding.Effect.Simulation.Functor.ExponentFunctor
-import Certificate.Implementation
 import Translation.Instances
 import Translation.Rules
 import all Falkara.Cli.Filename
@@ -60,18 +58,6 @@ import all Workspace.Box.LinearOrder.Equal
 import all Workspace.Box.LinearOrder.LessThan
 import all Workspace.Box.LinearOrder.Maximum
 import all Workspace.Box.LinearOrder.Minimum
--- The kernel decides that a term is free of capture by the names that the lowering writes, which
--- the functions of the strings of Lean build.
-import all Init.Data.String.Basic
-import all Init.Data.String.Defs
-import all Init.Data.String.Modify
-import all Init.Data.String.Pattern.Basic
-import all Init.Data.String.Pattern.String
-import all Init.Data.String.Slice
-import all Init.Data.String.TakeDrop
-import all Translator.Target.Effect.Declaration
-import all Translator.Target.Effect.Term
-import all TypeScript.Name
 
 /-!
 # Lowering
@@ -143,16 +129,31 @@ end
 
 meta section
 
--- The statement and the proof name the variables that the check binds by their names.
-set_option hygiene false in
-/-- Gives how the certificate of the declaration applies to a function with a body and a signature,
-whose parameters take semantic types and whose result takes a semantic type, against a meaning,
-under an interpretation, for every value of the variables of a list: the form of the declaration,
-and the assumptions and the declarations of the theory that it rests on, where the kernel of Lean
-accepts the theorem that instantiates it, with the proof that the function of its parameters that
-the body is means the meaning by definition, or else, where a declaration is given, by the
-congruence of the unfold that the term and the declaration both apply, or the reason why it does
-not apply. -/
+/-- Checks that the Lean kernel accepts a theorem expression quantified over {lit}`quantified`. -/
+def kernelAccepts (quantified : Array Lean.Expr) (proof : Lean.Expr) : Lean.MetaM Bool := do
+  let value ← Lean.instantiateMVars (← Lean.Meta.mkLambdaFVars quantified proof)
+  let type ← Lean.instantiateMVars (← Lean.Meta.inferType value)
+  let declaration := Lean.Declaration.thmDecl
+    { name := `certificate, levelParams := [], type, value }
+  let options := Lean.maxHeartbeats.set (← Lean.getOptions) 0
+  return (← Lean.getEnv).addDeclCore (Lean.Core.getMaxHeartbeats options).toUSize
+    (Lean.maxRecDepth.get options).toUSize declaration none matches .ok _
+
+/-- Summarizes the unproved assumptions and referenced declarations of a certified body. -/
+def certificateSummary (declared : String) (body : Core.Body) : String :=
+  let assumed :=
+    ((body.lambda.primitives.flatMap Certificate.grounds).eraseDups.filter
+      (!provedPrimitives.contains ·)).map (·.word)
+  let named := body.lambda.globals.eraseDups.map fun
+    | (reference, none) => s!"{reference.declaration}/0"
+    | (reference, some 0) => s!"{reference.declaration}()"
+    | (reference, some arity) => s!"{reference.declaration}/{arity}"
+  s!"certified as {declared} by the assumptions {assumed} and the declarations {named}"
+
+/-- Certifies a function with a body and a signature via
+{name}`Translator.Certificate.certifies_of_implementationOf`, discharging {name}`Effect.formOf`,
+{name}`Effect.isUnitParameters`, {name}`Core.Term.covered`, {name}`Core.Term.captureFree`, and
+{name}`Core.Term.denote` inside the kernel of Lean. -/
 def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : Core.Body)
     (signature : Core.TypeTerm) (types : List Core.SemanticType) (result : Core.SemanticType)
     (meaning : Lean.Expr) (module : Lean.Name) (declaration : Option Lean.Name := none) :
@@ -160,205 +161,100 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
   if body.lambda.primitives.any unstatedPrimitives.contains then
     return .error "the body applies a primitive whose assumption the certificate does not state"
   let form := Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2
-  -- Whether the last parameter takes a stream, or else a sequence, where it takes either.
-  let streamed : Option Bool := match types.getLast? with
-    | some (.stream _) => some true
-    | some (.sequence _) => some false
+  let streamed : Option (Bool × Core.SemanticType) := match types.getLast? with
+    | some (.stream item) => some (true, item)
+    | some (.sequence item) => some (false, item)
     | _ => none
   if form == .pipeable && streamed.isNone then
     return .error "a stream pipes into the function at a parameter of another semantic type"
+  let bodyExpr := Lean.toExpr body
+  let sigExpr := Lean.toExpr signature
+  let typesExpr := Lean.toExpr types
+  let resultExpr := Lean.toExpr result
+  let writtenExpr := Lean.toExpr module
+  let termExpr := Lean.mkApp (Lean.mkConst ``Core.Body.lambda) bodyExpr
   let typesOf := Lean.mkApp (Lean.mkConst ``Core.Interpretation.types) interpretation
   let values := Lean.mkApp2 (Lean.mkConst ``Core.Context.Denotation) typesOf
     (Lean.toExpr ([] : Core.Context))
-  let term := Lean.mkApp (Lean.mkConst ``Core.Body.lambda) (Lean.toExpr body)
-  let semantic := Lean.mkConst ``Core.SemanticType
-  let semantics := Lean.mkApp (Lean.mkConst ``List [0]) semantic
   let type := Core.SemanticType.ofParameters types result
   let meaningType := Lean.mkForall `values .default values
     (Lean.mkApp2 (Lean.mkConst ``Core.SemanticType.Denotation) typesOf (Lean.toExpr type))
-  let coveredTerm := Lean.mkApp2 (Lean.mkConst ``Core.Term.covered) term (Lean.mkConst ``Bool.true)
-  let covered := Lean.mkApp3 (Lean.mkConst ``Eq [1]) (Lean.mkConst ``Bool) coveredTerm
-    (Lean.mkConst ``Bool.true)
-  let captureFree := Lean.mkApp3 (Lean.mkConst ``Core.Term.captureFree) interpretation
-    (Lean.toExpr (some module)) term
-  let free := Lean.mkApp3 (Lean.mkConst ``Eq [1]) (Lean.mkConst ``Bool) captureFree
-    (Lean.mkConst ``Bool.true)
+  let covered := Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool)
+    (Lean.mkApp2 (Lean.mkConst ``Core.Term.covered) termExpr (Lean.mkConst ``Bool.true))
+  let free := Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool)
+    (Lean.mkApp3 (Lean.mkConst ``Core.Term.captureFree) interpretation
+      (Lean.toExpr (some module)) termExpr)
+  let paramsAndResult := Lean.mkApp (Lean.mkConst ``Core.TypeTerm.parametersAndResult) sigExpr
+  let paramsExpr ← Lean.Meta.mkAppM ``Prod.fst #[paramsAndResult]
+  let resExpr ← Lean.Meta.mkAppM ``Prod.snd #[paramsAndResult]
+  let formExpr := Lean.mkApp2 (Lean.mkConst ``Effect.formOf) paramsExpr resExpr
+  let dualEq ← Lean.Meta.mkEq formExpr (Lean.mkConst ``Effect.FunctionForm.dual)
+  let dualFree ← Lean.Meta.withLocalDeclD `isDual dualEq fun h ↦ do
+    if form == .dual then
+      let body ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.false)
+      Lean.Meta.mkLambdaFVars #[h] body
+    else
+      let reads := Lean.mkApp3 (Lean.mkConst ``Core.Term.readNames) interpretation
+        (Lean.toExpr (some module)) termExpr
+      let containsArgs ← Lean.Meta.mkAppM ``List.contains #[reads, Lean.toExpr "args"]
+      let target ← Lean.Meta.mkEq containsArgs (Lean.mkConst ``Bool.false)
+      let ne ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.false)
+      let body := Lean.mkApp5 (Lean.mkConst ``Certificate.of_form_ne) formExpr
+        (Lean.mkConst ``Effect.FunctionForm.dual) target ne h
+      Lean.Meta.mkLambdaFVars #[h] body
+  let pipeEq ← Lean.Meta.mkEq formExpr (Lean.mkConst ``Effect.FunctionForm.pipeable)
+  let lastExpr ← Lean.Meta.mkAppM ``List.getLast? #[typesExpr]
+  let mkLastEq := fun (ctor : Lean.Name) (it : Lean.Expr) ↦ do
+    Lean.Meta.mkEq lastExpr (← Lean.Meta.mkAppM ``Option.some #[Lean.mkApp (Lean.mkConst ctor) it])
+  let streamPred ← Lean.Meta.withLocalDeclD `item (Lean.mkConst ``Core.SemanticType) fun it ↦ do
+    let l ← mkLastEq ``Core.SemanticType.stream it
+    let r ← mkLastEq ``Core.SemanticType.sequence it
+    Lean.Meta.mkLambdaFVars #[it] (Lean.mkApp2 (Lean.mkConst ``Or) l r)
+  let streamedProof ← Lean.Meta.withLocalDeclD `isPipeable pipeEq fun h ↦ do
+    match form, streamed with
+    | .pipeable, some (isStream, item) =>
+      let itemExpr := Lean.toExpr item
+      let streamEq ← mkLastEq ``Core.SemanticType.stream itemExpr
+      let seqEq ← mkLastEq ``Core.SemanticType.sequence itemExpr
+      let reflLast := Lean.mkApp2 (Lean.mkConst ``Eq.refl [1])
+        (Lean.mkApp (Lean.mkConst ``Option [0]) (Lean.mkConst ``Core.SemanticType)) lastExpr
+      let disj := Lean.mkApp3 (Lean.mkConst (if isStream then ``Or.inl else ``Or.inr))
+        streamEq seqEq reflLast
+      let ex := Lean.mkApp4 (Lean.mkConst ``Exists.intro [1]) (Lean.mkConst ``Core.SemanticType)
+        streamPred itemExpr disj
+      Lean.Meta.mkLambdaFVars #[h] ex
+    | _, _ =>
+      let target :=
+        Lean.mkApp2 (Lean.mkConst ``Exists [1]) (Lean.mkConst ``Core.SemanticType) streamPred
+      let ne ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.false)
+      let body := Lean.mkApp5 (Lean.mkConst ``Certificate.of_form_ne) formExpr
+        (Lean.mkConst ``Effect.FunctionForm.pipeable) target ne h
+      Lean.Meta.mkLambdaFVars #[h] body
+  let isUnitExpr := Lean.mkApp (Lean.mkConst ``Effect.isUnitParameters) paramsExpr
+  let unitEq ← Lean.Meta.mkEq isUnitExpr (Lean.mkConst ``Bool.true)
+  let unitParam ← Lean.Meta.withLocalDeclD `isUnit unitEq fun h ↦ do
+    if Effect.isUnitParameters signature.parametersAndResult.1 then
+      Lean.Meta.mkLambdaFVars #[h] (← Lean.Meta.mkEqRefl typesExpr)
+    else
+      let target ← Lean.Meta.mkEq typesExpr (Lean.toExpr ([Core.SemanticType.unit] : List _))
+      let ne ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.false)
+      let body := Lean.mkApp5 (Lean.mkConst ``Certificate.of_bool_ne) isUnitExpr
+        (Lean.mkConst ``Bool.true) target ne h
+      Lean.Meta.mkLambdaFVars #[h] body
+  let typed ← Lean.Meta.mkEqRefl (Lean.toExpr types.length)
   let denotation := Lean.mkApp4 (Lean.mkConst ``Core.Term.denote) interpretation
-    (Lean.toExpr ([] : Core.Context)) term (Lean.toExpr type)
-  let denotedType ← Lean.Meta.mkEq denotation (← Lean.Meta.mkSome meaningType meaning)
-  -- The form of the declaration, which the kernel of Lean does not compute, as it does not reduce
-  -- the equality of two types of the core, so the theorem takes it as the translator computes it.
-  let formName ← match form with
-    | .plain => `(Effect.FunctionForm.plain)
-    | .dual => `(Effect.FunctionForm.dual)
-    | .pipeable => `(Effect.FunctionForm.pipeable)
-  -- The call with every argument, and the call that leaves out the argument that a pipe gives,
-  -- where the environment binds the name of the declaration to a value that represents the
-  -- function, the first of a dual function and the last, the stream, of every other.
-  let represents ← `(Certificate.Represents host representation (.function (.ofList types) result)
-    value (Certificate.ofParametersDenotation (meaning ())))
-  let selfRepresents ← `(Certificate.Represents host representation
-    (.function (.ofList types) result) self (Certificate.ofParametersDenotation (meaning ())))
-  let meant ← `(Certificate.ofParametersDenotation (types := types) (result := result)
-    (meaning ()))
-  let codomain ← `(result.Denotation interpretation.types)
-  let conclusion ← match form with
-    | .dual => `(∃ value, JavaScript.Declares host environment statement value ∧ $represents ∧
-        ∀ self,
-          environment.lookup (Effect.valueNameOf (Effect.functionReferenceOf monad reference)) =
-            some self → $selfRepresents →
-          Certificate.RepresentsFunction host representation (.ofList rest) false value []
-            (.unary first result) (Certificate.Represents host representation (.unary first result))
-            (Certificate.dataLastDenotation (first := first) (rest := rest) (codomain := $codomain)
-              $meant))
-    | .pipeable => `(∃ value, JavaScript.Declares host environment statement value ∧
-        $represents ∧
-        ∀ self,
-          environment.lookup (Effect.valueNameOf (Effect.functionReferenceOf monad reference)) =
-            some self → $selfRepresents →
-          Certificate.RepresentsFunction host representation (.ofList initial) false value []
-              (.unary piped result)
-              (Certificate.Represents host representation (.unary piped result))
-              (Certificate.curriedLastDenotation (init := initial) (last := piped)
-                (codomain := $codomain) $meant) ∧
-            Certificate.RepresentsFunction host representation (.ofList (initial ++ [.unit])) false
-              value [] (.unary piped result)
-              (Certificate.Represents host representation (.unary piped result))
-              (Certificate.unitLastDenotation (init := initial)
-                (Certificate.curriedLastDenotation (init := initial) (last := piped)
-                  (codomain := $codomain) $meant)))
-    | .plain => `(∃ value, JavaScript.Declares host environment statement value ∧ $represents)
-  -- Every other form ruled out by the form of the declaration, and `"args"` absent from dual reads.
-  let dual ← if form == .dual then
-      `(fun _ h ↦ by
-        rw [writtenIn] at h
-        have hFalse : (term.readNames interpretation (some written)).contains "args" = false := rfl
-        exact Bool.noConfusion ((List.contains_iff_mem.mpr h).symm.trans hFalse))
-    else `(fun isDual ↦ absurd (formed.symm.trans isDual) (by decide))
-  let streams ← match form, streamed with
-    | .pipeable, some true => `(fun _ ↦ ⟨_, .inl rfl⟩)
-    | .pipeable, _ => `(fun _ ↦ ⟨_, .inr rfl⟩)
-    | _, _ => `(fun isPipeable ↦ absurd (formed.symm.trans isPipeable) (by decide))
-  let unitName ←
-    if Effect.isUnitParameters signature.parametersAndResult.1 then `(true) else `(false)
-  let unitParam ← if Effect.isUnitParameters signature.parametersAndResult.1 then
-      `(fun _ ↦ rfl)
-    else `(fun h ↦ absurd (isUnit.symm.trans h) (by decide))
-  -- Whether the kernel accepts the theorem, given the proof that the term means the meaning.
-  let accepts := fun (denotedValue : Lean.Expr) ↦
-  Lean.Meta.withLetDecl `interpretation (Lean.mkConst ``Core.Interpretation) interpretation
-      fun interpretationVariable ↦
-    Lean.Meta.withLetDecl `body (Lean.mkConst ``Core.Body) (Lean.toExpr body) fun bodyVariable ↦
-    Lean.Meta.withLetDecl `signature (Lean.mkConst ``Core.TypeTerm) (Lean.toExpr signature)
-      fun signatureVariable ↦
-    Lean.Meta.withLetDecl `term (Lean.mkConst ``Core.Term)
-      (Lean.mkApp (Lean.mkConst ``Core.Body.lambda) bodyVariable) fun termVariable ↦
-    Lean.Meta.withLetDecl `types semantics (Lean.toExpr types) fun typesVariable ↦
-    Lean.Meta.withLetDecl `result semantic (Lean.toExpr result) fun resultVariable ↦
-    Lean.Meta.withLetDecl `type semantic (Lean.toExpr type) fun typeVariable ↦
-    Lean.Meta.withLetDecl `first semantic (Lean.toExpr (types.headD .unit)) fun firstVariable ↦
-    Lean.Meta.withLetDecl `rest semantics (Lean.toExpr types.tail) fun restVariable ↦
-    Lean.Meta.withLetDecl `initial semantics (Lean.toExpr types.dropLast) fun initialVariable ↦
-    Lean.Meta.withLetDecl `piped semantic (Lean.toExpr (types.getLastD .unit))
-      fun pipedVariable ↦
-    Lean.Meta.withLetDecl `meaning meaningType meaning fun meaningVariable ↦
-    Lean.Meta.withLetDecl `proved (Lean.mkApp (Lean.mkConst ``List [0])
-      (Lean.mkConst ``Core.Primitive)) (Lean.toExpr provedPrimitives) fun provedVariable ↦
-    Lean.Meta.withLetDecl `covered covered
-      (Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool) coveredTerm)
-      fun coveredVariable ↦
-    Lean.Meta.withLetDecl `written (Lean.mkConst ``Lean.Name) (Lean.toExpr module)
-      fun writtenVariable ↦
-    Lean.Meta.withLetDecl `free free
-      (Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool) captureFree)
-      fun freeVariable ↦
-    Lean.Meta.withLetDecl `denoted denotedType denotedValue fun denotedVariable ↦ do
-      let statement ← `(∀ (host : JavaScript.Host)
-          (representation : Certificate.Representation interpretation)
-          (context : Effect.Context) (bundles : List Core.Reference)
-          (functions : List (Lean.Name × String)) (reference : Core.Reference)
-          (documentation : Core.Documentation) (typeParameters : List String)
-          (monad : Option Core.FunctionMonad) (statement : TypeScript.Statement),
-        Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
-          $formName →
-        Effect.isUnitParameters signature.parametersAndResult.1 = $unitName →
-        Effect.implementationOf context bundles functions reference documentation typeParameters
-          monad signature body = .ok statement →
-        context.mainModule = written →
-        ∀ (environment : JavaScript.Environment),
-        (∀ primitive ∈ term.primitives.flatMap Certificate.grounds, primitive ∉ proved →
-          Certificate.Assumption host representation primitive) →
-        (∀ global ∈ term.globals, Certificate.Global host representation
-          (context.termContext bundles functions monad) environment global) →
-        (∀ reference interpreted, interpretation.structure? reference = some interpreted →
-          Certificate.Structure host representation
-            (context.termContext bundles functions monad) environment reference interpreted) →
-        (∀ bundle ∈ interpretation.bundles, Certificate.Constructs host
-          (context.termContext bundles functions monad) environment bundle.1 bundle.2) →
-        $conclusion)
-      let certificate ← `(Certificate.represents_of_implementationOf host representation
-            (types := types) (result := result) implemented covered
-            (by rw [writtenIn]; exact free)
-            (fun primitive member ↦ Certificate.assumption_of_grounds host representation
-              fun ground grounded ↦ assumed ground (List.mem_flatMap.mpr ⟨_, member, grounded⟩))
-            named structured (fun bundle member ↦
-              Certificate.bundle_of_constructs host (constructed bundle member))
-            $dual $streams $unitParam rfl denoted)
-      let certificate ← match form with
-        | .dual => `(by
-            obtain ⟨value, declared, represents⟩ := $certificate
-            exact ⟨value, declared, represents, fun self bound selfRepresents ↦
-              Certificate.representsFunction_dataLastDenotation_of_implementationOf host
-                representation implemented formed bound (first := first) (types := rest) rfl
-                (Certificate.representsFunction_of_represents host representation selfRepresents)
-                declared⟩)
-        | .pipeable => `(by
-            obtain ⟨value, declared, represents⟩ := $certificate
-            exact ⟨value, declared, represents, fun self bound selfRepresents ↦
-              Certificate.representsFunction_curriedLastDenotation_of_implementationOf host
-                representation implemented covered formed bound (types := initial) (piped := piped)
-                rfl
-                (Certificate.representsFunction_of_represents host representation selfRepresents)
-                declared⟩)
-        | .plain => pure certificate
-      let proof ←
-        `(fun host representation _ _ _ _ _ _ _ _ formed isUnit implemented writtenIn _ assumed
-          named structured constructed ↦ $certificate)
-      let statementExpression ← Lean.Elab.Term.elabType statement
-      let proofExpression ← Lean.Elab.Term.elabTermEnsuringType proof (some statementExpression)
-      Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing
-      let fixed := #[interpretationVariable, bodyVariable, signatureVariable, termVariable,
-        typesVariable, resultVariable, typeVariable, firstVariable, restVariable, initialVariable,
-        pipedVariable, meaningVariable, provedVariable,
-        coveredVariable, writtenVariable, freeVariable, denotedVariable]
-      let type ← Lean.instantiateMVars (← Lean.Meta.mkForallFVars quantified
-        (← Lean.Meta.mkLetFVars fixed statementExpression))
-      let value ← Lean.instantiateMVars (← Lean.Meta.mkLambdaFVars quantified
-        (← Lean.Meta.mkLetFVars fixed proofExpression))
-      let declaration := Lean.Declaration.thmDecl
-        { name := `certificate, levelParams := [], type, value }
-      let options := Lean.maxHeartbeats.set (← Lean.getOptions) 0
-      return (← Lean.getEnv).addDeclCore (Lean.Core.getMaxHeartbeats options).toUSize
-        (Lean.maxRecDepth.get options).toUSize declaration none matches .ok _
-  let assumed :=
-    ((body.lambda.primitives.flatMap Certificate.grounds).eraseDups.filter
-      (!provedPrimitives.contains ·)).map (·.word)
-  -- A declaration by its number of arguments, `0` where the term names it without a call, and
-  -- `()` where it calls it with none.
-  let named := body.lambda.globals.eraseDups.map fun
-    | (reference, none) => s!"{reference.declaration}/0"
-    | (reference, some 0) => s!"{reference.declaration}()"
-    | (reference, some arity) => s!"{reference.declaration}/{arity}"
+    (Lean.toExpr ([] : Core.Context)) termExpr (Lean.toExpr type)
+  let accepts := fun (denotedProof : Lean.Expr) ↦ do
+    let proof := Lean.mkAppN (Lean.mkConst ``Certificate.certifies_of_implementationOf)
+      #[interpretation, bodyExpr, sigExpr, typesExpr, resultExpr, meaning, writtenExpr,
+        covered, free, dualFree, streamedProof, unitParam, typed, denotedProof]
+    kernelAccepts quantified proof
   let declared := match form with
     | .plain => "an arrow function"
     | .dual => "a dual function with and without the first argument"
     | .pipeable => "a function that a stream pipes into with and without the stream"
-  let certified :=
-    s!"certified as {declared} by the assumptions {assumed} and the declarations {named}"
+  let certified := certificateSummary declared body
   if ← accepts (← Lean.Meta.mkEqRefl denotation) then return .ok certified
-  -- The term means the definition by the congruence of the unfold that both apply, at steps that
-  -- differ by the eta rule of pairs within an option, as the round trip closes it, stated of the
-  -- meaning that the kernel reduces the denotation to.
   let some declaration := declaration | return .error "the kernel refuses the certificate"
   let .ok reduced := Lean.Kernel.whnf (← Lean.getEnv) (← Lean.getLCtx) denotation
     | return .error "the kernel refuses the certificate"
@@ -368,42 +264,79 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
       return .ok s!"{certified}, its meaning by a congruence"
   return .error "the kernel refuses the certificate"
 
-/-- Gives the modules of the core that the modules of functions of a package take, as the translator
-reads them whole, by their modules of the theory, beside the heartbeats of a command. -/
-def implementedModulesOf (package : Lean.Name) (names : List Lean.Name) :
-    Lean.MetaM (List (Lean.Name × Core.Module Core.TypeTerm Core.Argument Core.Schema)) :=
-  withTheReader Lean.Core.Context ({ · with maxHeartbeats := 0 }) do
-    let modules ← names.mapM fun name ↦ return (← declarationReferenceOf package name).module
-    modules.eraseDups.mapM fun module ↦ return (module, ← implementedModuleOf package module)
+/-- Certifies a palette operation lowered as a plain arrow function via
+{name}`Translator.Certificate.certifies_of_lowerBody`, matching {lit}`Palette.Operation`. -/
+def certifyPalette (interpretation : Lean.Expr) (body : Core.Body) (types : List Core.SemanticType)
+    (result : Core.SemanticType) (meaning : Lean.Expr) : Lean.MetaM (Except String String) := do
+  if body.lambda.primitives.any unstatedPrimitives.contains then
+    return .error "the body applies a primitive whose assumption the certificate does not state"
+  let bodyExpr := Lean.toExpr body
+  let typesExpr := Lean.toExpr types
+  let resultExpr := Lean.toExpr result
+  let termExpr := Lean.mkApp (Lean.mkConst ``Core.Body.lambda) bodyExpr
+  let covered := Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool)
+    (Lean.mkApp2 (Lean.mkConst ``Core.Term.covered) termExpr (Lean.mkConst ``Bool.true))
+  let free := Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool)
+    (Lean.mkApp3 (Lean.mkConst ``Core.Term.captureFree) interpretation
+      (Lean.toExpr (none : Option Lean.Name)) termExpr)
+  let own := Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool)
+    (Lean.mkApp2 (Lean.mkConst ``Effect.ownNames) (Lean.toExpr ([] : List String)) termExpr)
+  let denotation := Lean.mkApp4 (Lean.mkConst ``Core.Term.denote) interpretation
+    (Lean.toExpr ([] : Core.Context)) termExpr
+    (Lean.toExpr (Core.SemanticType.ofParameters types result))
+  let proof := Lean.mkAppN (Lean.mkConst ``Certificate.certifies_of_lowerBody)
+    #[interpretation, bodyExpr, typesExpr, resultExpr, meaning, covered, free, own,
+      ← Lean.Meta.mkEqRefl denotation]
+  if ← kernelAccepts #[] proof then
+    return .ok (certificateSummary "an arrow function" body)
+  return .error "the kernel refuses the certificate"
 
-/-- Gives how the certificate of the declaration applies to a function of a package with a body, at
-the monad of the function or at the identity monad, simplified within its module as the translator
-writes it, against the definition as the round trip states it, or the reason why it does not
-apply. -/
-def declarationCertificateOf (bundles : List (Core.Reference ×
-      List (Core.TypeParameter Core.Argument) × List (Core.Field Core.TypeTerm)))
-    (modules : List (Lean.Name × Core.Module Core.TypeTerm Core.Argument Core.Schema))
-    (package name : Lean.Name) (body : Core.Body) (atIdentity : Bool) :
-    Lean.Elab.TermElabM (Except String String) := do
-  let some (monad, signature) := (← declarationsOf package name).findSome? fun
-      | .function _ _ _ _ monad signature _ =>
-        if (monad == some .identity) == atIdentity then some (monad, signature) else none
-      | _ => none
-    | return .error "the function has no declaration at the monad"
-  let reference ← declarationReferenceOf package name
-  let some module := modules.lookup reference.module
-    | return .error "the module of the function has no module of the core"
-  let body := Effect.simplifiedOf module reference monad body
-  withStatement bundles package name body atIdentity fun quantified interpretation type meaning ↦ do
-    let (types, result) := match body.parameters.length, type with
-      | 0, rest => ([], rest)
-      | _, .function domains codomain => (domains.toList, codomain)
-      | _, rest => ([], rest)
-    let typesOf := Lean.mkApp (Lean.mkConst ``Core.Interpretation.types) interpretation
-    let values := Lean.mkApp2 (Lean.mkConst ``Core.Context.Denotation) typesOf
-      (Lean.toExpr ([] : Core.Context))
-    certify quantified interpretation body signature types result
-      (Lean.mkLambda `values .default values meaning) reference.module (some name)
+/-- Gives the prepared modules of the core for every module holding functions in a package, each
+simplified and freshened once through {name}`Effect.preparedModuleOf`. -/
+def preparedModulesOf (package : Lean.Name) :
+    Lean.MetaM (List (Core.Module Core.TypeTerm Core.Argument Core.Schema)) :=
+  withTheReader Lean.Core.Context ({ · with maxHeartbeats := 0 }) do
+    let environment ← Lean.getEnv
+    let modules := environment.header.moduleNames.toList.filter package.isPrefixOf
+    let withFunctions ← modules.filterM fun module ↦
+      (Source.moduleOf environment module).declarations.anyM fun name ↦
+        return (← kindOf name) matches .function
+    withFunctions.mapM fun module ↦ do
+      let context : Effect.Context := { theory := package, mainModule := module, channels := false }
+      return Effect.preparedModuleOf context (← implementedModuleOf package module)
+
+/-- Certifies every prepared function declaration across packages from their single
+{name}`Effect.preparedModuleOf` seam, keeping non-identity before identity for each declaration. -/
+def certifyPackages (packages : List Lean.Name) : Lean.Elab.TermElabM (List (String × String)) :=
+  packages.flatMapM fun package ↦ do
+    let bundles ← bundlesOf package
+    let modules ← preparedModulesOf package
+    modules.flatMapM fun module ↦ do
+      let functions := module.declarations.filterMap fun
+        | .function reference _ _ _ monad signature (some body) =>
+          some (reference, monad, signature, body)
+        | _ => none
+      let ordered := (functions.map (·.1.declaration)).eraseDups.flatMap fun name ↦
+        let matching := functions.filter (·.1.declaration == name)
+        matching.filter (·.2.1 != some .identity) ++ matching.filter (·.2.1 == some .identity)
+      ordered.mapM fun (reference, monad, signature, body) ↦ Lean.withCurrHeartbeats do
+        let atIdentity := monad == some .identity
+        let label := if atIdentity then s!"{reference.declaration} at the identity monad"
+          else reference.declaration.toString
+        let outcome ← Lean.withoutModifyingEnv do
+          withStatement bundles package reference.declaration body atIdentity
+            fun quantified interpretation type meaning ↦ do
+              let (types, result) := match body.parameters.length, type with
+                | 0, rest => ([], rest)
+                | _, .function domains codomain => (domains.toList, codomain)
+                | _, rest => ([], rest)
+              let typesOf := Lean.mkApp (Lean.mkConst ``Core.Interpretation.types) interpretation
+              let values := Lean.mkApp2 (Lean.mkConst ``Core.Context.Denotation) typesOf
+                (Lean.toExpr ([] : Core.Context))
+              certify quantified interpretation body signature types result
+                (Lean.mkLambda `values .default values meaning) reference.module
+                (some reference.declaration)
+        return (label, match outcome with | .ok result | .error result => result)
 
 end
 
@@ -430,27 +363,8 @@ info: [("Falkara.Presentation.Tristimulus.add",
     "certified as an arrow function by the assumptions [naturalAdd, stringPush] and the declarations [Falkara.Cli.isPortableFilenameCharacter/1, Falkara.Cli.maximumFilenameLength/0, Falkara.Cli.reservedNames/0]")]
 -/
 #guard_msgs in
-#eval show Lean.Elab.TermElabM (List (String × String)) from do
-  let rules ← rulesOf
-  let environment ← Lean.getEnv
-  let declarations := [`Falkara.Presentation, `Falkara.Cli].flatMap fun package ↦
-    (environment.header.moduleNames.toList.filter package.isPrefixOf).flatMap fun module ↦
-      (Source.moduleOf environment module).declarations.map (package, ·)
-  let names ← declarations.filterM fun (_, name) ↦ return (← kindOf name) matches .function
-  let context : Elaborate.TermContext :=
-    { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
-  let modules ← [`Falkara.Presentation, `Falkara.Cli].flatMapM fun package ↦
-    implementedModulesOf package (names.filterMap fun (found, name) ↦
-      if found == package then some name else none)
-  -- Every function takes the heartbeats of a command of its own.
-  names.mapM fun (package, name) ↦ Lean.withCurrHeartbeats do
-    match ← bodyOf context package name with
-    | .error _ => return (name.toString, "the body has no term of the core")
-    | .ok body =>
-      let certificate :=
-        declarationCertificateOf (← bundlesOf package) modules package name body false
-      return (name.toString, match ← Lean.withoutModifyingEnv certificate with
-        | .ok result | .error result => result)
+#eval show Lean.Elab.TermElabM (List (String × String)) from
+  certifyPackages [`Falkara.Presentation, `Falkara.Cli]
 
 /--
 info: [("Falkara.Simulation.MealyMachine.behavior",
@@ -543,34 +457,7 @@ info: [("Falkara.Simulation.MealyMachine.behavior",
     "certified as an arrow function by the assumptions [monadicStreamUnfold, monadMap] and the declarations []")]
 -/
 #guard_msgs in
-#eval show Lean.Elab.TermElabM (List (String × String)) from do
-  let rules ← rulesOf
-  let environment ← Lean.getEnv
-  let names := (environment.header.moduleNames.toList.filter (`Falkara.Simulation).isPrefixOf)
-    |>.flatMap fun module ↦ (Source.moduleOf environment module).declarations
-  let context : Elaborate.TermContext :=
-    { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
-  let bundles ← bundlesOf `Falkara.Simulation
-  let modules ← implementedModulesOf `Falkara.Simulation
-    (← names.filterM fun name ↦ return (← kindOf name) matches .function)
-  -- Every function takes the heartbeats of a command of its own.
-  names.flatMapM fun name ↦ Lean.withCurrHeartbeats do
-    unless (← kindOf name) matches .function do return []
-    let .ok body ← bodyOf context `Falkara.Simulation name
-      | return [(name.toString, "the body has no term of the core")]
-    let certifyAt := fun (atIdentity : Bool) (term : Core.Term) ↦ do
-      match ← Lean.withoutModifyingEnv (declarationCertificateOf bundles modules
-          `Falkara.Simulation name { body with term } atIdentity) with
-      | .ok result | .error result => return result
-    let generic ← certifyAt false body.term
-    match ← functionMonadsOf rules (← Lean.getConstInfo name) with
-    | some readings =>
-      match readings.find? (·.2 == .identity), Core.Term.atIdentity name 4096 body.term with
-      | some _, .ok erased =>
-        return [(name.toString, generic),
-          (s!"{name} at the identity monad", ← certifyAt true erased)]
-      | _, _ => return [(name.toString, generic)]
-    | none => return [(name.toString, generic)]
+#eval show Lean.Elab.TermElabM (List (String × String)) from certifyPackages [`Falkara.Simulation]
 
 /-- The declaration that {lit}`calledInterpretation` interprets, as a module {lit}`Called` declares
 it. -/
@@ -798,18 +685,17 @@ example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScr
         (.global calledReference [])) == false]
 
 /--
-info: [("Workspace.Box.Field.add",
-    "certified as a dual function with and without the first argument by the assumptions [rationalAdd] and the declarations []"),
+info: [("Workspace.Box.Field.add", "certified as an arrow function by the assumptions [rationalAdd] and the declarations []"),
   ("Workspace.Box.Field.subtract",
-    "certified as a dual function with and without the first argument by the assumptions [rationalSubtract] and the declarations []"),
+    "certified as an arrow function by the assumptions [rationalSubtract] and the declarations []"),
   ("Workspace.Box.Field.multiply",
-    "certified as a dual function with and without the first argument by the assumptions [rationalMultiply] and the declarations []"),
+    "certified as an arrow function by the assumptions [rationalMultiply] and the declarations []"),
   ("Workspace.Box.Field.divide",
-    "certified as a dual function with and without the first argument by the assumptions [optionGetD, rationalDivide, rationalLiteral] and the declarations []"),
+    "certified as an arrow function by the assumptions [optionGetD, rationalDivide, rationalLiteral] and the declarations []"),
   ("Workspace.Box.LinearOrder.minimum",
-    "certified as a dual function with and without the first argument by the assumptions [rationalMinimum] and the declarations []"),
+    "certified as an arrow function by the assumptions [rationalMinimum] and the declarations []"),
   ("Workspace.Box.LinearOrder.maximum",
-    "certified as a dual function with and without the first argument by the assumptions [rationalMaximum] and the declarations []"),
+    "certified as an arrow function by the assumptions [rationalMaximum] and the declarations []"),
   ("Workspace.Box.LinearOrder.lessThan",
     "certified as an arrow function by the assumptions [rationalLessThan] and the declarations []"),
   ("Workspace.Box.LinearOrder.atMost",
@@ -830,26 +716,21 @@ info: [("Workspace.Box.Field.add",
   ("Workspace.Box.Bool.if", "certified as an arrow function by the assumptions [] and the declarations []")]
 -/
 #guard_msgs in
-#eval show Lean.Elab.TermElabM (List (String × String)) from do
+#eval show Lean.MetaM (List (String × String)) from do
   let rules ← rulesOf
   let rational := Lean.mkConst ``Rat
   let boolean := Lean.mkConst ``Bool
-  let toType : Palette.Operand → Core.TypeTerm
-    | .rational => .rational
-    | .boolean => .boolean
   let toSemantic : Palette.Operand → Core.SemanticType
     | .rational => .rational
     | .boolean => .boolean
   (← Palette.operations).mapM fun operation ↦ do
     let (_, term) ← operation.coreTermOf rules rational boolean
     let body : Core.Body := { parameters := operation.ports.map (·.1), term }
-    let signature := Core.TypeTerm.function []
-      (operation.ports.map fun (name, operand) ↦ .mk name (toType operand)) (toType operation.value)
     let types := operation.ports.map (toSemantic ·.2)
     let result := toSemantic operation.value
     let meaning := Lean.mkLambda `values .default (Lean.mkConst ``Unit) (Lean.mkConst operation.box)
-    let certificate := certify #[] (Lean.mkConst ``calledInterpretation) body signature types result
-      meaning `Workspace (some operation.box)
+    let certificate :=
+      certifyPalette (Lean.mkConst ``calledInterpretation) body types result meaning
     return (operation.box.toString, match ← Lean.withoutModifyingEnv certificate with
       | .ok outcome | .error outcome => outcome)
 

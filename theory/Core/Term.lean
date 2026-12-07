@@ -423,4 +423,40 @@ def Term.simplified (functions : Reference → Option (List String × Term)) :
     let next := term.simplify { functions } 1024
     if next == term then term else Term.simplified functions rounds next
 
+/-- Gives the term of the core that the body of a function in a monad takes at the identity monad,
+the term whose operations of the monad the identity erases: a value that a function of one name
+maps or binds as the binding of the name to the value, two values that a function of two names maps
+as the bindings of the names to the values, any other map or bind as the application of the
+function to the values, and a pure value as the value, or none where the fuel runs out. -/
+def Term.atIdentity : Nat → Term → Option Term
+  | 0, _ => none
+  | fuel + 1, term =>
+    let erase := Term.atIdentity fuel
+    match term with
+    | .primitive .monadPure [value] => erase value
+    | .primitive .monadMap [function, value] | .primitive .monadBind [value, function] => do
+      let value ← erase value
+      match ← erase function with
+      | function@(.lambda [{ pattern := .name given, .. }] body _) =>
+        if value.mentions given then return .call function [value]
+        else return .bind given value body
+      | .lambda [{ pattern := .unit, .. }] body _ => return body
+      | .global ref [] => return .global ref [value]
+      | function => return .call function [value]
+    | .primitive .monadMap₂ [function, first, second] => do
+      let first ← erase first
+      let second ← erase second
+      -- The bindings stand in one block, so the two bind their names only where they differ and
+      -- neither value mentions a name bound in the block before or at it.
+      match ← erase function with
+      | function@(.lambda [{ pattern := .name firstBound, .. },
+          { pattern := .name secondBound, .. }] body _) =>
+        if firstBound == secondBound || first.mentions firstBound ||
+            second.mentions firstBound || second.mentions secondBound then
+          return .call function [first, second]
+        else return .bind firstBound first (.bind secondBound second body)
+      | .global ref [] => return .global ref [first, second]
+      | function => return .call function [first, second]
+    | term => term.descendM fun _ sub _ ↦ erase sub
+
 end Translator.Core

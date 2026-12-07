@@ -5,6 +5,7 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import Certificate.Bundle
 public import Certificate.Lowering
 public import Translator.Target.Effect.Body
 public import Translator.Target.Effect.Shape
@@ -321,10 +322,7 @@ private inductive ImplementedShape (signature : TypeTerm) (reference : Reference
       (params : body.parameters = [param])
       (eq : statement = .constant documentation exported name type
         (.arrow typeParameters [] .lines result
-          (if body.term.mentions param then
-            .block (.constant none false param none (.literal .undefined) ::
-              Effect.statementsOf inner)
-          else inner)))
+          (Effect.unitBodyOf param (body.term.mentions param) inner)))
   | dual
       (isDual : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
         .dual)
@@ -339,19 +337,8 @@ private inductive ImplementedShape (signature : TypeTerm) (reference : Reference
       (eq : statement = .function documentation exported
         (Effect.valueNameOf (Effect.functionReferenceOf monad reference)) overloads typeParameters
         [.mk (.rest "args") argsType] false result
-        [.ifElse (.binary .strictEquals (.member (.identifier "args") "length")
-          (.literal (.number (body.parameters.length - 1))))
-            (((body.parameters.tail.zipIdx 0).map fun (param, i) ↦
-              TypeScript.Statement.constant none false param none
-                (.element (.identifier "args") (.literal (.number i)))) ++
-              [.return (.arrow [] [.mk (.identifier "piped") none] .inline none
-                (.expression (.call
-                  (.identifier (Effect.valueNameOf (Effect.functionReferenceOf monad reference)))
-                  (.identifier "piped" :: body.parameters.tail.map .identifier))))])
-            (((body.parameters.zipIdx 0).map fun (param, i) ↦
-              TypeScript.Statement.constant none false param none
-                (.element (.identifier "args") (.literal (.number i)))) ++
-              Effect.statementsOf inner)])
+        (Effect.dualBodyOf (Effect.valueNameOf (Effect.functionReferenceOf monad reference))
+          body.parameters inner))
   | pipeable
       (isPipeable : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
         .pipeable)
@@ -366,13 +353,9 @@ private inductive ImplementedShape (signature : TypeTerm) (reference : Reference
           body.parameters) body.term)
       (eq : statement = .function documentation exported
         (Effect.valueNameOf (Effect.functionReferenceOf monad reference)) overloads typeParameters
-        written optional result (.returnWhen (.binary .strictEquals (.identifier last)
-          (.literal .undefined))
-            (.arrow [] [.mk (.identifier "piped") none] .inline none
-              (.expression (.call
-                (.identifier (Effect.valueNameOf (Effect.functionReferenceOf monad reference)))
-                (body.parameters.dropLast.map .identifier ++ [.identifier "piped"])))) ::
-            Effect.statementsOf inner))
+        written optional result
+        (Effect.pipeableBodyOf (Effect.valueNameOf (Effect.functionReferenceOf monad reference))
+          body.parameters last inner))
 
 /-- Decomposes a successful {name}`Effect.implementationOf` call into parameter invariants, the
 lowered body, and one of the four {name}`ImplementedShape` forms. -/
@@ -1074,5 +1057,155 @@ theorem representsFunction_curriedLastDenotation_of_implementationOf {context : 
         (environment := ("piped", argument) :: captured) (names := initial ++ ["piped"])
         (values := given ++ [argument]) (List.rel_append initialLooked (.cons (by simp) .nil))
       rw [split, List.dropLast_concat]; simpa using evaluated
+
+/-- The unified specification certified for a lowered declaration of a given calling form: always
+proves direct evaluation at all parameters, plus the curried or piped overload for
+{name}`Effect.FunctionForm.dual` and {name}`Effect.FunctionForm.pipeable`. -/
+def FormRepresents (form : Effect.FunctionForm) (reference : Reference)
+    (monad : Option FunctionMonad) (environment : Environment) (value : Value) :
+    ∀ (types : List SemanticType) (result : SemanticType),
+      (SemanticTypes.ofList types).Denotation interpretation.types
+        (result.Denotation interpretation.types) → Prop
+  | types, result, meant =>
+    Represents host representation (.function (.ofList types) result) value meant ∧
+    match form with
+    | .plain => True
+    | .dual => match types, meant with
+      | first :: rest, meant =>
+        ∀ self,
+          environment.lookup (Effect.valueNameOf (Effect.functionReferenceOf monad reference)) =
+            some self →
+          Represents host representation (.function (.ofList (first :: rest)) result) self meant →
+          RepresentsFunction host representation (.ofList rest) false value []
+            (.unary first result) (Represents host representation (.unary first result))
+            (dataLastDenotation meant)
+      | [], _ => True
+    | .pipeable =>
+      ∀ (initial : List SemanticType) (piped : SemanticType) (split : types = initial ++ [piped])
+          self,
+        environment.lookup (Effect.valueNameOf (Effect.functionReferenceOf monad reference)) =
+          some self →
+        Represents host representation (.function (.ofList (initial ++ [piped])) result) self
+          (split ▸ meant) →
+        RepresentsFunction host representation (.ofList initial) false value []
+            (.unary piped result) (Represents host representation (.unary piped result))
+            (curriedLastDenotation (split ▸ meant)) ∧
+          RepresentsFunction host representation (.ofList (initial ++ [.unit])) false value []
+            (.unary piped result) (Represents host representation (.unary piped result))
+            (unitLastDenotation (curriedLastDenotation (split ▸ meant)))
+
+/-- Eliminates a false equality between two distinct {name}`Effect.FunctionForm` values. -/
+theorem of_form_ne {f₁ f₂ : Effect.FunctionForm} {P : Prop} (ne : (f₁ == f₂) = false)
+    (eq : f₁ = f₂) : P := by
+  subst eq; cases f₁ <;> cases ne
+
+/-- Eliminates a false equality between two distinct {name}`Bool` values. -/
+theorem of_bool_ne {b₁ b₂ : Bool} {P : Prop} (ne : (b₁ == b₂) = false)
+    (eq : b₁ = b₂) : P := by
+  subst eq; cases b₁ <;> cases ne
+
+/-- Unified form-indexed declaration certificate: proves direct evaluation and, for dual and
+pipeable signatures, the curried and piped overloads directly from {name}`Effect.formOf` computed
+inside the kernel. -/
+theorem certifies_of_implementationOf (interpretation : Interpretation) (body : Body)
+    (signature : TypeTerm) (types : List SemanticType) (result : SemanticType)
+    (meaning : Context.Denotation interpretation.types [] →
+      (SemanticType.ofParameters types result).Denotation interpretation.types)
+    (written : Lean.Name)
+    (covered : body.lambda.covered true = true)
+    (free : body.lambda.captureFree interpretation (some written) = true)
+    (dualFree : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
+        .dual →
+      (body.lambda.readNames interpretation (some written)).contains "args" = false)
+    (streamed : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
+        .pipeable →
+      ∃ item, types.getLast? = some (.stream item) ∨ types.getLast? = some (.sequence item))
+    (unitParam : Effect.isUnitParameters signature.parametersAndResult.1 = true → types = [.unit])
+    (typed : types.length = body.parameters.length)
+    (denoted : Term.denote interpretation [] body.lambda (SemanticType.ofParameters types result) =
+      some meaning) :
+    ∀ (host : Host) (representation : Representation interpretation)
+      (context : Effect.Context) (bundles : List Reference)
+      (functions : List (Lean.Name × String)) (reference : Reference)
+      (documentation : Documentation) (typeParameters : List String)
+      (monad : Option FunctionMonad) (statement : TypeScript.Statement),
+      Effect.implementationOf context bundles functions reference documentation typeParameters monad
+        signature body = .ok statement →
+      context.mainModule = written →
+      ∀ (environment : Environment),
+      (∀ primitive ∈ body.lambda.primitives.flatMap grounds, primitive ∉ provedPrimitives →
+        Assumption host representation primitive) →
+      (∀ global ∈ body.lambda.globals, Global host representation
+        (context.termContext bundles functions monad) environment global) →
+      (∀ reference interpreted, interpretation.structure? reference = some interpreted →
+        Structure host representation (context.termContext bundles functions monad) environment
+          reference interpreted) →
+      (∀ bundle ∈ interpretation.bundles, Constructs host
+        (context.termContext bundles functions monad) environment bundle.1 bundle.2) →
+      ∃ value, Declares host environment statement value ∧
+        FormRepresents host representation
+          (Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2)
+          reference monad environment value types result (ofParametersDenotation (meaning ())) := by
+  intro host representation context bundles functions reference documentation typeParameters monad
+    statement implemented writtenIn environment assumed named structured constructed
+  obtain ⟨value, declared, represents⟩ := represents_of_implementationOf host representation
+    (types := types) (result := result) implemented covered (by rw [writtenIn]; exact free)
+    (fun primitive member ↦ assumption_of_grounds host representation
+      fun ground grounded ↦ assumed ground (List.mem_flatMap.mpr ⟨_, member, grounded⟩))
+    named structured (fun bundle member ↦ bundle_of_constructs host (constructed bundle member))
+    (fun isDual mem ↦ by
+      rw [writtenIn] at mem
+      exact Bool.noConfusion ((List.contains_iff_mem.mpr mem).symm.trans (dualFree isDual)))
+    streamed unitParam typed denoted
+  refine ⟨value, declared, represents, ?_⟩
+  cases hForm : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 with
+  | plain => trivial
+  | dual =>
+    cases types with
+    | nil => trivial
+    | cons first rest =>
+      intro self bound selfRepresents
+      exact representsFunction_dataLastDenotation_of_implementationOf host representation
+        implemented hForm bound (by simpa using typed)
+        (representsFunction_of_represents host representation selfRepresents) declared
+  | pipeable =>
+    intro initial piped split self bound selfRepresents
+    subst split
+    exact representsFunction_curriedLastDenotation_of_implementationOf host representation
+      implemented covered hForm bound (by simpa using typed)
+      (representsFunction_of_represents host representation selfRepresents) declared
+
+/-- Direct lowering certificate for a palette operation lowered as a plain arrow function via
+{name}`Effect.lowerBody`, matching {lit}`Palette.Operation`. -/
+theorem certifies_of_lowerBody (interpretation : Interpretation) (body : Body)
+    (types : List SemanticType) (result : SemanticType)
+    (meaning : Context.Denotation interpretation.types [] →
+      (SemanticType.ofParameters types result).Denotation interpretation.types)
+    (covered : body.lambda.covered true = true)
+    (free : body.lambda.captureFree interpretation none = true)
+    (own : Effect.ownNames [] body.lambda = true)
+    (denoted : Term.denote interpretation [] body.lambda (SemanticType.ofParameters types result) =
+      some meaning) :
+    ∀ (host : Host) (representation : Representation interpretation)
+      (lowering : Effect.TermContext) (loweredBody : TypeScript.Body),
+      lowering.readers = [] → lowering.module = none →
+      Effect.lowerBody lowering body.lambda = .ok loweredBody →
+      ∀ (environment : Environment),
+      (∀ primitive ∈ body.lambda.primitives.flatMap grounds, primitive ∉ provedPrimitives →
+        Assumption host representation primitive) →
+      (∀ global ∈ body.lambda.globals, Global host representation lowering environment global) →
+      (∀ reference interpreted, interpretation.structure? reference = some interpreted →
+        Structure host representation lowering environment reference interpreted) →
+      (∀ bundle ∈ interpretation.bundles, Constructs host lowering environment bundle.1 bundle.2) →
+      ∃ value, EvaluatesBody host environment loweredBody value ∧
+        Represents host representation (.ofParameters types result) value (meaning ()) := by
+  intro host representation lowering loweredBody readers noModule lowered environment assumed named
+    structured constructed
+  exact computes_of_lowerBody host representation readers covered (by rw [noModule]; exact free)
+    lowered
+    (fun primitive member ↦ assumption_of_grounds host representation
+      fun ground grounded ↦ assumed ground (List.mem_flatMap.mpr ⟨_, member, grounded⟩))
+    named structured (fun bundle member ↦ bundle_of_constructs host (constructed bundle member))
+    (representsContext_nil host representation) own denoted
 
 end Translator.Certificate

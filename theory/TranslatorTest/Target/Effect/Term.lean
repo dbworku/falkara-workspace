@@ -1,6 +1,7 @@
 module
 
 meta import Lean.Meta.Basic
+meta import Translator.Fresh
 meta import Translator.Target.Effect.Term
 meta import TypeScript.Print
 
@@ -207,6 +208,15 @@ return [2];
 const value = 1;
 return value;
 })())
+(option) => {
+const picked = option;
+return Option.getOrElse(picked, () => 2);
+}
+() => {
+const x = 1;
+const x_1 = 2;
+return [x, x_1] as const;
+}
 thunk()
 Organ.silent()
 () => number
@@ -216,12 +226,17 @@ Organ.silent()
   let context : TermContext := { theory := `Fixture, readers := [] }
   let choice : Core.Term :=
     .primitive .booleanCond [.bound "flag", .bind "value" (.number 1) (.bound "value"), .number 2]
+  let siblingBind : Core.Term :=
+    .pair none (.bind "x" (.number 1) (.bound "x")) (.bind "x" (.number 2) (.bound "x"))
   let silent : Core.Reference :=
     { declaration := `Organ.silent, module := `Fixture.Organ, words := ["silent"] }
   let terms : List Core.Term :=
     [.lambda [⟨.name "flag", none⟩] choice, .lambda [⟨.name "flag", none⟩] (.array [choice]),
       .lambda [⟨.name "option", none⟩]
         (.primitive .optionGetD [.bound "option", .bind "value" (.number 1) (.bound "value")]),
+      .lambda [⟨.name "option", none⟩]
+        (.primitive .optionGetD [.bind "picked" (.bound "option") (.bound "picked"), .number 2]),
+      .lambda [⟨.unit, none⟩] (siblingBind.freshen [] []),
       .call (.bound "thunk") [.unit], .global silent [.unit]]
   match terms.mapM (lowerTerm context) with
   | .ok lowered => IO.println ("\n".intercalate (lowered.map (·.print)))

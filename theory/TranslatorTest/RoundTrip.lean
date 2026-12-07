@@ -842,8 +842,7 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl by the denotation"),
     if (← kindOf name) matches .bundled then
       return some (← declarationReferenceOf package name)
     return none
-  let context : Elaborate.TermContext :=
-    { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
+  let unavailable := Target.unavailableOf Effect.rule
   -- The fields of the core take the names that the command `export_typescript` gives them: the
   -- structure of a coalgebra and the output and the next state of the product of a step, and the
   -- fields of the structures of data of Presentation, as Lean names them.
@@ -896,7 +895,7 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl by the denotation"),
     return (package, ← bundlesOf package)
   -- Every function takes the heartbeats of a command of its own.
   names.flatMapM fun (package, name) ↦ Lean.withCurrHeartbeats do
-    match ← bodyOf context package name with
+    match ← bodyOf rules unavailable package name with
     | .error _ => return [(name.toString, "the body has no term of the core")]
     | .ok body =>
       -- A body that the denotation covers closes by its denotation alone, and every other body by
@@ -913,8 +912,8 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl by the denotation"),
       -- identity monad, by the body whose operations the identity erases.
       match ← functionMonadsOf rules (← Lean.getConstInfo name) with
       | some readings =>
-        match readings.find? (·.2 == .identity), Core.Term.atIdentity name 4096 body.term with
-        | some (identity, _), .ok erased =>
+        match readings.find? (·.2 == .identity), Core.Term.atIdentity 4096 body.term with
+        | some (identity, _), some erased =>
           return [(name.toString, generic),
             (s!"{name} at the identity monad", ← closeBy true identity erased)]
         | _, _ => return [(name.toString, generic)]
@@ -937,15 +936,14 @@ info: [("Falkara.Simulation.EffectFunctor", "rfl by the denotation"),
     (`Falkara.Simulation).isPrefixOf module || (`Binding.Effect.Simulation).isPrefixOf module
   let names := (modules.flatMap fun module ↦ (Source.moduleOf environment module).declarations)
     |>.filter (Falkara.Translation.instanceEquationOf? environment · |>.isSome)
-  let context : Elaborate.TermContext :=
-    { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
+  let unavailable := Target.unavailableOf Effect.rule
   let fields := [("structure", "str"), ("output", "1"), ("next", "2")]
   -- The printed action of an instance closes against the right side of its equation, at the
   -- morphism and the value of the equation.
   names.mapM fun name ↦ Lean.withCurrHeartbeats <| Lean.withoutModifyingEnv do
     let some equation := Falkara.Translation.instanceEquationOf? environment name
       | return (name.toString, "the functor has no equation")
-    let .ok body ← instanceBodyOf context `Falkara.Simulation name
+    let .ok body ← instanceBodyOf rules unavailable `Falkara.Simulation name
       | return (name.toString, "the instance has no body of the core")
     -- An action that the denotation covers closes by its denotation alone, and every other action
     -- by the printer, with the reason why the denotation does not cover it.

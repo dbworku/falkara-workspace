@@ -44,11 +44,15 @@ def isForbiddenBinder (name : String) : Bool :=
 
 /-- Gives the words joined in Pascal case, each capitalized. -/
 def pascalCaseOf (words : List String) : String :=
-  String.join (words.map String.capitalize)
+  String.ofList (words.flatMap fun word ↦ match word.toList with
+    | [] => []
+    | first :: rest => first.toUpper :: rest)
 
 /-- Gives the words joined in camel case, the first opening with a lowercase letter and every other
 capitalized. -/
 def camelCaseOf (words : List String) : String :=
-  (pascalCaseOf words).decapitalize
+  match (pascalCaseOf words).toList with
+  | [] => ""
+  | first :: rest => String.ofList (first.toLower :: rest)
 
 end Translator.TypeScript

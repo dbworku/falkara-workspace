@@ -7,10 +7,9 @@ module
 
 public import Core.Declaration
 public import Translator.Refusal
+public import Translator.Target.Effect.Shape
+public import Translator.Target.Effect.Term
 public import Translator.Target.Effect.Type
-
-import Translator.Target.Effect.Shape
-import Translator.Target.Effect.Term
 
 /-!
 # Body
@@ -45,11 +44,62 @@ namespace Translator.Effect
 /-- Gives the names of values that the implementation of a function of a form keeps for itself:
 the parameter of the function that a pipe applies, the rest parameter of a dual function, and the
 name of the function, which both call. -/
-private def keptNamesOf (form : FunctionForm) (name : String) : List String :=
+@[expose] def keptNamesOf (form : FunctionForm) (name : String) : List String :=
   match form with
   | .pipeable => ["piped", name]
   | .dual => ["args", "piped", name]
   | .plain => []
+
+/-- Gives the body of a zero-parameter arrow function for a single unit parameter, binding the
+parameter to {lit}`undefined` only where the body mentions it. -/
+@[expose] def unitBodyOf (param : String) (mentions : Bool) (inner : TypeScript.Body) :
+    TypeScript.Body :=
+  if mentions then
+    .block (.constant none false param none (.literal .undefined) :: statementsOf inner)
+  else inner
+
+/-- Gives the statements of a pipeable function: returning a curried callback when its last
+parameter is {lit}`undefined`, and running the lowered body otherwise. -/
+@[expose] def pipeableBodyOf (name : String) (parameters : List String) (last : String)
+    (inner : TypeScript.Body) : List TypeScript.Statement :=
+  .returnWhen (.binary .strictEquals (.identifier last) (.literal .undefined))
+      (.arrow [] [.mk (.identifier "piped") none] .inline none
+        (.expression (.call (.identifier name)
+          ((parameters.dropLast.map .identifier) ++ [.identifier "piped"])))) ::
+    statementsOf inner
+
+/-- Gives the statements of a dual function: unpacking {lit}`...args` into a data-last callback
+when one argument is omitted, or into all parameters before the lowered body otherwise. -/
+@[expose] def dualBodyOf (name : String) (parameters : List String) (inner : TypeScript.Body) :
+    List TypeScript.Statement :=
+  let argAt := fun i ↦ TypeScript.Expression.element (.identifier "args") (.literal (.number i))
+  let piping := parameters.tail.zipIdx.map fun (param, i) ↦
+    TypeScript.Statement.constant none false param none (argAt i)
+  let unpack := parameters.zipIdx.map fun (param, i) ↦
+    TypeScript.Statement.constant none false param none (argAt i)
+  [.ifElse
+    (.binary .strictEquals (.member (.identifier "args") "length")
+      (.literal (.number (parameters.length - 1))))
+    (piping ++ [.return (.arrow [] [.mk (.identifier "piped") none] .inline none
+      (.expression (.call (.identifier name)
+        (.identifier "piped" :: parameters.tail.map .identifier))))])
+    (unpack ++ statementsOf inner)]
+
+/-- Gives the names that the implementation of a function reserves for its channels and its own
+wrappers, from its form, its lowered name, and its channel parameters. -/
+def reservedOf (form : FunctionForm) (name : String) (channels : List String) : List String :=
+  channels ++ (if form == .pipeable then ["E", "R"] else []) ++ keptNamesOf form name
+
+/-- Gives the names that the implementation of a function of a module reserves for its channels and
+its own wrappers. -/
+def reservedNamesOf (context : Context) (reference : Core.Reference)
+    (typeParameters : List String) (monad : Option Core.FunctionMonad)
+    (signature : Core.TypeTerm) : List String :=
+  let reference := functionReferenceOf monad reference
+  let (parameters, result) := signature.parametersAndResult
+  let form := formOf parameters result
+  let channels := (signatureOf context typeParameters monad signature).channels.flatten
+  reservedOf form (valueNameOf reference) channels
 
 /-- Gives the implementation of a function of the core with a body, which carries its signature
 itself, given the bundled structures of its module and the functions that the modules of the
@@ -84,7 +134,7 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
   let channels := lowered.channels.flatten
   let ordinary := typeParameters.filter (!channels.contains ·)
   let kept := keptNamesOf form name
-  let reserved := channels ++ (if form == .pipeable then ["E", "R"] else []) ++ kept
+  let reserved := reservedOf form name channels
   if let some clash := reserved.find? fun r ↦ ordinary.contains r || body.parameters.contains r then
     throw (.reservedName reference.declaration clash)
   -- No two of the parameters and the names of the implementation share a name, and no binder of
@@ -94,52 +144,25 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
     throw .forbiddenBinder
   let loweredBody ← lowerBody (context.termContext bundles functions monad) body.term
   let resultType := lowered.result
-  -- The signatures of the interface of the function, the one with the stream and the one that waits
-  -- for it, or the one with the value and the one that a pipe applies.
-  let members := match functionStatementOf context (documentationOf documentation)
-      (typeNameOf reference) typeParameters monad signature with
-    | .interface _ _ _ _ _ members => members
-    | _ => []
+  let members := overloadsOf lowered form
   match form, body.parameters.getLast?, written.getLast? with
     | .pipeable, some last, some lastParameter => do
       pure (.function (some (documentationOf documentation)) true name members generics written true
         (.union [resultType, .function [] [lastParameter] resultType])
-        (.returnWhen (.binary .strictEquals (.identifier last) (.literal .undefined))
-            (.arrow [] [.mk (.identifier "piped") none] .inline none
-              (.expression (.call (.identifier name)
-                ((body.parameters.dropLast.map .identifier) ++ [.identifier "piped"])))) ::
-          statementsOf loweredBody))
+        (pipeableBodyOf name body.parameters last loweredBody))
     | .dual, _, _ => do
       let paramTypes := written.map fun | .mk _ t => t.getD (.keyword .unknown)
       let restParam : TypeScript.Parameter :=
         .mk (.rest "args") (some (.union [.tuple paramTypes, .tuple paramTypes.tail]))
       let firstParam := written.headD (.mk (.identifier "piped") none)
-      let argAt := fun i ↦ TypeScript.Expression.element (.identifier "args") (.literal (.number i))
-      -- A call that leaves out the first argument binds every other parameter to its argument in a
-      -- block of its own, so the callback for piping reads constants rather than the array of the
-      -- arguments, and a call with every argument binds every parameter in the other block.
-      let piping := body.parameters.tail.zipIdx.map fun (param, i) ↦
-        TypeScript.Statement.constant none false param none (argAt i)
-      let unpack := body.parameters.zipIdx.map fun (param, i) ↦
-        TypeScript.Statement.constant none false param none (argAt i)
       pure (.function (some (documentationOf documentation)) true name members generics [restParam]
         false (.union [resultType, .function [] [firstParam] resultType])
-        [.ifElse
-          (.binary .strictEquals (.member (.identifier "args") "length")
-            (.literal (.number (body.parameters.length - 1))))
-          (piping ++ [.return (.arrow [] [.mk (.identifier "piped") none] .inline none
-            (.expression (.call (.identifier name)
-              (.identifier "piped" :: body.parameters.tail.map .identifier))))])
-          (unpack ++ statementsOf loweredBody)])
+        (dualBodyOf name body.parameters loweredBody))
     | _, _, _ =>
       let finalBody :=
         if isUnitParameters parameters then
           match body.parameters with
-          | [param] =>
-            if body.term.mentions param then
-              .block (.constant none false param none (.literal .undefined) ::
-                statementsOf loweredBody)
-            else loweredBody
+          | [param] => unitBodyOf param (body.term.mentions param) loweredBody
           | _ => loweredBody
         else loweredBody
       pure (.constant (some (documentationOf documentation)) true name none

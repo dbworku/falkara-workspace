@@ -112,61 +112,35 @@ where
     | template :: rest => do
       return (← Template.instantiate arguments template) :: (← instantiateAll rest)
 
-/-- Tells whether a template defers a part of it to an arrow function without parameters, which
-evaluates the part only where it is called. -/
-def Template.defers : Template → Bool
-  | .thunk _ => true
+/-- Gives the indices of the arguments that a template names, all of them or only those deferred
+inside a thunk. -/
+def Template.argumentIndices (deferredOnly : Bool := false) : Template → List Nat
+  | .argument index => if deferredOnly then [] else [index]
+  | .thunk body => body.argumentIndices false
   | .call callee templates | .method callee _ templates =>
-    callee.defers || templates.attach.any fun ⟨template, _⟩ ↦ template.defers
-  | .array templates => templates.attach.any fun ⟨template, _⟩ ↦ template.defers
-  | .binary _ left right | .element left right => left.defers || right.defers
+    callee.argumentIndices deferredOnly ++
+      templates.attach.flatMap fun ⟨template, _⟩ ↦ template.argumentIndices deferredOnly
+  | .array templates =>
+    templates.attach.flatMap fun ⟨template, _⟩ ↦ template.argumentIndices deferredOnly
+  | .binary _ left right | .element left right =>
+    left.argumentIndices deferredOnly ++ right.argumentIndices deferredOnly
   | .conditional condition whenTrue whenFalse =>
-    condition.defers || whenTrue.defers || whenFalse.defers
-  | .member object _ | .not object | .unary _ object => object.defers
-  | .argument _ | .symbol _ | .literal _ | .closed _ => false
+    condition.argumentIndices deferredOnly ++ whenTrue.argumentIndices deferredOnly ++
+      whenFalse.argumentIndices deferredOnly
+  | .member object _ | .not object | .unary _ object => object.argumentIndices deferredOnly
+  | .symbol _ | .literal _ | .closed _ => []
 
-/-- Gives the names that a pattern of a parameter binds, within the depth that the fuel allows. -/
-def bindingNamesOf : Nat → Binding → List String
-  | 0, _ => []
-  | fuel + 1, binding =>
-    match binding with
-    | .identifier name | .rest name => [name]
-    | .object properties => properties.flatMap fun (_, binding) ↦ bindingNamesOf fuel binding
-    | .array elements => elements.flatMap (bindingNamesOf fuel)
+/-- Gives the least count of arguments that fills every argument hole of a template. -/
+def Template.arity (template : Template) : Nat :=
+  template.argumentIndices.foldl (fun bound index ↦ max bound (index + 1)) 0
 
-/-- Tells whether an expression names no variable but those that it binds itself or that are bound
-around it, and tells so of no expression whose depth exceeds the fuel or whose arrow function takes
-a block of other statements than constants, expressions, and returns, which the check does not
-read. -/
-def isClosed (bound : List String) : Nat → Expression → Bool
-  | 0, _ => false
-  | fuel + 1, expression =>
-    match expression with
-    | .identifier name => bound.contains name
-    | .symbol _ | .literal _ | .numeral .. => true
-    | .member whole _ | .not whole | .unary _ whole | .parenthesized whole | .asConst whole =>
-      isClosed bound fuel whole
-    | .element whole index | .binary _ whole index =>
-      isClosed bound fuel whole && isClosed bound fuel index
-    | .conditional condition whenTrue whenFalse =>
-      isClosed bound fuel condition && isClosed bound fuel whenTrue &&
-        isClosed bound fuel whenFalse
-    | .call callee arguments | .construct callee arguments =>
-      isClosed bound fuel callee && arguments.all (isClosed bound fuel)
-    | .instantiation generic _ => isClosed bound fuel generic
-    | .arrow _ parameters _ _ body =>
-      let inner := bound ++ parameters.flatMap fun | .mk binding _ => bindingNamesOf fuel binding
-      match body with
-      | .expression body => isClosed inner fuel body
-      -- A constant of a block binds its name in the statements after it.
-      | .block statements => (statements.foldl (init := (inner, true)) fun (names, closed) ↦ fun
-          | .constant _ false name _ value => (name :: names, closed && isClosed names fuel value)
-          | .expression _ value | .return value => (names, closed && isClosed names fuel value)
-          | _ => (names, false)).2
-    | .object properties => properties.all fun
-      | .mk _ _ value | .spread value => isClosed bound fuel value
-      | .computed key value => isClosed bound fuel key && isClosed bound fuel value
-    | .array elements => elements.all (isClosed bound fuel)
+/-- Gives the expression that a template writes with every argument as a hole named after its
+index, such as {lit}`$0`. -/
+def Template.holes (template : Template) : Expression :=
+  let placeholders := (List.range template.arity).map fun index ↦ Expression.identifier s!"${index}"
+  match template.instantiate placeholders with
+  | .ok expression => expression
+  | .error _ => .literal .undefined
 
 /-- Gives the expressions that a template holds as they stand, the expressions that name no
 argument. -/

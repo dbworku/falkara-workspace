@@ -9,6 +9,7 @@ public import Binding.Effect.Harness
 public import Core.Specification
 public import Translator.Target.Effect.Term
 
+import Translator.Fresh
 import TypeScript.Imports
 
 /-!
@@ -174,17 +175,34 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
               else constructorNameOf declaration)))
           [.object [.mk none field ((readerOf table data).getD data)]]))
     | _ => none
+  -- Every hoisted constant of every hypothesis, local binding, and side runs in the same test
+  -- block, so linear freshening keeps them disjoint from each other and from the harness names.
+  let systemNames := specification.variables.filterMap fun
+    | .system name .. => some name
+    | _ => none
+  let kept := ["actual", "expected", "expect", "it"] ++ arbitraries.map (·.1) ++ systemNames ++
+    specification.haves.map (·.1)
+  let (hypotheses, haves, left, right) := (show StateM (List String) _ from do
+    let hypotheses ← specification.hypotheses.mapM fun hypothesis ↦ do
+      return { hypothesis with
+        left := ← hypothesis.left.freshenState kept []
+        right := ← hypothesis.right.freshenState kept [] }
+    let haves ← specification.haves.mapM fun (name, value) ↦
+      return (name, ← value.freshenState kept [])
+    let left ← specification.left.freshenState kept []
+    let right ← specification.right.freshenState kept []
+    return (hypotheses, haves, left, right)).run' [] |>.run
   -- Every step runs the statements of the bodies of its terms and then its own at their
   -- expressions.
-  let conditions ← specification.hypotheses.mapM fun hypothesis ↦ do
+  let conditions ← hypotheses.mapM fun hypothesis ↦ do
     return ([← lowerBody context hypothesis.left, ← lowerBody context hypothesis.right],
       fun (sides : List TypeScript.Expression) ↦
         let equals := TypeScript.Expression.call (.symbol (Harness.symbol .equalEquals)) sides
         [TypeScript.Statement.returnIf (if hypothesis.equal then .not equals else equals)])
-  let haves ← specification.haves.mapM fun (name, value) ↦ do
+  let haves ← haves.mapM fun (name, value) ↦ do
     return ([← lowerBody context value], fun (values : List TypeScript.Expression) ↦
       [TypeScript.Statement.constant none false name none (values.headD (.literal .undefined))])
-  let sides := [← lowerBody context specification.left, ← lowerBody context specification.right]
+  let sides := [← lowerBody context left, ← lowerBody context right]
   let (wrap, extra) : (TypeScript.Expression → TypeScript.Expression) × List TypeScript.Statement :=
     match specification.comparison with
     | .values => (id, [])

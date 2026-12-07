@@ -7,11 +7,11 @@ module
 
 public import Core.Declaration
 public import Translator.Target.Effect.Type
+public import TypeScript.Name
 
 import Translator.Path
 import Translator.Target.Effect.Schema
 import Translator.Target.Effect.Shape
-import TypeScript.Name
 
 /-!
 # Declaration
@@ -103,23 +103,23 @@ def documentationOf (documentation : Core.Documentation) : TypeScript.Documentat
   { text := documentation.text, addresses := documentation.addresses }
 
 /-- Gives the name that a declaration takes as a type, its words in Pascal case. -/
-def typeNameOf (reference : Core.Reference) : String :=
+@[expose] def typeNameOf (reference : Core.Reference) : String :=
   TypeScript.pascalCaseOf reference.words
 
 /-- Gives the name that a declaration takes as a value, its words in camel case. -/
-def valueNameOf (reference : Core.Reference) : String :=
+@[expose] def valueNameOf (reference : Core.Reference) : String :=
   TypeScript.camelCaseOf reference.words
 
 /-- Gives the reference that a function takes at the monad that it is written at: at the monad of
 the computations, the words of the function without a final {lit}`M`, followed by {lit}`Effect`,
 and the reference itself at every other monad. -/
-def functionReferenceOf (monad : Option Core.FunctionMonad) (reference : Core.Reference) :
+@[expose] def functionReferenceOf (monad : Option Core.FunctionMonad) (reference : Core.Reference) :
     Core.Reference :=
   if monad matches some (.computation ..) then
     { reference with
       words := match reference.words.getLast? with
         | some last =>
-          if last.endsWith "M" then
+          if last.toList.getLast? == some 'M' then
             reference.words.dropLast ++ [String.ofList last.toList.dropLast, "Effect"]
           else reference.words ++ ["Effect"]
         | none => ["Effect"] }
@@ -176,13 +176,13 @@ def instanceSignatureOf (context : Context) (functorClass : Option Core.Referenc
 
 /-- Gives the name of the constructor of a structure: {lit}`make` where it takes the name of its
 module, and its words in camel case otherwise. -/
-def constructorNameOf (reference : Core.Reference) : String :=
+@[expose] def constructorNameOf (reference : Core.Reference) : String :=
   if reference.takesModuleName then "make" else valueNameOf reference
 
 /-- Gives the name of the primitive constructor of a bundled structure: {lit}`of` where it takes the
 name of its module, and its words in camel case followed by {lit}`Of` otherwise. -/
-def primitiveNameOf (reference : Core.Reference) : String :=
-  if reference.takesModuleName then "of" else s!"{valueNameOf reference}Of"
+@[expose] def primitiveNameOf (reference : Core.Reference) : String :=
+  if reference.takesModuleName then "of" else valueNameOf reference ++ "Of"
 
 /-- Gives the name of the brand of a root: {lit}`TypeId` where the root takes the name of its
 module, and after the name of the root in camel case otherwise. -/
@@ -403,7 +403,7 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
     -- The constructor takes the fields that a caller writes, at the defaults, and gives the
     -- structure that the primitive constructor builds from them.
     let written := typeParameters.foldl (fun written parameter ↦ match parameter.default with
-        | some default => substitute parameter.name (lowerArgument context default) 256 written
+        | some default => written.substitute parameter.name (lowerArgument context default) 256
         | none => written)
       (TypeScript.TypeExpression.object (membersOf context fields))
     let fieldsFunction := fun (all : List (Core.TypeParameter Core.Argument)) ↦
@@ -523,7 +523,7 @@ def lowerDeclaration (context : Context) (functorClass : Option Core.Reference) 
     [.constant (some (documentationOf documentation)) true
       (s!"{constructorNameOf reference}Effect") none
       (fieldsWrapper ((typeParameters.map (typeParameterOf context .inferred)) ++ channels)
-        (substitute monad effect 256 (.object (membersOf context fields)))
+        ((TypeScript.TypeExpression.object (membersOf context fields)).substitute monad effect 256)
         (.reference (.identifier (typeNameOf reference)) (parameterRefs typeParameters ++ [effect]))
         (.identifier (primitiveNameOf reference)))]
 

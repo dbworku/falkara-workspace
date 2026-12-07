@@ -170,28 +170,17 @@ def NamedType.mentions (name : String) : Core.NamedType → Bool
 
 end
 
-/-- Gives the declaration or the constant of Lean that heads a type, where one heads it, so that
-two types of the same declaration tell themselves apart from every other. -/
-def headOf : Core.TypeTerm → Option String
-  | .rational => some "Rat"
-  | .string => some "String"
-  | .boolean => some "Bool"
-  | .unit => some "PUnit"
-  | .character => some "Char"
-  | .natural => some "Nat"
-  | .numeric former => some former.word
-  | .option _ => some "Option"
-  | .array _ => some "Array"
-  | .stream _ => some "Stream'"
-  | .sequence _ => some "Stream'.Seq"
-  | .product none _ => some "Prod"
-  | .sum .. => some "Sum"
-  | .computation .. => some "ReaderT"
-  | .computationStream .. => some "MonadicStream"
-  | .resumption .. => some "Resumption"
-  | .computationResumption .. => some "MonadicResumption"
-  | .named reference _ _ => some reference.declaration.toString
-  | .parameter _ | .target | .product (some _) _ | .apply .. | .function .. | .morphism .. => none
+/-- Tells whether two types of the core are headed by the same declaration or constant of Lean. -/
+@[expose] def sameHead : Core.TypeTerm → Core.TypeTerm → Bool
+  | .rational, .rational | .string, .string | .boolean, .boolean | .unit, .unit
+  | .character, .character | .natural, .natural | .option _, .option _ | .array _, .array _
+  | .stream _, .stream _ | .sequence _, .sequence _ | .product none _, .product none _
+  | .sum .., .sum .. | .computation .., .computation ..
+  | .computationStream .., .computationStream .. | .resumption .., .resumption ..
+  | .computationResumption .., .computationResumption .. => true
+  | .numeric a, .numeric b => a.ctorIdx == b.ctorIdx
+  | .named a _ _, .named b _ _ => Core.nameEqual a.declaration b.declaration
+  | _, _ => false
 
 /-- The form that a function takes in TypeScript: one signature, a second signature without its
 last parameter where its last parameter is a stream, or a second signature without its first
@@ -210,7 +199,7 @@ signature without its last parameter where the parameter is a stream, a second s
 first parameter where the function has more than one parameter and the first is of a type of the
 domain, no boolean, number, string, character, or value of the type of one value, of the
 type of the result or of the same declaration, and one signature otherwise. -/
-def formOf (parameters : List Core.NamedType) (result : Core.TypeTerm) : FunctionForm :=
+@[expose] def formOf (parameters : List Core.NamedType) (result : Core.TypeTerm) : FunctionForm :=
   match parameters with
   | [] => .plain
   | first :: rest =>
@@ -221,43 +210,9 @@ def formOf (parameters : List Core.NamedType) (result : Core.TypeTerm) : Functio
     if parameters.getLast?.any isStream then .pipeable
     else if !rest.isEmpty &&
         !firstType matches .boolean | .natural | .numeric _ | .string | .character | .unit &&
-        (firstType == result || (headOf firstType).isSome && headOf firstType == headOf result)
+        (firstType.equal result || sameHead firstType result)
     then .dual
     else .plain
-
-/-- Gives a type of TypeScript with every reference to a type parameter of a name replaced, within
-the depth that the fuel allows. -/
-def substitute (name : String) (replacement : TypeScript.TypeExpression) :
-    Nat → TypeScript.TypeExpression → TypeScript.TypeExpression
-  | 0, type => type
-  | fuel + 1, type =>
-    let replace := substitute name replacement fuel
-    match type with
-    | .reference (.identifier identifier) [] => if identifier == name then replacement else type
-    | .reference typeName arguments => .reference typeName (arguments.map replace)
-    | .indexed object index => .indexed (replace object) (replace index)
-    | .tuple elements => .tuple (elements.map replace)
-    | .object members =>
-      .object (members.map fun member ↦ match member with
-        | .property documentation memberName memberType =>
-          .property documentation memberName (replace memberType)
-        | .computed key memberType => .computed key (replace memberType)
-        | .call typeParameters parameters result =>
-          .call typeParameters (parameters.map fun parameter ↦ match parameter with
-            | .mk binding parameterType => .mk binding (parameterType.map replace))
-            (replace result))
-    | .function typeParameters parameters result =>
-      .function typeParameters (parameters.map fun parameter ↦ match parameter with
-        | .mk binding parameterType => .mk binding (parameterType.map replace)) (replace result)
-    | .union members => .union (members.map replace)
-    | .intersection members => .intersection (members.map replace)
-    | .predicate parameter predicated => .predicate parameter (replace predicated)
-    | .keyword _ | .literal _ | .this | .query _ => type
-
-/-- Tells whether a type of TypeScript names a type parameter of a name, within the depth that the
-fuel allows. -/
-def namesParameter (name : String) (fuel : Nat) (type : TypeScript.TypeExpression) : Bool :=
-  substitute name (.keyword .never) fuel type != type
 
 /-- The signature of a function in TypeScript: its type parameters, each constrained where it is a
 monad and with its default where it is a channel of a stream, its parameters, its result, and the
@@ -302,21 +257,21 @@ def signatureOf (context : Context) (typeParameters : List String)
   let lowered := parameters.map fun | .mk name type => (name, type, lowerType lowering type)
   -- The parameters that name a channel, each with its position among them.
   let channelled := (lowered.filter fun (_, _, written) ↦
-    namesParameter failure fuel written || namesParameter requirements fuel written).map (·.1)
+    written.mentions failure fuel || written.mentions requirements fuel).map (·.1)
   let channelsOf := fun (name : String) ↦ (channelled.idxOf? name).map channelNamesOf
   let rename := fun (name : String) (type : TypeScript.TypeExpression) ↦
     match channelsOf name with
     | some (failureName, requirementsName) =>
-      substitute requirements (.reference (.identifier requirementsName) []) fuel
-        (substitute failure (.reference (.identifier failureName) []) fuel type)
+      (type.substitute failure (.reference (.identifier failureName) []) fuel).substitute
+        requirements (.reference (.identifier requirementsName) []) fuel
     | none => type
   let unionOf := fun (names : List String) ↦ match names with
     | [single] => TypeScript.TypeExpression.reference (.identifier single) []
     | names => .union (names.map fun name ↦ .reference (.identifier name) [])
   let pairs := (List.range channelled.length).map channelNamesOf
   let resultType := if pairs.isEmpty then lowerType lowering result else
-    substitute requirements (unionOf (pairs.map (·.2))) fuel
-      (substitute failure (unionOf (pairs.map (·.1))) fuel (lowerType lowering result))
+    ((lowerType lowering result).substitute failure (unionOf (pairs.map (·.1))) fuel).substitute
+      requirements (unionOf (pairs.map (·.2))) fuel
   let ordinary := typeParameters.filter fun name ↦
     !(monad matches some (.computation ..) && (name == failure || name == requirements)) &&
       !(monad == some (.parameter name))
@@ -335,7 +290,7 @@ def signatureOf (context : Context) (typeParameters : List String)
   -- function, takes them as type parameters of its own, `never` by default, as nothing that it
   -- takes may fail or need services.
   let unnamed := if monad matches some (.computation ..) && channelled.isEmpty &&
-      (namesParameter failure fuel resultType || namesParameter requirements fuel resultType) then
+      (resultType.mentions failure fuel || resultType.mentions requirements fuel) then
       [TypeScript.TypeParameter.mk .inferred failure none (some (.keyword .never)),
         .mk .inferred requirements none (some (.keyword .never))]
     else []
@@ -360,6 +315,24 @@ def namedBy (signature : Signature) (parameters : List (List String)) :
     List TypeScript.TypeParameter :=
   signature.typeParameters.filter fun | .mk _ name _ _ => parameters.any (·.contains name)
 
+/-- Gives the overload call signatures of a function of a form from its lowered signature, empty for
+a plain function. -/
+def overloadsOf (written : Signature) (form : FunctionForm) : List TypeScript.Member :=
+  match form with
+  | .plain => []
+  | .pipeable =>
+    -- The function that waits for the stream takes the channels of the stream.
+    let inner := namedBy written written.channels.getLast?.toList
+    [.call written.typeParameters written.parameters written.result,
+      .call (written.typeParameters.filter (!inner.contains ·)) written.parameters.dropLast
+        (.function inner written.parameters.getLast?.toList written.result)]
+  | .dual =>
+    let outer := namedBy written written.named.tail
+    [.call written.typeParameters written.parameters written.result,
+      .call outer written.parameters.tail
+        (.function (written.typeParameters.filter (!outer.contains ·))
+          written.parameters.head?.toList written.result)]
+
 /-- Gives the declaration of TypeScript of the signature of a function: a type alias of its function
 type, or an interface with the signature and the signature without its last parameter where its
 last parameter is a stream, or without its first parameter where it is an operation on a type, as
@@ -369,23 +342,9 @@ def functionStatementOf (context : Context) (documentation : TypeScript.Document
     (signature : Core.TypeTerm) : TypeScript.Statement :=
   let (parameters, result) := signature.parametersAndResult
   let written := signatureOf context typeParameters monad signature
-  let functionType := TypeScript.Statement.typeAlias (some documentation) true name []
-    (.function written.typeParameters written.parameters written.result)
-  match formOf parameters result with
-  | .plain => functionType
-  | .pipeable =>
-    -- The function that waits for the stream takes the channels of the stream.
-    let inner := namedBy written written.channels.getLast?.toList
-    .interface (some documentation) true name [] none
-      [.call written.typeParameters written.parameters written.result,
-        .call (written.typeParameters.filter (!inner.contains ·)) written.parameters.dropLast
-          (.function inner written.parameters.getLast?.toList written.result)]
-  | .dual =>
-    let outer := namedBy written written.named.tail
-    .interface (some documentation) true name [] none
-      [.call written.typeParameters written.parameters written.result,
-        .call outer written.parameters.tail
-          (.function (written.typeParameters.filter (!outer.contains ·))
-            written.parameters.head?.toList written.result)]
+  match overloadsOf written (formOf parameters result) with
+  | [] => .typeAlias (some documentation) true name []
+      (.function written.typeParameters written.parameters written.result)
+  | members => .interface (some documentation) true name [] none members
 
 end Translator.Effect

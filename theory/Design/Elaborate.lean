@@ -10,7 +10,6 @@ public import Design.Core
 public import Lean.Elab.Term.TermElabM
 public import Palette.Primitive
 public import Translator.Lean.Elaborate.Type
-public import Translator.Lean.Tree.Term
 
 import Design.Program
 import Lean.Elab.SyntheticMVars
@@ -371,20 +370,6 @@ def checkedOf (rules : List Translation.Rule)
     throwThe DesignRefusal
       (.kernelRefusal box.id (← (error.toMessageData (← Lean.getOptions)).toString))
 
-/-- Gives every local that a tree of a term names by its name, as the reading of the term binds
-them, so that a refusal of the tree prints every local by its name once the reading has left its
-binders. -/
-def boundOf : Nat → TermTree → List (Lean.FVarId × String)
-  | 0, _ => []
-  | fuel + 1, tree => match tree with
-    | .bound name (.fvar bound) => [(bound, name)]
-    | .bound .. | .literal .. | .text .. | .other _ => []
-    | .apply _ _ arguments _ _ => arguments.flatMap fun | .mk argument _ => boundOf fuel argument
-    | .call function arguments _ => boundOf fuel function ++ arguments.flatMap (boundOf fuel)
-    | .lambda _ body _ _ => boundOf fuel body
-    | .bind _ value body _ => boundOf fuel value ++ boundOf fuel body
-    | .destructure pair _ body _ => boundOf fuel pair ++ boundOf fuel body
-
 /-- Gives the binding of the core that the term of a checked box takes, where the boxes wired into
 it are locals by the names of their bindings, or refuses with the reason where the term has no term
 of the core. -/
@@ -400,19 +385,8 @@ def bindingOf (context : Elaborate.Context) (packageNamespace : Lean.Name)
   let printed ← printedOf term
   tryCatch
     (do
-      match ← termOf context packageNamespace unavailable checked.type term with
-      | (_, .ok core) =>
-        return .ok ({ box := checked.box, name := checked.name, term := core }, printed)
-      | (tree, .error refusal) =>
-        -- The locals of the reading, which the refusal prints by their names.
-        let fuel := tree.source.approxDepth.toNat + unfoldingDepth
-        let locals := (boundOf fuel tree).foldl (init := ← Lean.getLCtx)
-          fun locals (fvar, name) ↦
-            if locals.contains fvar then locals
-            else locals.mkLocalDecl fvar (.mkSimple name) (.sort 0)
-        Lean.Meta.withLCtx locals (← Lean.Meta.getLocalInstances) do
-          return .error (.untranslatable checked.box
-            (← (← Lean.addMessageContext refusal.render).toString)))
+      let core ← closedTermOf context packageNamespace unavailable checked.type term
+      return .ok ({ box := checked.box, name := checked.name, term := core }, printed))
     fun error ↦ return .error (.untranslatable checked.box (← error.toMessageData.toString))
 
 /-- Gives the check of a checked box whose term is a stream or a sequence, the values of its first

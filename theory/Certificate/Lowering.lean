@@ -502,7 +502,7 @@ theorem ownNames_mono : ∀ {term : Term} {s₁ s₂ : List String},
   | .bind name value body, _, _, sub, h => by
     simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
       decide_eq_false_iff_not] at h ⊢
-    exact ⟨⟨fun m ↦ h.1.1 (sub m), ownNames_mono sub h.1.2⟩,
+    exact ⟨⟨fun m ↦ h.1.1 (append_subset_append sub m), ownNames_mono sub h.1.2⟩,
       ownNames_mono (List.cons_subset_cons name (append_subset_append sub)) h.2⟩
   | .construct _ _ fields, _, _, sub, h => ownNamesFields_mono sub h
 
@@ -1152,7 +1152,6 @@ theorem lowerBody_lambda {lowering : Effect.TermContext} (readers : lowering.rea
     exact ⟨parameters, inner, _, _, .inr (lowerBinders_eq loweredBinders), loweredTerm, rfl,
       fun _ _ ↦ evaluatesBody_of_evaluates host⟩
 
-
 /-- Every name bound by {name}`Pattern.extend?` lies in {name}`Pattern.names` or the original
 context. -/
 private theorem extend?_names_subset {types : Types} :
@@ -1598,7 +1597,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
         decide_eq_false_iff_not]
       rcases member with rfl | member
-      · exact ⟨List.mem_cons_self, fun _ own ↦ own.1.1⟩
+      · exact ⟨List.mem_cons_self, fun _ own m ↦ own.1.1 (List.mem_append_right _ m)⟩
       · obtain ⟨bound, absent⟩ := declared x member
         exact ⟨List.mem_cons_of_mem _ (List.mem_append_right _ bound),
           fun _ own m ↦ absent _ own.2 (List.mem_cons_of_mem _ (List.mem_append_right _ m))⟩
@@ -1615,8 +1614,8 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       List.forall_mem_cons.mpr ⟨nSub.1, fun b hr ↦ nSub.2.2 (declared b hr).1⟩
     have hBlockedCtx : ∀ b ∈ name :: JavaScript.declaredNames (Effect.statementsOf rest),
         b ∉ context.map (·.1) := List.forall_mem_cons.mpr
-      ⟨own.1.1, fun b hr mc ↦ (declared b hr).2 _ own.2 
-        (List.mem_cons_of_mem _ (List.mem_append_right _ mc))⟩
+      ⟨fun m ↦ own.1.1 (List.mem_append_right _ m), fun b hr mc ↦
+        (declared b hr).2 _ own.2 (List.mem_cons_of_mem _ (List.mem_append_right _ mc))⟩
     obtain ⟨bound, ve, vr⟩ := vs _ _ _ _ pSub.1 gSub.1 nSub.2.1
       (env.maskEnv host representation hBlockedNames) _ _
       (representsContext_mask host representation
@@ -1627,7 +1626,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     obtain ⟨res, e, r⟩ := ts _ _ _ _ pSub.2 gSub.2 nSub.2.2 extEnv _ _
       (representsContext_cons host representation
         (representsContextOn_mono host representation (fun _ h ↦ by simp [Term.mentions, h]) rep)
-        vr) (ownNames_mono (List.cons_subset_cons _ (List.subset_append_right _ _)) own.2) _ _ td
+        vr) (ownNames_mono (List.cons_subset_cons name (List.subset_append_right _ _)) own.2) _ _ td
     exact ⟨res, .callParenthesized (.call (by simp) (by simp) .arrow .nil (.closure rfl
       (.block (.constant hNotDup ve (evaluatesStatements_of_evaluates host e))))), r⟩
   | _, .construct reference carrier fields, _, covered, lowered => by
@@ -2197,149 +2196,5 @@ theorem computes_of_lowerBody {lowering : Effect.TermContext} (readers : lowerin
       fun r mr s b i hb ↦ (ext s b i hb).2.2 r mr⟩
     context values (representsContextOn_mono host representation used represented) own type meaning
     denoted)
-
-/-- The values of the fields of a structure that terms mean hold, in the place of the first field of
-a name, the value that the first term of the name means. -/
-theorem exists_denote_of_denoteFields {context : Context} :
-    ∀ {fields : List (String × Term)} {declared : Context}
-      {values : context.Denotation interpretation.types → declared.Denotation interpretation.types}
-      {name : String} {type : SemanticType}
-      {project : declared.Denotation interpretation.types → type.Denotation interpretation.types}
-      {term : Term},
-    Term.denoteFields interpretation context fields declared = some values →
-    declared.lookup? interpretation.types name = some ⟨type, project⟩ →
-    fields.lookup name = some term →
-    ∃ value, Term.denote interpretation context term type = some value ∧
-      ∀ v, project (values v) = value v
-  | [], _, _, _, _, _, _, _, _, found => nomatch found
-  | (_, _) :: _, [], _, _, _, _, _, denoted, _, _ => by simp [Term.denoteFields] at denoted
-  | (given, first) :: rest, (declared, firstType) :: fields, values, name, type, project, term,
-      denoted, looked, found => by
-    change (if given = declared then (do
-        let firstValue ← Term.denote interpretation context first firstType
-        let restValue ← Term.denoteFields interpretation context rest fields
-        return fun values ↦ (firstValue values, restValue values)) else none) =
-      some _ at denoted
-    split at denoted <;> [rename_i same; cases denoted]
-    subst same
-    obtain ⟨firstValue, firstDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨restValue, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    cases denoted
-    simp only [Context.lookup?, List.lookup] at looked found
-    split at looked
-    · rename_i same
-      subst same
-      simp only [beq_self_eq_true, Option.some.injEq] at found
-      cases looked; subst found
-      exact ⟨firstValue, firstDenoted, fun _ ↦ rfl⟩
-    · rename_i other
-      obtain ⟨⟨_, _⟩, innerLooked, equal⟩ := Option.map_eq_some_iff.mp looked
-      cases equal
-      simp only [beq_eq_false_iff_ne.mpr (Ne.symm other)] at found
-      obtain ⟨value, denotedValue, projected⟩ :=
-        exists_denote_of_denoteFields restDenoted innerLooked found
-      exact ⟨value, denotedValue, fun _ ↦ projected _⟩
-
-/-- A field of a structure or of a pair that names its fields, and an element of a tuple, built from
-its components means what its component means, where every structure of the interpretation gives
-back the values of the fields of the structure it builds. -/
-theorem denote_of_select {context : Context} {term selected : Term} {type : SemanticType}
-    {meaning : context.Denotation interpretation.types → type.Denotation interpretation.types}
-    (lawful : ∀ reference interpreted, interpretation.structure? reference = some interpreted →
-      ∀ values, interpreted.project (interpreted.make values) = values)
-    (selects : term.select? = some selected)
-    (denoted : Term.denote interpretation context term type = some meaning) :
-    Term.denote interpretation context selected type = some meaning := by
-  unfold Term.select? at selects
-  split at selects
-  · rename_i reference carrier fields name
-    obtain ⟨wholeType, typed, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    cases carrier <;> [skip; cases typed]
-    cases typed
-    obtain ⟨interpreted, found, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨⟨_, _⟩, looked, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨_, built, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    split at denoted <;> [rename_i same; cases denoted]
-    subst same; cases denoted
-    change (if reference = reference then (do
-        let interpreted ← interpretation.structure? reference
-        let fieldValues ← Term.denoteFields interpretation _ fields interpreted.fields
-        return fun values ↦ interpreted.make (fieldValues values)) else none) = some _ at built
-    simp only [↓reduceIte] at built
-    obtain ⟨_, again, built⟩ := Option.bind_eq_some_iff.mp built
-    obtain ⟨values, fieldsDenoted, built⟩ := Option.bind_eq_some_iff.mp built
-    cases found.symm.trans again; cases built
-    obtain ⟨value, denotedValue, projected⟩ := exists_denote_of_denoteFields
-      (by exact fieldsDenoted) looked selects
-    rw [denotedValue]
-    congr; funext v
-    simp only [lawful _ _ found, projected]
-  · rename_i first second firstValue secondValue name
-    obtain ⟨_, typed, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨firstType, _, typed⟩ := Option.bind_eq_some_iff.mp typed
-    obtain ⟨secondType, _, typed⟩ := Option.bind_eq_some_iff.mp typed
-    cases typed
-    obtain ⟨⟨_, _⟩, looked, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨_, built, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    split at denoted <;> [rename_i same; cases denoted]
-    subst same; cases denoted
-    change (if some (first, second) = some (first, second) then (do
-        let firstMeaning ← Term.denote interpretation _ firstValue firstType
-        let secondMeaning ← Term.denote interpretation _ secondValue secondType
-        return fun values ↦ (firstMeaning values, secondMeaning values)) else none) =
-      some _ at built
-    simp only [↓reduceIte] at built
-    obtain ⟨_, firstDenoted, built⟩ := Option.bind_eq_some_iff.mp built
-    obtain ⟨_, secondDenoted, built⟩ := Option.bind_eq_some_iff.mp built
-    cases built
-    simp only [SemanticType.field?] at looked
-    split at looked
-    · rename_i same; cases looked
-      simp only [same, ite_true, Option.some.injEq] at selects; subst selects; exact firstDenoted
-    · rename_i other; split at looked <;> [rename_i same; cases looked]
-      cases looked
-      simp only [other, same, ite_true, ite_false, Option.some.injEq] at selects
-      subst selects; exact secondDenoted
-  all_goals cases selects
-  all_goals
-    obtain ⟨_, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    split at denoted <;> [skip; cases denoted]
-    obtain ⟨_, built, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-    obtain ⟨_, firstDenoted, built⟩ := Option.bind_eq_some_iff.mp built
-    obtain ⟨_, secondDenoted, built⟩ := Option.bind_eq_some_iff.mp built
-    cases built
-    first | exact firstDenoted | exact secondDenoted
-
-/-- The lowering keeps the meaning of a field or an element of a whole built from its components:
-where the lowering without readers gives the component a body, as {name}`computes_of_lowerBody`
-takes it, the body gives a value that represents the meaning of the field or the element, where
-every structure of the interpretation gives back the values of the fields of
-the structure it builds. -/
-theorem computes_of_lowerBody_of_select {lowering : Effect.TermContext}
-    (readers : lowering.readers = []) {term selected : Term}
-    (selects : term.select? = some selected)
-    (lawful : ∀ reference interpreted, interpretation.structure? reference = some interpreted →
-      ∀ values, interpreted.project (interpreted.make values) = values)
-    (covered : selected.covered true)
-    (free : selected.captureFree interpretation lowering.module)
-    {body : TypeScript.Body} (lowered : Effect.lowerBody lowering selected = .ok body)
-    {environment : Environment}
-    (assumed : ∀ primitive ∈ selected.primitives, Assumption host representation primitive)
-    (named : ∀ global ∈ selected.globals, Global host representation lowering environment global)
-    (structured : ∀ reference interpreted,
-      interpretation.structure? reference = some interpreted →
-        Structure host representation lowering environment reference interpreted)
-    (bundled : ∀ bundle ∈ interpretation.bundles,
-      Bundle host lowering environment bundle.1 bundle.2)
-    {context : Context} {values : context.Denotation interpretation.types}
-    (represented : RepresentsContext host representation environment context values)
-    (own : Effect.ownNames (context.map (·.1)) selected)
-    {type : SemanticType} {meaning : context.Denotation interpretation.types →
-      type.Denotation interpretation.types}
-    (denoted : Term.denote interpretation context term type = some meaning) :
-    ∃ value, EvaluatesBody host environment body value ∧
-      Represents host representation type value (meaning values) :=
-  computes_of_lowerBody host representation readers covered free lowered assumed named structured
-    bundled represented own (denote_of_select lawful selects denoted)
 
 end Translator.Certificate

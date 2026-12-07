@@ -90,10 +90,8 @@ readonly str: (v: V) => { readonly tone: Tone; readonly next: (key: Key) => V };
   -- The organ is no module that a file writes, as it plays its tones by the first element of a
   -- stream, so the check lowers the function that transposes it alone.
   let core ← Translator.coreModuleOf `Geometry `TranslatorTest.Fixture.Organ
-  let context : Translator.Lean.Elaborate.TermContext := {
-    rules := ← Translator.Lean.rulesOf, streams := []
-    unavailable := Translator.Target.unavailableOf Translator.Effect.rule }
-  let .ok body ← Translator.Lean.bodyOf context `Geometry ``Geometry.Organ.transpose
+  let .ok body ← Translator.Lean.bodyOf (← Translator.Lean.rulesOf)
+      (Translator.Target.unavailableOf Translator.Effect.rule) `Geometry ``Geometry.Organ.transpose
     | Lean.throwError "The organ that transposes an organ has no body."
   let declarations := core.declarations.filter fun
     | .function reference .. => reference.declaration == ``Geometry.Organ.transpose

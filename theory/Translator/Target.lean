@@ -39,7 +39,7 @@ def audit (rule : Core.Primitive → Rule) (verified : Core.Primitive → Bool)
       match rule primitive with
       -- An expression of a template is closed within the depth of a small expression.
       | .implemented template _ => (template.closedOf.filter fun expression ↦
-          !TypeScript.isClosed [] 64 expression).map fun _ ↦ Refusal.openTemplate primitive.word
+          !expression.isClosed [] 64).map fun _ ↦ Refusal.openTemplate primitive.word
       | .unavailable _ => []) ++
     (functions.filter (!vectored ·)).map Refusal.vectorlessFunction
 

@@ -104,8 +104,8 @@ export const behavior = <Output, State>(
   Stream.unfold(
     state,
     Function.flow(
-      (current) =>
-        Option.map(coalgebra.structure(current), (step) => [step.output, step.next] as const),
+      (state_1) =>
+        Option.map(coalgebra.structure(state_1), (step) => [step.output, step.next] as const),
       Option.getOrUndefined,
       Effect.succeed,
     ),

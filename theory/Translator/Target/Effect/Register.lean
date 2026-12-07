@@ -44,28 +44,6 @@ public section
 
 namespace Translator.Effect
 
-/-- Gives the expression that a template writes, with every argument a hole named after its index,
-such as {lit}`$0`. -/
-def holedOf : TypeScript.Template → TypeScript.Expression
-  | .argument index => .identifier s!"${index}"
-  | .symbol symbol => .symbol symbol
-  | .literal literal => .literal literal
-  | .call callee arguments =>
-    .call (holedOf callee) (arguments.attach.map fun ⟨argument, _⟩ ↦ holedOf argument)
-  | .array elements => .array (elements.attach.map fun ⟨element, _⟩ ↦ holedOf element)
-  | .closed expression => expression
-  | .binary operator left right => .binary operator (holedOf left) (holedOf right)
-  | .conditional condition whenTrue whenFalse =>
-    .conditional (holedOf condition) (holedOf whenTrue) (holedOf whenFalse)
-  | .not operand => .not (holedOf operand)
-  | .unary operator operand => .unary operator (holedOf operand)
-  | .element object index => .element (holedOf object) (holedOf index)
-  | .member object name => .member (holedOf object) name
-  | .method object name arguments =>
-    .call (.member (holedOf object) name) (arguments.attach.map fun ⟨argument, _⟩ ↦
-      holedOf argument)
-  | .thunk body => .arrow [] [] .inline none (.expression (holedOf body))
-
 /-- Gives the register of the assumptions of the binding of Effect as Markdown, given the rules of
 the translator, the vectors of every primitive, the model of an effect, as its declaration applied
 to its parameters, its value, and its comment, where the binding gives one, the functions that the
@@ -132,20 +110,20 @@ def registerOf (rules : List Falkara.Translation.Rule) (vectors : Core.Primitive
         audit of the rules refuses one that no vector checks."
       (implementedOf fun primitive template ↦ fun
         | .assumption statement => some [s!"Read from: {readingOf primitive}",
-            s!"Written as: `{(holedOf template).print}`", s!"Assumes: {statement}",
+            s!"Written as: `{template.holes.print}`", s!"Assumes: {statement}",
             s!"Vectors: {vectorsOf primitive}"]
         | _ => none),
     sectionOf "Structural rules" "A structural rule maps a constructor of Lean to a constructor of \
         Effect that holds the same values, so it holds by its form."
       (implementedOf fun primitive template ↦ fun
         | .structural => some [s!"Read from: {readingOf primitive}",
-            s!"Written as: `{(holedOf template).print}`", s!"Vectors: {vectorsOf primitive}"]
+            s!"Written as: `{template.holes.print}`", s!"Vectors: {vectorsOf primitive}"]
         | _ => none),
     sectionOf "Erasures" "An erasure leaves out a part of Lean that Effect has no counterpart of, \
         so it holds by its form."
       (implementedOf fun primitive template ↦ fun
         | .erasure => some [s!"Read from: {readingOf primitive}",
-            s!"Written as: `{(holedOf template).print}`", s!"Vectors: {vectorsOf primitive}"]
+            s!"Written as: `{template.holes.print}`", s!"Vectors: {vectorsOf primitive}"]
         | _ => none),
     sectionOf "Unavailable primitives" "A primitive that Effect does not implement fails the \
         translation of every definition that applies it."

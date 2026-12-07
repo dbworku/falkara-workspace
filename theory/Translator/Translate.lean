@@ -14,7 +14,6 @@ import Binding.Effect.Rules
 import Lean.DocString
 import Translator.Lean.Body
 import Translator.Lean.Elaborate.Declaration
-import Translator.Lean.Elaborate.Theorem
 import Translator.Lean.Reify.Theorem
 import Translator.Lean.Reify.Vector
 import Translator.Path
@@ -234,31 +233,31 @@ def implementedModuleOf (packageNamespace module : Lean.Name) :
   let core ← coreModuleOf packageNamespace module
   Lean.withEnv ((← Lean.getEnv).setMainModule module) do
   let context ← contextOf packageNamespace
-  let termContext : Elaborate.TermContext :=
-    { rules := context.rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
+  let unavailable := Target.unavailableOf Effect.rule
   let declarations ← core.declarations.mapM fun declaration ↦ do
     match declaration with
     | .function reference documentation typeParameters bundledParameters monad signature none =>
       do
-      let body ← match ← bodyOf termContext packageNamespace reference.declaration with
+      let body ← match ←
+          bodyOf context.rules unavailable packageNamespace reference.declaration with
         | .ok body => pure body
-        | .error refusal => Lean.throwError refusal.render
+        | .error message => Lean.throwError message
       -- A function at the identity monad takes the body whose operations of the monad the
       -- identity erases.
       let body ← match monad with
         | some .identity =>
-          match Core.Term.atIdentity reference.declaration (unfoldingDepth * 16) body.term with
-          | .ok term => pure { body with term }
-          | .error refusal => Lean.throwError refusal.render
+          match Core.Term.atIdentity (unfoldingDepth * 16) body.term with
+          | some term => pure { body with term }
+          | none => Lean.throwError (Refusal.render (.identityFuel reference.declaration))
         | _ => pure body
       return .function reference documentation typeParameters bundledParameters monad signature
         (some body)
     -- An instance takes the action of its functor from the equation that the rules give the
     -- functor.
     | .instance reference documentation typeParameters none => do
-      match ← instanceBodyOf termContext packageNamespace reference.declaration with
+      match ← instanceBodyOf context.rules unavailable packageNamespace reference.declaration with
       | .ok body => return .instance reference documentation typeParameters (some body)
-      | .error refusal => Lean.throwError refusal.render
+      | .error message => Lean.throwError message
     | declaration => return declaration
   return { core with declarations }
 
@@ -297,11 +296,10 @@ that the modules of the package declare, by their modules and their names, or fa
 where the theorem has none. -/
 def testOf (theory packageNamespace name : Lean.Name)
     (functions : List (Lean.Name × String) := []) : Lean.MetaM TypeScript.Statement := do
-  let rules ← rulesOf
-  reifyTheorem packageNamespace name fun tree ↦ do
-    let specification ← tree.toSpecification
-      { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
-    Effect.lowerSpecification theory specification functions
+  let specification ← reifyTheorem packageNamespace name (Target.unavailableOf Effect.rule)
+  match Effect.lowerSpecification theory specification functions with
+  | .ok statement => return statement
+  | .error refusal => Lean.throwError refusal.render
 
 /-- Gives the tests of TypeScript of the laws of the class of functors at every instance of a module
 of the core of the theory of a package, or fails with the reason where an instance has none. -/
@@ -321,17 +319,9 @@ or the anonymous name for a vector of a primitive, or fails with the reason wher
 term or no value. -/
 def vectorTermOf (packageNamespace declaration : Lean.Name) :
     Lean.MetaM (Core.Term × Core.Expected) := do
-  let rules ← rulesOf
-  let (tree, expected) ← reifyVector packageNamespace declaration
-  -- Every parameter of a function of a vector takes its closed type, as a target infers no type of
-  -- the parameters of a function that it composes before it passes it on.
   let context ← contextOf packageNamespace
-  let types ← (candidateTypesOf tree.source).eraseDups.filterMapM fun type ↦ do
-    return (← coreTypeOf context packageNamespace type).map (type, ·)
-  match tree.toTerm { rules, streams := [], unavailable := Target.unavailableOf Effect.rule, types }
-      (tree.source.approxDepth.toNat + 256) with
-  | .ok term => return (term, expected)
-  | .error refusal => Lean.throwError refusal.render
+  reifyVector packageNamespace declaration (Target.unavailableOf Effect.rule)
+    (coreTypeOf context packageNamespace)
 
 /-- Gives every vector of a function of the theory of a package in the core, each named after the
 last word of its declaration, with a comment that names the value it checks by the comment of its

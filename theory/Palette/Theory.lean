@@ -141,10 +141,8 @@ def imageOf (theory : Lean.Name) (modules : List (Lean.Name × String)) :
     -- operation.
     let some (machine, _) := grammar.machineOf term (← Lean.Meta.inferType term)
       | Lean.throwError m!"`{operation.name}` gives no machine."
-    let core ← match ← termOf context theory (Target.unavailableOf Effect.rule)
-        (← Lean.Meta.inferType machine) machine with
-      | (_, .ok core) => pure core
-      | (_, .error refusal) => Lean.throwError refusal.render
+    let core ← closedTermOf context theory (Target.unavailableOf Effect.rule)
+      (← Lean.Meta.inferType machine) machine
     return [(Wiring.operationImageName operation.name, term),
       (Wiring.operationCoreName operation.name, Lean.mkStrLit (Lean.toJson core).compress)]
   -- The reference of every combinator, the declaration that its field applies after its binders,

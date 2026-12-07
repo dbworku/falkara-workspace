@@ -384,4 +384,105 @@ structure Module where
   statements : List Statement
   deriving Repr, BEq
 
+/-- Gives the names that a pattern of a parameter binds, within the depth that the fuel allows. -/
+def Binding.names : Nat → Binding → List String
+  | 0, _ => []
+  | fuel + 1, binding =>
+    match binding with
+    | .identifier name | .rest name => [name]
+    | .object properties => properties.flatMap fun (_, binding) ↦ binding.names fuel
+    | .array elements => elements.flatMap (Binding.names fuel)
+
+/-- Gives a type of TypeScript with every reference to a type parameter of a name replaced, within
+the depth that the fuel allows. -/
+def TypeExpression.substitute (type : TypeExpression) (name : String)
+    (replacement : TypeExpression) : Nat → TypeExpression
+  | 0 => type
+  | fuel + 1 =>
+    let replace := fun inner ↦ TypeExpression.substitute inner name replacement fuel
+    match type with
+    | .reference (.identifier identifier) [] => if identifier == name then replacement else type
+    | .reference typeName arguments => .reference typeName (arguments.map replace)
+    | .indexed target index => .indexed (replace target) (replace index)
+    | .tuple elements => .tuple (elements.map replace)
+    | .object members =>
+      .object (members.map fun member ↦ match member with
+        | .property documentation memberName memberType =>
+          .property documentation memberName (replace memberType)
+        | .computed key memberType => .computed key (replace memberType)
+        | .call typeParameters parameters result =>
+          .call typeParameters (parameters.map fun parameter ↦ match parameter with
+            | .mk binding parameterType => .mk binding (parameterType.map replace))
+            (replace result))
+    | .function typeParameters parameters result =>
+      .function typeParameters (parameters.map fun parameter ↦ match parameter with
+        | .mk binding parameterType => .mk binding (parameterType.map replace)) (replace result)
+    | .union members => .union (members.map replace)
+    | .intersection members => .intersection (members.map replace)
+    | .predicate parameter predicated => .predicate parameter (replace predicated)
+    | .keyword _ | .literal _ | .this | .query _ => type
+
+/-- Tells whether a type of TypeScript names a type parameter of a name, within the depth that the
+fuel allows. -/
+def TypeExpression.mentions (type : TypeExpression) (name : String) (fuel : Nat) : Bool :=
+  type.substitute name (.keyword .never) fuel != type
+
+mutual
+
+/-- Tells whether an expression names no variable but those that it binds itself or that are bound
+around it, within the depth that the fuel allows. -/
+def Expression.isClosed (bound : List String) : Nat → Expression → Bool
+  | 0, _ => false
+  | fuel + 1, expression =>
+    match expression with
+    | .identifier name => bound.contains name
+    | .symbol _ | .literal _ | .numeral .. => true
+    | .member whole _ | .not whole | .unary _ whole | .parenthesized whole | .asConst whole =>
+      Expression.isClosed bound fuel whole
+    | .element whole index | .binary _ whole index =>
+      Expression.isClosed bound fuel whole && Expression.isClosed bound fuel index
+    | .conditional condition whenTrue whenFalse =>
+      Expression.isClosed bound fuel condition && Expression.isClosed bound fuel whenTrue &&
+        Expression.isClosed bound fuel whenFalse
+    | .call callee arguments | .construct callee arguments =>
+      Expression.isClosed bound fuel callee && arguments.all (Expression.isClosed bound fuel)
+    | .instantiation generic _ => Expression.isClosed bound fuel generic
+    | .arrow _ parameters _ _ body =>
+      let inner := bound ++ parameters.flatMap fun | .mk binding _ => binding.names fuel
+      match body with
+      | .expression body => Expression.isClosed inner fuel body
+      | .block statements => statementsClosed inner fuel statements
+    | .object properties => properties.all fun
+      | .mk _ _ value | .spread value => Expression.isClosed bound fuel value
+      | .computed key value =>
+        Expression.isClosed bound fuel key && Expression.isClosed bound fuel value
+    | .array elements => elements.all (Expression.isClosed bound fuel)
+
+/-- Tells whether statements name no variable but those that they bind themselves or that are bound
+around them, within the depth that the fuel allows. -/
+def statementsClosed (bound : List String) : Nat → List Statement → Bool
+  | 0, _ => false
+  | fuel + 1, statements =>
+    -- A constant of a block binds its name in the statements after it.
+    (statements.foldl (init := (bound, true)) fun (names, closed) ↦ fun
+      | .constant _ false name _ value =>
+        (name :: names, closed && Expression.isClosed names fuel value)
+      | .expression _ value | .return value | .returnIf value =>
+        (names, closed && Expression.isClosed names fuel value)
+      | .returnWhen condition value =>
+        (names, closed && Expression.isClosed names fuel condition &&
+          Expression.isClosed names fuel value)
+      | .ifElse condition whenTrue whenFalse =>
+        (names, closed && Expression.isClosed names fuel condition &&
+          statementsClosed names fuel whenTrue && statementsClosed names fuel whenFalse)
+      | _ => (names, false)).2
+
+end
+
+/-- Tells whether the body of an arrow function names no variable but those that it binds itself or
+that are bound around it, within the depth that the fuel allows. -/
+def Body.isClosed (bound : List String) (fuel : Nat) : Body → Bool
+  | .expression value => value.isClosed bound fuel
+  | .block statements => statementsClosed bound fuel statements
+
 end Translator.TypeScript

@@ -13,7 +13,6 @@ import Translator.Fresh
 import Translator.Target.Effect.Body
 import Translator.Target.Effect.Shape
 import Translator.Target.Effect.Term
-import TypeScript.Template
 
 /-!
 # Module
@@ -64,9 +63,7 @@ def instanceImplementationOf (context : Context) (functorClass : Option Core.Ref
   let instances := parameters.filterMap fun
     | .mk (.identifier name) _ => some name
     | _ => none
-  let unused := match action with
-    | .expression expression => TypeScript.isClosed (value :: instances) 64 expression
-    | .block _ => false
+  let unused := action.isClosed (value :: instances) 64
   let make := match functorClass with
     | some functorClass =>
       theoryMemberOf context.theory context.mainModule functorClass (constructorNameOf functorClass)
@@ -89,19 +86,31 @@ def instanceImplementationOf (context : Context) (functorClass : Option Core.Ref
 /-- Gives the body of a function of a module of the core as the module writes it: its term
 simplified, with the functions of the module that no monad writes to inline outside the monad of
 the computations, and with a name of its own for every binder again. -/
-def simplifiedOf (module : Core.Module Core.TypeTerm Core.Argument Core.Schema)
-    (reference : Core.Reference) (monad : Option Core.FunctionMonad) (body : Core.Body) :
-    Core.Body :=
+def simplifiedOf (context : Context) (module : Core.Module Core.TypeTerm Core.Argument Core.Schema)
+    (reference : Core.Reference) (typeParameters : List String) (monad : Option Core.FunctionMonad)
+    (signature : Core.TypeTerm) (body : Core.Body) : Core.Body :=
   let functions := fun called ↦ if monad matches some (.computation ..) then none else
     module.declarations.findSome? fun
       | .function found _ _ _ none _ (some callee) =>
         if found = called then some (callee.parameters, callee.term) else none
       | _ => none
-  -- The names that the implementation of the function keeps for itself, as the reading keeps them.
-  Core.Body.freshen ["args", "piped", match reference.declaration with
-      | .str _ last => last
-      | _ => ""]
+  Core.Body.freshen (reservedNamesOf context reference typeParameters monad signature)
     { body with term := body.term.simplified functions 8 }
+
+/-- Gives a module of the core with every function body simplified within its module and freshened
+against the names that its Effect implementation reserves, ready for lowering and certification
+alike. -/
+def preparedModuleOf (context : Context)
+    (module : Core.Module Core.TypeTerm Core.Argument Core.Schema) :
+    Core.Module Core.TypeTerm Core.Argument Core.Schema :=
+  { module with
+    declarations := module.declarations.map fun
+      | .function reference documentation typeParameters bundledParameters monad signature
+          (some body) =>
+        let allParameters := typeParameters ++ bundledParameters
+        .function reference documentation typeParameters bundledParameters monad signature
+          (some (simplifiedOf context module reference allParameters monad signature body))
+      | declaration => declaration }
 
 /-- Gives the declarations of TypeScript of a module of the core, every declaration in the order of
 the module, given the functions that the modules of the package declare, by their modules and their
@@ -112,23 +121,23 @@ implementation. -/
 def lowerModule (context : Context) (module : Core.Module Core.TypeTerm Core.Argument Core.Schema)
     (functions : List (Lean.Name × String) := []) (bundles : List Core.Reference := []) :
     Except Refusal (List TypeScript.Statement) := do
-  let bundles := bundles ++ module.declarations.filterMap fun
+  let prepared := preparedModuleOf context module
+  let bundles := bundles ++ prepared.declarations.filterMap fun
     | .bundle reference .. => some reference
     | _ => none
-  module.declarations.flatMapM fun declaration ↦ do
+  prepared.declarations.flatMapM fun declaration ↦ do
     match declaration with
     | .function reference documentation typeParameters bundledParameters monad signature
         (some body) =>
       return [← implementationOf context bundles functions reference documentation
-        (typeParameters ++ bundledParameters) monad signature
-        (simplifiedOf module reference monad body)]
+        (typeParameters ++ bundledParameters) monad signature body]
     -- A function without a body is no declaration of a module, as a function of the theory takes
     -- its body from the theory or a refusal.
     | .function .. => return []
     | .instance reference documentation typeParameters (some body) =>
-      return lowerDeclaration context module.functorClass declaration ++
-        (← instanceImplementationOf context module.functorClass reference documentation
+      return lowerDeclaration context prepared.functorClass declaration ++
+        (← instanceImplementationOf context prepared.functorClass reference documentation
           typeParameters body)
-    | _ => return lowerDeclaration context module.functorClass declaration
+    | _ => return lowerDeclaration context prepared.functorClass declaration
 
 end Translator.Effect

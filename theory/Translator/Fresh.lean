@@ -81,20 +81,65 @@ def Binder.freshenAll (scope : List String) :
     let (rest, renamedRest) ← Binder.freshenAll scope rest
     return ({ binder with pattern } :: rest, renamedRest ++ renamed)
 
+mutual
+
+/-- Gives a term whose binders bind names of their own, given the names that the enclosing block
+keeps for itself and the name in scope that every variable in scope is read by, the innermost
+first, threading every constant hoisted in the current block through the state so sibling subterms
+never declare the same constant. -/
+def Term.freshenState (kept : List String) (names : List (String × String)) :
+    Term → StateM (List String) Term
+  | .bound given => return .bound ((names.lookup given).getD given)
+  | .lambda binders body result => do
+    let outer := kept ++ (← get)
+    let (binders, renamed) := (Binder.freshenAll (outer ++ names.map (·.2)) binders).run' [] |>.run
+    let body := (body.freshenState outer (renamed ++ names)).run' [] |>.run
+    return .lambda binders body result
+  | .bind given value body => do
+    let value ← value.freshenState kept names
+    let chosen := freshName (kept ++ (← get) ++ names.map (·.2)) given
+    modify (chosen :: ·)
+    return .bind chosen value (← body.freshenState kept ((given, chosen) :: names))
+  | .array elements => return .array (← Term.freshenList kept names elements)
+  | .element term index => return .element (← term.freshenState kept names) index
+  | .field term name => return .field (← term.freshenState kept names) name
+  | .pair fields first second =>
+    return .pair fields (← first.freshenState kept names) (← second.freshenState kept names)
+  | .morphism function => return .morphism (← function.freshenState kept names)
+  | .functorMap functor arrow => return .functorMap functor (← arrow.freshenState kept names)
+  | .applyMorphism function argument =>
+    return .applyMorphism (← function.freshenState kept names) (← argument.freshenState kept names)
+  | .call function arguments =>
+    return .call (← function.freshenState kept names) (← Term.freshenList kept names arguments)
+  | .construct reference carrier fields =>
+    return .construct reference carrier (← Term.freshenFields kept names fields)
+  | .global reference arguments =>
+    return .global reference (← Term.freshenList kept names arguments)
+  | .primitive prim arguments =>
+    return .primitive prim (← Term.freshenList kept names arguments)
+  | term => return term
+
+/-- Gives terms whose binders bind names of their own, threading hoisted constants left to right. -/
+def Term.freshenList (kept : List String) (names : List (String × String)) :
+    List Term → StateM (List String) (List Term)
+  | [] => return []
+  | term :: rest => return (← term.freshenState kept names) :: (← Term.freshenList kept names rest)
+
+/-- Gives fields whose values bind names of their own, threading hoisted constants left to right. -/
+def Term.freshenFields (kept : List String) (names : List (String × String)) :
+    List (String × Term) → StateM (List String) (List (String × Term))
+  | [] => return []
+  | (name, term) :: rest =>
+    return (name, ← term.freshenState kept names) :: (← Term.freshenFields kept names rest)
+
+end
+
 /-- Gives a term whose binders bind names of their own, given the names that the function keeps for
 itself and the name in scope that every variable in scope is read by, the innermost first: a binding
-keeps its name where no name in scope takes it, and takes a fresh one otherwise. -/
+keeps its name where no name in scope or hoisted earlier takes it, and takes a fresh one otherwise.
+-/
 def Term.freshen (kept : List String) (names : List (String × String)) (term : Term) : Term :=
-  match term with
-  | .bound given => .bound ((names.lookup given).getD given)
-  | .lambda binders body result =>
-    let (binders, renamed) := (Binder.freshenAll (kept ++ names.map (·.2)) binders).run' [] |>.run
-    .lambda binders (body.freshen kept (renamed ++ names)) result
-  | .bind given value body =>
-    let chosen := freshName (kept ++ names.map (·.2)) given
-    .bind chosen (value.freshen kept names) (body.freshen kept ((given, chosen) :: names))
-  | term => term.descend fun _ sub _ ↦ sub.freshen kept names
-termination_by sizeOf term
+  (term.freshenState kept names).run' [] |>.run
 
 /-- Gives a body whose parameters and binders bind names of their own and differ from every name
 that the function keeps for itself. -/

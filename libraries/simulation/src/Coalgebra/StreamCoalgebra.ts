@@ -83,8 +83,8 @@ export const behavior = <Output, State>(
 ): Stream.Stream<Output> =>
   Stream.unfold(
     state,
-    Function.flow((current) => {
-      const step = coalgebra.structure(current);
+    Function.flow((state_1) => {
+      const step = coalgebra.structure(state_1);
       return [step.output, step.next] as const;
     }, Effect.succeed),
   );

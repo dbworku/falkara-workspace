@@ -14,8 +14,7 @@ import Binding.Effect.Rules
 import Core.Command
 import Lean.DocString
 import Lean.Meta.Tactic.Delta
-import Translator.Lean.Elaborate.Term
-import Translator.Lean.Reify.Term
+import Translator.Lean.Term
 import Translator.Target.Effect.Term
 import TypeScript.Print
 
@@ -191,13 +190,9 @@ def Operation.coreTermOf (operation : Operation) (rules : List Translation.Rule)
       (operation.localsOf rational boolean) fun locals ↦ do
     let body ← Lean.instantiateMVars (← operation.body locals.toList)
     let expected := operation.value.typeOf rational boolean
-    let tree ← Translator.Lean.reifyTerm rules `Workspace
-      (Translator.Lean.fuelOf body) (some expected) body
-    let context : Translator.Lean.Elaborate.TermContext :=
-      { rules, streams := [], unavailable := Target.unavailableOf Effect.rule }
-    let .ok term := tree.toTerm context
-        (tree.source.approxDepth.toNat + Translator.Lean.unfoldingDepth)
-      | Lean.throwError m!"`{operation.name}` has no term of the core."
+    let context : Translator.Lean.TermContext := {
+      rules, packageNamespace := `Workspace, unavailable := Target.unavailableOf Effect.rule }
+    let term ← Translator.Lean.termOf context (Translator.Lean.fuelOf body) (some expected) body
     return some (toString (← Lean.Meta.ppExpr body), term) :
       Lean.MetaM (Option (String × Core.Term)))
     | Lean.throwError m!"`{operation.name}` has no term."

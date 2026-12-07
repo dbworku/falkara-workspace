@@ -135,7 +135,7 @@ mutual
 
 /-- Gives every name that a binding of a term binds outside every function of the term, which the
 block around the term declares as a constant where the term lies in the place of an expression. -/
-def hoistedNames : Core.Term → List String
+@[expose] def hoistedNames : Core.Term → List String
   | .array terms | .global _ terms | .primitive _ terms => hoistedNamesAll terms
   | .element term _ | .field term _ | .morphism term | .functorMap _ term => hoistedNames term
   | .pair _ first second | .applyMorphism first second => hoistedNames first ++ hoistedNames second
@@ -146,13 +146,13 @@ def hoistedNames : Core.Term → List String
   | .text _ | .unit => []
 
 /-- Gives every name that a binding of terms binds outside every function of the terms. -/
-def hoistedNamesAll : List Core.Term → List String
+@[expose] def hoistedNamesAll : List Core.Term → List String
   | [] => []
   | term :: rest => hoistedNames term ++ hoistedNamesAll rest
 
 /-- Gives every name that a binding of the values of fields binds outside every function of the
 values. -/
-def hoistedNamesFields : List (String × Core.Term) → List String
+@[expose] def hoistedNamesFields : List (String × Core.Term) → List String
   | [] => []
   | (_, term) :: rest => hoistedNames term ++ hoistedNamesFields rest
 
@@ -166,7 +166,7 @@ before it in the same block binds, and no function binds a name twice, so that n
 constant twice and no term reads a constant before its block declares it. A parameter of a function
 may take the name of a variable around it, which it shadows, and so may a constant of a branch of a
 choice, as each branch is a block of its own. -/
-def ownNames (scope : List String) : Core.Term → Bool
+@[expose] def ownNames (scope : List String) : Core.Term → Bool
   | .array terms | .global _ terms => ownNamesAll scope terms
   | .primitive primitive terms =>
     if primitive = .booleanCond then ownNamesEach scope terms else ownNamesAll scope terms
@@ -179,26 +179,26 @@ def ownNames (scope : List String) : Core.Term → Bool
     let bound := binders.flatMap fun binder ↦ binder.pattern.names
     decide bound.Nodup && ownNames (bound ++ scope) body
   | .bind name value body =>
-    !scope.contains name && ownNames scope value &&
-      ownNames (name :: hoistedNames value ++ scope) body
+    let after := hoistedNames value ++ scope
+    !after.contains name && ownNames scope value && ownNames (name :: after) body
   | .construct _ _ fields => ownNamesFields scope fields
   | .bound _ | .sample _ | .natural _ | .number _ | .numeral .. | .character _ | .text _ | .unit =>
     true
 
 /-- Tells whether the binders of terms bind names of their own, each apart from the names that the
 terms before it bind. -/
-def ownNamesAll (scope : List String) : List Core.Term → Bool
+@[expose] def ownNamesAll (scope : List String) : List Core.Term → Bool
   | [] => true
   | term :: rest => ownNames scope term && ownNamesAll (hoistedNames term ++ scope) rest
 
 /-- Tells whether the binders of terms bind names of their own, each in a block of its own. -/
-def ownNamesEach (scope : List String) : List Core.Term → Bool
+@[expose] def ownNamesEach (scope : List String) : List Core.Term → Bool
   | [] => true
   | term :: rest => ownNames scope term && ownNamesEach scope rest
 
 /-- Tells whether the binders of the values of fields bind names of their own, each apart from the
 names that the values before it bind. -/
-def ownNamesFields (scope : List String) : List (String × Core.Term) → Bool
+@[expose] def ownNamesFields (scope : List String) : List (String × Core.Term) → Bool
   | [] => true
   | (_, term) :: rest => ownNames scope term && ownNamesFields (hoistedNames term ++ scope) rest
 
@@ -212,7 +212,7 @@ def expressionOf : TypeScript.Body → TypeScript.Expression
 
 /-- Gives the statements of a block that gives what the body of an arrow function gives: the
 statements of the block itself, or the return of the expression. -/
-def statementsOf : TypeScript.Body → List TypeScript.Statement
+@[expose] def statementsOf : TypeScript.Body → List TypeScript.Statement
   | .expression expression => [.return expression]
   | .block statements => statements
 
@@ -276,9 +276,8 @@ def ruleBodyOf (primitive : Core.Primitive) (arguments : List TypeScript.Express
 /-- Gives the body that the rule of Effect writes for a primitive at the bodies of its arguments, or
 refuses where the rule names an argument that the application does not give. Where an argument is a
 block, a choice, a conjunction, and a disjunction choose between blocks, as their rules choose
-between their arguments, a primitive whose rule defers an argument to a function takes every block
-as the call of a function of its own, and every other primitive applies after the statements of the
-blocks. -/
+between their arguments, an argument that the rule defers inside a thunk stays inside the call of a
+function of its own, and every other block hoists before the application. -/
 def appliedOf (primitive : Core.Primitive) (arguments : List TypeScript.Body) :
     Except Refusal TypeScript.Body :=
   match expressionsOf arguments, primitive, arguments with
@@ -289,16 +288,19 @@ def appliedOf (primitive : Core.Primitive) (arguments : List TypeScript.Body) :
     pure (choose left right (.expression (.literal (.boolean false))))
   | none, .booleanOr, [left, right] =>
     pure (choose left (.expression (.literal (.boolean true))) right)
-  | none, _, _ => do
-    -- A rule that defers an argument to an arrow function evaluates it only where it calls the
-    -- function, so the statements of every block stay inside the call of a function of its own.
-    if let .implemented template _ := rule primitive then
-      if template.defers then return ← ruleBodyOf primitive (arguments.map expressionOf)
-    -- The rule refuses the expressions of the arguments where it refuses any as many expressions.
-    let _ ← ruleBodyOf primitive (arguments.map fun _ ↦ .literal .undefined)
-    return combine arguments fun expressions ↦ match ruleBodyOf primitive expressions with
-      | .ok (.expression expression) => expression
-      | _ => .literal .undefined
+  | none, _, _ =>
+    match rule primitive with
+    | .unavailable _ => throw (.templateArity primitive.word)
+    | .implemented template _ =>
+      if arguments.length < template.arity then throw (.templateArity primitive.word) else
+      -- An argument inside a thunk evaluates only when the thunk runs, so its block stays deferred,
+      -- while eager arguments hoist their statements before the application.
+      let deferred := template.argumentIndices true
+      let staged := arguments.mapIdx fun index body ↦
+        if deferred.contains index then .expression (expressionOf body) else body
+      pure (combine staged fun expressions ↦ match template.instantiate expressions with
+        | .ok expression => expression
+        | .error _ => .literal .undefined)
 
 mutual
 
