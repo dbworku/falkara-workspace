@@ -7,6 +7,8 @@ module
 
 public import Certificate.Assumption.Template
 
+import Mathlib.Data.List.TakeWhile
+
 import all Binding.Effect.Rules
 import all TypeScript.Template
 
@@ -223,7 +225,8 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
         _, rfl, by simpa using (List.length_take_le' found values).trans_lt bound,
         by simpa [Primitive.denote] using prefixRepresents⟩
     · exact ⟨_, wrap (.conditionalTrue (holds ▸ every) valsEval), values, rfl, bound,
-        by simpa [Primitive.denote, takeWhile_of_all holds] using all⟩
+        by simpa [Primitive.denote, List.takeWhile_eq_self_iff.mpr (List.all_eq_true.mp holds)]
+          using all⟩
   · intro i t _ _ h _; rcases i with _ | ⟨_, _ | _⟩ <;> cases h
     intro _ _ ⟨_, folded, functionRepresents⟩ _ _ ⟨_, initialized, initialRepresents⟩
       _ _ ⟨_, listed, listRep⟩ _ w

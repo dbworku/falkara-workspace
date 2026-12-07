@@ -163,18 +163,12 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
       simp only [pure, Except.pure, Except.ok.injEq] at implemented; subst implemented
       cases hUnit : Effect.isUnitParameters signature.parametersAndResult.1 with
       | true =>
-        rcases hs : signature.parametersAndResult.1 with _ | ⟨⟨_, t⟩, _ | _⟩
-        · simp [Effect.isUnitParameters, hs] at hUnit
-        · cases t with
-          | unit =>
-            rcases bp : body.parameters with _ | ⟨param, _ | _⟩
-            · simp [hs, bp] at length
-            · simp only [↓reduceIte, Effect.signatureOf, hs, Effect.isUnitParameters,
-                List.zip_nil_right, List.map_nil]
-              exact .unit hUnit param bp rfl
-            · simp [hs, bp] at length
-          | _ => simp [Effect.isUnitParameters, hs] at hUnit
-        · simp [Effect.isUnitParameters, hs] at hUnit
+        rcases hs : signature.parametersAndResult.1 with _ | ⟨⟨_, ⟨⟩⟩, _ | _⟩ <;>
+          simp [Effect.isUnitParameters, hs] at hUnit
+        rcases bp : body.parameters with _ | ⟨param, _ | _⟩ <;> simp [hs, bp] at length
+        simp only [↓reduceIte, Effect.signatureOf, hs, Effect.isUnitParameters,
+          List.zip_nil_right, List.map_nil]
+        exact .unit (by simp [Effect.isUnitParameters, hs]) param bp rfl
       | false =>
         simp only [Bool.false_eq_true, ↓reduceIte]
         refine .plain notDual (fun isPipeable ↦ ?_) (namedOf hUnit) rfl
@@ -184,11 +178,7 @@ theorem implementationOf_eq {context : Effect.Context} {bundles : List Reference
           refine (notPipeable last _ isPipeable lastNamed
             (List.getLast?_eq_some_getLast fun empty ↦ ?_)).elim
           have zero := congrArg List.length empty
-          simp only [List.length_map, List.length_zip, List.length_nil,
-            signatureOf_parameters_length hUnit, beq_iff_eq.mp length] at zero
-          have : 0 < body.parameters.length :=
-            List.length_pos_iff.mpr fun h ↦ by simp [h] at lastNamed
-          omega
+          simp_all [signatureOf_parameters_length hUnit]
   · simp only [length] at implemented; cases implemented
 
 /-- The last of names bound in order to as many arguments is bound to the last argument. -/
@@ -211,11 +201,9 @@ theorem host_of_forall₂ {types : List SemanticType} {arguments : List Value}
   obtain ⟨_, lt | lt⟩ := streamed <;>
   · obtain ⟨_, rfl⟩ := List.getLast?_eq_some_iff.mp lt
     have rev := List.forall₂_reverse_iff.mpr represented
+    generalize ra : arguments.reverse = reversed at rev
     simp only [List.reverse_append, List.reverse_singleton, List.singleton_append] at rev
-    cases ra : arguments.reverse with
-    | nil => rw [ra] at rev; cases rev
-    | cons lastArg _ =>
-      rw [ra] at rev; rcases rev with _ | ⟨⟨_, rep⟩, _⟩
-      exact ⟨lastArg, by rw [← List.head?_reverse, ra]; rfl, rep.1⟩
+    rcases rev with _ | ⟨⟨_, rep⟩, _⟩
+    exact ⟨_, by simp [← List.head?_reverse, ra], rep.1⟩
 
 end Translator.Certificate

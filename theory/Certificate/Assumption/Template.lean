@@ -57,8 +57,7 @@ theorem assumption_bool2 {primitive : Primitive} (f : Bool → Bool → Bool)
     Assumption host representation primitive := by
   simp only [Assumption, notLit, ↓reduceIte]
   intro i t _ _ h _; rw [sig] at h; cases i <;> cases t <;> cases h
-  intro _ x ⟨_, le, lr⟩ _ y ⟨_, re, rr⟩ _ w
-  obtain rfl := lr; obtain rfl := rr
+  intro _ x ⟨_, le, rfl⟩ _ y ⟨_, re, rfl⟩ _ w
   exact ⟨_, eval x y le re _ w, rfl⟩
 
 /-- The rule of conditional choice writes the condition of its arguments. -/
@@ -70,8 +69,8 @@ theorem writes_booleanCond {condition whenTrue whenFalse : TypeScript.Expression
 /-- The rule of conditional choice writes {lit}`? :`, so its assumption holds in the model. -/
 theorem assumption_booleanCond : Assumption host representation .booleanCond := by
   intro i _ _ _ h _; cases i <;> cases h
-  intro _ c ⟨_, ce, cr⟩ _ _ ⟨_, te, tr⟩ _ _ ⟨_, fe, fr⟩ _ w
-  cases writes_eq (primitive := .booleanCond) rfl w; obtain rfl := cr
+  intro _ c ⟨_, ce, rfl⟩ _ _ ⟨_, te, tr⟩ _ _ ⟨_, fe, fr⟩ _ w
+  cases writes_eq (primitive := .booleanCond) rfl w
   cases c; · exact ⟨_, .conditionalFalse ce fe, fr⟩
   · exact ⟨_, .conditionalTrue ce te, tr⟩
 
@@ -235,10 +234,9 @@ theorem compare?_letter (character : Char) :
         0xDC00 + (character.toNat - 0x10000) % 0x400] := by
     simp [codeUnitsOf]
   simp only [compare?, units, Option.some.injEq, decide_eq_decide]
-  constructor
-  · split <;> (rw [show codeUnitsOf "a" = [97] from rfl, List.cons_le_cons_iff]; simp; omega)
-  · intro _
-    split <;> (rw [show codeUnitsOf "z" = [122] from rfl, List.cons_le_cons_iff]; simp; omega)
+  refine ⟨?_, fun _ ↦ ?_⟩ <;> split <;>
+    simp [show codeUnitsOf "a" = [97] from rfl, show codeUnitsOf "z" = [122] from rfl,
+      List.cons_le_cons_iff] <;> omega
 
 /-- A callback that negates a predicate failing somewhere on a list finds the length of the prefix
 of the elements of which the predicate holds, and the elements that represent the list up to that
@@ -264,13 +262,5 @@ theorem findsIndex_of_forall₂ {item : SemanticType} {callback whole : Value}
         (by simpa [holds] using called value x represents [.number index, whole])
         (by simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using foundRest),
         by simpa [holds] using List.Forall₂.cons represents prefixRepresents⟩
-
-/-- The prefix of a list of whose elements a predicate holds throughout is the list. -/
-theorem takeWhile_of_all {α : Type} {p : α → Bool} :
-    ∀ {xs : List α}, xs.all p = true → xs.takeWhile p = xs
-  | [], _ => rfl
-  | _ :: _, holds => by
-    simp only [List.all_cons, Bool.and_eq_true] at holds
-    simp [List.takeWhile, holds.1, takeWhile_of_all holds.2]
 
 end Translator.Certificate

@@ -78,12 +78,11 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     cases domain with
     | unit =>
       exact ⟨fun argument x ar this extra _ ↦ represents.1 this argument x extra ar, represents.2⟩
-    | _ =>
-      intro argument x argumentRepresents this extra _
-      exact represents this argument x extra argumentRepresents
+    | _ => exact fun argument x argumentRepresents this extra _ ↦
+      represents this argument x extra argumentRepresents
   | .number _ | .text _ | .character _ | .unit => fun _ _ covered lowered ↦ by
     simp only [Term.covered, decide_eq_true_eq] at covered
-    simp only [Effect.lowerBody, pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
+    cases lowered
     refine lowers_expression host representation ?_
     intro _ _ _ _ _ _ type meaning denoted
     cases type <;> cases denoted
@@ -160,11 +159,8 @@ theorem absent_of_captureFree {module : Option Lean.Name} {term : Term}
     (free : term.captureFree interpretation module) {name : String}
     (read : name ∈ term.readNames interpretation module) {bound : String}
     (inside : bound ∈ term.boundNames) : bound ≠ name := by
-  intro same
-  simp only [Term.captureFree, List.all_eq_true] at free
-  have excluded := free bound inside
-  rw [same, List.contains_iff_mem.mpr read] at excluded
-  exact absurd excluded (by decide)
+  rintro rfl
+  simp_all [Term.captureFree]
 
 /-- Extending and masking an environment with names that a term does not read keeps the
 representation of its declarations. -/

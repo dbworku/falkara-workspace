@@ -189,10 +189,7 @@ theorem representsFunction_of_represents {domains : SemanticTypes} {codomain : S
     (represented : Represents host representation (.function domains codomain) value f) :
     RepresentsFunction host representation domains true value [] codomain
       (Represents host representation codomain) f := by
-  cases domains with
-  | nil => exact represented
-  | cons domain rest =>
-    cases domain <;> cases rest <;> first | exact represented.1 | exact represented
+  rcases domains with _ | ⟨⟨⟩, _ | _⟩ <;> first | exact represented.1 | exact represented
 
 /-- Tells whether an expression evaluates in an environment to a value that represents a value of
 Lean of a semantic type. -/

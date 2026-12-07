@@ -40,12 +40,7 @@ theorem filter_readers {lowering : Effect.TermContext} (readers : lowering.reade
 /-- A list of arguments satisfying {name}`Effect.unitAlone` is {lit}`[.unit]`. -/
 theorem eq_unit_of_unitAlone {terms : List Term} (h : Effect.unitAlone terms = true) :
     terms = [.unit] := by
-  cases terms with
-  | nil => cases h
-  | cons t rest =>
-    cases rest with
-    | cons _ _ => exact absurd h (by simp [Effect.unitAlone])
-    | nil => cases t <;> first | rfl | exact absurd h (by simp [Effect.unitAlone])
+  rcases terms with _ | ⟨⟨⟩, _ | _⟩ <;> simp_all [Effect.unitAlone]
 
 /-- The lowering of a declaration of the theory without arguments gives the name of its value, the
 one at the monad of the lowering where the module writes the function there. -/
@@ -152,9 +147,7 @@ theorem lowerTerms_cons {lowering : Effect.TermContext} {term : Term} {rest : Li
     (lowered : Effect.lowerTerms lowering (term :: rest) = .ok bodies) :
     ∃ body others, Effect.lowerBody lowering term = .ok body ∧
       Effect.lowerTerms lowering rest = .ok others ∧ bodies = body :: others := by
-  simp only [Effect.lowerTerms, except_bind_eq_ok, pure, Except.pure, Except.ok.injEq] at lowered
-  obtain ⟨body, loweredTerm, others, loweredRest, rfl⟩ := lowered
-  exact ⟨body, others, loweredTerm, loweredRest, rfl⟩
+  simpa [Effect.lowerTerms, except_bind_eq_ok, pure, Except.pure, @eq_comm _ bodies] using lowered
 
 /-- Applying a function to {name}`Term.unit` alone means it takes {name}`SemanticType.unit` alone
 and evaluates to its value at {lit}`()`. -/
@@ -167,14 +160,11 @@ theorem denoteApplied_unit_eq {context : Context} {domains : SemanticTypes}
       some meaning) :
     ∃ h : domains = .cons .unit .nil,
       meaning = fun values ↦ (h ▸ f values) () := by
-  cases domains with
-  | nil => cases denoted
-  | cons domain rest =>
-    cases rest with
-    | cons _ _ => obtain ⟨_, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-    | nil =>
-      obtain ⟨_, uDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-      cases domain <;> cases uDenoted; exact ⟨rfl, rfl⟩
+  rcases domains with _ | ⟨domain, _ | _⟩
+  · cases denoted
+  · obtain ⟨_, uDenoted, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
+    cases domain <;> cases uDenoted; exact ⟨rfl, rfl⟩
+  · obtain ⟨_, _, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
 
 /-- A reference lowered through {name}`Effect.memberOf` is either an imported symbol or, in a
 module, an identifier among the names that may be read in its module. -/
@@ -186,9 +176,7 @@ private theorem reads_of_memberOf {lowering : Effect.TermContext} {reference : R
         lowering.module.any (fun written ↦ @decide (reference.module = written) (nameDecEq _ _)) ∧
           Effect.memberOf lowering reference member = .identifier name := by
   cases h : lowering.module with
-  | none =>
-    simp only [Effect.memberOf, h]
-    exact .inl ⟨_, rfl⟩
+  | none => simp [Effect.memberOf, h]
   | some module =>
     simp only [Effect.memberOf, h, Effect.theoryMemberOf, Option.any_some]
     split
@@ -212,9 +200,8 @@ theorem reads_of_lowerBody_global {lowering : Effect.TermContext} {reference : R
   subst lowered
   exact reads_of_memberOf fun _ _ ↦ by
     split
-    · cases lowering.monad with
-      | none => simp [Reference.valueNames, Effect.functionReferenceOf]
-      | some m => cases m <;> simp [Reference.valueNames, Effect.functionReferenceOf]
+    · rcases lowering.monad with _ | ⟨⟨⟩⟩ <;>
+        simp [Reference.valueNames, Effect.functionReferenceOf]
     · simp [Reference.valueNames]
 
 /-- The constructor that the lowering calls on the object of the fields of a structure is a name
@@ -247,9 +234,7 @@ theorem forall₂_sound_of_lowerTerms {lowering : Effect.TermContext} :
       Effect.lowerTerms lowering terms = .ok bodies →
       ∃ expressions, bodies = expressions.map .expression ∧
         List.Forall₂ (Sound host representation lowering) terms expressions
-  | [], _, _, _, lowered => by
-    simp only [Effect.lowerTerms, pure, Except.pure, Except.ok.injEq] at lowered
-    subst lowered; exact ⟨[], rfl, .nil⟩
+  | [], _, _, _, lowered => ⟨[], (Except.ok.inj lowered).symm, .nil⟩
   | term :: _, sound, _, covered, lowered => by
     simp only [Term.coveredAll, Bool.and_eq_true] at covered
     obtain ⟨body, bodies, loweredTerm, loweredRest, rfl⟩ := lowerTerms_cons lowered
@@ -271,9 +256,7 @@ theorem forall₂_sound_of_lowerFields {lowering : Effect.TermContext} :
         List.Forall₂ (fun field property ↦ ∃ expression, property = .mk none field.1 expression ∧
           Sound host representation lowering field.2 expression) fields
           (List.zipWith (TypeScript.Property.mk none) (fields.map (·.1)) expressions)
-  | [], _, _, _, lowered => by
-    simp only [Effect.lowerFields, pure, Except.pure, Except.ok.injEq] at lowered
-    subst lowered; exact ⟨[], rfl, .nil⟩
+  | [], _, _, _, lowered => ⟨[], (Except.ok.inj lowered).symm, .nil⟩
   | (_, term) :: _, sound, _, covered, lowered => by
     simp only [Term.coveredFields, Bool.and_eq_true] at covered
     simp only [Effect.lowerFields, except_bind_eq_ok, pure, Except.pure, Except.ok.injEq] at lowered

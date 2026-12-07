@@ -43,10 +43,9 @@ theorem soundAt_call {lowering : Effect.TermContext} {function : Term} {argument
   cases arguments with
   | nil =>
     obtain ⟨reference, rfl⟩ : ∃ reference, function = .global reference [] := by
-      cases function with
-      | global ref args =>
-        cases args <;> first | exact ⟨ref, rfl⟩ | simp [Term.covered] at covered
-      | _ => simp [Term.covered] at covered
+      cases function <;> try simp [Term.covered] at covered
+      rename_i args
+      cases args <;> simp_all [Term.covered]
     simp only [Effect.lowerBody, Effect.unitAlone, Bool.false_eq_true, ↓reduceIte,
       Effect.lowerTerms, bind, Except.bind, pure, Except.pure, List.isEmpty_nil,
       Effect.combine, Effect.expressionsOf, Except.ok.injEq] at lowered
@@ -55,17 +54,11 @@ theorem soundAt_call {lowering : Effect.TermContext} {function : Term} {argument
     intro _ env _ _ _ _ type meaning denoted
     obtain ⟨functionType, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨functionMeaning, functionDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    split at denoted <;> [skip; cases denoted]
-    rename_i same
-    subst same
-    cases denoted
+    split at denoted <;> [subst_vars; skip] <;> cases denoted
     obtain ⟨⟨globalType, value⟩, looked, functionDenoted⟩ :=
       Option.bind_eq_some_iff.mp functionDenoted
     dsimp only at functionDenoted
-    split at functionDenoted <;> [skip; cases functionDenoted]
-    rename_i same
-    subst same
-    cases functionDenoted
+    split at functionDenoted <;> [subst_vars; skip] <;> cases functionDenoted
     obtain ⟨_, evaluated, calls⟩ :=
       env.declarations.1 _ List.mem_cons_self globalType value _ looked (lowerBody_global_nil _ _)
     exact evaluates_call host evaluated .nil fun this ↦ by simpa using calls this [] (.inr rfl)
@@ -73,8 +66,7 @@ theorem soundAt_call {lowering : Effect.TermContext} {function : Term} {argument
     simp only [Term.covered, Bool.and_eq_true] at covered
     simp only [Effect.lowerBody] at lowered
     by_cases hUnit : Effect.unitAlone (first :: rest)
-    · obtain ⟨rfl, rfl⟩ : first = .unit ∧ rest = [] := by
-        have h := eq_unit_of_unitAlone hUnit; exact List.cons.inj h
+    · obtain ⟨rfl, rfl⟩ := List.cons.inj (eq_unit_of_unitAlone hUnit)
       simp only [Effect.unitAlone, ↓reduceIte, except_bind_eq_ok, pure, Except.pure,
         Except.ok.injEq] at lowered
       obtain ⟨functionBody, loweredFunction, _, rfl, rfl⟩ := lowered
@@ -89,15 +81,13 @@ theorem soundAt_call {lowering : Effect.TermContext} {function : Term} {argument
         functionSound _ env.sub _ _ represented.sub own _ _ functionDenoted
       cases functionType with
       | function domains codomain =>
-        dsimp only at denoted; split at denoted <;> [skip; cases denoted]
-        rename_i same; subst same
+        dsimp only at denoted; split at denoted <;> [subst_vars; cases denoted]
         obtain ⟨rfl, rfl⟩ := denoteApplied_unit_eq denoted
         exact evaluates_call host functionEvaluated .nil functionRepresents.2
       | morphism domain codomain =>
         obtain ⟨_, uDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
         cases domain <;> cases uDenoted
-        split at denoted <;> [skip; cases denoted]
-        rename_i same; subst same; cases denoted
+        split at denoted <;> [subst_vars; skip] <;> cases denoted
         exact evaluates_call host functionEvaluated .nil functionRepresents.2
       | _ => cases denoted
     · simp only [hUnit, Bool.false_eq_true, ↓reduceIte, except_bind_eq_ok, pure, Except.pure,
@@ -121,31 +111,21 @@ theorem soundAt_call {lowering : Effect.TermContext} {function : Term} {argument
       cases functionType with
       | function domains codomain =>
         dsimp only at denoted
-        split at denoted <;> [skip; cases denoted]
-        rename_i same; subst same
+        split at denoted <;> [subst_vars; cases denoted]
         obtain ⟨_, evaluatedAll, calls⟩ := calls_of_denoteApplied host representation keeps
           denoted (representsFunction_of_represents host representation functionRepresents)
         exact evaluates_call host functionEvaluated evaluatedAll (by simpa using calls)
       | morphism domain codomain =>
-        cases keeps with
-        | cons firstKeeps restKeeps =>
-          cases restKeeps with
-          | nil =>
-            obtain ⟨argumentMeaning, argumentDenoted, denoted⟩ :=
-              Option.bind_eq_some_iff.mp denoted
-            split at denoted <;> [skip; cases denoted]
-            rename_i same
-            subst same
-            cases denoted
-            obtain ⟨argumentValue, argumentEvaluated, argumentRepresents⟩ :=
-              firstKeeps domain argumentMeaning argumentDenoted
-            exact evaluates_call host functionEvaluated (.cons argumentEvaluated .nil)
-              fun this ↦ by
-                cases domain <;>
-                  first
-                  | exact functionRepresents.1 this argumentValue _ [] argumentRepresents
-                  | exact functionRepresents this argumentValue _ [] argumentRepresents
-          | cons => cases denoted
+        rcases keeps with _ | ⟨firstKeeps, _ | _⟩ <;> [skip; cases denoted]
+        obtain ⟨argumentMeaning, argumentDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+        split at denoted <;> [subst_vars; skip] <;> cases denoted
+        obtain ⟨argumentValue, argumentEvaluated, argumentRepresents⟩ :=
+          firstKeeps domain argumentMeaning argumentDenoted
+        exact evaluates_call host functionEvaluated (.cons argumentEvaluated .nil) fun this ↦ by
+          cases domain <;>
+            first
+            | exact functionRepresents.1 this argumentValue _ [] argumentRepresents
+            | exact functionRepresents this argumentValue _ [] argumentRepresents
       | _ => cases denoted
 
 /-- The lowering keeps the meaning of a primitive applied to terms whose meanings it keeps. -/
@@ -158,12 +138,8 @@ theorem soundAt_primitive {lowering : Effect.TermContext} {primitive : Primitive
   by_cases literal : primitive = .rationalLiteral
   · subst literal
     obtain ⟨n, rfl⟩ : ∃ n, terms = [.natural n] := by
-      rcases terms with _ | ⟨term, _ | ⟨_, _⟩⟩
-      all_goals try cases term
-      all_goals simp [Term.covered] at covered ⊢
-    simp only [Effect.lowerTerms, Effect.lowerBody, bind, Except.bind, pure, Except.pure,
-      Except.ok.injEq] at loweredTerms
-    subst loweredTerms
+      rcases terms with _ | ⟨⟨⟩, _ | _⟩ <;> simp [Term.covered] at covered ⊢
+    cases loweredTerms
     obtain ⟨expression, writes, rfl⟩ := ruleBodyOf_eq ((appliedOf_map _ [_]).symm.trans lowered)
     refine lowers_expression host representation ?_
     intro _ env _ _ _ _ type meaning denoted
@@ -188,8 +164,7 @@ theorem soundAt_primitive {lowering : Effect.TermContext} {primitive : Primitive
     obtain ⟨condBody, _, loweredCond, loweredBranches, rfl⟩ := lowerTerms_cons loweredTerms
     obtain ⟨trueBody, _, loweredTrue, loweredLast, rfl⟩ := lowerTerms_cons loweredBranches
     obtain ⟨falseBody, _, loweredFalse, loweredNone, rfl⟩ := lowerTerms_cons loweredLast
-    simp only [Effect.lowerTerms, pure, Except.pure, Except.ok.injEq] at loweredNone
-    subst loweredNone
+    cases loweredNone
     obtain ⟨condExpression, rfl, condSound⟩ := expression_of_lowers host representation
       (sound condition (by simp) false condBody covered.1.1 loweredCond)
     have trueLowers := sound whenTrue (by simp) _ trueBody covered.1.2 loweredTrue
@@ -228,10 +203,6 @@ theorem soundAt_primitive {lowering : Effect.TermContext} {primitive : Primitive
           (.block (.ifElse (by simpa only [List.nil_append, unmasked] using condE)
             (by simpa only [List.nil_append, unmasked, cond, Effect.statementsOf] using
               evaluatesStatements_of_evaluates host branchE))))), rep⟩
-  · exact generic (by
-      cases primitive with
-      | booleanCond => exact absurd rfl hCond
-      | rationalLiteral => exact absurd rfl literal
-      | _ => exact covered)
+  · exact generic (by cases primitive <;> first | exact covered | contradiction)
 
 end Translator.Certificate

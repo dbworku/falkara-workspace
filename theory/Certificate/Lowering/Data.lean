@@ -69,7 +69,7 @@ theorem soundAt_element {lowering : Effect.TermContext} {tuple : Term} {index : 
   all_goals
     obtain ⟨_, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     split at denoted <;> [skip; cases denoted]
-    obtain ⟨_, tupleDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+    obtain ⟨_, tupleDenoted, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨_, evaluated, first, second, rfl, firstRep, secondRep⟩ :=
       sound _ env _ _ represented own _ _ tupleDenoted
   · exact ⟨first, .element (position := 0) evaluated .literal, firstRep⟩
@@ -92,16 +92,14 @@ theorem soundAt_field {lowering : Effect.TermContext} {whole : Term} {name : Str
   case product | recordCons =>
     obtain ⟨⟨_, _⟩, looked, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨_, wd, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    split at denoted <;> [skip; cases denoted]
-    rename_i same; subst same; cases denoted
+    split at denoted <;> [subst_vars; skip] <;> cases denoted
     obtain ⟨_, e, r⟩ := sound _ env _ _ rep own _ _ wd
     obtain ⟨f, h, fr⟩ := property_of_field? host representation looked r
     exact ⟨f, .member e h, fr⟩
   obtain ⟨interp, found, denoted⟩ := Option.bind_eq_some_iff.mp denoted
   obtain ⟨⟨_, _⟩, looked, denoted⟩ := Option.bind_eq_some_iff.mp denoted
   obtain ⟨_, wd, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-  split at denoted <;> [skip; cases denoted]
-  rename_i same; subst same; cases denoted
+  split at denoted <;> [subst_vars; skip] <;> cases denoted
   obtain ⟨_, e, r⟩ := sound _ env _ _ rep own _ _ wd
   obtain ⟨fieldsHeld, _⟩ := env.declarations.2.1 _ interp found
   obtain ⟨f, h, fr⟩ := fieldsHeld _ _ name _ _ r looked
@@ -131,11 +129,10 @@ theorem soundAt_pair {lowering : Effect.TermContext} {fields : Option (String ×
   on_goal 1 => cases tf <;> try cases denoted
   on_goal 2 =>
     rw [Term.denote_pair] at denoted
-    split at denoted <;> [skip; cases denoted]
-    rename_i same; subst same
+    split at denoted <;> [subst_vars; cases denoted]
   all_goals
     obtain ⟨_, fd, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨_, sd, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+    obtain ⟨_, sd, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨fv, fe, fr⟩ := fs _ env.sub _ _ rep.sub own.1 _ _ fd
     obtain ⟨sv, se, sr⟩ := ss _ env.sub _ _ rep.sub (ownNames_append own.2) _ _ sd
   · exact ⟨_, .asConst (.array (.cons fe (.cons se .nil))), fv, sv, rfl, fr, sr⟩
@@ -191,15 +188,14 @@ theorem soundAt_construct {lowering : Effect.TermContext} {reference : Reference
     case recordCons => exact recorded _ _ _ _ denoted
     rename_i expected
     rw [Term.denote_construct_named] at denoted
-    split at denoted <;> [skip; cases denoted]
-    rename_i same; subst same
+    split at denoted <;> [subst_vars; cases denoted]
     obtain ⟨interpreted, found, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨_, fieldsDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+    obtain ⟨_, fieldsDenoted, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨evaluated, evaluatedProperties, fieldsRepresent⟩ :=
       evaluatesProperties_of_denoteFields host representation
         (forall₂_keeps_of_forall₂_sound_fields host representation env represented sounds own)
         fieldsDenoted
-    obtain ⟨_, called⟩ := env.declarations.2.1 reference interpreted found
+    obtain ⟨_, called⟩ := env.declarations.2.1 _ interpreted found
     obtain ⟨_, functionEvaluated, calls⟩ := called constructor emptyLowered
     exact evaluates_call host functionEvaluated (.cons (.object evaluatedProperties) .nil)
       (calls evaluated _ fieldsRepresent)
@@ -220,8 +216,7 @@ theorem soundAt_global {lowering : Effect.TermContext} {reference : Reference} {
       globalType value expression looked emptyLowered
     cases globalType with
     | function domains codomain =>
-      dsimp only at denoted; split at denoted <;> [skip; cases denoted]
-      rename_i same; subst same
+      dsimp only at denoted; split at denoted <;> [subst_vars; cases denoted]
       obtain ⟨rfl, rfl⟩ := denoteApplied_unit_eq denoted
       exact evaluates_call host evaluated .nil representsFunction.2.2
     | _ => cases denoted
@@ -244,8 +239,7 @@ theorem soundAt_global {lowering : Effect.TermContext} {reference : Reference} {
       cases globalType with
       | function domains codomain =>
         dsimp only at denoted
-        split at denoted <;> [skip; cases denoted]
-        rename_i same; subst same
+        split at denoted <;> [subst_vars; cases denoted]
         obtain ⟨_, representsCall⟩ := representsFunction
         obtain ⟨_, evaluatedAll, calls⟩ := calls_of_denoteApplied host representation
           (.cons first rest) denoted

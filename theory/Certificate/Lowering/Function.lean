@@ -54,7 +54,7 @@ theorem soundAt_applyMorphism {lowering : Effect.TermContext} {arrow argument : 
   cases arrowType with
   | morphism domain codomain =>
     obtain ⟨_, arrowDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨_, argumentDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+    obtain ⟨_, argumentDenoted, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨_, arrowEvaluated, arrowRepresents⟩ :=
       arrowSound _ env.sub _ _ represented.sub own.1 _ _ arrowDenoted
     obtain ⟨argumentValue, argumentEvaluated, argumentRepresents⟩ :=
@@ -77,7 +77,7 @@ theorem soundAt_morphism {lowering : Effect.TermContext} {function : Term}
   intro _ env _ _ represented own type meaning denoted
   cases type with
   | morphism domain codomain =>
-    obtain ⟨_, functionDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+    obtain ⟨_, functionDenoted, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨value, evaluated, represents⟩ :=
       sound _ env _ _ represented own _ _ functionDenoted
     refine ⟨value, evaluated, ?_⟩
@@ -107,61 +107,41 @@ theorem soundAt_lambda {lowering : Effect.TermContext} (readers : lowering.reade
   rename_i domains codomain
   refine ⟨_, .arrow, ?_⟩
   rcases shape with ⟨annotation, rfl, rfl⟩ | bindersLowered
-  · cases domains with
-    | nil => cases denoted
-    | cons domain restDomains =>
-      cases restDomains with
-      | cons head tail =>
-        simp only [Term.denote_lambda, denoteBinders_cons] at denoted
-        split at denoted <;> [skip; cases denoted]
-        obtain ⟨⟨_, _⟩, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-        obtain ⟨_, rd, _⟩ := Option.bind_eq_some_iff.mp denoted; cases rd
-      | nil =>
-        simp only [Term.denote_lambda, denoteBinders_cons, denoteBinders_nil] at denoted
-        split at denoted <;> [skip; cases denoted]
-        obtain ⟨⟨_, _⟩, ef, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-        obtain ⟨_, bd, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
-        cases domain <;> cases ef
-        obtain ⟨r, e, rep⟩ := sound _ env.sub _ _ represented
-          (by simpa [Pattern.names] using own.2) _ _ bd
-        exact ⟨fun _ _ _ _ _ _ ↦ ⟨r, .closure rfl (evaluatesBody _ _ e), rep⟩,
-          fun _ ↦ ⟨r, .closure rfl (evaluatesBody _ _ e), rep⟩⟩
+  · rcases domains with _ | ⟨domain, _ | _⟩
+    · cases denoted
+    · simp only [Term.denote_lambda, denoteBinders_cons, denoteBinders_nil] at denoted
+      split at denoted <;> [skip; cases denoted]
+      obtain ⟨⟨_, _⟩, ef, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      obtain ⟨_, bd, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
+      cases domain <;> cases ef
+      obtain ⟨r, e, rep⟩ := sound _ env.sub _ _ represented
+        (by simpa [Pattern.names] using own.2) _ _ bd
+      exact ⟨fun _ _ _ _ _ _ ↦ ⟨r, .closure rfl (evaluatesBody _ _ e), rep⟩,
+        fun _ ↦ ⟨r, .closure rfl (evaluatesBody _ _ e), rep⟩⟩
+    · simp only [Term.denote_lambda, denoteBinders_cons] at denoted
+      split at denoted <;> [skip; cases denoted]
+      obtain ⟨⟨_, _⟩, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      obtain ⟨_, rd, _⟩ := Option.bind_eq_some_iff.mp denoted; cases rd
   · have rf := representsFunction_of_binders host representation sound evaluatesBody
       (by subterm) (env.sub (namesSub := List.Subset.refl _)) (allParameters := parameters)
       (prefixArgs := []) (prefixBound := []) (fun _ ↦ by simp) (by simp) represented own.2 covered.1
       (by subterm) bindersLowered denoted
-    cases domains with
-    | nil => exact rf
-    | cons domain restDomains =>
-      cases domain <;> cases restDomains <;> try exact rf
-      refine ⟨rf, fun this ↦ ?_⟩
-      obtain ⟨res, hCall, hRes⟩ := rf .undefined () rfl this [] (.inl rfl)
-      cases bindersLowered with
-      | nil => cases denoted
-      | @cons b _ _ _ hFirst hRest =>
-        cases hRest with
-        | nil =>
-          obtain ⟨binding, _, bound, rfl⟩ := hFirst
-          cases hCall with
-          | host nc _ => exact absurd rfl (nc _ _ _)
-          | closure hBind hBody =>
-            refine ⟨res, .closure ?_ hBody, hRes⟩
-            cases hp : b.pattern with
-            | unit => simp [hp, Effect.bindingOf] at bound
-            | name _ =>
-              simp only [hp, Effect.bindingOf, pure, Except.pure, Except.ok.injEq] at bound
-              subst bound; simpa [bindParameters?] using hBind
-            | pair fields _ _ =>
-              cases fields <;>
-              · simp only [hp, Effect.bindingOf, except_bind_eq_ok, pure, Except.pure,
-                  Except.ok.injEq] at bound
-                obtain ⟨_, _, _, _, rfl⟩ := bound
-                simpa [bindParameters?] using hBind
-        | @cons b₂ _ l₁ _ _ _ =>
-          simp only [Term.denote_lambda, denoteBinders_cons] at denoted
-          split at denoted <;> [skip; cases denoted]
-          obtain ⟨⟨_, _⟩, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-          obtain ⟨_, rd, _⟩ := Option.bind_eq_some_iff.mp denoted; cases rd
+    rcases domains with _ | ⟨⟨⟩, _ | _⟩ <;> try exact rf
+    refine ⟨rf, fun this ↦ ?_⟩
+    obtain ⟨res, hCall, hRes⟩ := rf .undefined () rfl this [] (.inl rfl)
+    rcases bindersLowered with _ | @⟨b, _, _, _, ⟨binding, _, bound, rfl⟩, _ | _⟩
+    · cases denoted
+    · cases hCall with
+      | host nc _ => exact absurd rfl (nc _ _ _)
+      | closure hBind hBody =>
+        refine ⟨res, .closure ?_ hBody, hRes⟩
+        cases binding <;> try simpa [bindParameters?] using hBind
+        rcases hp : b.pattern with _ | ⟨_ | _, _, _⟩ | _ <;>
+          simp [hp, Effect.bindingOf, except_bind_eq_ok, pure, Except.pure] at bound
+    · simp only [Term.denote_lambda, denoteBinders_cons] at denoted
+      split at denoted <;> [skip; cases denoted]
+      obtain ⟨⟨_, _⟩, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
+      obtain ⟨_, rd, _⟩ := Option.bind_eq_some_iff.mp denoted; cases rd
 
 /-- The lowering without readers keeps the meaning of a binding of a value in a term where it keeps
 the meanings of both. -/
@@ -183,35 +163,25 @@ theorem soundAt_bind {lowering : Effect.TermContext} (readers : lowering.readers
   refine ⟨nofun, fun x member ↦ ?_, ?_⟩
   · change x ∈ declaredNames (.constant none false name none _ :: Effect.statementsOf rest)
       at member
-    simp only [declaredNames, List.mem_cons] at member
-    simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
-      decide_eq_false_iff_not]
-    rcases member with rfl | member
-    · exact ⟨List.mem_cons_self, fun _ own m ↦ own.1.1 (List.mem_append_right _ m)⟩
-    · obtain ⟨bound, absent⟩ := declared x member
-      exact ⟨List.mem_cons_of_mem _ (List.mem_append_right _ bound),
-        fun _ own m ↦ absent _ own.2 (List.mem_cons_of_mem _ (List.mem_append_right _ m))⟩
+    have := declared x
+    grind [Term.boundNames, Effect.ownNames, declaredNames]
   intro _ env context _ rep own type meaning denoted
   simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
     decide_eq_false_iff_not] at own
   obtain ⟨_, _, denoted⟩ := Option.bind_eq_some_iff.mp denoted
   obtain ⟨_, vd, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-  obtain ⟨_, td, denoted⟩ := Option.bind_eq_some_iff.mp denoted; cases denoted
+  obtain ⟨_, td, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
   have hNotDup := fun m ↦ (declared name m).2 _ own.2 List.mem_cons_self
   have hBlockedNames : ∀ b ∈ name :: JavaScript.declaredNames (Effect.statementsOf rest),
-      b ∈ (Term.bind name value term).boundNames := List.forall_mem_cons.mpr
-    ⟨List.mem_cons_self, fun b hr ↦ by simp [Term.boundNames, (declared b hr).1]⟩
+      b ∈ (Term.bind name value term).boundNames := by grind [Term.boundNames]
   have hBlockedCtx : ∀ b ∈ name :: JavaScript.declaredNames (Effect.statementsOf rest),
-      b ∉ context.map (·.1) := List.forall_mem_cons.mpr
-    ⟨fun m ↦ own.1.1 (List.mem_append_right _ m), fun b hr mc ↦
-      (declared b hr).2 _ own.2 (List.mem_cons_of_mem _ (List.mem_append_right _ mc))⟩
+      b ∉ context.map (·.1) := by grind
   obtain ⟨bound, ve, vr⟩ := vs _ (env.maskEnv host representation hBlockedNames).sub _ _
     (representsContext_mask host representation rep.sub hBlockedCtx) own.1.2 _ _ vd
   have extEnv := env.extend host representation (extra := [(name, bound)])
     (fun _ m ↦ by simp only [List.mem_singleton] at m; simp [m, Term.boundNames])
-  obtain ⟨res, e, r⟩ := ts _ extEnv.sub _ _
-    (representsContext_cons host representation rep.sub
-      vr) (ownNames_mono (List.cons_subset_cons name (List.subset_append_right _ _)) own.2) _ _ td
+  obtain ⟨res, e, r⟩ := ts _ extEnv.sub _ _ (representsContext_cons host representation rep.sub vr)
+    (ownNames_mono (List.cons_subset_cons name (List.subset_append_right _ _)) own.2) _ _ td
   exact ⟨res, .callParenthesized (.call (by simp) (by simp) .arrow .nil (.closure rfl
     (.block (.constant hNotDup ve (evaluatesStatements_of_evaluates host e))))), r⟩
 

@@ -195,23 +195,16 @@ theorem ruleBodyOf_eq {primitive : Primitive} {expressions : List TypeScript.Exp
     {body : TypeScript.Body} (lowered : Effect.ruleBodyOf primitive expressions = .ok body) :
     ∃ expression, Writes primitive expressions expression ∧ body = .expression expression := by
   unfold Effect.ruleBodyOf at lowered
-  cases ruled : Effect.rule primitive with
-  | unavailable _ => simp only [ruled] at lowered; cases lowered
-  | implemented template trust =>
-    cases instantiated : template.instantiate expressions with
-    | error failure => cases failure; simp only [ruled, instantiated] at lowered; cases lowered
-    | ok expression =>
-      simp only [ruled, instantiated, pure, Except.pure, Except.ok.injEq] at lowered
-      exact ⟨expression, ⟨template, trust, ruled, instantiated⟩, lowered.symm⟩
+  split at lowered <;> (try split at lowered) <;> cases lowered
+  exact ⟨_, ⟨_, _, ‹_›, ‹_›⟩, rfl⟩
 
 /-- The body of an arrow function gives the value that the expression it takes evaluates to. -/
 theorem evaluatesBody_of_evaluates {environment : Environment} {value : Value}
     {body : TypeScript.Body}
     (evaluated : Evaluates host environment (Effect.expressionOf body) value) :
     EvaluatesBody host environment body value := by
-  cases body with
-  | expression => exact .expression evaluated
-  | block => exact .block (evaluatesStatements_of_evaluates host evaluated)
+  cases body
+  exacts [.expression evaluated, .block (evaluatesStatements_of_evaluates host evaluated)]
 
 /-- The bodies of expressions are expressions. -/
 theorem expressionsOf_map (expressions : List TypeScript.Expression) :

@@ -53,9 +53,7 @@ theorem bind?_of_extend? {needed : String → Prop} :
       RepresentsContextOn host representation needed (bound ++ environment) extended
         (bindValues (x, values))
   | .name name, _, _, _, _, _, _, _, _, _, _, bound, extended, represents, represented => by
-    simp only [Effect.bindingOf, pure, Except.pure, Except.ok.injEq] at bound
-    subst bound
-    simp only [Pattern.extend?, Option.some.injEq] at extended
+    cases bound
     cases extended
     exact ⟨[(name, _)], rfl, by simp [Pattern.names],
       representsContext_cons host representation represented represents⟩
@@ -65,28 +63,20 @@ theorem bind?_of_extend? {needed : String → Prop} :
     simp only [Pattern.covered, Bool.and_eq_true] at covered
     simp only [Effect.bindingOf, except_bind_eq_ok, pure, Except.pure, Except.ok.injEq] at bound
     obtain ⟨firstBinding, firstBound, secondBinding, secondBound, rfl⟩ := bound
-    cases type with
-    | product typeFields firstType secondType =>
-      cases typeFields with
-      | some _ => simp [Pattern.extend?] at extended
-      | none =>
-      obtain ⟨⟨inner, bindFirst⟩, firstExtended, extended⟩ := Option.bind_eq_some_iff.mp extended
-      obtain ⟨⟨outer, bindSecond⟩, secondExtended, extended⟩ :=
-        Option.bind_eq_some_iff.mp extended
-      cases extended
-      obtain ⟨firstValue, secondValue, rfl, firstRepresents, secondRepresents⟩ := represents
-      obtain ⟨firstNames, firstBinds, firstNamed, firstRepresented⟩ :=
-        bind?_of_extend? covered.1 firstBound firstExtended firstRepresents represented
-      obtain ⟨secondNames, secondBinds, secondNamed, secondRepresented⟩ :=
-        bind?_of_extend? covered.2 secondBound secondExtended secondRepresents firstRepresented
-      refine ⟨secondNames ++ firstNames, ?_, ?_,
-        by simpa [List.append_assoc] using secondRepresented⟩
-      · simp [bind?, bindElements?, firstBinds, secondBinds]
-      · intro entry member
-        simp only [Pattern.names, List.mem_append] at member ⊢
-        exact member.elim (fun named ↦ .inr (secondNamed entry named))
-          (fun named ↦ .inl (firstNamed entry named))
-    | _ => nomatch extended
+    cases type <;> try cases extended
+    rename_i fields _ _ _ _
+    cases fields <;> [skip; simp [Pattern.extend?] at extended]
+    obtain ⟨⟨inner, bindFirst⟩, firstExtended, extended⟩ := Option.bind_eq_some_iff.mp extended
+    obtain ⟨⟨outer, bindSecond⟩, secondExtended, ⟨⟩⟩ := Option.bind_eq_some_iff.mp extended
+    obtain ⟨firstValue, secondValue, rfl, firstRepresents, secondRepresents⟩ := represents
+    obtain ⟨firstNames, firstBinds, firstNamed, firstRepresented⟩ :=
+      bind?_of_extend? covered.1 firstBound firstExtended firstRepresents represented
+    obtain ⟨secondNames, secondBinds, secondNamed, secondRepresented⟩ :=
+      bind?_of_extend? covered.2 secondBound secondExtended secondRepresents firstRepresented
+    refine ⟨secondNames ++ firstNames, ?_, ?_,
+      by simpa [List.append_assoc] using secondRepresented⟩
+    · simp [bind?, bindElements?, firstBinds, secondBinds]
+    · grind [Pattern.names]
   | .pair (some _) _ _, _, _, _, _, _, _, _, _, _, covered, _, _, _, _ => by
     simp [Pattern.covered] at covered
 
@@ -98,14 +88,11 @@ theorem lowerBinders_eq {typeContext : Effect.Context} :
     List.Forall₂ (fun binder parameter ↦ ∃ binding type,
       Effect.bindingOf binder.pattern = .ok binding ∧ parameter = .mk binding type) binders
       parameters
-  | [], _, lowered => by
-    simp only [Effect.lowerBinders, pure, Except.pure, Except.ok.injEq] at lowered
-    subst lowered; exact .nil
+  | [], _, lowered => Except.ok.inj lowered ▸ .nil
   | binder :: rest, _, lowered => by
     simp only [Effect.lowerBinders] at lowered
-    split at lowered
-    · cases lowered
-    simp only [except_bind_eq_ok, pure, Except.pure, Except.ok.injEq] at lowered
+    split at lowered <;>
+      simp only [except_bind_eq_ok, pure, Except.pure, Except.ok.injEq, reduceCtorEq] at lowered
     obtain ⟨binding, bound, parameters, loweredRest, rfl⟩ := lowered
     exact .cons ⟨binding, _, bound, rfl⟩ (lowerBinders_eq loweredRest)
 
@@ -141,24 +128,18 @@ private theorem extend?_names_subset {types : Types} :
     pattern.extend? types type context = some ⟨extended, f⟩ →
     ∀ x ∈ extended.map (·.1), x ∈ pattern.names ∨ x ∈ context.map (·.1)
   | .name bound, _, _, _, _, h, x, hx => by
-    simp only [Pattern.extend?, Option.some.injEq] at h; cases h
+    cases h
     simpa [Pattern.names] using hx
   | .pair fields first second, type, context, _, _, h, x, hx => by
     cases type with
     | product tf ft st =>
-      simp only [Pattern.extend?, bind, Option.bind] at h
+      simp only [Pattern.extend?] at h
       split at h <;> [skip; cases h]
-      cases hf : first.extend? types ft context with
-      | none => simp [hf] at h
-      | some inner =>
-        simp only [hf] at h
-        cases hs : second.extend? types st inner.1 with
-        | none => simp [hs] at h
-        | some outer =>
-          simp only [hs, pure, Option.some.injEq] at h; cases h
-          rcases extend?_names_subset hs x hx with h2 | hi
-          · exact .inl (List.mem_append_right _ h2)
-          · exact (extend?_names_subset hf x hi).imp (List.mem_append_left _) id
+      obtain ⟨inner, hf, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨outer, hs, ⟨⟩⟩ := Option.bind_eq_some_iff.mp h
+      rcases extend?_names_subset hs x hx with h2 | hi
+      · exact .inl (List.mem_append_right _ h2)
+      · exact (extend?_names_subset hf x hi).imp (List.mem_append_left _) id
     | _ => cases h
   | .unit, type, _, _, _, h, _, hx => by
     cases type <;> cases h
@@ -217,21 +198,14 @@ theorem representsFunction_of_binders {lowering : Effect.TermContext}
     rw [denoteBinders_cons] at denoted
     split at denoted <;> [skip; cases denoted]
     obtain ⟨⟨extended, bindValues⟩, extendedFound, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨restMeaning, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    cases denoted
+    obtain ⟨restMeaning, restDenoted, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
     intro argument x argumentRepresents
     obtain ⟨boundEnvironment, binds, boundNamed, extendedRepresented⟩ :=
       bind?_of_extend? host representation covered.1 bound extendedFound argumentRepresents
         represented
     have ownNext : Effect.ownNames
         ((rest.flatMap fun b ↦ b.pattern.names) ++ extended.map (·.1)) term :=
-      ownNames_mono (fun y hy ↦ by
-        simp only [List.flatMap_cons, List.mem_append] at hy ⊢
-        rcases hy with hr | he
-        · exact .inl (.inr hr)
-        · rcases extend?_names_subset extendedFound y he with hb | hc
-          · exact .inl (.inl hb)
-          · exact .inr hc) own
+      ownNames_mono (fun y hy ↦ by grind [extend?_names_subset extendedFound y]) own
     refine representsFunction_of_binders sound evaluatesBody bodyNamesSub env
       (prefixArgs := prefixArgs ++ [argument])
       (prefixBound := boundEnvironment ++ prefixBound) ?_ ?_
@@ -241,9 +215,7 @@ theorem representsFunction_of_binders {lowering : Effect.TermContext}
       rw [List.append_assoc, List.singleton_append, bindsPrefix (argument :: trailing),
         bindParameters?_cons_of_bind? binds]
       cases bindParameters? restParameters trailing <;> simp [List.append_assoc]
-    · intro entry member
-      exact (List.mem_append.mp member).elim (fun h ↦ bindersNamesSub.1 (boundNamed entry h))
-        (prefixNamed entry)
+    · grind
   | [], [], _, _, _, _, .cons _ _, _, _, _, _, _, _, _, _, _, denoted
   | _ :: _, _ :: _, _, _, _, _, .nil, _, _, _, _, _, _, _, _, _, denoted => by cases denoted
   | [], _ :: _, _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _

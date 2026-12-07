@@ -82,8 +82,7 @@ theorem evaluatesAll_of_denoteElements {environment : Environment} {context : Co
   | [], [], _, .nil, denoted => by cases denoted; exact ⟨[], .nil, .nil⟩
   | _ :: _, _ :: _, _, .cons keeps keepsRest, denoted => by
     obtain ⟨first, firstDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨rest, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    cases denoted
+    obtain ⟨rest, restDenoted, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨value, evaluated, represents⟩ := keeps item first firstDenoted
     obtain ⟨elements, evaluatedAll, representsAll⟩ :=
       evaluatesAll_of_denoteElements keepsRest restDenoted
@@ -145,15 +144,13 @@ theorem evaluatesProperties_of_denoteFields {environment : Environment} {context
   | (name, term) :: _, _ :: _, (field, type) :: declared, _,
     .cons ⟨expression, rfl, keeps⟩ keepsRest, denoted => by
     rw [Term.denoteFields_cons] at denoted
-    split at denoted <;> [skip; cases denoted]
-    rename_i same; subst same
+    split at denoted <;> [subst_vars; cases denoted]
     obtain ⟨firstMeaning, firstDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    obtain ⟨restMeaning, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-    cases denoted
+    obtain ⟨restMeaning, restDenoted, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨value, evaluated, represents⟩ := keeps type firstMeaning firstDenoted
     obtain ⟨rest, evaluatedRest, representsRest⟩ :=
       evaluatesProperties_of_denoteFields keepsRest restDenoted
-    exact ⟨(name, value) :: rest, .cons evaluated evaluatedRest, rfl, represents, representsRest⟩
+    exact ⟨(_, value) :: rest, .cons evaluated evaluatedRest, rfl, represents, representsRest⟩
   | _ :: _, _ :: _, [], _, _, denoted => by cases denoted
 
 /-- A literal object whose properties take distinct names holds every property of the list of its
@@ -226,11 +223,9 @@ theorem evaluatesProperties_of_denoteRecord {environment : Environment} {context
       obtain ⟨expression, rfl, keep⟩ := head
       obtain ⟨name, term⟩ := pair
       rw [Term.denoteRecord_cons] at denoted
-      split at denoted <;> [skip; cases denoted]
-      rename_i same; subst same
+      split at denoted <;> [subst_vars; cases denoted]
       obtain ⟨firstMeaning, firstDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-      obtain ⟨restMeaning, restDenoted, denoted⟩ := Option.bind_eq_some_iff.mp denoted
-      cases denoted
+      obtain ⟨restMeaning, restDenoted, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
       obtain ⟨value, evaluated, represents⟩ := keep type firstMeaning firstDenoted
       obtain ⟨rest, evaluatedRest, named, representsRest⟩ :=
         evaluatesProperties_of_denoteRecord keepsRest restDenoted

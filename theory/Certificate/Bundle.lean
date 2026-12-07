@@ -100,13 +100,9 @@ private theorem calls_of_primitive {function : Value} {names : List String}
     exact evaluatesProperties_fields host (by simp [List.lookup])
       (.cons pipeEvaluated (.computed brandEvaluated brandEvaluated .nil)) held
   · have named' : entry.1 ∈ names := named ▸ List.mem_map_of_mem member
-    have notKey : entry.1 ≠ key := fun same ↦ keyAbsent (same ▸ named')
-    have notPipe : entry.1 ≠ "pipe" := fun same ↦ pipeAbsent (same ▸ named')
+    have := held entry member
     change List.lookup _ _ = _
-    simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
-      List.cons_append, List.lookup, beq_eq_false_iff_ne.mpr notKey,
-      beq_eq_false_iff_ne.mpr notPipe]
-    exact held entry member
+    grind [List.lookup]
 
 /-- A bundled structure is represented in an environment where the constructor that the lowering
 calls on the object of its fields evaluates to the primitive constructor that the translator
@@ -134,11 +130,8 @@ private theorem rootMember_cons_fields {environment : Environment} {object value
       ∃ symbol, expression = .symbol symbol)
     (eval : Evaluates host environment expression value) :
     Evaluates host (("fields", object) :: environment) expression value := by
-  rcases form with ⟨name, neFields, rfl⟩ | ⟨symbol, rfl⟩
-  · cases eval with
-    | identifier looked =>
-      exact .identifier (by simp only [List.lookup, beq_eq_false_iff_ne.mpr neFields, looked])
-  · cases eval; exact .symbol
+  rcases form with ⟨name, neFields, rfl⟩ | ⟨symbol, rfl⟩ <;> cases eval
+  exacts [.identifier (by simp [List.lookup, beq_eq_false_iff_ne.mpr neFields, *]), .symbol]
 
 /-- The declaration of the primitive constructor of a bundled structure that the translator writes
 gives the primitive constructor of the names of the fields of the structure, whether the structure
@@ -167,17 +160,14 @@ theorem primitive_of_declares {context : Effect.Context} {reference : Reference}
     split
     exacts [.inl ⟨member, neF, rfl⟩, .inr ⟨_, rfl⟩]
   unfold Effect.primitiveOf Effect.fieldsArrow at declared
-  cases declared with
-  | constant arrow =>
-    cases arrow
-    refine ⟨_, _, _, _, key, rfl, pipeAbsent, keyAbsent, fun object ↦ ?_⟩
-    cases root with
-    | own _ _ =>
-      exact ⟨⟨pipeValue, rootMember_cons_fields host (.inl ⟨_, (neFields reference).1, rfl⟩) piped⟩,
-        rootMember_cons_fields host (.inl ⟨_, (neFields reference).2, rfl⟩) branded⟩
-    | label label _ =>
-      exact ⟨⟨pipeValue, rootMember_cons_fields host
-          (memberForm _ (neFields label).1 label) piped⟩,
-        rootMember_cons_fields host (memberForm _ (neFields label).2 label) branded⟩
+  rcases declared with ⟨⟨⟩⟩
+  refine ⟨_, _, _, _, key, rfl, pipeAbsent, keyAbsent, fun object ↦ ?_⟩
+  cases root with
+  | own _ _ =>
+    exact ⟨⟨pipeValue, rootMember_cons_fields host (.inl ⟨_, (neFields reference).1, rfl⟩) piped⟩,
+      rootMember_cons_fields host (.inl ⟨_, (neFields reference).2, rfl⟩) branded⟩
+  | label label _ =>
+    exact ⟨⟨pipeValue, rootMember_cons_fields host (memberForm _ (neFields label).1 label) piped⟩,
+      rootMember_cons_fields host (memberForm _ (neFields label).2 label) branded⟩
 
 end Translator.Certificate

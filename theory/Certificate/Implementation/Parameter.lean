@@ -78,12 +78,8 @@ theorem lowerBinders_names {typeContext : Effect.Context} :
         .ok (parameters.map fun parameter ↦ .mk (.identifier parameter) none)
   | [], _ => rfl
   | parameter :: rest, valid => by
-    have pValid := valid parameter (List.mem_cons_self ..)
-    have rValid : ∀ p ∈ rest, TypeScript.isForbiddenBinder p = false :=
-      fun p m ↦ valid p (List.mem_cons_of_mem _ m)
-    simp only [List.map_cons, Effect.lowerBinders, Pattern.names, List.any_cons, List.any_nil,
-      Bool.or_false, pValid, Bool.false_eq_true, ↓reduceIte, Effect.bindingOf, Option.map_none,
-      lowerBinders_names rValid, bind, Except.bind, pure, Except.pure]
+    simp [Effect.lowerBinders, Pattern.names, valid parameter List.mem_cons_self, Effect.bindingOf,
+      lowerBinders_names fun p m ↦ valid p (.tail _ m), bind, Except.bind, pure, Except.pure]
 
 /-- The patterns of parameters that bind names in order. -/
 def Named (names : List String) (parameters : List TypeScript.Parameter) : Prop :=
@@ -98,9 +94,8 @@ theorem named_zip_map {f : String × TypeScript.Parameter → TypeScript.Paramet
       names.length ≤ parameters.length → Named names ((names.zip parameters).map f)
   | [], _, _ => .nil
   | _ :: _, [], length => by simp at length
-  | name :: _, parameter :: _, length => by
-    obtain ⟨type, same⟩ := named name parameter
-    exact .cons ⟨type, same⟩ (named_zip_map named (by simpa using length))
+  | name :: _, parameter :: _, length =>
+    .cons (named name parameter) (named_zip_map named (by simpa using length))
 
 /-- Parameters that bind names in order bind them to as many leading arguments, ignoring any
 trailing arguments, the name bound last first. -/
@@ -149,10 +144,10 @@ theorem representsFunction_map {source : List Value → List Value → Value} {t
       RepresentsFunction host representation (SemanticTypes.ofList types) true target
         arguments codomain (Represents host representation codomain) f
   | [], consumed, arguments, _, transfer, represented, represents => fun this extra _ ↦ by
-    have rep : List.Forall₂ (fun t a ↦ ∃ x, Represents host representation t a x)
-        (consumed ++ []) arguments := by simpa using represented
-    obtain ⟨result, called, resultRep⟩ := represents arguments extra rep this extra (.inl rfl)
-    exact ⟨result, transfer arguments rep this extra result called, resultRep⟩
+    rw [List.append_nil] at transfer represents
+    obtain ⟨result, called, resultRep⟩ :=
+      represents arguments extra represented this extra (.inl rfl)
+    exact ⟨result, transfer arguments represented this extra result called, resultRep⟩
   | type :: rest, consumed, arguments, _, transfer, represented, represents =>
     fun argument x argRep ↦
       representsFunction_map (consumed := consumed ++ [type])
@@ -222,10 +217,7 @@ theorem evaluatesStatements_unpack {argsName : String} {values : List Value}
   | name :: tail, k, env, looked, absent, nodup, disjoint, bounds, evaluated => by
     obtain ⟨notTail, tailNodup⟩ := List.nodup_cons.mp nodup
     have hlt : k < values.length := by simp at bounds; omega
-    have hdrop : values.drop k = values[k] :: values.drop (k + 1) :=
-      (List.cons_getElem_drop_succ (h := hlt)).symm
-    have hget : values.getD k .undefined = values[k] := by
-      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
+    have hget : values.getD k .undefined = values[k] := by simp [hlt]
     simp only [List.zipIdx_cons, List.map_cons, List.cons_append]
     refine .constant
       (by rw [declaredNames_unpack]; exact List.not_mem_append notTail (disjoint name (.head _)))
@@ -235,8 +227,8 @@ theorem evaluatesStatements_unpack {argsName : String} {values : List Value}
         (by simp [List.lookup, beq_eq_false_iff_ne.mpr (List.ne_of_not_mem_cons absent), looked])
         (absent <| List.mem_cons_of_mem _ ·) tailNodup
         (fun n mn ↦ disjoint n (List.mem_cons_of_mem _ mn)) (by simp at bounds; omega) ?_)
-    rwa [hdrop, List.zip_cons_cons, List.reverse_cons, List.append_assoc, List.singleton_append]
-      at evaluated
+    rwa [← List.cons_getElem_drop_succ (h := hlt), List.zip_cons_cons, List.reverse_cons,
+      List.append_assoc, List.singleton_append] at evaluated
 
 /-- Parameters that bind names that strict-mode JavaScript takes for bindings in order declare no
 type of {lit}`this` by the first of them. -/
@@ -244,21 +236,16 @@ theorem ne_this_of_named {names : List String} {parameters : List TypeScript.Par
     (named : Named names parameters)
     (valid : ∀ name ∈ names, TypeScript.isForbiddenBinder name = false) :
     ∀ type rest, parameters ≠ .mk (.identifier "this") type :: rest := by
-  intro type rest same; subst same
-  cases named with
-  | cons head _ =>
-    obtain ⟨_, same⟩ := head; cases same
-    exact absurd (valid _ List.mem_cons_self) (by decide)
+  rintro type rest rfl
+  rcases named with _ | ⟨⟨_, ⟨⟩⟩, _⟩
+  exact absurd (valid _ List.mem_cons_self) (by decide)
 
 /-- The parameters of a function of a form other than the plain one are not the one value of the
 type of one value alone. -/
 theorem isUnitParameters_eq_false_of_formOf_ne_plain {parameters : List NamedType}
     {result : TypeTerm} (h : Effect.formOf parameters result ≠ .plain) :
     Effect.isUnitParameters parameters = false := by
-  rcases parameters with _ | ⟨⟨_, t⟩, _ | _⟩
-  · rfl
-  · cases t with | unit => exact absurd rfl h | _ => rfl
-  · simp [Effect.isUnitParameters]
+  rcases parameters with _ | ⟨⟨_, ⟨⟩⟩, _ | _⟩ <;> simp_all [Effect.isUnitParameters, Effect.formOf]
 
 /-- The signature of a function takes a parameter of TypeScript for every parameter, except for a
 function of the one value of the type of one value alone, which takes none. -/

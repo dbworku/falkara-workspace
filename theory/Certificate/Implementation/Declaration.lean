@@ -9,7 +9,6 @@ public import Certificate.Implementation.Parameter
 public import Certificate.Lowering.Sound
 public import Translator.Target.Effect.Body
 
-import Batteries.Tactic.SeqFocus
 import Certificate.Implementation.Shape
 import Certificate.Lowering
 
@@ -106,51 +105,39 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     intro baseEnv written parameters bEnv final finished
     cases bodyParams : body.parameters with
     | nil =>
-      cases types with
-      | cons => simp [bodyParams] at typed
-      | nil =>
-        have bodyLambdaEq : body.lambda = body.term := by simp [Body.lambda, bodyParams]
-        rw [bodyLambdaEq] at covered free assumed bEnv denoted
-        obtain ⟨value, evaluated, represents⟩ := computes_of_lowerBody host representation rfl
-          covered free lowered assumed bEnv.1 bEnv.2.1 bEnv.2.2
-          (representsContext_nil host representation)
-          (by simpa [bodyParams] using ownParams) denoted
-        intro _ _ _
-        have writtenNil : written = [] := by rw [bodyParams] at parameters; cases parameters; rfl
-        have eb : EvaluatesBody host ((body.parameters.zip []).reverse ++ baseEnv) inner value := by
-          simpa [bodyParams] using evaluated
-        exact ⟨value, .closure (bound := []) (by simp [writtenNil, bindParameters?])
-          (by simpa [bodyParams] using finished [] .nil value eb), represents⟩
+      obtain rfl : types = [] := by simpa [bodyParams] using typed
+      have lambdaTerm : body.lambda = body.term := by simp [Body.lambda, bodyParams]
+      rw [lambdaTerm] at covered free assumed bEnv denoted
+      obtain ⟨value, evaluated, represents⟩ := computes_of_lowerBody host representation rfl
+        covered free lowered assumed bEnv.1 bEnv.2.1 bEnv.2.2
+        (representsContext_nil host representation) (by simpa [bodyParams] using ownParams) denoted
+      rw [bodyParams] at parameters finished
+      cases parameters
+      exact fun _ _ _ ↦ ⟨value, .closure (bound := []) rfl
+        (finished [] .nil value (by simpa using evaluated)), represents⟩
     | cons first rest =>
-      cases types with
-      | nil => simp [bodyParams] at typed
-      | cons firstType restTypes =>
-        have loweredLambda : Effect.lowerBody ctx body.lambda =
-            .ok (.expression (.arrow []
-              (body.parameters.map fun parameter ↦ .mk (.identifier parameter) none) .inline none
-              inner)) := by
-          have binders := lowerBinders_names (typeContext :=
-            { theory := context.theory, mainModule := Lean.Name.anonymous, channels := false })
-            (bodyParams ▸ allValid)
-          simp only [List.map_cons] at binders
-          rw [Body.lambda, bodyParams]
-          simp only [ctx, List.map_cons, Effect.lowerBody, List.filter_nil, Option.filter_none,
-            Option.map_none, binders, lowered, bind, Except.bind, pure, Except.pure]
-        have ownLambda : Effect.ownNames [] body.lambda := by
-          rw [Body.lambda, bodyParams]
-          have hFlat : List.flatMap (fun a : String ↦ [a]) rest = rest := by simp
-          simp only [Effect.ownNames, List.map_cons, List.flatMap_cons, List.flatMap_map,
-            Pattern.names, hFlat, List.cons_append, List.nil_append, List.append_nil,
-            Bool.and_eq_true, decide_eq_true_eq]
-          exact ⟨by rwa [← bodyParams], by rwa [← bodyParams]⟩
-        obtain ⟨_, evaluated, represents⟩ := computes_of_lowerBody host representation rfl
-          covered free loweredLambda assumed bEnv.1 bEnv.2.1 bEnv.2.2
-          (representsContext_nil host representation) ownLambda denoted
-        rcases evaluated with ⟨⟨⟩⟩
-        exact representsFunction_of_closure host representation
-          (List.forall₂_map_right_iff.mpr (List.forall₂_same.mpr fun _ _ ↦ ⟨none, rfl⟩))
-          parameters typed finished
-          (representsFunction_of_represents host representation represents)
+      obtain ⟨_, _, rfl⟩ := List.exists_cons_of_length_eq_add_one (bodyParams ▸ typed)
+      have loweredLambda : Effect.lowerBody ctx body.lambda =
+          .ok (.expression (.arrow []
+            (body.parameters.map fun parameter ↦ .mk (.identifier parameter) none) .inline none
+            inner)) := by
+        have binders := lowerBinders_names (typeContext :=
+          { theory := context.theory, mainModule := Lean.Name.anonymous, channels := false })
+          (bodyParams ▸ allValid)
+        simp only [List.map_cons] at binders
+        rw [Body.lambda, bodyParams]
+        simp [ctx, Effect.lowerBody, binders, lowered, bind, Except.bind, pure, Except.pure]
+      have ownLambda : Effect.ownNames [] body.lambda := by
+        rw [Body.lambda, bodyParams]
+        simp_all [Effect.ownNames, Pattern.names, List.flatMap_map]
+      obtain ⟨_, evaluated, represents⟩ := computes_of_lowerBody host representation rfl
+        covered free loweredLambda assumed bEnv.1 bEnv.2.1 bEnv.2.2
+        (representsContext_nil host representation) ownLambda denoted
+      rcases evaluated with ⟨⟨⟩⟩
+      exact representsFunction_of_closure host representation
+        (List.forall₂_map_right_iff.mpr (List.forall₂_same.mpr fun _ _ ↦ ⟨none, rfl⟩))
+        parameters typed finished
+        (representsFunction_of_represents host representation represents)
   have mkRep : ∀ {types : List SemanticType} {value : Value}
       {f : (SemanticTypes.ofList types).Denotation interpretation.types
         (result.Denotation interpretation.types)},
@@ -162,30 +149,23 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
         | _, _ => True) →
       Represents host representation (.function (.ofList types) result) value f := by
     intro ts _ _ rf hNil
-    cases ts with
-    | nil => exact rf
-    | cons d rest => cases d <;> cases rest <;> first | exact ⟨rf, hNil⟩ | exact rf
+    rcases ts with _ | ⟨⟨⟩, _ | _⟩ <;> first | exact ⟨rf, hNil⟩ | exact rf
   have baseEnv : Declarations host representation ctx body.lambda.globals environment :=
     ⟨named, structured, bundled⟩
   cases shape with
   | plain _ _ parameters eq =>
     subst eq; have rf := closureAt environment _ parameters baseEnv _ fun _ _ _ e ↦ e
     refine ⟨_, .constant .arrow, mkRep rf ?_⟩
-    rcases types with _ | ⟨d, _ | _⟩
-    · trivial
-    · cases d <;> try trivial
-      intro this
-      obtain ⟨res, hCall, hRes⟩ := rf .undefined () rfl this [] (.inl rfl)
-      rcases bp : body.parameters with _ | ⟨p, _ | _⟩
-      · simp [bp] at typed
-      · rw [bp] at parameters
-        rcases parameters with _ | ⟨⟨_, rfl⟩, _ | _⟩
-        cases hCall with
-        | host nc _ => exact absurd rfl (nc _ _ _)
-        | closure hBind hBody =>
-          exact ⟨res, .closure (by simpa [bindParameters?, bind?] using hBind) hBody, hRes⟩
-      · simp [bp] at typed
-    · cases d <;> trivial
+    rcases types with _ | ⟨⟨⟩, _ | _⟩ <;> try trivial
+    intro this
+    obtain ⟨res, hCall, hRes⟩ := rf .undefined () rfl this [] (.inl rfl)
+    rcases bp : body.parameters with _ | ⟨p, _ | _⟩ <;> simp [bp] at typed
+    rw [bp] at parameters
+    rcases parameters with _ | ⟨⟨_, rfl⟩, _ | _⟩
+    cases hCall with
+    | host nc _ => exact absurd rfl (nc _ _ _)
+    | closure hBind hBody =>
+      exact ⟨res, .closure (by simpa [bindParameters?, bind?] using hBind) hBody, hRes⟩
   | unit hUnit param bp eq =>
     subst eq; obtain rfl := unitParam hUnit
     have hLam : body.lambda = .lambda [⟨.name param, none⟩] body.term := by simp [Body.lambda, bp]
@@ -195,8 +175,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
       simp only [Term.captureFree, Term.boundNames, Term.readNames, Term.globals, List.all_eq_true]
         at free ⊢
       exact fun b hb ↦ free b (List.mem_append_right _ hb)
-    obtain ⟨bodyMeaning, bodyDenoted, hEq⟩ := Option.bind_eq_some_iff.mp denoted
-    cases hEq
+    obtain ⟨bodyMeaning, bodyDenoted, ⟨⟩⟩ := Option.bind_eq_some_iff.mp denoted
     have ownTerm : Effect.ownNames [param] body.term := by rwa [← bp]
     refine ⟨_, .constant .arrow, ?_⟩
     suffices ∃ v, EvaluatesBody host environment
@@ -229,8 +208,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     · simp only [hMentions, Bool.false_eq_true, ↓reduceIte]
       have repOn : RepresentsContextOn host representation (fun n ↦ body.term.mentions n = true)
           environment [(param, .unit)] ((), ()) := fun name _ _ used looked ↦ by
-        simp only [Context.lookup?] at looked; split at looked <;> [skip; cases looked]
-        rename_i same; subst same; exact absurd used hMentions
+        grind [Context.lookup?]
       exact computes_of_lowerBody host representation rfl covered.2 freeTerm
         lowered assumed baseEnv.1 baseEnv.2.1 baseEnv.2.2 repOn ownTerm bodyDenoted (fun _ h ↦ h)
   | dual isDual ge2 written parameters kept ownKept eq =>
@@ -242,11 +220,8 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     refine ⟨_, .function (by simp), mkRep (representsFunction_map host representation
       (source := fun args extra ↦
         .closure (("args", .array (args ++ extra)) :: environment) written inner)
-      (consumed := []) ?_ .nil ?_) (by
-        rcases types with _ | ⟨d, _ | _⟩
-        · trivial
-        · cases d <;> (simp at typed; omega)
-        · cases d <;> trivial)⟩
+      (consumed := []) ?_ .nil ?_)
+      (by rcases types with _ | ⟨⟨⟩, _ | _⟩ <;> first | trivial | grind)⟩
     · intro allArgs rep _ extra res called
       have lenEq : allArgs.length = body.parameters.length := rep.length_eq.symm.trans typed
       cases called with
@@ -279,11 +254,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     subst eq; refine ⟨_, .function (ne_this_of_named parameters allValid),
       mkRep (closureAt environment _ parameters baseEnv _
       fun arguments represented value evaluated ↦ ?_) (by
-        rcases types with _ | ⟨d, _ | _⟩
-        · trivial
-        · cases d <;> try trivial
-          obtain ⟨_, h | h⟩ := streamed isPipeable <;> cases h
-        · cases d <;> trivial)⟩
+        rcases types with _ | ⟨⟨⟩, _ | _⟩ <;> first | trivial | grind)⟩
     obtain ⟨argument, lastArgument, _, rfl⟩ :=
       host_of_forall₂ host representation represented (streamed isPipeable)
     have lastInner : last ∉ declaredNames (Effect.statementsOf inner) :=

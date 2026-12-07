@@ -7,8 +7,6 @@ module
 
 public import Certificate.Lowering.Sound
 
-import Batteries.Tactic.SeqFocus
-
 import all Translator.Target.Effect.Declaration
 import all Translator.Target.Effect.Term
 
@@ -60,8 +58,7 @@ theorem ownNames_mono : ∀ {term : Term} {s₁ s₂ : List String},
     exact ⟨ownNames_mono sub h.1, ownNamesAll_mono (append_subset_append sub) h.2⟩
   | .lambda binders body _, _, _, sub, h => by
     simp only [Effect.ownNames, Bool.and_eq_true] at h ⊢
-    exact ⟨h.1, ownNames_mono (fun x hx ↦ (List.mem_append.mp hx).elim
-      (List.mem_append_left _) (fun m ↦ List.mem_append_right _ (sub m))) h.2⟩
+    exact ⟨h.1, ownNames_mono (append_subset_append sub) h.2⟩
   | .bind name value body, _, _, sub, h => by
     simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
       decide_eq_false_iff_not] at h ⊢
@@ -170,8 +167,7 @@ theorem representsContext_cons {needed : String → Prop} {environment : Environ
     simp only [Context.lookup?, ite_true, Option.some.injEq] at looked
     cases looked; exact ⟨value, by simp, represents⟩
   · simp only [Context.lookup?, same, ite_false, Option.map_eq_some_iff] at looked
-    obtain ⟨⟨innerType, inner⟩, innerLooked, equal⟩ := looked
-    cases equal
+    obtain ⟨⟨innerType, inner⟩, innerLooked, ⟨⟩⟩ := looked
     obtain ⟨bound, boundLooked, boundRepresents⟩ :=
       represented found innerType inner hNeeded innerLooked
     exact ⟨bound, by simp [List.lookup, boundLooked, beq_eq_false_iff_ne.mpr (Ne.symm same)],
@@ -184,9 +180,8 @@ theorem lookup_append_of_absent {name : String} {environment : Environment} :
       (scope ++ environment).lookup name = environment.lookup name
   | [], _ => rfl
   | (key, value) :: _, absent => by
-    have differ : key ≠ name := absent (key, value) List.mem_cons_self
-    simp only [List.cons_append, List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm differ)]
-    exact lookup_append_of_absent fun entry member ↦ absent entry (List.mem_cons_of_mem _ member)
+    simp [List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm (absent _ List.mem_cons_self)),
+      lookup_append_of_absent fun entry member ↦ absent entry (.tail _ member)]
 
 /-- Masking no names leaves an environment unchanged. -/
 theorem mask_nil (environment : Environment) : mask [] environment = environment := by
@@ -209,15 +204,8 @@ theorem lookup_mask_of_absent {blocked : List String} {name : String} (absent : 
     ∀ {environment : Environment}, (mask blocked environment).lookup name = environment.lookup name
   | [] => rfl
   | (key, value) :: rest => by
-    simp only [mask, List.filter_cons]
-    by_cases h : key ∈ blocked
-    · have hne : (name == key) = false := beq_eq_false_iff_ne.mpr fun same ↦ absent (same ▸ h)
-      simp only [List.contains_iff_mem.mpr h, Bool.not_true, List.lookup, hne]
-      exact lookup_mask_of_absent absent
-    · have hc : blocked.contains key = false :=
-        Bool.eq_false_iff.mpr fun hm ↦ h (List.contains_iff_mem.mp hm)
-      simp only [hc, Bool.not_false, ↓reduceIte, List.lookup]
-      split <;> [rfl; exact lookup_mask_of_absent absent]
+    have := lookup_mask_of_absent absent (environment := rest)
+    by_cases h : key ∈ blocked <;> grind [mask, List.lookup]
 
 /-- Masking names absent from a context preserves {name}`RepresentsContextOn`. -/
 theorem representsContext_mask {needed : String → Prop} {environment : Environment}
@@ -235,8 +223,8 @@ theorem representsContext_mask {needed : String → Prop} {environment : Environ
       by_cases same : bound = name
       · subst same; exact List.mem_cons_self
       · simp only [Context.lookup?, same, ite_false, Option.map_eq_some_iff] at looked
-        obtain ⟨⟨_, inner⟩, innerLooked, equal⟩ := looked
-        cases equal; exact List.mem_cons_of_mem _ (ih inner innerLooked)
+        obtain ⟨⟨_, inner⟩, innerLooked, ⟨⟩⟩ := looked
+        exact List.mem_cons_of_mem _ (ih inner innerLooked)
   obtain ⟨bound, boundLooked, boundRep⟩ := represented name type get hNeeded looked
   exact ⟨bound, (lookup_mask_of_absent fun h ↦ disjoint name h inCtx).trans boundLooked, boundRep⟩
 
@@ -267,8 +255,7 @@ theorem EnvAssumptions.extend {lowering primitives globals names environment}
     EnvAssumptions host representation lowering primitives globals names (extra ++ environment) :=
   ⟨env.assumed, fun scope blocked inside hb ↦ by
     rw [mask_append, ← List.append_assoc]
-    exact env.declared _ blocked (fun entry member ↦ (List.mem_append.mp member).elim
-      (inside entry) fun hm ↦ inNames entry (List.mem_of_mem_filter hm)) hb⟩
+    exact env.declared _ blocked (by grind [mask]) hb⟩
 
 /-- Masking names of a list keeps the assumptions over the list. -/
 theorem EnvAssumptions.maskEnv {lowering primitives globals names environment}
