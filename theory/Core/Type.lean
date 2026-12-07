@@ -6,7 +6,7 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Core.Reference
-public import Core.Vocabulary
+public import Core.Vocabulary -- shake: keep
 
 /-!
 # Type

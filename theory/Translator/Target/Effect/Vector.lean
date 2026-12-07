@@ -5,11 +5,11 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+
 public import Core.Specification
 public import Translator.Target.Effect.Term
 
 import Binding.Effect.Harness
-import Binding.Effect.Rules
 import TypeScript.Imports
 
 /-!

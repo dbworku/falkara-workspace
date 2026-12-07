@@ -7,5 +7,7 @@ public import Core.Reference
 public import Core.References
 public import Core.Specification
 public import Core.Term
+public import Core.Term.Simplification
 public import Core.Type
 public import Core.Vocabulary
+public import Core.Vocabulary.Former

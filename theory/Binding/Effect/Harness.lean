@@ -5,7 +5,7 @@ Authors: Filip Falcon
 -/
 module
 
-public import TypeScript.Syntax
+public import TypeScript.Syntax -- shake: keep
 
 import Core.Command
 

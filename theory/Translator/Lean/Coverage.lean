@@ -6,7 +6,7 @@ Authors: Filip Falcon
 module
 
 public import Translation.Rule
-public import Translator.Refusal
+public import Translator.Refusal -- shake: keep
 
 import Lean.Meta.Instances
 

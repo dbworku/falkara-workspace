@@ -6,7 +6,7 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Core.Type
-public import TypeScript.Syntax
+public import TypeScript.Syntax -- shake: keep
 
 import Translator.Path
 import TypeScript.Name

@@ -12,7 +12,7 @@ import Design.Elaborate.Wiring
 import Design.Program
 import Palette.Operations
 import Palette.Theory
-import Translator.Translate
+import Translator.Translate.Declaration
 import TypeScript.Print
 
 /-!

@@ -4,6 +4,7 @@ public meta import Translation.Rule
 public meta import Translator.Lean.Term
 public meta import Translator.Target.Effect.Term
 public meta import TypeScript.Print
+meta import Core.Term.Simplification
 import Binding.Effect.Simulation.Coalgebra
 import Binding.Effect.Simulation.Coalgebra.MealyMachine
 import Binding.Effect.Simulation.Coalgebra.StreamCoalgebra
