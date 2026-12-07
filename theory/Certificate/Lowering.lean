@@ -467,6 +467,94 @@ def Lowers (lowering : Effect.TermContext) (block : Bool) (term : Term) (body : 
       ∀ scope, Effect.ownNames scope term → name ∉ scope) ∧
     Sound host representation lowering term (Effect.expressionOf body)
 
+/-- The same names before a list and before a larger list give a larger list. -/
+private theorem append_subset_append {front s₁ s₂ : List String} (sub : s₁ ⊆ s₂) :
+    front ++ s₁ ⊆ front ++ s₂ :=
+  List.append_subset.mpr
+    ⟨List.subset_append_left _ _, List.Subset.trans sub (List.subset_append_right _ _)⟩
+
+mutual
+
+/-- A larger scope imposes a stronger {name}`Effect.ownNames` condition. -/
+theorem ownNames_mono : ∀ {term : Term} {s₁ s₂ : List String},
+    s₁ ⊆ s₂ → Effect.ownNames s₂ term → Effect.ownNames s₁ term
+  | .bound _, _, _, _, _ | .sample _, _, _, _, _ | .natural _, _, _, _, _ | .number _, _, _, _, _
+  | .character _, _, _, _, _ | .text _, _, _, _, _ | .unit, _, _, _, _
+  | .numeral .., _, _, _, _ => rfl
+  | .array ts, _, _, sub, h | .global _ ts, _, _, sub, h => ownNamesAll_mono sub h
+  | .primitive _ ts, _, _, sub, h => by
+    simp only [Effect.ownNames] at h ⊢
+    split at h
+    · simpa [*] using ownNamesEach_mono sub h
+    · simpa [*] using ownNamesAll_mono sub h
+  | .element t _, _, _, sub, h | .field t _, _, _, sub, h | .morphism t, _, _, sub, h
+  | .functorMap _ t, _, _, sub, h => ownNames_mono (term := t) sub h
+  | .pair _ a b, _, _, sub, h | .applyMorphism a b, _, _, sub, h => by
+    simp only [Effect.ownNames, Bool.and_eq_true] at h ⊢
+    exact ⟨ownNames_mono sub h.1, ownNames_mono (append_subset_append sub) h.2⟩
+  | .call f args, _, _, sub, h => by
+    simp only [Effect.ownNames, Bool.and_eq_true] at h ⊢
+    exact ⟨ownNames_mono sub h.1, ownNamesAll_mono (append_subset_append sub) h.2⟩
+  | .lambda binders body _, _, _, sub, h => by
+    simp only [Effect.ownNames, Bool.and_eq_true] at h ⊢
+    exact ⟨h.1, ownNames_mono (fun x hx ↦ (List.mem_append.mp hx).elim
+      (List.mem_append_left _) (fun m ↦ List.mem_append_right _ (sub m))) h.2⟩
+  | .bind name value body, _, _, sub, h => by
+    simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
+      decide_eq_false_iff_not] at h ⊢
+    exact ⟨⟨fun m ↦ h.1.1 (sub m), ownNames_mono sub h.1.2⟩,
+      ownNames_mono (List.cons_subset_cons name (append_subset_append sub)) h.2⟩
+  | .construct _ _ fields, _, _, sub, h => ownNamesFields_mono sub h
+
+/-- A larger scope imposes a stronger {name}`Effect.ownNamesAll` condition. -/
+theorem ownNamesAll_mono : ∀ {terms : List Term} {s₁ s₂ : List String},
+    s₁ ⊆ s₂ → Effect.ownNamesAll s₂ terms → Effect.ownNamesAll s₁ terms
+  | [], _, _, _, _ => rfl
+  | _ :: _, _, _, sub, h => by
+    simp only [Effect.ownNamesAll, Bool.and_eq_true] at h ⊢
+    exact ⟨ownNames_mono sub h.1, ownNamesAll_mono (append_subset_append sub) h.2⟩
+
+/-- A larger scope imposes a stronger {name}`Effect.ownNamesEach` condition. -/
+theorem ownNamesEach_mono : ∀ {terms : List Term} {s₁ s₂ : List String},
+    s₁ ⊆ s₂ → Effect.ownNamesEach s₂ terms → Effect.ownNamesEach s₁ terms
+  | [], _, _, _, _ => rfl
+  | _ :: _, _, _, sub, h => by
+    simp only [Effect.ownNamesEach, Bool.and_eq_true] at h ⊢
+    exact ⟨ownNames_mono sub h.1, ownNamesEach_mono sub h.2⟩
+
+/-- A larger scope imposes a stronger {name}`Effect.ownNamesFields` condition. -/
+theorem ownNamesFields_mono : ∀ {fields : List (String × Term)} {s₁ s₂ : List String},
+    s₁ ⊆ s₂ → Effect.ownNamesFields s₂ fields → Effect.ownNamesFields s₁ fields
+  | [], _, _, _, _ => rfl
+  | (_, _) :: _, _, _, sub, h => by
+    simp only [Effect.ownNamesFields, Bool.and_eq_true] at h ⊢
+    exact ⟨ownNames_mono sub h.1, ownNamesFields_mono (append_subset_append sub) h.2⟩
+end
+
+/-- Terms that bind names of their own, each apart from those before it, bind names of their own,
+each in a block of its own. -/
+theorem ownNamesEach_of_ownNamesAll : ∀ {terms : List Term} {scope : List String},
+    Effect.ownNamesAll scope terms → Effect.ownNamesEach scope terms
+  | [], _, _ => rfl
+  | _ :: _, _, h => by
+    simp only [Effect.ownNamesAll, Effect.ownNamesEach, Bool.and_eq_true] at h ⊢
+    exact ⟨h.1, ownNamesEach_of_ownNamesAll (ownNamesAll_mono (List.subset_append_right _ _) h.2)⟩
+
+/-- The arguments of a primitive whose binders bind names of their own bind names of their own,
+each in a block of its own. -/
+theorem ownNamesEach_of_primitive {scope : List String} {primitive : Primitive}
+    {terms : List Term} (own : Effect.ownNames scope (.primitive primitive terms)) :
+    Effect.ownNamesEach scope terms := by
+  simp only [Effect.ownNames] at own
+  split at own
+  · exact own
+  · exact ownNamesEach_of_ownNamesAll own
+
+/-- A scope imposes no stronger condition than the same scope after names before it. -/
+theorem ownNames_append {front scope : List String} {term : Term} :
+    Effect.ownNames (front ++ scope) term → Effect.ownNames scope term :=
+  ownNames_mono (List.subset_append_right _ _)
+
 /-- An expression that keeps the meaning of a term is a body that keeps it in every place. -/
 theorem lowers_expression {lowering : Effect.TermContext} {block : Bool} {term : Term}
     {expression : TypeScript.Expression}
@@ -680,13 +768,13 @@ theorem forall₂_keeps_of_forall₂_sound
     List.Forall₂ (Sound host representation lowering) terms expressions →
     Term.primitivesAll terms ⊆ primitives → Term.globalsAll terms ⊆ globals →
     Term.boundNamesAll terms ⊆ names →
-    Effect.ownNamesAll (context.map (·.1)) terms →
+    Effect.ownNamesEach (context.map (·.1)) terms →
     List.Forall₂ (Keeps host representation environment context values) terms expressions
   | [], [], _, .nil, _, _, _, _ => .nil
   | _ :: _, _ :: _, represented, .cons sound sounds, primitivesSub, globalsSub, namesSub, own => by
     simp only [Term.primitivesAll, Term.globalsAll, Term.boundNamesAll, List.append_subset]
       at primitivesSub globalsSub namesSub
-    simp only [Effect.ownNamesAll, Bool.and_eq_true] at own
+    simp only [Effect.ownNamesEach, Bool.and_eq_true] at own
     exact .cons (sound _ _ _ _ primitivesSub.1 globalsSub.1 namesSub.1 env _ _
         (representsContextOn_mono host representation (fun _ h ↦ by simp [Term.mentionsAll, h])
           represented) own.1)
@@ -723,7 +811,8 @@ theorem forall₂_keeps_of_forall₂_sound_fields
       (forall₂_keeps_of_forall₂_sound_fields env
         (representsContextOn_mono host representation
           (fun _ h ↦ by simp [Term.mentionsFields, h]) represented)
-        sounds primitivesSub.2 globalsSub.2 namesSub.2 own.2)
+        sounds primitivesSub.2 globalsSub.2 namesSub.2
+        (ownNamesFields_mono (List.subset_append_right _ _) own.2))
 
 /-- The expressions that keep the meanings of the elements of a list evaluate to the elements of
 an array that represents the list of their meanings. -/
@@ -1063,51 +1152,6 @@ theorem lowerBody_lambda {lowering : Effect.TermContext} (readers : lowering.rea
     exact ⟨parameters, inner, _, _, .inr (lowerBinders_eq loweredBinders), loweredTerm, rfl,
       fun _ _ ↦ evaluatesBody_of_evaluates host⟩
 
-mutual
-
-/-- A larger scope imposes a stronger {name}`Effect.ownNames` condition. -/
-theorem ownNames_mono : ∀ {term : Term} {s₁ s₂ : List String},
-    s₁ ⊆ s₂ → Effect.ownNames s₂ term → Effect.ownNames s₁ term
-  | .bound _, _, _, _, _ | .sample _, _, _, _, _ | .natural _, _, _, _, _ | .number _, _, _, _, _
-  | .character _, _, _, _, _ | .text _, _, _, _, _ | .unit, _, _, _, _
-  | .numeral .., _, _, _, _ => rfl
-  | .array ts, _, _, sub, h | .global _ ts, _, _, sub, h | .primitive _ ts, _, _, sub, h =>
-    ownNamesAll_mono sub h
-  | .element t _, _, _, sub, h | .field t _, _, _, sub, h | .morphism t, _, _, sub, h
-  | .functorMap _ t, _, _, sub, h => ownNames_mono (term := t) sub h
-  | .pair _ a b, _, _, sub, h | .applyMorphism a b, _, _, sub, h => by
-    simp only [Effect.ownNames, Bool.and_eq_true] at h ⊢
-    exact ⟨ownNames_mono sub h.1, ownNames_mono sub h.2⟩
-  | .call f args, _, _, sub, h => by
-    simp only [Effect.ownNames, Bool.and_eq_true] at h ⊢
-    exact ⟨ownNames_mono sub h.1, ownNamesAll_mono sub h.2⟩
-  | .lambda binders body _, _, _, sub, h => by
-    simp only [Effect.ownNames, Bool.and_eq_true] at h ⊢
-    exact ⟨h.1, ownNames_mono (fun x hx ↦ (List.mem_append.mp hx).elim
-      (List.mem_append_left _) (fun m ↦ List.mem_append_right _ (sub m))) h.2⟩
-  | .bind name value body, _, _, sub, h => by
-    simp only [Effect.ownNames, Bool.and_eq_true, Bool.not_eq_true', List.contains_eq_mem,
-      decide_eq_false_iff_not] at h ⊢
-    exact ⟨⟨fun m ↦ h.1.1 (sub m), ownNames_mono sub h.1.2⟩,
-      ownNames_mono (List.cons_subset_cons name sub) h.2⟩
-  | .construct _ _ fields, _, _, sub, h => ownNamesFields_mono sub h
-
-/-- A larger scope imposes a stronger {name}`Effect.ownNamesAll` condition. -/
-theorem ownNamesAll_mono : ∀ {terms : List Term} {s₁ s₂ : List String},
-    s₁ ⊆ s₂ → Effect.ownNamesAll s₂ terms → Effect.ownNamesAll s₁ terms
-  | [], _, _, _, _ => rfl
-  | _ :: _, _, _, sub, h => by
-    simp only [Effect.ownNamesAll, Bool.and_eq_true] at h ⊢
-    exact ⟨ownNames_mono sub h.1, ownNamesAll_mono sub h.2⟩
-
-/-- A larger scope imposes a stronger {name}`Effect.ownNamesFields` condition. -/
-theorem ownNamesFields_mono : ∀ {fields : List (String × Term)} {s₁ s₂ : List String},
-    s₁ ⊆ s₂ → Effect.ownNamesFields s₂ fields → Effect.ownNamesFields s₁ fields
-  | [], _, _, _, _ => rfl
-  | (_, _) :: _, _, _, sub, h => by
-    simp only [Effect.ownNamesFields, Bool.and_eq_true] at h ⊢
-    exact ⟨ownNames_mono sub h.1, ownNamesFields_mono sub h.2⟩
-end
 
 /-- Every name bound by {name}`Pattern.extend?` lies in {name}`Pattern.names` or the original
 context. -/
@@ -1308,7 +1352,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     cases type <;> try cases denoted
     obtain ⟨evaluated, evaluatedAll, represents⟩ := evaluatesAll_of_denoteElements host
       representation (forall₂_keeps_of_forall₂_sound host representation env represented sounds
-        primitivesSub globalsSub namesSub own) denoted
+        primitivesSub globalsSub namesSub (ownNamesEach_of_ownNamesAll own)) denoted
     have counted : evaluated.length < 2 ^ 32 := by
       rw [← length_eq_of_evaluatesAll host evaluatedAll, ← sounds.length_eq]; exact covered.1
     exact ⟨_, .array evaluatedAll, evaluated, rfl, counted, represents⟩
@@ -1383,7 +1427,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
         own.1 _ _ fd
       obtain ⟨sv, se, sr⟩ := ss _ _ _ _ pSub.2 gSub.2 nSub.2 env _ _
         (representsContextOn_mono host representation (fun _ h ↦ by simp [Term.mentions, h]) rep)
-        own.2 _ _ sd
+        (ownNames_append own.2) _ _ sd
       exact ⟨_, .asConst (.array (.cons fe (.cons se .nil))), fv, sv, rfl, fr, sr⟩
     · simp only [Term.covered, Bool.and_eq_true, bne_iff_ne, ne_eq] at covered
       change (if some (firstName, secondName) = tf then (do
@@ -1399,7 +1443,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
         own.1 _ _ fd
       obtain ⟨sv, se, sr⟩ := ss _ _ _ _ pSub.2 gSub.2 nSub.2 env _ _
         (representsContextOn_mono host representation (fun _ h ↦ by simp [Term.mentions, h]) rep)
-        own.2 _ _ sd
+        (ownNames_append own.2) _ _ sd
       refine ⟨_, .object (.cons fe (.cons se .nil)), fv, sv, ?_, by simp [Host.Property], fr, sr⟩
       simp [Host.Property, List.lookup, beq_eq_false_iff_ne.mpr covered.1.1]
   | _, .applyMorphism arrow argument, _, covered, lowered => by
@@ -1427,7 +1471,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       obtain ⟨argumentValue, argumentEvaluated, argumentRepresents⟩ :=
         argumentSound _ _ _ _ primitivesSub.2 globalsSub.2 namesSub.2 env _ _
           (representsContextOn_mono host representation (fun _ h ↦ by simp [Term.mentions, h])
-            represented) own.2 _ _ argumentDenoted
+            represented) (ownNames_append own.2) _ _ argumentDenoted
       exact evaluates_call host arrowEvaluated (.cons argumentEvaluated .nil) fun this ↦ by
         cases domain <;>
           first
@@ -1557,7 +1601,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       · exact ⟨List.mem_cons_self, fun _ own ↦ own.1.1⟩
       · obtain ⟨bound, absent⟩ := declared x member
         exact ⟨List.mem_cons_of_mem _ (List.mem_append_right _ bound),
-          fun _ own m ↦ absent _ own.2 (List.mem_cons_of_mem _ m)⟩
+          fun _ own m ↦ absent _ own.2 (List.mem_cons_of_mem _ (List.mem_append_right _ m))⟩
     intro _ _ _ _ pSub gSub nSub env context _ rep own type meaning denoted
     simp only [Term.primitives, Term.globals, Term.boundNames, List.append_subset,
       List.cons_subset] at pSub gSub nSub
@@ -1571,7 +1615,8 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       List.forall_mem_cons.mpr ⟨nSub.1, fun b hr ↦ nSub.2.2 (declared b hr).1⟩
     have hBlockedCtx : ∀ b ∈ name :: JavaScript.declaredNames (Effect.statementsOf rest),
         b ∉ context.map (·.1) := List.forall_mem_cons.mpr
-      ⟨own.1.1, fun b hr mc ↦ (declared b hr).2 _ own.2 (List.mem_cons_of_mem _ mc)⟩
+      ⟨own.1.1, fun b hr mc ↦ (declared b hr).2 _ own.2 
+        (List.mem_cons_of_mem _ (List.mem_append_right _ mc))⟩
     obtain ⟨bound, ve, vr⟩ := vs _ _ _ _ pSub.1 gSub.1 nSub.2.1
       (env.maskEnv host representation hBlockedNames) _ _
       (representsContext_mask host representation
@@ -1582,7 +1627,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
     obtain ⟨res, e, r⟩ := ts _ _ _ _ pSub.2 gSub.2 nSub.2.2 extEnv _ _
       (representsContext_cons host representation
         (representsContextOn_mono host representation (fun _ h ↦ by simp [Term.mentions, h]) rep)
-        vr) own.2 _ _ td
+        vr) (ownNames_mono (List.cons_subset_cons _ (List.subset_append_right _ _)) own.2) _ _ td
     exact ⟨res, .callParenthesized (.call (by simp) (by simp) .arrow .nil (.closure rfl
       (.block (.constant hNotDup ve (evaluatesStatements_of_evaluates host e))))), r⟩
   | _, .construct reference carrier fields, _, covered, lowered => by
@@ -1676,7 +1721,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
           emptyLowered
       simp only [List.nil_append, mask_nil] at evaluated
       have keeps := forall₂_keeps_of_forall₂_sound host representation env represented sounds
-        primitivesSub globalsSub.2 namesSub own
+        primitivesSub globalsSub.2 namesSub (ownNamesEach_of_ownNamesAll own)
       cases keeps with
       | nil =>
         change (if same : globalType = type then some (same ▸ fun _ ↦ value) else none) =
@@ -1785,7 +1830,8 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
         have keeps := forall₂_keeps_of_forall₂_sound host representation env
           (representsContextOn_mono host representation (fun _ h ↦ by simp [Term.mentions, h])
             represented)
-          argumentsSound primitivesSub.2 globalsSub.2 namesSub.2 own.2
+          argumentsSound primitivesSub.2 globalsSub.2 namesSub.2
+            (ownNamesEach_of_ownNamesAll (ownNamesAll_mono (List.subset_append_right _ _) own.2))
         cases functionType with
         | function domains codomain =>
           dsimp only at denoted
@@ -1845,7 +1891,8 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       intro _ _ _ _ primitivesSub globalsSub namesSub env _ _ represented own type meaning denoted
       simp only [Term.primitives, List.cons_subset] at primitivesSub
       exact keeps_primitive host representation literal (forall₂_keeps_of_forall₂_sound host
-        representation env represented sounds primitivesSub.2 globalsSub namesSub own) writes
+        representation env represented sounds primitivesSub.2 globalsSub namesSub
+        (ownNamesEach_of_primitive own)) writes
         (env.assumed primitive primitivesSub.1) type meaning denoted
     by_cases hCond : primitive = .booleanCond
     · subst hCond
@@ -1869,7 +1916,8 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
         simp only [Term.primitives, Term.primitivesAll, Term.globals, Term.globalsAll,
           Term.boundNames, Term.boundNamesAll, List.append_nil, List.cons_subset,
           List.append_subset] at primitivesSub globalsSub namesSub
-        simp only [Effect.ownNames, Effect.ownNamesAll, Bool.and_eq_true, Bool.and_true] at own
+        replace own := ownNamesEach_of_primitive own
+        simp only [Effect.ownNamesEach, Bool.and_eq_true, Bool.and_true] at own
         exact keeps_primitive host representation (by decide)
           (.cons (condSound _ _ _ _ primitivesSub.2.1 globalsSub.1 namesSub.1 env _ _
             (representsContextOn_mono host representation

@@ -20,10 +20,9 @@ to a name in a term, the construction of a structure of the theory from its fiel
 function of the theory, and the application of a primitive of a target. It defines as well the
 simplification of a term before a target lowers it: a function applied at once becomes its body
 under bindings of its arguments, a projection of a whole built from its components becomes the
-component, a binding of an atomic value or of a value that its body never reads disappears, a
-binding read through projections alone binds its projections in place of the whole, and the call of
-a function of the theory becomes its term where an argument is a structure or the caller reads the
-result through projections alone.
+component, a binding of an atomic value or of a value that its body never reads disappears, and the
+call of a function of the theory becomes its term where an argument is a structure or the caller
+reads the result through projections alone.
 
 ## Implementation Notes
 
@@ -381,38 +380,11 @@ def Simplification.project? (simplification : Simplification) (projection : Term
     (simplification.inline? reference arguments).bind (·.project? projection)
   | whole => ((simplification.structure? whole).getD whole).project? projection
 
-/-- Gives the bindings of the projections of a variable that a body reads through projections
-alone, where its value or the inlined call that it is has known components: every projection bound
-to a name that the body and the value leave free, the variable after the field or the element. -/
-def Simplification.scalars? (simplification : Simplification) (binding : String)
-    (value body : Term) : Option Term := do
-  let reads := body.collect (fun bound sub ↦ match bound.contains binding, sub with
-    | false, .bound name => if name == binding then [none] else []
-    | false, .field (.bound name) _ | false, .element (.bound name) _ =>
-      if name == binding then [some sub] else []
-    | _, _ => []) []
-  let projections := reads.filterMap id
-  guard (reads.length == 2 * projections.length)
-  let whole := match value with
-    | .global reference arguments@(_ :: _) =>
-      (simplification.inline? reference arguments).getD value
-    | value => value
-  let taken := body.names true ++ value.names true
-  let named ← projections.eraseDups.foldlM (init := []) fun named projection ↦ do
-    let base := match projection with
-      | .field _ label => binding ++ label.capitalize
-      | _ => s!"{binding}{named.length}"
-    return named ++
-      [(projection, freshIn (taken ++ named.map (·.2.1)) base, ← whole.project? projection)]
-  let body := body.rewrite (fun bound sub ↦
-    if bound.contains binding then none else (named.lookup sub).map (.bound ·.1)) []
-  return named.foldr (fun (_, name, component) inner ↦ .bind name component inner) body
-
 /-- Gives the simplification of a term, with fuel for every step: a binding of an atomic value
-copies the value, a binding that its body leaves unread is dropped, a binding read through
-projections alone binds its projections, the projection of a whole of known components is the
-component, the function applied at once is its body, a choice between one term twice is the term,
-and the call of a function of the theory with a structure among its arguments is inlined. -/
+copies the value, a binding that its body leaves unread is dropped, the projection of a whole of
+known components is the component, the function applied at once is its body, a choice between one
+term twice is the term, and the call of a function of the theory with a structure among its
+arguments is inlined. -/
 def Term.simplify (simplification : Simplification) : Nat → Term → Term
   | 0, term => term
   | fuel + 1, term =>
@@ -426,9 +398,7 @@ def Term.simplify (simplification : Simplification) : Nat → Term → Term
         let inner := simplification.under [given]
         let known := ((simplification.structure? value).filter (!·.mentions given)).toList
         let body := again { inner with known := known.map (given, ·) ++ inner.known } body
-        if !body.mentions given then body
-        else ((simplification.scalars? given value body).map (again simplification)).getD
-          (.bind given value body)
+        if body.mentions given then .bind given value body else body
     | term =>
       let term := term.descend fun bound sub _ ↦ again (simplification.under bound) sub
       let simplified := match term with

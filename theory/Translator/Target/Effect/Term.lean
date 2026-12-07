@@ -18,13 +18,14 @@ import Translator.Path
 The module defines the expressions of TypeScript that the terms of the core take in a test of
 Effect: a variable by its name, or by the expression that reads it from the data of the test where
 the test draws it, the data by their name, the natural number of a rational literal as an integer of
-arbitrary size, a natural number as a number, a character and a string as a string, a list as an
-array, an element of a tuple by its index, a field by its name, a pair as a tuple or a record, the
-application of a function as a call, without arguments where it applies the function to the one
-value of the type of one value alone, a function of one parameter as an arrow function, whose
-parameter takes a pair apart as an array or an object and annotates its type where the core gives
-one, a value bound to a name as a constant of a block that returns the body, a structure by the
-constructor of its module, or by the primitive constructor of its module where it is bundled and
+arbitrary size, a natural number as a number, an integer as a number where its magnitude is at most
+$`2^{53} - 1`, as a number holds no integer beyond exactly, a character and a string as a string, a
+list as an array, an element of a tuple by its index, a field by its name, a pair as a tuple or a
+record, the application of a function as a call, without arguments where it applies the function to
+the one value of the type of one value alone, a function of one parameter as an arrow function,
+whose parameter takes a pair apart as an array or an object and annotates its type where the core
+gives one, a value bound to a name as a constant of a block that returns the body, a structure by
+the constructor of its module, or by the primitive constructor of its module where it is bundled and
 the term is the body of a function of its module, a function of the theory by its name in its
 module, and a primitive by the rule of Effect.
 
@@ -132,34 +133,74 @@ def bindingOf : Core.Pattern → Except Refusal TypeScript.Binding
 
 mutual
 
+/-- Gives every name that a binding of a term binds outside every function of the term, which the
+block around the term declares as a constant where the term lies in the place of an expression. -/
+def hoistedNames : Core.Term → List String
+  | .array terms | .global _ terms | .primitive _ terms => hoistedNamesAll terms
+  | .element term _ | .field term _ | .morphism term | .functorMap _ term => hoistedNames term
+  | .pair _ first second | .applyMorphism first second => hoistedNames first ++ hoistedNames second
+  | .call function arguments => hoistedNames function ++ hoistedNamesAll arguments
+  | .bind name value body => name :: (hoistedNames value ++ hoistedNames body)
+  | .construct _ _ fields => hoistedNamesFields fields
+  | .lambda .. | .bound _ | .sample _ | .natural _ | .number _ | .numeral .. | .character _
+  | .text _ | .unit => []
+
+/-- Gives every name that a binding of terms binds outside every function of the terms. -/
+def hoistedNamesAll : List Core.Term → List String
+  | [] => []
+  | term :: rest => hoistedNames term ++ hoistedNamesAll rest
+
+/-- Gives every name that a binding of the values of fields binds outside every function of the
+values. -/
+def hoistedNamesFields : List (String × Core.Term) → List String
+  | [] => []
+  | (_, term) :: rest => hoistedNames term ++ hoistedNamesFields rest
+
+end
+
+mutual
+
 /-- Tells whether the binders of a term bind names of their own: whether no binding binds a name of
-a scope, a parameter, or a name that a binder around it binds, and no function binds a name twice,
-so that no block declares a constant twice and no term reads a constant before its block declares
-it. A parameter of a function may take the name of a variable around it, which it shadows. -/
+a scope, a parameter, a name that a binder around it binds, or a name that a binding of a term
+before it in the same block binds, and no function binds a name twice, so that no block declares a
+constant twice and no term reads a constant before its block declares it. A parameter of a function
+may take the name of a variable around it, which it shadows, and so may a constant of a branch of a
+choice, as each branch is a block of its own. -/
 def ownNames (scope : List String) : Core.Term → Bool
-  | .array terms | .global _ terms | .primitive _ terms => ownNamesAll scope terms
+  | .array terms | .global _ terms => ownNamesAll scope terms
+  | .primitive primitive terms =>
+    if primitive = .booleanCond then ownNamesEach scope terms else ownNamesAll scope terms
   | .element term _ | .field term _ | .morphism term | .functorMap _ term => ownNames scope term
   | .pair _ first second | .applyMorphism first second =>
-    ownNames scope first && ownNames scope second
-  | .call function arguments => ownNames scope function && ownNamesAll scope arguments
+    ownNames scope first && ownNames (hoistedNames first ++ scope) second
+  | .call function arguments =>
+    ownNames scope function && ownNamesAll (hoistedNames function ++ scope) arguments
   | .lambda binders body _ =>
     let bound := binders.flatMap fun binder ↦ binder.pattern.names
     decide bound.Nodup && ownNames (bound ++ scope) body
   | .bind name value body =>
-    !scope.contains name && ownNames scope value && ownNames (name :: scope) body
+    !scope.contains name && ownNames scope value &&
+      ownNames (name :: hoistedNames value ++ scope) body
   | .construct _ _ fields => ownNamesFields scope fields
   | .bound _ | .sample _ | .natural _ | .number _ | .numeral .. | .character _ | .text _ | .unit =>
     true
 
-/-- Tells whether the binders of terms bind names of their own. -/
+/-- Tells whether the binders of terms bind names of their own, each apart from the names that the
+terms before it bind. -/
 def ownNamesAll (scope : List String) : List Core.Term → Bool
   | [] => true
-  | term :: rest => ownNames scope term && ownNamesAll scope rest
+  | term :: rest => ownNames scope term && ownNamesAll (hoistedNames term ++ scope) rest
 
-/-- Tells whether the binders of the values of fields bind names of their own. -/
+/-- Tells whether the binders of terms bind names of their own, each in a block of its own. -/
+def ownNamesEach (scope : List String) : List Core.Term → Bool
+  | [] => true
+  | term :: rest => ownNames scope term && ownNamesEach scope rest
+
+/-- Tells whether the binders of the values of fields bind names of their own, each apart from the
+names that the values before it bind. -/
 def ownNamesFields (scope : List String) : List (String × Core.Term) → Bool
   | [] => true
-  | (_, term) :: rest => ownNames scope term && ownNamesFields scope rest
+  | (_, term) :: rest => ownNames scope term && ownNamesFields (hoistedNames term ++ scope) rest
 
 end
 
@@ -293,8 +334,8 @@ mutual
 /-- Gives the body of an arrow function that a term takes, a block where the term or a part of it
 binds a value or chooses between blocks and an expression otherwise, or refuses where the rule of a
 primitive names an argument that the application does not give, a pattern takes the one value of
-the type of one value as a component, or a function or a binding binds the name {lit}`undefined`.
--/
+the type of one value as a component, a function or a binding binds the name {lit}`undefined`, or
+an integer lies beyond $`2^{53} - 1`. -/
 def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.Body
   | .bound name => pure (.expression ((context.readers.lookup name).getD (.identifier name)))
   | .sample name => pure (.expression (.identifier name))
@@ -303,6 +344,10 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   -- A numeral of an integer of fixed size is its remainder by the size, as Lean reads it.
   | .numeral .uint8 value _ => pure (.expression (.literal (.number (value % 2 ^ 8))))
   | .numeral .uint32 value _ => pure (.expression (.literal (.number (value % 2 ^ 32))))
+  -- An integer is a number, which holds every integer up to 2^53 - 1 alone.
+  | .numeral .integer value exponent =>
+    if value < 2 ^ 53 then pure (.expression (.numeral value exponent))
+    else throw (.unsafeInteger value)
   | .numeral _ mantissa exponent => pure (.expression (.numeral mantissa exponent))
   | .character value => pure (.expression (.literal (.string (String.singleton value))))
   | .text value => pure (.expression (.literal (.string value)))

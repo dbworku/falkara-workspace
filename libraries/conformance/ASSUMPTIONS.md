@@ -567,21 +567,21 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `HAdd.hAdd` at `Int`
 - Written as: `$0 + $1`
-- Assumes: `a + b` is the sum of the integers `a` and `b`, exactly where it lies between -2^53 and 2^53
+- Assumes: `a + b` is the sum of the integers `a` and `b`, exactly where its magnitude is below 2^53
 - Vectors: `Falkara.Translation.Vectors.integerArithmetic`
 
 ### `integerSub`
 
 - Read from: `HSub.hSub` at `Int`
 - Written as: `$0 - $1`
-- Assumes: `a - b` is the difference of the integers `a` and `b`, exactly where it lies between -2^53 and 2^53
+- Assumes: `a - b` is the difference of the integers `a` and `b`, exactly where its magnitude is below 2^53
 - Vectors: `Falkara.Translation.Vectors.integerArithmetic`
 
 ### `integerMul`
 
 - Read from: `HMul.hMul` at `Int`
 - Written as: `$0 * $1 + 0`
-- Assumes: `a * b + 0` is the product of the integers `a` and `b`, and never `-0`, exactly where it lies between -2^53 and 2^53
+- Assumes: `a * b + 0` is the product of the integers `a` and `b`, and never `-0`, exactly where its magnitude is below 2^53
 - Vectors: `Falkara.Translation.Vectors.integerArithmetic`
 
 ### `integerDiv`
@@ -1091,8 +1091,8 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `arrayGet`
 
 - Read from: `GetElem?.getElem!` at `Array`
-- Written as: `Array.getUnsafe($0, $1)`
-- Assumes: `Array.getUnsafe(xs, i)` is the element of `xs` at `i`, where `i` lies below its length
+- Written as: `$0[$1] ?? $2`
+- Assumes: `xs[i] ?? d` is the element of the array `xs` at `i`, and the default `d` of its elements where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.arrayGet`
 
 ### `arrayGetOption`

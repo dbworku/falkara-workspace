@@ -751,7 +751,7 @@ example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScr
   cases h with
   | constant absent _ _ => exact absent (by simp [JavaScript.declaredNames])
 
-/-- info: [true, true, true, true, true, true, true, true, true, true, true] -/
+/-- info: [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true] -/
 #guard_msgs in
 #eval
   let lowering : Effect.TermContext := { theory := `Called, readers := [] }
@@ -771,6 +771,18 @@ example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScr
     Core.freshName [] "x'" == "x_" && Core.freshName ["x_"] "x'" == "x__1",
     Effect.ownNames [] (.bind "x" (.number 1) (.bind "x" (.number 2) (.bound "x"))) == false,
     Effect.ownNames [] rebound == false,
+    -- Sibling arguments, and a value and the body that binds it, declare their constants in one
+    -- block, so they bind no name twice.
+    Effect.ownNames [] (.call (.bound "f")
+      [.bind "x" (.number 1) (.bound "x"), .bind "x" (.number 2) (.bound "x")]) == false,
+    Effect.ownNames [] (.bind "y" (.bind "x" (.number 1) (.bound "x"))
+      (.bind "x" (.number 2) (.bound "y"))) == false,
+    -- The branches of a choice are blocks of their own, which the arguments after the choice
+    -- continue.
+    Effect.ownNames [] (.primitive .booleanCond [.bound "c", .bind "x" (.number 1) (.bound "x"),
+      .bind "x" (.number 2) (.bound "x")]),
+    Effect.ownNames [] (.call (.bound "f") [.primitive .booleanCond [.bound "c",
+      .bind "x" (.number 1) (.bound "x"), .number 2], .bind "x" (.number 3) (.bound "x")]) == false,
     -- Sibling functions bind the same name in scopes of their own.
     Effect.ownNames [] (.array [.lambda [⟨.name "x", none⟩] (.bound "x"),
       .lambda [⟨.name "x", none⟩] (.bound "x")]),

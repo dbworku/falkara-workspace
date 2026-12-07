@@ -1819,6 +1819,8 @@ describe('Translation', () => {
       [0, 0 - 2] as const,
       [0 - 4, 2] as const,
       [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
     ].map(([a, b]: readonly [number, number]) => [
       a + b,
       a - b,
@@ -1838,11 +1840,19 @@ describe('Translation', () => {
       [-2, 2, 0, 0, 0, -2, 0, 0],
       [-2, -6, -8, -2, 0, -4, 2, 4],
       [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
     ];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `a + b` is the sum of the integers `a` and `b`, exactly where it lies between -2^53 and 2^53. */
+  /** Checks that `a + b` is the sum of the integers `a` and `b`, exactly where its magnitude is below 2^53. */
   it('integerAdd', () => {
     const actual = [
       [7, 2] as const,
@@ -1853,6 +1863,8 @@ describe('Translation', () => {
       [0, 0 - 2] as const,
       [0 - 4, 2] as const,
       [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
     ].map(([a, b]: readonly [number, number]) => [
       a + b,
       a - b,
@@ -1872,11 +1884,19 @@ describe('Translation', () => {
       [-2, 2, 0, 0, 0, -2, 0, 0],
       [-2, -6, -8, -2, 0, -4, 2, 4],
       [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
     ];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `a - b` is the difference of the integers `a` and `b`, exactly where it lies between -2^53 and 2^53. */
+  /** Checks that `a - b` is the difference of the integers `a` and `b`, exactly where its magnitude is below 2^53. */
   it('integerSub', () => {
     const actual = [
       [7, 2] as const,
@@ -1887,6 +1907,8 @@ describe('Translation', () => {
       [0, 0 - 2] as const,
       [0 - 4, 2] as const,
       [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
     ].map(([a, b]: readonly [number, number]) => [
       a + b,
       a - b,
@@ -1906,11 +1928,19 @@ describe('Translation', () => {
       [-2, 2, 0, 0, 0, -2, 0, 0],
       [-2, -6, -8, -2, 0, -4, 2, 4],
       [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
     ];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `a * b + 0` is the product of the integers `a` and `b`, and never `-0`, exactly where it lies between -2^53 and 2^53. */
+  /** Checks that `a * b + 0` is the product of the integers `a` and `b`, and never `-0`, exactly where its magnitude is below 2^53. */
   it('integerMul', () => {
     const actual = [
       [7, 2] as const,
@@ -1921,6 +1951,8 @@ describe('Translation', () => {
       [0, 0 - 2] as const,
       [0 - 4, 2] as const,
       [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
     ].map(([a, b]: readonly [number, number]) => [
       a + b,
       a - b,
@@ -1940,6 +1972,14 @@ describe('Translation', () => {
       [-2, 2, 0, 0, 0, -2, 0, 0],
       [-2, -6, -8, -2, 0, -4, 2, 4],
       [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
     ];
     expect(actual).toEqual(expected);
   });
@@ -1955,6 +1995,8 @@ describe('Translation', () => {
       [0, 0 - 2] as const,
       [0 - 4, 2] as const,
       [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
     ].map(([a, b]: readonly [number, number]) => [
       a + b,
       a - b,
@@ -1974,6 +2016,14 @@ describe('Translation', () => {
       [-2, 2, 0, 0, 0, -2, 0, 0],
       [-2, -6, -8, -2, 0, -4, 2, 4],
       [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
     ];
     expect(actual).toEqual(expected);
   });
@@ -1989,6 +2039,8 @@ describe('Translation', () => {
       [0, 0 - 2] as const,
       [0 - 4, 2] as const,
       [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
     ].map(([a, b]: readonly [number, number]) => [
       a + b,
       a - b,
@@ -2008,6 +2060,14 @@ describe('Translation', () => {
       [-2, 2, 0, 0, 0, -2, 0, 0],
       [-2, -6, -8, -2, 0, -4, 2, 4],
       [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
     ];
     expect(actual).toEqual(expected);
   });
@@ -2075,6 +2135,8 @@ describe('Translation', () => {
       [0, 0 - 2] as const,
       [0 - 4, 2] as const,
       [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
     ].map(([a, b]: readonly [number, number]) => [
       a + b,
       a - b,
@@ -2094,6 +2156,14 @@ describe('Translation', () => {
       [-2, 2, 0, 0, 0, -2, 0, 0],
       [-2, -6, -8, -2, 0, -4, 2, 4],
       [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
     ];
     expect(actual).toEqual(expected);
   });
@@ -2109,6 +2179,8 @@ describe('Translation', () => {
       [0, 0 - 2] as const,
       [0 - 4, 2] as const,
       [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
     ].map(([a, b]: readonly [number, number]) => [
       a + b,
       a - b,
@@ -2128,6 +2200,14 @@ describe('Translation', () => {
       [-2, 2, 0, 0, 0, -2, 0, 0],
       [-2, -6, -8, -2, 0, -4, 2, 4],
       [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
     ];
     expect(actual).toEqual(expected);
   });
@@ -4180,18 +4260,23 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Array.getUnsafe(xs, i)` is the element of `xs` at `i`, where `i` lies below its length. */
+  /** Checks that `xs[i] ?? d` is the element of the array `xs` at `i`, and the default `d` of its elements where `i` lies beyond its end. */
   it('arrayGet', () => {
     const actual = [[1, 2, 3], [4]].map(
-      (numbers: ReadonlyArray<number>): readonly [number, readonly [number, number]] =>
+      (
+        numbers: ReadonlyArray<number>,
+      ): readonly [number, readonly [number, readonly [number, number]]] =>
         [
-          Array.getUnsafe(numbers, 0),
-          [numbers.length, Option.getOrElse(Array.get(numbers, 1), () => 9)] as const,
+          numbers[0] ?? 0,
+          [
+            numbers.length,
+            [Option.getOrElse(Array.get(numbers, 1), () => 9), numbers[1] ?? 0] as const,
+          ] as const,
         ] as const,
     );
     const expected = [
-      [1, [3, 2]],
-      [4, [1, 9]],
+      [1, [3, [2, 2]]],
+      [4, [1, [9, 0]]],
     ];
     expect(actual).toEqual(expected);
   });
@@ -4199,15 +4284,20 @@ describe('Translation', () => {
   /** Checks that `Array.get(xs, i)` holds the element of `xs` at `i`, and none where `i` lies beyond its end. */
   it('arrayGetOption', () => {
     const actual = [[1, 2, 3], [4]].map(
-      (numbers: ReadonlyArray<number>): readonly [number, readonly [number, number]] =>
+      (
+        numbers: ReadonlyArray<number>,
+      ): readonly [number, readonly [number, readonly [number, number]]] =>
         [
-          Array.getUnsafe(numbers, 0),
-          [numbers.length, Option.getOrElse(Array.get(numbers, 1), () => 9)] as const,
+          numbers[0] ?? 0,
+          [
+            numbers.length,
+            [Option.getOrElse(Array.get(numbers, 1), () => 9), numbers[1] ?? 0] as const,
+          ] as const,
         ] as const,
     );
     const expected = [
-      [1, [3, 2]],
-      [4, [1, 9]],
+      [1, [3, [2, 2]]],
+      [4, [1, [9, 0]]],
     ];
     expect(actual).toEqual(expected);
   });
@@ -4215,15 +4305,20 @@ describe('Translation', () => {
   /** Checks that `a.length` is the number of the elements of the array `a`. */
   it('arraySize', () => {
     const actual = [[1, 2, 3], [4]].map(
-      (numbers: ReadonlyArray<number>): readonly [number, readonly [number, number]] =>
+      (
+        numbers: ReadonlyArray<number>,
+      ): readonly [number, readonly [number, readonly [number, number]]] =>
         [
-          Array.getUnsafe(numbers, 0),
-          [numbers.length, Option.getOrElse(Array.get(numbers, 1), () => 9)] as const,
+          numbers[0] ?? 0,
+          [
+            numbers.length,
+            [Option.getOrElse(Array.get(numbers, 1), () => 9), numbers[1] ?? 0] as const,
+          ] as const,
         ] as const,
     );
     const expected = [
-      [1, [3, 2]],
-      [4, [1, 9]],
+      [1, [3, [2, 2]]],
+      [4, [1, [9, 0]]],
     ];
     expect(actual).toEqual(expected);
   });

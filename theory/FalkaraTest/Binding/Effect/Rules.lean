@@ -192,7 +192,7 @@ floatArraySize: a.length (assumption)
 floatArrayGet: a[b] ?? 0 (assumption)
 floatArrayPush: globalThis.Float64Array.from(globalThis.Array.from(a).concat([b])) (assumption)
 floatArraySet: b < a.length ? a.with(b, c) : a (assumption)
-arrayGet: Array.getUnsafe(a, b) (assumption)
+arrayGet: a[b] ?? c (assumption)
 arrayGetOption: Array.get(a, b) (assumption)
 arraySize: a.length (assumption)
 -/

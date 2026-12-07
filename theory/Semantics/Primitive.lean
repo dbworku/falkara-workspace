@@ -47,6 +47,11 @@ booleans of Mathlib, which are those of logic at the booleans.
 The map of a sum is the map of the functor of the sums of Mathlib, rather than the map of both
 summands, {name}`Sum.map`, with the identity on the left summand, as the two are equal at every
 sum but not by definition.
+
+The element of an array by its index takes the default of the type of the elements as an argument
+after the array and the index, as the reading gives the default that the instance of
+{name}`Inhabited` of the type gives, so it means {name}`Array.getD` at the default, which Lean gives
+{lit}`array[index]!` by.
 -/
 
 @[expose] public section
@@ -189,7 +194,7 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .floatArrayGet => ULift (FloatArray → ℕ → Float)
   | .floatArrayPush => ULift (FloatArray → Float → FloatArray)
   | .floatArraySet => ULift (FloatArray → ℕ → Float → FloatArray)
-  | .arrayGet => (α : Type u) → [Inhabited α] → Array α → ℕ → α
+  | .arrayGet => (α : Type u) → Array α → ℕ → α → α
   | .arrayGetOption => (α : Type u) → Array α → ℕ → Option α
   | .arraySize => (α : Type u) → Array α → ℕ
 
@@ -319,7 +324,7 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .floatArrayGet => ULift.up FloatArray.get!
   | .floatArrayPush => ULift.up FloatArray.push
   | .floatArraySet => ULift.up FloatArray.set!
-  | .arrayGet => fun _ _ array index ↦ array[index]!
+  | .arrayGet => fun _ array index fallback ↦ array.getD index fallback
   | .arrayGetOption => fun _ array index ↦ array[index]?
   | .arraySize => @Array.size
 

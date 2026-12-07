@@ -112,13 +112,15 @@ in length.
 
 The quotient of two natural numbers rounds down by {lit}`Math.floor`, which is exact below
 $`2^{53}`, and the quotient and the remainder by 0 are 0 and the dividend, as Lean states them. An
-integer is a number of JavaScript as well, exact between $`-2^{53}` and $`2^{53}`, whose quotient
-and remainder are those of Euclid, as Lean states them: the quotient rounds down where the divisor
-is positive and up where it is negative, and the remainder is never negative. JavaScript holds a
-negative 0, {lit}`-0`, which no integer of Lean is and which the equality of Vitest tells apart from
-0, so a rule whose operation may give {lit}`-0` adds 0 to it, and the negation subtracts from 0.
-The lesser and the greater of two integers call {lit}`globalThis.Math.min` and
-{lit}`globalThis.Math.max`, as those of the natural numbers do, as neither operand is {lit}`-0`.
+integer is a number of JavaScript as well, exact where its magnitude lies below $`2^{53}`, so the
+lowering refuses a literal beyond, and the rules of the sum, the difference, and the product assume
+them exact only there. Its quotient and remainder are those of Euclid, as Lean states them: the
+quotient rounds down where the divisor is positive and up where it is negative, and the remainder is
+never negative. JavaScript holds a negative 0, {lit}`-0`, which no integer of Lean is and which the
+equality of Vitest tells apart from 0, so a rule whose operation may give {lit}`-0` adds 0 to it,
+and the negation subtracts from 0. The lesser and the greater of two integers call
+{lit}`globalThis.Math.min` and {lit}`globalThis.Math.max`, as those of the natural numbers do, as
+neither operand is {lit}`-0`.
 
 An integer of 8 or of 32 bits without sign is a number of JavaScript below its bound, and its
 arithmetic takes the remainder by the bound, by the conjunction with 255 for 8 bits and by the
@@ -142,8 +144,11 @@ still read: a push the typed array of an array of its elements and the new eleme
 copy that {lit}`with` gives, or the array itself at an index beyond its end, where {lit}`with`
 throws and Lean leaves the array as it is. An element of either beyond its end is
 {lit}`undefined`, where Lean gives 0, the default of its elements, so the rule takes 0 for it by
-{lit}`??`. An element of a list by its index is {lit}`Array.getUnsafe` of Effect, which throws
-beyond the end of the list, where Lean panics, and the option of it is {lit}`Array.get`.
+{lit}`??`. An element of a list by its index is its element, and the default of the type of its
+elements beyond its end, where Lean panics and gives the default, which the reading gives the rule
+as an argument and the rule takes by {lit}`??`, as no element of a list is {lit}`null` or
+{lit}`undefined` save the one value of the type of one value, which is its own default. The option
+of it is {lit}`Array.get`.
 -/
 
 public section
@@ -433,14 +438,14 @@ def rule : Core.Primitive → Target.Rule
   | .integerNegate => .implemented (.binary .subtract (number 0) (.argument 0))
       (.assumption "`0 - a` is the negation of the integer `a`, and never `-0`")
   | .integerAdd => .implemented (operation .add)
-      (.assumption "`a + b` is the sum of the integers `a` and `b`, exactly where it lies between \
-        -2^53 and 2^53")
+      (.assumption "`a + b` is the sum of the integers `a` and `b`, exactly where its magnitude \
+        is below 2^53")
   | .integerSub => .implemented (operation .subtract)
-      (.assumption "`a - b` is the difference of the integers `a` and `b`, exactly where it lies \
-        between -2^53 and 2^53")
+      (.assumption "`a - b` is the difference of the integers `a` and `b`, exactly where its \
+        magnitude is below 2^53")
   | .integerMul => .implemented (.binary .add (operation .multiply) (number 0))
       (.assumption "`a * b + 0` is the product of the integers `a` and `b`, and never `-0`, \
-        exactly where it lies between -2^53 and 2^53")
+        exactly where its magnitude is below 2^53")
   | .integerDiv => .implemented
       (.conditional (.binary .lessThan (number 0) (.argument 1))
         (global "Math" "floor" [operation .divide])
@@ -562,9 +567,10 @@ def rule : Core.Primitive → Target.Rule
         (.method (.argument 0) "with" [.argument 1, .argument 2]) (.argument 0))
       (.assumption "`i < a.length ? a.with(i, c) : a` is a copy of the typed array `a` that holds \
         `c` at `i`, and `a` where `i` lies beyond its end")
-  | .arrayGet => .implemented (call "Array" "getUnsafe" [.argument 0, .argument 1])
-      (.assumption "`Array.getUnsafe(xs, i)` is the element of `xs` at `i`, where `i` lies below \
-        its length")
+  | .arrayGet =>
+    .implemented (.binary .coalesce (.element (.argument 0) (.argument 1)) (.argument 2))
+      (.assumption "`xs[i] ?? d` is the element of the array `xs` at `i`, and the default `d` of \
+        its elements where `i` lies beyond its end")
   | .arrayGetOption => .implemented (call "Array" "get" [.argument 0, .argument 1])
       (.assumption "`Array.get(xs, i)` holds the element of `xs` at `i`, and none where `i` lies \
         beyond its end")

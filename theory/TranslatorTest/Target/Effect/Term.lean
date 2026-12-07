@@ -13,7 +13,8 @@ same name shadows it, the data by its name, a record and a tuple of a pair, the 
 the call of a function and the construction of a structure of the package after the namespace of its
 module, the call of a function without parameters with none, the one value of the type of one value
 as {lit}`undefined`, a morphism applied to an argument, and the rules of the primitives, the prefix
-of a stream after its first element among them, and the functions and bindings of a body: the
+of a stream after its first element, the negation of the greatest integer that a number holds, and
+the element of an array by its index among them, and the functions and bindings of a body: the
 structure of a stream coalgebra whose function binds its step, a parameter that takes a pair apart
 as an array with its type and as an object with a field renamed, a function of the one value of the
 type of one value, a block of constants, a parameter and a constant that shadow a variable that the
@@ -22,8 +23,8 @@ branch binds a value as the choice of two blocks, in an element as well, a defau
 that binds a value inside the function that defers it, and the call of a function
 with the one value of the type of one value as a call without arguments and the type of such a
 function as a function type without parameters, while a pattern that takes the one value of the
-type of one value as a component and a binding alone in the place of an expression refuse with the
-reason.
+type of one value as a component, a binding alone in the place of an expression, and an integer
+beyond $`2^{53} - 1` refuse with the reason.
 
 ## Implementation Notes
 
@@ -41,6 +42,8 @@ Point.make({ first: ([x, y] as const)[1] })
 Stream.prepend(Stream.drop(Stream.fromIterable(value), 1), [step(key)])
 Rational.fromBigInt(3n)
 [undefined, Organ.silent()] as const
+0 - 9007199254740991
+xs[i] ?? 0
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -62,7 +65,9 @@ Rational.fromBigInt(3n)
         [.call (.bound "step") [.bound "key"], .primitive .streamTail [.bound "value"]],
       .primitive .rationalLiteral [.natural 3],
       .pair none .unit (.call (.global
-        { declaration := `Organ.silent, module := `Fixture.Organ, words := ["silent"] } []) [])]
+        { declaration := `Organ.silent, module := `Fixture.Organ, words := ["silent"] } []) []),
+      .primitive .integerNegate [.numeral .integer 9007199254740991 0],
+      .primitive .arrayGet [.bound "xs", .bound "i", .number 0]]
   match terms.mapM (lowerTerm context) with
   | .ok lowered => IO.print ("\n".intercalate (lowered.map (·.print)))
   | .error refusal => Lean.throwError refusal.render
@@ -123,12 +128,15 @@ error: The rule of the target for `sequenceDestruct` names an argument that the 
 error: A pattern has no parameter in TypeScript, as it takes the one value of the type of one value as a component of a pair, which a parameter binds to no name.
 ---
 error: A term has no expression in TypeScript, as it binds a value or chooses between blocks where its place takes an expression alone.
+---
+error: The integer `9007199254740992` has no literal in TypeScript, as it lies beyond 2^53 - 1, where a number of JavaScript no longer holds every integer.
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   [Core.Term.primitive .sequenceDestruct [],
       .lambda [⟨.pair none .unit (.name "next"), none⟩] (.bound "next"),
-      .bind "value" (.number 1) (.bound "value")].forM fun term ↦
+      .bind "value" (.number 1) (.bound "value"),
+      .numeral .integer 9007199254740992 0].forM fun term ↦
     match lowerTerm { theory := `Fixture, readers := [] } term with
     | .ok _ => pure ()
     | .error refusal => Lean.logError refusal.render

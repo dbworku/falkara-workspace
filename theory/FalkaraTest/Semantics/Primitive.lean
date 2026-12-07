@@ -27,12 +27,14 @@ every first argument.
 
 A theorem proves a rule where its equation has the meaning of the primitive on the left and on the
 right the constant of the rule applied to as many arguments as the rule takes, under the parameters
-of a function, with a first argument that the domain of the rule admits, as the kernel decides it.
-A theorem states a rule that the kernel does not decide by its own reading: a rule at a type
-that heads no parameter of the meaning, the operations of a monad at {name}`ReaderT` and the test
-of a list at {name}`String`, {name}`Char`, {name}`Nat`, and {name}`Bool`, and a choice by a decided
-proposition, which means the choice by the boolean that decides the proposition, so its theorem
-applies the meaning to that boolean and the proof is {name (full := Bool.cond_decide)}`cond_decide`.
+of a function, with a first argument that the domain of the rule admits, as the kernel decides it. A
+theorem states a rule that the kernel does not decide by its own reading: a rule at a type that
+heads no parameter of the meaning, the operations of a monad at {name}`ReaderT` and the test of a
+list at {name}`String`, {name}`Char`, {name}`Nat`, and {name}`Bool`, the element of an array by its
+index, whose meaning takes the default of the type of the elements, which the instance of
+{name}`Inhabited` gives to the constant, as an argument, and a choice by a decided proposition,
+which means the choice by the boolean that decides the proposition, so its theorem applies the
+meaning to that boolean and the proof is {name (full := Bool.cond_decide)}`cond_decide`.
 
 The meaning quantifies over every type and every monad that the rule admits, and takes the instance
 that Lean synthesizes at them, so a check says nothing of a term that applies the constant with
@@ -84,6 +86,12 @@ $`\mathrm{cond}(\mathrm{decide}(p), x, y) = \mathrm{dite}(p, h \mapsto x, h \map
 theorem denote_booleanCond_dite (α : Type u) (p : Prop) [Decidable p] (x y : α) :
     denote .booleanCond α (decide p) x y = dite p (fun _ ↦ x) (fun _ ↦ y) :=
   Bool.cond_decide p x y
+
+/-- The element of an array by its index at the default of the type of its elements is the element
+that Lean gives, the default beyond the end of the array, $`\mathrm{getD}(xs, i, d) = xs[i]!`. -/
+theorem denote_arrayGet_default (α : Type u) [Inhabited α] (xs : Array α) (i : ℕ) :
+    denote .arrayGet α xs i default = xs[i]! :=
+  rfl
 
 /-- Whether a string is an element of a list is the test of the lists of Lean. -/
 theorem denote_arrayContains_string :

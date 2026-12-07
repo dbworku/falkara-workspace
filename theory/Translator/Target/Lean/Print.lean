@@ -181,7 +181,8 @@ projections, a pair, an application, the application of a morphism by the functi
 and the morphism of a function by its constructor, each as the rules give them, a function by its
 binder, a binding as a {lit}`let`, a structure by its anonymous constructor with its carrier,
 {lit}`_` where the core leaves it to a target, a function of the theory by its declaration, and a
-primitive by the constant that the rules give it, each on its explicit arguments. -/
+primitive by the constant that the rules give it, each on its explicit arguments, save the default
+that an element of an array by its index takes from the type of the elements. -/
 def Term.toLean (context : TermContext) : Nat → Core.Term → Except String String
   | 0, _ => throw "printing the term takes more steps than its depth"
   | fuel + 1, term =>
@@ -232,6 +233,8 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
       return s!"({reference.declaration}{String.join (← arguments.mapM fun argument ↦ do
         return s!" {← print argument}")})"
     | .primitive primitive arguments => do
+      -- An element of an array by its index takes the default of its elements from their type.
+      let arguments := if primitive == .arrayGet then arguments.take 2 else arguments
       let applied := s!"({← constantOf context.toContext (.primitive primitive)}\
         {String.join (← arguments.mapM fun argument ↦ do return s!" {← print argument}")})"
       -- The map of a sum names the sum, which Lean infers from no argument where the argument is

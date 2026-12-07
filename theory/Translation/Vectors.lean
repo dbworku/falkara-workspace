@@ -571,10 +571,12 @@ def naturalDivMod : List (ℕ × ℕ) :=
   [(7, 2), (7, 0), (0, 3), (9007199254740991, 2)].map fun ((a, b) : ℕ × ℕ) ↦ (a / b, a % b)
 
 /-- The sum, the difference, the product, the quotient, the remainder, the lesser, the greater, and
-the negation of the first of integers of every pair of signs, by 0, and of 0, whose results hold
-no {lit}`-0`. -/
+the negation of the first of integers of every pair of signs, by 0, of 0, and whose sum is
+$`2^{53} - 1` or its negation, the bounds of the integers that a number holds exactly, whose results
+hold no {lit}`-0`. -/
 def integerArithmetic : List (List ℤ) :=
-  [(7, 2), (-7, 2), (7, -2), (-7, -2), (7, 0), (0, -2), (-4, 2), (-4, -2)].map
+  [(7, 2), (-7, 2), (7, -2), (-7, -2), (7, 0), (0, -2), (-4, 2), (-4, -2), (9007199254740990, 1),
+      (-9007199254740990, -1)].map
     fun ((a, b) : ℤ × ℤ) ↦ [a + b, a - b, a * b, a / b, a % b, min a b, max a b, -a]
 
 /-- Whether two integers are equal, differ, and are in order, for three pairs of them. -/
@@ -671,11 +673,11 @@ def floatArray : List (ℕ × Float × Float × Float × Float × Float × ℕ) 
     (floats.size, (floats.push 7).get! 0, (floats.push 7).get! floats.size,
       (floats.set! 0 9).get! 0, floats.get! 0, floats[5]!, (floats.set! 5 9).size)
 
-/-- The first element of the arrays of two lists, their size, and their second element, or 9 where
-there is none. -/
-def arrayGet : List (ℕ × ℕ × ℕ) :=
+/-- The first element of the arrays of two lists, their size, their second element, or 9 where
+there is none, and their second element, or the default 0 where there is none. -/
+def arrayGet : List (ℕ × ℕ × ℕ × ℕ) :=
   [[1, 2, 3], [4]].map fun (numbers : List ℕ) ↦
-    (numbers.toArray[0]!, numbers.toArray.size, numbers.toArray[1]?.getD 9)
+    (numbers.toArray[0]!, numbers.toArray.size, numbers.toArray[1]?.getD 9, numbers.toArray[1]!)
 
 translation_vector rationalLiteral rationalLiteral
 translation_vector rationalNegate rationalNegate

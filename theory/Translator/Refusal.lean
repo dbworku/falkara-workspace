@@ -213,6 +213,9 @@ inductive Refusal where
   | forbiddenBinder
   /-- A term binds a value or chooses between blocks where its place takes an expression alone. -/
   | boundExpression
+  /-- A term writes an integer whose magnitude lies beyond $`2^{53} - 1`, where a number of
+  JavaScript no longer holds every integer. -/
+  | unsafeInteger (value : Nat)
   /-- A test draws data that hold a function. -/
   | drawnFunctionInData (type : Lean.Expr)
   /-- A test draws a function from another type than a type variable. -/
@@ -416,6 +419,8 @@ def Refusal.render : Refusal → Lean.MessageData
       itself."
   | .boundExpression => m!"A term has no expression in TypeScript, as it binds a value or chooses \
       between blocks where its place takes an expression alone."
+  | .unsafeInteger value => m!"The integer `{value}` has no literal in TypeScript, as it lies \
+      beyond 2^53 - 1, where a number of JavaScript no longer holds every integer."
   | .drawnFunctionInData type => m!"`{type}` has no schema that a test can draw from, as it holds \
       a function where a test draws data alone."
   | .drawnFunction type => m!"`{type}` has no schema that a test can draw from, as a test draws a \

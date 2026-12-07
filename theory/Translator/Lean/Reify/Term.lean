@@ -6,6 +6,7 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Lean.Meta.WHNF
+public import Translator.Lean.Evaluate
 public import Translator.Lean.Reify
 public import Translator.Lean.Tree.Term
 
@@ -419,6 +420,40 @@ private def matchLiterals? (rules : List Translation.Rule) (expression : Lean.Ex
       (← Lean.Meta.inferType discriminant) discriminant fun number ↦ do
     return some (← Lean.Meta.mkLetFVars #[number] (← chain number))
 
+/-- Gives an expression of a type that the reading reads as a value of the type, the value as Lean
+writes it: a number by its numeral, after the negation where it is negative, a boolean by its
+constructor, a character and a string by their literals, a pair and a list by their components, and
+a structure by its constructor, or none where the value has no such expression, as a float or a
+rational number that is no integer. -/
+partial def expressionOf? (type : Lean.Expr) : Core.Value → OptionT Lean.MetaM Lean.Expr
+  | .natural value | .integer _ (.ofNat value) => Lean.Meta.mkNumeral type value
+  | .integer _ (.negSucc value) => do
+    Lean.Meta.mkAppM ``Neg.neg #[← Lean.Meta.mkNumeral type (value + 1)]
+  | .rational numerator 1 => expressionOf? type (.integer .integer numerator)
+  | .float value => do
+    guard (value.toBits == 0)
+    Lean.Meta.mkNumeral type 0
+  | .boolean value => pure (Lean.toExpr value)
+  | .character value => pure (Lean.mkApp (Lean.mkConst ``Char.ofNat) (Lean.mkRawNatLit value.toNat))
+  | .string value => pure (Lean.mkStrLit value)
+  | .pair first second => do
+    Lean.Meta.mkAppM ``Prod.mk
+      #[← expressionOf? type.appFn!.appArg! first, ← expressionOf? type.appArg! second]
+  | .array elements => do
+    Lean.Meta.mkListLit type.appArg! (← elements.mapM (expressionOf? type.appArg!))
+  | .structure _ fields => do
+    let .const structureName levels := type | failure
+    let environment ← Lean.getEnv
+    guard (Lean.isStructure environment structureName)
+    let constructor := Lean.getStructureCtor environment structureName
+    let binders ← (Lean.Meta.forallTelescope
+      (constructor.type.instantiateLevelParams constructor.levelParams levels) fun binders _ ↦
+        binders.toList.mapM Lean.Meta.inferType : Lean.MetaM (List Lean.Expr))
+    let values ← (binders.zip (fields.map (·.2))).mapM fun (fieldType, field) ↦
+      expressionOf? fieldType field
+    return Lean.mkAppN (Lean.mkConst constructor.name levels) values.toArray
+  | _ => failure
+
 mutual
 
 /-- Reads the remaining arguments of an application in chunks of the arity of the head type,
@@ -682,6 +717,22 @@ def reifyTerm (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
         reifyTerm rules packageNamespace fuel domain argument
           (if isCondBranch index then cap else capOf parameters index)
       let typed := (trees.zip explicit).map fun (tree, isExplicit) ↦ TermArgument.mk tree isExplicit
+      -- An element of an array by its index takes the default of its type, which Lean gives beyond
+      -- the end of the array, as an explicit argument after the others in place of the instance
+      -- that gives it.
+      let typed ← match rule, arguments with
+        | some { action := .primitive .arrayGet, .. }, [_, _, element, _, _, inhabited, _, _] => do
+          let element ← Lean.instantiateMVars element
+          let default ← Lean.Meta.mkAppOptM ``Inhabited.default #[element, inhabited]
+          let value ← match Evaluate.literalOf (← Lean.getEnv) packageNamespace name fuel element
+              default with
+            | .ok value => pure value
+            | .error reason => Lean.throwError (Refusal.render reason)
+          let some default ← (expressionOf? element value).run
+            | Lean.throwError (Refusal.render (.noValue name element))
+          pure (typed.eraseIdx 5 ++
+            [.mk (← reifyTerm rules packageNamespace fuel (some element) default) true])
+        | _, _ => pure typed
       match rule with
       | some rule =>
         let fields ← match rule.action, arguments with
