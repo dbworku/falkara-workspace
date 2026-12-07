@@ -149,6 +149,12 @@ private theorem bindParameters?_of_named {extra : List Value} :
       List.zip_cons_cons, List.reverse_cons]
     rfl
 
+/-- The term of a body is covered in the place of the body of a function where the function of its
+parameters is. -/
+private theorem covered_term {body : Body} (covered : body.lambda.covered true) :
+    body.term.covered true := by
+  unfold Body.lambda at covered; split at covered <;> simp_all [Term.covered]
+
 /-- The statements of a block that gives what a body gives return what the body gives. -/
 private theorem evaluatesStatements_of_evaluatesBody {environment : Environment} {value : Value} :
     ∀ {body : TypeScript.Body}, EvaluatesBody host environment body value →
@@ -503,7 +509,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     {statement : TypeScript.Statement}
     (implemented : Effect.implementationOf context bundles functions reference documentation
       typeParameters monad signature body = .ok statement)
-    (covered : body.lambda.covered)
+    (covered : body.lambda.covered true)
     (free : body.lambda.captureFree interpretation (some context.mainModule))
     {environment : Environment}
     (assumed : ∀ primitive ∈ body.lambda.primitives, Assumption host representation primitive)
@@ -532,6 +538,8 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
       Represents host representation (.function (.ofList types) result) value
         (ofParametersDenotation (meaning ())) := by
   obtain ⟨allValid, nodup, ownParams, inner, lowered, shape⟩ := implementationOf_eq implemented
+  have declared :=
+    declaredNames_of_lowerBody host representation rfl (covered_term covered) lowered
   let ctx := context.termContext bundles functions monad
   have closureAt : ∀ (baseEnv : Environment) (written : List TypeScript.Parameter),
       Named body.parameters written →
@@ -559,7 +567,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
         intro _ _ _
         have writtenNil : written = [] := by rw [bodyParams] at parameters; cases parameters; rfl
         have eb : EvaluatesBody host ((body.parameters.zip []).reverse ++ baseEnv) inner value := by
-          simpa [bodyParams] using evaluatesBody_of_evaluates host evaluated
+          simpa [bodyParams] using evaluated
         exact ⟨value, .closure (bound := []) (by simp [writtenNil, bindParameters?])
           (by simpa [bodyParams] using finished [] .nil value eb), represents⟩
     | cons first rest =>
@@ -587,7 +595,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
         obtain ⟨_, evaluated, represents⟩ := computes_of_lowerBody host representation rfl
           covered free loweredLambda assumed bEnv.1 bEnv.2.1 bEnv.2.2
           (representsContext_nil host representation) ownLambda denoted
-        cases evaluated
+        rcases evaluated with ⟨⟨⟩⟩
         exact representsFunction_of_closure host representation
           (List.forall₂_map_right_iff.mpr (List.forall₂_same.mpr fun _ _ ↦ ⟨none, rfl⟩))
           parameters typed finished
@@ -666,8 +674,9 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
         (representsContext_cons host representation (representsContext_nil host representation)
           (type := .unit) (x := ()) rfl) ownTerm bodyDenoted
       exact ⟨v, .block (.constant (fun hm ↦
-          (declaredNames_of_lowerBody lowered _ hm).2 _ ownTerm List.mem_cons_self)
-        .literal (evaluatesStatements_of_evaluates host ev)), rep⟩
+          (declaredNames_of_lowerBody host representation rfl covered.2 lowered _ hm).2 _ ownTerm
+            List.mem_cons_self)
+        .literal (evaluatesStatements_of_evaluatesBody host ev)), rep⟩
     · simp only [hMentions, Bool.false_eq_true, ↓reduceIte]
       have repOn : RepresentsContextOn host representation (fun n ↦ body.term.mentions n = true)
           environment [(param, .unit)] ((), ()) := fun name _ _ used looked ↦ by
@@ -675,14 +684,14 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
         rename_i same; subst same; exact absurd used hMentions
       obtain ⟨v, ev, rep⟩ := computes_of_lowerBody host representation rfl covered.2 freeTerm
         lowered assumed baseEnv.1 baseEnv.2.1 baseEnv.2.2 repOn ownTerm bodyDenoted (fun _ h ↦ h)
-      exact ⟨v, evaluatesBody_of_evaluates host ev, rep⟩
+      exact ⟨v, ev, rep⟩
   | dual isDual ge2 written parameters kept ownKept eq =>
     subst eq
     have args : "args" ∉ body.parameters ++ declaredNames (Effect.statementsOf inner) :=
       List.not_mem_append (fun h ↦ (List.nodup_cons.mp kept).1 (by simp [h])) fun hm ↦
-        (declaredNames_of_lowerBody lowered _ hm).2 _ ownKept (by simp)
+        (declared _ hm).2 _ ownKept (by simp)
     have paramsDisjoint : ∀ n ∈ body.parameters, n ∉ declaredNames (Effect.statementsOf inner) :=
-      fun n mn hm ↦ (declaredNames_of_lowerBody lowered _ hm).2 _ ownParams mn
+      fun n mn hm ↦ (declared _ hm).2 _ ownParams mn
     refine ⟨_, .function (by simp), mkRep (representsFunction_map host representation
       (source := fun args extra ↦
         .closure (("args", .array (args ++ extra)) :: environment) written inner)
@@ -732,8 +741,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     obtain ⟨argument, lastArgument, _, rfl⟩ :=
       host_of_forall₂ host representation represented (streamed isPipeable)
     have lastInner : last ∉ declaredNames (Effect.statementsOf inner) :=
-      fun hm ↦ (declaredNames_of_lowerBody lowered _ hm).2 _ ownParams
-        (List.mem_of_getLast? lastNamed)
+      fun hm ↦ (declared _ hm).2 _ ownParams (List.mem_of_getLast? lastNamed)
     exact .block (.returnWhenFalse (.compare
       (.identifier ((lookup_mask_of_absent lastInner).trans
         (lookup_zip_reverse lastNamed lastArgument (typed.symm.trans represented.length_eq))))
@@ -969,11 +977,12 @@ theorem representsFunction_dataLastDenotation_of_implementationOf {context : Eff
       simpa [List.lookup, beq_eq_false_iff_ne.mpr differ] using looked
 
 /-- The declaration that the translator writes for a function of the theory that a stream pipes
-into declares a value that, called at any value of {lit}`this` with values for every parameter but
-the last and then nothing or {lit}`undefined`, gives a function that, called with a value for the
-last parameter and any arguments after it, gives a value that represents the function applied to
-the values that the arguments represent, given that the environment of the module binds the name of
-the declaration to a value that represents the function. -/
+into, where the function of its parameters lies in the covered fragment, declares a value that,
+called at any value of {lit}`this` with values for every parameter but the last and then nothing or
+{lit}`undefined`, gives a function that, called with a value for the last parameter and any
+arguments after it, gives a value that represents the function applied to the values that the
+arguments represent, given that the environment of the module binds the name of the declaration to
+a value that represents the function. -/
 theorem representsFunction_curriedLastDenotation_of_implementationOf {context : Effect.Context}
     {bundles : List Reference} {functions : List (Lean.Name × String)} {reference : Reference}
     {documentation : Documentation} {typeParameters : List String}
@@ -981,6 +990,7 @@ theorem representsFunction_curriedLastDenotation_of_implementationOf {context : 
     {statement : TypeScript.Statement}
     (implemented : Effect.implementationOf context bundles functions reference documentation
       typeParameters monad signature body = .ok statement)
+    (covered : body.lambda.covered true)
     (pipeable : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
       .pipeable)
     {environment : Environment} {self : Value}
@@ -1019,7 +1029,8 @@ theorem representsFunction_curriedLastDenotation_of_implementationOf {context : 
     have absent :
         ∀ k ∈ ["piped", Effect.valueNameOf (Effect.functionReferenceOf monad reference)] ++
           body.parameters, k ∉ declaredNames declared := fun _ member declaredMember ↦
-      (declaredNames_of_lowerBody lowered _ declaredMember).2 _ ownKept member
+      (declaredNames_of_lowerBody host representation rfl (covered_term covered) lowered _
+        declaredMember).2 _ ownKept member
     refine representsFunction_curriedLastDenotation host representation (count := types.length)
       (fun given missing this length missed ↦ ?_) (by simp) represents
     have zipped : (body.parameters.zip (given ++ [.undefined])).reverse =

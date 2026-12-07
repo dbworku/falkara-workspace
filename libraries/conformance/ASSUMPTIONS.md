@@ -1042,24 +1042,15 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `byteArrayPush`
 
 - Read from: `ByteArray.push`
-- Written as: `((array, element) => {
-  const copy = new globalThis.Uint8Array(array.length + 1);
-  copy.set(array);
-  copy.set([element], array.length);
-  return copy;
-  })($0, $1)`
-- Assumes: the function of the rule gives a copy of the bytes `a` followed by `b`
+- Written as: `globalThis.Uint8Array.from(globalThis.Array.from($0).concat([$1]))`
+- Assumes: `globalThis.Uint8Array.from(globalThis.Array.from(a).concat([b]))` holds the bytes of `a` followed by `b`
 - Vectors: `Falkara.Translation.Vectors.byteArray`
 
 ### `byteArraySet`
 
 - Read from: `ByteArray.set!`
-- Written as: `((array, index, element) => {
-  const copy = array.slice();
-  copy.set([element], index);
-  return copy;
-  })($0, $1, $2)`
-- Assumes: the function of the rule gives a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length
+- Written as: `$0.with($1, $2)`
+- Assumes: `a.with(i, c)` is a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length
 - Vectors: `Falkara.Translation.Vectors.byteArray`
 
 ### `floatArrayOfArray`
@@ -1086,24 +1077,15 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `floatArrayPush`
 
 - Read from: `FloatArray.push`
-- Written as: `((array, element) => {
-  const copy = new globalThis.Float64Array(array.length + 1);
-  copy.set(array);
-  copy.set([element], array.length);
-  return copy;
-  })($0, $1)`
-- Assumes: the function of the rule gives a copy of the floats `a` followed by `b`
+- Written as: `globalThis.Float64Array.from(globalThis.Array.from($0).concat([$1]))`
+- Assumes: `globalThis.Float64Array.from(globalThis.Array.from(a).concat([b]))` holds the floats of `a` followed by `b`
 - Vectors: `Falkara.Translation.Vectors.floatArray`
 
 ### `floatArraySet`
 
 - Read from: `FloatArray.set!`
-- Written as: `((array, index, element) => {
-  const copy = array.slice();
-  copy.set([element], index);
-  return copy;
-  })($0, $1, $2)`
-- Assumes: the function of the rule gives a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length
+- Written as: `$0.with($1, $2)`
+- Assumes: `a.with(i, c)` is a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length
 - Vectors: `Falkara.Translation.Vectors.floatArray`
 
 ### `arrayGet`

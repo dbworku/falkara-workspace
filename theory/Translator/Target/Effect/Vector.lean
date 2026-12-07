@@ -54,11 +54,11 @@ it, every structure of which the test builds by the constructor of its module in
 refuses where the rule of a primitive names an argument that an application does not give. -/
 def vectorTestOf (context : TermContext) (name : String) (documentation : Core.Documentation)
     (term : Core.Term) (expected : Core.Expected) : Except Refusal TypeScript.Statement := do
-  let actual ← lowerTerm context term
+  let body ← lowerBody context term
   let constructorOf := fun (declaration : Core.Reference) ↦
     TypeScript.Expression.symbol (packageOf context.theory declaration
       (constructorNameOf declaration))
-  let (actual, expected) := match expected with
+  let pairOf := fun actual ↦ match expected with
     | .value value => (actual, initializerOf value constructorOf)
     | .prefix values =>
       (.call (.symbol (Harness.symbol .effectRunSync))
@@ -124,10 +124,11 @@ def vectorTestOf (context : TermContext) (name : String) (documentation : Core.D
   return .expression (some (documentationOf documentation))
     (.call (.identifier "it")
       [.literal (.string name),
-        .arrow [] [] .inline none (.block
+        .arrow [] [] .inline none (.block (andThen (fun actual ↦
+          let (actual, expected) := pairOf actual
           [.constant none false "actual" none actual, .constant none false "expected" none expected,
             .expression none (.call (.member (.call (.identifier "expect")
-              [.identifier "actual"]) "toEqual") [.identifier "expected"])])])
+              [.identifier "actual"]) "toEqual") [.identifier "expected"])]) (statementsOf body)))])
 
 /-- Gives the test of {lit}`@effect/vitest` that a vector of a primitive takes, which checks the
 rule of Effect for the primitive, with the statement that the rule assumes as its comment, or

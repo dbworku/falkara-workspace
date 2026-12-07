@@ -211,6 +211,8 @@ inductive Refusal where
   reserved word, {lit}`undefined`, {lit}`arguments`, {lit}`eval`, or {lit}`__proto__`, or a name
   that is not its own: a name that the function binds more than once or keeps for itself. -/
   | forbiddenBinder
+  /-- A term binds a value or chooses between blocks where its place takes an expression alone. -/
+  | boundExpression
   /-- A test draws data that hold a function. -/
   | drawnFunctionInData (type : Lean.Expr)
   /-- A test draws a function from another type than a type variable. -/
@@ -412,6 +414,8 @@ def Refusal.render : Refusal → Lean.MessageData
       that strict-mode JavaScript refuses there, a reserved word, `undefined`, `arguments`, \
       `eval`, or `__proto__`, or a name that the function binds more than once or keeps for \
       itself."
+  | .boundExpression => m!"A term has no expression in TypeScript, as it binds a value or chooses \
+      between blocks where its place takes an expression alone."
   | .drawnFunctionInData type => m!"`{type}` has no schema that a test can draw from, as it holds \
       a function where a test draws data alone."
   | .drawnFunction type => m!"`{type}` has no schema that a test can draw from, as a test draws a \

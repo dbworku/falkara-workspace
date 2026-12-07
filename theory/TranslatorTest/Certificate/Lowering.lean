@@ -176,8 +176,9 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
   let type := Core.SemanticType.ofParameters types result
   let meaningType := Lean.mkForall `values .default values
     (Lean.mkApp2 (Lean.mkConst ``Core.SemanticType.Denotation) typesOf (Lean.toExpr type))
-  let covered := Lean.mkApp3 (Lean.mkConst ``Eq [1]) (Lean.mkConst ``Bool)
-    (Lean.mkApp (Lean.mkConst ``Core.Term.covered) term) (Lean.mkConst ``Bool.true)
+  let coveredTerm := Lean.mkApp2 (Lean.mkConst ``Core.Term.covered) term (Lean.mkConst ``Bool.true)
+  let covered := Lean.mkApp3 (Lean.mkConst ``Eq [1]) (Lean.mkConst ``Bool) coveredTerm
+    (Lean.mkConst ``Bool.true)
   let captureFree := Lean.mkApp3 (Lean.mkConst ``Core.Term.captureFree) interpretation
     (Lean.toExpr (some module)) term
   let free := Lean.mkApp3 (Lean.mkConst ``Eq [1]) (Lean.mkConst ``Bool) captureFree
@@ -264,8 +265,8 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
     Lean.Meta.withLetDecl `proved (Lean.mkApp (Lean.mkConst ``List [0])
       (Lean.mkConst ``Core.Primitive)) (Lean.toExpr provedPrimitives) fun provedVariable ↦
     Lean.Meta.withLetDecl `covered covered
-      (Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool)
-        (Lean.mkApp (Lean.mkConst ``Core.Term.covered) term)) fun coveredVariable ↦
+      (Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool) coveredTerm)
+      fun coveredVariable ↦
     Lean.Meta.withLetDecl `written (Lean.mkConst ``Lean.Name) (Lean.toExpr module)
       fun writtenVariable ↦
     Lean.Meta.withLetDecl `free free
@@ -315,7 +316,8 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
             obtain ⟨value, declared, represents⟩ := $certificate
             exact ⟨value, declared, represents, fun self bound selfRepresents ↦
               Certificate.representsFunction_curriedLastDenotation_of_implementationOf host
-                representation implemented formed bound (types := initial) (piped := piped) rfl
+                representation implemented covered formed bound (types := initial) (piped := piped)
+                rfl
                 (Certificate.representsFunction_of_represents host representation selfRepresents)
                 declared⟩)
         | .plain => pure certificate
@@ -593,8 +595,8 @@ example (host : JavaScript.Host)
     (environment : JavaScript.Environment)
     (named :
       Certificate.Global host representation lowering environment (calledReference, some 0)) :
-    Certificate.Computes host representation environment (Effect.expressionOf body) .natural
-      (3 : ℕ) :=
+    ∃ value, JavaScript.EvaluatesBody host environment body value ∧
+      Certificate.Represents host representation .natural value (3 : ℕ) :=
   Certificate.computes_of_lowerBody (context := []) (type := .natural)
     (meaning := fun _ ↦ (3 : ℕ)) host representation readers rfl rfl lowered
     (fun _ member ↦ nomatch member)
@@ -619,7 +621,7 @@ example (host : JavaScript.Host)
       (.lambda [⟨.name "called", none⟩] (.global calledReference [])),
     Core.Term.captureFree calledInterpretation (some `Other)
       (.lambda [⟨.name "called", none⟩] (.global calledReference [])),
-    Core.Term.covered .unit && Effect.lowerBody lowering .unit matches
+    Core.Term.covered .unit false && Effect.lowerBody lowering .unit matches
       .ok (.expression (.literal .undefined))]
 
 /-- A positional two-argument callback passed to a higher-order positional function lowers to an
@@ -640,8 +642,9 @@ example (host : JavaScript.Host)
     (represented : Certificate.RepresentsContext host representation environment
       [("fold", .binary .natural (.binary .natural .natural .natural) .natural)]
       (fold, ())) :
-    Certificate.Computes host representation environment (Effect.expressionOf body) .natural
-      (fold 0 fun acc item ↦ cond (decide (acc ≤ item)) item acc) :=
+    ∃ value, JavaScript.EvaluatesBody host environment body value ∧
+      Certificate.Represents host representation .natural value
+        (fold 0 fun acc item ↦ cond (decide (acc ≤ item)) item acc) :=
   Certificate.computes_of_lowerBody
     (context := [("fold", .binary .natural (.binary .natural .natural .natural) .natural)])
     (type := .natural)
@@ -672,9 +675,9 @@ example (host : JavaScript.Host)
     (environment : JavaScript.Environment) (flag : Bool)
     (represented : Certificate.RepresentsContext host representation environment
       [("flag", .boolean)] (flag, ())) :
-    Certificate.Computes host representation environment (Effect.expressionOf body)
-      (.binary .natural .natural .natural)
-      (cond flag (fun left _ ↦ left) (fun _ right ↦ right)) :=
+    ∃ value, JavaScript.EvaluatesBody host environment body value ∧
+      Certificate.Represents host representation (.binary .natural .natural .natural) value
+        (cond flag (fun left _ ↦ left) (fun _ right ↦ right)) :=
   Certificate.computes_of_lowerBody
     (context := [("flag", .boolean)])
     (type := .binary .natural .natural .natural)
@@ -847,8 +850,8 @@ example (host : JavaScript.Host) (representation : Certificate.Representation ca
     (environment : JavaScript.Environment) (thunk : Unit → ℕ)
     (represented : Certificate.RepresentsContext host representation environment
       [("thunk", .unary .unit .natural)] (thunk, ())) :
-    Certificate.Computes host representation environment (Effect.expressionOf body) .natural
-      (thunk ()) :=
+    ∃ value, JavaScript.EvaluatesBody host environment body value ∧
+      Certificate.Represents host representation .natural value (thunk ()) :=
   Certificate.computes_of_lowerBody (context := [("thunk", .unary .unit .natural)])
     (type := .natural) (meaning := fun values ↦ values.1 ())
     host representation readers rfl rfl lowered (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
@@ -862,8 +865,8 @@ example (host : JavaScript.Host) (representation : Certificate.Representation ca
     (environment : JavaScript.Environment) (flag : Bool)
     (represented : Certificate.RepresentsContext host representation environment
       [("flag", .boolean)] (flag, ())) :
-    Certificate.Computes host representation environment (Effect.expressionOf body) .natural
-      (cond flag (1 : ℕ) (2 : ℕ)) :=
+    ∃ value, JavaScript.EvaluatesBody host environment body value ∧
+      Certificate.Represents host representation .natural value (cond flag (1 : ℕ) (2 : ℕ)) :=
   Certificate.computes_of_lowerBody (context := [("flag", .boolean)]) (type := .natural)
     (meaning := fun values ↦ cond values.1 (1 : ℕ) (2 : ℕ))
     host representation readers rfl rfl lowered

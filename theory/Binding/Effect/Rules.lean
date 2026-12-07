@@ -138,11 +138,11 @@ the width, and NaN gives 0, as Lean converts it.
 
 An array of bytes is a {lit}`Uint8Array` and an array of floats a {lit}`Float64Array`, and a push
 and a set give a copy, as Lean leaves the array that it pushes onto or sets in unchanged where it is
-still read, by an arrow function that the rule calls at once and that binds no name of the
-arguments. An element of either beyond its end is {lit}`undefined`, where Lean gives 0, the default
-of its elements, so the rule takes 0 for it by {lit}`??`. An element of a list by its index is
-{lit}`Array.getUnsafe` of Effect, which throws beyond the end of the list, where Lean panics, and
-the option of it is {lit}`Array.get`.
+still read: a push the typed array of an array of its elements and the new element, and a set the
+copy that {lit}`with` gives. An element of either beyond its end is {lit}`undefined`, where Lean
+gives 0, the default of its elements, so the rule takes 0 for it by {lit}`??`. An element of a list
+by its index is {lit}`Array.getUnsafe` of Effect, which throws beyond the end of the list, where
+Lean panics, and the option of it is {lit}`Array.get`.
 -/
 
 public section
@@ -178,19 +178,9 @@ private abbrev saturated (bound : Nat) : TypeScript.Template :=
       (number (bound - 1))) (number 0)
 private abbrev elementOr0 : TypeScript.Template :=
   .binary .coalesce (.element (.argument 0) (.argument 1)) (number 0)
-private abbrev names (identifiers : List String) : List TypeScript.Parameter :=
-  identifiers.map fun name ↦ .mk (.identifier name) none
-private abbrev copied (parameters : List String) (copy : TypeScript.Expression)
-    (sets : List (List TypeScript.Expression)) : TypeScript.Template :=
-  .call (.closed (.arrow [] (names parameters) .inline none (.block
-    (.constant none false "copy" none copy :: sets.map (.expression none <|
-      .call (.member (.identifier "copy") "set") ·) ++ [.return (.identifier "copy")]))))
-    (parameters.zipIdx.map (.argument ·.2))
 private abbrev pushed (constructor : String) : TypeScript.Template :=
-  let length := TypeScript.Expression.member (.identifier "array") "length"
-  copied ["array", "element"] (.construct (.symbol (.global constructor))
-    [.binary .add length (.literal (.number 1))])
-    [[.identifier "array"], [.array [.identifier "element"], length]]
+  global constructor "from"
+    [.method (global "Array" "from" [.argument 0]) "concat" [.array [.argument 1]]]
 
 /-- Gives the rule by which Effect implements a primitive. -/
 def rule : Core.Primitive → Target.Rule
@@ -563,14 +553,15 @@ def rule : Core.Primitive → Target.Rule
       (.assumption "`a[i] ?? 0` is the element of the typed array `a` at `i`, and 0 where `i` lies \
         beyond its end")
   | .byteArrayPush => .implemented (pushed "Uint8Array")
-      (.assumption "the function of the rule gives a copy of the bytes `a` followed by `b`")
+      (.assumption "`globalThis.Uint8Array.from(globalThis.Array.from(a).concat([b]))` holds the \
+        bytes of `a` followed by `b`")
   | .floatArrayPush => .implemented (pushed "Float64Array")
-      (.assumption "the function of the rule gives a copy of the floats `a` followed by `b`")
-  | .byteArraySet | .floatArraySet => .implemented
-      (copied ["array", "index", "element"] (.call (.member (.identifier "array") "slice") [])
-        [[.array [.identifier "element"], .identifier "index"]])
-      (.assumption "the function of the rule gives a copy of the typed array `a` that holds `c` \
-        at `i`, where `i` lies below its length")
+      (.assumption "`globalThis.Float64Array.from(globalThis.Array.from(a).concat([b]))` holds the \
+        floats of `a` followed by `b`")
+  | .byteArraySet | .floatArraySet => .implemented (.method (.argument 0) "with"
+      [.argument 1, .argument 2])
+      (.assumption "`a.with(i, c)` is a copy of the typed array `a` that holds `c` at `i`, where \
+        `i` lies below its length")
   | .arrayGet => .implemented (call "Array" "getUnsafe" [.argument 0, .argument 1])
       (.assumption "`Array.getUnsafe(xs, i)` is the element of `xs` at `i`, where `i` lies below \
         its length")

@@ -17,11 +17,12 @@ of a stream after its first element among them, and the functions and bindings o
 structure of a stream coalgebra whose function binds its step, a parameter that takes a pair apart
 as an array with its type and as an object with a field renamed, a function of the one value of the
 type of one value, a block of constants, a parameter and a constant that shadow a variable that the
-test draws, a binding outside a function, a choice of which a branch binds a value as the choice of
-two blocks, and the call of a function with the one value of the type of one value as a call without
-arguments and the type of such a function as a function type without parameters, while a pattern
-that takes the one value of the type
-of one value as a component refuses with the reason.
+test draws, a binding in an argument whose constant comes before the call, a choice of which a
+branch binds a value as the choice of two blocks, in an element as well, and the call of a function
+with the one value of the type of one value as a call without arguments and the type of such a
+function as a function type without parameters, while a pattern that takes the one value of the
+type of one value as a component and a binding alone in the place of an expression refuse with the
+reason.
 
 ## Implementation Notes
 
@@ -78,10 +79,10 @@ const first = value;
 const second = first;
 return second;
 }
-(() => {
-const value = 1;
-return value;
-})()
+(x) => {
+const value = x;
+return f(value);
+}
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
@@ -109,7 +110,8 @@ return value;
       .lambda [⟨.unit, none⟩] (.bound "value"),
       .lambda [⟨.name "value", none⟩]
         (.bind "first" (.bound "value") (.bind "second" (.bound "first") (.bound "second"))),
-      .bind "value" (.number 1) (.bound "value")]
+      .lambda [⟨.name "x", none⟩]
+        (.call (.bound "f") [.bind "value" (.bound "x") (.bound "value")])]
   match terms.mapM (lowerTerm context) with
   | .ok lowered => IO.print ("\n".intercalate (lowered.map (·.print)))
   | .error refusal => Lean.throwError refusal.render
@@ -118,11 +120,14 @@ return value;
 error: The rule of the target for `sequenceDestruct` names an argument that the application of the primitive does not give.
 ---
 error: A pattern has no parameter in TypeScript, as it takes the one value of the type of one value as a component of a pair, which a parameter binds to no name.
+---
+error: A term has no expression in TypeScript, as it binds a value or chooses between blocks where its place takes an expression alone.
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   [Core.Term.primitive .sequenceDestruct [],
-      .lambda [⟨.pair none .unit (.name "next"), none⟩] (.bound "next")].forM fun term ↦
+      .lambda [⟨.pair none .unit (.name "next"), none⟩] (.bound "next"),
+      .bind "value" (.number 1) (.bound "value")].forM fun term ↦
     match lowerTerm { theory := `Fixture, readers := [] } term with
     | .ok _ => pure ()
     | .error refusal => Lean.logError refusal.render
@@ -181,14 +186,14 @@ return value;
 return 2;
 }
 }
-[(() => {
+(flag) => {
 if (flag) {
 const value = 1;
-return value;
+return [value];
 } else {
-return 2;
+return [2];
 }
-})()]
+}
 thunk()
 Organ.silent()
 () => number
@@ -201,7 +206,7 @@ Organ.silent()
   let silent : Core.Reference :=
     { declaration := `Organ.silent, module := `Fixture.Organ, words := ["silent"] }
   let terms : List Core.Term :=
-    [.lambda [⟨.name "flag", none⟩] choice, .array [choice], .call (.bound "thunk") [.unit],
+    [.lambda [⟨.name "flag", none⟩] choice, .lambda [⟨.name "flag", none⟩] (.array [choice]), .call (.bound "thunk") [.unit],
       .global silent [.unit]]
   match terms.mapM (lowerTerm context) with
   | .ok lowered => IO.println ("\n".intercalate (lowered.map (·.print)))

@@ -174,14 +174,17 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
               else constructorNameOf declaration)))
           [.object [.mk none field ((readerOf table data).getD data)]]))
     | _ => none
+  -- Every step runs the statements of the bodies of its terms and then its own at their
+  -- expressions.
   let conditions ← specification.hypotheses.mapM fun hypothesis ↦ do
-    let equals := TypeScript.Expression.call (.symbol (Harness.symbol .equalEquals))
-      [← lowerTerm context hypothesis.left, ← lowerTerm context hypothesis.right]
-    return TypeScript.Statement.returnIf (if hypothesis.equal then .not equals else equals)
+    return ([← lowerBody context hypothesis.left, ← lowerBody context hypothesis.right],
+      fun (sides : List TypeScript.Expression) ↦
+        let equals := TypeScript.Expression.call (.symbol (Harness.symbol .equalEquals)) sides
+        [TypeScript.Statement.returnIf (if hypothesis.equal then .not equals else equals)])
   let haves ← specification.haves.mapM fun (name, value) ↦ do
-    return TypeScript.Statement.constant none false name none (← lowerTerm context value)
-  let left ← lowerTerm context specification.left
-  let right ← lowerTerm context specification.right
+    return ([← lowerBody context value], fun (values : List TypeScript.Expression) ↦
+      [TypeScript.Statement.constant none false name none (values.headD (.literal .undefined))])
+  let sides := [← lowerBody context specification.left, ← lowerBody context specification.right]
   let (wrap, extra) : (TypeScript.Expression → TypeScript.Expression) × List TypeScript.Statement :=
     match specification.comparison with
     | .values => (id, [])
@@ -212,11 +215,14 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
                       [taken, .member (.identifier stream) "length"]
                   | none => taken]]],
         [])
-  let sides : List TypeScript.Statement :=
-    [.constant none false "actual" none (wrap left),
-      .constant none false "expected" none (wrap right)] ++ extra
   let check := expectCall (.identifier "actual") "toEqual" (.identifier "expected")
-  let body := TypeScript.Body.block (systems ++ conditions ++ haves ++ sides ++ [check])
+  let compare := fun (expressions : List TypeScript.Expression) ↦
+    [.constant none false "actual" none (wrap (expressions.headD (.literal .undefined))),
+      .constant none false "expected" none (wrap (expressions.getD 1 (.literal .undefined)))] ++
+      extra ++ [check]
+  let steps := conditions ++ haves ++ [(sides, compare)]
+  let body := TypeScript.Body.block (systems ++
+    steps.foldr (fun (bodies, step) rest ↦ sequence bodies (step · ++ rest)) [])
   let test := if arbitraries.isEmpty then
       .call (.identifier "it")
         [.literal (.string specification.name), .arrow [] [] .inline none body]

@@ -3763,12 +3763,7 @@ describe('Translation', () => {
   /** Checks that `globalThis.Uint8Array.from(a)` holds the bytes of the array `a`, in order. */
   it('byteArrayOfArray', () => {
     const actual = [
-      ((array, element) => {
-        const copy = new globalThis.Uint8Array(array.length + 1);
-        copy.set(array);
-        copy.set([element], array.length);
-        return copy;
-      })(globalThis.Uint8Array.of(), 4),
+      globalThis.Uint8Array.from(globalThis.Array.from(globalThis.Uint8Array.of()).concat([4])),
       globalThis.Uint8Array.from([1, 2, 255]),
     ].map(
       (
@@ -3780,27 +3775,11 @@ describe('Translation', () => {
         [
           bytes.length,
           [
-            ((array, element) => {
-              const copy = new globalThis.Uint8Array(array.length + 1);
-              copy.set(array);
-              copy.set([element], array.length);
-              return copy;
-            })(bytes, 7)[0] ?? 0,
+            globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
             [
-              ((array, element) => {
-                const copy = new globalThis.Uint8Array(array.length + 1);
-                copy.set(array);
-                copy.set([element], array.length);
-                return copy;
-              })(bytes, 7)[bytes.length] ?? 0,
-              [
-                ((array, index, element) => {
-                  const copy = array.slice();
-                  copy.set([element], index);
-                  return copy;
-                })(bytes, 0, 9)[0] ?? 0,
-                [bytes[0] ?? 0, bytes[5] ?? 0] as const,
-              ] as const,
+              globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
+                0,
+              [bytes.with(0, 9)[0] ?? 0, [bytes[0] ?? 0, bytes[5] ?? 0] as const] as const,
             ] as const,
           ] as const,
         ] as const,
@@ -3815,12 +3794,7 @@ describe('Translation', () => {
   /** Checks that `a.length` is the number of the elements of the array `a`. */
   it('byteArraySize', () => {
     const actual = [
-      ((array, element) => {
-        const copy = new globalThis.Uint8Array(array.length + 1);
-        copy.set(array);
-        copy.set([element], array.length);
-        return copy;
-      })(globalThis.Uint8Array.of(), 4),
+      globalThis.Uint8Array.from(globalThis.Array.from(globalThis.Uint8Array.of()).concat([4])),
       globalThis.Uint8Array.from([1, 2, 255]),
     ].map(
       (
@@ -3832,27 +3806,11 @@ describe('Translation', () => {
         [
           bytes.length,
           [
-            ((array, element) => {
-              const copy = new globalThis.Uint8Array(array.length + 1);
-              copy.set(array);
-              copy.set([element], array.length);
-              return copy;
-            })(bytes, 7)[0] ?? 0,
+            globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
             [
-              ((array, element) => {
-                const copy = new globalThis.Uint8Array(array.length + 1);
-                copy.set(array);
-                copy.set([element], array.length);
-                return copy;
-              })(bytes, 7)[bytes.length] ?? 0,
-              [
-                ((array, index, element) => {
-                  const copy = array.slice();
-                  copy.set([element], index);
-                  return copy;
-                })(bytes, 0, 9)[0] ?? 0,
-                [bytes[0] ?? 0, bytes[5] ?? 0] as const,
-              ] as const,
+              globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
+                0,
+              [bytes.with(0, 9)[0] ?? 0, [bytes[0] ?? 0, bytes[5] ?? 0] as const] as const,
             ] as const,
           ] as const,
         ] as const,
@@ -3867,12 +3825,7 @@ describe('Translation', () => {
   /** Checks that `a[i] ?? 0` is the element of the typed array `a` at `i`, and 0 where `i` lies beyond its end. */
   it('byteArrayGet', () => {
     const actual = [
-      ((array, element) => {
-        const copy = new globalThis.Uint8Array(array.length + 1);
-        copy.set(array);
-        copy.set([element], array.length);
-        return copy;
-      })(globalThis.Uint8Array.of(), 4),
+      globalThis.Uint8Array.from(globalThis.Array.from(globalThis.Uint8Array.of()).concat([4])),
       globalThis.Uint8Array.from([1, 2, 255]),
     ].map(
       (
@@ -3884,27 +3837,11 @@ describe('Translation', () => {
         [
           bytes.length,
           [
-            ((array, element) => {
-              const copy = new globalThis.Uint8Array(array.length + 1);
-              copy.set(array);
-              copy.set([element], array.length);
-              return copy;
-            })(bytes, 7)[0] ?? 0,
+            globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
             [
-              ((array, element) => {
-                const copy = new globalThis.Uint8Array(array.length + 1);
-                copy.set(array);
-                copy.set([element], array.length);
-                return copy;
-              })(bytes, 7)[bytes.length] ?? 0,
-              [
-                ((array, index, element) => {
-                  const copy = array.slice();
-                  copy.set([element], index);
-                  return copy;
-                })(bytes, 0, 9)[0] ?? 0,
-                [bytes[0] ?? 0, bytes[5] ?? 0] as const,
-              ] as const,
+              globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
+                0,
+              [bytes.with(0, 9)[0] ?? 0, [bytes[0] ?? 0, bytes[5] ?? 0] as const] as const,
             ] as const,
           ] as const,
         ] as const,
@@ -3916,15 +3853,10 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that the function of the rule gives a copy of the bytes `a` followed by `b`. */
+  /** Checks that `globalThis.Uint8Array.from(globalThis.Array.from(a).concat([b]))` holds the bytes of `a` followed by `b`. */
   it('byteArrayPush', () => {
     const actual = [
-      ((array, element) => {
-        const copy = new globalThis.Uint8Array(array.length + 1);
-        copy.set(array);
-        copy.set([element], array.length);
-        return copy;
-      })(globalThis.Uint8Array.of(), 4),
+      globalThis.Uint8Array.from(globalThis.Array.from(globalThis.Uint8Array.of()).concat([4])),
       globalThis.Uint8Array.from([1, 2, 255]),
     ].map(
       (
@@ -3936,27 +3868,11 @@ describe('Translation', () => {
         [
           bytes.length,
           [
-            ((array, element) => {
-              const copy = new globalThis.Uint8Array(array.length + 1);
-              copy.set(array);
-              copy.set([element], array.length);
-              return copy;
-            })(bytes, 7)[0] ?? 0,
+            globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
             [
-              ((array, element) => {
-                const copy = new globalThis.Uint8Array(array.length + 1);
-                copy.set(array);
-                copy.set([element], array.length);
-                return copy;
-              })(bytes, 7)[bytes.length] ?? 0,
-              [
-                ((array, index, element) => {
-                  const copy = array.slice();
-                  copy.set([element], index);
-                  return copy;
-                })(bytes, 0, 9)[0] ?? 0,
-                [bytes[0] ?? 0, bytes[5] ?? 0] as const,
-              ] as const,
+              globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
+                0,
+              [bytes.with(0, 9)[0] ?? 0, [bytes[0] ?? 0, bytes[5] ?? 0] as const] as const,
             ] as const,
           ] as const,
         ] as const,
@@ -3968,15 +3884,10 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that the function of the rule gives a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length. */
+  /** Checks that `a.with(i, c)` is a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length. */
   it('byteArraySet', () => {
     const actual = [
-      ((array, element) => {
-        const copy = new globalThis.Uint8Array(array.length + 1);
-        copy.set(array);
-        copy.set([element], array.length);
-        return copy;
-      })(globalThis.Uint8Array.of(), 4),
+      globalThis.Uint8Array.from(globalThis.Array.from(globalThis.Uint8Array.of()).concat([4])),
       globalThis.Uint8Array.from([1, 2, 255]),
     ].map(
       (
@@ -3988,27 +3899,11 @@ describe('Translation', () => {
         [
           bytes.length,
           [
-            ((array, element) => {
-              const copy = new globalThis.Uint8Array(array.length + 1);
-              copy.set(array);
-              copy.set([element], array.length);
-              return copy;
-            })(bytes, 7)[0] ?? 0,
+            globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
             [
-              ((array, element) => {
-                const copy = new globalThis.Uint8Array(array.length + 1);
-                copy.set(array);
-                copy.set([element], array.length);
-                return copy;
-              })(bytes, 7)[bytes.length] ?? 0,
-              [
-                ((array, index, element) => {
-                  const copy = array.slice();
-                  copy.set([element], index);
-                  return copy;
-                })(bytes, 0, 9)[0] ?? 0,
-                [bytes[0] ?? 0, bytes[5] ?? 0] as const,
-              ] as const,
+              globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
+                0,
+              [bytes.with(0, 9)[0] ?? 0, [bytes[0] ?? 0, bytes[5] ?? 0] as const] as const,
             ] as const,
           ] as const,
         ] as const,
@@ -4023,12 +3918,7 @@ describe('Translation', () => {
   /** Checks that `globalThis.Float64Array.from(a)` holds the floats of the array `a`, in order. */
   it('floatArrayOfArray', () => {
     const actual = [
-      ((array, element) => {
-        const copy = new globalThis.Float64Array(array.length + 1);
-        copy.set(array);
-        copy.set([element], array.length);
-        return copy;
-      })(globalThis.Float64Array.of(), 4),
+      globalThis.Float64Array.from(globalThis.Array.from(globalThis.Float64Array.of()).concat([4])),
       globalThis.Float64Array.from([-0, 2.5]),
     ].map(
       (
@@ -4040,27 +3930,12 @@ describe('Translation', () => {
         [
           floats.length,
           [
-            ((array, element) => {
-              const copy = new globalThis.Float64Array(array.length + 1);
-              copy.set(array);
-              copy.set([element], array.length);
-              return copy;
-            })(floats, 7)[0] ?? 0,
+            globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
             [
-              ((array, element) => {
-                const copy = new globalThis.Float64Array(array.length + 1);
-                copy.set(array);
-                copy.set([element], array.length);
-                return copy;
-              })(floats, 7)[floats.length] ?? 0,
-              [
-                ((array, index, element) => {
-                  const copy = array.slice();
-                  copy.set([element], index);
-                  return copy;
-                })(floats, 0, 9)[0] ?? 0,
-                [floats[0] ?? 0, floats[5] ?? 0] as const,
-              ] as const,
+              globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
+                floats.length
+              ] ?? 0,
+              [floats.with(0, 9)[0] ?? 0, [floats[0] ?? 0, floats[5] ?? 0] as const] as const,
             ] as const,
           ] as const,
         ] as const,
@@ -4075,12 +3950,7 @@ describe('Translation', () => {
   /** Checks that `a.length` is the number of the elements of the array `a`. */
   it('floatArraySize', () => {
     const actual = [
-      ((array, element) => {
-        const copy = new globalThis.Float64Array(array.length + 1);
-        copy.set(array);
-        copy.set([element], array.length);
-        return copy;
-      })(globalThis.Float64Array.of(), 4),
+      globalThis.Float64Array.from(globalThis.Array.from(globalThis.Float64Array.of()).concat([4])),
       globalThis.Float64Array.from([-0, 2.5]),
     ].map(
       (
@@ -4092,27 +3962,12 @@ describe('Translation', () => {
         [
           floats.length,
           [
-            ((array, element) => {
-              const copy = new globalThis.Float64Array(array.length + 1);
-              copy.set(array);
-              copy.set([element], array.length);
-              return copy;
-            })(floats, 7)[0] ?? 0,
+            globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
             [
-              ((array, element) => {
-                const copy = new globalThis.Float64Array(array.length + 1);
-                copy.set(array);
-                copy.set([element], array.length);
-                return copy;
-              })(floats, 7)[floats.length] ?? 0,
-              [
-                ((array, index, element) => {
-                  const copy = array.slice();
-                  copy.set([element], index);
-                  return copy;
-                })(floats, 0, 9)[0] ?? 0,
-                [floats[0] ?? 0, floats[5] ?? 0] as const,
-              ] as const,
+              globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
+                floats.length
+              ] ?? 0,
+              [floats.with(0, 9)[0] ?? 0, [floats[0] ?? 0, floats[5] ?? 0] as const] as const,
             ] as const,
           ] as const,
         ] as const,
@@ -4127,12 +3982,7 @@ describe('Translation', () => {
   /** Checks that `a[i] ?? 0` is the element of the typed array `a` at `i`, and 0 where `i` lies beyond its end. */
   it('floatArrayGet', () => {
     const actual = [
-      ((array, element) => {
-        const copy = new globalThis.Float64Array(array.length + 1);
-        copy.set(array);
-        copy.set([element], array.length);
-        return copy;
-      })(globalThis.Float64Array.of(), 4),
+      globalThis.Float64Array.from(globalThis.Array.from(globalThis.Float64Array.of()).concat([4])),
       globalThis.Float64Array.from([-0, 2.5]),
     ].map(
       (
@@ -4144,27 +3994,12 @@ describe('Translation', () => {
         [
           floats.length,
           [
-            ((array, element) => {
-              const copy = new globalThis.Float64Array(array.length + 1);
-              copy.set(array);
-              copy.set([element], array.length);
-              return copy;
-            })(floats, 7)[0] ?? 0,
+            globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
             [
-              ((array, element) => {
-                const copy = new globalThis.Float64Array(array.length + 1);
-                copy.set(array);
-                copy.set([element], array.length);
-                return copy;
-              })(floats, 7)[floats.length] ?? 0,
-              [
-                ((array, index, element) => {
-                  const copy = array.slice();
-                  copy.set([element], index);
-                  return copy;
-                })(floats, 0, 9)[0] ?? 0,
-                [floats[0] ?? 0, floats[5] ?? 0] as const,
-              ] as const,
+              globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
+                floats.length
+              ] ?? 0,
+              [floats.with(0, 9)[0] ?? 0, [floats[0] ?? 0, floats[5] ?? 0] as const] as const,
             ] as const,
           ] as const,
         ] as const,
@@ -4176,15 +4011,10 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that the function of the rule gives a copy of the floats `a` followed by `b`. */
+  /** Checks that `globalThis.Float64Array.from(globalThis.Array.from(a).concat([b]))` holds the floats of `a` followed by `b`. */
   it('floatArrayPush', () => {
     const actual = [
-      ((array, element) => {
-        const copy = new globalThis.Float64Array(array.length + 1);
-        copy.set(array);
-        copy.set([element], array.length);
-        return copy;
-      })(globalThis.Float64Array.of(), 4),
+      globalThis.Float64Array.from(globalThis.Array.from(globalThis.Float64Array.of()).concat([4])),
       globalThis.Float64Array.from([-0, 2.5]),
     ].map(
       (
@@ -4196,27 +4026,12 @@ describe('Translation', () => {
         [
           floats.length,
           [
-            ((array, element) => {
-              const copy = new globalThis.Float64Array(array.length + 1);
-              copy.set(array);
-              copy.set([element], array.length);
-              return copy;
-            })(floats, 7)[0] ?? 0,
+            globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
             [
-              ((array, element) => {
-                const copy = new globalThis.Float64Array(array.length + 1);
-                copy.set(array);
-                copy.set([element], array.length);
-                return copy;
-              })(floats, 7)[floats.length] ?? 0,
-              [
-                ((array, index, element) => {
-                  const copy = array.slice();
-                  copy.set([element], index);
-                  return copy;
-                })(floats, 0, 9)[0] ?? 0,
-                [floats[0] ?? 0, floats[5] ?? 0] as const,
-              ] as const,
+              globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
+                floats.length
+              ] ?? 0,
+              [floats.with(0, 9)[0] ?? 0, [floats[0] ?? 0, floats[5] ?? 0] as const] as const,
             ] as const,
           ] as const,
         ] as const,
@@ -4228,15 +4043,10 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that the function of the rule gives a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length. */
+  /** Checks that `a.with(i, c)` is a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length. */
   it('floatArraySet', () => {
     const actual = [
-      ((array, element) => {
-        const copy = new globalThis.Float64Array(array.length + 1);
-        copy.set(array);
-        copy.set([element], array.length);
-        return copy;
-      })(globalThis.Float64Array.of(), 4),
+      globalThis.Float64Array.from(globalThis.Array.from(globalThis.Float64Array.of()).concat([4])),
       globalThis.Float64Array.from([-0, 2.5]),
     ].map(
       (
@@ -4248,27 +4058,12 @@ describe('Translation', () => {
         [
           floats.length,
           [
-            ((array, element) => {
-              const copy = new globalThis.Float64Array(array.length + 1);
-              copy.set(array);
-              copy.set([element], array.length);
-              return copy;
-            })(floats, 7)[0] ?? 0,
+            globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
             [
-              ((array, element) => {
-                const copy = new globalThis.Float64Array(array.length + 1);
-                copy.set(array);
-                copy.set([element], array.length);
-                return copy;
-              })(floats, 7)[floats.length] ?? 0,
-              [
-                ((array, index, element) => {
-                  const copy = array.slice();
-                  copy.set([element], index);
-                  return copy;
-                })(floats, 0, 9)[0] ?? 0,
-                [floats[0] ?? 0, floats[5] ?? 0] as const,
-              ] as const,
+              globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
+                floats.length
+              ] ?? 0,
+              [floats.with(0, 9)[0] ?? 0, [floats[0] ?? 0, floats[5] ?? 0] as const] as const,
             ] as const,
           ] as const,
         ] as const,

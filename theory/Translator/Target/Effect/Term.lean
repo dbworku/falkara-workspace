@@ -37,11 +37,15 @@ A parameter of a function shadows a variable of the same name, so it reads as it
 and so does every name that a pattern or a constant binds.
 
 A function whose body binds a value takes the block of the constants and the return of the body as
-its body, and a binding anywhere else is the call of a function of no parameters with that block,
-as an expression of TypeScript binds no constant. A choice of which a branch binds a value is the
-choice between the blocks of its branches, {lit}`if (condition) { … } else { … }`, which a body
-holds as it is, rather than a condition between two such calls. A function that gives an object
-takes it between parentheses, which TypeScript would read as a block otherwise.
+its body. As an expression of TypeScript binds no constant, a term in the place of an expression of
+which a part binds a value writes the statements of the part first in the block around it and its
+expression after them, rather than the call of a function of no parameters with a block. Where those
+statements end in a choice between two blocks, each block takes the statements that follow, as the
+model of JavaScript of the certificate assigns no variable after its declaration. A choice, a
+conjunction, and a disjunction of which a branch is a block are the choice between the blocks of
+their branches, {lit}`if (condition) { … } else { … }`, so that the statements of a branch run only
+where the condition chooses it. A function that gives an object takes it between parentheses, which
+TypeScript would read as a block otherwise.
 
 The type of a parameter names every declaration of the theory after the namespace of its module,
 as a term with the type of a parameter is written outside every module of the theory.
@@ -157,17 +161,51 @@ def ownNamesFields (scope : List String) : List (String × Core.Term) → Bool
 
 end
 
-/-- Gives the expression that the body of an arrow function gives: the expression itself, or the
-call of a function of no parameters with the block. -/
-def expressionOf : TypeScript.Body → TypeScript.Expression
-  | .expression expression => expression
-  | .block statements => .call (.parenthesized (.arrow [] [] .inline none (.block statements))) []
-
 /-- Gives the statements of a block that gives what the body of an arrow function gives: the
 statements of the block itself, or the return of the expression. -/
 def statementsOf : TypeScript.Body → List TypeScript.Statement
-  | .expression expression => [.«return» expression]
+  | .expression expression => [.return expression]
   | .block statements => statements
+
+/-- Gives the statements that run statements and then those that a continuation writes at the
+expression that they return, in place of every return, in either block of a choice. -/
+def andThen (continuation : TypeScript.Expression → List TypeScript.Statement) :
+    List TypeScript.Statement → List TypeScript.Statement
+  | [] => []
+  | .return expression :: _ => continuation expression
+  | .ifElse condition whenTrue whenFalse :: _ =>
+    [.ifElse condition (andThen continuation whenTrue) (andThen continuation whenFalse)]
+  | statement :: rest => statement :: andThen continuation rest
+
+/-- Gives the statements that run the statements of bodies in order and then those that a
+continuation writes at the expressions that the bodies give. -/
+def sequence : List TypeScript.Body → (List TypeScript.Expression → List TypeScript.Statement) →
+    List TypeScript.Statement
+  | [], continuation => continuation []
+  | body :: rest, continuation =>
+    andThen (fun expression ↦ sequence rest (continuation <| expression :: ·)) (statementsOf body)
+
+/-- Gives the expressions of bodies where every body is an expression. -/
+def expressionsOf : List TypeScript.Body → Option (List TypeScript.Expression)
+  | [] => some []
+  | .expression expression :: rest => (expression :: ·) <$> expressionsOf rest
+  | .block _ :: _ => none
+
+/-- Gives the body of an expression of the expressions that bodies give: the expression where every
+body is an expression, and a block that runs the statements of the bodies before it otherwise. -/
+def combine (bodies : List TypeScript.Body)
+    (expression : List TypeScript.Expression → TypeScript.Expression) : TypeScript.Body :=
+  match expressionsOf bodies with
+  | some expressions => .expression (expression expressions)
+  | none => .block (sequence bodies fun expressions ↦ [.return (expression expressions)])
+
+/-- Gives the block of a choice between two branches by a condition, the choice between the blocks
+of the branches after the statements of the condition, so that the statements of a branch run only
+where the condition chooses it. -/
+def choose (condition whenTrue whenFalse : TypeScript.Body) : TypeScript.Body :=
+  .block (andThen
+    (fun condition ↦ [.ifElse condition (statementsOf whenTrue) (statementsOf whenFalse)])
+    (statementsOf condition))
 
 /-- Tells whether the arguments of a call are the one value of the type of one value alone, which
 the call writes as no arguments, as the function takes no parameters. -/
@@ -185,6 +223,27 @@ def ruleBodyOf (primitive : Core.Primitive) (arguments : List TypeScript.Express
     | .ok expression => return .expression expression
     | .error .missingArgument => throw (.templateArity primitive.word)
   | .unavailable _ => throw (.templateArity primitive.word)
+
+/-- Gives the body that the rule of Effect writes for a primitive at the bodies of its arguments, or
+refuses where the rule names an argument that the application does not give. Where an argument is a
+block, a choice, a conjunction, and a disjunction choose between blocks, as their rules choose
+between their arguments, and every other primitive applies after the statements of the blocks. -/
+def appliedOf (primitive : Core.Primitive) (arguments : List TypeScript.Body) :
+    Except Refusal TypeScript.Body :=
+  match expressionsOf arguments, primitive, arguments with
+  | some expressions, _, _ => ruleBodyOf primitive expressions
+  | none, .booleanCond, [condition, whenTrue, whenFalse] =>
+    pure (choose condition whenTrue whenFalse)
+  | none, .booleanAnd, [left, right] =>
+    pure (choose left right (.expression (.literal (.boolean false))))
+  | none, .booleanOr, [left, right] =>
+    pure (choose left (.expression (.literal (.boolean true))) right)
+  | none, _, _ => do
+    -- The rule refuses the expressions of the arguments where it refuses any as many expressions.
+    let _ ← ruleBodyOf primitive (arguments.map fun _ ↦ .literal .undefined)
+    return combine arguments fun expressions ↦ match ruleBodyOf primitive expressions with
+      | .ok (.expression expression) => expression
+      | _ => .literal .undefined
 
 mutual
 
@@ -217,10 +276,11 @@ def lowerBinders (typeContext : Context) :
 
 mutual
 
-/-- Gives the body of an arrow function that a term takes, a block where the term binds a value and
-an expression otherwise, or refuses where the rule of a primitive names an argument that the
-application does not give, a pattern takes the one value of the type of one value as a component,
-or a function or a binding binds the name {lit}`undefined`. -/
+/-- Gives the body of an arrow function that a term takes, a block where the term or a part of it
+binds a value or chooses between blocks and an expression otherwise, or refuses where the rule of a
+primitive names an argument that the application does not give, a pattern takes the one value of
+the type of one value as a component, or a function or a binding binds the name {lit}`undefined`.
+-/
 def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.Body
   | .bound name => pure (.expression ((context.readers.lookup name).getD (.identifier name)))
   | .sample name => pure (.expression (.identifier name))
@@ -234,27 +294,30 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .text value => pure (.expression (.literal (.string value)))
   -- The one value of `void`.
   | .unit => pure (.expression (.literal .undefined))
-  | .array elements => return .expression (.array (← lowerTerms context elements))
+  | .array elements => return combine (← lowerTerms context elements) .array
   | .element term index =>
-    return .expression (.element (expressionOf (← lowerBody context term))
-      (.literal (.number index)))
-  | .field term name => return .expression (.member (expressionOf (← lowerBody context term)) name)
+    return combine [← lowerBody context term] fun expressions ↦
+      .element (expressions.headD (.literal .undefined)) (.literal (.number index))
+  | .field term name =>
+    return combine [← lowerBody context term] fun expressions ↦
+      .member (expressions.headD (.literal .undefined)) name
   | .pair none first second =>
-    return .expression (.asConst (.array
-      [expressionOf (← lowerBody context first), expressionOf (← lowerBody context second)]))
+    return combine [← lowerBody context first, ← lowerBody context second] (.asConst ∘ .array)
   | .pair (some (firstName, secondName)) first second =>
-    return .expression (.object [.mk none firstName (expressionOf (← lowerBody context first)),
-      .mk none secondName (expressionOf (← lowerBody context second))])
+    return combine [← lowerBody context first, ← lowerBody context second] fun expressions ↦
+      .object (List.zipWith (.mk none) [firstName, secondName] expressions)
   | .morphism function => lowerBody context function
   | .functorMap functor morphism =>
-    return .expression (.call (.member (.identifier functor.decapitalize) "map")
-      [expressionOf (← lowerBody context morphism)])
+    return combine [← lowerBody context morphism]
+      (.call (.member (.identifier functor.decapitalize) "map"))
   | .applyMorphism function argument =>
-    return .expression (.call (expressionOf (← lowerBody context function))
-      [expressionOf (← lowerBody context argument)])
-  | .call function arguments =>
-    return .expression (.call (expressionOf (← lowerBody context function))
-      (← if unitAlone arguments then pure [] else lowerTerms context arguments))
+    return combine [← lowerBody context function, ← lowerBody context argument] fun expressions ↦
+      .call (expressions.headD (.literal .undefined)) expressions.tail
+  | .call function arguments => do
+    let function ← lowerBody context function
+    let arguments ← if unitAlone arguments then pure [] else lowerTerms context arguments
+    return combine (function :: arguments) fun expressions ↦
+      .call (expressions.headD (.literal .undefined)) expressions.tail
   -- The one value of the type of one value is the name `undefined`, which a binder of that name
   -- would capture.
   | .lambda binders body result => do
@@ -276,10 +339,10 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     if TypeScript.isForbiddenBinder name then throw .forbiddenBinder else do
     -- The name shadows a variable of the same name.
     let rest ← lowerBody { context with readers := context.readers.filter (·.1 != name) } body
-    return .block (.constant none false name none (expressionOf (← lowerBody context value)) ::
-      statementsOf rest)
+    return .block (andThen (fun value ↦ .constant none false name none value :: statementsOf rest)
+      (statementsOf (← lowerBody context value)))
   | .construct reference _ fields => do
-    let object := TypeScript.Expression.object (← lowerFields context fields)
+    let values ← lowerFields context fields
     let constructor := match context.module with
       -- A test builds a kind of system at the monad of Effect by its constructor there.
       | none =>
@@ -290,7 +353,8 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
       | some _ =>
         if context.bundles.contains reference then primitiveNameOf reference
         else constructorNameOf reference
-    return .expression (.call (memberOf context reference constructor) [object])
+    return combine values fun expressions ↦ .call (memberOf context reference constructor)
+      [.object (List.zipWith (.mk none) (fields.map (·.1)) expressions)]
   | .global reference arguments => do
     -- A term at the monad of Effect calls a function in a monad at the monad of Effect, where the
     -- function is written there, and the function itself otherwise.
@@ -301,40 +365,32 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
     if unitAlone arguments then return .expression (.call target [])
     let arguments ← lowerTerms context arguments
     -- A value of the theory is the constant itself, which takes no arguments.
-    return .expression (if arguments.isEmpty then target else .call target arguments)
-  -- A choice of which a branch binds a value chooses between two blocks, as a body holds them,
-  -- rather than between two calls of functions of no parameters.
-  | .primitive .booleanCond [condition, whenTrue, whenFalse] => do
-    let condition := expressionOf (← lowerBody context condition)
-    let whenTrue ← lowerBody context whenTrue
-    let whenFalse ← lowerBody context whenFalse
-    match whenTrue, whenFalse with
-    | .expression whenTrue, .expression whenFalse =>
-      ruleBodyOf .booleanCond [condition, whenTrue, whenFalse]
-    | _, _ => return .block [.ifElse condition (statementsOf whenTrue) (statementsOf whenFalse)]
-  | .primitive primitive arguments => do
-    ruleBodyOf primitive (← lowerTerms context arguments)
+    return combine arguments fun expressions ↦
+      if arguments.isEmpty then target else .call target expressions
+  | .primitive primitive arguments => do appliedOf primitive (← lowerTerms context arguments)
 
-/-- Gives the expressions of TypeScript that terms take, in order. -/
+/-- Gives the bodies that terms take, in order. -/
 def lowerTerms (context : TermContext) :
-    List Core.Term → Except Refusal (List TypeScript.Expression)
+    List Core.Term → Except Refusal (List TypeScript.Body)
   | [] => pure []
-  | term :: rest => return expressionOf (← lowerBody context term) :: (← lowerTerms context rest)
+  | term :: rest => return (← lowerBody context term) :: (← lowerTerms context rest)
 
-/-- Gives the properties of the object of a structure that the values of its fields take. -/
+/-- Gives the bodies that the values of fields take, in order. -/
 def lowerFields (context : TermContext) :
-    List (String × Core.Term) → Except Refusal (List TypeScript.Property)
+    List (String × Core.Term) → Except Refusal (List TypeScript.Body)
   | [] => pure []
-  | (name, term) :: rest =>
-    return .mk none name (expressionOf (← lowerBody context term)) :: (← lowerFields context rest)
+  | (_, term) :: rest => return (← lowerBody context term) :: (← lowerFields context rest)
 
 end
 
-/-- Gives the expression of TypeScript that a term takes, or refuses where the rule of a primitive
-names an argument that the application does not give, a pattern takes the one value of the type of
-one value as a component, or a function or a binding binds the name {lit}`undefined`. -/
+/-- Gives the expression of TypeScript that a term takes, or refuses where the term binds a value or
+chooses between blocks, the rule of a primitive names an argument that the application does not
+give, a pattern takes the one value of the type of one value as a component, or a function or a
+binding binds the name {lit}`undefined`. -/
 def lowerTerm (context : TermContext) (term : Core.Term) :
-    Except Refusal TypeScript.Expression :=
-  return expressionOf (← lowerBody context term)
+    Except Refusal TypeScript.Expression := do
+  match ← lowerBody context term with
+  | .expression expression => pure expression
+  | .block _ => throw .boundExpression
 
 end Translator.Effect
