@@ -1446,7 +1446,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Array.from(s)` gives the characters of a well-formed string `s`, one for every code point. */
+  /** Checks that `Array.from(s)` gives the characters of a well-formed string `s`, one for every code point. */
   it('stringCharacters', () => {
     const actual = globalThis.Array.from('a😀.');
     const expected = ['a', '😀', '.'];
@@ -1738,16 +1738,16 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.min(a, b)` is the lesser of the natural numbers `a` and `b`. */
+  /** Checks that `Math.min(a, b)` is the lesser of the numbers `a` and `b`. */
   it('naturalMin', () => {
-    const actual = [2, 5].map((number: number) => globalThis.Math.min(number, 3));
+    const actual = [2, 5].map((number: number) => Math.min(number, 3));
     const expected = [2, 3];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.max(a, b)` is the greater of the natural numbers `a` and `b`. */
+  /** Checks that `Math.max(a, b)` is the greater of the numbers `a` and `b`. */
   it('naturalMax', () => {
-    const actual = [2, 5].map((number: number) => globalThis.Math.max(number, 3));
+    const actual = [2, 5].map((number: number) => Math.max(number, 3));
     const expected = [3, 5];
     expect(actual).toEqual(expected);
   });
@@ -1768,7 +1768,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `b === 0 ? 0 : globalThis.Math.floor(a / b)` is the quotient of the natural numbers `a` and `b` rounded down, and 0 where `b` is 0. */
+  /** Checks that `b === 0 ? 0 : Math.floor(a / b)` is the quotient of the natural numbers `a` and `b` rounded down, and 0 where `b` is 0. */
   it('naturalDiv', () => {
     const actual = [
       [7, 2] as const,
@@ -1778,7 +1778,7 @@ describe('Translation', () => {
       [9007199254740991, 2] as const,
     ].map(
       ([a, b]: readonly [number, number]): readonly [number, number] =>
-        [b === 0 ? 0 : globalThis.Math.floor(a / b), b === 0 ? a : a % b] as const,
+        [b === 0 ? 0 : Math.floor(a / b), b === 0 ? a : a % b] as const,
     );
     const expected = [
       [3, 1],
@@ -1800,7 +1800,7 @@ describe('Translation', () => {
       [9007199254740991, 2] as const,
     ].map(
       ([a, b]: readonly [number, number]): readonly [number, number] =>
-        [b === 0 ? 0 : globalThis.Math.floor(a / b), b === 0 ? a : a % b] as const,
+        [b === 0 ? 0 : Math.floor(a / b), b === 0 ? a : a % b] as const,
     );
     const expected = [
       [3, 1],
@@ -1830,10 +1830,10 @@ describe('Translation', () => {
       a + b,
       a - b,
       a * b + 0,
-      0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) + 0 : 0,
-      b === 0 ? a : a % b < 0 ? (a % b) + globalThis.Math.abs(b) : (a % b) + 0,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
       0 - a,
     ]);
     const expected = [
@@ -1879,10 +1879,10 @@ describe('Translation', () => {
       a + b,
       a - b,
       a * b + 0,
-      0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) + 0 : 0,
-      b === 0 ? a : a % b < 0 ? (a % b) + globalThis.Math.abs(b) : (a % b) + 0,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
       0 - a,
     ]);
     const expected = [
@@ -1928,10 +1928,10 @@ describe('Translation', () => {
       a + b,
       a - b,
       a * b + 0,
-      0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) + 0 : 0,
-      b === 0 ? a : a % b < 0 ? (a % b) + globalThis.Math.abs(b) : (a % b) + 0,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
       0 - a,
     ]);
     const expected = [
@@ -1977,10 +1977,10 @@ describe('Translation', () => {
       a + b,
       a - b,
       a * b + 0,
-      0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) + 0 : 0,
-      b === 0 ? a : a % b < 0 ? (a % b) + globalThis.Math.abs(b) : (a % b) + 0,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
       0 - a,
     ]);
     const expected = [
@@ -2008,7 +2008,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) + 0 : 0` is the Euclidean quotient of the integers `a` and `b`, and 0 where `b` is 0. */
+  /** Checks that `0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0` is the Euclidean quotient of the integers `a` and `b`, and 0 where `b` is 0. */
   it('integerDiv', () => {
     const actual = [
       [7, 2] as const,
@@ -2026,10 +2026,10 @@ describe('Translation', () => {
       a + b,
       a - b,
       a * b + 0,
-      0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) + 0 : 0,
-      b === 0 ? a : a % b < 0 ? (a % b) + globalThis.Math.abs(b) : (a % b) + 0,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
       0 - a,
     ]);
     const expected = [
@@ -2057,7 +2057,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `b === 0 ? a : a % b < 0 ? a % b + globalThis.Math.abs(b) : a % b + 0` is the Euclidean remainder of the integer `a` by `b`, and `a` where `b` is 0. */
+  /** Checks that `b === 0 ? a : a % b < 0 ? a % b + Math.abs(b) : a % b + 0` is the Euclidean remainder of the integer `a` by `b`, and `a` where `b` is 0. */
   it('integerMod', () => {
     const actual = [
       [7, 2] as const,
@@ -2075,10 +2075,10 @@ describe('Translation', () => {
       a + b,
       a - b,
       a * b + 0,
-      0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) + 0 : 0,
-      b === 0 ? a : a % b < 0 ? (a % b) + globalThis.Math.abs(b) : (a % b) + 0,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
       0 - a,
     ]);
     const expected = [
@@ -2158,7 +2158,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.min(a, b)` is the lesser of the integers `a` and `b`. */
+  /** Checks that `Math.min(a, b)` is the lesser of the numbers `a` and `b`. */
   it('integerMin', () => {
     const actual = [
       [7, 2] as const,
@@ -2176,10 +2176,10 @@ describe('Translation', () => {
       a + b,
       a - b,
       a * b + 0,
-      0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) + 0 : 0,
-      b === 0 ? a : a % b < 0 ? (a % b) + globalThis.Math.abs(b) : (a % b) + 0,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
       0 - a,
     ]);
     const expected = [
@@ -2207,7 +2207,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.max(a, b)` is the greater of the integers `a` and `b`. */
+  /** Checks that `Math.max(a, b)` is the greater of the numbers `a` and `b`. */
   it('integerMax', () => {
     const actual = [
       [7, 2] as const,
@@ -2225,10 +2225,10 @@ describe('Translation', () => {
       a + b,
       a - b,
       a * b + 0,
-      0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) + 0 : 0,
-      b === 0 ? a : a % b < 0 ? (a % b) + globalThis.Math.abs(b) : (a % b) + 0,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
       0 - a,
     ]);
     const expected = [
@@ -2259,7 +2259,7 @@ describe('Translation', () => {
   /** Checks that `0 < a ? a : 0` is the integer `a` where it is positive, and 0 otherwise. */
   it('integerToNatural', () => {
     const actual = [0 - 3, 0, 4, 5, 6].map(
-      (a: number): readonly [number, number] => [0 < a ? a : 0, globalThis.Math.abs(a)] as const,
+      (a: number): readonly [number, number] => [0 < a ? a : 0, Math.abs(a)] as const,
     );
     const expected = [
       [0, 3],
@@ -2271,10 +2271,10 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.abs(a)` is the absolute value of the integer `a`. */
+  /** Checks that `Math.abs(a)` is the absolute value of the integer `a`. */
   it('integerAbsolute', () => {
     const actual = [0 - 3, 0, 4, 5, 6].map(
-      (a: number): readonly [number, number] => [0 < a ? a : 0, globalThis.Math.abs(a)] as const,
+      (a: number): readonly [number, number] => [0 < a ? a : 0, Math.abs(a)] as const,
     );
     const expected = [
       [0, 3],
@@ -2769,7 +2769,7 @@ describe('Translation', () => {
     ].map(([a, b]: readonly [number, number]) => [
       (a + b) >>> 0,
       (a - b) >>> 0,
-      globalThis.Math.imul(a, b) >>> 0,
+      Math.imul(a, b) >>> 0,
       (a / b) >>> 0,
       b === 0 ? a : a % b,
       (a & b) >>> 0,
@@ -2805,7 +2805,7 @@ describe('Translation', () => {
     ].map(([a, b]: readonly [number, number]) => [
       (a + b) >>> 0,
       (a - b) >>> 0,
-      globalThis.Math.imul(a, b) >>> 0,
+      Math.imul(a, b) >>> 0,
       (a / b) >>> 0,
       b === 0 ? a : a % b,
       (a & b) >>> 0,
@@ -2829,7 +2829,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.imul(a, b) >>> 0` is the product of `a` and `b` modulo 2^32. */
+  /** Checks that `Math.imul(a, b) >>> 0` is the product of `a` and `b` modulo 2^32. */
   it('uint32Mul', () => {
     const actual = [
       [4000000000, 500000000] as const,
@@ -2841,7 +2841,7 @@ describe('Translation', () => {
     ].map(([a, b]: readonly [number, number]) => [
       (a + b) >>> 0,
       (a - b) >>> 0,
-      globalThis.Math.imul(a, b) >>> 0,
+      Math.imul(a, b) >>> 0,
       (a / b) >>> 0,
       b === 0 ? a : a % b,
       (a & b) >>> 0,
@@ -2877,7 +2877,7 @@ describe('Translation', () => {
     ].map(([a, b]: readonly [number, number]) => [
       (a + b) >>> 0,
       (a - b) >>> 0,
-      globalThis.Math.imul(a, b) >>> 0,
+      Math.imul(a, b) >>> 0,
       (a / b) >>> 0,
       b === 0 ? a : a % b,
       (a & b) >>> 0,
@@ -2913,7 +2913,7 @@ describe('Translation', () => {
     ].map(([a, b]: readonly [number, number]) => [
       (a + b) >>> 0,
       (a - b) >>> 0,
-      globalThis.Math.imul(a, b) >>> 0,
+      Math.imul(a, b) >>> 0,
       (a / b) >>> 0,
       b === 0 ? a : a % b,
       (a & b) >>> 0,
@@ -2949,7 +2949,7 @@ describe('Translation', () => {
     ].map(([a, b]: readonly [number, number]) => [
       (a + b) >>> 0,
       (a - b) >>> 0,
-      globalThis.Math.imul(a, b) >>> 0,
+      Math.imul(a, b) >>> 0,
       (a / b) >>> 0,
       b === 0 ? a : a % b,
       (a & b) >>> 0,
@@ -2985,7 +2985,7 @@ describe('Translation', () => {
     ].map(([a, b]: readonly [number, number]) => [
       (a + b) >>> 0,
       (a - b) >>> 0,
-      globalThis.Math.imul(a, b) >>> 0,
+      Math.imul(a, b) >>> 0,
       (a / b) >>> 0,
       b === 0 ? a : a % b,
       (a & b) >>> 0,
@@ -3021,7 +3021,7 @@ describe('Translation', () => {
     ].map(([a, b]: readonly [number, number]) => [
       (a + b) >>> 0,
       (a - b) >>> 0,
-      globalThis.Math.imul(a, b) >>> 0,
+      Math.imul(a, b) >>> 0,
       (a / b) >>> 0,
       b === 0 ? a : a % b,
       (a & b) >>> 0,
@@ -3057,7 +3057,7 @@ describe('Translation', () => {
     ].map(([a, b]: readonly [number, number]) => [
       (a + b) >>> 0,
       (a - b) >>> 0,
-      globalThis.Math.imul(a, b) >>> 0,
+      Math.imul(a, b) >>> 0,
       (a / b) >>> 0,
       b === 0 ? a : a % b,
       (a & b) >>> 0,
@@ -3093,7 +3093,7 @@ describe('Translation', () => {
     ].map(([a, b]: readonly [number, number]) => [
       (a + b) >>> 0,
       (a - b) >>> 0,
-      globalThis.Math.imul(a, b) >>> 0,
+      Math.imul(a, b) >>> 0,
       (a / b) >>> 0,
       b === 0 ? a : a % b,
       (a & b) >>> 0,
@@ -3129,7 +3129,7 @@ describe('Translation', () => {
     ].map(([a, b]: readonly [number, number]) => [
       (a + b) >>> 0,
       (a - b) >>> 0,
-      globalThis.Math.imul(a, b) >>> 0,
+      Math.imul(a, b) >>> 0,
       (a / b) >>> 0,
       b === 0 ? a : a % b,
       (a & b) >>> 0,
@@ -3247,11 +3247,11 @@ describe('Translation', () => {
       a - b,
       a * b,
       a / b,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      Math.min(a, b),
+      Math.max(a, b),
       -a,
-      globalThis.Math.sqrt(a),
-      globalThis.Math.abs(a),
+      Math.sqrt(a),
+      Math.abs(a),
     ]);
     const expected = [
       [
@@ -3268,53 +3268,43 @@ describe('Translation', () => {
         0.316227766016837941176476078908308409154415130615234375,
         0.1000000000000000055511151231257827021181583404541015625,
       ],
-      [1, 1, 0, globalThis.Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
-      [-1, -1, -0, -globalThis.Number.POSITIVE_INFINITY, -1, 0, 1, globalThis.Number.NaN, 1],
-      [0, 0, 0, globalThis.Number.NaN, 0, 0, -0, 0, 0],
-      [0, -0, -0, globalThis.Number.NaN, -0, 0, 0, -0, 0],
-      [0, 0, -0, globalThis.Number.NaN, -0, 0, -0, 0, 0],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
       ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        -1,
-        1,
-        1,
-      ],
-      [
-        globalThis.Number(
+        Number(
           2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
         ),
         0,
-        globalThis.Number.POSITIVE_INFINITY,
+        Number.POSITIVE_INFINITY,
         1,
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        -globalThis.Number(
+        -Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
       ],
@@ -3340,11 +3330,11 @@ describe('Translation', () => {
       a - b,
       a * b,
       a / b,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      Math.min(a, b),
+      Math.max(a, b),
       -a,
-      globalThis.Math.sqrt(a),
-      globalThis.Math.abs(a),
+      Math.sqrt(a),
+      Math.abs(a),
     ]);
     const expected = [
       [
@@ -3361,53 +3351,43 @@ describe('Translation', () => {
         0.316227766016837941176476078908308409154415130615234375,
         0.1000000000000000055511151231257827021181583404541015625,
       ],
-      [1, 1, 0, globalThis.Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
-      [-1, -1, -0, -globalThis.Number.POSITIVE_INFINITY, -1, 0, 1, globalThis.Number.NaN, 1],
-      [0, 0, 0, globalThis.Number.NaN, 0, 0, -0, 0, 0],
-      [0, -0, -0, globalThis.Number.NaN, -0, 0, 0, -0, 0],
-      [0, 0, -0, globalThis.Number.NaN, -0, 0, -0, 0, 0],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
       ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        -1,
-        1,
-        1,
-      ],
-      [
-        globalThis.Number(
+        Number(
           2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
         ),
         0,
-        globalThis.Number.POSITIVE_INFINITY,
+        Number.POSITIVE_INFINITY,
         1,
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        -globalThis.Number(
+        -Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
       ],
@@ -3433,11 +3413,11 @@ describe('Translation', () => {
       a - b,
       a * b,
       a / b,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      Math.min(a, b),
+      Math.max(a, b),
       -a,
-      globalThis.Math.sqrt(a),
-      globalThis.Math.abs(a),
+      Math.sqrt(a),
+      Math.abs(a),
     ]);
     const expected = [
       [
@@ -3454,53 +3434,43 @@ describe('Translation', () => {
         0.316227766016837941176476078908308409154415130615234375,
         0.1000000000000000055511151231257827021181583404541015625,
       ],
-      [1, 1, 0, globalThis.Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
-      [-1, -1, -0, -globalThis.Number.POSITIVE_INFINITY, -1, 0, 1, globalThis.Number.NaN, 1],
-      [0, 0, 0, globalThis.Number.NaN, 0, 0, -0, 0, 0],
-      [0, -0, -0, globalThis.Number.NaN, -0, 0, 0, -0, 0],
-      [0, 0, -0, globalThis.Number.NaN, -0, 0, -0, 0, 0],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
       ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        -1,
-        1,
-        1,
-      ],
-      [
-        globalThis.Number(
+        Number(
           2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
         ),
         0,
-        globalThis.Number.POSITIVE_INFINITY,
+        Number.POSITIVE_INFINITY,
         1,
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        -globalThis.Number(
+        -Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
       ],
@@ -3526,11 +3496,11 @@ describe('Translation', () => {
       a - b,
       a * b,
       a / b,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      Math.min(a, b),
+      Math.max(a, b),
       -a,
-      globalThis.Math.sqrt(a),
-      globalThis.Math.abs(a),
+      Math.sqrt(a),
+      Math.abs(a),
     ]);
     const expected = [
       [
@@ -3547,53 +3517,43 @@ describe('Translation', () => {
         0.316227766016837941176476078908308409154415130615234375,
         0.1000000000000000055511151231257827021181583404541015625,
       ],
-      [1, 1, 0, globalThis.Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
-      [-1, -1, -0, -globalThis.Number.POSITIVE_INFINITY, -1, 0, 1, globalThis.Number.NaN, 1],
-      [0, 0, 0, globalThis.Number.NaN, 0, 0, -0, 0, 0],
-      [0, -0, -0, globalThis.Number.NaN, -0, 0, 0, -0, 0],
-      [0, 0, -0, globalThis.Number.NaN, -0, 0, -0, 0, 0],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
       ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        -1,
-        1,
-        1,
-      ],
-      [
-        globalThis.Number(
+        Number(
           2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
         ),
         0,
-        globalThis.Number.POSITIVE_INFINITY,
+        Number.POSITIVE_INFINITY,
         1,
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        -globalThis.Number(
+        -Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
       ],
@@ -3619,11 +3579,11 @@ describe('Translation', () => {
       a - b,
       a * b,
       a / b,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      Math.min(a, b),
+      Math.max(a, b),
       -a,
-      globalThis.Math.sqrt(a),
-      globalThis.Math.abs(a),
+      Math.sqrt(a),
+      Math.abs(a),
     ]);
     const expected = [
       [
@@ -3640,53 +3600,43 @@ describe('Translation', () => {
         0.316227766016837941176476078908308409154415130615234375,
         0.1000000000000000055511151231257827021181583404541015625,
       ],
-      [1, 1, 0, globalThis.Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
-      [-1, -1, -0, -globalThis.Number.POSITIVE_INFINITY, -1, 0, 1, globalThis.Number.NaN, 1],
-      [0, 0, 0, globalThis.Number.NaN, 0, 0, -0, 0, 0],
-      [0, -0, -0, globalThis.Number.NaN, -0, 0, 0, -0, 0],
-      [0, 0, -0, globalThis.Number.NaN, -0, 0, -0, 0, 0],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
       ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        -1,
-        1,
-        1,
-      ],
-      [
-        globalThis.Number(
+        Number(
           2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
         ),
         0,
-        globalThis.Number.POSITIVE_INFINITY,
+        Number.POSITIVE_INFINITY,
         1,
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        -globalThis.Number(
+        -Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
       ],
@@ -3746,7 +3696,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.min(a, b)` is the minimum of the floats. */
+  /** Checks that `Math.min(a, b)` is the lesser of the numbers `a` and `b`. */
   it('floatMin', () => {
     const actual = [
       [2.5, -0.5] as const,
@@ -3764,11 +3714,11 @@ describe('Translation', () => {
       a - b,
       a * b,
       a / b,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      Math.min(a, b),
+      Math.max(a, b),
       -a,
-      globalThis.Math.sqrt(a),
-      globalThis.Math.abs(a),
+      Math.sqrt(a),
+      Math.abs(a),
     ]);
     const expected = [
       [
@@ -3785,53 +3735,43 @@ describe('Translation', () => {
         0.316227766016837941176476078908308409154415130615234375,
         0.1000000000000000055511151231257827021181583404541015625,
       ],
-      [1, 1, 0, globalThis.Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
-      [-1, -1, -0, -globalThis.Number.POSITIVE_INFINITY, -1, 0, 1, globalThis.Number.NaN, 1],
-      [0, 0, 0, globalThis.Number.NaN, 0, 0, -0, 0, 0],
-      [0, -0, -0, globalThis.Number.NaN, -0, 0, 0, -0, 0],
-      [0, 0, -0, globalThis.Number.NaN, -0, 0, -0, 0, 0],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
       ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        -1,
-        1,
-        1,
-      ],
-      [
-        globalThis.Number(
+        Number(
           2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
         ),
         0,
-        globalThis.Number.POSITIVE_INFINITY,
+        Number.POSITIVE_INFINITY,
         1,
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        -globalThis.Number(
+        -Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
       ],
@@ -3839,7 +3779,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.max(a, b)` is the maximum of the floats. */
+  /** Checks that `Math.max(a, b)` is the greater of the numbers `a` and `b`. */
   it('floatMax', () => {
     const actual = [
       [2.5, -0.5] as const,
@@ -3857,11 +3797,11 @@ describe('Translation', () => {
       a - b,
       a * b,
       a / b,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      Math.min(a, b),
+      Math.max(a, b),
       -a,
-      globalThis.Math.sqrt(a),
-      globalThis.Math.abs(a),
+      Math.sqrt(a),
+      Math.abs(a),
     ]);
     const expected = [
       [
@@ -3878,53 +3818,43 @@ describe('Translation', () => {
         0.316227766016837941176476078908308409154415130615234375,
         0.1000000000000000055511151231257827021181583404541015625,
       ],
-      [1, 1, 0, globalThis.Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
-      [-1, -1, -0, -globalThis.Number.POSITIVE_INFINITY, -1, 0, 1, globalThis.Number.NaN, 1],
-      [0, 0, 0, globalThis.Number.NaN, 0, 0, -0, 0, 0],
-      [0, -0, -0, globalThis.Number.NaN, -0, 0, 0, -0, 0],
-      [0, 0, -0, globalThis.Number.NaN, -0, 0, -0, 0, 0],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
       ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        -1,
-        1,
-        1,
-      ],
-      [
-        globalThis.Number(
+        Number(
           2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
         ),
         0,
-        globalThis.Number.POSITIVE_INFINITY,
+        Number.POSITIVE_INFINITY,
         1,
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        -globalThis.Number(
+        -Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
       ],
@@ -3932,35 +3862,34 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.floor(a)` is the float `a` rounded down. */
+  /** Checks that `Math.floor(a)` is the float `a` rounded down. */
   it('floatFloor', () => {
     const actual = [2.5, -2.5, -0.4, 0.5, -0, 1 / 0, 0 / 0].map((float: number) =>
-      globalThis.Math.floor(float),
+      Math.floor(float),
     );
-    const expected = [2, -3, -1, 0, -0, globalThis.Number.POSITIVE_INFINITY, globalThis.Number.NaN];
+    const expected = [2, -3, -1, 0, -0, Number.POSITIVE_INFINITY, Number.NaN];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.ceil(a)` is the float `a` rounded up. */
+  /** Checks that `Math.ceil(a)` is the float `a` rounded up. */
   it('floatCeil', () => {
     const actual = [2.5, -2.5, -0.4, 0.5, -0, 1 / 0, 0 / 0].map((float: number) =>
-      globalThis.Math.ceil(float),
+      Math.ceil(float),
     );
-    const expected = [3, -2, -0, 1, -0, globalThis.Number.POSITIVE_INFINITY, globalThis.Number.NaN];
+    const expected = [3, -2, -0, 1, -0, Number.POSITIVE_INFINITY, Number.NaN];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.sign(a) * globalThis.Math.round(globalThis.Math.abs(a))` is the float `a` rounded to the nearest integer, half away from 0. */
+  /** Checks that `Math.sign(a) * Math.round(Math.abs(a))` is the float `a` rounded to the nearest integer, half away from 0. */
   it('floatRound', () => {
     const actual = [2.5, -2.5, -0.4, 0.5, -0, 1 / 0, 0 / 0].map(
-      (float: number) =>
-        globalThis.Math.sign(float) * globalThis.Math.round(globalThis.Math.abs(float)),
+      (float: number) => Math.sign(float) * Math.round(Math.abs(float)),
     );
-    const expected = [3, -3, -0, 1, -0, globalThis.Number.POSITIVE_INFINITY, globalThis.Number.NaN];
+    const expected = [3, -3, -0, 1, -0, Number.POSITIVE_INFINITY, Number.NaN];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.sqrt(a)` is the square root of the float `a`. */
+  /** Checks that `Math.sqrt(a)` is the square root of the float `a`. */
   it('floatSqrt', () => {
     const actual = [
       [2.5, -0.5] as const,
@@ -3978,11 +3907,11 @@ describe('Translation', () => {
       a - b,
       a * b,
       a / b,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      Math.min(a, b),
+      Math.max(a, b),
       -a,
-      globalThis.Math.sqrt(a),
-      globalThis.Math.abs(a),
+      Math.sqrt(a),
+      Math.abs(a),
     ]);
     const expected = [
       [
@@ -3999,53 +3928,43 @@ describe('Translation', () => {
         0.316227766016837941176476078908308409154415130615234375,
         0.1000000000000000055511151231257827021181583404541015625,
       ],
-      [1, 1, 0, globalThis.Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
-      [-1, -1, -0, -globalThis.Number.POSITIVE_INFINITY, -1, 0, 1, globalThis.Number.NaN, 1],
-      [0, 0, 0, globalThis.Number.NaN, 0, 0, -0, 0, 0],
-      [0, -0, -0, globalThis.Number.NaN, -0, 0, 0, -0, 0],
-      [0, 0, -0, globalThis.Number.NaN, -0, 0, -0, 0, 0],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
       ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        -1,
-        1,
-        1,
-      ],
-      [
-        globalThis.Number(
+        Number(
           2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
         ),
         0,
-        globalThis.Number.POSITIVE_INFINITY,
+        Number.POSITIVE_INFINITY,
         1,
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        -globalThis.Number(
+        -Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
       ],
@@ -4053,7 +3972,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Math.abs(a)` is the absolute value of the float `a`. */
+  /** Checks that `Math.abs(a)` is the absolute value of the float `a`. */
   it('floatAbsolute', () => {
     const actual = [
       [2.5, -0.5] as const,
@@ -4071,11 +3990,11 @@ describe('Translation', () => {
       a - b,
       a * b,
       a / b,
-      globalThis.Math.min(a, b),
-      globalThis.Math.max(a, b),
+      Math.min(a, b),
+      Math.max(a, b),
       -a,
-      globalThis.Math.sqrt(a),
-      globalThis.Math.abs(a),
+      Math.sqrt(a),
+      Math.abs(a),
     ]);
     const expected = [
       [
@@ -4092,53 +4011,43 @@ describe('Translation', () => {
         0.316227766016837941176476078908308409154415130615234375,
         0.1000000000000000055511151231257827021181583404541015625,
       ],
-      [1, 1, 0, globalThis.Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
-      [-1, -1, -0, -globalThis.Number.POSITIVE_INFINITY, -1, 0, 1, globalThis.Number.NaN, 1],
-      [0, 0, 0, globalThis.Number.NaN, 0, 0, -0, 0, 0],
-      [0, -0, -0, globalThis.Number.NaN, -0, 0, 0, -0, 0],
-      [0, 0, -0, globalThis.Number.NaN, -0, 0, -0, 0, 0],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
       ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
       [
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        globalThis.Number.NaN,
-        -1,
-        1,
-        1,
-      ],
-      [
-        globalThis.Number(
+        Number(
           2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
         ),
         0,
-        globalThis.Number.POSITIVE_INFINITY,
+        Number.POSITIVE_INFINITY,
         1,
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        -globalThis.Number(
+        -Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
-        globalThis.Number(
+        Number(
           999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
         ),
-        globalThis.Number(
+        Number(
           1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
         ),
       ],
@@ -4220,12 +4129,12 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Uint8Array.from(a)` holds the bytes of the array `a`, in order. */
+  /** Checks that `Uint8Array.from(a)` holds the elements of the array `a`, in order. */
   it('byteArrayOfArray', () => {
     const actual = [
-      globalThis.Uint8Array.of(),
-      globalThis.Uint8Array.from(globalThis.Array.from(globalThis.Uint8Array.of()).concat([4])),
-      globalThis.Uint8Array.from([0, 2, 255]),
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      Uint8Array.from([0, 2, 255]),
     ].map(
       (
         bytes: Uint8Array,
@@ -4242,10 +4151,9 @@ describe('Translation', () => {
         [
           bytes.length,
           [
-            globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
+            Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
             [
-              globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
-                0,
+              Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
               [
                 ((array: Uint8Array, index: number, value: number): Uint8Array => {
                   if (index < array.length) {
@@ -4298,9 +4206,9 @@ describe('Translation', () => {
   /** Checks that `a.length` is the number of the elements of the typed array `a`. */
   it('byteArraySize', () => {
     const actual = [
-      globalThis.Uint8Array.of(),
-      globalThis.Uint8Array.from(globalThis.Array.from(globalThis.Uint8Array.of()).concat([4])),
-      globalThis.Uint8Array.from([0, 2, 255]),
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      Uint8Array.from([0, 2, 255]),
     ].map(
       (
         bytes: Uint8Array,
@@ -4317,10 +4225,9 @@ describe('Translation', () => {
         [
           bytes.length,
           [
-            globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
+            Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
             [
-              globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
-                0,
+              Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
               [
                 ((array: Uint8Array, index: number, value: number): Uint8Array => {
                   if (index < array.length) {
@@ -4373,9 +4280,9 @@ describe('Translation', () => {
   /** Checks that `a[i] ?? 0` is the element of the typed array `a` at `i`, and 0 where `i` lies beyond its end. */
   it('byteArrayGet', () => {
     const actual = [
-      globalThis.Uint8Array.of(),
-      globalThis.Uint8Array.from(globalThis.Array.from(globalThis.Uint8Array.of()).concat([4])),
-      globalThis.Uint8Array.from([0, 2, 255]),
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      Uint8Array.from([0, 2, 255]),
     ].map(
       (
         bytes: Uint8Array,
@@ -4392,10 +4299,9 @@ describe('Translation', () => {
         [
           bytes.length,
           [
-            globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
+            Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
             [
-              globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
-                0,
+              Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
               [
                 ((array: Uint8Array, index: number, value: number): Uint8Array => {
                   if (index < array.length) {
@@ -4445,12 +4351,12 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Uint8Array.from(globalThis.Array.from(a).concat([b]))` holds the bytes of `a` followed by `b`. */
+  /** Checks that `Uint8Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`. */
   it('byteArrayPush', () => {
     const actual = [
-      globalThis.Uint8Array.of(),
-      globalThis.Uint8Array.from(globalThis.Array.from(globalThis.Uint8Array.of()).concat([4])),
-      globalThis.Uint8Array.from([0, 2, 255]),
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      Uint8Array.from([0, 2, 255]),
     ].map(
       (
         bytes: Uint8Array,
@@ -4467,10 +4373,9 @@ describe('Translation', () => {
         [
           bytes.length,
           [
-            globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
+            Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
             [
-              globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
-                0,
+              Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
               [
                 ((array: Uint8Array, index: number, value: number): Uint8Array => {
                   if (index < array.length) {
@@ -4523,9 +4428,9 @@ describe('Translation', () => {
   /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('byteArraySet', () => {
     const actual = [
-      globalThis.Uint8Array.of(),
-      globalThis.Uint8Array.from(globalThis.Array.from(globalThis.Uint8Array.of()).concat([4])),
-      globalThis.Uint8Array.from([0, 2, 255]),
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      Uint8Array.from([0, 2, 255]),
     ].map(
       (
         bytes: Uint8Array,
@@ -4542,10 +4447,9 @@ describe('Translation', () => {
         [
           bytes.length,
           [
-            globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
+            Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
             [
-              globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
-                0,
+              Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
               [
                 ((array: Uint8Array, index: number, value: number): Uint8Array => {
                   if (index < array.length) {
@@ -4595,12 +4499,12 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Float64Array.from(a)` holds the floats of the array `a`, in order. */
+  /** Checks that `Float64Array.from(a)` holds the elements of the array `a`, in order. */
   it('floatArrayOfArray', () => {
     const actual = [
-      globalThis.Float64Array.of(),
-      globalThis.Float64Array.from(globalThis.Array.from(globalThis.Float64Array.of()).concat([4])),
-      globalThis.Float64Array.from([-0, 2.5]),
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      Float64Array.from([-0, 2.5]),
     ].map(
       (
         floats: Float64Array,
@@ -4617,11 +4521,9 @@ describe('Translation', () => {
         [
           floats.length,
           [
-            globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
+            Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
             [
-              globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
-                floats.length
-              ] ?? 0,
+              Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
               [
                 ((array: Float64Array, index: number, value: number): Float64Array => {
                   if (index < array.length) {
@@ -4674,9 +4576,9 @@ describe('Translation', () => {
   /** Checks that `a.length` is the number of the elements of the typed array `a`. */
   it('floatArraySize', () => {
     const actual = [
-      globalThis.Float64Array.of(),
-      globalThis.Float64Array.from(globalThis.Array.from(globalThis.Float64Array.of()).concat([4])),
-      globalThis.Float64Array.from([-0, 2.5]),
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      Float64Array.from([-0, 2.5]),
     ].map(
       (
         floats: Float64Array,
@@ -4693,11 +4595,9 @@ describe('Translation', () => {
         [
           floats.length,
           [
-            globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
+            Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
             [
-              globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
-                floats.length
-              ] ?? 0,
+              Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
               [
                 ((array: Float64Array, index: number, value: number): Float64Array => {
                   if (index < array.length) {
@@ -4750,9 +4650,9 @@ describe('Translation', () => {
   /** Checks that `a[i] ?? 0` is the element of the typed array `a` at `i`, and 0 where `i` lies beyond its end. */
   it('floatArrayGet', () => {
     const actual = [
-      globalThis.Float64Array.of(),
-      globalThis.Float64Array.from(globalThis.Array.from(globalThis.Float64Array.of()).concat([4])),
-      globalThis.Float64Array.from([-0, 2.5]),
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      Float64Array.from([-0, 2.5]),
     ].map(
       (
         floats: Float64Array,
@@ -4769,11 +4669,9 @@ describe('Translation', () => {
         [
           floats.length,
           [
-            globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
+            Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
             [
-              globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
-                floats.length
-              ] ?? 0,
+              Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
               [
                 ((array: Float64Array, index: number, value: number): Float64Array => {
                   if (index < array.length) {
@@ -4823,12 +4721,12 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `globalThis.Float64Array.from(globalThis.Array.from(a).concat([b]))` holds the floats of `a` followed by `b`. */
+  /** Checks that `Float64Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`. */
   it('floatArrayPush', () => {
     const actual = [
-      globalThis.Float64Array.of(),
-      globalThis.Float64Array.from(globalThis.Array.from(globalThis.Float64Array.of()).concat([4])),
-      globalThis.Float64Array.from([-0, 2.5]),
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      Float64Array.from([-0, 2.5]),
     ].map(
       (
         floats: Float64Array,
@@ -4845,11 +4743,9 @@ describe('Translation', () => {
         [
           floats.length,
           [
-            globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
+            Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
             [
-              globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
-                floats.length
-              ] ?? 0,
+              Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
               [
                 ((array: Float64Array, index: number, value: number): Float64Array => {
                   if (index < array.length) {
@@ -4902,9 +4798,9 @@ describe('Translation', () => {
   /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('floatArraySet', () => {
     const actual = [
-      globalThis.Float64Array.of(),
-      globalThis.Float64Array.from(globalThis.Array.from(globalThis.Float64Array.of()).concat([4])),
-      globalThis.Float64Array.from([-0, 2.5]),
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      Float64Array.from([-0, 2.5]),
     ].map(
       (
         floats: Float64Array,
@@ -4921,11 +4817,9 @@ describe('Translation', () => {
         [
           floats.length,
           [
-            globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
+            Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
             [
-              globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
-                floats.length
-              ] ?? 0,
+              Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
               [
                 ((array: Float64Array, index: number, value: number): Float64Array => {
                   if (index < array.length) {

@@ -46,6 +46,14 @@ def freshName (used : List String) (name : String) : String :=
   (candidates.find? fun candidate ↦
     !used.contains candidate && !TypeScript.isForbiddenBinder candidate).getD base
 
+/-- Gives the first name of a list that is no name of another list and that strict-mode JavaScript
+takes for a binding, and a fresh name after the first of the list where every one is taken, so a
+binder that the translator makes reads as a word rather than as a numbered name. -/
+def readableName (used : List String) (candidates : List String) : String :=
+  (candidates.find? fun candidate ↦
+    !used.contains candidate && !TypeScript.isForbiddenBinder candidate).getD
+    (freshName used (candidates.headD "value"))
+
 /-- Gives a name of its own for a parameter of a function, given the names in scope around the
 function, and adds it to the names that the parameters before it bind: the name itself where no
 parameter before it binds it and JavaScript takes it, as a parameter shadows a variable around the

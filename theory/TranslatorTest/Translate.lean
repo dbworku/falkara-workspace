@@ -78,14 +78,10 @@ export function shift(offset: Rational.Rational): (coordinate: Coordinate) => Co
 export function shift(
 ...args: readonly [Coordinate, Rational.Rational] | readonly [Rational.Rational]
 ): Coordinate | ((coordinate: Coordinate) => Coordinate) {
-if (args.length === 1) {
-const offset = args[0];
-return (piped) => shift(piped, offset);
-} else {
+if (args.length === 1) return (piped) => shift(piped, args[0]);
 const coordinate = args[0];
 const offset = args[1];
 return make({ value: Rational.sum(coordinate.value, offset) });
-}
 }
 -/
 #guard_msgs in

@@ -18,8 +18,8 @@ floats, by the operators and the global functions of JavaScript.
 
 The equality, the order, and the arithmetic of the natural numbers are the operators of numbers of
 TypeScript. The difference takes 0 where the subtrahend is the greater, {lit}`b <= a ? a - b : 0`,
-and the lesser and the greater of two natural numbers call {lit}`globalThis.Math.min` and
-{lit}`globalThis.Math.max`, so each operand evaluates once. A number of JavaScript is exact below
+and the lesser and the greater of two natural numbers call {lit}`Math.min` and
+{lit}`Math.max`, so each operand evaluates once. A number of JavaScript is exact below
 $`2^{53}`, and the difference, the lesser, and the greater of two numbers below $`2^{53}` lie below
 it as well, while their sum and their product may lie beyond it, so the rules of the sum and the
 product assume them exact only where they lie below $`2^{53}`.
@@ -33,7 +33,7 @@ quotient rounds down where the divisor is positive and up where it is negative, 
 never negative. JavaScript holds a negative 0, {lit}`-0`, which no integer of Lean is and which the
 equality of Vitest tells apart from 0, so a rule whose operation may give {lit}`-0` adds 0 to it,
 and the negation subtracts from 0. The lesser and the greater of two integers call
-{lit}`globalThis.Math.min` and {lit}`globalThis.Math.max`, as those of the natural numbers do, as
+{lit}`Math.min` and {lit}`Math.max`, as those of the natural numbers do, as
 neither operand is {lit}`-0`.
 
 An integer of 8 or of 32 bits without sign is a number of JavaScript below its bound, and its
@@ -118,9 +118,15 @@ end Template
 
 open Template
 
+/-- The constructor of the typed array that a primitive on byte arrays or float arrays reads. -/
+def typedArrayOf : Core.Primitive → String
+  | .byteArrayEmpty | .byteArrayOfArray | .byteArrayPush | .byteArraySet => "Uint8Array"
+  | _ => "Float64Array"
+
 /-- Gives the rule by which Effect implements a primitive of the numbers, and a rule given
 otherwise. -/
-def numberRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
+def numberRule (otherwise : Target.Rule) (primitive : Core.Primitive) : Target.Rule :=
+  match primitive with
   | .naturalLessEqual | .integerLessEqual | .uint8LessEqual | .uint32LessEqual | .floatLessEqual =>
     .implemented (operation .lessEqual) (.assumption "`a <= b` holds where `a` is at most `b`")
   | .naturalEquals | .integerEquals | .uint8Equals | .uint32Equals | .floatEquals =>
@@ -142,16 +148,14 @@ def numberRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
   | .naturalMul => .implemented (operation .multiply)
       (.assumption "`a * b` is the product of the natural numbers `a` and `b`, exactly where the \
         product is below 2^53")
-  | .naturalMin => .implemented (global "Math" "min" [.argument 0, .argument 1])
-      (.assumption "`globalThis.Math.min(a, b)` is the lesser of the natural numbers `a` and `b`")
-  | .naturalMax => .implemented (global "Math" "max" [.argument 0, .argument 1])
-      (.assumption "`globalThis.Math.max(a, b)` is the greater of the natural numbers `a` and `b`")
-  | .integerMin => .implemented (global "Math" "min" [.argument 0, .argument 1])
-      (.assumption "`globalThis.Math.min(a, b)` is the lesser of the integers `a` and `b`")
-  | .integerMax => .implemented (global "Math" "max" [.argument 0, .argument 1])
-      (.assumption "`globalThis.Math.max(a, b)` is the greater of the integers `a` and `b`")
+  | .naturalMin | .integerMin | .floatMin =>
+    .implemented (global "Math" "min" [.argument 0, .argument 1])
+      (.assumption "`Math.min(a, b)` is the lesser of the numbers `a` and `b`")
+  | .naturalMax | .integerMax | .floatMax =>
+    .implemented (global "Math" "max" [.argument 0, .argument 1])
+      (.assumption "`Math.max(a, b)` is the greater of the numbers `a` and `b`")
   | .naturalDiv => .implemented (unlessZero (number 0) (global "Math" "floor" [operation .divide]))
-      (.assumption "`b === 0 ? 0 : globalThis.Math.floor(a / b)` is the quotient of the natural \
+      (.assumption "`b === 0 ? 0 : Math.floor(a / b)` is the quotient of the natural \
         numbers `a` and `b` rounded down, and 0 where `b` is 0")
   | .naturalMod => .implemented (unlessZero (.argument 0) (operation .remainder))
       (.assumption "`b === 0 ? a : a % b` is the remainder of the natural number `a` by `b`, and \
@@ -174,19 +178,19 @@ def numberRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
         (global "Math" "floor" [operation .divide])
         (.conditional (.binary .lessThan (.argument 1) (number 0))
           (.binary .add (global "Math" "ceil" [operation .divide]) (number 0)) (number 0)))
-      (.assumption "`0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) \
+      (.assumption "`0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) \
         + 0 : 0` is the Euclidean quotient of the integers `a` and `b`, and 0 where `b` is 0")
   | .integerMod => .implemented
       (unlessZero (.argument 0) (.conditional (.binary .lessThan (operation .remainder) (number 0))
         (.binary .add (operation .remainder) (global "Math" "abs" [.argument 1]))
         (.binary .add (operation .remainder) (number 0))))
-      (.assumption "`b === 0 ? a : a % b < 0 ? a % b + globalThis.Math.abs(b) : a % b + 0` is the \
+      (.assumption "`b === 0 ? a : a % b < 0 ? a % b + Math.abs(b) : a % b + 0` is the \
         Euclidean remainder of the integer `a` by `b`, and `a` where `b` is 0")
   | .integerToNatural => .implemented
       (.conditional (.binary .lessThan (number 0) (.argument 0)) (.argument 0) (number 0))
       (.assumption "`0 < a ? a : 0` is the integer `a` where it is positive, and 0 otherwise")
   | .integerAbsolute => .implemented (global "Math" "abs" [.argument 0])
-      (.assumption "`globalThis.Math.abs(a)` is the absolute value of the integer `a`")
+      (.assumption "`Math.abs(a)` is the absolute value of the integer `a`")
   | .uint8OfNatural | .uint32ToUInt8 => .implemented (byte (.argument 0))
       (.assumption "`a & 255` is the remainder of the number `a` by 2^8")
   | .uint8Add => .implemented (byte (operation .add))
@@ -221,7 +225,7 @@ def numberRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
   | .uint32Sub => .implemented (unsigned (operation .subtract))
       (.assumption "`(a - b) >>> 0` is the difference of `a` and `b` modulo 2^32")
   | .uint32Mul => .implemented (unsigned (global "Math" "imul" [.argument 0, .argument 1]))
-      (.assumption "`globalThis.Math.imul(a, b) >>> 0` is the product of `a` and `b` modulo 2^32")
+      (.assumption "`Math.imul(a, b) >>> 0` is the product of `a` and `b` modulo 2^32")
   | .uint32And => .implemented (unsigned (operation .bitwiseAnd))
       (.assumption "`(a & b) >>> 0` is the conjunction of `a` and `b`, bit by bit")
   | .uint32Or => .implemented (unsigned (operation .bitwiseOr))
@@ -245,52 +249,41 @@ def numberRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
       (.assumption "`a * b` is the product of the floats")
   | .floatDiv => .implemented (operation .divide)
       (.assumption "`a / b` is the quotient of the floats")
-  | .floatMin => .implemented (global "Math" "min" [.argument 0, .argument 1])
-      (.assumption "`globalThis.Math.min(a, b)` is the minimum of the floats")
-  | .floatMax => .implemented (global "Math" "max" [.argument 0, .argument 1])
-      (.assumption "`globalThis.Math.max(a, b)` is the maximum of the floats")
   | .floatFloor => .implemented (global "Math" "floor" [.argument 0])
-      (.assumption "`globalThis.Math.floor(a)` is the float `a` rounded down")
+      (.assumption "`Math.floor(a)` is the float `a` rounded down")
   | .floatCeil => .implemented (global "Math" "ceil" [.argument 0])
-      (.assumption "`globalThis.Math.ceil(a)` is the float `a` rounded up")
+      (.assumption "`Math.ceil(a)` is the float `a` rounded up")
   | .floatRound => .implemented
       (.binary .multiply (global "Math" "sign" [.argument 0])
         (global "Math" "round" [global "Math" "abs" [.argument 0]]))
-      (.assumption "`globalThis.Math.sign(a) * globalThis.Math.round(globalThis.Math.abs(a))` is \
+      (.assumption "`Math.sign(a) * Math.round(Math.abs(a))` is \
         the float `a` rounded to the nearest integer, half away from 0")
   | .floatSqrt => .implemented (global "Math" "sqrt" [.argument 0])
-      (.assumption "`globalThis.Math.sqrt(a)` is the square root of the float `a`")
+      (.assumption "`Math.sqrt(a)` is the square root of the float `a`")
   | .floatAbsolute => .implemented (global "Math" "abs" [.argument 0])
-      (.assumption "`globalThis.Math.abs(a)` is the absolute value of the float `a`")
+      (.assumption "`Math.abs(a)` is the absolute value of the float `a`")
   | .floatToUInt8 => .implemented (saturated 256)
       (.assumption "`0 <= a ? (a < 256 ? a >>> 0 : 255) : 0` is the float `a` truncated and \
         bounded to the integers from 0 to 255, and 0 where `a` is NaN")
   | .floatToUInt32 => .implemented (saturated 4294967296)
       (.assumption "`0 <= a ? (a < 4294967296 ? a >>> 0 : 4294967295) : 0` is the float `a` \
         truncated and bounded to the integers from 0 to 2^32 - 1, and 0 where `a` is NaN")
-  | .byteArrayEmpty => .implemented (global "Uint8Array" "of" []) .structural
-  | .floatArrayEmpty => .implemented (global "Float64Array" "of" []) .structural
-  | .byteArrayOfArray => .implemented (global "Uint8Array" "from" [.argument 0])
-      (.assumption "`globalThis.Uint8Array.from(a)` holds the bytes of the array `a`, in order")
-  | .floatArrayOfArray => .implemented (global "Float64Array" "from" [.argument 0])
-      (.assumption "`globalThis.Float64Array.from(a)` holds the floats of the array `a`, in order")
+  | .byteArrayEmpty | .floatArrayEmpty => .implemented (global (typedArrayOf primitive) "of" [])
+      .structural
+  | .byteArrayOfArray | .floatArrayOfArray =>
+    .implemented (global (typedArrayOf primitive) "from" [.argument 0])
+      (.assumption s!"`{typedArrayOf primitive}.from(a)` holds the elements of the array `a`, in \
+        order")
   | .byteArrayGet | .floatArrayGet => .implemented elementOr0
       (.assumption "`a[i] ?? 0` is the element of the typed array `a` at `i`, and 0 where `i` lies \
         beyond its end")
-  | .byteArrayPush => .implemented (pushed "Uint8Array")
-      (.assumption "`globalThis.Uint8Array.from(globalThis.Array.from(a).concat([b]))` holds the \
-        bytes of `a` followed by `b`")
-  | .floatArrayPush => .implemented (pushed "Float64Array")
-      (.assumption "`globalThis.Float64Array.from(globalThis.Array.from(a).concat([b]))` holds the \
-        floats of `a` followed by `b`")
+  | .byteArrayPush | .floatArrayPush => .implemented (pushed (typedArrayOf primitive))
+      (.assumption s!"`{typedArrayOf primitive}.from(Array.from(a).concat([b]))` holds the \
+        elements of `a` followed by `b`")
   | .byteArraySize | .floatArraySize => .implemented (.member (.argument 0) "length")
       (.assumption "`a.length` is the number of the elements of the typed array `a`")
-  | .byteArraySet => .implemented
-      (.call (.closed (setElement "Uint8Array")) [.argument 0, .argument 1, .argument 2])
-      (.assumption "a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when \
-        `i < a.length`, and `a` where `i` lies beyond its end")
-  | .floatArraySet => .implemented
-      (.call (.closed (setElement "Float64Array")) [.argument 0, .argument 1, .argument 2])
+  | .byteArraySet | .floatArraySet => .implemented (.call (.closed
+      (setElement (typedArrayOf primitive))) [.argument 0, .argument 1, .argument 2])
       (.assumption "a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when \
         `i < a.length`, and `a` where `i` lies beyond its end")
   | _ => otherwise

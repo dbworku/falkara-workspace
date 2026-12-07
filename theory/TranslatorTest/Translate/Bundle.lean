@@ -265,11 +265,7 @@ export function pair<B, SecondV>(second: Carillon<B, SecondV>, choice: (chime: B
 export function pair<B, FirstV, SecondV>(
 ...args: readonly [Carillon<B, FirstV>, Carillon<B, SecondV>, (chime: B) => B] | readonly [Carillon<B, SecondV>, (chime: B) => B]
 ): Carillon<B, readonly [FirstV, SecondV]> | ((first: Carillon<B, FirstV>) => Carillon<B, readonly [FirstV, SecondV]>) {
-if (args.length === 2) {
-const second = args[0];
-const choice = args[1];
-return (piped) => pair(piped, second, choice);
-} else {
+if (args.length === 2) return (piped) => pair(piped, args[0], args[1]);
 const first = args[0];
 const second = args[1];
 const choice = args[2];
@@ -278,7 +274,6 @@ const firstStep = first.str(firstState);
 const secondStep = second.str(secondState);
 return [choice(firstStep[0]), [firstStep[1], secondStep[1]] as const] as const;
 } });
-}
 }
 
 /** The tolls of a carillon, a pause before every chime that it rings. */

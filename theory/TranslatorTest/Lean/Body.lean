@@ -51,17 +51,13 @@ export function transpose<Tone, Transposed>(interval: (tone: Tone) => Transposed
 export function transpose<Key, Tone, Transposed, V>(
 ...args: readonly [Organ<Key, Tone, V>, (tone: Tone) => Transposed] | readonly [(tone: Tone) => Transposed]
 ): Organ<Key, Transposed, V> | ((organ: Organ<Key, Tone, V>) => Organ<Key, Transposed, V>) {
-if (args.length === 1) {
-const interval = args[0];
-return (piped) => transpose(piped, interval);
-} else {
+if (args.length === 1) return (piped) => transpose(piped, args[0]);
 const organ = args[0];
 const interval = args[1];
 return of({ str: (state: V) => {
 const step = organ.str(state);
 return (key: Key) => ({ tone: interval(step(key).tone), next: step(key).next });
 } });
-}
 }
 
 /** A music box that sounds a tone from every state and moves to its next state upon a key. */

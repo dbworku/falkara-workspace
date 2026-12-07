@@ -85,6 +85,23 @@ theorem evaluatesAll_map_identifier_of_forall₂ {environment : Environment} :
   | _ :: _, _ :: _, .cons looked rest =>
     .cons (.identifier looked) (evaluatesAll_map_identifier_of_forall₂ rest)
 
+/-- The elements {lit}`args[0]`, …, {lit}`args[n - 1]` of an array that a name holds and whose
+length is $`n` evaluate, in order, to the elements of the array. -/
+theorem evaluatesAll_range_element {environment : Environment} {name : String}
+    {values : List Value} (looked : environment.lookup name = some (.array values)) :
+    EvaluatesAll host environment ((List.range values.length).map fun i ↦
+      TypeScript.Expression.element (.identifier name) (.literal (.number i))) values := by
+  suffices ∀ indices : List ℕ, EvaluatesAll host environment (indices.map fun i ↦
+      TypeScript.Expression.element (.identifier name) (.literal (.number i)))
+      (indices.map (values.getD · .undefined)) by
+    have whole : (List.range values.length).map (values.getD · .undefined) = values :=
+      List.ext_getElem (by simp) fun i _ _ ↦ by simp_all
+    simpa only [whole] using this (List.range values.length)
+  intro indices
+  induction indices with
+  | nil => exact .nil
+  | cons _ _ rest => exact .cons (.element (.identifier looked) .literal) rest
+
 /-- Tells whether a callback, called with an argument and any arguments after it, or with none
 where the argument is {lit}`undefined`, gives what another value gives called with the arguments
 that a function places the argument among. -/

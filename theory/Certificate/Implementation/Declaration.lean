@@ -229,10 +229,12 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
       | closure bound evalBody =>
         rw [bindParameters?_of_named parameters lenEq, Option.some.injEq] at bound; subst bound
         refine .closure (bound := [("args", .array (allArgs ++ extra))])
-          (by simp [bindParameters?]) (.block (.ifElse (choice := false) ?_ ?_)) <;>
-          simp only [declaredNames, mask_nil]
+          (by simp [bindParameters?]) (.block (.returnWhenFalse ?_ ?_))
         · refine .compare (.member (whole := .array (allArgs ++ extra))
-            (value := .number (allArgs ++ extra).length) (.identifier (by simp)) rfl) .literal ?_
+            (value := .number (allArgs ++ extra).length) (.identifier ?_) rfl) .literal ?_
+          · rw [lookup_mask_of_absent
+              (by simpa only [List.append_eq, declaredNames_unpack] using args)]
+            simp
           change some ((allArgs ++ extra).length == body.parameters.length - 1) = some false
           congr 1; rw [List.length_append, lenEq, beq_eq_false_iff_ne]; omega
         · have zipped : body.parameters.zip (allArgs ++ extra) = body.parameters.zip allArgs := by

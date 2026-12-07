@@ -104,8 +104,8 @@ export const behavior = <Output, State>(
   Stream.unfold(
     state,
     Function.flow(
-      (state_1) =>
-        Option.map(coalgebra.structure(state_1), (step) => [step.output, step.next] as const),
+      (current) =>
+        Option.map(coalgebra.structure(current), (step) => [step.output, step.next] as const),
       Option.getOrUndefined,
       Effect.succeed,
     ),
@@ -151,19 +151,15 @@ export function mapOutput<Output, MappedOutput, State>(
 ):
   | SequenceCoalgebra<MappedOutput, State>
   | ((coalgebra: SequenceCoalgebra<Output, State>) => SequenceCoalgebra<MappedOutput, State>) {
-  if (args.length === 1) {
-    const f = args[0];
-    return (piped) => mapOutput(piped, f);
-  } else {
-    const coalgebra = args[0];
-    const f = args[1];
-    return of({
-      structure: (state: State) => {
-        const step = coalgebra.structure(state);
-        return Option.map(step, (step) => ({ output: f(step.output), next: step.next }));
-      },
-    });
-  }
+  if (args.length === 1) return (piped) => mapOutput(piped, args[0]);
+  const coalgebra = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) => {
+      const step = coalgebra.structure(state);
+      return Option.map(step, (step) => ({ output: f(step.output), next: step.next }));
+    },
+  });
 }
 
 /**
@@ -192,19 +188,15 @@ export function mapOutputEffect<Output, MappedOutput, State, E, R>(
   | ((
       coalgebra: SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
     ) => SequenceCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>) {
-  if (args.length === 1) {
-    const f = args[0];
-    return (piped) => mapOutputEffect(piped, f);
-  } else {
-    const coalgebra = args[0];
-    const f = args[1];
-    return of({
-      structure: (state: State) =>
-        Effect.map(coalgebra.structure(state), (step) =>
-          Option.map(step, (step) => ({ output: f(step.output), next: step.next })),
-        ),
-    });
-  }
+  if (args.length === 1) return (piped) => mapOutputEffect(piped, args[0]);
+  const coalgebra = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) =>
+      Effect.map(coalgebra.structure(state), (step) =>
+        Option.map(step, (step) => ({ output: f(step.output), next: step.next })),
+      ),
+  });
 }
 
 /**

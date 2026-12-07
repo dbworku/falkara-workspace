@@ -95,11 +95,12 @@ def Term.beta? (binders : List Binder) (body : Term) (arguments : List Term) : O
   -- A function of the body evaluates an argument that replaces its name at every call.
   let outside := (body.rewrite (fun _ sub ↦ if sub matches .lambda .. then some .unit else none)
     []).names true
+  let bodyReads := body.names true
   let (copied, kept) := named.partition fun (name, argument) ↦ argument.copyable ||
-    outside.count name == 1 && (body.names true).count name == 1
+    outside.count name == 1 && bodyReads.count name == 1
   guard ((body.names false).all fun name ↦ !copied.any (·.2.mentions name))
   let reads := arguments.flatMap (·.names true)
-  let taken := reads ++ body.names true ++ kept.map (·.1)
+  let taken := reads ++ bodyReads ++ kept.map (·.1)
   let renamed := kept.foldl (init := []) fun renamed (name, value) ↦ renamed ++
     [(name, if reads.contains name then freshIn (taken ++ renamed.map (·.2.1)) name else name,
       value)]

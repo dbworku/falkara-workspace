@@ -65,22 +65,20 @@ parameter is {lit}`undefined`, and running the lowered body otherwise. -/
           ((parameters.dropLast.map .identifier) ++ [.identifier "piped"])))) ::
     statementsOf inner
 
-/-- Gives the statements of a dual function: unpacking {lit}`...args` into a data-last callback
-when one argument is omitted, or into all parameters before the lowered body otherwise. -/
+/-- Gives the statements of a dual function: returning a data-last callback that reads the given
+arguments from {lit}`...args` when one argument is omitted, and unpacking {lit}`...args` into all
+parameters before the lowered body otherwise. -/
 @[expose] def dualBodyOf (name : String) (parameters : List String) (inner : TypeScript.Body) :
     List TypeScript.Statement :=
-  let argAt := fun i ↦ TypeScript.Expression.element (.identifier "args") (.literal (.number i))
-  let piping := parameters.tail.zipIdx.map fun (param, i) ↦
-    TypeScript.Statement.constant none false param none (argAt i)
-  let unpack := parameters.zipIdx.map fun (param, i) ↦
-    TypeScript.Statement.constant none false param none (argAt i)
-  [.ifElse
-    (.binary .strictEquals (.member (.identifier "args") "length")
-      (.literal (.number (parameters.length - 1))))
-    (piping ++ [.return (.arrow [] [.mk (.identifier "piped") none] .inline none
-      (.expression (.call (.identifier name)
-        (.identifier "piped" :: parameters.tail.map .identifier))))])
-    (unpack ++ statementsOf inner)]
+  .returnWhen
+      (.binary .strictEquals (.member (.identifier "args") "length")
+        (.literal (.number (parameters.length - 1))))
+      (.arrow [] [.mk (.identifier "piped") none] .inline none
+        (.expression (.call (.identifier name)
+          (.identifier "piped" :: (List.range (parameters.length - 1)).map fun i ↦
+            .element (.identifier "args") (.literal (.number i)))))) ::
+    (parameters.zipIdx.map fun (param, i) ↦ TypeScript.Statement.constant none false param none
+      (.element (.identifier "args") (.literal (.number i)))) ++ statementsOf inner
 
 /-- Gives the names that the implementation of a function reserves for its channels and its own
 wrappers, from its form, its lowered name, and its channel parameters. -/

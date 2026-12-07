@@ -37,11 +37,17 @@ def isValidIdentifier (name : String) : Bool :=
       rest.all fun character ↦ character.isAlphanum || character == '_' || character == '$'
   | [] => false
 
+/-- The properties of the global object that a file reads by their bare names, the built-in
+objects that the rules of the primitives call, wherever no import and no declaration of the file
+takes the name. No binding that the translator makes takes one of them. -/
+def globalNames : List String := ["Array", "Float64Array", "Math", "Number", "Uint8Array"]
+
 /-- Tells whether a name is forbidden as a local binding in strict-mode JavaScript or would shadow
-the global object {lit}`globalThis`. -/
+the global object {lit}`globalThis` or a built-in object that a file reads by its bare name. -/
 def isForbiddenBinder (name : String) : Bool :=
   !isValidIdentifier name || name == "undefined" || name == "arguments" || name == "eval" ||
-    name == "__proto__" || name == "globalThis" || reservedWords.contains name
+    name == "__proto__" || name == "globalThis" || globalNames.contains name ||
+    reservedWords.contains name
 
 /-- Gives the words joined in Pascal case, each capitalized. -/
 def pascalCaseOf (words : List String) : String :=

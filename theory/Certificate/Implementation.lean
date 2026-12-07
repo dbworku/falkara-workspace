@@ -69,6 +69,7 @@ theorem representsFunction_dataLastDenotation_of_implementationOf {context : Eff
     {statement : TypeScript.Statement}
     (implemented : Effect.implementationOf context bundles functions reference documentation
       typeParameters monad signature body = .ok statement)
+    (covered : body.lambda.covered true)
     (dual : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 = .dual)
     {environment : Environment} {self : Value}
     (bound : environment.lookup (Effect.valueNameOf (Effect.functionReferenceOf monad reference)) =
@@ -82,47 +83,54 @@ theorem representsFunction_dataLastDenotation_of_implementationOf {context : Eff
     {value : Value} (declared : Declares host environment statement value) :
     RepresentsFunction host representation (.ofList types) false value [] (.unary first result)
       (Represents host representation (.unary first result)) (dataLastDenotation f) := by
-  obtain ⟨_, nodup, _, inner, _, shape⟩ := implementationOf_eq implemented
+  obtain ⟨_, nodup, _, inner, lowered, shape⟩ := implementationOf_eq implemented
   cases shape with
   | plain notDual _ _ _ => exact absurd dual notDual
   | unit hUnit _ _ _ =>
     rw [isUnitParameters_eq_false_of_formOf_ne_plain (by rw [dual]; decide)] at hUnit; cases hUnit
   | pipeable isPipeable _ _ _ _ _ _ _ => exact absurd (dual.symm.trans isPipeable) (by decide)
-  | dual _ _ _ _ kept _ eq =>
+  | dual _ _ _ _ kept ownKept eq =>
     subst eq; cases declared
     simp only [List.cons_append, List.nil_append, List.nodup_cons, List.mem_cons, not_or] at kept
-    obtain ⟨⟨_, argsName, argsAbsent⟩, ⟨pipedName, pipedAbsent⟩, nameAbsent, -⟩ := kept
-    have tailNodup : body.parameters.tail.Nodup := nodup.sublist (List.tail_sublist _)
+    obtain ⟨⟨_, argsName, argsAbsent⟩, ⟨pipedName, -⟩, nameAbsent, -⟩ := kept
+    let name := Effect.valueNameOf (Effect.functionReferenceOf monad reference)
+    let rest := (body.parameters.zipIdx.map fun (param, i) ↦ TypeScript.Statement.constant none
+      false param none (.element (.identifier "args") (.literal (.number i)))) ++
+      Effect.statementsOf inner
+    -- The constants after the early return hide neither the rest array nor the function itself.
+    have absent : ∀ k ∈ ["args", name], k ∉ declaredNames rest := fun k member hidden ↦ by
+      rw [declaredNames_unpack] at hidden
+      rcases List.mem_append.mp hidden with parameter | declaredMember
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+        rcases member with rfl | rfl
+        · exact argsAbsent parameter
+        · exact nameAbsent parameter
+      · exact (declaredNames_of_lowerBody host representation rfl (covered_term covered) lowered _
+          declaredMember).2 _ ownKept (by simp at member ⊢; tauto)
     refine representsFunction_dataLastDenotation host representation
       (count := body.parameters.length - 1) (fun given this length ↦ ?_) (by simp; omega)
       fun argument x argumentRepresents ↦ represents argument x argumentRepresents
-    refine ⟨.closure ((body.parameters.tail.zip given).reverse ++
-        ("args", .array given) :: environment) [.mk (.identifier "piped") none]
-      (.expression (.call
-        (.identifier (Effect.valueNameOf (Effect.functionReferenceOf monad reference)))
-        (.identifier "piped" :: body.parameters.tail.map .identifier))), ?_,
+    let captured := mask (declaredNames rest) (("args", .array given) :: environment)
+    have argsLooked : captured.lookup "args" = some (.array given) := by
+      rw [lookup_mask_of_absent (absent _ (by simp))]; simp [List.lookup]
+    refine ⟨.closure captured [.mk (.identifier "piped") none]
+      (.expression (.call (.identifier name) (.identifier "piped" ::
+        (List.range (body.parameters.length - 1)).map fun i ↦
+          .element (.identifier "args") (.literal (.number i))))), ?_,
       forwards_piped_callback host (fun argument ↦ ?_) fun argument ↦ ?_⟩
     · refine .closure (bound := [("args", .array given)]) (by simp [bindParameters?])
-        (.block (.ifElse (choice := true) ?_ ?_)) <;> simp only [declaredNames, mask_nil]
-      · refine .compare (.member (whole := .array given) (value := .number given.length)
-          (.identifier (by simp)) rfl) .literal ?_
-        change some (given.length == body.parameters.length - 1) = some true; simp [length]
-      · refine evaluatesStatements_unpack host (values := given) body.parameters.tail 0
-          (("args", .array given) :: environment) (by simp) ?_ tailNodup (by simp [declaredNames])
-          (by simp [length])
-          (by
-            rw [List.drop_zero]
-            exact .return (by simp only [declaredNames, mask_nil]; exact .arrow))
-        simpa [declaredNames] using fun member ↦ argsAbsent (List.mem_of_mem_tail member)
+        (.block (.returnWhenTrue ?_ .arrow))
+      refine .compare (.member (whole := .array given) (value := .number given.length)
+        (.identifier argsLooked) rfl) .literal ?_
+      change some (given.length == body.parameters.length - 1) = some true; simp [length]
     · rw [List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm pipedName),
-        lookup_zip_reverse_of_not_mem (nameAbsent ∘ List.mem_of_mem_tail)]
-      grind [List.lookup]
-    · refine evaluatesAll_map_identifier_of_forall₂ host (names := "piped" :: body.parameters.tail)
-        (.cons (by simp) ?_)
-      refine ((List.forall₂_and_left _ _).mpr ⟨fun _ member ↦ member,
-        lookup_zip_reverse_of_nodup (environment := ("args", .array given) :: environment)
-          tailNodup (by simp [length])⟩).imp fun parameter _ ⟨member, looked⟩ ↦ ?_
-      grind [List.lookup, List.mem_of_mem_tail]
+        lookup_mask_of_absent (absent _ (by simp)), List.lookup,
+        beq_eq_false_iff_ne.mpr (Ne.symm argsName)]
+      exact bound
+    · have looked : (("piped", argument) :: captured).lookup "args" = some (.array given) := by
+        simpa [List.lookup] using argsLooked
+      rw [← length]
+      exact .cons (.identifier (by simp [List.lookup])) (evaluatesAll_range_element host looked)
 
 /-- The unified specification certified for a lowered declaration of a given calling form: always
 proves direct evaluation at all parameters, plus the curried or piped overload for
@@ -238,7 +246,7 @@ theorem certifies_of_implementationOf (interpretation : Interpretation) (body : 
     | cons first rest =>
       intro self bound selfRepresents
       exact representsFunction_dataLastDenotation_of_implementationOf host representation
-        implemented hForm bound (by simpa using typed)
+        implemented covered hForm bound (by simpa using typed)
         (representsFunction_of_represents host representation selfRepresents) declared
   | pipeable =>
     intro initial piped split self bound selfRepresents

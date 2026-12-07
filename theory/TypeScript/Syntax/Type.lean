@@ -57,8 +57,9 @@ inductive Symbol where
   /-- A declaration that a file of tests makes itself, such as {lit}`tableOf`, which it imports
   from no module. -/
   | declared (member : String)
-  /-- A property of the global object, such as {lit}`Array`, which the file reads as a property of
-  {lit}`globalThis`, as a module of Effect that the file imports may take the same name. -/
+  /-- A property of the global object, such as {lit}`Math`, which the file reads by its bare name,
+  and as a property of {lit}`globalThis` where an import or a declaration of the file takes the
+  name, as the module {lit}`Array` of Effect does. -/
   | global (member : String)
   deriving Repr, DecidableEq
 

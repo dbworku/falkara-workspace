@@ -31,13 +31,15 @@ def Documentation.print (documentation : Documentation) : String :=
     {String.join (documentation.addresses.map (s!" * @see {escape ·}\n"))} */\n"
 
 /-- Gives the text of a symbol: the name of its member after the namespace of its module, the name
-of a declaration of the file alone, and a property of the global object after {lit}`globalThis`. -/
-def Symbol.print : Symbol → String
+of a declaration of the file alone, and a property of the global object after {lit}`globalThis`
+where the predicate holds of its name, as a name of the file hides the property, and by its bare
+name otherwise. -/
+def Symbol.printIn (qualified : String → Bool) : Symbol → String
   | .effect qualifier member => s!"{qualifier}.{member}"
   | .theory qualifier _ member => s!"{qualifier}.{member}"
   | .package qualifier _ member => s!"{qualifier}.{member}"
   | .declared member => member
-  | .global member => s!"globalThis.{member}"
+  | .global member => if qualified member then s!"globalThis.{member}" else member
 
 /-- Gives the text of a literal, a string with every backslash, quote, and line break escaped, and a
 string of lines with every backslash, backtick, and opening of a substitution escaped. -/
@@ -88,7 +90,7 @@ def Keyword.print : Keyword → String
 def TypeName.print : TypeName → String
   | .identifier name => name
   | .qualified qualifier name => s!"{qualifier}.{name}"
-  | .symbol imported => imported.print
+  | .symbol imported => imported.printIn fun _ ↦ true
 
 /-- Gives the texts of type parameters between angle brackets, or the empty text when there are
 none. -/

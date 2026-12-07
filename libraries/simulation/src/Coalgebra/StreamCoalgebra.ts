@@ -83,8 +83,8 @@ export const behavior = <Output, State>(
 ): Stream.Stream<Output> =>
   Stream.unfold(
     state,
-    Function.flow((state_1) => {
-      const step = coalgebra.structure(state_1);
+    Function.flow((current) => {
+      const step = coalgebra.structure(current);
       return [step.output, step.next] as const;
     }, Effect.succeed),
   );
@@ -125,19 +125,15 @@ export function mapOutput<Output, MappedOutput, State>(
 ):
   | StreamCoalgebra<MappedOutput, State>
   | ((coalgebra: StreamCoalgebra<Output, State>) => StreamCoalgebra<MappedOutput, State>) {
-  if (args.length === 1) {
-    const f = args[0];
-    return (piped) => mapOutput(piped, f);
-  } else {
-    const coalgebra = args[0];
-    const f = args[1];
-    return of({
-      structure: (state: State) => {
-        const step = coalgebra.structure(state);
-        return { output: f(step.output), next: step.next };
-      },
-    });
-  }
+  if (args.length === 1) return (piped) => mapOutput(piped, args[0]);
+  const coalgebra = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) => {
+      const step = coalgebra.structure(state);
+      return { output: f(step.output), next: step.next };
+    },
+  });
 }
 
 /**
@@ -166,20 +162,16 @@ export function mapOutputEffect<Output, MappedOutput, State, E, R>(
   | ((
       coalgebra: StreamCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
     ) => StreamCoalgebra<MappedOutput, State, EffectFunctor.EffectFunctor<E, R>>) {
-  if (args.length === 1) {
-    const f = args[0];
-    return (piped) => mapOutputEffect(piped, f);
-  } else {
-    const coalgebra = args[0];
-    const f = args[1];
-    return of({
-      structure: (state: State) =>
-        Effect.map(coalgebra.structure(state), (step) => ({
-          output: f(step.output),
-          next: step.next,
-        })),
-    });
-  }
+  if (args.length === 1) return (piped) => mapOutputEffect(piped, args[0]);
+  const coalgebra = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) =>
+      Effect.map(coalgebra.structure(state), (step) => ({
+        output: f(step.output),
+        next: step.next,
+      })),
+  });
 }
 
 /**

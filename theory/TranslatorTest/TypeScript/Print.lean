@@ -1,13 +1,16 @@
 module
 
 meta import TypeScript.Print
+meta import TypeScript.Name
 
 /-!
 # Print
 
 The module defines the checks of the text of a module of TypeScript against the text that the
-translator writes: a module of declarations with its header and its groups of imports, and a module
-of tests whose blocks set every documented test apart by a blank line.
+translator writes: a module of declarations with its header and its groups of imports, a module of
+tests whose blocks set every documented test apart by a blank line, and the modules that read a
+built-in object by its bare name where no name of the file hides it and after {lit}`globalThis`
+otherwise, with the names that no binding takes for that reason.
 
 ## Implementation Notes
 
@@ -171,3 +174,54 @@ expect(actual).toEqual(expected);
                     .expression none
                       (.call (.member (.call (.identifier "expect") [.identifier "actual"])
                         "toEqual") [.identifier "expected"])])])])])] })
+
+/--
+info: // Written by the translator.
+import { Array } from 'effect';
+
+export const characters = (name: string) => globalThis.Array.from(name);
+export const lesser = (a: number, b: number) => Math.min(a, b);
+export const custom = (a: number) => globalThis.Object.is(a, 0);
+-/
+#guard_msgs in
+#eval IO.print (Module.print {
+  header := "Written by the translator."
+  imports := [[.named false [⟨false, "Array"⟩] "effect"]]
+  statements := [
+    .constant none true "characters" none
+      (.arrow [] [.mk (.identifier "name") (some (.keyword .string))] .inline none
+        (.expression (.call (.member (.symbol (.global "Array")) "from") [.identifier "name"]))),
+    .constant none true "lesser" none
+      (.arrow [] [.mk (.identifier "a") (some (.keyword .number)),
+          .mk (.identifier "b") (some (.keyword .number))] .inline none
+        (.expression (.call (.member (.symbol (.global "Math")) "min")
+          [.identifier "a", .identifier "b"]))),
+    .constant none true "custom" none
+      (.arrow [] [.mk (.identifier "a") (some (.keyword .number))] .inline none
+        (.expression (.call (.member (.symbol (.global "Object")) "is")
+          [.identifier "a", .literal (.number 0)])))] })
+
+/--
+info: // Written by the translator.
+export const Math = 1;
+export const characters = (name: string) => Array.from(name);
+export const lesser = (a: number, b: number) => globalThis.Math.min(a, b);
+-/
+#guard_msgs in
+#eval IO.print (Module.print {
+  header := "Written by the translator."
+  imports := []
+  statements := [
+    .constant none true "Math" none (.literal (.number 1)),
+    .constant none true "characters" none
+      (.arrow [] [.mk (.identifier "name") (some (.keyword .string))] .inline none
+        (.expression (.call (.member (.symbol (.global "Array")) "from") [.identifier "name"]))),
+    .constant none true "lesser" none
+      (.arrow [] [.mk (.identifier "a") (some (.keyword .number)),
+          .mk (.identifier "b") (some (.keyword .number))] .inline none
+        (.expression (.call (.member (.symbol (.global "Math")) "min")
+          [.identifier "a", .identifier "b"])))] })
+
+/-- info: [true, true, true, false] -/
+#guard_msgs in
+#eval IO.print (["Math", "Array", "globalThis", "math"].map isForbiddenBinder)

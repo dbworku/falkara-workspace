@@ -207,8 +207,8 @@ def applicationOf (context : TermContext) (fuel : Nat) (expected : Option Lean.E
         | _ => pure none
       let some (first, second) := pairFieldsOf fields | return .primitive primitive [step, seed]
       let used := step.names true ++ seed.names true
-      let current := Core.freshName used "state"
-      let result := Core.freshName (current :: used) "step"
+      let current := Core.readableName used ["state", "current", "seed"]
+      let result := Core.readableName (current :: used) ["step", "result", "pair"]
       let pair := Core.Term.pair none (.field (.bound result) first) (.field (.bound result) second)
       let paired := match primitive with
         | .sequenceUnfold => Core.Term.lambda [⟨.name current, none⟩]

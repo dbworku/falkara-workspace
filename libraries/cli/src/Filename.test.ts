@@ -83,7 +83,7 @@ describe('Filename', () => {
 
   /** Checks the value that the kernel of Lean computes for whether a letter, a digit, a period, an underscore, a hyphen-minus, a space, a slash, and a character beyond the units of UTF-16 are portable filename characters. */
   it('isPortableFilenameCharacter', () => {
-    const actual = globalThis.Array.from('z9._- /😀').map((character: string) =>
+    const actual = Array.from('z9._- /😀').map((character: string) =>
       Filename.isPortableFilenameCharacter(character),
     );
     const expected = [true, true, true, true, true, false, false, false];

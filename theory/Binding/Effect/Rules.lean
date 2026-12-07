@@ -45,11 +45,11 @@ of both values at once.
 A boolean is {lit}`true` or {lit}`false`, structurally, a natural number a number, a character a
 string of one code point, a string a string, and a list an array, as Effect takes an array for a
 list. An operation on plain data is the JavaScript of the language itself, whose model proves its
-rule: the length, {lit}`every`, {lit}`includes`, {lit}`map`, {lit}`reduce` at an initial value,
-and {lit}`join('')` of an array, the characters of a string by {lit}`globalThis.Array.from`, as the
-module {lit}`Array` of Effect that a file imports takes the name {lit}`Array`, the capital of a
-character by {lit}`toUpperCase` between {lit}`a` and {lit}`z`, the operators of the order, of the
-equality, and of the booleans, and the prefix of a list of whose elements a predicate holds by a
+rule: the length, {lit}`every`, {lit}`includes`, {lit}`map`, {lit}`reduce` at an initial value, and
+{lit}`join('')` of an array, the characters of a string by the built-in {lit}`Array.from`, which a
+file reads after {lit}`globalThis` where it imports the module {lit}`Array` of Effect, the capital
+of a character by {lit}`toUpperCase` between {lit}`a` and {lit}`z`, the operators of the order, of
+the equality, and of the booleans, and the prefix of a list of whose elements a predicate holds by a
 closed helper calling {lit}`every`, {lit}`slice`, and {lit}`findIndex`, so the list and the
 predicate evaluate once and stop at the first element that fails the predicate without allocating an
 array of booleans.
@@ -118,7 +118,7 @@ def rule (primitive : Core.Primitive) : Target.Rule :=
   | .booleanTrue => .implemented (.literal (.boolean true)) .structural
   | .booleanFalse => .implemented (.literal (.boolean false)) .structural
   | .stringCharacters => .implemented (global "Array" "from" [.argument 0])
-      (.assumption "`globalThis.Array.from(s)` gives the characters of a well-formed string `s`, \
+      (.assumption "`Array.from(s)` gives the characters of a well-formed string `s`, \
         one for every code point")
   | .stringOfCharacters => .implemented (.method (.argument 0) "join" [.literal (.string "")])
       (.assumption "`cs.join('')` is the string of the characters `cs`")

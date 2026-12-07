@@ -154,75 +154,31 @@ export const hasTrailingPeriod = (name: string): boolean =>
  *
  * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions
  */
-export const isReservedName = (name: string): boolean => {
-  const characters = globalThis.Array.from(name);
-  return reservedNames.includes(
+export const isReservedName = (name: string): boolean =>
+  reservedNames.includes(
     (<A>(values: ReadonlyArray<A>, predicate: (value: A) => boolean) =>
       values.every(predicate)
         ? values
         : values.slice(
             0,
             values.findIndex((value) => !predicate(value)),
-          ))(characters, (character) => character !== '.')
+          ))(globalThis.Array.from(name), (character) => character !== '.')
       .map((character) =>
         'a' <= character && character <= 'z' ? character.toUpperCase() : character,
       )
       .join(''),
   );
-};
 
 /**
  * Tells whether a name is a filename that names a file or a directory in the same way on every system, a portable filename that starts with no hyphen-minus, ends with no period, and is no name that Windows reserves.
  *
  * @see https://doi.org/10.1109/IEEESTD.2024.10555529 3.146
  */
-export const isFilename = (name: string): boolean => {
-  const state = globalThis.Array.from(name).reduce(
-    (
-      [count, [portable, [leadingHyphenMinus, [_trailingPeriod, [extended, device]]]]]: readonly [
-        number,
-        readonly [boolean, readonly [boolean, readonly [boolean, readonly [boolean, string]]]],
-      ],
-      character,
-    ): readonly [
-      number,
-      readonly [boolean, readonly [boolean, readonly [boolean, readonly [boolean, string]]]],
-    ] =>
-      [
-        count + 1,
-        [
-          portable && isPortableFilenameCharacter(character),
-          [
-            leadingHyphenMinus || (count === 0 && character === '-'),
-            [
-              character === '.',
-              [
-                extended || character === '.',
-                extended || character === '.'
-                  ? device
-                  : device +
-                    ('a' <= character && character <= 'z' ? character.toUpperCase() : character),
-              ] as const,
-            ] as const,
-          ] as const,
-        ] as const,
-      ] as const,
-    [0, [true, [false, [false, [false, ''] as const] as const] as const] as const] as const,
-  );
-  const count = state[0];
-  const portable = state[1][0];
-  const leadingHyphenMinus = state[1][1][0];
-  const trailingPeriod = state[1][1][1][0];
-  const device = state[1][1][1][1][1];
-  return (
-    1 <= count &&
-    count <= maximumFilenameLength &&
-    portable &&
-    !leadingHyphenMinus &&
-    !trailingPeriod &&
-    !reservedNames.includes(device)
-  );
-};
+export const isFilename = (name: string): boolean =>
+  isPortableFilename(name) &&
+  !hasLeadingHyphenMinus(name) &&
+  !hasTrailingPeriod(name) &&
+  !isReservedName(name);
 
 /**
  * A schema that decodes a filename from a string, failing where the string would name a file or a directory differently on some system.

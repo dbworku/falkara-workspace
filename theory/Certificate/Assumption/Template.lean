@@ -16,7 +16,7 @@ import all TypeScript.Template
 The module proves what the rules of Effect write and how the calls of the built-in objects of
 JavaScript that their templates make evaluate: the expression that a rule writes is the template
 instantiated at the arguments, the boolean and comparing operators and the binary methods of
-{lit}`globalThis.Math` meet their assumptions, and a callback that represents a function, called by
+{lit}`Math` meet their assumptions, and a callback that represents a function, called by
 {lit}`every`, {lit}`map`, {lit}`reduce`, or {lit}`findIndex` over an array whose elements represent
 a list, gives values that represent what the function gives at the elements.
 -/
@@ -96,7 +96,7 @@ theorem assumption_compare {primitive : Primitive} (domain : SemanticType)
   obtain ⟨_, r⟩ := ruled; cases writes_eq r w
   exact ⟨_, .compare le re (agrees x y lv rv lr rr), rfl⟩
 
-/-- A binary {lit}`globalThis.Math` primitive on natural numbers below $`2^{53}` satisfies its
+/-- A binary {lit}`Math` primitive on natural numbers below $`2^{53}` satisfies its
 assumption. -/
 theorem assumption_math2 {primitive : Primitive} (method : String) (intrinsic : Intrinsic)
     (f : ℕ → ℕ → ℕ)

@@ -336,7 +336,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `String.toList`
 - Written as: `globalThis.Array.from($0)`
-- Assumes: `globalThis.Array.from(s)` gives the characters of a well-formed string `s`, one for every code point
+- Assumes: `Array.from(s)` gives the characters of a well-formed string `s`, one for every code point
 - Vectors: `Falkara.Translation.Vectors.stringCharacters`
 
 ### `stringOfCharacters`
@@ -518,14 +518,14 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `Min.min` at `Nat`
 - Written as: `globalThis.Math.min($0, $1)`
-- Assumes: `globalThis.Math.min(a, b)` is the lesser of the natural numbers `a` and `b`
+- Assumes: `Math.min(a, b)` is the lesser of the numbers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.naturalMin`
 
 ### `naturalMax`
 
 - Read from: `Max.max` at `Nat`
 - Written as: `globalThis.Math.max($0, $1)`
-- Assumes: `globalThis.Math.max(a, b)` is the greater of the natural numbers `a` and `b`
+- Assumes: `Math.max(a, b)` is the greater of the numbers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.naturalMax`
 
 ### `arrayFoldl`
@@ -546,7 +546,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `HDiv.hDiv` at `Nat`
 - Written as: `$1 === 0 ? 0 : globalThis.Math.floor($0 / $1)`
-- Assumes: `b === 0 ? 0 : globalThis.Math.floor(a / b)` is the quotient of the natural numbers `a` and `b` rounded down, and 0 where `b` is 0
+- Assumes: `b === 0 ? 0 : Math.floor(a / b)` is the quotient of the natural numbers `a` and `b` rounded down, and 0 where `b` is 0
 - Vectors: `Falkara.Translation.Vectors.naturalDivMod`
 
 ### `naturalMod`
@@ -588,14 +588,14 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `HDiv.hDiv` at `Int`
 - Written as: `0 < $1 ? globalThis.Math.floor($0 / $1) : ($1 < 0 ? globalThis.Math.ceil($0 / $1) + 0 : 0)`
-- Assumes: `0 < b ? globalThis.Math.floor(a / b) : b < 0 ? globalThis.Math.ceil(a / b) + 0 : 0` is the Euclidean quotient of the integers `a` and `b`, and 0 where `b` is 0
+- Assumes: `0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0` is the Euclidean quotient of the integers `a` and `b`, and 0 where `b` is 0
 - Vectors: `Falkara.Translation.Vectors.integerArithmetic`
 
 ### `integerMod`
 
 - Read from: `HMod.hMod` at `Int`
 - Written as: `$1 === 0 ? $0 : ($0 % $1 < 0 ? $0 % $1 + globalThis.Math.abs($1) : $0 % $1 + 0)`
-- Assumes: `b === 0 ? a : a % b < 0 ? a % b + globalThis.Math.abs(b) : a % b + 0` is the Euclidean remainder of the integer `a` by `b`, and `a` where `b` is 0
+- Assumes: `b === 0 ? a : a % b < 0 ? a % b + Math.abs(b) : a % b + 0` is the Euclidean remainder of the integer `a` by `b`, and `a` where `b` is 0
 - Vectors: `Falkara.Translation.Vectors.integerArithmetic`
 
 ### `integerEquals`
@@ -630,14 +630,14 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `Min.min` at `Int`
 - Written as: `globalThis.Math.min($0, $1)`
-- Assumes: `globalThis.Math.min(a, b)` is the lesser of the integers `a` and `b`
+- Assumes: `Math.min(a, b)` is the lesser of the numbers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.integerArithmetic`
 
 ### `integerMax`
 
 - Read from: `Max.max` at `Int`
 - Written as: `globalThis.Math.max($0, $1)`
-- Assumes: `globalThis.Math.max(a, b)` is the greater of the integers `a` and `b`
+- Assumes: `Math.max(a, b)` is the greater of the numbers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.integerArithmetic`
 
 ### `integerToNatural`
@@ -651,7 +651,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `Int.natAbs`
 - Written as: `globalThis.Math.abs($0)`
-- Assumes: `globalThis.Math.abs(a)` is the absolute value of the integer `a`
+- Assumes: `Math.abs(a)` is the absolute value of the integer `a`
 - Vectors: `Falkara.Translation.Vectors.integerToNatural`
 
 ### `uint8OfNatural`
@@ -791,7 +791,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `HMul.hMul` at `UInt32`
 - Written as: `globalThis.Math.imul($0, $1) >>> 0`
-- Assumes: `globalThis.Math.imul(a, b) >>> 0` is the product of `a` and `b` modulo 2^32
+- Assumes: `Math.imul(a, b) >>> 0` is the product of `a` and `b` modulo 2^32
 - Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
 
 ### `uint32Div`
@@ -959,49 +959,49 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `Min.min` at `Float`
 - Written as: `globalThis.Math.min($0, $1)`
-- Assumes: `globalThis.Math.min(a, b)` is the minimum of the floats
+- Assumes: `Math.min(a, b)` is the lesser of the numbers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.floatArithmetic`
 
 ### `floatMax`
 
 - Read from: `Max.max` at `Float`
 - Written as: `globalThis.Math.max($0, $1)`
-- Assumes: `globalThis.Math.max(a, b)` is the maximum of the floats
+- Assumes: `Math.max(a, b)` is the greater of the numbers `a` and `b`
 - Vectors: `Falkara.Translation.Vectors.floatArithmetic`
 
 ### `floatFloor`
 
 - Read from: `Float.floor`
 - Written as: `globalThis.Math.floor($0)`
-- Assumes: `globalThis.Math.floor(a)` is the float `a` rounded down
+- Assumes: `Math.floor(a)` is the float `a` rounded down
 - Vectors: `Falkara.Translation.Vectors.floatFloor`
 
 ### `floatCeil`
 
 - Read from: `Float.ceil`
 - Written as: `globalThis.Math.ceil($0)`
-- Assumes: `globalThis.Math.ceil(a)` is the float `a` rounded up
+- Assumes: `Math.ceil(a)` is the float `a` rounded up
 - Vectors: `Falkara.Translation.Vectors.floatCeil`
 
 ### `floatRound`
 
 - Read from: `Float.round`
 - Written as: `globalThis.Math.sign($0) * globalThis.Math.round(globalThis.Math.abs($0))`
-- Assumes: `globalThis.Math.sign(a) * globalThis.Math.round(globalThis.Math.abs(a))` is the float `a` rounded to the nearest integer, half away from 0
+- Assumes: `Math.sign(a) * Math.round(Math.abs(a))` is the float `a` rounded to the nearest integer, half away from 0
 - Vectors: `Falkara.Translation.Vectors.floatRound`
 
 ### `floatSqrt`
 
 - Read from: `Float.sqrt`
 - Written as: `globalThis.Math.sqrt($0)`
-- Assumes: `globalThis.Math.sqrt(a)` is the square root of the float `a`
+- Assumes: `Math.sqrt(a)` is the square root of the float `a`
 - Vectors: `Falkara.Translation.Vectors.floatArithmetic`
 
 ### `floatAbsolute`
 
 - Read from: `Float.abs`
 - Written as: `globalThis.Math.abs($0)`
-- Assumes: `globalThis.Math.abs(a)` is the absolute value of the float `a`
+- Assumes: `Math.abs(a)` is the absolute value of the float `a`
 - Vectors: `Falkara.Translation.Vectors.floatArithmetic`
 
 ### `floatToUInt8`
@@ -1022,7 +1022,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `ByteArray.mk`
 - Written as: `globalThis.Uint8Array.from($0)`
-- Assumes: `globalThis.Uint8Array.from(a)` holds the bytes of the array `a`, in order
+- Assumes: `Uint8Array.from(a)` holds the elements of the array `a`, in order
 - Vectors: `Falkara.Translation.Vectors.byteArray`
 
 ### `byteArraySize`
@@ -1043,7 +1043,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `ByteArray.push`
 - Written as: `globalThis.Uint8Array.from(globalThis.Array.from($0).concat([$1]))`
-- Assumes: `globalThis.Uint8Array.from(globalThis.Array.from(a).concat([b]))` holds the bytes of `a` followed by `b`
+- Assumes: `Uint8Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`
 - Vectors: `Falkara.Translation.Vectors.byteArray`
 
 ### `byteArraySet`
@@ -1065,7 +1065,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `FloatArray.mk`
 - Written as: `globalThis.Float64Array.from($0)`
-- Assumes: `globalThis.Float64Array.from(a)` holds the floats of the array `a`, in order
+- Assumes: `Float64Array.from(a)` holds the elements of the array `a`, in order
 - Vectors: `Falkara.Translation.Vectors.floatArray`
 
 ### `floatArraySize`
@@ -1086,7 +1086,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `FloatArray.push`
 - Written as: `globalThis.Float64Array.from(globalThis.Array.from($0).concat([$1]))`
-- Assumes: `globalThis.Float64Array.from(globalThis.Array.from(a).concat([b]))` holds the floats of `a` followed by `b`
+- Assumes: `Float64Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`
 - Vectors: `Falkara.Translation.Vectors.floatArray`
 
 ### `floatArraySet`

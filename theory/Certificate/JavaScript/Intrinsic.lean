@@ -18,8 +18,8 @@ relation of the calls of every function, which the evaluation gives.
 The model gives the built-in objects that the rules of the primitives on plain data call, each as
 the clause of ECMA-262 of its name states it for the values that the model holds, and no program
 replaces them, as no file that the translator writes changes a built-in object: the constructor
-{lit}`Array` and the namespace {lit}`Math`, which a file reads from {lit}`globalThis`, with
-{lit}`Array.from` at a string alone, whose iterator, {lit}`String.prototype[Symbol.iterator]`,
+{lit}`Array` and the namespace {lit}`Math`, which a file reads by name or from {lit}`globalThis`,
+with {lit}`Array.from` at a string alone, whose iterator, {lit}`String.prototype[Symbol.iterator]`,
 gives the string of every code point in order, and {lit}`Math.min` and {lit}`Math.max` at two
 numbers below $`2^{53}`; the methods {lit}`Array.prototype.every`, {lit}`Array.prototype.findIndex`,
 and {lit}`Array.prototype.map` at a callback alone, which they call with {lit}`undefined` as

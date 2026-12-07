@@ -141,19 +141,15 @@ export function mapOutput<Input, Output, MappedOutput, State, Monad extends HKT.
   | ((
       automaton: DeterministicAutomaton<Input, Output, State, Monad>,
     ) => DeterministicAutomaton<Input, MappedOutput, State, Monad>) {
-  if (args.length === 1) {
-    const f = args[0];
-    return (piped) => mapOutput(piped, f);
-  } else {
-    const automaton = args[0];
-    const f = args[1];
-    return of({
-      structure: (state: State) => {
-        const step = automaton.structure(state);
-        return { output: f(step.output), next: step.next };
-      },
-    });
-  }
+  if (args.length === 1) return (piped) => mapOutput(piped, args[0]);
+  const automaton = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) => {
+      const step = automaton.structure(state);
+      return { output: f(step.output), next: step.next };
+    },
+  });
 }
 
 /**
@@ -179,19 +175,15 @@ export function mapInput<Input, MappedInput, Output, State, Monad extends HKT.Ty
   | ((
       automaton: DeterministicAutomaton<Input, Output, State, Monad>,
     ) => DeterministicAutomaton<MappedInput, Output, State, Monad>) {
-  if (args.length === 1) {
-    const f = args[0];
-    return (piped) => mapInput(piped, f);
-  } else {
-    const automaton = args[0];
-    const f = args[1];
-    return of({
-      structure: (state: State) => {
-        const step = automaton.structure(state);
-        return { output: step.output, next: (input) => step.next(f(input)) };
-      },
-    });
-  }
+  if (args.length === 1) return (piped) => mapInput(piped, args[0]);
+  const automaton = args[0];
+  const f = args[1];
+  return of({
+    structure: (state: State) => {
+      const step = automaton.structure(state);
+      return { output: step.output, next: (input) => step.next(f(input)) };
+    },
+  });
 }
 
 /**
