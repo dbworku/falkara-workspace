@@ -38,8 +38,10 @@ theorem writes_eq {primitive : Primitive} {template : TypeScript.Template}
     (ruled : Effect.rule primitive = .implemented template trust)
     (writes : Writes primitive arguments expression) :
     template.instantiate arguments = .ok expression := by
-  obtain ⟨_, _, same, instantiated⟩ := writes; rw [ruled, Target.Rule.implemented.injEq] at same
-  obtain ⟨rfl, rfl⟩ := same; exact instantiated
+  obtain ⟨_, _, same, instantiated⟩ := writes
+  rw [ruled, Target.Rule.implemented.injEq] at same
+  obtain ⟨rfl, rfl⟩ := same
+  exact instantiated
 
 /-- A binary boolean primitive whose lowered template evaluates to its denotation satisfies its
 assumption. -/
@@ -55,17 +57,20 @@ theorem assumption_bool2 {primitive : Primitive} (f : Bool → Bool → Bool)
     Assumption host representation primitive := by
   simp only [Assumption, notLit, ↓reduceIte]
   intro i t _ _ h _; rw [sig] at h; cases i <;> cases t <;> cases h
-  intro _ x ⟨_, le, lr⟩ _ y ⟨_, re, rr⟩ _ w; obtain rfl := lr; obtain rfl := rr
+  intro _ x ⟨_, le, lr⟩ _ y ⟨_, re, rr⟩ _ w
+  obtain rfl := lr; obtain rfl := rr
   exact ⟨_, eval x y le re _ w, rfl⟩
 
 /-- The rule of conditional choice writes the condition of its arguments. -/
 theorem writes_booleanCond {condition whenTrue whenFalse : TypeScript.Expression} :
     Writes .booleanCond [condition, whenTrue, whenFalse]
-      (.conditional condition whenTrue whenFalse) := ⟨_, _, rfl, rfl⟩
+      (.conditional condition whenTrue whenFalse) :=
+  ⟨_, _, rfl, rfl⟩
 
 /-- The rule of conditional choice writes {lit}`? :`, so its assumption holds in the model. -/
 theorem assumption_booleanCond : Assumption host representation .booleanCond := by
-  intro i _ _ _ h _; cases i <;> cases h; intro _ c ⟨_, ce, cr⟩ _ _ ⟨_, te, tr⟩ _ _ ⟨_, fe, fr⟩ _ w
+  intro i _ _ _ h _; cases i <;> cases h
+  intro _ c ⟨_, ce, cr⟩ _ _ ⟨_, te, tr⟩ _ _ ⟨_, fe, fr⟩ _ w
   cases writes_eq (primitive := .booleanCond) rfl w; obtain rfl := cr
   cases c; · exact ⟨_, .conditionalFalse ce fe, fr⟩
   · exact ⟨_, .conditionalTrue ce te, tr⟩
@@ -78,7 +83,8 @@ theorem assumption_compare {primitive : Primitive} (domain : SemanticType)
     (agrees : ∀ (x y : domain.Denotation interpretation.types) lv rv,
       Represents host representation domain lv x → Represents host representation domain rv y →
       JavaScript.compare? operator lv rv = some (f x y))
-    (notLit : primitive ≠ .rationalLiteral := by decide) (ruled : ∃ trust, Effect.rule primitive =
+    (notLit : primitive ≠ .rationalLiteral := by decide)
+    (ruled : ∃ trust, Effect.rule primitive =
       .implemented (.binary operator (.argument 0) (.argument 1)) trust := by exact ⟨_, rfl⟩)
     (sig : ∀ inferred type, primitive.signature? interpretation inferred type =
       match inferred, type with
@@ -87,17 +93,20 @@ theorem assumption_compare {primitive : Primitive} (domain : SemanticType)
     Assumption host representation primitive := by
   simp only [Assumption, notLit, ↓reduceIte]
   intro i t _ _ h _; rw [sig] at h; cases i <;> cases t <;> cases h
-  intro _ x ⟨lv, le, lr⟩ _ y ⟨rv, re, rr⟩ _ w; obtain ⟨_, r⟩ := ruled; cases writes_eq r w
+  intro _ x ⟨lv, le, lr⟩ _ y ⟨rv, re, rr⟩ _ w
+  obtain ⟨_, r⟩ := ruled; cases writes_eq r w
   exact ⟨_, .compare le re (agrees x y lv rv lr rr), rfl⟩
 
 /-- A binary {lit}`globalThis.Math` primitive on natural numbers below $`2^{53}` satisfies its
 assumption. -/
 theorem assumption_math2 {primitive : Primitive} (method : String) (intrinsic : Intrinsic)
-    (f : ℕ → ℕ → ℕ) (prop : host.Property (.intrinsic .math) method (.intrinsic intrinsic))
+    (f : ℕ → ℕ → ℕ)
+    (prop : host.Property (.intrinsic .math) method (.intrinsic intrinsic))
     (call : ∀ {x y : ℕ}, x < 2 ^ 53 → y < 2 ^ 53 →
       Calls host (.intrinsic intrinsic) (.intrinsic .math) [.number x, .number y] (.number (f x y))
         ∧ f x y < 2 ^ 53)
-    (notLit : primitive ≠ .rationalLiteral := by decide) (ruled : ∃ trust, Effect.rule primitive =
+    (notLit : primitive ≠ .rationalLiteral := by decide)
+    (ruled : ∃ trust, Effect.rule primitive =
       .implemented (.method (.symbol (.global "Math")) method [.argument 0, .argument 1]) trust :=
       by exact ⟨_, rfl⟩)
     (sig : ∀ inferred type, primitive.signature? interpretation inferred type =
@@ -108,7 +117,8 @@ theorem assumption_math2 {primitive : Primitive} (method : String) (intrinsic : 
   simp only [Assumption, notLit, ↓reduceIte]
   intro i t _ _ h _; rw [sig] at h; cases i <;> cases t <;> cases h
   intro _ (x : ℕ) ⟨_, le, rfl, xb⟩ _ (y : ℕ) ⟨_, re, rfl, yb⟩ _ w
-  obtain ⟨_, r⟩ := ruled; cases writes_eq r w; obtain ⟨called, bounded⟩ := call xb yb
+  obtain ⟨_, r⟩ := ruled; cases writes_eq r w
+  obtain ⟨called, bounded⟩ := call xb yb
   exact ⟨_, .method .symbol prop (.cons le (.cons re .nil)) called, rfl, bounded⟩
 
 /-- A callback that represents a function into the booleans gives, at the elements that represent
@@ -198,7 +208,8 @@ theorem reduces_of_forall₂ {accumulator item : SemanticType} {callback whole :
 /-- The strings of one code point each, joined, are the string of the code points. -/
 theorem intercalate_singleton (characters : List Char) :
     "".intercalate (characters.map String.singleton) = String.ofList characters := by
-  apply String.ext; simp only [String.toList_intercalate, List.map_map, String.toList_ofList]
+  apply String.ext
+  simp only [String.toList_intercalate, List.map_map, String.toList_ofList]
   induction characters with
   | nil => rfl
   | cons _ rest _ => cases rest <;> simp_all [List.intercalate]
@@ -223,7 +234,8 @@ theorem compare?_letter (character : Char) :
       else [0xD800 + (character.toNat - 0x10000) / 0x400,
         0xDC00 + (character.toNat - 0x10000) % 0x400] := by
     simp [codeUnitsOf]
-  simp only [compare?, units, Option.some.injEq, decide_eq_decide]; constructor
+  simp only [compare?, units, Option.some.injEq, decide_eq_decide]
+  constructor
   · split <;> (rw [show codeUnitsOf "a" = [97] from rfl, List.cons_le_cons_iff]; simp; omega)
   · intro _
     split <;> (rw [show codeUnitsOf "z" = [122] from rfl, List.cons_le_cons_iff]; simp; omega)

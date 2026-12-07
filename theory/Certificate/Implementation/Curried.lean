@@ -58,7 +58,8 @@ theorem bindParameters?_append_undefined_of_named :
 argument. -/
 theorem lookup_zip_reverse_of_nodup :
     ∀ {names : List String} {arguments : List Value} {environment : Environment},
-      names.Nodup → names.length = arguments.length → List.Forall₂ (fun name argument ↦
+      names.Nodup → names.length = arguments.length →
+      List.Forall₂ (fun name argument ↦
         ((names.zip arguments).reverse ++ environment).lookup name = some argument) names arguments
   | [], [], _, _, _ => .nil
   | _ :: _, [], _, _, length | [], _ :: _, _, _, length => by simp at length
@@ -67,7 +68,8 @@ theorem lookup_zip_reverse_of_nodup :
     have shifted : ((name :: names).zip (argument :: arguments)).reverse ++ environment =
         (names.zip arguments).reverse ++ (name, argument) :: environment := by
       simp [List.zip_cons_cons, List.reverse_cons, List.append_assoc]
-    rw [shifted]; refine .cons ?_ (lookup_zip_reverse_of_nodup distinct (by simpa using length))
+    rw [shifted]
+    refine .cons ?_ (lookup_zip_reverse_of_nodup distinct (by simpa using length))
     rw [lookup_append_of_absent fun entry member same ↦ absent (by
       obtain ⟨key, _⟩ := entry
       exact same ▸ (List.of_mem_zip (List.mem_reverse.mp member)).1)]
@@ -108,7 +110,8 @@ theorem calls_piped_callback {captured : Environment} {name : String}
     (evals : EvaluatesAll host (("piped", argument) :: captured) exprs values)
     (called : Calls host self .undefined values value)
     (hArgs : (∃ extra, args = argument :: extra) ∨ (argument = .undefined ∧ args = []))
-    (this : Value) : Calls host (.closure captured [.mk (.identifier "piped") none]
+    (this : Value) :
+    Calls host (.closure captured [.mk (.identifier "piped") none]
       (.expression (.call (.identifier name) exprs))) this args value :=
   .closure (bound := [("piped", argument)])
     (by rcases hArgs with ⟨_, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [bindParameters?, bind?])
@@ -125,7 +128,8 @@ theorem representsFunction_dataLastDenotation {declared self : Value}
         ∀ argument args value, Calls host self .undefined (argument :: given) value →
           ((∃ extra, args = argument :: extra) ∨ (argument = .undefined ∧ args = [])) →
           ∀ this, Calls host callback this args value) :
-    ∀ {rest : List SemanticType} {given : List Value} {g : first.Denotation interpretation.types →
+    ∀ {rest : List SemanticType} {given : List Value}
+      {g : first.Denotation interpretation.types →
         (SemanticTypes.ofList rest).Denotation interpretation.types
           (result.Denotation interpretation.types)},
       given.length + rest.length = count →
@@ -227,7 +231,8 @@ theorem representsFunction_curriedLastDenotation_of_implementationOf {context : 
       RepresentsFunction host representation (.ofList (types ++ [.unit])) false value []
         (.unary piped result) (Represents host representation (.unary piped result))
         (unitLastDenotation (curriedLastDenotation f)) := by
-  obtain ⟨_, nodup, _, inner, lowered, shape⟩ := implementationOf_eq implemented; cases shape with
+  obtain ⟨_, nodup, _, inner, lowered, shape⟩ := implementationOf_eq implemented
+  cases shape with
   | plain _ empty _ _ => simp [empty pipeable] at typed
   | unit hUnit _ _ _ =>
     cases (isUnitParameters_eq_false_of_formOf_ne_plain (by rw [pipeable]; decide)).symm.trans hUnit
@@ -255,10 +260,12 @@ theorem representsFunction_curriedLastDenotation_of_implementationOf {context : 
       rw [split, List.zip_append (by omega)]; simp
     let captured := mask (declaredNames declared)
       ((body.parameters.zip (given ++ [.undefined])).reverse ++ environment)
-    refine ⟨.closure captured [.mk (.identifier "piped") none] (.expression (.call
+    refine ⟨.closure captured [.mk (.identifier "piped") none]
+      (.expression (.call
         (.identifier (Effect.valueNameOf (Effect.functionReferenceOf monad reference)))
         (body.parameters.dropLast.map .identifier ++ [.identifier "piped"]))), ?_,
-      fun argument args value called hArgs this ↦ calls_piped_callback host ?_ ?_ called hArgs this⟩
+      fun argument args value called hArgs this ↦
+        calls_piped_callback host ?_ ?_ called hArgs this⟩
     · have bound : bindParameters? written (given ++ missing) =
           some (body.parameters.zip (given ++ [.undefined])).reverse := by
         rcases missed with rfl | rfl

@@ -54,47 +54,57 @@ universe u
 /-- The computation of a reader that gives a value is the value of the reader,
 $`\mathrm{pure}\,a`. -/
 theorem denote_monadPure_readerT (ρ : Type u) (n : Type u → Type u) [Monad n] (α : Type u) :
-    denote .monadPure (ReaderT ρ n) α = fun a ↦ (pure a : ReaderT ρ n α) := rfl
+    denote .monadPure (ReaderT ρ n) α = fun a ↦ (pure a : ReaderT ρ n α) :=
+  rfl
 
 /-- The map of a computation of a reader is the map of the reader, $`f <$> x`. -/
 theorem denote_monadMap_readerT (ρ : Type u) (n : Type u → Type u) [Monad n] (α β : Type u) :
-    denote .monadMap (ReaderT ρ n) α β = fun f (x : ReaderT ρ n α) ↦ f <$> x := rfl
+    denote .monadMap (ReaderT ρ n) α β = fun f (x : ReaderT ρ n α) ↦ f <$> x :=
+  rfl
 
 /-- The bind of a computation of a reader is the bind of the reader, $`x >>= f`. -/
 theorem denote_monadBind_readerT (ρ : Type u) (n : Type u → Type u) [Monad n] (α β : Type u) :
-    denote .monadBind (ReaderT ρ n) α β = fun (x : ReaderT ρ n α) f ↦ x >>= f := rfl
+    denote .monadBind (ReaderT ρ n) α β = fun (x : ReaderT ρ n α) f ↦ x >>= f :=
+  rfl
 
 /-- The binary map of two computations of a reader is the binary map of the theory. -/
 theorem denote_monadMap₂_readerT (ρ : Type u) (n : Type u → Type u) [Monad n] (α β γ : Type u) :
-    denote .monadMap₂ (ReaderT ρ n) α β γ = fun f (x : ReaderT ρ n α) y ↦ Applicative.map₂ f x y :=
+    denote .monadMap₂ (ReaderT ρ n) α β γ =
+      fun f (x : ReaderT ρ n α) y ↦ Applicative.map₂ f x y :=
   rfl
 
 /-- The choice of two values by the boolean that decides a proposition is the choice by the
 proposition, {name}`ite` of Lean,
 $`\mathrm{cond}(\mathrm{decide}(p), x, y) = \mathrm{ite}(p, x, y)`. -/
 theorem denote_booleanCond_ite (α : Type u) (p : Prop) [Decidable p] (x y : α) :
-    denote .booleanCond α (decide p) x y = ite p x y := Bool.cond_decide p x y
+    denote .booleanCond α (decide p) x y = ite p x y :=
+  Bool.cond_decide p x y
 
 /-- The choice of two values by the boolean that decides a proposition is the choice by the
 proposition whose branches take its proof and never use it, {name}`dite` of Lean,
 $`\mathrm{cond}(\mathrm{decide}(p), x, y) = \mathrm{dite}(p, h \mapsto x, h \mapsto y)`. -/
 theorem denote_booleanCond_dite (α : Type u) (p : Prop) [Decidable p] (x y : α) :
-    denote .booleanCond α (decide p) x y = dite p (fun _ ↦ x) (fun _ ↦ y) := Bool.cond_decide p x y
+    denote .booleanCond α (decide p) x y = dite p (fun _ ↦ x) (fun _ ↦ y) :=
+  Bool.cond_decide p x y
 
 /-- The element of an array by its index at the default of the type of its elements is the element
 that Lean gives, the default beyond the end of the array, $`\mathrm{getD}(xs, i, d) = xs[i]!`. -/
 theorem denote_arrayGet_default (α : Type u) [Inhabited α] (xs : Array α) (i : ℕ) :
-    denote .arrayGet α xs i default = xs[i]! := rfl
+    denote .arrayGet α xs i default = xs[i]! :=
+  rfl
 
 /-- Whether a string is an element of a list is the test of the lists of Lean. -/
-theorem denote_arrayContains_string : denote .arrayContains String = fun l a ↦ List.contains l a :=
+theorem denote_arrayContains_string :
+    denote .arrayContains String = fun l a ↦ List.contains l a :=
   rfl
 
 /-- Whether a character is an element of a list is the test of the lists of Lean. -/
-theorem denote_arrayContains_char : denote .arrayContains Char = fun l a ↦ List.contains l a := rfl
+theorem denote_arrayContains_char : denote .arrayContains Char = fun l a ↦ List.contains l a :=
+  rfl
 
 /-- Whether a natural number is an element of a list is the test of the lists of Lean. -/
-theorem denote_arrayContains_nat : denote .arrayContains ℕ = fun l a ↦ List.contains l a := rfl
+theorem denote_arrayContains_nat : denote .arrayContains ℕ = fun l a ↦ List.contains l a :=
+  rfl
 
 end Translator.Core.Primitive
 
@@ -143,7 +153,8 @@ private meta def decidedByKernel (rule : Falkara.Translation.Rule)
 #guard_msgs in
 #eval show MetaM (List String) from do
   let environment ← getEnv
-  let rules := (Falkara.Translation.rulesOf environment).filterMap fun rule ↦ match rule.action with
+  let rules := (Falkara.Translation.rulesOf environment).filterMap fun rule ↦
+    match rule.action with
     | .primitive primitive => some (rule, primitive.word)
     | _ => none
   -- Every theorem of the module by the primitive, the constant, the number of arguments, and the
@@ -169,7 +180,8 @@ private meta def decidedByKernel (rule : Falkara.Translation.Rule)
               | none => .every
           | none => .every
         return some (name, some (word, constant, body.getAppNumArgs, domain))
-  let proves := fun ((rule : Falkara.Translation.Rule), word) (proof : Option _) ↦ match proof with
+  let proves := fun ((rule : Falkara.Translation.Rule), word) (proof : Option _) ↦
+    match proof with
     | some (proved, constant, arity, domain) =>
       proved == word && constant == rule.constant && arity == rule.arity &&
         (rule.domain == .every || rule.domain == domain)

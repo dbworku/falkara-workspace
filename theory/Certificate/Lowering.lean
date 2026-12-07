@@ -61,22 +61,32 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
   | .bound name => fun _ _ _ lowered ↦ by
     simp only [Effect.lowerBody, readers, List.lookup, Option.getD, pure, Except.pure,
       Except.ok.injEq] at lowered; subst lowered
-    refine lowers_expression host representation fun _ _ _ _ _ _ _ _ _ _ represented _ type meaning
-      denoted ↦ ?_
+    refine lowers_expression host representation ?_
+    intro _ _ _ _ represented _ type meaning denoted
     obtain ⟨⟨found, get⟩, looked, denoted⟩ := Option.bind_eq_some_iff.mp denoted
     obtain ⟨bound, boundLooked, represents⟩ :=
       represented name found get (by simp [Term.mentions]) looked
-    refine ⟨bound, .identifier boundLooked, ?_⟩; dsimp only at denoted; split at denoted
+    refine ⟨bound, .identifier boundLooked, ?_⟩
+    dsimp only at denoted
+    split at denoted
     · rename_i same; subst same; cases denoted; exact represents
-    split at denoted <;> [skip; cases denoted]; split at denoted <;> [skip; cases denoted]
-    rename_i domain _ _ _ same; subst same; cases denoted; cases domain <;> first
-      | exact ⟨fun argument x ar this extra _ ↦ represents.1 this argument x extra ar, represents.2⟩
-      | exact fun argument x ar this extra _ ↦ represents this argument x extra ar
+    split at denoted <;> [skip; cases denoted]
+    split at denoted <;> [skip; cases denoted]
+    rename_i domain _ _ _ same
+    subst same
+    cases denoted
+    cases domain with
+    | unit =>
+      exact ⟨fun argument x ar this extra _ ↦ represents.1 this argument x extra ar, represents.2⟩
+    | _ =>
+      intro argument x argumentRepresents this extra _
+      exact represents this argument x extra argumentRepresents
   | .number _ | .text _ | .character _ | .unit => fun _ _ covered lowered ↦ by
     simp only [Term.covered, decide_eq_true_eq] at covered
     simp only [Effect.lowerBody, pure, Except.pure, Except.ok.injEq] at lowered; subst lowered
     refine lowers_expression host representation ?_
-    intro _ _ _ _ _ _ _ _ _ _ _ _ type meaning denoted; cases type <;> cases denoted
+    intro _ _ _ _ _ _ type meaning denoted
+    cases type <;> cases denoted
     first | exact ⟨_, .literal, rfl, covered⟩ | exact ⟨_, .literal, rfl⟩
   | .array elements => soundAt_array host representation (soundAll_of_lowerBody readers elements)
   | .element tuple _ => soundAt_element host representation (sound_of_lowerBody readers tuple)
@@ -131,7 +141,8 @@ evaluates in the extended and masked environment to the value it evaluates to in
 environment. -/
 theorem evaluates_append_mask {scope environment : Environment} {blocked : List String}
     {expression : TypeScript.Expression} {value : Value}
-    (reads : (∃ symbol, expression = .symbol symbol) ∨ ∃ name, expression = .identifier name ∧
+    (reads : (∃ symbol, expression = .symbol symbol) ∨
+      ∃ name, expression = .identifier name ∧
         (∀ entry ∈ scope, entry.1 ≠ name) ∧ name ∉ blocked)
     (evaluated : Evaluates host environment expression value) :
     Evaluates host (scope ++ mask blocked environment) expression value := by
@@ -149,31 +160,28 @@ theorem absent_of_captureFree {module : Option Lean.Name} {term : Term}
     (free : term.captureFree interpretation module) {name : String}
     (read : name ∈ term.readNames interpretation module) {bound : String}
     (inside : bound ∈ term.boundNames) : bound ≠ name := by
-  intro same; simp only [Term.captureFree, List.all_eq_true] at free
-  have excluded := free bound inside; rw [same, List.contains_iff_mem.mpr read] at excluded
+  intro same
+  simp only [Term.captureFree, List.all_eq_true] at free
+  have excluded := free bound inside
+  rw [same, List.contains_iff_mem.mpr read] at excluded
   exact absurd excluded (by decide)
 
-/-- The globals, structures, and bundles of a term represented in an environment. -/
-def TermEnvironment (lowering : Effect.TermContext) (term : Term) (env : Environment) : Prop :=
-  (∀ g ∈ term.globals, Global host representation lowering env g) ∧
-  (∀ r x, interpretation.structure? r = some x → Structure host representation lowering env r x) ∧
-  (∀ b ∈ interpretation.bundles, Bundle host lowering env b.1 b.2)
-
-/-- Extending and masking an environment with names a term does not read preserves its
-{name}`TermEnvironment`. -/
+/-- Extending and masking an environment with names that a term does not read keeps the
+representation of its declarations. -/
 theorem extend_environment {lowering : Effect.TermContext} {term : Term}
     {environment scope : Environment} {blocked : List String}
     (absent : ∀ entry ∈ scope, entry.1 ∉ term.readNames interpretation lowering.module)
     (unmasked : ∀ b ∈ blocked, b ∉ term.readNames interpretation lowering.module)
-    (env : TermEnvironment host representation lowering term environment) :
-    TermEnvironment host representation lowering term (scope ++ mask blocked environment) := by
+    (env : Declarations host representation lowering term.globals environment) :
+    Declarations host representation lowering term.globals (scope ++ mask blocked environment) := by
   have lift : ∀ {e v}, ((∃ s, e = .symbol s) ∨
       ∃ n ∈ term.readNames interpretation lowering.module, e = .identifier n) →
       Evaluates host environment e v → Evaluates host (scope ++ mask blocked environment) e v :=
     fun shape ↦ evaluates_append_mask host (shape.imp id fun ⟨n, r, eq⟩ ↦
       ⟨n, eq, fun _ m h ↦ absent _ m (h ▸ r), fun h ↦ unmasked _ h r⟩)
   have cReads : ∀ ref ∈ interpretation.structures.map (·.1) ++ interpretation.bundles.map (·.1),
-      ∀ {c}, Effect.lowerBody lowering (.construct ref none []) =
+      ∀ {c},
+      Effect.lowerBody lowering (.construct ref none []) =
         .ok (.expression (.call c [.object []])) →
       (∃ s, c = .symbol s) ∨
         ∃ n ∈ term.readNames interpretation lowering.module, c = .identifier n :=
@@ -187,7 +195,8 @@ theorem extend_environment {lowering : Effect.TermContext} {term : Term}
       ⟨n, List.mem_append_left _ (List.mem_flatMap.mpr ⟨ref,
         List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, m, rfl⟩, im⟩, r⟩), eq⟩) ev, rep⟩
   · intro ref interp found
-    obtain ⟨fields, constructed⟩ := env.2.1 ref interp found; refine ⟨fields, fun c h ↦ ?_⟩
+    obtain ⟨fields, constructed⟩ := env.2.1 ref interp found
+    refine ⟨fields, fun c h ↦ ?_⟩
     obtain ⟨fn, ev, calls⟩ := constructed c h
     obtain ⟨e, m, ef⟩ := List.exists_of_findSome?_eq_some found
     split at ef <;> [rename_i same; cases ef]
@@ -214,11 +223,13 @@ theorem computes_of_lowerBody {lowering : Effect.TermContext} (readers : lowerin
     {environment : Environment}
     (assumed : ∀ primitive ∈ term.primitives, Assumption host representation primitive)
     (named : ∀ global ∈ term.globals, Global host representation lowering environment global)
-    (structured : ∀ reference interpreted, interpretation.structure? reference = some interpreted →
+    (structured : ∀ reference interpreted,
+      interpretation.structure? reference = some interpreted →
         Structure host representation lowering environment reference interpreted)
     (bundled : ∀ bundle ∈ interpretation.bundles,
       Bundle host lowering environment bundle.1 bundle.2)
-    {context : Context} {values : context.Denotation interpretation.types} {needed : String → Prop}
+    {context : Context} {values : context.Denotation interpretation.types}
+    {needed : String → Prop}
     (represented : RepresentsContextOn host representation needed environment context values)
     (own : Effect.ownNames (context.map (·.1)) term)
     {type : SemanticType} {meaning : context.Denotation interpretation.types →
@@ -230,13 +241,10 @@ theorem computes_of_lowerBody {lowering : Effect.TermContext} (readers : lowerin
   have ext := fun scope blocked inside hb ↦
     extend_environment host representation (scope := scope) (blocked := blocked)
       (fun e m r ↦ absent_of_captureFree free r (inside e m) rfl)
-      (fun b mb r ↦ absent_of_captureFree free r (hb b mb) rfl) ⟨named, structured, bundled⟩
+      (fun b mb r ↦ absent_of_captureFree free r (hb b mb) rfl)
+      ⟨named, structured, bundled⟩
   Exists.imp (fun _ computed ↦ ⟨evaluatesBody_of_evaluates host computed.1, computed.2⟩)
-    ((sound_of_lowerBody host representation readers term true body covered lowered).2.2 _ _ _
-      environment (List.Subset.refl _) (List.Subset.refl _) (List.Subset.refl _)
-      ⟨assumed, fun g mg s b i hb ↦ (ext s b i hb).1 g mg, fun r x fx s b i hb ↦
-        (ext s b i hb).2.1 r x fx, fun r mr s b i hb ↦ (ext s b i hb).2.2 r mr⟩
-      context values (representsContextOn_mono host representation used represented) own type
-      meaning denoted)
+    ((sound_of_lowerBody host representation readers term true body covered lowered).2.2
+      environment ⟨assumed, ext⟩ context values (represented.sub used) own type meaning denoted)
 
 end Translator.Certificate

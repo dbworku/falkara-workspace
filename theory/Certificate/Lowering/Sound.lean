@@ -53,11 +53,13 @@ variable {interpretation : Interpretation} (host : Host)
 an environment to a value that represents the value of the declaration, by itself where the term
 names it without a call, and called with all its arguments at once otherwise, with none where it
 takes type parameters alone and is written as a function without parameters. -/
-def Global (lowering : Effect.TermContext) (environment : Environment) : Reference × Option ℕ → Prop
+def Global (lowering : Effect.TermContext) (environment : Environment) :
+    Reference × Option ℕ → Prop
   | (reference, arity) => ∀ type value expression,
     interpretation.globals.lookup reference = some ⟨type, value⟩ →
     Effect.lowerBody lowering (.global reference []) = .ok (.expression expression) →
-    ∃ function, Evaluates host environment expression function ∧ match arity with
+    ∃ function, Evaluates host environment expression function ∧
+      match arity with
       | none => Represents host representation type function value
       | some 0 => Represents host representation (.function .nil type) function value
       | some arity => match type, value with
@@ -104,36 +106,34 @@ def Keeps (environment : Environment) (context : Context)
   ∀ type meaning, Term.denote interpretation context term type = some meaning →
     Computes host representation environment expression type (meaning values)
 
-/-- The ambient assumptions held of an environment and its extensions or dead-zone masks by names
-in {lit}`names`. -/
+/-- Tells whether an environment represents every declaration of the theory of a list, every
+structure of the theory, and every bundled structure. -/
+def Declarations (lowering : Effect.TermContext) (globals : List (Reference × Option ℕ))
+    (environment : Environment) : Prop :=
+  (∀ global ∈ globals, Global host representation lowering environment global) ∧
+    (∀ reference interpreted, interpretation.structure? reference = some interpreted →
+      Structure host representation lowering environment reference interpreted) ∧
+    ∀ bundle ∈ interpretation.bundles, Bundle host lowering environment bundle.1 bundle.2
+
+/-- Tells whether every primitive of a list satisfies its assumption and an environment, extended by
+bindings of names of a list and with names of the list masked, represents the declarations of the
+theory of a list. -/
 structure EnvAssumptions (lowering : Effect.TermContext) (primitives : List Primitive)
     (globals : List (Reference × Option ℕ)) (names : List String)
     (environment : Environment) : Prop where
-  /-- Every primitive in {lit}`primitives` satisfies its assumption. -/
+  /-- Every primitive of the list satisfies its assumption. -/
   assumed : ∀ primitive ∈ primitives, Assumption host representation primitive
-  /-- Every global in {lit}`globals` is represented under any extension and mask by names in
-  {lit}`names`. -/
-  named : ∀ global ∈ globals, ∀ scope : Environment, ∀ blocked : List String,
-    (∀ entry ∈ scope, entry.1 ∈ names) → (∀ b ∈ blocked, b ∈ names) →
-    Global host representation lowering (scope ++ mask blocked environment) global
-  /-- Every structure of the interpretation is represented under any extension and mask. -/
-  structured : ∀ reference interpreted, interpretation.structure? reference = some interpreted →
-    ∀ scope : Environment, ∀ blocked : List String,
-      (∀ entry ∈ scope, entry.1 ∈ names) → (∀ b ∈ blocked, b ∈ names) →
-      Structure host representation lowering (scope ++ mask blocked environment) reference
-        interpreted
-  /-- Every bundle of the interpretation is represented under any extension and mask. -/
-  bundled : ∀ bundle ∈ interpretation.bundles, ∀ scope : Environment, ∀ blocked : List String,
-    (∀ entry ∈ scope, entry.1 ∈ names) → (∀ b ∈ blocked, b ∈ names) →
-      Bundle host lowering (scope ++ mask blocked environment) bundle.1 bundle.2
+  /-- The environment, extended and masked by names of the list, represents the declarations. -/
+  declared : ∀ (scope : Environment) (blocked : List String), (∀ entry ∈ scope, entry.1 ∈ names) →
+    (∀ name ∈ blocked, name ∈ names) →
+    Declarations host representation lowering globals (scope ++ mask blocked environment)
 
-/-- Tells whether an expression keeps the meaning of a term under ambient environment
-assumptions, where the binders of the term bind names of their own. -/
+/-- Tells whether an expression keeps the meaning of a term in every environment that meets the
+assumptions of the term, where the binders of the term bind names of their own. -/
 def Sound (lowering : Effect.TermContext) (term : Term) (expression : TypeScript.Expression) :
     Prop :=
-  ∀ primitives globals names environment,
-    term.primitives ⊆ primitives → term.globals ⊆ globals → term.boundNames ⊆ names →
-    EnvAssumptions host representation lowering primitives globals names environment →
+  ∀ environment, EnvAssumptions host representation lowering term.primitives term.globals
+      term.boundNames environment →
     ∀ context values,
       RepresentsContextOn host representation (fun name ↦ term.mentions name = true) environment
         context values →
@@ -143,7 +143,8 @@ def Sound (lowering : Effect.TermContext) (term : Term) (expression : TypeScript
 /-- A monadic bind of {name}`Except` returns {name}`Except.ok` exactly where its first step does
 and the rest returns it at the value of the first step. -/
 theorem except_bind_eq_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {b : β} :
-    (x >>= f) = .ok b ↔ ∃ a, x = .ok a ∧ f a = .ok b := by cases x <;> simp [bind, Except.bind]
+    (x >>= f) = .ok b ↔ ∃ a, x = .ok a ∧ f a = .ok b := by
+  cases x <;> simp [bind, Except.bind]
 
 /-- The call of an expression evaluates to a value of a property where the call of the value of
 the expression gives one at every value of {lit}`this`. -/
@@ -183,7 +184,8 @@ theorem evaluatesStatements_of_evaluates {environment : Environment} {value : Va
     | callParenthesized evaluated =>
       cases evaluated with
       | call _ _ evaluated arguments called =>
-        cases evaluated; cases arguments; cases called with
+        cases evaluated; cases arguments
+        cases called with
         | closure bound evaluated =>
           cases bound; cases evaluated with | block evaluated => exact evaluated
         | host notClosure _ _ => exact absurd rfl (notClosure _ _ _)
@@ -192,7 +194,8 @@ theorem evaluatesStatements_of_evaluates {environment : Environment} {value : Va
 theorem ruleBodyOf_eq {primitive : Primitive} {expressions : List TypeScript.Expression}
     {body : TypeScript.Body} (lowered : Effect.ruleBodyOf primitive expressions = .ok body) :
     ∃ expression, Writes primitive expressions expression ∧ body = .expression expression := by
-  unfold Effect.ruleBodyOf at lowered; cases ruled : Effect.rule primitive with
+  unfold Effect.ruleBodyOf at lowered
+  cases ruled : Effect.rule primitive with
   | unavailable _ => simp only [ruled] at lowered; cases lowered
   | implemented template trust =>
     cases instantiated : template.instantiate expressions with
@@ -219,19 +222,22 @@ theorem expressionsOf_map (expressions : List TypeScript.Expression) :
 theorem combine_map (expressions : List TypeScript.Expression)
     (expression : List TypeScript.Expression → TypeScript.Expression) :
     Effect.combine (expressions.map .expression) expression =
-      .expression (expression expressions) := by simp [Effect.combine, expressionsOf_map]
+      .expression (expression expressions) := by
+  simp [Effect.combine, expressionsOf_map]
 
 /-- The application of a primitive to the bodies of expressions is what its rule writes. -/
 theorem appliedOf_map (primitive : Primitive) (expressions : List TypeScript.Expression) :
     Effect.appliedOf primitive (expressions.map .expression) =
-      Effect.ruleBodyOf primitive expressions := by simp [Effect.appliedOf, expressionsOf_map]
+      Effect.ruleBodyOf primitive expressions := by
+  simp [Effect.appliedOf, expressionsOf_map]
 
 /-- The statements that run the return of an expression and then a continuation are those that
 the continuation writes at the expression. -/
 theorem andThen_expression (continuation : TypeScript.Expression → List TypeScript.Statement)
     (expression : TypeScript.Expression) :
     Effect.andThen continuation (Effect.statementsOf (.expression expression)) =
-      continuation expression := by simp only [Effect.statementsOf, Effect.andThen]
+      continuation expression := by
+  simp only [Effect.statementsOf, Effect.andThen]
 
 /-- Tells whether a body that the lowering gives a term keeps its meaning: it is an expression in
 the place of an expression, where {lit}`block` fails, every constant that its statements declare is

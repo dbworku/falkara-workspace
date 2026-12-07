@@ -45,7 +45,8 @@ def Primitive.inferTypes? (context : Context) (op : Primitive) (arguments : List
   | .sumGetRight, [x] => match ty x with | some (.sum a _) => some [a] | _ => none
   | .sumMap, [_, x] => match ty x with | some (.sum _ a) => some [a] | _ => none
   | .arrayLength, [x] | .arrayEvery, [x, _] | .arrayContains, [x, _] | .arrayMap, [_, x]
-  | .arrayFoldl, [_, _, x] => match ty x with | some (.array a) => some [a] | _ => none
+  | .arrayFoldl, [_, _, x] =>
+    match ty x with | some (.array a) => some [a] | _ => none
   | .streamMap, [_, x] | .streamScan, [_, _, x] | .monadicStreamScan, [_, _, x] =>
     match ty x with | some (.stream a) => some [a] | _ => none
   | .sequenceMap, [_, x] => match ty x with | some (.sequence a) => some [a] | _ => none
@@ -61,7 +62,8 @@ def Primitive.inferTypes? (context : Context) (op : Primitive) (arguments : List
     match ty x with | some (.monadic a) => some [a] | _ => none
   | .monadMap₂, [_, x, y] =>
     match ty x, ty y with | some (.monadic a), some (.monadic b) => some [a, b] | _, _ => none
-  | .monadicStreamMap, [_, x] => match ty x with | some (.monadicStream a) => some [a] | _ => none
+  | .monadicStreamMap, [_, x] =>
+    match ty x with | some (.monadicStream a) => some [a] | _ => none
   | _, _ => some []
 
 /-- Gives the parameter types and denotation of a covered primitive other than a rational literal,
@@ -85,7 +87,8 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
     some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalMinimum).down⟩
   | .rationalMaximum, [], .rational =>
     some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalMaximum).down⟩
-  | .optionSome, [], .option item => some ⟨.ofList [item], Primitive.denote.{0} .optionSome _⟩
+  | .optionSome, [], .option item =>
+    some ⟨.ofList [item], Primitive.denote.{0} .optionSome _⟩
   | .optionNone, [], .option item =>
     some ⟨.nil, Primitive.denote.{0} .optionNone (item.Denotation interpretation.types)⟩
   | .optionMap, [domain], .option codomain =>
@@ -93,7 +96,8 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
   | .optionMap₂, [a, b], .option codomain =>
     some ⟨.ofList [.binary a b codomain, .option a, .option b],
       Primitive.denote.{0} .optionMap₂ _ _ _⟩
-  | .optionGetD, [], type => some ⟨.ofList [.option type, type], Primitive.denote.{0} .optionGetD _⟩
+  | .optionGetD, [], type =>
+    some ⟨.ofList [.option type, type], Primitive.denote.{0} .optionGetD _⟩
   | .optionAny, [item], .boolean =>
     some ⟨.ofList [.unary item .boolean, .option item], Primitive.denote.{0} .optionAny _⟩
   | .sumLeft, [], .sum left right =>
@@ -108,7 +112,8 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
   | .booleanFalse, [], .boolean => some ⟨.nil, (Primitive.denote.{0} .booleanFalse).down⟩
   | .booleanAnd, [], .boolean =>
     some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanAnd).down⟩
-  | .booleanNot, [], .boolean => some ⟨.ofList [.boolean], (Primitive.denote.{0} .booleanNot).down⟩
+  | .booleanNot, [], .boolean =>
+    some ⟨.ofList [.boolean], (Primitive.denote.{0} .booleanNot).down⟩
   | .booleanOr, [], .boolean =>
     some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanOr).down⟩
   | .booleanImplies, [], .boolean =>
@@ -175,8 +180,10 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
     let equality ← item.equality? interpretation.types
     return ⟨.ofList [.array item, item],
       letI := equality; Primitive.denote.{0} .arrayContains (item.Denotation interpretation.types)⟩
-  | .arrayHead, [], .option item => some ⟨.ofList [.array item], Primitive.denote.{0} .arrayHead _⟩
-  | .arrayLast, [], .option item => some ⟨.ofList [.array item], Primitive.denote.{0} .arrayLast _⟩
+  | .arrayHead, [], .option item =>
+    some ⟨.ofList [.array item], Primitive.denote.{0} .arrayHead _⟩
+  | .arrayLast, [], .option item =>
+    some ⟨.ofList [.array item], Primitive.denote.{0} .arrayLast _⟩
   | .arrayTakeWhile, [], .array item =>
     some ⟨.ofList [.unary item .boolean, .array item], Primitive.denote.{0} .arrayTakeWhile _⟩
   | .arrayMap, [domain], .array codomain =>
@@ -189,12 +196,14 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
   | .streamMap, [domain], .stream codomain =>
     some ⟨.ofList [.unary domain codomain, .stream domain], Primitive.denote.{0} .streamMap _ _⟩
   | .sequenceMap, [domain], .sequence codomain =>
-    some ⟨.ofList [.unary domain codomain, .sequence domain], Primitive.denote.{0} .sequenceMap _ _⟩
+    some ⟨.ofList [.unary domain codomain, .sequence domain],
+      Primitive.denote.{0} .sequenceMap _ _⟩
   | .streamCons, [], .stream item =>
     some ⟨.ofList [item, .stream item], Primitive.denote.{0} .streamCons _⟩
   | .streamTail, [], .stream item =>
     some ⟨.ofList [.stream item], Primitive.denote.{0} .streamTail _⟩
-  | .streamConst, [], .stream item => some ⟨.ofList [item], Primitive.denote.{0} .streamConst _⟩
+  | .streamConst, [], .stream item =>
+    some ⟨.ofList [item], Primitive.denote.{0} .streamConst _⟩
   | .sequenceNil, [], .sequence item =>
     some ⟨.nil, Primitive.denote.{0} .sequenceNil (item.Denotation interpretation.types)⟩
   | .sequenceCons, [], .sequence item =>

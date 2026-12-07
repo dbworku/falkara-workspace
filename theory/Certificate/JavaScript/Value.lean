@@ -165,7 +165,8 @@ def Value.ofLiteral : Literal → Value
 /-- Gives the code units of UTF-16 of a string, one for a code point below $`2^{16}` and the two of
 its surrogate pair for every other. -/
 def codeUnitsOf (string : String) : List ℕ :=
-  string.toList.flatMap fun character ↦ if character.toNat < 0x10000 then [character.toNat]
+  string.toList.flatMap fun character ↦
+    if character.toNat < 0x10000 then [character.toNat]
     else [0xD800 + (character.toNat - 0x10000) / 0x400,
       0xDC00 + (character.toNat - 0x10000) % 0x400]
 

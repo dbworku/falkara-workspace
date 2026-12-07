@@ -77,7 +77,8 @@ def Term.covered : Term → (block : Bool) → Bool
   | .construct _ _ fields, _ => decide (fields.map (·.1)).Nodup && Term.coveredFields fields
   | .global _ arguments, _ => Term.coveredAll arguments
   | .call (.global _ []) [], _ => true
-  | .call function (first :: rest), _ => function.covered false && Term.coveredAll (first :: rest)
+  | .call function (first :: rest), _ =>
+    function.covered false && Term.coveredAll (first :: rest)
   | .primitive .booleanCond [condition, whenTrue, whenFalse], block =>
     condition.covered false && whenTrue.covered block && whenFalse.covered block
   | .primitive .rationalLiteral [.natural _], _ => true
@@ -163,9 +164,11 @@ mutual
 def Term.boundNames : Term → List String
   | .array terms | .global _ terms | .primitive _ terms => Term.boundNamesAll terms
   | .element term _ | .field term _ | .morphism term | .functorMap _ term => term.boundNames
-  | .pair _ first second | .applyMorphism first second => first.boundNames ++ second.boundNames
+  | .pair _ first second | .applyMorphism first second =>
+    first.boundNames ++ second.boundNames
   | .call function arguments => function.boundNames ++ Term.boundNamesAll arguments
-  | .lambda binders body _ => (binders.flatMap fun binder ↦ binder.pattern.names) ++ body.boundNames
+  | .lambda binders body _ =>
+    (binders.flatMap fun binder ↦ binder.pattern.names) ++ body.boundNames
   | .bind name value body => name :: (value.boundNames ++ body.boundNames)
   | .construct _ _ fields => Term.boundNamesFields fields
   | .bound _ | .sample _ | .natural _ | .number _ | .numeral .. | .character _ | .text _ | .unit =>
@@ -211,6 +214,7 @@ theory that the term names, or the constructor of a structure or of a bundled st
 interpretation, may read in the module that the term is written in, so that no binding of the term
 captures one. -/
 def Term.captureFree (interpretation : Interpretation) (module : Option Lean.Name) (term : Term) :
-    Bool := term.boundNames.all fun name ↦ !(term.readNames interpretation module).contains name
+    Bool :=
+  term.boundNames.all fun name ↦ !(term.readNames interpretation module).contains name
 
 end Translator.Core
