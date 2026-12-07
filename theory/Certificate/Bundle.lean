@@ -54,13 +54,21 @@ def Primitive (function : Value) (names : List String) : Prop :=
       Evaluates host (("fields", object) :: environment) brand (.string key)
 
 /-- Tells whether the constructor that the lowering calls on the object of the fields of a bundled
-structure of the names of its fields evaluates in an environment to the primitive constructor that
-the translator writes. -/
-def Constructs (lowering : Effect.TermContext) (environment : Environment) (reference : Reference)
-    (names : List String) : Prop :=
+structure of the names of its fields evaluates in an environment to the value that the declaration
+of its primitive constructor that the translator writes gives in an environment of its module, where
+{lit}`pipe` evaluates to a value and the brand to a string that names no field. -/
+def DeclaresPrimitive (lowering : Effect.TermContext) (environment : Environment)
+    (reference : Reference) (names : List String) : Prop :=
   ∀ constructor, Effect.lowerBody lowering (.construct reference none []) =
       .ok (.expression (.call constructor [.object []])) →
-    ∃ function, Evaluates host environment constructor function ∧ Primitive host function names
+    ∃ (context : Effect.Context) (root : Root) (typeParameters : List (TypeParameter Argument))
+      (fields : List (Field TypeTerm)) (declaring : Environment) (function pipe : Value)
+      (key : String), fields.map (·.name) = names ∧ key ∉ names ∧
+      Evaluates host environment constructor function ∧
+      Declares host declaring (Effect.primitiveOf context reference root typeParameters fields)
+        function ∧
+      Evaluates host declaring (Effect.rootMembersOf context reference root).1 pipe ∧
+      Evaluates host declaring (Effect.rootMembersOf context reference root).2 (.string key)
 
 /-- The properties that read every field of an object from the property of its name of the object
 of {lit}`fields`, before properties of given values, evaluate to the fields and then those values,
@@ -103,17 +111,6 @@ private theorem calls_of_primitive {function : Value} {names : List String}
     have := held entry member
     change List.lookup _ _ = _
     grind [List.lookup]
-
-/-- A bundled structure is represented in an environment where the constructor that the lowering
-calls on the object of its fields evaluates to the primitive constructor that the translator
-writes. -/
-theorem bundle_of_constructs {lowering : Effect.TermContext} {environment : Environment}
-    {reference : Reference} {names : List String}
-    (constructs : Constructs host lowering environment reference names) :
-    Bundle host lowering environment reference names := fun constructor lowered ↦
-  let ⟨function, evaluated, primitive⟩ := constructs constructor lowered
-  ⟨function, evaluated, fun _ named distinct this ↦
-    calls_of_primitive host primitive distinct named this⟩
 
 /-- A name of at least six characters other than {lit}`fields` gives a name other than
 {lit}`fields` after any other name. -/
@@ -169,5 +166,17 @@ theorem primitive_of_declares {context : Effect.Context} {reference : Reference}
   | label label _ =>
     exact ⟨⟨pipeValue, rootMember_cons_fields host (memberForm _ (neFields label).1 label) piped⟩,
       rootMember_cons_fields host (memberForm _ (neFields label).2 label) branded⟩
+
+/-- A bundled structure of names of its fields other than {lit}`pipe` is represented in an
+environment where the constructor that the lowering calls on the object of its fields evaluates to
+the value that the declaration of its primitive constructor that the translator writes gives. -/
+theorem bundle_of_declaresPrimitive {lowering : Effect.TermContext} {environment : Environment}
+    {reference : Reference} {names : List String} (pipeAbsent : "pipe" ∉ names)
+    (declared : DeclaresPrimitive host lowering environment reference names) :
+    Bundle host lowering environment reference names := fun constructor lowered ↦ by
+  obtain ⟨_, _, _, _, _, function, _, _, rfl, keyAbsent, evaluated, declares, piped, branded⟩ :=
+    declared constructor lowered
+  exact ⟨function, evaluated, fun _ named distinct this ↦ calls_of_primitive host
+    (primitive_of_declares host declares pipeAbsent keyAbsent piped branded) distinct named this⟩
 
 end Translator.Certificate

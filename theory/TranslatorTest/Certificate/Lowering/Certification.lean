@@ -25,7 +25,9 @@ interpretation under which the function of its parameters that the body is means
 it was read from, as the round trip gives it, and the semantic types of the parameters and of the
 result, and closes the conditions of the certificate that the body fixes, that the function of its
 parameters lies in the covered fragment, that it binds no name that the expression of a declaration
-or a constructor may read in its module, and that it means the definition, by the kernel of Lean,
+or a constructor may read in its module, that it means the definition, and that no bundled
+structure has a field {lit}`pipe`, which the object of its primitive constructor holds after the
+fields, by the kernel of Lean,
 which reduces them by definition, as the round trip closes the meaning of the body, or, where the
 two steps of an unfold differ by the eta rule of pairs within an option, by the congruence by which
 the round trip closes it. The kernel of Lean does not reduce the equality of two types of the core,
@@ -63,8 +65,10 @@ def kernelAccepts (quantified : Array Lean.Expr) (proof : Lean.Expr) : Lean.Meta
   return (← Lean.getEnv).addDeclCore (Lean.Core.getMaxHeartbeats options).toUSize
     (Lean.maxRecDepth.get options).toUSize declaration none matches .ok _
 
-/-- Summarizes the unproved assumptions and referenced declarations of a certified body. -/
-def certificateSummary (declared : String) (body : Core.Body) : String :=
+/-- Summarizes the unproved assumptions, the referenced declarations, and the primitive constructors
+of the bundled structures of a list that a certified body builds. -/
+def certificateSummary (declared : String) (body : Core.Body)
+    (bundles : List Core.Reference := []) : String :=
   let assumed :=
     ((body.lambda.primitives.flatMap Certificate.grounds).eraseDups.filter
       (!provedPrimitives.contains ·)).map (·.word)
@@ -72,15 +76,23 @@ def certificateSummary (declared : String) (body : Core.Body) : String :=
     | (reference, none) => s!"{reference.declaration}/0"
     | (reference, some 0) => s!"{reference.declaration}()"
     | (reference, some arity) => s!"{reference.declaration}/{arity}"
-  s!"certified as {declared} by the assumptions {assumed} and the declarations {named}"
+  let built := (body.lambda.collect (fun _ sub ↦ match sub with
+    | .construct reference .. => if bundles.contains reference then [reference.declaration] else []
+    | _ => []) []).eraseDups
+  let certified :=
+    s!"certified as {declared} by the assumptions {assumed} and the declarations {named}"
+  if built.isEmpty then certified
+  else s!"{certified}, building by the primitive constructors {built}"
 
 /-- Certifies a function with a body and a signature via
 {name}`Translator.Certificate.certifies_of_implementationOf`, discharging {name}`Effect.formOf`,
-{name}`Effect.isUnitParameters`, {name}`Core.Term.covered`, {name}`Core.Term.captureFree`, and
-{name}`Core.Term.denote` inside the kernel of Lean. -/
+{name}`Effect.isUnitParameters`, {name}`Core.Term.covered`, {name}`Core.Term.captureFree`,
+{name}`Core.Term.denote`, and that no bundled structure has a field {lit}`pipe` inside the kernel
+of Lean. -/
 def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : Core.Body)
     (signature : Core.TypeTerm) (types : List Core.SemanticType) (result : Core.SemanticType)
-    (meaning : Lean.Expr) (module : Lean.Name) (declaration : Option Lean.Name := none) :
+    (meaning : Lean.Expr) (module : Lean.Name) (declaration : Option Lean.Name := none)
+    (bundles : List Core.Reference := []) :
     Lean.Elab.TermElabM (Except String String) := do
   if body.lambda.primitives.any unstatedPrimitives.contains then
     return .error "the body applies a primitive whose assumption the certificate does not state"
@@ -171,13 +183,14 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
   let accepts := fun (denotedProof : Lean.Expr) ↦ do
     let proof := Lean.mkAppN (Lean.mkConst ``Certificate.certifies_of_implementationOf)
       #[interpretation, bodyExpr, sigExpr, typesExpr, resultExpr, meaning, writtenExpr,
-        covered, free, dualFree, streamedProof, unitParam, typed, denotedProof]
+        covered, free, dualFree, streamedProof, unitParam, typed, denotedProof,
+        ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.true)]
     kernelAccepts quantified proof
   let declared := match form with
     | .plain => "an arrow function"
     | .dual => "a dual function with and without the first argument"
     | .pipeable => "a function that a stream pipes into with and without the stream"
-  let certified := certificateSummary declared body
+  let certified := certificateSummary declared body bundles
   if ← accepts (← Lean.Meta.mkEqRefl denotation) then return .ok certified
   let some declaration := declaration | return .error "the kernel refuses the certificate"
   let .ok reduced := Lean.Kernel.whnf (← Lean.getEnv) (← Lean.getLCtx) denotation
@@ -210,7 +223,7 @@ def certifyPalette (interpretation : Lean.Expr) (body : Core.Body) (types : List
     (Lean.toExpr (Core.SemanticType.ofParameters types result))
   let proof := Lean.mkAppN (Lean.mkConst ``Certificate.certifies_of_lowerBody)
     #[interpretation, bodyExpr, typesExpr, resultExpr, meaning, covered, free, own,
-      ← Lean.Meta.mkEqRefl denotation]
+      ← Lean.Meta.mkEqRefl denotation, ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.true)]
   if ← kernelAccepts #[] proof then
     return .ok (certificateSummary "an arrow function" body)
   return .error "the kernel refuses the certificate"
@@ -259,7 +272,7 @@ def certifyPackages (packages : List Lean.Name) : Lean.Elab.TermElabM (List (Str
                 (Lean.toExpr ([] : Core.Context))
               certify quantified interpretation body signature types result
                 (Lean.mkLambda `values .default values meaning) reference.module
-                (some reference.declaration)
+                (some reference.declaration) (bundles.map (·.1))
         return (label, match outcome with | .ok result | .error result => result)
 
 end

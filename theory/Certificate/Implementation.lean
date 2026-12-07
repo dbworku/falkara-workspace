@@ -190,7 +190,8 @@ theorem certifies_of_implementationOf (interpretation : Interpretation) (body : 
     (unitParam : Effect.isUnitParameters signature.parametersAndResult.1 = true → types = [.unit])
     (typed : types.length = body.parameters.length)
     (denoted : Term.denote interpretation [] body.lambda (SemanticType.ofParameters types result) =
-      some meaning) :
+      some meaning)
+    (unpiped : interpretation.bundles.all (!·.2.contains "pipe") = true) :
     ∀ (host : Host) (representation : Representation interpretation)
       (context : Effect.Context) (bundles : List Reference)
       (functions : List (Lean.Name × String)) (reference : Reference)
@@ -207,7 +208,7 @@ theorem certifies_of_implementationOf (interpretation : Interpretation) (body : 
       (∀ reference interpreted, interpretation.structure? reference = some interpreted →
         Structure host representation (context.termContext bundles functions monad) environment
           reference interpreted) →
-      (∀ bundle ∈ interpretation.bundles, Constructs host
+      (∀ bundle ∈ interpretation.bundles, DeclaresPrimitive host
         (context.termContext bundles functions monad) environment bundle.1 bundle.2) →
       ∃ value, Declares host environment statement value ∧
         FormRepresents host representation
@@ -219,7 +220,8 @@ theorem certifies_of_implementationOf (interpretation : Interpretation) (body : 
     (types := types) (result := result) implemented covered (by rw [writtenIn]; exact free)
     (fun primitive member ↦ assumption_of_grounds host representation
       fun ground grounded ↦ assumed ground (List.mem_flatMap.mpr ⟨_, member, grounded⟩))
-    named structured (fun bundle member ↦ bundle_of_constructs host (constructed bundle member))
+    named structured (fun bundle member ↦
+      bundle_of_declaresPrimitive host (by grind) (constructed bundle member))
     (fun isDual mem ↦ by
       rw [writtenIn] at mem
       exact Bool.noConfusion ((List.contains_iff_mem.mpr mem).symm.trans (dualFree isDual)))
@@ -252,7 +254,8 @@ theorem certifies_of_lowerBody (interpretation : Interpretation) (body : Body)
     (free : body.lambda.captureFree interpretation none = true)
     (own : Effect.ownNames [] body.lambda = true)
     (denoted : Term.denote interpretation [] body.lambda (SemanticType.ofParameters types result) =
-      some meaning) :
+      some meaning)
+    (unpiped : interpretation.bundles.all (!·.2.contains "pipe") = true) :
     ∀ (host : Host) (representation : Representation interpretation)
       (lowering : Effect.TermContext) (loweredBody : TypeScript.Body),
       lowering.readers = [] → lowering.module = none →
@@ -263,7 +266,8 @@ theorem certifies_of_lowerBody (interpretation : Interpretation) (body : Body)
       (∀ global ∈ body.lambda.globals, Global host representation lowering environment global) →
       (∀ reference interpreted, interpretation.structure? reference = some interpreted →
         Structure host representation lowering environment reference interpreted) →
-      (∀ bundle ∈ interpretation.bundles, Constructs host lowering environment bundle.1 bundle.2) →
+      (∀ bundle ∈ interpretation.bundles,
+        DeclaresPrimitive host lowering environment bundle.1 bundle.2) →
       ∃ value, EvaluatesBody host environment loweredBody value ∧
         Represents host representation (.ofParameters types result) value (meaning ()) := by
   intro host representation lowering loweredBody readers noModule lowered environment assumed named
@@ -272,7 +276,8 @@ theorem certifies_of_lowerBody (interpretation : Interpretation) (body : Body)
     lowered
     (fun primitive member ↦ assumption_of_grounds host representation
       fun ground grounded ↦ assumed ground (List.mem_flatMap.mpr ⟨_, member, grounded⟩))
-    named structured (fun bundle member ↦ bundle_of_constructs host (constructed bundle member))
+    named structured (fun bundle member ↦
+      bundle_of_declaresPrimitive host (by grind) (constructed bundle member))
     (representsContext_nil host representation) own denoted
 
 end Translator.Certificate
