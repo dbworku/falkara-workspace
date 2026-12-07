@@ -8,7 +8,6 @@ module
 public import Certificate.Assumption.Representation
 public import Certificate.Lowering.Fragment
 public import Semantics.Term
-public import Translator.Target.Effect.Shape
 public import Translator.Target.Effect.Term
 
 import Certificate.Lowering.Scope

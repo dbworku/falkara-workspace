@@ -100,8 +100,7 @@ theorem representsFunction_dataLastDenotation_of_implementationOf {context : Eff
       (.expression (.call
         (.identifier (Effect.valueNameOf (Effect.functionReferenceOf monad reference)))
         (.identifier "piped" :: body.parameters.tail.map .identifier))), ?_,
-      fun argument args value called hArgs this ↦
-        calls_piped_callback host ?_ ?_ called hArgs this⟩
+      forwards_piped_callback host (fun argument ↦ ?_) fun argument ↦ ?_⟩
     · refine .closure (bound := [("args", .array given)]) (by simp [bindParameters?])
         (.block (.ifElse (choice := true) ?_ ?_)) <;> simp only [declaredNames, mask_nil]
       · refine .compare (.member (whole := .array given) (value := .number given.length)
@@ -112,18 +111,14 @@ theorem representsFunction_dataLastDenotation_of_implementationOf {context : Eff
           (by simp [length]) (by rw [List.drop_zero]; exact .return .arrow)
         simpa [declaredNames] using fun member ↦ argsAbsent (List.mem_of_mem_tail member)
     · rw [List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm pipedName),
-        lookup_append_of_absent fun entry member same ↦ nameAbsent (by
-          obtain ⟨key, _⟩ := entry
-          exact List.mem_of_mem_tail (same ▸ (List.of_mem_zip (List.mem_reverse.mp member)).1))]
-      simpa [List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm argsName)] using bound
+        lookup_zip_reverse_of_not_mem (nameAbsent ∘ List.mem_of_mem_tail)]
+      grind [List.lookup]
     · refine evaluatesAll_map_identifier_of_forall₂ host (names := "piped" :: body.parameters.tail)
         (.cons (by simp) ?_)
       refine ((List.forall₂_and_left _ _).mpr ⟨fun _ member ↦ member,
         lookup_zip_reverse_of_nodup (environment := ("args", .array given) :: environment)
           tailNodup (by simp [length])⟩).imp fun parameter _ ⟨member, looked⟩ ↦ ?_
-      have differ : parameter ≠ "piped" := fun same ↦
-        pipedAbsent (same ▸ List.mem_of_mem_tail member)
-      simpa [List.lookup, beq_eq_false_iff_ne.mpr differ] using looked
+      grind [List.lookup, List.mem_of_mem_tail]
 
 /-- The unified specification certified for a lowered declaration of a given calling form: always
 proves direct evaluation at all parameters, plus the curried or piped overload for

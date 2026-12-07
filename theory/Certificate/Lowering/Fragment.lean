@@ -6,7 +6,7 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Semantics.Interpretation
-public import Translator.Target.Effect.Declaration
+public import Translator.Target.Effect.Declaration.Name
 
 import all Translator.Target.Effect.Declaration
 import all Translator.Target.Effect.Term

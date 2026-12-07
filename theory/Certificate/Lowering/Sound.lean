@@ -178,17 +178,11 @@ theorem evaluatesStatements_of_evaluates {environment : Environment} {value : Va
     ∀ {body : TypeScript.Body}, Evaluates host environment (Effect.expressionOf body) value →
       EvaluatesStatements host environment (Effect.statementsOf body) value
   | .expression _, evaluated => .return evaluated
-  | .block _, evaluated => by
-    cases evaluated with
-    | call _ notParenthesized => exact absurd rfl (notParenthesized _)
-    | callParenthesized evaluated =>
-      cases evaluated with
-      | call _ _ evaluated arguments called =>
-        cases evaluated; cases arguments
-        cases called with
-        | closure bound evaluated =>
-          cases bound; cases evaluated with | block evaluated => exact evaluated
-        | host notClosure _ _ => exact absurd rfl (notClosure _ _ _)
+  | .block _, .call _ notParenthesized .. => absurd rfl (notParenthesized _)
+  | .block _, .callParenthesized (.call _ _ .arrow .nil (.closure rfl (.block evaluated))) =>
+    evaluated
+  | .block _, .callParenthesized (.call _ _ .arrow .nil (.host notClosure ..)) =>
+    absurd rfl (notClosure _ _ _)
 
 /-- The rule of a primitive writes the body that it gives as the expression of the primitive. -/
 theorem ruleBodyOf_eq {primitive : Primitive} {expressions : List TypeScript.Expression}

@@ -54,6 +54,13 @@ theorem bindParameters?_append_undefined_of_named :
     simp only [List.cons_append, bindParameters?, List.headD_cons, List.tail_cons,
       bindParameters?_append_undefined_of_named rest]
 
+/-- A name that no name of a list is reads past the bindings of the names. -/
+theorem lookup_zip_reverse_of_not_mem {name : String} {names : List String} {values : List Value}
+    {environment : Environment} (absent : name ∉ names) :
+    ((names.zip values).reverse ++ environment).lookup name = environment.lookup name :=
+  lookup_append_of_absent fun _ member same ↦
+    absent (same ▸ (List.of_mem_zip (List.mem_reverse.mp member)).1)
+
 /-- Distinct names bound in order to as many arguments before an environment are each bound to its
 argument. -/
 theorem lookup_zip_reverse_of_nodup :
@@ -65,15 +72,9 @@ theorem lookup_zip_reverse_of_nodup :
   | _ :: _, [], _, _, length | [], _ :: _, _, _, length => by simp at length
   | name :: names, argument :: arguments, environment, nodup, length => by
     obtain ⟨absent, distinct⟩ := List.nodup_cons.mp nodup
-    have shifted : ((name :: names).zip (argument :: arguments)).reverse ++ environment =
-        (names.zip arguments).reverse ++ (name, argument) :: environment := by
-      simp [List.zip_cons_cons, List.reverse_cons, List.append_assoc]
-    rw [shifted]
-    refine .cons ?_ (lookup_zip_reverse_of_nodup distinct (by simpa using length))
-    rw [lookup_append_of_absent fun entry member same ↦ absent (by
-      obtain ⟨key, _⟩ := entry
-      exact same ▸ (List.of_mem_zip (List.mem_reverse.mp member)).1)]
-    simp [List.lookup]
+    have rest := lookup_zip_reverse_of_nodup (environment := (name, argument) :: environment)
+      distinct (by simpa using length)
+    exact .cons (by simp [lookup_zip_reverse_of_not_mem absent, List.lookup]) (by simpa using rest)
 
 /-- Names that an environment binds to values evaluate, in order, to the values. -/
 theorem evaluatesAll_map_identifier_of_forall₂ {environment : Environment} :
@@ -84,39 +85,48 @@ theorem evaluatesAll_map_identifier_of_forall₂ {environment : Environment} :
   | _ :: _, _ :: _, .cons looked rest =>
     .cons (.identifier looked) (evaluatesAll_map_identifier_of_forall₂ rest)
 
-/-- A callback that forwards any single argument (with trailing arguments) or a zero-argument
-call for {name}`SemanticType.unit` to a represented unary function represents that unary
-function. -/
-theorem represents_unary_of_forwards {callback : Value} {domain result : SemanticType}
+/-- Tells whether a callback, called with an argument and any arguments after it, or with none
+where the argument is {lit}`undefined`, gives what another value gives called with the arguments
+that a function places the argument among. -/
+def Forwards (callback self : Value) (place : Value → List Value) : Prop :=
+  ∀ argument args value, Calls host self .undefined (place argument) value →
+    ((∃ extra, args = argument :: extra) ∨ (argument = .undefined ∧ args = [])) →
+    ∀ this, Calls host callback this args value
+
+/-- A callback that forwards its argument to a value that, called with the argument, gives a value
+that represents a function at it represents the function. -/
+theorem represents_unary_of_forwards {callback self : Value} {place : Value → List Value}
+    {domain result : SemanticType}
     {g : domain.Denotation interpretation.types → result.Denotation interpretation.types}
-    (forwards : ∀ argument x, Represents host representation domain argument x →
-      ∀ args, ((∃ extra, args = argument :: extra) ∨ (argument = .undefined ∧ args = [])) →
-        ∀ this, ∃ value, Calls host callback this args value ∧
-          Represents host representation result value (g x)) :
+    (forwards : Forwards host callback self place)
+    (represents : ∀ argument x, Represents host representation domain argument x →
+      ∃ value, Calls host self .undefined (place argument) value ∧
+        Represents host representation result value (g x)) :
     Represents host representation (.unary domain result) callback g := by
-  have hRf : RepresentsFunction host representation (.cons domain .nil) true callback [] result
-      (Represents host representation result) g :=
-    fun argument x argumentRepresents this' extra' _ ↦
-      forwards argument x argumentRepresents (argument :: extra') (.inl ⟨extra', rfl⟩) this'
+  have unary : RepresentsFunction host representation (.cons domain .nil) true callback [] result
+      (Represents host representation result) g := fun argument x argumentRepresents this extra _ ↦
+    let ⟨value, called, valueRepresents⟩ := represents argument x argumentRepresents
+    ⟨value, forwards argument _ value called (.inl ⟨extra, rfl⟩) this, valueRepresents⟩
   cases domain with
-  | unit => exact ⟨hRf, fun this' ↦ forwards .undefined () rfl [] (.inr ⟨rfl, rfl⟩) this'⟩
-  | _ => exact hRf
+  | unit =>
+    refine ⟨unary, fun this ↦ ?_⟩
+    obtain ⟨value, called, valueRepresents⟩ := represents .undefined () rfl
+    exact ⟨value, forwards _ [] value called (.inr ⟨rfl, rfl⟩) this, valueRepresents⟩
+  | _ => exact unary
 
 /-- Calling a {lit}`(piped) => name(...exprs)` closure forwards {lit}`argument` (or {lit}`undefined`
 on a zero-argument call) to {lit}`self`. -/
-theorem calls_piped_callback {captured : Environment} {name : String}
-    {exprs : List TypeScript.Expression} {self argument value : Value} {args values : List Value}
-    (looked : (("piped", argument) :: captured).lookup name = some self)
-    (evals : EvaluatesAll host (("piped", argument) :: captured) exprs values)
-    (called : Calls host self .undefined values value)
-    (hArgs : (∃ extra, args = argument :: extra) ∨ (argument = .undefined ∧ args = []))
-    (this : Value) :
-    Calls host (.closure captured [.mk (.identifier "piped") none]
-      (.expression (.call (.identifier name) exprs))) this args value :=
-  .closure (bound := [("piped", argument)])
+theorem forwards_piped_callback {captured : Environment} {name : String}
+    {exprs : List TypeScript.Expression} {self : Value} {place : Value → List Value}
+    (looked : ∀ argument, (("piped", argument) :: captured).lookup name = some self)
+    (evals : ∀ argument,
+      EvaluatesAll host (("piped", argument) :: captured) exprs (place argument)) :
+    Forwards host (.closure captured [.mk (.identifier "piped") none]
+      (.expression (.call (.identifier name) exprs))) self place :=
+  fun argument _ _ called hArgs _ ↦ .closure (bound := [("piped", argument)])
     (by rcases hArgs with ⟨_, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [bindParameters?, bind?])
-    (.expression (.call (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h) (.identifier looked) evals
-      called))
+    (.expression (.call (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h) (.identifier (looked _))
+      (evals _) called))
 
 /-- A value whose call with all arguments but the first gives a function that calls another value
 with the first argument before them represents the function that takes the first parameter last,
@@ -125,9 +135,7 @@ theorem representsFunction_dataLastDenotation {declared self : Value}
     {first result : SemanticType} {count : ℕ}
     (calls : ∀ (given : List Value) this, given.length = count →
       ∃ callback, Calls host declared this given callback ∧
-        ∀ argument args value, Calls host self .undefined (argument :: given) value →
-          ((∃ extra, args = argument :: extra) ∨ (argument = .undefined ∧ args = [])) →
-          ∀ this, Calls host callback this args value) :
+        Forwards host callback self (· :: given)) :
     ∀ {rest : List SemanticType} {given : List Value}
       {g : first.Denotation interpretation.types →
         (SemanticTypes.ofList rest).Denotation interpretation.types
@@ -139,15 +147,12 @@ theorem representsFunction_dataLastDenotation {declared self : Value}
       RepresentsFunction host representation (.ofList rest) false declared given
         (.unary first result) (Represents host representation (.unary first result))
         (dataLastDenotation g)
-  | [], given, _, length, represents => fun this extra narrow ↦ by
+  | [], given, g, length, represents => fun this extra narrow ↦ by
     obtain rfl : extra = [] := narrow.resolve_left Bool.false_ne_true
     obtain ⟨callback, called, forwards⟩ := calls given this (by simpa using length)
-    refine ⟨callback, by simpa using called, represents_unary_of_forwards host representation
-      fun argument x argumentRepresents args hArgs this' ↦ ?_⟩
-    obtain ⟨value, selfCalled, valueRepresents⟩ :=
-      represents argument x argumentRepresents .undefined [] (.inl rfl)
-    exact ⟨value, forwards argument args value (by simpa using selfCalled) hArgs this',
-      valueRepresents⟩
+    exact ⟨callback, by simpa using called, represents_unary_of_forwards host representation
+      (g := g) forwards fun argument x argumentRepresents ↦ by
+        simpa using represents argument x argumentRepresents .undefined [] (.inl rfl)⟩
   | _ :: _, given, _, length, represents => fun argument y argumentRepresents ↦
     representsFunction_dataLastDenotation calls (given := given ++ [argument])
       (by simp at length ⊢; omega)
@@ -161,9 +166,7 @@ theorem representsFunction_curriedLastDenotation {declared self : Value}
     (calls : ∀ (given missing : List Value) this, given.length = count →
       (missing = [] ∨ missing = [.undefined]) →
       ∃ callback, Calls host declared this (given ++ missing) callback ∧
-        ∀ argument args value, Calls host self .undefined (given ++ [argument]) value →
-          ((∃ extra, args = argument :: extra) ∨ (argument = .undefined ∧ args = [])) →
-          ∀ this, Calls host callback this args value) :
+        Forwards host callback self (given ++ [·])) :
     ∀ {types : List SemanticType} {given : List Value}
       {g : (SemanticTypes.ofList (types ++ [piped])).Denotation interpretation.types
         (result.Denotation interpretation.types)},
@@ -179,14 +182,11 @@ theorem representsFunction_curriedLastDenotation {declared self : Value}
   | [], given, g, length, represents => by
     have waits : ∀ missing, (missing = [] ∨ missing = [.undefined]) → ∀ this,
         ∃ callback, Calls host declared this (given ++ missing) callback ∧
-          Represents host representation (.unary piped result) callback g := fun m missed t ↦ by
-      obtain ⟨callback, called, forwards⟩ := calls given m t (by simpa using length) missed
-      refine ⟨callback, called, represents_unary_of_forwards host representation
-        fun argument x argumentRepresents args hArgs this' ↦ ?_⟩
-      obtain ⟨value, selfCalled, valueRepresents⟩ :=
-        represents argument x argumentRepresents .undefined [] (.inl rfl)
-      exact ⟨value, forwards argument args value (by simpa using selfCalled) hArgs this',
-        valueRepresents⟩
+          Represents host representation (.unary piped result) callback g := fun m missed t ↦
+      let ⟨callback, called, forwards⟩ := calls given m t (by simpa using length) missed
+      ⟨callback, called, represents_unary_of_forwards host representation forwards
+        fun argument x argumentRepresents ↦ by
+          simpa using represents argument x argumentRepresents .undefined [] (.inl rfl)⟩
     refine ⟨fun this extra narrow ↦ ?_, fun unit _ unitRepresents this extra narrow ↦ ?_⟩ <;>
       obtain rfl : extra = [] := narrow.resolve_left Bool.false_ne_true
     · exact waits [] (.inl rfl) this
@@ -243,9 +243,7 @@ theorem representsFunction_curriedLastDenotation_of_implementationOf {context : 
     obtain ⟨⟨pipedName, pipedAbsent⟩, nameAbsent, -⟩ := kept
     obtain ⟨initial, split⟩ := List.getLast?_eq_some_iff.mp lastNamed
     have initialNodup : initial.Nodup := (split ▸ nodup).sublist (List.sublist_append_left _ _)
-    have lastAbsent : last ∉ initial :=
-      fun member ↦ (List.nodup_append.mp (split ▸ nodup)).2.2 _ member last
-        (List.mem_singleton_self last) rfl
+    have lastAbsent : last ∉ initial := by grind [List.nodup_append]
     have initialLength : initial.length = types.length := by simpa [split] using typed.symm
     let declared := Effect.statementsOf inner
     have absent :
@@ -264,8 +262,7 @@ theorem representsFunction_curriedLastDenotation_of_implementationOf {context : 
       (.expression (.call
         (.identifier (Effect.valueNameOf (Effect.functionReferenceOf monad reference)))
         (body.parameters.dropLast.map .identifier ++ [.identifier "piped"]))), ?_,
-      fun argument args value called hArgs this ↦
-        calls_piped_callback host ?_ ?_ called hArgs this⟩
+      forwards_piped_callback host (fun argument ↦ ?_) fun argument ↦ ?_⟩
     · have bound : bindParameters? written (given ++ missing) =
           some (body.parameters.zip (given ++ [.undefined])).reverse := by
         rcases missed with rfl | rfl
@@ -277,9 +274,7 @@ theorem representsFunction_curriedLastDenotation_of_implementationOf {context : 
       rw [lookup_mask_of_absent (absent _ (by simp [split])), zipped]; simp
     · rw [List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm pipedName),
         lookup_mask_of_absent (absent _ (by simp)),
-        lookup_append_of_absent fun entry member same ↦ nameAbsent (by
-          obtain ⟨key, _⟩ := entry
-          exact same ▸ (List.of_mem_zip (List.mem_reverse.mp member)).1)]
+        lookup_zip_reverse_of_not_mem nameAbsent]
       simpa using bound
     · have initialLooked : List.Forall₂ (fun parameter element ↦
           (("piped", argument) :: captured).lookup parameter = some element) initial given := by
@@ -287,11 +282,9 @@ theorem representsFunction_curriedLastDenotation_of_implementationOf {context : 
           lookup_zip_reverse_of_nodup (environment := environment) initialNodup
             (by omega)⟩).imp fun parameter _ ⟨member, looked⟩ ↦ ?_
         have inParameters : parameter ∈ body.parameters := by simp [split, member]
-        have differ : parameter ≠ "piped" := fun same ↦ pipedAbsent (same ▸ inParameters)
-        have notLast : parameter ≠ last := fun same ↦ lastAbsent (same ▸ member)
-        rw [List.lookup, beq_eq_false_iff_ne.mpr differ,
+        rw [List.lookup, beq_eq_false_iff_ne.mpr (by grind),
           lookup_mask_of_absent (absent parameter (by simp [inParameters])), zipped]
-        simpa [List.lookup, beq_eq_false_iff_ne.mpr notLast] using looked
+        grind [List.lookup]
       have evaluated := evaluatesAll_map_identifier_of_forall₂ host
         (environment := ("piped", argument) :: captured) (names := initial ++ ["piped"])
         (values := given ++ [argument]) (List.rel_append initialLooked (.cons (by simp) .nil))
