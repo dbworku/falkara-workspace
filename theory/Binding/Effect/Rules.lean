@@ -139,10 +139,11 @@ the width, and NaN gives 0, as Lean converts it.
 An array of bytes is a {lit}`Uint8Array` and an array of floats a {lit}`Float64Array`, and a push
 and a set give a copy, as Lean leaves the array that it pushes onto or sets in unchanged where it is
 still read: a push the typed array of an array of its elements and the new element, and a set the
-copy that {lit}`with` gives. An element of either beyond its end is {lit}`undefined`, where Lean
-gives 0, the default of its elements, so the rule takes 0 for it by {lit}`??`. An element of a list
-by its index is {lit}`Array.getUnsafe` of Effect, which throws beyond the end of the list, where
-Lean panics, and the option of it is {lit}`Array.get`.
+copy that {lit}`with` gives, or the array itself at an index beyond its end, where {lit}`with`
+throws and Lean leaves the array as it is. An element of either beyond its end is
+{lit}`undefined`, where Lean gives 0, the default of its elements, so the rule takes 0 for it by
+{lit}`??`. An element of a list by its index is {lit}`Array.getUnsafe` of Effect, which throws
+beyond the end of the list, where Lean panics, and the option of it is {lit}`Array.get`.
 -/
 
 public section
@@ -330,7 +331,7 @@ def rule : Core.Primitive → Target.Rule
         ends where `c` ends, without its result")
   | .booleanTrue => .implemented (.literal (.boolean true)) .structural
   | .booleanFalse => .implemented (.literal (.boolean false)) .structural
-  | .stringCharacters => .implemented (.method (.symbol (.global "Array")) "from" [.argument 0])
+  | .stringCharacters => .implemented (global "Array" "from" [.argument 0])
       (.assumption "`globalThis.Array.from(s)` gives the characters of a well-formed string `s`, \
         one for every code point")
   | .stringOfCharacters => .implemented (.method (.argument 0) "join" [.literal (.string "")])
@@ -397,22 +398,20 @@ def rule : Core.Primitive → Target.Rule
       (.assumption "`a !== b` holds where the numbers `a` and `b` differ")
   | .naturalLessThan | .integerLessThan | .uint8LessThan | .uint32LessThan | .floatLessThan =>
     .implemented (operation .lessThan) (.assumption "`a < b` holds where `a` is less than `b`")
-  | .naturalAdd => .implemented (.binary .add (.argument 0) (.argument 1))
+  | .naturalAdd => .implemented (operation .add)
       (.assumption "`a + b` is the sum of the natural numbers `a` and `b`, exactly where the sum \
         is below 2^53")
   | .naturalSub => .implemented
-      (.conditional (.binary .lessEqual (.argument 1) (.argument 0))
-        (.binary .subtract (.argument 0) (.argument 1)) (.literal (.number 0)))
+      (.conditional (.binary .lessEqual (.argument 1) (.argument 0)) (operation .subtract)
+        (number 0))
       (.assumption "`b <= a ? a - b : 0` is the difference of the natural numbers `a` and `b`, \
         and 0 where `b` is the greater")
-  | .naturalMul => .implemented (.binary .multiply (.argument 0) (.argument 1))
+  | .naturalMul => .implemented (operation .multiply)
       (.assumption "`a * b` is the product of the natural numbers `a` and `b`, exactly where the \
         product is below 2^53")
-  | .naturalMin => .implemented
-      (.method (.symbol (.global "Math")) "min" [.argument 0, .argument 1])
+  | .naturalMin => .implemented (global "Math" "min" [.argument 0, .argument 1])
       (.assumption "`globalThis.Math.min(a, b)` is the lesser of the natural numbers `a` and `b`")
-  | .naturalMax => .implemented
-      (.method (.symbol (.global "Math")) "max" [.argument 0, .argument 1])
+  | .naturalMax => .implemented (global "Math" "max" [.argument 0, .argument 1])
       (.assumption "`globalThis.Math.max(a, b)` is the greater of the natural numbers `a` and `b`")
   | .integerMin => .implemented (global "Math" "min" [.argument 0, .argument 1])
       (.assumption "`globalThis.Math.min(a, b)` is the lesser of the integers `a` and `b`")
@@ -421,7 +420,7 @@ def rule : Core.Primitive → Target.Rule
   | .arrayFoldl => .implemented (.method (.argument 2) "reduce" [.argument 0, .argument 1])
       (.assumption "`xs.reduce(f, a)` gives `a` where `xs` is empty, and otherwise `f` of what \
         the elements before the last give and the last element")
-  | .stringPush => .implemented (.binary .add (.argument 0) (.argument 1))
+  | .stringPush => .implemented (operation .add)
       (.assumption "`s + c` is the string `s` followed by the character `c`")
   | .naturalDiv => .implemented (unlessZero (number 0) (global "Math" "floor" [operation .divide]))
       (.assumption "`b === 0 ? 0 : globalThis.Math.floor(a / b)` is the quotient of the natural \
@@ -558,10 +557,11 @@ def rule : Core.Primitive → Target.Rule
   | .floatArrayPush => .implemented (pushed "Float64Array")
       (.assumption "`globalThis.Float64Array.from(globalThis.Array.from(a).concat([b]))` holds the \
         floats of `a` followed by `b`")
-  | .byteArraySet | .floatArraySet => .implemented (.method (.argument 0) "with"
-      [.argument 1, .argument 2])
-      (.assumption "`a.with(i, c)` is a copy of the typed array `a` that holds `c` at `i`, where \
-        `i` lies below its length")
+  | .byteArraySet | .floatArraySet => .implemented
+      (.conditional (.binary .lessThan (.argument 1) (.member (.argument 0) "length"))
+        (.method (.argument 0) "with" [.argument 1, .argument 2]) (.argument 0))
+      (.assumption "`i < a.length ? a.with(i, c) : a` is a copy of the typed array `a` that holds \
+        `c` at `i`, and `a` where `i` lies beyond its end")
   | .arrayGet => .implemented (call "Array" "getUnsafe" [.argument 0, .argument 1])
       (.assumption "`Array.getUnsafe(xs, i)` is the element of `xs` at `i`, where `i` lies below \
         its length")

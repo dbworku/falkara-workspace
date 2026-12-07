@@ -1049,8 +1049,8 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `byteArraySet`
 
 - Read from: `ByteArray.set!`
-- Written as: `$0.with($1, $2)`
-- Assumes: `a.with(i, c)` is a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length
+- Written as: `$1 < $0.length ? $0.with($1, $2) : $0`
+- Assumes: `i < a.length ? a.with(i, c) : a` is a copy of the typed array `a` that holds `c` at `i`, and `a` where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.byteArray`
 
 ### `floatArrayOfArray`
@@ -1084,8 +1084,8 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `floatArraySet`
 
 - Read from: `FloatArray.set!`
-- Written as: `$0.with($1, $2)`
-- Assumes: `a.with(i, c)` is a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length
+- Written as: `$1 < $0.length ? $0.with($1, $2) : $0`
+- Assumes: `i < a.length ? a.with(i, c) : a` is a copy of the typed array `a` that holds `c` at `i`, and `a` where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.floatArray`
 
 ### `arrayGet`

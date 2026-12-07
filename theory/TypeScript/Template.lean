@@ -112,6 +112,19 @@ where
     | template :: rest => do
       return (← Template.instantiate arguments template) :: (← instantiateAll rest)
 
+/-- Tells whether a template defers a part of it to an arrow function without parameters, which
+evaluates the part only where it is called. -/
+def Template.defers : Template → Bool
+  | .thunk _ => true
+  | .call callee templates | .method callee _ templates =>
+    callee.defers || templates.attach.any fun ⟨template, _⟩ ↦ template.defers
+  | .array templates => templates.attach.any fun ⟨template, _⟩ ↦ template.defers
+  | .binary _ left right | .element left right => left.defers || right.defers
+  | .conditional condition whenTrue whenFalse =>
+    condition.defers || whenTrue.defers || whenFalse.defers
+  | .member object _ | .not object | .unary _ object => object.defers
+  | .argument _ | .symbol _ | .literal _ | .closed _ => false
+
 /-- Gives the names that a pattern of a parameter binds, within the depth that the fuel allows. -/
 def bindingNamesOf : Nat → Binding → List String
   | 0, _ => []

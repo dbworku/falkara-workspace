@@ -44,8 +44,10 @@ statements end in a choice between two blocks, each block takes the statements t
 model of JavaScript of the certificate assigns no variable after its declaration. A choice, a
 conjunction, and a disjunction of which a branch is a block are the choice between the blocks of
 their branches, {lit}`if (condition) { … } else { … }`, so that the statements of a branch run only
-where the condition chooses it. A function that gives an object takes it between parentheses, which
-TypeScript would read as a block otherwise.
+where the condition chooses it. A rule that defers an argument to a function without parameters,
+such as the default of an option, takes a block as the call of a function of no parameters with the
+block, so that its statements run only where the rule calls the function. A function that gives an
+object takes it between parentheses, which TypeScript would read as a block otherwise.
 
 The type of a parameter names every declaration of the theory after the namespace of its module,
 as a term with the type of a parameter is written outside every module of the theory.
@@ -161,6 +163,12 @@ def ownNamesFields (scope : List String) : List (String × Core.Term) → Bool
 
 end
 
+/-- Gives the expression that gives what the body of an arrow function gives: the expression itself,
+or the call of an arrow function without parameters whose body is the block. -/
+def expressionOf : TypeScript.Body → TypeScript.Expression
+  | .expression expression => expression
+  | .block statements => .call (.parenthesized (.arrow [] [] .inline none (.block statements))) []
+
 /-- Gives the statements of a block that gives what the body of an arrow function gives: the
 statements of the block itself, or the return of the expression. -/
 def statementsOf : TypeScript.Body → List TypeScript.Statement
@@ -227,7 +235,9 @@ def ruleBodyOf (primitive : Core.Primitive) (arguments : List TypeScript.Express
 /-- Gives the body that the rule of Effect writes for a primitive at the bodies of its arguments, or
 refuses where the rule names an argument that the application does not give. Where an argument is a
 block, a choice, a conjunction, and a disjunction choose between blocks, as their rules choose
-between their arguments, and every other primitive applies after the statements of the blocks. -/
+between their arguments, a primitive whose rule defers an argument to a function takes every block
+as the call of a function of its own, and every other primitive applies after the statements of the
+blocks. -/
 def appliedOf (primitive : Core.Primitive) (arguments : List TypeScript.Body) :
     Except Refusal TypeScript.Body :=
   match expressionsOf arguments, primitive, arguments with
@@ -239,6 +249,10 @@ def appliedOf (primitive : Core.Primitive) (arguments : List TypeScript.Body) :
   | none, .booleanOr, [left, right] =>
     pure (choose left (.expression (.literal (.boolean true))) right)
   | none, _, _ => do
+    -- A rule that defers an argument to an arrow function evaluates it only where it calls the
+    -- function, so the statements of every block stay inside the call of a function of its own.
+    if let .implemented template _ := rule primitive then
+      if template.defers then return ← ruleBodyOf primitive (arguments.map expressionOf)
     -- The rule refuses the expressions of the arguments where it refuses any as many expressions.
     let _ ← ruleBodyOf primitive (arguments.map fun _ ↦ .literal .undefined)
     return combine arguments fun expressions ↦ match ruleBodyOf primitive expressions with

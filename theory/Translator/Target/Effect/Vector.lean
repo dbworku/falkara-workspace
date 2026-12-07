@@ -51,9 +51,13 @@ namespace Translator.Effect
 /-- Gives the test of {lit}`@effect/vitest` that a vector takes, given the context of its term, the
 name and the documentation of the test, the term, and the value that the kernel of Lean computes for
 it, every structure of which the test builds by the constructor of its module in the package, or
-refuses where the rule of a primitive names an argument that an application does not give. -/
+refuses where the rule of a primitive names an argument that an application does not give or the
+term binds a name that the test binds or calls. -/
 def vectorTestOf (context : TermContext) (name : String) (documentation : Core.Documentation)
     (term : Core.Term) (expected : Core.Expected) : Except Refusal TypeScript.Statement := do
+  -- The statements of the term run in the block of the test, beside the names that the test binds
+  -- and calls.
+  unless ownNames ["actual", "expected", "expect", "it"] term do throw .forbiddenBinder
   let body ← lowerBody context term
   let constructorOf := fun (declaration : Core.Reference) ↦
     TypeScript.Expression.symbol (packageOf context.theory declaration

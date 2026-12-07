@@ -3770,7 +3770,10 @@ describe('Translation', () => {
         bytes: Uint8Array,
       ): readonly [
         number,
-        readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        readonly [
+          number,
+          readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        ],
       ] =>
         [
           bytes.length,
@@ -3779,14 +3782,20 @@ describe('Translation', () => {
             [
               globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
                 0,
-              [bytes.with(0, 9)[0] ?? 0, [bytes[0] ?? 0, bytes[5] ?? 0] as const] as const,
+              [
+                (0 < bytes.length ? bytes.with(0, 9) : bytes)[0] ?? 0,
+                [
+                  bytes[0] ?? 0,
+                  [bytes[5] ?? 0, (5 < bytes.length ? bytes.with(5, 9) : bytes).length] as const,
+                ] as const,
+              ] as const,
             ] as const,
           ] as const,
         ] as const,
     );
     const expected = [
-      [1, [4, [7, [9, [4, 0]]]]],
-      [3, [1, [7, [9, [1, 0]]]]],
+      [1, [4, [7, [9, [4, [0, 1]]]]]],
+      [3, [1, [7, [9, [1, [0, 3]]]]]],
     ];
     expect(actual).toEqual(expected);
   });
@@ -3801,7 +3810,10 @@ describe('Translation', () => {
         bytes: Uint8Array,
       ): readonly [
         number,
-        readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        readonly [
+          number,
+          readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        ],
       ] =>
         [
           bytes.length,
@@ -3810,14 +3822,20 @@ describe('Translation', () => {
             [
               globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
                 0,
-              [bytes.with(0, 9)[0] ?? 0, [bytes[0] ?? 0, bytes[5] ?? 0] as const] as const,
+              [
+                (0 < bytes.length ? bytes.with(0, 9) : bytes)[0] ?? 0,
+                [
+                  bytes[0] ?? 0,
+                  [bytes[5] ?? 0, (5 < bytes.length ? bytes.with(5, 9) : bytes).length] as const,
+                ] as const,
+              ] as const,
             ] as const,
           ] as const,
         ] as const,
     );
     const expected = [
-      [1, [4, [7, [9, [4, 0]]]]],
-      [3, [1, [7, [9, [1, 0]]]]],
+      [1, [4, [7, [9, [4, [0, 1]]]]]],
+      [3, [1, [7, [9, [1, [0, 3]]]]]],
     ];
     expect(actual).toEqual(expected);
   });
@@ -3832,7 +3850,10 @@ describe('Translation', () => {
         bytes: Uint8Array,
       ): readonly [
         number,
-        readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        readonly [
+          number,
+          readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        ],
       ] =>
         [
           bytes.length,
@@ -3841,14 +3862,20 @@ describe('Translation', () => {
             [
               globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
                 0,
-              [bytes.with(0, 9)[0] ?? 0, [bytes[0] ?? 0, bytes[5] ?? 0] as const] as const,
+              [
+                (0 < bytes.length ? bytes.with(0, 9) : bytes)[0] ?? 0,
+                [
+                  bytes[0] ?? 0,
+                  [bytes[5] ?? 0, (5 < bytes.length ? bytes.with(5, 9) : bytes).length] as const,
+                ] as const,
+              ] as const,
             ] as const,
           ] as const,
         ] as const,
     );
     const expected = [
-      [1, [4, [7, [9, [4, 0]]]]],
-      [3, [1, [7, [9, [1, 0]]]]],
+      [1, [4, [7, [9, [4, [0, 1]]]]]],
+      [3, [1, [7, [9, [1, [0, 3]]]]]],
     ];
     expect(actual).toEqual(expected);
   });
@@ -3863,7 +3890,10 @@ describe('Translation', () => {
         bytes: Uint8Array,
       ): readonly [
         number,
-        readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        readonly [
+          number,
+          readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        ],
       ] =>
         [
           bytes.length,
@@ -3872,19 +3902,25 @@ describe('Translation', () => {
             [
               globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
                 0,
-              [bytes.with(0, 9)[0] ?? 0, [bytes[0] ?? 0, bytes[5] ?? 0] as const] as const,
+              [
+                (0 < bytes.length ? bytes.with(0, 9) : bytes)[0] ?? 0,
+                [
+                  bytes[0] ?? 0,
+                  [bytes[5] ?? 0, (5 < bytes.length ? bytes.with(5, 9) : bytes).length] as const,
+                ] as const,
+              ] as const,
             ] as const,
           ] as const,
         ] as const,
     );
     const expected = [
-      [1, [4, [7, [9, [4, 0]]]]],
-      [3, [1, [7, [9, [1, 0]]]]],
+      [1, [4, [7, [9, [4, [0, 1]]]]]],
+      [3, [1, [7, [9, [1, [0, 3]]]]]],
     ];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `a.with(i, c)` is a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length. */
+  /** Checks that `i < a.length ? a.with(i, c) : a` is a copy of the typed array `a` that holds `c` at `i`, and `a` where `i` lies beyond its end. */
   it('byteArraySet', () => {
     const actual = [
       globalThis.Uint8Array.from(globalThis.Array.from(globalThis.Uint8Array.of()).concat([4])),
@@ -3894,7 +3930,10 @@ describe('Translation', () => {
         bytes: Uint8Array,
       ): readonly [
         number,
-        readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        readonly [
+          number,
+          readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        ],
       ] =>
         [
           bytes.length,
@@ -3903,14 +3942,20 @@ describe('Translation', () => {
             [
               globalThis.Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ??
                 0,
-              [bytes.with(0, 9)[0] ?? 0, [bytes[0] ?? 0, bytes[5] ?? 0] as const] as const,
+              [
+                (0 < bytes.length ? bytes.with(0, 9) : bytes)[0] ?? 0,
+                [
+                  bytes[0] ?? 0,
+                  [bytes[5] ?? 0, (5 < bytes.length ? bytes.with(5, 9) : bytes).length] as const,
+                ] as const,
+              ] as const,
             ] as const,
           ] as const,
         ] as const,
     );
     const expected = [
-      [1, [4, [7, [9, [4, 0]]]]],
-      [3, [1, [7, [9, [1, 0]]]]],
+      [1, [4, [7, [9, [4, [0, 1]]]]]],
+      [3, [1, [7, [9, [1, [0, 3]]]]]],
     ];
     expect(actual).toEqual(expected);
   });
@@ -3925,7 +3970,10 @@ describe('Translation', () => {
         floats: Float64Array,
       ): readonly [
         number,
-        readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        readonly [
+          number,
+          readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        ],
       ] =>
         [
           floats.length,
@@ -3935,14 +3983,23 @@ describe('Translation', () => {
               globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
                 floats.length
               ] ?? 0,
-              [floats.with(0, 9)[0] ?? 0, [floats[0] ?? 0, floats[5] ?? 0] as const] as const,
+              [
+                (0 < floats.length ? floats.with(0, 9) : floats)[0] ?? 0,
+                [
+                  floats[0] ?? 0,
+                  [
+                    floats[5] ?? 0,
+                    (5 < floats.length ? floats.with(5, 9) : floats).length,
+                  ] as const,
+                ] as const,
+              ] as const,
             ] as const,
           ] as const,
         ] as const,
     );
     const expected = [
-      [1, [4, [7, [9, [4, 0]]]]],
-      [2, [-0, [7, [9, [-0, 0]]]]],
+      [1, [4, [7, [9, [4, [0, 1]]]]]],
+      [2, [-0, [7, [9, [-0, [0, 2]]]]]],
     ];
     expect(actual).toEqual(expected);
   });
@@ -3957,7 +4014,10 @@ describe('Translation', () => {
         floats: Float64Array,
       ): readonly [
         number,
-        readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        readonly [
+          number,
+          readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        ],
       ] =>
         [
           floats.length,
@@ -3967,14 +4027,23 @@ describe('Translation', () => {
               globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
                 floats.length
               ] ?? 0,
-              [floats.with(0, 9)[0] ?? 0, [floats[0] ?? 0, floats[5] ?? 0] as const] as const,
+              [
+                (0 < floats.length ? floats.with(0, 9) : floats)[0] ?? 0,
+                [
+                  floats[0] ?? 0,
+                  [
+                    floats[5] ?? 0,
+                    (5 < floats.length ? floats.with(5, 9) : floats).length,
+                  ] as const,
+                ] as const,
+              ] as const,
             ] as const,
           ] as const,
         ] as const,
     );
     const expected = [
-      [1, [4, [7, [9, [4, 0]]]]],
-      [2, [-0, [7, [9, [-0, 0]]]]],
+      [1, [4, [7, [9, [4, [0, 1]]]]]],
+      [2, [-0, [7, [9, [-0, [0, 2]]]]]],
     ];
     expect(actual).toEqual(expected);
   });
@@ -3989,7 +4058,10 @@ describe('Translation', () => {
         floats: Float64Array,
       ): readonly [
         number,
-        readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        readonly [
+          number,
+          readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        ],
       ] =>
         [
           floats.length,
@@ -3999,14 +4071,23 @@ describe('Translation', () => {
               globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
                 floats.length
               ] ?? 0,
-              [floats.with(0, 9)[0] ?? 0, [floats[0] ?? 0, floats[5] ?? 0] as const] as const,
+              [
+                (0 < floats.length ? floats.with(0, 9) : floats)[0] ?? 0,
+                [
+                  floats[0] ?? 0,
+                  [
+                    floats[5] ?? 0,
+                    (5 < floats.length ? floats.with(5, 9) : floats).length,
+                  ] as const,
+                ] as const,
+              ] as const,
             ] as const,
           ] as const,
         ] as const,
     );
     const expected = [
-      [1, [4, [7, [9, [4, 0]]]]],
-      [2, [-0, [7, [9, [-0, 0]]]]],
+      [1, [4, [7, [9, [4, [0, 1]]]]]],
+      [2, [-0, [7, [9, [-0, [0, 2]]]]]],
     ];
     expect(actual).toEqual(expected);
   });
@@ -4021,7 +4102,10 @@ describe('Translation', () => {
         floats: Float64Array,
       ): readonly [
         number,
-        readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        readonly [
+          number,
+          readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        ],
       ] =>
         [
           floats.length,
@@ -4031,19 +4115,28 @@ describe('Translation', () => {
               globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
                 floats.length
               ] ?? 0,
-              [floats.with(0, 9)[0] ?? 0, [floats[0] ?? 0, floats[5] ?? 0] as const] as const,
+              [
+                (0 < floats.length ? floats.with(0, 9) : floats)[0] ?? 0,
+                [
+                  floats[0] ?? 0,
+                  [
+                    floats[5] ?? 0,
+                    (5 < floats.length ? floats.with(5, 9) : floats).length,
+                  ] as const,
+                ] as const,
+              ] as const,
             ] as const,
           ] as const,
         ] as const,
     );
     const expected = [
-      [1, [4, [7, [9, [4, 0]]]]],
-      [2, [-0, [7, [9, [-0, 0]]]]],
+      [1, [4, [7, [9, [4, [0, 1]]]]]],
+      [2, [-0, [7, [9, [-0, [0, 2]]]]]],
     ];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `a.with(i, c)` is a copy of the typed array `a` that holds `c` at `i`, where `i` lies below its length. */
+  /** Checks that `i < a.length ? a.with(i, c) : a` is a copy of the typed array `a` that holds `c` at `i`, and `a` where `i` lies beyond its end. */
   it('floatArraySet', () => {
     const actual = [
       globalThis.Float64Array.from(globalThis.Array.from(globalThis.Float64Array.of()).concat([4])),
@@ -4053,7 +4146,10 @@ describe('Translation', () => {
         floats: Float64Array,
       ): readonly [
         number,
-        readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        readonly [
+          number,
+          readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+        ],
       ] =>
         [
           floats.length,
@@ -4063,14 +4159,23 @@ describe('Translation', () => {
               globalThis.Float64Array.from(globalThis.Array.from(floats).concat([7]))[
                 floats.length
               ] ?? 0,
-              [floats.with(0, 9)[0] ?? 0, [floats[0] ?? 0, floats[5] ?? 0] as const] as const,
+              [
+                (0 < floats.length ? floats.with(0, 9) : floats)[0] ?? 0,
+                [
+                  floats[0] ?? 0,
+                  [
+                    floats[5] ?? 0,
+                    (5 < floats.length ? floats.with(5, 9) : floats).length,
+                  ] as const,
+                ] as const,
+              ] as const,
             ] as const,
           ] as const,
         ] as const,
     );
     const expected = [
-      [1, [4, [7, [9, [4, 0]]]]],
-      [2, [-0, [7, [9, [-0, 0]]]]],
+      [1, [4, [7, [9, [4, [0, 1]]]]]],
+      [2, [-0, [7, [9, [-0, [0, 2]]]]]],
     ];
     expect(actual).toEqual(expected);
   });

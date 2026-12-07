@@ -18,7 +18,8 @@ structure of a stream coalgebra whose function binds its step, a parameter that 
 as an array with its type and as an object with a field renamed, a function of the one value of the
 type of one value, a block of constants, a parameter and a constant that shadow a variable that the
 test draws, a binding in an argument whose constant comes before the call, a choice of which a
-branch binds a value as the choice of two blocks, in an element as well, and the call of a function
+branch binds a value as the choice of two blocks, in an element as well, a default of an option
+that binds a value inside the function that defers it, and the call of a function
 with the one value of the type of one value as a call without arguments and the type of such a
 function as a function type without parameters, while a pattern that takes the one value of the
 type of one value as a component and a binding alone in the place of an expression refuse with the
@@ -194,6 +195,10 @@ return [value];
 return [2];
 }
 }
+(option) => Option.getOrElse(option, () => (() => {
+const value = 1;
+return value;
+})())
 thunk()
 Organ.silent()
 () => number
@@ -206,8 +211,10 @@ Organ.silent()
   let silent : Core.Reference :=
     { declaration := `Organ.silent, module := `Fixture.Organ, words := ["silent"] }
   let terms : List Core.Term :=
-    [.lambda [⟨.name "flag", none⟩] choice, .lambda [⟨.name "flag", none⟩] (.array [choice]), .call (.bound "thunk") [.unit],
-      .global silent [.unit]]
+    [.lambda [⟨.name "flag", none⟩] choice, .lambda [⟨.name "flag", none⟩] (.array [choice]),
+      .lambda [⟨.name "option", none⟩]
+        (.primitive .optionGetD [.bound "option", .bind "value" (.number 1) (.bound "value")]),
+      .call (.bound "thunk") [.unit], .global silent [.unit]]
   match terms.mapM (lowerTerm context) with
   | .ok lowered => IO.println ("\n".intercalate (lowered.map (·.print)))
   | .error refusal => Lean.throwError refusal.render

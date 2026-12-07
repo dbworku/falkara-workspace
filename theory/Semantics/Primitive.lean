@@ -140,17 +140,11 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .characterToUpper => ULift (Char → Char)
   | .characterEquals => ULift (Char → Char → Bool)
   | .characterNotEquals => ULift (Char → Char → Bool)
-  | .naturalEquals => ULift (ℕ → ℕ → Prop)
-  | .naturalNotEquals => ULift (ℕ → ℕ → Prop)
-  | .naturalLessThan => ULift (ℕ → ℕ → Prop)
-  | .naturalAdd => ULift (ℕ → ℕ → ℕ)
-  | .naturalSub => ULift (ℕ → ℕ → ℕ)
-  | .naturalMul => ULift (ℕ → ℕ → ℕ)
-  | .naturalMin => ULift (ℕ → ℕ → ℕ)
-  | .naturalMax => ULift (ℕ → ℕ → ℕ)
+  | .naturalEquals | .naturalNotEquals | .naturalLessThan => ULift (ℕ → ℕ → Prop)
+  | .naturalAdd | .naturalSub | .naturalMul | .naturalMin | .naturalMax | .naturalDiv
+  | .naturalMod => ULift (ℕ → ℕ → ℕ)
   | .arrayFoldl => (α β : Type u) → (α → β → α) → α → List β → α
   | .stringPush => ULift (String → Char → String)
-  | .naturalDiv | .naturalMod => ULift (ℕ → ℕ → ℕ)
   | .integerOfNatural => ULift (ℕ → ℤ)
   | .integerNegate => ULift (ℤ → ℤ)
   | .integerAdd | .integerSub | .integerMul | .integerDiv | .integerMod | .integerMin
@@ -273,81 +267,39 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .characterToUpper => ULift.up Char.toUpper
   | .characterEquals => ULift.up fun a b ↦ a == b
   | .characterNotEquals => ULift.up fun a b ↦ a != b
-  | .naturalEquals => ULift.up fun a b ↦ a = b
-  | .naturalNotEquals => ULift.up fun a b ↦ a ≠ b
-  | .naturalLessThan => ULift.up fun a b ↦ a < b
-  | .naturalAdd => ULift.up fun a b ↦ a + b
-  | .naturalSub => ULift.up fun a b ↦ a - b
-  | .naturalMul => ULift.up fun a b ↦ a * b
-  | .naturalMin => ULift.up fun a b ↦ min a b
-  | .naturalMax => ULift.up fun a b ↦ max a b
+  | .naturalEquals | .integerEquals | .uint8Equals | .uint32Equals => ULift.up (· = ·)
+  | .naturalNotEquals | .integerNotEquals | .uint8NotEquals | .uint32NotEquals => ULift.up (· ≠ ·)
+  | .naturalLessThan | .integerLessThan | .uint8LessThan | .uint32LessThan | .floatLessThan =>
+    ULift.up (· < ·)
+  | .integerLessEqual | .uint8LessEqual | .uint32LessEqual | .floatLessEqual => ULift.up (· ≤ ·)
+  | .naturalAdd | .integerAdd | .uint8Add | .uint32Add | .floatAdd => ULift.up (· + ·)
+  | .naturalSub | .integerSub | .uint8Sub | .uint32Sub | .floatSub => ULift.up (· - ·)
+  | .naturalMul | .integerMul | .uint8Mul | .uint32Mul | .floatMul => ULift.up (· * ·)
+  | .naturalDiv | .integerDiv | .uint8Div | .uint32Div | .floatDiv => ULift.up (· / ·)
+  | .naturalMod | .integerMod | .uint8Mod | .uint32Mod => ULift.up (· % ·)
+  | .naturalMin | .integerMin | .floatMin => ULift.up min
+  | .naturalMax | .integerMax | .floatMax => ULift.up max
+  | .integerNegate | .floatNegate => ULift.up (- ·)
+  | .uint8And | .uint32And => ULift.up (· &&& ·)
+  | .uint8Or | .uint32Or => ULift.up (· ||| ·)
+  | .uint8Xor | .uint32Xor => ULift.up (· ^^^ ·)
+  | .uint8ShiftLeft | .uint32ShiftLeft => ULift.up (· <<< ·)
+  | .uint8ShiftRight | .uint32ShiftRight => ULift.up (· >>> ·)
+  | .uint8Complement | .uint32Complement => ULift.up (~~~ ·)
+  | .floatEquals => ULift.up (· == ·)
+  | .floatNotEquals => ULift.up (· != ·)
   | .arrayFoldl => @List.foldl
   | .stringPush => ULift.up String.push
-  | .naturalDiv => ULift.up fun a b ↦ a / b
-  | .naturalMod => ULift.up fun a b ↦ a % b
   | .integerOfNatural => ULift.up Int.ofNat
-  | .integerNegate => ULift.up fun a ↦ -a
-  | .integerAdd => ULift.up fun a b ↦ a + b
-  | .integerSub => ULift.up fun a b ↦ a - b
-  | .integerMul => ULift.up fun a b ↦ a * b
-  | .integerDiv => ULift.up fun a b ↦ a / b
-  | .integerMod => ULift.up fun a b ↦ a % b
-  | .integerMin => ULift.up fun a b ↦ min a b
-  | .integerMax => ULift.up fun a b ↦ max a b
-  | .integerEquals => ULift.up fun a b ↦ a = b
-  | .integerNotEquals => ULift.up fun a b ↦ a ≠ b
-  | .integerLessThan => ULift.up fun a b ↦ a < b
-  | .integerLessEqual => ULift.up fun a b ↦ a ≤ b
   | .integerToNatural => ULift.up Int.toNat
   | .integerAbsolute => ULift.up Int.natAbs
   | .uint8OfNatural => ULift.up UInt8.ofNat
   | .uint8ToNatural => ULift.up UInt8.toNat
-  | .uint8Add => ULift.up fun a b ↦ a + b
-  | .uint8Sub => ULift.up fun a b ↦ a - b
-  | .uint8Mul => ULift.up fun a b ↦ a * b
-  | .uint8Div => ULift.up fun a b ↦ a / b
-  | .uint8Mod => ULift.up fun a b ↦ a % b
-  | .uint8And => ULift.up fun a b ↦ a &&& b
-  | .uint8Or => ULift.up fun a b ↦ a ||| b
-  | .uint8Xor => ULift.up fun a b ↦ a ^^^ b
-  | .uint8ShiftLeft => ULift.up fun a b ↦ a <<< b
-  | .uint8ShiftRight => ULift.up fun a b ↦ a >>> b
-  | .uint8Complement => ULift.up fun a ↦ ~~~a
-  | .uint8Equals => ULift.up fun a b ↦ a = b
-  | .uint8NotEquals => ULift.up fun a b ↦ a ≠ b
-  | .uint8LessThan => ULift.up fun a b ↦ a < b
-  | .uint8LessEqual => ULift.up fun a b ↦ a ≤ b
   | .uint8ToUInt32 => ULift.up UInt8.toUInt32
   | .uint32OfNatural => ULift.up UInt32.ofNat
   | .uint32ToNatural => ULift.up UInt32.toNat
-  | .uint32Add => ULift.up fun a b ↦ a + b
-  | .uint32Sub => ULift.up fun a b ↦ a - b
-  | .uint32Mul => ULift.up fun a b ↦ a * b
-  | .uint32Div => ULift.up fun a b ↦ a / b
-  | .uint32Mod => ULift.up fun a b ↦ a % b
-  | .uint32And => ULift.up fun a b ↦ a &&& b
-  | .uint32Or => ULift.up fun a b ↦ a ||| b
-  | .uint32Xor => ULift.up fun a b ↦ a ^^^ b
-  | .uint32ShiftLeft => ULift.up fun a b ↦ a <<< b
-  | .uint32ShiftRight => ULift.up fun a b ↦ a >>> b
-  | .uint32Complement => ULift.up fun a ↦ ~~~a
-  | .uint32Equals => ULift.up fun a b ↦ a = b
-  | .uint32NotEquals => ULift.up fun a b ↦ a ≠ b
-  | .uint32LessThan => ULift.up fun a b ↦ a < b
-  | .uint32LessEqual => ULift.up fun a b ↦ a ≤ b
   | .uint32ToUInt8 => ULift.up UInt32.toUInt8
   | .floatOfNatural => ULift.up Float.ofNat
-  | .floatNegate => ULift.up fun a ↦ -a
-  | .floatAdd => ULift.up fun a b ↦ a + b
-  | .floatSub => ULift.up fun a b ↦ a - b
-  | .floatMul => ULift.up fun a b ↦ a * b
-  | .floatDiv => ULift.up fun a b ↦ a / b
-  | .floatLessThan => ULift.up fun a b ↦ a < b
-  | .floatLessEqual => ULift.up fun a b ↦ a ≤ b
-  | .floatEquals => ULift.up fun a b ↦ a == b
-  | .floatNotEquals => ULift.up fun a b ↦ a != b
-  | .floatMin => ULift.up fun a b ↦ min a b
-  | .floatMax => ULift.up fun a b ↦ max a b
   | .floatFloor => ULift.up Float.floor
   | .floatCeil => ULift.up Float.ceil
   | .floatRound => ULift.up Float.round

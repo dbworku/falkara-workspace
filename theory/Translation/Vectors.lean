@@ -656,19 +656,20 @@ def floatToUInt : List (ℕ × ℕ) :=
   [255.9, 300.7, -3, 1e20, 0 / 0].map fun (x : Float) ↦ (x.toUInt8.toNat, x.toUInt32.toNat)
 
 /-- The size of an array of bytes, its first byte and its byte past its end after a byte pushed, its
-first byte after it is set, its first byte before, and its byte beyond its end, for two arrays. -/
-def byteArray : List (ℕ × UInt8 × UInt8 × UInt8 × UInt8 × UInt8) :=
+first byte after it is set, its first byte before, its byte beyond its end, and its size after a
+byte beyond its end is set, for two arrays. -/
+def byteArray : List (ℕ × UInt8 × UInt8 × UInt8 × UInt8 × UInt8 × ℕ) :=
   [ByteArray.empty.push 4, ByteArray.mk #[1, 2, 255]].map fun (bytes : ByteArray) ↦
     (bytes.size, (bytes.push 7).get! 0, (bytes.push 7).get! bytes.size, (bytes.set! 0 9).get! 0,
-      bytes.get! 0, bytes[5]!)
+      bytes.get! 0, bytes[5]!, (bytes.set! 5 9).size)
 
 /-- The size of an array of floats, its first float and its float past its end after a float pushed,
-its first float after it is set, its first float before, and its float beyond its end, for two
-arrays. -/
-def floatArray : List (ℕ × Float × Float × Float × Float × Float) :=
+its first float after it is set, its first float before, its float beyond its end, and its size
+after a float beyond its end is set, for two arrays. -/
+def floatArray : List (ℕ × Float × Float × Float × Float × Float × ℕ) :=
   [FloatArray.empty.push 4, FloatArray.mk #[-0.0, 2.5]].map fun (floats : FloatArray) ↦
     (floats.size, (floats.push 7).get! 0, (floats.push 7).get! floats.size,
-      (floats.set! 0 9).get! 0, floats.get! 0, floats[5]!)
+      (floats.set! 0 9).get! 0, floats.get! 0, floats[5]!, (floats.set! 5 9).size)
 
 /-- The first element of the arrays of two lists, their size, and their second element, or 9 where
 there is none. -/
