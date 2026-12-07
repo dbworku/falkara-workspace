@@ -7,7 +7,6 @@ import Binding.Effect.ExportTypeScript
 import Translation.Command
 import Translation.Rules
 
-
 /-!
 # Declaration
 
@@ -16,10 +15,9 @@ take: a structure takes a branded schema with its fields, the type the schema de
 constructor that brands a value, a function takes a type of its signature, and a value takes a
 constant that holds the value, a rational number as an integer or a quotient and a structure as its
 constructor, from the right side of its equation where the rules give it one, all named without the
-namespace of their module and with their documentation comments. A function value takes the name of
-its type where its type is a type parameter, such as {lit}`state` for {lit}`State`, and {lit}`value`
-otherwise. A value of a type with no value in TypeScript, a value of a structure of another module,
-and a declaration that the theory never gives a counterpart in TypeScript take none.
+namespace of their module and with their documentation comments. A value of a type with no value in
+TypeScript, a value of a structure of another module, and a declaration that the theory never gives
+a counterpart in TypeScript take none.
 -/
 
 public section

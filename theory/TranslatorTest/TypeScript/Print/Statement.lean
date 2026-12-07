@@ -262,8 +262,10 @@ export const isWalker = (u: unknown): u is Walker => Predicate.hasProperty(u, Ty
           [.identifier "u", .identifier "TypeId"])))])
 
 /--
-info: ["((x) => x)(1)", "(1).toString", "(a && b) as const", "a <= (b as const)", "(a <= b) as const", "(a + b) * c",
- "a - (b - c)", "a + b < c", "(string | number)['a']", "((x: number) => number)['a']", "'a\\rb'", "/** a *\\/ b */\n",
+info: ["((x) => x)(1)", "(1).toString", "(5).toString", "-(-1n)", "new (f(x))(y)", "({ a: 1 });\n", "(a ?? b) && c",
+ "(a && b) ?? c", "(a ?? b) + c", "(a ?? b) ? c : d", "(a && b) as const", "a <= (b as const)", "(a <= b) as const",
+ "(a + b) * c", "a - (b - c)", "a + b < c", "(string | number)['a']", "(readonly [string, number])[0]",
+ "((x: number) => number)['a']", "'a\\rb'", "/** a *\\/ b */\n",
  "/**\n * a\n *\n * @see https://example.com/*\\/\n */\n", "function f(\nx?,\n): void {\n}\n"]
 -/
 #guard_msgs in
@@ -272,6 +274,18 @@ info: ["((x) => x)(1)", "(1).toString", "(a && b) as const", "a <= (b as const)"
     (.expression (.identifier "x"))
   [Expression.print (.call id [.literal (.number 1)]),
     Expression.print (.member (.literal (.number 1)) "toString"),
+    Expression.print (.member (.numeral 5 0) "toString"),
+    Expression.print (.unary .negate (.literal (.bigInt (-1)))),
+    Expression.print (.construct (.call (.identifier "f") [.identifier "x"]) [.identifier "y"]),
+    Statement.print (.expression none (.object [.mk none "a" (.literal (.number 1))])),
+    Expression.print (.binary .and (.binary .coalesce (.identifier "a") (.identifier "b"))
+      (.identifier "c")),
+    Expression.print (.binary .coalesce (.binary .and (.identifier "a") (.identifier "b"))
+      (.identifier "c")),
+    Expression.print (.binary .add (.binary .coalesce (.identifier "a") (.identifier "b"))
+      (.identifier "c")),
+    Expression.print (.conditional (.binary .coalesce (.identifier "a") (.identifier "b"))
+      (.identifier "c") (.identifier "d")),
     Expression.print (.asConst (.binary .and (.identifier "a") (.identifier "b"))),
     Expression.print (.binary .lessEqual (.identifier "a") (.asConst (.identifier "b"))),
     Expression.print (.asConst (.binary .lessEqual (.identifier "a") (.identifier "b"))),
@@ -283,6 +297,8 @@ info: ["((x) => x)(1)", "(1).toString", "(a && b) as const", "a <= (b as const)"
       (.identifier "c")),
     TypeExpression.print (.indexed (.union [.keyword .string, .keyword .number])
       (.literal (.string "a"))),
+    TypeExpression.print (.indexed (.tuple [.keyword .string, .keyword .number])
+      (.literal (.number 0))),
     TypeExpression.print (.indexed
       (.function [] [.mk (.identifier "x") (some (.keyword .number))] (.keyword .number))
       (.literal (.string "a"))),

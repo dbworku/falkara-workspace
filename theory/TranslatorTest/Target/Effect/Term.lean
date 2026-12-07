@@ -15,8 +15,8 @@ the call of a function and the construction of a structure of the package after 
 module, the call of a function without parameters with none, the one value of the type of one value
 as {lit}`undefined`, a morphism applied to an argument, and the rules of the primitives, the prefix
 of a stream after its first element, the negation of the greatest integer that a number holds, and
-the element of an array by its index among them or the greatest natural number that a number holds
-where it has none, and the functions and bindings of a body: the
+the element of an array by its index (falling back to the greatest natural number that a number
+holds where it has none) among them, and the functions and bindings of a body: the
 structure of a stream coalgebra whose function binds its step, a parameter that takes a pair apart
 as an array with its type and as an object with a field renamed, a function of the one value of the
 type of one value, a block of constants, a parameter and a constant that shadow a variable that the
@@ -134,13 +134,16 @@ error: A term has no expression in TypeScript, as it binds a value or chooses be
 error: The integer `9007199254740992` has no literal in TypeScript, as it lies beyond 2^53 - 1, where a number of JavaScript no longer holds every integer.
 ---
 error: The integer `9007199254740992` has no literal in TypeScript, as it lies beyond 2^53 - 1, where a number of JavaScript no longer holds every integer.
+---
+error: The integer `1` has no literal in TypeScript, as it lies beyond 2^53 - 1, where a number of JavaScript no longer holds every integer.
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   [Core.Term.primitive .sequenceDestruct [],
       .lambda [⟨.pair none .unit (.name "next"), none⟩] (.bound "next"),
       .bind "value" (.number 1) (.bound "value"),
-      .numeral .integer 9007199254740992 0, .number 9007199254740992].forM fun term ↦
+      .numeral .integer 9007199254740992 0, .number 9007199254740992,
+      .numeral .integer 1 16].forM fun term ↦
     match lowerTerm { theory := `Fixture, readers := [] } term with
     | .ok _ => pure ()
     | .error refusal => Lean.logError refusal.render

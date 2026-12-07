@@ -77,7 +77,7 @@ def instanceImplementationOf (context : Context) (functorClass : Option Core.Ref
         [.mk (.identifier (if unused then s!"_{morphism}" else morphism)) none] .inline none
         (.expression (.arrow [] [.mk (.identifier value) none] .inline none action)))]]))
   let name := instanceNameOf functorClass reference
-  let reserved := TypeScript.reservedWords.contains name
+  let reserved := TypeScript.isForbiddenBinder name
   let binding := if reserved then s!"{name}_" else name
   return [.constant (some (documentationOf documentation)) (!reserved) binding none value] ++
     if reserved then [.exportAs binding name] else []

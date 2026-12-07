@@ -241,10 +241,11 @@ inductive EvaluatesStatements : Host → Environment → List Statement → Valu
     EvaluatesStatements host ((name, value) :: environment) rest result →
     EvaluatesStatements host environment
       (.constant documentation false name type expression :: rest) result
-  /-- A return returns its value. -/
+  /-- A return returns its value, evaluated with every later block constant masked out of the
+  environment. -/
   | «return» {host : Host} {environment : Environment} {expression : Expression}
     {rest : List Statement} {value : Value} :
-    Evaluates host environment expression value →
+    Evaluates host (mask (declaredNames rest) environment) expression value →
     EvaluatesStatements host environment (.return expression :: rest) value
   /-- A return where a condition holds returns its value, evaluated with every later block constant
   masked out of the environment. -/

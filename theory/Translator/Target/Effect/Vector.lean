@@ -56,8 +56,11 @@ term binds a name that the test binds or calls. -/
 def vectorTestOf (context : TermContext) (name : String) (documentation : Core.Documentation)
     (term : Core.Term) (expected : Core.Expected) : Except Refusal TypeScript.Statement := do
   -- The statements of the term run in the block of the test, beside the names that the test binds
-  -- and calls.
-  unless ownNames testNames term do throw .forbiddenBinder
+  -- and calls (`count` as well where prefixes map over counts).
+  let reserved := match expected with
+    | .prefixes _ | .resumptionPrefixes _ => "count" :: testNames
+    | _ => testNames
+  unless ownNames reserved term do throw .forbiddenBinder
   let body ← lowerBody context term
   let constructorOf := fun (declaration : Core.Reference) ↦
     TypeScript.Expression.symbol (packageOf context.theory declaration
@@ -131,8 +134,8 @@ def vectorTestOf (context : TermContext) (name : String) (documentation : Core.D
         .arrow [] [] .inline none (.block (andThen (fun actual ↦
           let (actual, expected) := pairOf actual
           [.constant none false "actual" none actual, .constant none false "expected" none expected,
-            .expression none (.call (.member (.call (.identifier "expect")
-              [.identifier "actual"]) "toEqual") [.identifier "expected"])]) (statementsOf body)))])
+            expectCall (.identifier "actual") "toEqual" (.identifier "expected")])
+          (statementsOf body)))])
 
 /-- Gives the test of {lit}`@effect/vitest` that a vector of a primitive takes, which checks the
 rule of Effect for the primitive, with the statement that the rule assumes as its comment, or

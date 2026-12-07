@@ -108,6 +108,8 @@ where
     match fuel, conclusion with
     | 0, .letE .. => Lean.throwError (Refusal.render (.fuel conclusion))
     | fuel + 1, .letE haveName type value body _ =>
+      if haveName.hasMacroScopes then
+        Lean.throwError (Refusal.render (.unnamedBinder conclusion))
       let term ← termOf termContext (fuelOf value) (some type) value
       Lean.Meta.withLetDecl haveName type value fun binder ↦
         underHaves termContext testName documentation variables hypotheses

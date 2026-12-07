@@ -241,7 +241,8 @@ def elaborateExport : Lean.Elab.Command.CommandElab := fun command ↦ do
       binder := binder.getId
       name := (name?.map (·.getString)).getD binder.getId.toString
       comment := fieldComment?.map textOf } : Clause)
-  let derived ← derivedComments.toList.mapM fun (derivedComment : Lean.TSyntax ``derivedComment) ↦ do
+  let derived ← derivedComments.toList.mapM fun
+      (derivedComment : Lean.TSyntax ``derivedComment) ↦ do
     let `(derivedComment| $word:derivedRole $text:typeScriptComment) := derivedComment
       | Lean.throwErrorAt derivedComment "A comment of a function that the translator derives \
           takes the word of its role and its text."

@@ -75,26 +75,6 @@ def BinaryOperator.print : BinaryOperator → String
   | .unsignedShiftRight => ">>>"
   | .coalesce => "??"
 
-/-- Gives the precedence of an operator of two operands, as the table of the operators of
-JavaScript ranks it, where an operator of a greater precedence binds tighter.
-
-See [the table of the operators of JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Operator_precedence).
--/
-def BinaryOperator.precedence : BinaryOperator → Nat
-  | .or => 3
-  | .and => 4
-  | .bitwiseOr => 5
-  | .bitwiseExclusiveOr => 6
-  | .bitwiseAnd => 7
-  | .strictEquals | .strictNotEquals => 8
-  | .lessEqual | .lessThan => 9
-  | .shiftLeft | .unsignedShiftRight => 10
-  | .add | .subtract => 11
-  | .multiply | .divide | .remainder => 12
-  -- JavaScript refuses {lit}`??` beside {lit}`&&` and {lit}`||` without parentheses, so the
-  -- operands of {lit}`??` bind tighter than both, and {lit}`??` binds as loosely as a condition.
-  | .coalesce => 5
-
 /-- Gives the text of a type that a keyword names. -/
 def Keyword.print : Keyword → String
   | .string => "string"
@@ -157,7 +137,8 @@ def TypeExpression.print : TypeExpression → String
   | .indexed whole index =>
     let printed := whole.print
     let base := match whole with
-      | .function .. | .union .. | .intersection .. | .query .. | .predicate .. => s!"({printed})"
+      | .function .. | .union .. | .intersection .. | .query .. | .predicate .. | .tuple _ =>
+        s!"({printed})"
       | _ => printed
     s!"{base}[{index.print}]"
   | .tuple elements => s!"readonly [{", ".intercalate (elements.map TypeExpression.print)}]"

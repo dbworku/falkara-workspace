@@ -149,39 +149,31 @@ example (host : JavaScript.Host)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
     represented rfl rfl
 
-/-- Looking up a masked name always returns {lit}`none`. -/
-private theorem lookup_mask_of_mem {blocked : List String} {name : String} (h : name ∈ blocked) :
-    ∀ (env : JavaScript.Environment), (JavaScript.mask blocked env).lookup name = none
-  | [] => rfl
-  | (k, _) :: rest => by
-    simp only [JavaScript.mask, List.filter_cons]
-    by_cases hk : k = name
-    · subst hk
-      simp only [List.contains_iff_mem.mpr h, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-      exact lookup_mask_of_mem h rest
-    · split
-      · simp only [List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm hk)]
-        exact lookup_mask_of_mem h rest
-      · exact lookup_mask_of_mem h rest
-
-/-- The JavaScript model rejects reading a block constant in its own initializer and before the
-block declares it, even when an outer binding has the same name (ECMA-262 temporal dead zone). -/
+/-- The JavaScript model rejects reading a block constant in its own initializer, before the block
+declares it, and in a return statement before the block declares it, even when an outer binding has
+the same name (ECMA-262 temporal dead zone). -/
 example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScript.Value) :
     ¬ JavaScript.EvaluatesStatements host (("x", .number 0) :: env)
       [.constant none false "x" none (.identifier "x"), .«return» (.identifier "x")] value ∧
     ¬ JavaScript.EvaluatesStatements host (("x", .number 0) :: env)
       [.constant none false "y" none (.identifier "x"),
         .constant none false "x" none (.literal (.number 1)),
-        .«return» (.identifier "y")] value := by
-  constructor <;> intro h <;> cases h with
-  | constant _ init _ =>
-    generalize he : TypeScript.Expression.identifier "x" = e at init
-    cases init with
+        .«return» (.identifier "y")] value ∧
+    ¬ JavaScript.EvaluatesStatements host (("x", .number 0) :: env)
+      [TypeScript.Statement.«return» (.identifier "x"),
+        .constant none false "x" none (.literal (.number 1))] value := by
+  have stuck : ∀ {blocked}, "x" ∈ blocked →
+      ∀ {v}, ¬ JavaScript.Evaluates host (JavaScript.mask blocked (("x", .number 0) :: env))
+        (.identifier "x") v := fun mem _ eval ↦ by
+    generalize he : TypeScript.Expression.identifier "x" = e at eval
+    cases eval with
     | identifier looked =>
-      cases he
-      rw [lookup_mask_of_mem (by simp [JavaScript.declaredNames])] at looked
-      cases looked
+      cases he; rw [JavaScript.lookup_mask_of_mem mem] at looked; cases looked
     | _ => cases he
+  refine ⟨fun h ↦ ?_, fun h ↦ ?_, fun h ↦ ?_⟩
+  · cases h with | constant _ init _ => exact stuck (by simp [JavaScript.declaredNames]) init
+  · cases h with | constant _ init _ => exact stuck (by simp [JavaScript.declaredNames]) init
+  · cases h with | «return» init => exact stuck (by simp [JavaScript.declaredNames]) init
 
 /-- The JavaScript model rejects declaring the same block constant twice in one block. -/
 example (host : JavaScript.Host) (env : JavaScript.Environment) (value : JavaScript.Value) :

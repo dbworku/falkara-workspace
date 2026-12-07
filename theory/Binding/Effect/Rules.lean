@@ -179,12 +179,12 @@ def rule (primitive : Core.Primitive) : Target.Rule :=
         the elements before the last give and the last element")
   | .stringPush => .implemented (operation .add)
       (.assumption "`s + c` is the string `s` followed by the character `c`")
-  | .arraySize | .byteArraySize | .floatArraySize => .implemented (.member (.argument 0) "length")
+  | .arraySize => .implemented (.member (.argument 0) "length")
       (.assumption "`a.length` is the number of the elements of the array `a`")
   | .arrayGet =>
     .implemented (.binary .coalesce (.element (.argument 0) (.argument 1)) (.argument 2))
-      (.assumption "`xs[i] ?? d` is the element of the array `xs` at `i`, and the default `d` of \
-        its elements where `i` lies beyond its end")
+      (.assumption "`xs[i] ?? d` is the element of the array `xs` at `i`, where no element is \
+        `null` or `undefined`, and the default `d` of its elements where `i` lies beyond its end")
   | .arrayGetOption => .implemented (call "Array" "get" [.argument 0, .argument 1])
       (.assumption "`Array.get(xs, i)` holds the element of `xs` at `i`, and none where `i` lies \
         beyond its end")

@@ -177,7 +177,8 @@ evaluates to. -/
 theorem evaluatesStatements_of_evaluates {environment : Environment} {value : Value} :
     ∀ {body : TypeScript.Body}, Evaluates host environment (Effect.expressionOf body) value →
       EvaluatesStatements host environment (Effect.statementsOf body) value
-  | .expression _, evaluated => .return evaluated
+  | .expression _, evaluated =>
+    .return (by simpa [declaredNames, mask_nil, Effect.expressionOf] using evaluated)
   | .block _, .call _ notParenthesized .. => absurd rfl (notParenthesized _)
   | .block _, .callParenthesized (.call _ _ .arrow .nil (.closure rfl (.block evaluated))) =>
     evaluated

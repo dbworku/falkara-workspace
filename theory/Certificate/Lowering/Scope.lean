@@ -173,20 +173,6 @@ theorem representsContext_cons {needed : String → Prop} {environment : Environ
     exact ⟨bound, by simp [List.lookup, boundLooked, beq_eq_false_iff_ne.mpr (Ne.symm same)],
       boundRepresents⟩
 
-/-- An environment that extends another by names other than a name binds the name as the other
-does. -/
-theorem lookup_append_of_absent {name : String} {environment : Environment} :
-    ∀ {scope : Environment}, (∀ entry ∈ scope, entry.1 ≠ name) →
-      (scope ++ environment).lookup name = environment.lookup name
-  | [], _ => rfl
-  | (key, value) :: _, absent => by
-    simp [List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm (absent _ List.mem_cons_self)),
-      lookup_append_of_absent fun entry member ↦ absent entry (.tail _ member)]
-
-/-- Masking no names leaves an environment unchanged. -/
-theorem mask_nil (environment : Environment) : mask [] environment = environment := by
-  simp [mask]
-
 /-- Masking an appended environment masks both parts. -/
 private theorem mask_append (blocked : List String) (first second : Environment) :
     mask blocked (first ++ second) = mask blocked first ++ mask blocked second :=
@@ -197,15 +183,6 @@ private theorem mask_mask (first second : List String) (environment : Environmen
     mask first (mask second environment) = mask (first ++ second) environment := by
   simp only [mask, List.filter_filter]
   congr 1; funext entry; simp
-
-/-- Looking up a name outside a dead-zone mask agrees with looking it up in the unmasked
-environment. -/
-theorem lookup_mask_of_absent {blocked : List String} {name : String} (absent : name ∉ blocked) :
-    ∀ {environment : Environment}, (mask blocked environment).lookup name = environment.lookup name
-  | [] => rfl
-  | (key, value) :: rest => by
-    have := lookup_mask_of_absent absent (environment := rest)
-    by_cases h : key ∈ blocked <;> grind [mask, List.lookup]
 
 /-- Masking names absent from a context preserves {name}`RepresentsContextOn`. -/
 theorem representsContext_mask {needed : String → Prop} {environment : Environment}

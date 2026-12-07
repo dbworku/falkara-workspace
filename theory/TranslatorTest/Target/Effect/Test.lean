@@ -97,16 +97,19 @@ expect(actual).toEqual(expected);
 
 /--
 error: A function or a binding has no body in TypeScript, as it binds a name that strict-mode JavaScript refuses there, a reserved word, `undefined`, `arguments`, `eval`, or `__proto__`, or a name that the function binds more than once or keeps for itself.
+---
+error: A function or a binding has no body in TypeScript, as it binds a name that strict-mode JavaScript refuses there, a reserved word, `undefined`, `arguments`, `eval`, or `__proto__`, or a name that the function binds more than once or keeps for itself.
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
-  let clash : Core.Specification := {
-    name := "expect_eq", documentation := { text := "A clash.", addresses := [] }
-    variables := [.value "expect" .values], hypotheses := [], haves := []
-    left := .bound "expect", right := .bound "expect", comparison := .values }
-  match lowerSpecification `Fixture clash with
-  | .ok _ => pure ()
-  | .error refusal => Lean.logError refusal.render
+  for bad in ["expect", "default"] do
+    let clash : Core.Specification := {
+      name := "bad_eq", documentation := { text := "A clash.", addresses := [] }
+      variables := [.value bad .values], hypotheses := [], haves := []
+      left := .bound bad, right := .bound bad, comparison := .values }
+    match lowerSpecification `Fixture clash with
+    | .ok _ => pure ()
+    | .error refusal => Lean.logError refusal.render
 
 /--
 info: // A file of tests.

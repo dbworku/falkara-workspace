@@ -10,6 +10,7 @@ public import Core.Specification
 public import Lean.Meta.Basic
 public import Translation.Rule
 
+import Translator.Fresh
 import Translator.Lean.Reify.Declaration
 import Translator.Lean.Term.Shape
 
@@ -60,20 +61,20 @@ def computationOf? (rules : List Translation.Rule) (type : Lean.Expr) :
 /-- Gives the data that a test draws for a value of a type, as {name}`normalizedOf` reads the type,
 or refuses with the reason where the type has none or the fuel runs out. -/
 def drawOf (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
-    Nat → Lean.Expr → Lean.MetaM Core.Draw
-  | 0, type => Lean.throwError (Refusal.render (.fuel type))
-  | fuel + 1, type => do
+    Nat → Lean.Expr → (used : List String := []) → Lean.MetaM Core.Draw
+  | 0, type, _ => Lean.throwError (Refusal.render (.fuel type))
+  | fuel + 1, type, used => do
     let environment ← Lean.getEnv
     -- A part of an option, a tuple, or a result is data alone, as a schema draws them.
     let dataOf := fun (part : Lean.Expr) ↦ do
-      let draw ← drawOf rules packageNamespace fuel part
+      let draw ← drawOf rules packageNamespace fuel part used
       if draw.reads then Lean.throwError (Refusal.render (.drawnFunctionInData type))
       return draw
     -- An object that is a structure whose fields the declaration of its functor names takes a
     -- record, as a type of the theory takes one.
     if let some record ← recordOf? rules type then
       return .record (← record.fields.mapM fun (_, name, fieldType) ↦ do
-        return (name, ← drawOf rules packageNamespace fuel (← normalizedOf rules fieldType)))
+        return (name, ← drawOf rules packageNamespace fuel (← normalizedOf rules fieldType) used))
     if let some (domain, codomain) := morphismOf? rules type then
       let name ← match domain with
         | .fvar parameter => do
@@ -83,28 +84,31 @@ def drawOf (rules : List Translation.Rule) (packageNamespace : Lean.Name) :
       unless domain.isFVar &&
           (← Lean.Meta.whnfR (← Lean.Meta.inferType domain)).isSort do
         Lean.throwError (Refusal.render (.drawnFunction type))
-      return .table [name] (← drawOf rules packageNamespace fuel codomain)
+      let chosen := Core.freshName used name
+      return .table [chosen] (← drawOf rules packageNamespace fuel codomain (chosen :: used))
     -- A computation of the monad of Effect, as the theory states it or as it unfolds, takes the
     -- result of the value that it fails with or gives.
     if let some (failure, _, value) ← computationOf? rules type then
-      return .computation (← dataOf failure) (← drawOf rules packageNamespace fuel value)
+      return .computation (← dataOf failure) (← drawOf rules packageNamespace fuel value used)
     match type with
-    | .mdata _ inner => drawOf rules packageNamespace fuel inner
+    | .mdata _ inner => drawOf rules packageNamespace fuel inner used
     | .forallE .. =>
-      let rec collect (used : List String) : Nat → Lean.Expr → Lean.MetaM (List String × Lean.Expr)
+      let rec collect (seen : List String) (parameters : List String) :
+          Nat → Lean.Expr → Lean.MetaM (List String × Lean.Expr)
         | 0, remaining => Lean.throwError (Refusal.render (.fuel remaining))
-        | fuel + 1, .mdata _ inner => collect used fuel inner
+        | fuel + 1, .mdata _ inner => collect seen parameters fuel inner
         | fuel + 1, remaining@(.forallE name domain body _) => do
           if let .fvar parameter := domain then
             if (← Lean.Meta.whnfR (← parameter.getType)).isSort && !body.hasLooseBVars then
               let raw := name.eraseMacroScopes.toString
-              let chosen := if used.contains raw then s!"{raw}{used.length}" else raw
-              return ← collect (used ++ [chosen]) fuel body
-          if used.isEmpty then Lean.throwError (Refusal.render (.drawnFunction remaining))
-          return (used, remaining)
-        | _, remaining => return (used, remaining)
-      let (parameters, result) ← collect [] (fuel + 1) type
-      return .table parameters (← drawOf rules packageNamespace fuel result)
+              let chosen := Core.freshName seen raw
+              return ← collect (chosen :: seen) (parameters ++ [chosen]) fuel body
+          if parameters.isEmpty then Lean.throwError (Refusal.render (.drawnFunction remaining))
+          return (parameters, remaining)
+        | _, remaining => return (parameters, remaining)
+      let (parameters, result) ← collect used [] (fuel + 1) type
+      return .table parameters
+        (← drawOf rules packageNamespace fuel result (parameters ++ used))
     | .app (.const former _) element =>
       if Translation.formerOf? rules former == some .option then
         return .option (← dataOf element)
@@ -185,11 +189,12 @@ def variableOf (rules : List Translation.Rule) (packageNamespace name : Lean.Nam
       match fields with
       | [(field, shape)] =>
         return (← fieldNameOf structureName field,
-          ← drawOf rules packageNamespace (fuelOf shape) shape)
+          ← drawOf rules packageNamespace (fuelOf shape) shape [s!"{binderName}Table", binderName])
       | _ => Lean.throwError (Refusal.render (.drawnSystemFields declaration))
     testModuleOf declaration
     return (some (.system binderName (← declarationReferenceOf packageNamespace declaration) field
       table effect), none)
-  return (some (.value binderName (← drawOf rules packageNamespace (fuelOf type) type)), none)
+  return (some (.value binderName
+    (← drawOf rules packageNamespace (fuelOf type) type [binderName])), none)
 
 end Translator.Lean

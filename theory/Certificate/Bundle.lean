@@ -5,9 +5,7 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import Certificate.Lowering -- shake: keep
-
-import Certificate.Lowering.Argument
+public import Certificate.Lowering.Sound
 
 import all Translator.Target.Effect.Declaration
 
@@ -45,7 +43,7 @@ structure of the names of its fields: the closure of the parameter {lit}`fields`
 environment that gives the object of the fields, of {lit}`pipe`, and of the brand, where, after any
 object of the fields, {lit}`pipe` evaluates to a value and the brand to a string, and neither the
 string nor {lit}`pipe` names a field. -/
-def Primitive (function : Value) (names : List String) : Prop :=
+private def Primitive (function : Value) (names : List String) : Prop :=
   ∃ environment type pipe brand key,
     function = .closure environment [.mk (.identifier "fields") type]
       (.expression (Effect.bundleObjectOf names pipe brand)) ∧
@@ -134,7 +132,8 @@ private theorem rootMember_cons_fields {environment : Environment} {object value
 gives the primitive constructor of the names of the fields of the structure, whether the structure
 is its own root or applies another root, where {lit}`pipe` evaluates to a value and the brand to a
 string that names no field, and {lit}`pipe` names no field. -/
-theorem primitive_of_declares {context : Effect.Context} {reference : Reference} {root : Root}
+private theorem primitive_of_declares {context : Effect.Context} {reference : Reference}
+    {root : Root}
     {typeParameters : List (TypeParameter Argument)} {fields : List (Field TypeTerm)}
     {environment : Environment} {function pipeValue : Value} {key : String}
     (declared : Declares host environment

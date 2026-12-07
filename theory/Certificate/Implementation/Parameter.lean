@@ -10,8 +10,6 @@ public import Certificate.Lowering.Fragment
 public import Semantics.Term
 public import Translator.Target.Effect.Term
 
-import Certificate.Lowering.Scope
-
 import all Translator.Target.Effect.Body
 import all Translator.Target.Effect.Shape
 import all Translator.Target.Effect.Term
@@ -120,7 +118,8 @@ theorem covered_term {body : Body} (covered : body.lambda.covered true) :
 theorem evaluatesStatements_of_evaluatesBody {environment : Environment} {value : Value} :
     ∀ {body : TypeScript.Body}, EvaluatesBody host environment body value →
       EvaluatesStatements host environment (Effect.statementsOf body) value
-  | .expression _, .expression evaluated => .return evaluated
+  | .expression _, .expression evaluated =>
+    .return (by simpa [declaredNames, mask_nil] using evaluated)
   | .block _, .block evaluated => evaluated
 
 /-- A value whose calls transfer from a family of source functions indexed by all represented

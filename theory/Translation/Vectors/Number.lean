@@ -71,17 +71,17 @@ of the natural numbers with their operands swapped. -/
 def naturalOrder : List (Bool × Bool) :=
   [1, 2, 3].map fun (number : ℕ) ↦ (decide (number ≥ 2), decide (number > 2))
 
-/-- The quotients and the remainders of 7 by 2 and by 0, of 0 by 3, and of $`2^{53} - 1` by 2. -/
+/-- The quotients and the remainders of 7 by 2 and by 0, of 0 by 3 and by 0, and of $`2^{53} - 1` by
+2. -/
 def naturalDivMod : List (ℕ × ℕ) :=
-  [(7, 2), (7, 0), (0, 3), (9007199254740991, 2)].map fun ((a, b) : ℕ × ℕ) ↦ (a / b, a % b)
+  [(7, 2), (7, 0), (0, 3), (0, 0), (9007199254740991, 2)].map fun ((a, b) : ℕ × ℕ) ↦ (a / b, a % b)
 
 /-- The sum, the difference, the product, the quotient, the remainder, the lesser, the greater, and
-the negation of the first of integers of every pair of signs, by 0, of 0, and whose sum is
-$`2^{53} - 1` or its negation, the bounds of the integers that a number holds exactly, whose results
-hold no {lit}`-0`. -/
+the negation of the first of integers of every pair of signs, by 0, of 0, and at $`\pm(2^{53} - 1)`,
+the bounds of the integers that a number holds exactly, whose results hold no {lit}`-0`. -/
 def integerArithmetic : List (List ℤ) :=
   [(7, 2), (-7, 2), (7, -2), (-7, -2), (7, 0), (0, -2), (-4, 2), (-4, -2), (9007199254740990, 1),
-      (-9007199254740990, -1)].map
+      (-9007199254740990, -1), (-9007199254740991, 0)].map
     fun ((a, b) : ℤ × ℤ) ↦ [a + b, a - b, a * b, a / b, a % b, min a b, max a b, -a]
 
 /-- Whether two integers are equal, differ, and are in order, for three pairs of them. -/
@@ -98,8 +98,9 @@ def integerToNatural : List (ℕ × ℕ) :=
 disjunction, the exclusive or, and the shifts of integers of 8 bits, by 0, by shifts of 8 bits and
 beyond, and of a numeral beyond 8 bits, and the complement of the first. -/
 def uint8Arithmetic : List (List UInt8) :=
-  [(200, 100), (3, 5), (7, 0), (255, 2), (300, 9)].map fun ((a, b) : UInt8 × UInt8) ↦
-    [a + b, a - b, a * b, a / b, a % b, a &&& b, a ||| b, a ^^^ b, a <<< b, a >>> b, ~~~a]
+  [(200, 100), (3, 5), (7, 0), (0, 1), (255, 8), (255, 255), (300, 9)].map
+    fun ((a, b) : UInt8 × UInt8) ↦
+      [a + b, a - b, a * b, a / b, a % b, a &&& b, a ||| b, a ^^^ b, a <<< b, a >>> b, ~~~a]
 
 /-- Whether two integers of 8 bits are equal, differ, and are in order, for three pairs of them. -/
 def uint8Order : List (List Bool) :=
@@ -117,7 +118,7 @@ def uintConversions : List (List ℕ) :=
 disjunction, the exclusive or, and the shifts of integers of 32 bits, by 0, by a shift beyond 32
 bits, and a product beyond 32 bits, and the complement of the first. -/
 def uint32Arithmetic : List (List UInt32) :=
-  [(4000000000, 500000000), (3, 5), (7, 0), (65537, 65537), (1, 33)].map
+  [(4000000000, 500000000), (3, 5), (7, 0), (65537, 65537), (4294967295, 4294967295), (1, 33)].map
     fun ((a, b) : UInt32 × UInt32) ↦
       [a + b, a - b, a * b, a / b, a % b, a &&& b, a ||| b, a ^^^ b, a <<< b, a >>> b, ~~~a]
 
@@ -130,7 +131,8 @@ def uint32Order : List (List Bool) :=
 by 0, of 0 and of {lit}`-0`, and beyond the greatest float, and the negation, the square root, and
 the absolute value of the first. -/
 def floatArithmetic : List (List Float) :=
-  [(2.5, -0.5), (0.1, 0.2), (1, 0), (-1, 0), (0, 0), (-0.0, 0), (1e300, 1e300)].map
+  [(2.5, -0.5), (0.1, 0.2), (1, 0), (-1, 0), (0, 0), (-0.0, 0), (0, -0.0), (0 / 0, 1), (1, 0 / 0),
+      (1e300, 1e300)].map
     fun ((a, b) : Float × Float) ↦
       [a + b, a - b, a * b, a / b, min a b, max a b, -a, a.sqrt, a.abs]
 
@@ -160,23 +162,27 @@ def floatOfNatural : List Float := [0, 3, 4503599627370497].map Float.ofNat
 /-- The integers of 8 and of 32 bits of floats within both sizes, beyond them, negative, and NaN, as
 natural numbers. -/
 def floatToUInt : List (ℕ × ℕ) :=
-  [255.9, 300.7, -3, 1e20, 0 / 0].map fun (x : Float) ↦ (x.toUInt8.toNat, x.toUInt32.toNat)
+  [255.9, 256, 300.7, 4294967295.9, 4294967296, -0.0, -3, 1 / 0, -1 / 0, 1e20, 0 / 0].map
+    fun (x : Float) ↦ (x.toUInt8.toNat, x.toUInt32.toNat)
 
 /-- The size of an array of bytes, its first byte and its byte past its end after a byte pushed, its
-first byte after it is set, its first byte before, its byte beyond its end, and its size after a
-byte beyond its end is set, for two arrays. -/
-def byteArray : List (ℕ × UInt8 × UInt8 × UInt8 × UInt8 × UInt8 × ℕ) :=
-  [ByteArray.empty.push 4, ByteArray.mk #[1, 2, 255]].map fun (bytes : ByteArray) ↦
+first byte after it is set, its first byte before, its byte at its end, and its size and first byte
+after a byte at its end is set, for empty and non-empty arrays. -/
+def byteArray : List (ℕ × UInt8 × UInt8 × UInt8 × UInt8 × UInt8 × ℕ × UInt8) :=
+  [ByteArray.empty, ByteArray.empty.push 4, ByteArray.mk #[0, 2, 255]].map fun (bytes : ByteArray) ↦
     (bytes.size, (bytes.push 7).get! 0, (bytes.push 7).get! bytes.size, (bytes.set! 0 9).get! 0,
-      bytes.get! 0, bytes[5]!, (bytes.set! 5 9).size)
+      bytes.get! 0, bytes[bytes.size]!, (bytes.set! bytes.size 9).size,
+      (bytes.set! bytes.size 9).get! 0)
 
 /-- The size of an array of floats, its first float and its float past its end after a float pushed,
-its first float after it is set, its first float before, its float beyond its end, and its size
-after a float beyond its end is set, for two arrays. -/
-def floatArray : List (ℕ × Float × Float × Float × Float × Float × ℕ) :=
-  [FloatArray.empty.push 4, FloatArray.mk #[-0.0, 2.5]].map fun (floats : FloatArray) ↦
-    (floats.size, (floats.push 7).get! 0, (floats.push 7).get! floats.size,
-      (floats.set! 0 9).get! 0, floats.get! 0, floats[5]!, (floats.set! 5 9).size)
+its first float after it is set, its first float before, its float at its end, and its size and
+first float after a float at its end is set, for empty and non-empty arrays. -/
+def floatArray : List (ℕ × Float × Float × Float × Float × Float × ℕ × Float) :=
+  [FloatArray.empty, FloatArray.empty.push 4, FloatArray.mk #[-0.0, 2.5]].map
+    fun (floats : FloatArray) ↦
+      (floats.size, (floats.push 7).get! 0, (floats.push 7).get! floats.size,
+        (floats.set! 0 9).get! 0, floats.get! 0, floats[floats.size]!,
+        (floats.set! floats.size 9).size, (floats.set! floats.size 9).get! 0)
 
 translation_vector naturalLessEqual naturalLessEqual
 translation_vector naturalEquals naturalEquals

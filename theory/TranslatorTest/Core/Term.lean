@@ -5,8 +5,11 @@ meta import Core.Term.Simplification
 /-!
 # Term
 
-The module defines the checks of the terms of the core: a pair with the names of its fields and a
-tuple of the same components are two terms, and a primitive keeps its arguments in order.
+The module defines the checks of the terms of the core and their simplification: a pair with the
+names of its fields and a tuple of the same components are two terms, a primitive keeps its
+arguments in order, and simplification reduces atomic and dead bindings, projections across
+choices, single-use beta reductions (refusing duplicate binder names), identical choices, whole
+record bindings, and inlined helper calls.
 
 ## Implementation Notes
 
@@ -30,7 +33,7 @@ info: Translator.Core.Term.primitive
 #eval Term.pair (some ("tone", "next")) (.bound "x") (.bound "y") ==
   Term.pair none (.bound "x") (.bound "y")
 
-/-- info: [true, true, true, true, true, true, true] -/
+/-- info: [true, true, true, true, true, true, true, true] -/
 #guard_msgs in
 #eval
   let box : Reference := { declaration := `Fixture.Box, module := `Fixture, words := ["Box"] }
@@ -49,6 +52,9 @@ info: Translator.Core.Term.primitive
     (Term.call (.lambda [⟨.name "a", none⟩] (.primitive .naturalAdd [.bound "a", .number 2]))
         [.bound "v"]).simplified (fun _ ↦ none) 4 ==
       .primitive .naturalAdd [.bound "v", .number 2],
+    (Term.call (.lambda [⟨.name "x", none⟩, ⟨.name "x", none⟩] (.bound "x"))
+        [.number 1, .number 2]).simplified (fun _ ↦ none) 4 ==
+      .call (.lambda [⟨.name "x", none⟩, ⟨.name "x", none⟩] (.bound "x")) [.number 1, .number 2],
     (Term.primitive .booleanCond [.bound "flag", .bound "x", .bound "x"]).simplified
         (fun _ ↦ none) 4 == .bound "x",
     (Term.bind "p" (.call (.bound "f") [.bound "a"])

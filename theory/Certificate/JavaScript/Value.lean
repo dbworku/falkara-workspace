@@ -283,4 +283,47 @@ any such name gets stuck until its constant initializes. -/
 def mask (blocked : List String) (environment : Environment) : Environment :=
   environment.filter fun entry ↦ !blocked.contains entry.1
 
+/-- A literal object or environment with distinct keys holds every entry of its list. -/
+theorem lookup_of_mem {name : String} {value : Value} :
+    ∀ {properties : List (String × Value)}, (properties.map (·.1)).Nodup →
+      (name, value) ∈ properties → properties.lookup name = some value
+  | (first, firstValue) :: rest, distinct, member => by
+    simp only [List.map_cons, List.nodup_cons, List.mem_map] at distinct
+    rcases List.mem_cons.mp member with same | inRest
+    · cases same; simp [List.lookup]
+    · have differ : name ≠ first := fun same ↦ distinct.1 ⟨(name, value), inRest, same⟩
+      simp only [List.lookup, beq_eq_false_iff_ne.mpr differ]
+      exact lookup_of_mem distinct.2 inRest
+
+/-- An environment that extends another by names other than a name binds the name as the other
+does. -/
+theorem lookup_append_of_absent {name : String} {environment : Environment} :
+    ∀ {scope : Environment}, (∀ entry ∈ scope, entry.1 ≠ name) →
+      (scope ++ environment).lookup name = environment.lookup name
+  | [], _ => rfl
+  | (key, value) :: _, absent => by
+    simp [List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm (absent _ List.mem_cons_self)),
+      lookup_append_of_absent fun entry member ↦ absent entry (.tail _ member)]
+
+/-- Masking no names leaves an environment unchanged. -/
+theorem mask_nil (environment : Environment) : mask [] environment = environment := by
+  simp [mask]
+
+/-- Looking up a name outside a dead-zone mask agrees with looking it up in the unmasked
+environment. -/
+theorem lookup_mask_of_absent {blocked : List String} {name : String} (absent : name ∉ blocked) :
+    ∀ {environment : Environment}, (mask blocked environment).lookup name = environment.lookup name
+  | [] => rfl
+  | (key, value) :: rest => by
+    have := lookup_mask_of_absent absent (environment := rest)
+    by_cases h : key ∈ blocked <;> grind [mask, List.lookup]
+
+/-- Looking up a masked name always returns {lit}`none`. -/
+theorem lookup_mask_of_mem {blocked : List String} {name : String} (member : name ∈ blocked) :
+    ∀ (environment : Environment), (mask blocked environment).lookup name = none
+  | [] => rfl
+  | (key, _) :: rest => by
+    have := lookup_mask_of_mem member rest
+    by_cases h : key ∈ blocked <;> grind [mask, List.lookup]
+
 end Translator.JavaScript

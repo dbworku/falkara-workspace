@@ -97,12 +97,29 @@ abbrev elementOr0 : TypeScript.Template :=
 abbrev pushed (constructor : String) : TypeScript.Template :=
   global constructor "from"
     [.method (global "Array" "from" [.argument 0]) "concat" [.array [.argument 1]]]
+/-- The closed helper that copies a typed array with one element updated, returning the array itself
+where the index lies beyond its end, using ES2022 {lit}`slice` and {lit}`set`. -/
+abbrev setElement (constructor : String) : TypeScript.Expression :=
+  let arrayType := TypeScript.TypeExpression.reference (.identifier constructor) []
+  .arrow []
+    [.mk (.identifier "array") (some arrayType),
+      .mk (.identifier "index") (some (.keyword .number)),
+      .mk (.identifier "value") (some (.keyword .number))]
+    .inline (some arrayType)
+    (.block
+      [.ifElse (.binary .lessThan (.identifier "index") (.member (.identifier "array") "length"))
+        [.constant none false "copy" none (.call (.member (.identifier "array") "slice") []),
+          .expression none (.call (.member (.identifier "copy") "set")
+            [.array [.identifier "value"], .identifier "index"]),
+          .«return» (.identifier "copy")]
+        [TypeScript.Statement.«return» (.identifier "array")]])
 
 end Template
 
 open Template
 
-/-- Gives the rule by which Effect implements a primitive of the numbers, and a rule given otherwise. -/
+/-- Gives the rule by which Effect implements a primitive of the numbers, and a rule given
+otherwise. -/
 def numberRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
   | .naturalLessEqual | .integerLessEqual | .uint8LessEqual | .uint32LessEqual | .floatLessEqual =>
     .implemented (operation .lessEqual) (.assumption "`a <= b` holds where `a` is at most `b`")
@@ -266,11 +283,16 @@ def numberRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
   | .floatArrayPush => .implemented (pushed "Float64Array")
       (.assumption "`globalThis.Float64Array.from(globalThis.Array.from(a).concat([b]))` holds the \
         floats of `a` followed by `b`")
-  | .byteArraySet | .floatArraySet => .implemented
-      (.conditional (.binary .lessThan (.argument 1) (.member (.argument 0) "length"))
-        (.method (.argument 0) "with" [.argument 1, .argument 2]) (.argument 0))
-      (.assumption "`i < a.length ? a.with(i, c) : a` is a copy of the typed array `a` that holds \
-        `c` at `i`, and `a` where `i` lies beyond its end")
+  | .byteArraySize | .floatArraySize => .implemented (.member (.argument 0) "length")
+      (.assumption "`a.length` is the number of the elements of the typed array `a`")
+  | .byteArraySet => .implemented
+      (.call (.closed (setElement "Uint8Array")) [.argument 0, .argument 1, .argument 2])
+      (.assumption "a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when \
+        `i < a.length`, and `a` where `i` lies beyond its end")
+  | .floatArraySet => .implemented
+      (.call (.closed (setElement "Float64Array")) [.argument 0, .argument 1, .argument 2])
+      (.assumption "a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when \
+        `i < a.length`, and `a` where `i` lies beyond its end")
   | _ => otherwise
 
 end Translator.Effect

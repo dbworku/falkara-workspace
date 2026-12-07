@@ -37,6 +37,7 @@ def floatOf (value : Float) : TypeScript.Expression :=
   if exponent == 2047 && fraction != 0 then number "NaN" else
   let magnitude := if exponent == 2047 then number "POSITIVE_INFINITY" else
     let mantissa := if exponent == 0 then fraction else fraction + 2 ^ 52
+    if mantissa == 0 then .numeral 0 0 else
     -- The magnitude is the mantissa, rid of its factors of 2, times the rest of a power of 2.
     let twos := ((List.range 53).find? fun twos ↦ mantissa % 2 ^ (twos + 1) != 0).getD 0
     let power := ((max exponent 1 : Nat) : Int) - 1075 + twos

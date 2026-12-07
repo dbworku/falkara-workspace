@@ -83,15 +83,16 @@ def registerOf (rules : List Falkara.Translation.Rule) (vectors : Core.Primitive
       it from the rules of `Binding/Effect/Rules`, the vectors of `Translation/Vectors`, the model \
       of `Binding/Effect/Model`, and the harness of `Binding/Effect/Harness`, beside the tests of \
       the vectors in `Translation.test.ts`, so it lists every rule, the model, and the harness as \
-      the binding states them. The lowering of the core into TypeScript is the translator's own, \
+      the binding states them. The lowering of the core into TypeScript belongs to the translator, \
       which its checks test, and lies outside the register.\n",
     "A vector is a closed declaration of the theory that applies a primitive, whose value the \
-      kernel of Lean computes, and its test compares that value with the value of the expression \
-      that the rule writes. It checks the rule at its own values alone, and a stream and a \
-      resumption at their first elements, so the vectors test the assumptions and prove none. A \
-      template writes the argument at an index as a hole, such as `$0`.\n",
+      kernel of Lean computes (or the compiled code of Lean where a float rounding is opaque to \
+      the kernel), and its test compares that value with the value of the expression that the \
+      rule writes. It checks the rule at its own values alone, and a stream and a resumption at \
+      their first elements, so the vectors test the assumptions and prove none. A template writes \
+      the argument at an index as a hole, such as `$0`.\n",
     "## Versions\n",
-    s!"- Lean `{lean}`, whose kernel computes the value of every vector\n\
+    s!"- Lean `{lean}`, which computes the value of every vector\n\
       - Mathlib `{mathlib.1}`, at the commit `{mathlib.2}`\n\
       - `effect` as the workspace resolves it, which `vp test` runs the tests of the vectors \
         against, and the floor and the latest of the peer range of every package, which the \

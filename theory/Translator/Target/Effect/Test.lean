@@ -93,7 +93,7 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
   let kept : List String :=
     testNames ++ arbitraries.map (·.1) ++ systemNames ++ specification.haves.map (·.1)
   -- The test declares every variable and every `have` beside the names that it binds and calls.
-  unless decide kept.Nodup do throw .forbiddenBinder
+  unless decide kept.Nodup && !kept.any TypeScript.isForbiddenBinder do throw .forbiddenBinder
   let (hypotheses, haves, left, right) := (show StateM (List String) _ from do
     let hypotheses ← specification.hypotheses.mapM fun hypothesis ↦ do
       return { hypothesis with

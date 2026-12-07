@@ -34,6 +34,26 @@ def Expression.startsWithBrace : Expression → Bool
   | .asConst whole | .binary _ whole _ | .conditional whole _ _ => whole.startsWithBrace
   | _ => false
 
+/-- Gives the precedence of an operator of two operands, as the table of the operators of
+JavaScript ranks it, where an operator of a greater precedence binds tighter.
+
+See [the table of the operators of JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Operator_precedence).
+-/
+def BinaryOperator.precedence : BinaryOperator → Nat
+  | .or => 3
+  | .and => 4
+  | .bitwiseOr => 5
+  | .bitwiseExclusiveOr => 6
+  | .bitwiseAnd => 7
+  | .strictEquals | .strictNotEquals => 8
+  | .lessEqual | .lessThan => 9
+  | .shiftLeft | .unsignedShiftRight => 10
+  | .add | .subtract => 11
+  | .multiply | .divide | .remainder => 12
+  -- JavaScript refuses {lit}`??` beside {lit}`&&` and {lit}`||` without parentheses, so the
+  -- operands of {lit}`??` bind tighter than both, and {lit}`??` binds as loosely as a condition.
+  | .coalesce => 5
+
 /-- Gives the binding precedence of an expression in JavaScript and TypeScript, where greater
 values bind tighter. -/
 def Expression.precedence : Expression → Nat
@@ -42,15 +62,16 @@ def Expression.precedence : Expression → Nat
   | .binary operator .. => operator.precedence
   | .asConst _ => 9
   | .not _ | .unary .. => 14
+  | .literal (.bigInt value) => if value < 0 then 14 else 17
   | .construct .. => 16
   | _ => 17
 
-/-- Parenthesizes the text of an expression when its precedence is below {lit}`least` or when a
-numeric or negative BigInt literal opens a property access. -/
+/-- Parenthesizes the text of an expression when its precedence is below {lit}`least` or when an
+integer decimal literal opens a property access. -/
 private def parenthesize (least : Nat) (expression : Expression) (text : String) : String :=
   let numeric := least ≥ 17 && match expression with
     | .literal (.number _) => true
-    | .literal (.bigInt value) => value < 0
+    | .numeral mantissa exponent => exponent == 0 || mantissa == 0
     | _ => false
   if expression.precedence < least || numeric then s!"({text})" else text
 
@@ -99,8 +120,10 @@ def Expression.print : Expression → String
       s!"{digits.dropEnd exponent.natAbs}.{digits.takeEnd exponent.natAbs}"
     else s!"0.{String.ofList (List.replicate (exponent.natAbs - digits.length) '0')}{digits}"
   | .construct constructor arguments =>
-    s!"new {parenthesize 17 constructor constructor.print}\
-      ({", ".intercalate (arguments.map Expression.print)})"
+    let printed := constructor.print
+    let callee := if constructor matches .call .. then s!"({printed})"
+      else parenthesize 17 constructor printed
+    s!"new {callee}({", ".intercalate (arguments.map Expression.print)})"
   | .parenthesized inner => s!"({inner.print})"
   | .asConst inner => s!"{parenthesize 10 inner inner.print} as const"
   | .binary operator left right =>
@@ -135,7 +158,10 @@ def Statement.print : Statement → String
     s!"{printDocumentation documentation}{printExport exported}interface \
       {name}{printGenerics typeParameters}{extension} \{\n{String.join (members.map fun member ↦
         s!"{member.print};\n")}}\n"
-  | .expression documentation inner => s!"{printDocumentation documentation}{inner.print};\n"
+  | .expression documentation inner =>
+    let text := inner.print
+    let printed := if inner.startsWithBrace then s!"({text})" else text
+    s!"{printDocumentation documentation}{printed};\n"
   | .returnIf condition => s!"if ({condition.print}) \{\nreturn;\n}\n"
   | .returnWhen condition value => s!"if ({condition.print}) return {value.print};\n"
   | .«return» value => s!"return {value.print};\n"

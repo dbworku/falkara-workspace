@@ -112,17 +112,19 @@ def signatureOf (context : Context) (typeParameters : List String)
     | .stream _ | .sequence _ => true
     | _ => false
   let lowering := { context with channels := parameters.any fun | .mk _ type => isStream type }
+  let hasChannels := lowering.channels || monad matches some (.computation ..)
   let (failure, requirements) := match monad with
     | some (.computation failure requirements) => (failure, requirements)
     | _ => ("E", "R")
   let fuel := 256
   let lowered := parameters.map fun | .mk name type => (name, type, lowerType lowering type)
-  -- The parameters that name a channel, each with its position among them.
-  let channelled := (lowered.filter fun (_, _, written) ↦
-    written.mentions failure fuel || written.mentions requirements fuel).map (·.1)
-  let channelsOf := fun (name : String) ↦ (channelled.idxOf? name).map channelNamesOf
-  let rename := fun (name : String) (type : TypeScript.TypeExpression) ↦
-    match channelsOf name with
+  -- The indices of parameters that name a channel, each with its position among them.
+  let channelled := if !hasChannels then [] else
+    (lowered.zipIdx.filter fun ((_, _, written), _) ↦
+      written.mentions failure fuel || written.mentions requirements fuel).map (·.2)
+  let channelsOf := fun (index : Nat) ↦ (channelled.idxOf? index).map channelNamesOf
+  let rename := fun (index : Nat) (type : TypeScript.TypeExpression) ↦
+    match channelsOf index with
     | some (failureName, requirementsName) =>
       (type.substitute failure (.reference (.identifier failureName) []) fuel).substitute
         requirements (.reference (.identifier requirementsName) []) fuel
@@ -142,9 +144,9 @@ def signatureOf (context : Context) (typeParameters : List String)
       [TypeScript.TypeParameter.mk .inferred name
         (some (.reference (.symbol (.effect "HKT" "TypeLambda")) [])) none]
     | _ => []
-  let channels := (lowered.filter fun (name, _, _) ↦ channelled.contains name).flatMap
-    fun (name, type, _) ↦
-      let (failureName, requirementsName) := (channelsOf name).getD ("E", "R")
+  let channels := (lowered.zipIdx.filter fun (_, index) ↦ channelled.contains index).flatMap
+    fun ((_, type, _), index) ↦
+      let (failureName, requirementsName) := (channelsOf index).getD ("E", "R")
       let default := if isStream type then some (.keyword .never) else none
       [TypeScript.TypeParameter.mk .inferred failureName none default,
         .mk .inferred requirementsName none default]
@@ -159,17 +161,18 @@ def signatureOf (context : Context) (typeParameters : List String)
   { typeParameters := ordinary.map (fun name ↦ .mk .inferred name none none) ++ monadParameters ++
       channels ++ unnamed
     parameters := if isUnitParameters parameters then [] else
-      lowered.map fun (name, _, written) ↦ .mk (.identifier name) (some (rename name written))
+      lowered.zipIdx.map fun ((name, _, written), index) ↦
+        .mk (.identifier name) (some (rename index written))
     result := resultType
-    named := lowered.map fun (name, type, _) ↦
+    named := lowered.zipIdx.map fun ((_, type, _), index) ↦
       (typeParameters.filter fun parameter ↦
         !(monad matches some (.computation ..) &&
           (parameter == failure || parameter == requirements)) &&
           TypeTerm.mentions parameter type) ++
-        ((channelsOf name).map fun (failureName, requirementsName) ↦
+        ((channelsOf index).map fun (failureName, requirementsName) ↦
           [failureName, requirementsName]).getD []
-    channels := lowered.map fun (name, _, _) ↦
-      ((channelsOf name).map fun (failureName, requirementsName) ↦
+    channels := lowered.zipIdx.map fun (_, index) ↦
+      ((channelsOf index).map fun (failureName, requirementsName) ↦
         [failureName, requirementsName]).getD [] }
 
 /-- Gives the type parameters of a signature that some of its parameters name, in their order. -/

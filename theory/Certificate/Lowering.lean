@@ -6,12 +6,13 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Certificate.Assumption -- shake: keep
-public import Certificate.Lowering.Data
-public import Certificate.Lowering.Function
+public import Certificate.Lowering.Body
 public import Certificate.Lowering.Scope
 
 import Batteries.Tactic.SeqFocus
 import Certificate.Lowering.Application
+import Certificate.Lowering.Data
+import Certificate.Lowering.Function
 
 import all Translator.Target.Effect.Declaration
 import all Translator.Target.Effect.Term
@@ -24,22 +25,17 @@ meaning: wherever a term of the covered fragment means a value of Lean at a sema
 lowering gives it an expression, the expression evaluates, in an environment that represents the
 variables of the term, to a value that represents the meaning of the term, given the model of
 JavaScript, the assumption of the rule of every primitive that the term applies, and the
-representation of the declarations of the theory that the term names. It proves as well that the
-component that the simplification of the core selects of a whole built from its components, a field
-of a structure or of a pair that names its fields or an element of a tuple, means what the
-projection means, so that its lowering keeps that meaning.
+representation of the declarations of the theory that the term names.
 
 ## Implementation Notes
 
-Of the rewrites of the simplification, the module proves the selection of a component in general,
-where every structure of the interpretation gives back the values of the fields of the structure it
-builds, as Lean does by the eta rule of structures. The meaning of a term reads the type of each
-subterm, and a rewrite may lose the type of a subterm, as of a function whose binders name none. A
-rewrite inside a term and every other rewrite rest therefore on the certificate of every
-declaration, which the kernel of Lean checks on the simplified body: the function applied at once,
-the copy of a value, the binding that no term reads, the binding of projections, the choice between
-one term twice, the projection that crosses a choice, and the inlined call of a function of the
-theory, whose meaning is the value that the interpretation gives the function rather than its term.
+The meaning of a term reads the type of each subterm, and a rewrite of the simplification may lose
+the type of a subterm, as of a function whose binders name none. Every rewrite of the
+simplification therefore rests on the certificate of each declaration, which the kernel of Lean
+checks on the simplified body: the function applied at once, the copy of a value, the binding that
+no term reads, the choice between one term twice, the projection of a whole of known components,
+and the inlined call of a function of the theory, whose meaning is the value that the
+interpretation gives the function rather than its term.
 -/
 
 @[expose] public section

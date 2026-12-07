@@ -90,6 +90,8 @@ def Term.beta? (binders : List Binder) (body : Term) (arguments : List Term) : O
     | (⟨.name given, _⟩, argument) => some (given, argument)
     | (⟨.unit, _⟩, .unit) => some ("", .unit)
     | _ => none
+  -- Duplicate binder names would let an earlier argument shadow a later one in lookup order.
+  guard (decide ((named.map (·.1)).filter (!·.isEmpty)).Nodup)
   -- A function of the body evaluates an argument that replaces its name at every call.
   let outside := (body.rewrite (fun _ sub ↦ if sub matches .lambda .. then some .unit else none)
     []).names true
@@ -124,13 +126,26 @@ def Simplification.under (simplification : Simplification) (bound : List String)
     !bound.contains entry.1 && !bound.any entry.2.mentions
   { simplification with known := simplification.known.filter visible }
 
+/-- Tells whether the body of a function mentions no type annotation, bundle carrier, functor map,
+or recursive call to {lit}`reference`, and stays within {lit}`limit` nodes when a limit is given. -/
+private def isInlinableBody (reference : Reference) (term : Term) (limit : Option Nat := none) :
+    Bool :=
+  let checked := term.collect (fun _ sub ↦ match sub with
+    | .lambda binders _ result => [result.isSome || binders.any (·.type.isSome)]
+    | .construct _ carrier _ => [carrier.isSome]
+    | .functorMap .. => [true]
+    | .global called _ => [called == reference]
+    | _ => [false]) []
+  limit.all (checked.length ≤ ·) && !checked.any id
+
 /-- Gives the structure that a term is: the structure itself, the value of a variable bound to one,
 or the term of a function of the theory without parameters that gives one. -/
 def Simplification.structure? (simplification : Simplification) : Term → Option Term
   | .bound given => simplification.known.lookup given
   | .global reference [] | .call (.global reference []) [] =>
+    if simplification.inlining.contains reference then none else
     match simplification.functions reference with
-    | some ([], term@(.construct ..)) => some term
+    | some ([], term@(.construct ..)) => if isInlinableBody reference term then some term else none
     | _ => none
   | term@(.construct ..) => some term
   | _ => none
@@ -142,14 +157,8 @@ parameter. -/
 def Simplification.inline? (simplification : Simplification) (reference : Reference)
     (arguments : List Term) : Option Term := do
   let (parameters, term) ← simplification.functions reference
-  guard (!simplification.inlining.contains reference && !arguments.isEmpty)
-  let typed := term.collect (fun _ sub ↦ match sub with
-    | .lambda binders _ result => [result.isSome || binders.any (·.type.isSome)]
-    | .construct _ carrier _ => [carrier.isSome]
-    | .functorMap .. => [true]
-    | .global called _ => [called == reference]
-    | _ => [false]) []
-  guard (typed.length ≤ 256 && !typed.any id)
+  guard (!simplification.inlining.contains reference && !arguments.isEmpty &&
+    isInlinableBody reference term (some 256))
   Term.beta? (parameters.map (⟨.name ·, none⟩)) term arguments
 
 /-- Gives the term of the projection, a field or an element, of a whole whose components the
@@ -187,18 +196,22 @@ def Term.simplify (simplification : Simplification) : Nat → Term → Term
         if body.mentions given then .bind given value body else body
     | term =>
       let term := term.descend fun bound sub _ ↦ again (simplification.under bound) sub
-      let simplified := match term with
-        | .field whole _ | .element whole _ => simplification.project? term whole
-        | .call (.lambda binders body _) arguments => Term.beta? binders body arguments
-        | .primitive .booleanCond [_, whenTrue, whenFalse] =>
-          if whenTrue == whenFalse then some whenTrue else none
-        | .global reference arguments =>
-          if arguments.any (simplification.structure? · |>.isSome) then
-            (simplification.inline? reference arguments).map
-              (again { simplification with inlining := reference :: simplification.inlining })
-          else none
-        | _ => none
-      (simplified.map (again simplification)).getD term
+      match term with
+      | .global reference arguments =>
+        if arguments.any (simplification.structure? · |>.isSome) then
+          match simplification.inline? reference arguments with
+          | some inlined =>
+            again { simplification with inlining := reference :: simplification.inlining } inlined
+          | none => term
+        else term
+      | _ =>
+        let simplified := match term with
+          | .field whole _ | .element whole _ => simplification.project? term whole
+          | .call (.lambda binders body _) arguments => Term.beta? binders body arguments
+          | .primitive .booleanCond [_, whenTrue, whenFalse] =>
+            if whenTrue == whenFalse then some whenTrue else none
+          | _ => none
+        (simplified.map (again simplification)).getD term
 
 /-- Gives the simplification of a term until it holds still, for at most a number of rounds, given
 the parameters and the term of every function of the theory that it may inline. -/

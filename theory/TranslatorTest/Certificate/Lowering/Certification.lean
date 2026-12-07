@@ -1,14 +1,12 @@
 module
 
-public meta import Certificate.Bundle
+public meta import Certificate.Assumption
+public meta import Certificate.Lowering.Fragment
 public meta import Lean.Elab.Term
 public meta import TranslatorTest.RoundTrip.Denotation
-meta import Palette.Operations
-meta import Translator.Fresh
 meta import Translator.Lean.Reify.Declaration
 public meta import Translator.Target.Effect.Module
 public meta import Translator.Target.Effect.Shape
-meta import TypeScript.Print
 import Certificate.Implementation
 
 /-!
@@ -21,21 +19,16 @@ the assumptions and the declarations that the theorem rests on.
 ## Implementation Notes
 
 The theorem instantiates the certificate at the body and the signature of the function, the
-interpretation under which the function of its parameters that the body is means the definition
-it was read from, as the round trip gives it, and the semantic types of the parameters and of the
-result, and closes the conditions of the certificate that the body fixes, that the function of its
-parameters lies in the covered fragment, that it binds no name that the expression of a declaration
-or a constructor may read in its module, that it means the definition, and that no bundled
-structure has a field {lit}`pipe`, which the object of its primitive constructor holds after the
-fields, by the kernel of Lean,
-which reduces them by definition, as the round trip closes the meaning of the body, or, where the
-two steps of an unfold differ by the eta rule of pairs within an option, by the congruence by which
-the round trip closes it. The kernel of Lean does not reduce the equality of two types of the core,
-which the form of the declaration compares, so the theorem takes the form as the translator
-computes it, the semantic type of the last parameter, a stream or a sequence, where a stream pipes
-into the function, and the semantic type of the parameter that a pipe gives apart from those of the
-rest. The check adds the theorem to no environment, so a condition that fails is a type error of
-the kernel.
+the interpretation under which the function of its parameters that the body is means the
+definition it was read from, as the round trip gives it, and the semantic types of the parameters
+and of the result. The kernel of Lean reduces every decidable side condition by {lit}`rfl`: that
+the body lies in the covered fragment, binds no name that a declaration or constructor may read in
+its module, satisfies the calling-form checks for {name}`Translator.Effect.formOf` and
+{name}`Translator.Effect.isUnitParameters`, means the definition (or closes by congruence where an
+unfold step differs by pair eta within an option), and builds no bundled structure with a field
+{lit}`pipe`.
+The check adds the theorem to no environment, so a condition that fails is a type error of the
+kernel.
 
 The assumptions of the rules whose templates are operators or literals of JavaScript are theorems
 of the certificate, so the theorem discharges them by those theorems and rests on the rest alone. A
@@ -120,71 +113,14 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
   let free := Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool)
     (Lean.mkApp3 (Lean.mkConst ``Core.Term.captureFree) interpretation
       (Lean.toExpr (some module)) termExpr)
-  let paramsAndResult := Lean.mkApp (Lean.mkConst ``Core.TypeTerm.parametersAndResult) sigExpr
-  let paramsExpr ← Lean.Meta.mkAppM ``Prod.fst #[paramsAndResult]
-  let resExpr ← Lean.Meta.mkAppM ``Prod.snd #[paramsAndResult]
-  let formExpr := Lean.mkApp2 (Lean.mkConst ``Effect.formOf) paramsExpr resExpr
-  let dualEq ← Lean.Meta.mkEq formExpr (Lean.mkConst ``Effect.FunctionForm.dual)
-  let dualFree ← Lean.Meta.withLocalDeclD `isDual dualEq fun h ↦ do
-    if form == .dual then
-      let body ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.false)
-      Lean.Meta.mkLambdaFVars #[h] body
-    else
-      let reads := Lean.mkApp3 (Lean.mkConst ``Core.Term.readNames) interpretation
-        (Lean.toExpr (some module)) termExpr
-      let containsArgs ← Lean.Meta.mkAppM ``List.contains #[reads, Lean.toExpr "args"]
-      let target ← Lean.Meta.mkEq containsArgs (Lean.mkConst ``Bool.false)
-      let ne ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.false)
-      let body := Lean.mkApp5 (Lean.mkConst ``Certificate.of_form_ne) formExpr
-        (Lean.mkConst ``Effect.FunctionForm.dual) target ne h
-      Lean.Meta.mkLambdaFVars #[h] body
-  let pipeEq ← Lean.Meta.mkEq formExpr (Lean.mkConst ``Effect.FunctionForm.pipeable)
-  let lastExpr ← Lean.Meta.mkAppM ``List.getLast? #[typesExpr]
-  let mkLastEq := fun (ctor : Lean.Name) (it : Lean.Expr) ↦ do
-    Lean.Meta.mkEq lastExpr (← Lean.Meta.mkAppM ``Option.some #[Lean.mkApp (Lean.mkConst ctor) it])
-  let streamPred ← Lean.Meta.withLocalDeclD `item (Lean.mkConst ``Core.SemanticType) fun it ↦ do
-    let l ← mkLastEq ``Core.SemanticType.stream it
-    let r ← mkLastEq ``Core.SemanticType.sequence it
-    Lean.Meta.mkLambdaFVars #[it] (Lean.mkApp2 (Lean.mkConst ``Or) l r)
-  let streamedProof ← Lean.Meta.withLocalDeclD `isPipeable pipeEq fun h ↦ do
-    match form, streamed with
-    | .pipeable, some (isStream, item) =>
-      let itemExpr := Lean.toExpr item
-      let streamEq ← mkLastEq ``Core.SemanticType.stream itemExpr
-      let seqEq ← mkLastEq ``Core.SemanticType.sequence itemExpr
-      let reflLast := Lean.mkApp2 (Lean.mkConst ``Eq.refl [1])
-        (Lean.mkApp (Lean.mkConst ``Option [0]) (Lean.mkConst ``Core.SemanticType)) lastExpr
-      let disj := Lean.mkApp3 (Lean.mkConst (if isStream then ``Or.inl else ``Or.inr))
-        streamEq seqEq reflLast
-      let ex := Lean.mkApp4 (Lean.mkConst ``Exists.intro [1]) (Lean.mkConst ``Core.SemanticType)
-        streamPred itemExpr disj
-      Lean.Meta.mkLambdaFVars #[h] ex
-    | _, _ =>
-      let target :=
-        Lean.mkApp2 (Lean.mkConst ``Exists [1]) (Lean.mkConst ``Core.SemanticType) streamPred
-      let ne ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.false)
-      let body := Lean.mkApp5 (Lean.mkConst ``Certificate.of_form_ne) formExpr
-        (Lean.mkConst ``Effect.FunctionForm.pipeable) target ne h
-      Lean.Meta.mkLambdaFVars #[h] body
-  let isUnitExpr := Lean.mkApp (Lean.mkConst ``Effect.isUnitParameters) paramsExpr
-  let unitEq ← Lean.Meta.mkEq isUnitExpr (Lean.mkConst ``Bool.true)
-  let unitParam ← Lean.Meta.withLocalDeclD `isUnit unitEq fun h ↦ do
-    if Effect.isUnitParameters signature.parametersAndResult.1 then
-      Lean.Meta.mkLambdaFVars #[h] (← Lean.Meta.mkEqRefl typesExpr)
-    else
-      let target ← Lean.Meta.mkEq typesExpr (Lean.toExpr ([Core.SemanticType.unit] : List _))
-      let ne ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.false)
-      let body := Lean.mkApp5 (Lean.mkConst ``Certificate.of_bool_ne) isUnitExpr
-        (Lean.mkConst ``Bool.true) target ne h
-      Lean.Meta.mkLambdaFVars #[h] body
+  let reflTrue ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.true)
   let typed ← Lean.Meta.mkEqRefl (Lean.toExpr types.length)
   let denotation := Lean.mkApp4 (Lean.mkConst ``Core.Term.denote) interpretation
     (Lean.toExpr ([] : Core.Context)) termExpr (Lean.toExpr type)
   let accepts := fun (denotedProof : Lean.Expr) ↦ do
     let proof := Lean.mkAppN (Lean.mkConst ``Certificate.certifies_of_implementationOf)
       #[interpretation, bodyExpr, sigExpr, typesExpr, resultExpr, meaning, writtenExpr,
-        covered, free, dualFree, streamedProof, unitParam, typed, denotedProof,
-        ← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.true)]
+        covered, free, reflTrue, reflTrue, reflTrue, typed, denotedProof, reflTrue]
     kernelAccepts quantified proof
   let declared := match form with
     | .plain => "an arrow function"

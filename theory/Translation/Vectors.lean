@@ -240,11 +240,12 @@ def choiceByDecided : List ℕ :=
       | other => other
     else if _big : 4 < number then number - 4 else number + 1
 
-/-- The first element of the arrays of two lists, their size, their second element, or 9 where
-there is none, and their second element, or the default 0 where there is none. -/
+/-- The first element incremented, the size, the second element or 9 where there is none, and the
+second element or the default 0 where there is none, for arrays including a leading 0. -/
 def arrayGet : List (ℕ × ℕ × ℕ × ℕ) :=
-  [[1, 2, 3], [4]].map fun (numbers : List ℕ) ↦
-    (numbers.toArray[0]!, numbers.toArray.size, numbers.toArray[1]?.getD 9, numbers.toArray[1]!)
+  [[0, 2, 3], [4]].map fun (numbers : List ℕ) ↦
+    (numbers.toArray[0]! + 1, numbers.toArray.size, numbers.toArray[1]?.getD 9,
+      numbers.toArray[1]!)
 
 translation_vector rationalLiteral rationalLiteral
 translation_vector rationalNegate rationalNegate

@@ -214,12 +214,19 @@ partial def expressionOf? (type : Lean.Expr) : Core.Value → OptionT Lean.MetaM
     pure (Lean.mkApp (Lean.mkConst ``Char.ofNat) (Lean.mkRawNatLit value.toNat))
   | .string value => pure (Lean.mkStrLit value)
   | .pair first second => do
+    let .app (.app (.const ``Prod _) firstType) secondType ← Lean.Meta.whnf type | failure
     Lean.Meta.mkAppM ``Prod.mk
-      #[← expressionOf? type.appFn!.appArg! first, ← expressionOf? type.appArg! second]
+      #[← expressionOf? firstType first, ← expressionOf? secondType second]
   | .array elements => do
-    Lean.Meta.mkListLit type.appArg! (← elements.mapM (expressionOf? type.appArg!))
+    match ← Lean.Meta.whnf type with
+    | .app (.const ``List _) elementType =>
+      Lean.Meta.mkListLit elementType (← elements.mapM (expressionOf? elementType))
+    | .app (.const ``Array _) elementType =>
+      Lean.Meta.mkAppM ``List.toArray
+        #[← Lean.Meta.mkListLit elementType (← elements.mapM (expressionOf? elementType))]
+    | _ => failure
   | .structure _ fields => do
-    let .const structureName levels := type | failure
+    let .const structureName levels ← Lean.Meta.whnf type | failure
     let environment ← Lean.getEnv
     guard (Lean.isStructure environment structureName)
     let constructor := Lean.getStructureCtor environment structureName

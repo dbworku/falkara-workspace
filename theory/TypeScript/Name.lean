@@ -37,10 +37,11 @@ def isValidIdentifier (name : String) : Bool :=
       rest.all fun character ↦ character.isAlphanum || character == '_' || character == '$'
   | [] => false
 
-/-- Tells whether a name is forbidden as a local binding in strict-mode JavaScript. -/
+/-- Tells whether a name is forbidden as a local binding in strict-mode JavaScript or would shadow
+the global object {lit}`globalThis`. -/
 def isForbiddenBinder (name : String) : Bool :=
   !isValidIdentifier name || name == "undefined" || name == "arguments" || name == "eval" ||
-    name == "__proto__" || reservedWords.contains name
+    name == "__proto__" || name == "globalThis" || reservedWords.contains name
 
 /-- Gives the words joined in Pascal case, each capitalized. -/
 def pascalCaseOf (words : List String) : String :=

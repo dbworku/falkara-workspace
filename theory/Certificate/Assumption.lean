@@ -16,10 +16,11 @@ import all TypeScript.Template
 # Assumption
 
 The module proves the assumption of every rule of Effect whose template is an operator, a literal,
-or a call of a built-in object of JavaScript from the model alone, but for the sum and the product
-of two natural numbers, which may lie beyond $`2^{53}` where the numbers lie below it, and the
-string of a string followed by a character, which may hold $`2^{32}` code points where the string
-holds fewer, and derives {name}`Translator.Core.Primitive.rationalQuotient` from its component
+or a call of a built-in object of JavaScript from the model alone, but for the sum, the product,
+and the quotient of two natural numbers, which may lie beyond $`2^{53}` where the numbers lie below
+it or divide by non-zero numbers outside the integer arithmetic rules of the model, and the string
+of a string followed by a character, which may hold $`2^{32}` code points where the string holds
+fewer, and derives {name}`Translator.Core.Primitive.rationalQuotient` from its component
 assumptions.
 -/
 

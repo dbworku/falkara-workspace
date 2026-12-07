@@ -153,19 +153,6 @@ theorem evaluatesProperties_of_denoteFields {environment : Environment} {context
     exact ⟨(_, value) :: rest, .cons evaluated evaluatedRest, rfl, represents, representsRest⟩
   | _ :: _, _ :: _, [], _, _, denoted => by cases denoted
 
-/-- A literal object whose properties take distinct names holds every property of the list of its
-properties. -/
-theorem lookup_of_mem {name : String} {value : Value} :
-    ∀ {properties : List (String × Value)}, (properties.map (·.1)).Nodup →
-      (name, value) ∈ properties → properties.lookup name = some value
-  | (first, firstValue) :: rest, distinct, member => by
-    simp only [List.map_cons, List.nodup_cons, List.mem_map] at distinct
-    rcases List.mem_cons.mp member with same | inRest
-    · cases same; simp [List.lookup]
-    · have differ : name ≠ first := fun same ↦ distinct.1 ⟨(name, value), inRest, same⟩
-      simp only [List.lookup, beq_eq_false_iff_ne.mpr differ]
-      exact lookup_of_mem distinct.2 inRest
-
 /-- A value that represents a product that names its fields or a record holds, as the property of
 the name of a field, a value that represents the field. -/
 theorem property_of_field? :

@@ -2,13 +2,13 @@
 
 # Assumptions
 
-The register lists everything that Falkara assumes of Effect: the model of an effect, the rule by which Effect writes every primitive of the core that the translator reads the theory into, and the functions of Effect that a test measures with. The translator writes it from the rules of `Binding/Effect/Rules`, the vectors of `Translation/Vectors`, the model of `Binding/Effect/Model`, and the harness of `Binding/Effect/Harness`, beside the tests of the vectors in `Translation.test.ts`, so it lists every rule, the model, and the harness as the binding states them. The lowering of the core into TypeScript is the translator's own, which its checks test, and lies outside the register.
+The register lists everything that Falkara assumes of Effect: the model of an effect, the rule by which Effect writes every primitive of the core that the translator reads the theory into, and the functions of Effect that a test measures with. The translator writes it from the rules of `Binding/Effect/Rules`, the vectors of `Translation/Vectors`, the model of `Binding/Effect/Model`, and the harness of `Binding/Effect/Harness`, beside the tests of the vectors in `Translation.test.ts`, so it lists every rule, the model, and the harness as the binding states them. The lowering of the core into TypeScript belongs to the translator, which its checks test, and lies outside the register.
 
-A vector is a closed declaration of the theory that applies a primitive, whose value the kernel of Lean computes, and its test compares that value with the value of the expression that the rule writes. It checks the rule at its own values alone, and a stream and a resumption at their first elements, so the vectors test the assumptions and prove none. A template writes the argument at an index as a hole, such as `$0`.
+A vector is a closed declaration of the theory that applies a primitive, whose value the kernel of Lean computes (or the compiled code of Lean where a float rounding is opaque to the kernel), and its test compares that value with the value of the expression that the rule writes. It checks the rule at its own values alone, and a stream and a resumption at their first elements, so the vectors test the assumptions and prove none. A template writes the argument at an index as a hole, such as `$0`.
 
 ## Versions
 
-- Lean `4.36.0`, whose kernel computes the value of every vector
+- Lean `4.36.0`, which computes the value of every vector
 - Mathlib `v4.36.0`, at the commit `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`
 - `effect` as the workspace resolves it, which `vp test` runs the tests of the vectors against, and the floor and the latest of the peer range of every package, which the workflow Conformance runs them against every night and before every release
 
@@ -1029,7 +1029,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `ByteArray.size`
 - Written as: `$0.length`
-- Assumes: `a.length` is the number of the elements of the array `a`
+- Assumes: `a.length` is the number of the elements of the typed array `a`
 - Vectors: `Falkara.Translation.Vectors.byteArray`
 
 ### `byteArrayGet`
@@ -1049,8 +1049,16 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `byteArraySet`
 
 - Read from: `ByteArray.set!`
-- Written as: `$1 < $0.length ? $0.with($1, $2) : $0`
-- Assumes: `i < a.length ? a.with(i, c) : a` is a copy of the typed array `a` that holds `c` at `i`, and `a` where `i` lies beyond its end
+- Written as: `((array: Uint8Array, index: number, value: number): Uint8Array => {
+  if (index < array.length) {
+  const copy = array.slice();
+  copy.set([value], index);
+  return copy;
+  } else {
+  return array;
+  }
+  })($0, $1, $2)`
+- Assumes: a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.byteArray`
 
 ### `floatArrayOfArray`
@@ -1064,7 +1072,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 - Read from: `FloatArray.size`
 - Written as: `$0.length`
-- Assumes: `a.length` is the number of the elements of the array `a`
+- Assumes: `a.length` is the number of the elements of the typed array `a`
 - Vectors: `Falkara.Translation.Vectors.floatArray`
 
 ### `floatArrayGet`
@@ -1084,15 +1092,23 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `floatArraySet`
 
 - Read from: `FloatArray.set!`
-- Written as: `$1 < $0.length ? $0.with($1, $2) : $0`
-- Assumes: `i < a.length ? a.with(i, c) : a` is a copy of the typed array `a` that holds `c` at `i`, and `a` where `i` lies beyond its end
+- Written as: `((array: Float64Array, index: number, value: number): Float64Array => {
+  if (index < array.length) {
+  const copy = array.slice();
+  copy.set([value], index);
+  return copy;
+  } else {
+  return array;
+  }
+  })($0, $1, $2)`
+- Assumes: a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.floatArray`
 
 ### `arrayGet`
 
 - Read from: `GetElem?.getElem!` at `Array`
 - Written as: `$0[$1] ?? $2`
-- Assumes: `xs[i] ?? d` is the element of the array `xs` at `i`, and the default `d` of its elements where `i` lies beyond its end
+- Assumes: `xs[i] ?? d` is the element of the array `xs` at `i`, where no element is `null` or `undefined`, and the default `d` of its elements where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.arrayGet`
 
 ### `arrayGetOption`

@@ -114,20 +114,23 @@ def bindingOf : Core.Pattern → Except Refusal TypeScript.Binding
     return .object [(firstName, ← bindingOf first), (secondName, ← bindingOf second)]
   | .unit => throw .unitComponent
 
+/-- The exclusive upper bound $`2^{53}` on integers that a JavaScript number holds exactly. -/
+abbrev safeIntegerLimit : Nat := 2 ^ 53
+
 /-- Gives the body that an integer of a given magnitude takes as a literal, or refuses where the
 magnitude lies beyond $`2^{53} - 1`, as a number holds every integer up to it alone. -/
 def safeIntegerOf (value : Nat) (literal : TypeScript.Expression) :
     Except Refusal TypeScript.Body :=
-  if value < 2 ^ 53 then pure (.expression literal) else throw (.unsafeInteger value)
+  if value < safeIntegerLimit then pure (.expression literal) else throw (.unsafeInteger value)
 
 mutual
 
 /-- Tells whether TypeScript types a value of a type as the literal it is written as, rather than
-as the type, where a tuple of constants holds it: a boolean, a natural number, a string, a
-character, or a product of which a field is one, as {lit}`[value, true] as const` gives the type
+as the type, where a tuple of constants holds it: a boolean, a number, a string, a character, or a
+product of which a field is one, as {lit}`[value, true] as const` gives the type
 {lit}`readonly [boolean, true]`. -/
 def literalTyped : Core.TypeTerm → Bool
-  | .boolean | .natural | .string | .character => true
+  | .boolean | .natural | .numeric _ | .string | .character => true
   | .product _ fields => literalTypedFields fields
   | _ => false
 
@@ -164,7 +167,8 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   -- A numeral of an integer of fixed size is its remainder by the size, as Lean reads it.
   | .numeral .uint8 value _ => pure (.expression (.literal (.number (value % 2 ^ 8))))
   | .numeral .uint32 value _ => pure (.expression (.literal (.number (value % 2 ^ 32))))
-  | .numeral .integer value exponent => safeIntegerOf value (.numeral value exponent)
+  | .numeral .integer value exponent =>
+    if exponent == 0 then safeIntegerOf value (.numeral value 0) else throw (.unsafeInteger value)
   | .numeral _ mantissa exponent => pure (.expression (.numeral mantissa exponent))
   | .character value => pure (.expression (.literal (.string (String.singleton value))))
   | .text value => pure (.expression (.literal (.string value)))

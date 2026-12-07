@@ -8,6 +8,7 @@ module
 public import Certificate.Bundle
 public import Certificate.Implementation.Curried
 public import Certificate.Implementation.Declaration
+public import Certificate.Lowering
 
 import Certificate.Implementation.Shape
 
@@ -108,7 +109,10 @@ theorem representsFunction_dataLastDenotation_of_implementationOf {context : Eff
         change some (given.length == body.parameters.length - 1) = some true; simp [length]
       · refine evaluatesStatements_unpack host (values := given) body.parameters.tail 0
           (("args", .array given) :: environment) (by simp) ?_ tailNodup (by simp [declaredNames])
-          (by simp [length]) (by rw [List.drop_zero]; exact .return .arrow)
+          (by simp [length])
+          (by
+            rw [List.drop_zero]
+            exact .return (by simp only [declaredNames, mask_nil]; exact .arrow))
         simpa [declaredNames] using fun member ↦ argsAbsent (List.mem_of_mem_tail member)
     · rw [List.lookup, beq_eq_false_iff_ne.mpr (Ne.symm pipedName),
         lookup_zip_reverse_of_not_mem (nameAbsent ∘ List.mem_of_mem_tail)]
@@ -156,16 +160,6 @@ def FormRepresents (form : Effect.FunctionForm) (reference : Reference)
             (.unary piped result) (Represents host representation (.unary piped result))
             (unitLastDenotation (curriedLastDenotation (split ▸ meant)))
 
-/-- Eliminates a false equality between two distinct {name}`Effect.FunctionForm` values. -/
-theorem of_form_ne {f₁ f₂ : Effect.FunctionForm} {P : Prop} (ne : (f₁ == f₂) = false)
-    (eq : f₁ = f₂) : P := by
-  subst eq; cases f₁ <;> cases ne
-
-/-- Eliminates a false equality between two distinct {name}`Bool` values. -/
-theorem of_bool_ne {b₁ b₂ : Bool} {P : Prop} (ne : (b₁ == b₂) = false)
-    (eq : b₁ = b₂) : P := by
-  subst eq; cases b₁ <;> cases ne
-
 /-- Unified form-indexed declaration certificate: proves direct evaluation and, for dual and
 pipeable signatures, the curried and piped overloads directly from {name}`Effect.formOf` computed
 inside the kernel. -/
@@ -176,13 +170,14 @@ theorem certifies_of_implementationOf (interpretation : Interpretation) (body : 
     (written : Lean.Name)
     (covered : body.lambda.covered true = true)
     (free : body.lambda.captureFree interpretation (some written) = true)
-    (dualFree : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
-        .dual →
-      (body.lambda.readNames interpretation (some written)).contains "args" = false)
-    (streamed : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 =
-        .pipeable →
-      ∃ item, types.getLast? = some (.stream item) ∨ types.getLast? = some (.sequence item))
-    (unitParam : Effect.isUnitParameters signature.parametersAndResult.1 = true → types = [.unit])
+    (dualFree : (Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 !=
+        .dual || !(body.lambda.readNames interpretation (some written)).contains "args") = true)
+    (streamed : (Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 !=
+        .pipeable || match types.getLast? with
+          | some (.stream _) | some (.sequence _) => true
+          | _ => false) = true)
+    (unitParam : (!Effect.isUnitParameters signature.parametersAndResult.1 ||
+        match types with | [.unit] => true | _ => false) = true)
     (typed : types.length = body.parameters.length)
     (denoted : Term.denote interpretation [] body.lambda (SemanticType.ofParameters types result) =
       some meaning)
@@ -219,8 +214,21 @@ theorem certifies_of_implementationOf (interpretation : Interpretation) (body : 
       bundle_of_declaresPrimitive host (by grind) (constructed bundle member))
     (fun isDual mem ↦ by
       rw [writtenIn] at mem
-      exact Bool.noConfusion ((List.contains_iff_mem.mpr mem).symm.trans (dualFree isDual)))
-    streamed unitParam typed denoted
+      simp [isDual, mem] at dualFree)
+    (fun isPipe ↦ by
+      simp only [isPipe, bne_self_eq_false, Bool.false_or] at streamed
+      cases hLast : types.getLast? with
+      | none => simp [hLast] at streamed
+      | some last => cases last with
+        | stream item => exact ⟨item, .inl rfl⟩
+        | sequence item => exact ⟨item, .inr rfl⟩
+        | _ => simp [hLast] at streamed)
+    (fun isUnit ↦ by
+      simp only [isUnit, Bool.not_true, Bool.false_or] at unitParam
+      cases types with
+      | nil => cases unitParam
+      | cons head tail => cases head <;> cases tail <;> first | rfl | cases unitParam)
+    typed denoted
   refine ⟨value, declared, represents, ?_⟩
   cases hForm : Effect.formOf signature.parametersAndResult.1 signature.parametersAndResult.2 with
   | plain => trivial

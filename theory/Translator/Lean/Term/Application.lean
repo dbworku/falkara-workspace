@@ -76,7 +76,7 @@ def applicationOf (context : TermContext) (fuel : Nat) (expected : Option Lean.E
         if index ≥ branches then
           if let some (.forallE _ proposition codomain _) := domain then
             if ← Lean.Meta.isProp proposition then
-              let .lam _ _ body _ := argument | refuse (.proofBranch expression)
+              let .lam _ _ body _ := argument.consumeMData | refuse (.proofBranch expression)
               if body.hasLooseBVar 0 then refuse (.proofBranch expression)
               return (body.lowerLooseBVars 1 1, expected.orElse fun _ ↦
                 if codomain.hasLooseBVar 0 then none else some (codomain.lowerLooseBVars 1 1))

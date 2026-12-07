@@ -47,9 +47,9 @@ the right side of the equation by its denotation, as a function of the morphism 
 the action of the composite of two functors, whose object applies two functors that are type
 parameters, which no semantic type reads. The printer prints that action back into Lean as a
 function of the morphism and the value, and it closes against the right side of the equation by
-{tactic}`rfl`, and the equation itself closes against the functor of Mathlib by {tactic}`rfl`. The
-printer closes every body that the denotation does not cover in the same way, with the reason why
-the denotation does not cover it, which no body of the three packages is.
+{tactic}`rfl`, and the equation itself closes against the functor of Mathlib by {tactic}`rfl`.
+{lit}`TranslatorTest.RoundTrip.Body` checks the function bodies across the packages in the same
+way.
 
 ## Implementation Notes
 

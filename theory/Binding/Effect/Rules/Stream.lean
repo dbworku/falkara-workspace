@@ -26,9 +26,9 @@ The accumulating map and the scan of a stream take the stream first, their state
 capture-free thunk {lit}`() => state`, and a step of both parameters at once. The accumulating map
 of Effect gives the next state before the list of the outputs, so the step of the theory composes
 with a closed adapter, {lit}`([output, next]) => [next, [output]] as const`. Upon a stream that
-ends, both are assumed to give the prefix that the theory states upon every stream that opens with
-the elements of the stream, {lit}`Stream'.take_mapAccum_append` and {lit}`Stream'.take_scanl_append`,
-and to end after it, which no vector checks.
+ends, both are assumed to give the prefix that the theory states upon every stream that opens
+with the elements of the stream, {lit}`Stream'.take_mapAccum_append` and
+{lit}`Stream'.take_scanl_append`, and to end after it, which no vector checks.
 
 The first element and the rest of a sequence have no rule, as a stream of Effect gives them only by
 an effect, and the equation of a sequence takes the default of the option of its step instead.
@@ -82,8 +82,8 @@ end Template
 
 open Template
 
-/-- Gives the rule by which Effect implements a primitive of the streams, the sequences, the sums, the
-computations, and the resumptions, and a rule given otherwise. -/
+/-- Gives the rule by which Effect implements a primitive of the streams, the sequences, the sums,
+the computations, and the resumptions, and a rule given otherwise. -/
 def streamRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
   | .streamMap => .implemented (call "Stream" "map" [.argument 1, .argument 0])
       (.assumption "`Stream.map(s, f)` gives `f` of every element of `s`, in order")

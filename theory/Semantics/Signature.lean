@@ -21,9 +21,9 @@ A primitive means the value of Lean that its meaning gives at the types of the t
 proposition that stands for a boolean, whether a natural number is at most another, means the
 boolean that decides it, as the reading decides again every proposition that stands for a boolean.
 An operation of a monad and a stream in a monad mean their values at the monad that the
-interpretation gives, with its instance. A list holds a value by the equality of Lean of a rational
-number, a string, a boolean, a character, or a natural number alone, as Lean synthesizes another
-equality for every other type.
+interpretation gives, with its instance. A list holds a value by the equality of Lean of a string,
+a boolean, a character, or a natural number alone, as JavaScript compares array elements by
+identity rather than structural equality on rational numbers or other values.
 -/
 
 @[expose] public section

@@ -16,7 +16,7 @@ as a stream of Effect, a product, a function type, with the name Lean gives
 a parameter that the source leaves unnamed, a function type with implicit type parameters, a
 declaration that the theory gives a counterpart in TypeScript, and a structure with type parameters
 applied to its arguments take their types, while a declaration without a counterpart in TypeScript
-and a type of any other form, such as a sum, take none. The checks compare as well the schemas of
+and a dependent family take none. The checks compare as well the schemas of
 Effect that the types of data take: a rational number, an option, an array, a list, and a
 structure that the theory gives a counterpart in TypeScript take their schemas, while a function
 type, a structure with type parameters, and a type of any other form take none. The checks compare
@@ -100,8 +100,9 @@ def genericFunction {X Y : Type} (morphism : X → Y) (value : X) : Y :=
 #guard_msgs in
 #eval show Lean.MetaM String from do
   Lean.Meta.withLocalDeclD `P
-      (Lean.mkForall `value .default (Lean.mkConst ``Rat) (Lean.mkSort Lean.Level.one)) fun family ↦ Lean.Meta.withLocalDeclD `x (Lean.mkConst ``Rat) fun value ↦
-      Translator.typeOf .anonymous (Lean.mkApp family value)
+      (Lean.mkForall `value .default (Lean.mkConst ``Rat) (Lean.mkSort Lean.Level.one))
+      fun family ↦ Lean.Meta.withLocalDeclD `x (Lean.mkConst ``Rat) fun value ↦
+        Translator.typeOf .anonymous (Lean.mkApp family value)
 
 /-- info: "Result.Result<Rational.Rational, string>" -/
 #guard_msgs in
