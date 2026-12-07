@@ -38,6 +38,9 @@ def threeLiterals : List TypeScript.Expression :=
 def threeUnion : TypeScript.TypeExpression :=
   .union ([0, 1, 2].map (.literal ∘ .number))
 
+/-- The names that a test binds and calls itself, which no name of its terms takes. -/
+def testNames : List String := ["actual", "expected", "expect", "it"]
+
 /-- Gives a Vitest assertion statement {lit}`expect(actual).<matcher>(expected)`. -/
 def expectCall (actual : TypeScript.Expression) (matcher : String)
     (expected : TypeScript.Expression) : TypeScript.Statement :=

@@ -82,6 +82,7 @@ theorem sound_of_lowerBody {lowering : Effect.TermContext} (readers : lowering.r
       represents this argument x extra argumentRepresents
   | .number _ | .text _ | .character _ | .unit => fun _ _ covered lowered ↦ by
     simp only [Term.covered, decide_eq_true_eq] at covered
+    simp only [Effect.lowerBody, Effect.safeIntegerOf, covered] at lowered
     cases lowered
     refine lowers_expression host representation ?_
     intro _ _ _ _ _ _ type meaning denoted

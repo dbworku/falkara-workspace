@@ -9,7 +9,7 @@ module
 public import Core.Specification
 public import Translator.Target.Effect.Term
 
-import Binding.Effect.Harness
+import Translator.Target.Effect.Test.Draw
 import TypeScript.Imports
 
 /-!
@@ -57,7 +57,7 @@ def vectorTestOf (context : TermContext) (name : String) (documentation : Core.D
     (term : Core.Term) (expected : Core.Expected) : Except Refusal TypeScript.Statement := do
   -- The statements of the term run in the block of the test, beside the names that the test binds
   -- and calls.
-  unless ownNames ["actual", "expected", "expect", "it"] term do throw .forbiddenBinder
+  unless ownNames testNames term do throw .forbiddenBinder
   let body ← lowerBody context term
   let constructorOf := fun (declaration : Core.Reference) ↦
     TypeScript.Expression.symbol (packageOf context.theory declaration

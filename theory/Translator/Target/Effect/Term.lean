@@ -114,6 +114,12 @@ def bindingOf : Core.Pattern → Except Refusal TypeScript.Binding
     return .object [(firstName, ← bindingOf first), (secondName, ← bindingOf second)]
   | .unit => throw .unitComponent
 
+/-- Gives the body that an integer of a given magnitude takes as a literal, or refuses where the
+magnitude lies beyond $`2^{53} - 1`, as a number holds every integer up to it alone. -/
+def safeIntegerOf (value : Nat) (literal : TypeScript.Expression) :
+    Except Refusal TypeScript.Body :=
+  if value < 2 ^ 53 then pure (.expression literal) else throw (.unsafeInteger value)
+
 mutual
 
 /-- Tells whether TypeScript types a value of a type as the literal it is written as, rather than
@@ -154,14 +160,11 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .bound name => pure (.expression ((context.readers.lookup name).getD (.identifier name)))
   | .sample name => pure (.expression (.identifier name))
   | .natural value => pure (.expression (.literal (.bigInt value)))
-  | .number value => pure (.expression (.literal (.number value)))
+  | .number value => safeIntegerOf value (.literal (.number value))
   -- A numeral of an integer of fixed size is its remainder by the size, as Lean reads it.
   | .numeral .uint8 value _ => pure (.expression (.literal (.number (value % 2 ^ 8))))
   | .numeral .uint32 value _ => pure (.expression (.literal (.number (value % 2 ^ 32))))
-  -- An integer is a number, which holds every integer up to 2^53 - 1 alone.
-  | .numeral .integer value exponent =>
-    if value < 2 ^ 53 then pure (.expression (.numeral value exponent))
-    else throw (.unsafeInteger value)
+  | .numeral .integer value exponent => safeIntegerOf value (.numeral value exponent)
   | .numeral _ mantissa exponent => pure (.expression (.numeral mantissa exponent))
   | .character value => pure (.expression (.literal (.string (String.singleton value))))
   | .text value => pure (.expression (.literal (.string value)))

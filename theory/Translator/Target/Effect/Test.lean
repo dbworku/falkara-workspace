@@ -55,7 +55,8 @@ namespace Translator.Effect
 /-- Gives the test of {lit}`@effect/vitest` that a specification takes, with its documentation
 comment, given the functions that the modules of the package declare, by their modules and their
 names, among which a test at the monad of Effect finds a function at that monad, or refuses where
-the rule of a primitive names an argument that an application does not give. -/
+the rule of a primitive names an argument that an application does not give or the test declares a
+name twice or a name that it binds or calls. -/
 def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
     (functions : List (Lean.Name × String) := []) : Except Refusal TypeScript.Statement := do
   let readers := specification.variables.filterMap fun
@@ -89,8 +90,10 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
   let systemNames := specification.variables.filterMap fun
     | .system name .. => some name
     | _ => none
-  let kept := ["actual", "expected", "expect", "it"] ++ arbitraries.map (·.1) ++ systemNames ++
-    specification.haves.map (·.1)
+  let kept : List String :=
+    testNames ++ arbitraries.map (·.1) ++ systemNames ++ specification.haves.map (·.1)
+  -- The test declares every variable and every `have` beside the names that it binds and calls.
+  unless decide kept.Nodup do throw .forbiddenBinder
   let (hypotheses, haves, left, right) := (show StateM (List String) _ from do
     let hypotheses ← specification.hypotheses.mapM fun hypothesis ↦ do
       return { hypothesis with
