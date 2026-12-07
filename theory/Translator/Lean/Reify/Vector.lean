@@ -9,7 +9,6 @@ public import Core.Specification
 public import Lean.Meta.Basic
 
 import Lean.Meta.Eval
-import Translator.Lean.Evaluate
 import Translator.Lean.Term
 
 /-!

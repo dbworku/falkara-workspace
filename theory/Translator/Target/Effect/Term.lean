@@ -7,7 +7,6 @@ module
 
 public import Translator.Refusal
 public import Translator.Target.Effect.Declaration
-public import TypeScript.Name
 
 import Binding.Effect.Rules
 import Translator.Path

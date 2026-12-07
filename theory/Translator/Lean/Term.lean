@@ -5,15 +5,13 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import Core.Declaration
 public import Lean.Meta.WHNF
 public import Translator.Lean.Reify
-public import Translator.Refusal
 
 import Lean.Meta.Match.MatcherApp.Basic
-import Translator.Fresh
-import Translator.Lean.Evaluate
 import Translator.Lean.Reify.Declaration
+public import Translator.Fresh
+public import Translator.Lean.Evaluate
 
 /-!
 # Term

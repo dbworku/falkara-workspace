@@ -5,11 +5,8 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import Core.Declaration
-public import Translator.Refusal
 public import Translator.Target.Effect.Shape
 public import Translator.Target.Effect.Term
-public import Translator.Target.Effect.Type
 
 /-!
 # Body

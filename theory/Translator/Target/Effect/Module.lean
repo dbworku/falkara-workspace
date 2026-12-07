@@ -11,8 +11,6 @@ public import Translator.Target.Effect.Type
 
 import Translator.Fresh
 import Translator.Target.Effect.Body
-import Translator.Target.Effect.Shape
-import Translator.Target.Effect.Term
 
 /-!
 # Module

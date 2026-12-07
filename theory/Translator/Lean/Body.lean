@@ -7,10 +7,9 @@ module
 
 public import Lean.Meta.Basic
 public import Translator.Lean.Elaborate.Type
-public import Translator.Lean.Term
 
-import Translator.Fresh
-import Translator.Lean.Reify.Declaration
+public import Core.Declaration
+import Translator.Lean.Term
 
 /-!
 # Body

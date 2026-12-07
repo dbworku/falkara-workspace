@@ -6,7 +6,6 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Translation.Rule
-public import TypeScript.Template
 
 import Binding.Effect.Harness
 import Binding.Effect.Rules

@@ -6,9 +6,7 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Certificate.Bundle
-public import Certificate.Lowering
 public import Translator.Target.Effect.Body
-public import Translator.Target.Effect.Shape
 
 import Batteries.Tactic.SeqFocus
 import all Translator.Target.Effect.Body
