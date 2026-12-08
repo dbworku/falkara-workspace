@@ -1418,7 +1418,7 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   while ($k0_cursor < $k0_end) {
   const $k0_found = $k0_bytes.indexOf($2($k0_s), $k0_cursor);
   if ($k0_found < 0) {
-  return $4($k0_s);
+  $k0_cursor = $k0_end;
   } else {
   {
   const $k0_s$next = $3($k0_s, $k0_found);
@@ -1431,6 +1431,390 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   })()`
 - Assumes: indexOf skips precisely the bytes on which the state transition is the identity
 - Vectors: `Falkara.Translation.Vectors.byteTransitions`
+
+### `samplesOfArray`
+
+- Read from: `Falkara.Kernel.Samples.mk`
+- Written as: `$0`
+- Assumes: a binary64 array is a read-only sample view
+- Vectors: `Falkara.Translation.Vectors.denseObservations`
+
+### `sampleGet`
+
+- Read from: `Falkara.Kernel.Samples.get`
+- Written as: `$0[$1] ?? 0`
+- Assumes: a missing sample reads as zero
+- Vectors: `Falkara.Translation.Vectors.denseObservations`
+
+### `foldByteSet`
+
+- Read from: `Falkara.Kernel.foldByteSet`
+- Written as: `(() => {
+  const $k0_bytes = $0;
+  const $k0_probe = $1;
+  const $k0_end = $k0_bytes.length;
+  const $k0_last = $k0_end - 1;
+  const $k0_memo = new globalThis.Uint32Array(256);
+  let $k0_pos = 0;
+  let $k0_s = $2;
+  while ($k0_pos < $k0_end) {
+  if ($k0_pos < $k0_last) {
+  const $k0_set = $3($k0_s);
+  const $k0_limit = globalThis.Math.min($k0_last, $k0_pos + $k0_probe);
+  if ($k0_set.length === 3) {
+  const $k0_key0 = $k0_set[0]!;
+  const $k0_key1 = $k0_set[1]!;
+  const $k0_key2 = $k0_set[2]!;
+  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && ($k0_bytes[$k0_pos]! !== $k0_key1 && $k0_bytes[$k0_pos]! !== $k0_key2))) {
+  $k0_pos = $k0_pos + 1;
+  }
+  } else {
+  while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+  $k0_pos = $k0_pos + 1;
+  }
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  let $k0_least = $k0_last;
+  for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
+  const $k0_key = $k0_set[$k0_j]!;
+  let $k0_hit = $k0_memo[$k0_key]!;
+  if ($k0_pos === 0 || $k0_hit < $k0_pos) {
+  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+  $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
+  $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+  }
+  if ($k0_hit < $k0_least) {
+  $k0_least = $k0_hit;
+  }
+  }
+  $k0_pos = $k0_least;
+  }
+  }
+  const $k0_byte = $k0_bytes[$k0_pos]!;
+  {
+  const $k0_s$next = $4($k0_s, $k0_pos, $k0_byte);
+  $k0_s = $k0_s$next;
+  }
+  $k0_pos = $k0_pos + 1;
+  }
+  return $5($k0_s);
+  })()`
+- Assumes: a cached search finds the earliest active byte or the final position
+- Vectors: `Falkara.Translation.Vectors.byteSetObservations`
+
+### `byteRecords`
+
+- Read from: `Falkara.Kernel.byteRecords`
+- Written as: `(() => {
+  const $k0_bytes = $0;
+  const $k0_probe = $1;
+  const $k0_end = $k0_bytes.length;
+  const $k0_last = $k0_end - 1;
+  const $k0_memo = new globalThis.Uint32Array(256);
+  let $k0_pos = 0;
+  let $k0_s = $2;
+  const $k0_out = new globalThis.Uint32Array($k0_end * 3);
+  let $k0_used = 0;
+  while ($k0_pos < $k0_end) {
+  if ($k0_pos < $k0_last) {
+  const $k0_set = $3($k0_s);
+  const $k0_limit = globalThis.Math.min($k0_last, $k0_pos + $k0_probe);
+  if ($k0_set.length === 3) {
+  const $k0_key0 = $k0_set[0]!;
+  const $k0_key1 = $k0_set[1]!;
+  const $k0_key2 = $k0_set[2]!;
+  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && ($k0_bytes[$k0_pos]! !== $k0_key1 && $k0_bytes[$k0_pos]! !== $k0_key2))) {
+  $k0_pos = $k0_pos + 1;
+  }
+  } else {
+  while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+  $k0_pos = $k0_pos + 1;
+  }
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  let $k0_least = $k0_last;
+  for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
+  const $k0_key = $k0_set[$k0_j]!;
+  let $k0_hit = $k0_memo[$k0_key]!;
+  if ($k0_pos === 0 || $k0_hit < $k0_pos) {
+  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+  $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
+  $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+  }
+  if ($k0_hit < $k0_least) {
+  $k0_least = $k0_hit;
+  }
+  }
+  $k0_pos = $k0_least;
+  }
+  }
+  const $k0_byte = $k0_bytes[$k0_pos]!;
+  if ($5($k0_s, $k0_pos, $k0_byte)) {
+  const $k0_record = $6($k0_s, $k0_pos, $k0_byte);
+  $k0_out[$k0_used] = $k0_record[0]!;
+  $k0_out[$k0_used + 1] = $k0_record[1]![0]!;
+  $k0_out[$k0_used + 2] = $k0_record[1]![1]!;
+  $k0_used = $k0_used + 3;
+  }
+  {
+  const $k0_s$next = $4($k0_s, $k0_pos, $k0_byte);
+  $k0_s = $k0_s$next;
+  }
+  $k0_pos = $k0_pos + 1;
+  }
+  return $k0_out.subarray(0, $k0_used);
+  })()`
+- Assumes: at most three owned words are appended per visited byte
+- Vectors: `Falkara.Translation.Vectors.recordObservations`
+
+### `denseRows`
+
+- Read from: `Falkara.Kernel.denseRows`
+- Written as: `(() => {
+  const $k0_rows = $0;
+  const $k0_width = $1;
+  return ($k0_source: Float32Array | Float64Array, $k0_out: Float64Array, $k0_scratch: Float64Array, $k0_report: ((reason: string, operand: number) => void) | undefined) => {
+  globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+  if ($k0_out.length < $k0_rows * $k0_width) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('output capacity');
+  }
+  return $k0_report('output capacity', 0);
+  }
+  if ($k0_source.buffer === $k0_out.buffer && ($k0_source.byteLength && ($k0_out.byteLength && ($k0_source.byteOffset < $k0_out.byteOffset + $k0_out.byteLength && $k0_out.byteOffset < $k0_source.byteOffset + $k0_source.byteLength)))) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('overlapping views');
+  }
+  return $k0_report('overlapping views', 0);
+  }
+  for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+  const $k0_base = $k0_row * $k0_width;
+  const $k0_extent = $2($k0_source, $k0_row);
+  const $k0_count = globalThis.Math.trunc($k0_extent);
+  if (!(0 <= $k0_count && $k0_count <= $k0_width)) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('invalid extent');
+  }
+  return $k0_report('invalid extent', $k0_extent);
+  }
+  let $k0_acc = 0;
+  for (let $k0_i = 0; $k0_i < $k0_count; $k0_i += 1) {
+  const $k0_delta = $3($k0_source, $k0_row, $k0_i);
+  const $k0_pair = $4($k0_acc, $k0_delta);
+  const $k0_next = $k0_pair[0]!;
+  const $k0_cell = $k0_pair[1]![0]!;
+  if (!$k0_pair[1]![1]!) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('invalid cell');
+  }
+  return $k0_report('invalid cell', $k0_next);
+  }
+  $k0_acc = $k0_next;
+  $k0_out[$k0_base + $k0_i] = $k0_cell;
+  }
+  if ($k0_count < $k0_width) {
+  $k0_out.fill(0, $k0_base + $k0_count, $k0_base + $k0_width);
+  }
+  }
+  };
+  })()`
+- Assumes: disjoint row writes preserve binary64 cells and stop at the first fault
+- Vectors: `Falkara.Translation.Vectors.denseObservations`
+
+### `scatterRows`
+
+- Read from: `Falkara.Kernel.scatterRows`
+- Written as: `(() => {
+  const $k0_rows = $0;
+  const $k0_width = $1;
+  const $k0_work = $2;
+  const $k0_updates = $3;
+  return ($k0_source: Float32Array | Float64Array, $k0_out: Float64Array, $k0_scratch: Float64Array, $k0_report: ((reason: string, operand: number) => void) | undefined) => {
+  globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+  if ($k0_out.length < $k0_rows * $k0_width) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('output capacity');
+  }
+  return $k0_report('output capacity', 0);
+  }
+  if ($k0_source.buffer === $k0_out.buffer && ($k0_source.byteLength && ($k0_out.byteLength && ($k0_source.byteOffset < $k0_out.byteOffset + $k0_out.byteLength && $k0_out.byteOffset < $k0_source.byteOffset + $k0_source.byteLength)))) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('overlapping views');
+  }
+  return $k0_report('overlapping views', 0);
+  }
+  globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_scratch.buffer);
+  if ($k0_scratch.length < $k0_work || $k0_work < $k0_width) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('scratch capacity');
+  }
+  return $k0_report('scratch capacity', 0);
+  }
+  if ($k0_source.buffer === $k0_scratch.buffer && ($k0_source.byteLength && ($k0_scratch.byteLength && ($k0_source.byteOffset < $k0_scratch.byteOffset + $k0_scratch.byteLength && $k0_scratch.byteOffset < $k0_source.byteOffset + $k0_source.byteLength))) || $k0_out.buffer === $k0_scratch.buffer && ($k0_out.byteLength && ($k0_scratch.byteLength && ($k0_out.byteOffset < $k0_scratch.byteOffset + $k0_scratch.byteLength && $k0_scratch.byteOffset < $k0_out.byteOffset + $k0_out.byteLength)))) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('overlapping views');
+  }
+  return $k0_report('overlapping views', 0);
+  }
+  for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+  const $k0_base = $k0_row * $k0_width;
+  $k0_scratch.fill(0, 0, $k0_work);
+  for (let $k0_j = 0; $k0_j < $k0_updates; $k0_j += 1) {
+  const $k0_slot = globalThis.Math.floor($4($k0_source, $k0_row, $k0_j));
+  if (!(0 <= $k0_slot && $k0_slot < $k0_work)) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('invalid slot');
+  }
+  return $k0_report('invalid slot', 0);
+  }
+  $k0_scratch[$k0_slot] = $k0_scratch[$k0_slot]! + $5($k0_source, $k0_row, $k0_j);
+  }
+  let $k0_acc = 0;
+  for (let $k0_i = 0; $k0_i < $k0_width; $k0_i += 1) {
+  const $k0_delta = $k0_scratch[$k0_i]!;
+  const $k0_pair = $6($k0_acc, $k0_delta);
+  const $k0_next = $k0_pair[0]!;
+  const $k0_cell = $k0_pair[1]![0]!;
+  if (!$k0_pair[1]![1]!) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('invalid cell');
+  }
+  return $k0_report('invalid cell', $k0_next);
+  }
+  $k0_acc = $k0_next;
+  $k0_out[$k0_base + $k0_i] = $k0_cell;
+  }
+  }
+  };
+  })()`
+- Assumes: checked scatter updates reuse disjoint scratch and preserve the fault prefix
+- Vectors: `Falkara.Translation.Vectors.scatterObservations`
+
+### `writtenCells`
+
+- Read from: `Falkara.Kernel.writtenCells`
+- Written as: `(() => {
+  const $k0_writer = $0;
+  const $k0_source = $1;
+  const $k0_out = new globalThis.Float64Array($2);
+  const $k0_work = new globalThis.Float64Array($3);
+  $k0_writer($k0_source, $k0_out, $k0_work, () => {
+  });
+  return $k0_out;
+  })()`
+- Assumes: the fresh destination contains the completed writes before the first fault
+- Vectors: `Falkara.Translation.Vectors.denseObservations`
+
+### `recordWriter`
+
+- Read from: `Falkara.Kernel.recordWriter`
+- Written as: `(() => {
+  return ($k0_input: Uint8Array, $k0_sink: Uint32Array, $k0_report: ((reason: string) => void) | undefined) => {
+  const $k0_bytes = $k0_input;
+  const $k0_probe = $0;
+  const $k0_end = $k0_bytes.length;
+  const $k0_last = $k0_end - 1;
+  const $k0_memo = new globalThis.Uint32Array(256);
+  let $k0_pos = 0;
+  let $k0_s = $1;
+  const $k0_out = $k0_sink;
+  globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+  let $k0_used = 0;
+  if ($k0_bytes.buffer === $k0_out.buffer && ($k0_bytes.byteLength && ($k0_out.byteLength && ($k0_bytes.byteOffset < $k0_out.byteOffset + $k0_out.byteLength && $k0_out.byteOffset < $k0_bytes.byteOffset + $k0_bytes.byteLength)))) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('overlapping views');
+  }
+  $k0_report('overlapping views');
+  return [$k0_used / 3, $7($k0_s)] as const;
+  }
+  while ($k0_pos < $k0_end) {
+  if ($k0_pos < $k0_last) {
+  const $k0_set = $2($k0_s);
+  const $k0_limit = globalThis.Math.min($k0_last, $k0_pos + $k0_probe);
+  if ($k0_set.length === 3) {
+  const $k0_key0 = $k0_set[0]!;
+  const $k0_key1 = $k0_set[1]!;
+  const $k0_key2 = $k0_set[2]!;
+  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && ($k0_bytes[$k0_pos]! !== $k0_key1 && $k0_bytes[$k0_pos]! !== $k0_key2))) {
+  $k0_pos = $k0_pos + 1;
+  }
+  } else {
+  while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+  $k0_pos = $k0_pos + 1;
+  }
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  let $k0_least = $k0_last;
+  for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
+  const $k0_key = $k0_set[$k0_j]!;
+  let $k0_hit = $k0_memo[$k0_key]!;
+  if ($k0_pos === 0 || $k0_hit < $k0_pos) {
+  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+  $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
+  $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+  }
+  if ($k0_hit < $k0_least) {
+  $k0_least = $k0_hit;
+  }
+  }
+  $k0_pos = $k0_least;
+  }
+  }
+  const $k0_byte = $k0_bytes[$k0_pos]!;
+  const $k0_event = $3($k0_s, $k0_pos, $k0_byte);
+  if ($5($k0_s, $k0_pos, $k0_event)) {
+  if ($k0_out.length < $k0_used + 3) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('record capacity');
+  }
+  $k0_report('record capacity');
+  return [$k0_used / 3, $7($k0_s)] as const;
+  }
+  const $k0_record = $6($k0_s, $k0_pos, $k0_event);
+  $k0_out[$k0_used] = $k0_record[0]!;
+  $k0_out[$k0_used + 1] = $k0_record[1]![0]!;
+  $k0_out[$k0_used + 2] = $k0_record[1]![1]!;
+  $k0_used = $k0_used + 3;
+  }
+  {
+  const $k0_s$next = $4($k0_s, $k0_pos, $k0_event);
+  $k0_s = $k0_s$next;
+  }
+  $k0_pos = $k0_pos + 1;
+  }
+  return [$k0_used / 3, $7($k0_s)] as const;
+  };
+  })()`
+- Assumes: a disjoint sink receives only complete checked triples in input order
+- Vectors: `Falkara.Translation.Vectors.partialRecords`
+
+### `writtenWords`
+
+- Read from: `Falkara.Kernel.writtenWords`
+- Written as: `(() => {
+  const $k0_writer = $0;
+  const $k0_input = $1;
+  const $k0_sink = new globalThis.Uint32Array($2);
+  $k0_writer($k0_input, $k0_sink, () => {
+  });
+  return $k0_sink;
+  })()`
+- Assumes: fresh word storage exposes the prefix written before a capacity fault
+- Vectors: `Falkara.Translation.Vectors.partialRecords`
+
+### `wordOfFloat`
+
+- Read from: `Falkara.Kernel.wordOfFloat`
+- Written as: `$0 >>> 0`
+- Assumes: unsigned shift by zero selects the low word of the truncated binary64 operand
+- Vectors: `Falkara.Translation.Vectors.floatWords`
+
+### `floatIsInt32`
+
+- Read from: `Falkara.Kernel.isInt32`
+- Written as: `($0 | 0) === $0`
+- Assumes: signed word conversion preserves exactly the signed 32-bit integers
+- Vectors: `Falkara.Translation.Vectors.floatWords`
 
 ## Structural rules
 

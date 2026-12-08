@@ -243,7 +243,7 @@ error: An erasure keeps one of the 2 arguments of the application, so its index 
 translation_rule Checks.scale 2 at Int erase 2
 
 /--
-error: `rationals` is no former, as the formers are `rational`, `string`, `boolean`, `unit`, `option`, `array`, `stream`, `sequence`, `product`, `sum`, `reader`, `except`, `identity`, `monadicStream`, `resumption`, `monadicResumption`, `character`, `natural`, `integer`, `uint8`, `uint32`, `float`, `byteArray`, `floatArray`, `int32`, `float32`, `int32Array`, `uint32Array`, `float32Array`.
+error: `rationals` is no former, as the formers are `rational`, `string`, `boolean`, `unit`, `option`, `array`, `stream`, `sequence`, `product`, `sum`, `reader`, `except`, `identity`, `monadicStream`, `resumption`, `monadicResumption`, `character`, `natural`, `integer`, `uint8`, `uint32`, `float`, `byteArray`, `floatArray`, `int32`, `float32`, `int32Array`, `uint32Array`, `float32Array`, `samples`, `float64Writer`, `recordWriter`.
 -/
 #guard_msgs in
 translation_rule Checks.scale 0 type rationals

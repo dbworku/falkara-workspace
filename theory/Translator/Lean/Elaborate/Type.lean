@@ -135,7 +135,7 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
       | none => throw (.foreignMonadicResumption monad.source)
     | some former, [] =>
       if former matches .integer | .uint8 | .uint32 | .float | .float32 | .int32 | .byteArray | .floatArray
-          | .uint32Array | .int32Array | .float32Array then
+          | .uint32Array | .int32Array | .float32Array | .samples | .float64Writer | .recordWriter then
         pure (.numeric former)
       else throw (.notExported name)
     | _, _ => throw (.notExported name)

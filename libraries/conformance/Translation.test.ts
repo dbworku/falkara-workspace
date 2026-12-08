@@ -5988,7 +5988,7 @@ describe('Translation', () => {
         while ($k0_cursor < $k0_end) {
           const $k0_found = $k0_bytes.indexOf(($k0_s_0 % 2) & 255, $k0_cursor);
           if ($k0_found < 0) {
-            return $k0_s_0 + $k0_s_1;
+            $k0_cursor = $k0_end;
           } else {
             {
               const $k0_s_0$next = $k0_s_0 + 1;
@@ -6003,6 +6003,784 @@ describe('Translation', () => {
       })();
     });
     const expected = [0, 1, 8, 11];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that a binary64 array is a read-only sample view. */
+  it('samplesOfArray', () => {
+    const actual = [0, 1].map((i: number) => {
+      const src = Float64Array.from([4294967296.5, -1]);
+      const op = (() => {
+        const $k0_rows = 1;
+        const $k0_width = 2;
+        return (
+          $k0_source: Float32Array | Float64Array,
+          $k0_out: Float64Array,
+          $k0_scratch: Float64Array,
+          $k0_report: ((reason: string, operand: number) => void) | undefined,
+        ) => {
+          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+          if ($k0_out.length < $k0_rows * $k0_width) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('output capacity');
+            }
+            return $k0_report('output capacity', 0);
+          }
+          if (
+            $k0_source.buffer === $k0_out.buffer &&
+            $k0_source.byteLength &&
+            $k0_out.byteLength &&
+            $k0_source.byteOffset < $k0_out.byteOffset + $k0_out.byteLength &&
+            $k0_out.byteOffset < $k0_source.byteOffset + $k0_source.byteLength
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('overlapping views');
+            }
+            return $k0_report('overlapping views', 0);
+          }
+          for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+            const $k0_base = $k0_row * $k0_width;
+            const $k0_extent = 2;
+            const $k0_count = Math.trunc($k0_extent);
+            if (!(0 <= $k0_count && $k0_count <= $k0_width)) {
+              if ($k0_report === undefined) {
+                throw new globalThis.RangeError('invalid extent');
+              }
+              return $k0_report('invalid extent', $k0_extent);
+            }
+            let $k0_acc = 0;
+            for (let $k0_i = 0; $k0_i < $k0_count; $k0_i += 1) {
+              const $k0_delta = $k0_source[$k0_i] ?? 0;
+              const $k0_next = $k0_delta;
+              const $k0_cell = $k0_delta;
+              if (!(0 <= $k0_delta)) {
+                if ($k0_report === undefined) {
+                  throw new globalThis.RangeError('invalid cell');
+                }
+                return $k0_report('invalid cell', $k0_next);
+              }
+              $k0_acc = $k0_next;
+              $k0_out[$k0_base + $k0_i] = $k0_cell;
+            }
+            if ($k0_count < $k0_width) {
+              $k0_out.fill(0, $k0_base + $k0_count, $k0_base + $k0_width);
+            }
+          }
+        };
+      })();
+      return (
+        (() => {
+          const $k0_writer = op;
+          const $k0_source = src;
+          const $k0_out = new Float64Array(2);
+          const $k0_work = new Float64Array(0);
+          $k0_writer($k0_source, $k0_out, $k0_work, () => {});
+          return $k0_out;
+        })()[i] ?? 0
+      );
+    });
+    const expected = [4294967296.5, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that a missing sample reads as zero. */
+  it('sampleGet', () => {
+    const actual = [0, 1].map((i: number) => {
+      const src = Float64Array.from([4294967296.5, -1]);
+      const op = (() => {
+        const $k0_rows = 1;
+        const $k0_width = 2;
+        return (
+          $k0_source: Float32Array | Float64Array,
+          $k0_out: Float64Array,
+          $k0_scratch: Float64Array,
+          $k0_report: ((reason: string, operand: number) => void) | undefined,
+        ) => {
+          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+          if ($k0_out.length < $k0_rows * $k0_width) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('output capacity');
+            }
+            return $k0_report('output capacity', 0);
+          }
+          if (
+            $k0_source.buffer === $k0_out.buffer &&
+            $k0_source.byteLength &&
+            $k0_out.byteLength &&
+            $k0_source.byteOffset < $k0_out.byteOffset + $k0_out.byteLength &&
+            $k0_out.byteOffset < $k0_source.byteOffset + $k0_source.byteLength
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('overlapping views');
+            }
+            return $k0_report('overlapping views', 0);
+          }
+          for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+            const $k0_base = $k0_row * $k0_width;
+            const $k0_extent = 2;
+            const $k0_count = Math.trunc($k0_extent);
+            if (!(0 <= $k0_count && $k0_count <= $k0_width)) {
+              if ($k0_report === undefined) {
+                throw new globalThis.RangeError('invalid extent');
+              }
+              return $k0_report('invalid extent', $k0_extent);
+            }
+            let $k0_acc = 0;
+            for (let $k0_i = 0; $k0_i < $k0_count; $k0_i += 1) {
+              const $k0_delta = $k0_source[$k0_i] ?? 0;
+              const $k0_next = $k0_delta;
+              const $k0_cell = $k0_delta;
+              if (!(0 <= $k0_delta)) {
+                if ($k0_report === undefined) {
+                  throw new globalThis.RangeError('invalid cell');
+                }
+                return $k0_report('invalid cell', $k0_next);
+              }
+              $k0_acc = $k0_next;
+              $k0_out[$k0_base + $k0_i] = $k0_cell;
+            }
+            if ($k0_count < $k0_width) {
+              $k0_out.fill(0, $k0_base + $k0_count, $k0_base + $k0_width);
+            }
+          }
+        };
+      })();
+      return (
+        (() => {
+          const $k0_writer = op;
+          const $k0_source = src;
+          const $k0_out = new Float64Array(2);
+          const $k0_work = new Float64Array(0);
+          $k0_writer($k0_source, $k0_out, $k0_work, () => {});
+          return $k0_out;
+        })()[i] ?? 0
+      );
+    });
+    const expected = [4294967296.5, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that a cached search finds the earliest active byte or the final position. */
+  it('foldByteSet', () => {
+    const actual = [0, 1, 2, 9].map((n: number) => {
+      const bytes = Uint8Array.from([9, 4, 2, 3, 4, 1, 2, 0]).subarray(1, n);
+      return (() => {
+        const $k0_bytes = bytes;
+        const $k0_probe = 2;
+        const $k0_end = $k0_bytes.length;
+        const $k0_last = $k0_end - 1;
+        const $k0_memo = new Uint32Array(256);
+        let $k0_pos = 0;
+        let $k0_s = 0;
+        while ($k0_pos < $k0_end) {
+          if ($k0_pos < $k0_last) {
+            const $k0_set = $k0_s < 1 ? [2, 4] : [1, 3];
+            const $k0_limit = Math.min($k0_last, $k0_pos + $k0_probe);
+            if ($k0_set.length === 3) {
+              const $k0_key0 = $k0_set[0]!;
+              const $k0_key1 = $k0_set[1]!;
+              const $k0_key2 = $k0_set[2]!;
+              while (
+                $k0_pos < $k0_limit &&
+                $k0_bytes[$k0_pos]! !== $k0_key0 &&
+                $k0_bytes[$k0_pos]! !== $k0_key1 &&
+                $k0_bytes[$k0_pos]! !== $k0_key2
+              ) {
+                $k0_pos = $k0_pos + 1;
+              }
+            } else {
+              while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+                $k0_pos = $k0_pos + 1;
+              }
+            }
+            if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+              let $k0_least = $k0_last;
+              for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
+                const $k0_key = $k0_set[$k0_j]!;
+                let $k0_hit = $k0_memo[$k0_key]!;
+                if ($k0_pos === 0 || $k0_hit < $k0_pos) {
+                  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+                  $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
+                  $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+                }
+                if ($k0_hit < $k0_least) {
+                  $k0_least = $k0_hit;
+                }
+              }
+              $k0_pos = $k0_least;
+            }
+          }
+          const $k0_byte = $k0_bytes[$k0_pos]!;
+          {
+            const $k0_s$next = $k0_s + $k0_pos + $k0_byte;
+            $k0_s = $k0_s$next;
+          }
+          $k0_pos = $k0_pos + 1;
+        }
+        return $k0_s;
+      })();
+    });
+    const expected = [0, 0, 4, 20];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that at most three owned words are appended per visited byte. */
+  it('byteRecords', () => {
+    const actual = [0, 1, 3, 7].map((n: number) => {
+      const bytes = Uint8Array.from([9, 1, 0, 1, 2, 3, 7]).subarray(0, n);
+      const out = (() => {
+        const $k0_bytes = bytes;
+        const $k0_probe = 0;
+        const $k0_end = $k0_bytes.length;
+        const $k0_last = $k0_end - 1;
+        const $k0_memo = new Uint32Array(256);
+        let $k0_pos = 0;
+        let $k0_s = 0;
+        const $k0_out = new Uint32Array($k0_end * 3);
+        let $k0_used = 0;
+        while ($k0_pos < $k0_end) {
+          if ($k0_pos < $k0_last) {
+            const $k0_set = [1, 2];
+            const $k0_limit = Math.min($k0_last, $k0_pos + $k0_probe);
+            if ($k0_set.length === 3) {
+              const $k0_key0 = $k0_set[0]!;
+              const $k0_key1 = $k0_set[1]!;
+              const $k0_key2 = $k0_set[2]!;
+              while (
+                $k0_pos < $k0_limit &&
+                $k0_bytes[$k0_pos]! !== $k0_key0 &&
+                $k0_bytes[$k0_pos]! !== $k0_key1 &&
+                $k0_bytes[$k0_pos]! !== $k0_key2
+              ) {
+                $k0_pos = $k0_pos + 1;
+              }
+            } else {
+              while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+                $k0_pos = $k0_pos + 1;
+              }
+            }
+            if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+              let $k0_least = $k0_last;
+              for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
+                const $k0_key = $k0_set[$k0_j]!;
+                let $k0_hit = $k0_memo[$k0_key]!;
+                if ($k0_pos === 0 || $k0_hit < $k0_pos) {
+                  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+                  $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
+                  $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+                }
+                if ($k0_hit < $k0_least) {
+                  $k0_least = $k0_hit;
+                }
+              }
+              $k0_pos = $k0_least;
+            }
+          }
+          const $k0_byte = $k0_bytes[$k0_pos]!;
+          if (0 < $k0_byte) {
+            $k0_out[$k0_used] = $k0_s >>> 0;
+            $k0_out[$k0_used + 1] = $k0_pos >>> 0;
+            $k0_out[$k0_used + 2] = $k0_byte;
+            $k0_used = $k0_used + 3;
+          }
+          {
+            const $k0_s$next = $k0_s + 1;
+            $k0_s = $k0_s$next;
+          }
+          $k0_pos = $k0_pos + 1;
+        }
+        return $k0_out.subarray(0, $k0_used);
+      })();
+      return out.length + (out[1] ?? 0) + (out[5] ?? 0);
+    });
+    const expected = [0, 3, 4, 14];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that disjoint row writes preserve binary64 cells and stop at the first fault. */
+  it('denseRows', () => {
+    const actual = [0, 1].map((i: number) => {
+      const src = Float64Array.from([4294967296.5, -1]);
+      const op = (() => {
+        const $k0_rows = 1;
+        const $k0_width = 2;
+        return (
+          $k0_source: Float32Array | Float64Array,
+          $k0_out: Float64Array,
+          $k0_scratch: Float64Array,
+          $k0_report: ((reason: string, operand: number) => void) | undefined,
+        ) => {
+          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+          if ($k0_out.length < $k0_rows * $k0_width) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('output capacity');
+            }
+            return $k0_report('output capacity', 0);
+          }
+          if (
+            $k0_source.buffer === $k0_out.buffer &&
+            $k0_source.byteLength &&
+            $k0_out.byteLength &&
+            $k0_source.byteOffset < $k0_out.byteOffset + $k0_out.byteLength &&
+            $k0_out.byteOffset < $k0_source.byteOffset + $k0_source.byteLength
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('overlapping views');
+            }
+            return $k0_report('overlapping views', 0);
+          }
+          for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+            const $k0_base = $k0_row * $k0_width;
+            const $k0_extent = 2;
+            const $k0_count = Math.trunc($k0_extent);
+            if (!(0 <= $k0_count && $k0_count <= $k0_width)) {
+              if ($k0_report === undefined) {
+                throw new globalThis.RangeError('invalid extent');
+              }
+              return $k0_report('invalid extent', $k0_extent);
+            }
+            let $k0_acc = 0;
+            for (let $k0_i = 0; $k0_i < $k0_count; $k0_i += 1) {
+              const $k0_delta = $k0_source[$k0_i] ?? 0;
+              const $k0_next = $k0_delta;
+              const $k0_cell = $k0_delta;
+              if (!(0 <= $k0_delta)) {
+                if ($k0_report === undefined) {
+                  throw new globalThis.RangeError('invalid cell');
+                }
+                return $k0_report('invalid cell', $k0_next);
+              }
+              $k0_acc = $k0_next;
+              $k0_out[$k0_base + $k0_i] = $k0_cell;
+            }
+            if ($k0_count < $k0_width) {
+              $k0_out.fill(0, $k0_base + $k0_count, $k0_base + $k0_width);
+            }
+          }
+        };
+      })();
+      return (
+        (() => {
+          const $k0_writer = op;
+          const $k0_source = src;
+          const $k0_out = new Float64Array(2);
+          const $k0_work = new Float64Array(0);
+          $k0_writer($k0_source, $k0_out, $k0_work, () => {});
+          return $k0_out;
+        })()[i] ?? 0
+      );
+    });
+    const expected = [4294967296.5, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that checked scatter updates reuse disjoint scratch and preserve the fault prefix. */
+  it('scatterRows', () => {
+    const actual = [0, 1, 2, 3].map((i: number) => {
+      const src = Float64Array.from([0.25, 1.5]);
+      const op = (() => {
+        const $k0_rows = 2;
+        const $k0_width = 2;
+        const $k0_work = 3;
+        const $k0_updates = 2;
+        return (
+          $k0_source: Float32Array | Float64Array,
+          $k0_out: Float64Array,
+          $k0_scratch: Float64Array,
+          $k0_report: ((reason: string, operand: number) => void) | undefined,
+        ) => {
+          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+          if ($k0_out.length < $k0_rows * $k0_width) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('output capacity');
+            }
+            return $k0_report('output capacity', 0);
+          }
+          if (
+            $k0_source.buffer === $k0_out.buffer &&
+            $k0_source.byteLength &&
+            $k0_out.byteLength &&
+            $k0_source.byteOffset < $k0_out.byteOffset + $k0_out.byteLength &&
+            $k0_out.byteOffset < $k0_source.byteOffset + $k0_source.byteLength
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('overlapping views');
+            }
+            return $k0_report('overlapping views', 0);
+          }
+          globalThis.Reflect.get(
+            globalThis.ArrayBuffer.prototype,
+            'byteLength',
+            $k0_scratch.buffer,
+          );
+          if ($k0_scratch.length < $k0_work || $k0_work < $k0_width) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('scratch capacity');
+            }
+            return $k0_report('scratch capacity', 0);
+          }
+          if (
+            ($k0_source.buffer === $k0_scratch.buffer &&
+              $k0_source.byteLength &&
+              $k0_scratch.byteLength &&
+              $k0_source.byteOffset < $k0_scratch.byteOffset + $k0_scratch.byteLength &&
+              $k0_scratch.byteOffset < $k0_source.byteOffset + $k0_source.byteLength) ||
+            ($k0_out.buffer === $k0_scratch.buffer &&
+              $k0_out.byteLength &&
+              $k0_scratch.byteLength &&
+              $k0_out.byteOffset < $k0_scratch.byteOffset + $k0_scratch.byteLength &&
+              $k0_scratch.byteOffset < $k0_out.byteOffset + $k0_out.byteLength)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('overlapping views');
+            }
+            return $k0_report('overlapping views', 0);
+          }
+          for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+            const $k0_base = $k0_row * $k0_width;
+            $k0_scratch.fill(0, 0, $k0_work);
+            for (let $k0_j = 0; $k0_j < $k0_updates; $k0_j += 1) {
+              const $k0_slot = Math.floor($k0_row);
+              if (!(0 <= $k0_slot && $k0_slot < $k0_work)) {
+                if ($k0_report === undefined) {
+                  throw new globalThis.RangeError('invalid slot');
+                }
+                return $k0_report('invalid slot', 0);
+              }
+              $k0_scratch[$k0_slot] = $k0_scratch[$k0_slot]! + ($k0_source[$k0_j] ?? 0);
+            }
+            let $k0_acc = 0;
+            for (let $k0_i = 0; $k0_i < $k0_width; $k0_i += 1) {
+              const $k0_delta = $k0_scratch[$k0_i]!;
+              const $k0_next = $k0_acc + $k0_delta;
+              const $k0_cell = $k0_acc + $k0_delta;
+              $k0_acc = $k0_next;
+              $k0_out[$k0_base + $k0_i] = $k0_cell;
+            }
+          }
+        };
+      })();
+      return (
+        (() => {
+          const $k0_writer = op;
+          const $k0_source = src;
+          const $k0_out = new Float64Array(4);
+          const $k0_work = new Float64Array(3);
+          $k0_writer($k0_source, $k0_out, $k0_work, () => {});
+          return $k0_out;
+        })()[i] ?? 0
+      );
+    });
+    const expected = [1.75, 1.75, 0, 1.75];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that the fresh destination contains the completed writes before the first fault. */
+  it('writtenCells', () => {
+    const actual = [0, 1].map((i: number) => {
+      const src = Float64Array.from([4294967296.5, -1]);
+      const op = (() => {
+        const $k0_rows = 1;
+        const $k0_width = 2;
+        return (
+          $k0_source: Float32Array | Float64Array,
+          $k0_out: Float64Array,
+          $k0_scratch: Float64Array,
+          $k0_report: ((reason: string, operand: number) => void) | undefined,
+        ) => {
+          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+          if ($k0_out.length < $k0_rows * $k0_width) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('output capacity');
+            }
+            return $k0_report('output capacity', 0);
+          }
+          if (
+            $k0_source.buffer === $k0_out.buffer &&
+            $k0_source.byteLength &&
+            $k0_out.byteLength &&
+            $k0_source.byteOffset < $k0_out.byteOffset + $k0_out.byteLength &&
+            $k0_out.byteOffset < $k0_source.byteOffset + $k0_source.byteLength
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('overlapping views');
+            }
+            return $k0_report('overlapping views', 0);
+          }
+          for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+            const $k0_base = $k0_row * $k0_width;
+            const $k0_extent = 2;
+            const $k0_count = Math.trunc($k0_extent);
+            if (!(0 <= $k0_count && $k0_count <= $k0_width)) {
+              if ($k0_report === undefined) {
+                throw new globalThis.RangeError('invalid extent');
+              }
+              return $k0_report('invalid extent', $k0_extent);
+            }
+            let $k0_acc = 0;
+            for (let $k0_i = 0; $k0_i < $k0_count; $k0_i += 1) {
+              const $k0_delta = $k0_source[$k0_i] ?? 0;
+              const $k0_next = $k0_delta;
+              const $k0_cell = $k0_delta;
+              if (!(0 <= $k0_delta)) {
+                if ($k0_report === undefined) {
+                  throw new globalThis.RangeError('invalid cell');
+                }
+                return $k0_report('invalid cell', $k0_next);
+              }
+              $k0_acc = $k0_next;
+              $k0_out[$k0_base + $k0_i] = $k0_cell;
+            }
+            if ($k0_count < $k0_width) {
+              $k0_out.fill(0, $k0_base + $k0_count, $k0_base + $k0_width);
+            }
+          }
+        };
+      })();
+      return (
+        (() => {
+          const $k0_writer = op;
+          const $k0_source = src;
+          const $k0_out = new Float64Array(2);
+          const $k0_work = new Float64Array(0);
+          $k0_writer($k0_source, $k0_out, $k0_work, () => {});
+          return $k0_out;
+        })()[i] ?? 0
+      );
+    });
+    const expected = [4294967296.5, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that a disjoint sink receives only complete checked triples in input order. */
+  it('recordWriter', () => {
+    const actual = [0, 1, 2, 3, 4].map((i: number) => {
+      const op = (() => {
+        return (
+          $k0_input: Uint8Array,
+          $k0_sink: Uint32Array,
+          $k0_report: ((reason: string) => void) | undefined,
+        ) => {
+          const $k0_bytes = $k0_input;
+          const $k0_probe = 2;
+          const $k0_end = $k0_bytes.length;
+          const $k0_last = $k0_end - 1;
+          const $k0_memo = new Uint32Array(256);
+          let $k0_pos = 0;
+          let $k0_s = 0;
+          const $k0_out = $k0_sink;
+          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+          let $k0_used = 0;
+          if (
+            $k0_bytes.buffer === $k0_out.buffer &&
+            $k0_bytes.byteLength &&
+            $k0_out.byteLength &&
+            $k0_bytes.byteOffset < $k0_out.byteOffset + $k0_out.byteLength &&
+            $k0_out.byteOffset < $k0_bytes.byteOffset + $k0_bytes.byteLength
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('overlapping views');
+            }
+            $k0_report('overlapping views');
+            return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+          }
+          while ($k0_pos < $k0_end) {
+            if ($k0_pos < $k0_last) {
+              const $k0_set = [3, 1];
+              const $k0_limit = Math.min($k0_last, $k0_pos + $k0_probe);
+              if ($k0_set.length === 3) {
+                const $k0_key0 = $k0_set[0]!;
+                const $k0_key1 = $k0_set[1]!;
+                const $k0_key2 = $k0_set[2]!;
+                while (
+                  $k0_pos < $k0_limit &&
+                  $k0_bytes[$k0_pos]! !== $k0_key0 &&
+                  $k0_bytes[$k0_pos]! !== $k0_key1 &&
+                  $k0_bytes[$k0_pos]! !== $k0_key2
+                ) {
+                  $k0_pos = $k0_pos + 1;
+                }
+              } else {
+                while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+                  $k0_pos = $k0_pos + 1;
+                }
+              }
+              if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                let $k0_least = $k0_last;
+                for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
+                  const $k0_key = $k0_set[$k0_j]!;
+                  let $k0_hit = $k0_memo[$k0_key]!;
+                  if ($k0_pos === 0 || $k0_hit < $k0_pos) {
+                    const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+                    $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
+                    $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+                  }
+                  if ($k0_hit < $k0_least) {
+                    $k0_least = $k0_hit;
+                  }
+                }
+                $k0_pos = $k0_least;
+              }
+            }
+            const $k0_byte = $k0_bytes[$k0_pos]!;
+            const $k0_event = $k0_byte;
+            if (true) {
+              if ($k0_out.length < $k0_used + 3) {
+                if ($k0_report === undefined) {
+                  throw new globalThis.RangeError('record capacity');
+                }
+                $k0_report('record capacity');
+                return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+              }
+              $k0_out[$k0_used] = ($k0_s + 2) >>> 0;
+              $k0_out[$k0_used + 1] = $k0_pos >>> 0;
+              $k0_out[$k0_used + 2] = $k0_event;
+              $k0_used = $k0_used + 3;
+            }
+            {
+              const $k0_s$next = $k0_s + 1;
+              $k0_s = $k0_s$next;
+            }
+            $k0_pos = $k0_pos + 1;
+          }
+          return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+        };
+      })();
+      const words = (() => {
+        const $k0_writer = op;
+        const $k0_input = Uint8Array.from([0, 3, 1, 2]);
+        const $k0_sink = new Uint32Array(5);
+        $k0_writer($k0_input, $k0_sink, () => {});
+        return $k0_sink;
+      })();
+      return words[i] ?? 0;
+    });
+    const expected = [2, 1, 3, 0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that fresh word storage exposes the prefix written before a capacity fault. */
+  it('writtenWords', () => {
+    const actual = [0, 1, 2, 3, 4].map((i: number) => {
+      const op = (() => {
+        return (
+          $k0_input: Uint8Array,
+          $k0_sink: Uint32Array,
+          $k0_report: ((reason: string) => void) | undefined,
+        ) => {
+          const $k0_bytes = $k0_input;
+          const $k0_probe = 2;
+          const $k0_end = $k0_bytes.length;
+          const $k0_last = $k0_end - 1;
+          const $k0_memo = new Uint32Array(256);
+          let $k0_pos = 0;
+          let $k0_s = 0;
+          const $k0_out = $k0_sink;
+          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+          let $k0_used = 0;
+          if (
+            $k0_bytes.buffer === $k0_out.buffer &&
+            $k0_bytes.byteLength &&
+            $k0_out.byteLength &&
+            $k0_bytes.byteOffset < $k0_out.byteOffset + $k0_out.byteLength &&
+            $k0_out.byteOffset < $k0_bytes.byteOffset + $k0_bytes.byteLength
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('overlapping views');
+            }
+            $k0_report('overlapping views');
+            return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+          }
+          while ($k0_pos < $k0_end) {
+            if ($k0_pos < $k0_last) {
+              const $k0_set = [3, 1];
+              const $k0_limit = Math.min($k0_last, $k0_pos + $k0_probe);
+              if ($k0_set.length === 3) {
+                const $k0_key0 = $k0_set[0]!;
+                const $k0_key1 = $k0_set[1]!;
+                const $k0_key2 = $k0_set[2]!;
+                while (
+                  $k0_pos < $k0_limit &&
+                  $k0_bytes[$k0_pos]! !== $k0_key0 &&
+                  $k0_bytes[$k0_pos]! !== $k0_key1 &&
+                  $k0_bytes[$k0_pos]! !== $k0_key2
+                ) {
+                  $k0_pos = $k0_pos + 1;
+                }
+              } else {
+                while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+                  $k0_pos = $k0_pos + 1;
+                }
+              }
+              if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                let $k0_least = $k0_last;
+                for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
+                  const $k0_key = $k0_set[$k0_j]!;
+                  let $k0_hit = $k0_memo[$k0_key]!;
+                  if ($k0_pos === 0 || $k0_hit < $k0_pos) {
+                    const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+                    $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
+                    $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+                  }
+                  if ($k0_hit < $k0_least) {
+                    $k0_least = $k0_hit;
+                  }
+                }
+                $k0_pos = $k0_least;
+              }
+            }
+            const $k0_byte = $k0_bytes[$k0_pos]!;
+            const $k0_event = $k0_byte;
+            if (true) {
+              if ($k0_out.length < $k0_used + 3) {
+                if ($k0_report === undefined) {
+                  throw new globalThis.RangeError('record capacity');
+                }
+                $k0_report('record capacity');
+                return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+              }
+              $k0_out[$k0_used] = ($k0_s + 2) >>> 0;
+              $k0_out[$k0_used + 1] = $k0_pos >>> 0;
+              $k0_out[$k0_used + 2] = $k0_event;
+              $k0_used = $k0_used + 3;
+            }
+            {
+              const $k0_s$next = $k0_s + 1;
+              $k0_s = $k0_s$next;
+            }
+            $k0_pos = $k0_pos + 1;
+          }
+          return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+        };
+      })();
+      const words = (() => {
+        const $k0_writer = op;
+        const $k0_input = Uint8Array.from([0, 3, 1, 2]);
+        const $k0_sink = new Uint32Array(5);
+        $k0_writer($k0_input, $k0_sink, () => {});
+        return $k0_sink;
+      })();
+      return words[i] ?? 0;
+    });
+    const expected = [2, 1, 3, 0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that unsigned shift by zero selects the low word of the truncated binary64 operand. */
+  it('wordOfFloat', () => {
+    const actual = [0, -1.5, 4294967297.75, 2147483648, -2147483648, 1 / 0, 0 / 0].map(
+      (x: number) => (x >>> 0) + ((x | 0) === x ? 1 : 0),
+    );
+    const expected = [1, 4294967295, 1, 2147483648, 2147483649, 0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that signed word conversion preserves exactly the signed 32-bit integers. */
+  it('floatIsInt32', () => {
+    const actual = [0, -1.5, 4294967297.75, 2147483648, -2147483648, 1 / 0, 0 / 0].map(
+      (x: number) => (x >>> 0) + ((x | 0) === x ? 1 : 0),
+    );
+    const expected = [1, 4294967295, 1, 2147483648, 2147483649, 0, 0];
     expect(actual).toEqual(expected);
   });
 });

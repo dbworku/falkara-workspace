@@ -358,7 +358,7 @@ let $k0_s = b;
 while ($k0_cursor < $k0_end) {
 const $k0_found = $k0_bytes.indexOf(c($k0_s), $k0_cursor);
 if ($k0_found < 0) {
-return e($k0_s);
+$k0_cursor = $k0_end;
 } else {
 {
 const $k0_s$next = d($k0_s, $k0_found);
@@ -369,6 +369,324 @@ $k0_cursor = $k0_found + 1;
 }
 return e($k0_s);
 })() (assumption)
+samplesOfArray: a (assumption)
+sampleGet: a[b] ?? 0 (assumption)
+foldByteSet: (() => {
+const $k0_bytes = a;
+const $k0_probe = b;
+const $k0_end = $k0_bytes.length;
+const $k0_last = $k0_end - 1;
+const $k0_memo = new globalThis.Uint32Array(256);
+let $k0_pos = 0;
+let $k0_s = c;
+while ($k0_pos < $k0_end) {
+if ($k0_pos < $k0_last) {
+const $k0_set = d($k0_s);
+const $k0_limit = globalThis.Math.min($k0_last, $k0_pos + $k0_probe);
+if ($k0_set.length === 3) {
+const $k0_key0 = $k0_set[0]!;
+const $k0_key1 = $k0_set[1]!;
+const $k0_key2 = $k0_set[2]!;
+while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && ($k0_bytes[$k0_pos]! !== $k0_key1 && $k0_bytes[$k0_pos]! !== $k0_key2))) {
+$k0_pos = $k0_pos + 1;
+}
+} else {
+while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+$k0_pos = $k0_pos + 1;
+}
+}
+if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+let $k0_least = $k0_last;
+for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
+const $k0_key = $k0_set[$k0_j]!;
+let $k0_hit = $k0_memo[$k0_key]!;
+if ($k0_pos === 0 || $k0_hit < $k0_pos) {
+const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+$k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
+$k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+}
+if ($k0_hit < $k0_least) {
+$k0_least = $k0_hit;
+}
+}
+$k0_pos = $k0_least;
+}
+}
+const $k0_byte = $k0_bytes[$k0_pos]!;
+{
+const $k0_s$next = e($k0_s, $k0_pos, $k0_byte);
+$k0_s = $k0_s$next;
+}
+$k0_pos = $k0_pos + 1;
+}
+return f($k0_s);
+})() (assumption)
+byteRecords: (() => {
+const $k0_bytes = a;
+const $k0_probe = b;
+const $k0_end = $k0_bytes.length;
+const $k0_last = $k0_end - 1;
+const $k0_memo = new globalThis.Uint32Array(256);
+let $k0_pos = 0;
+let $k0_s = c;
+const $k0_out = new globalThis.Uint32Array($k0_end * 3);
+let $k0_used = 0;
+while ($k0_pos < $k0_end) {
+if ($k0_pos < $k0_last) {
+const $k0_set = d($k0_s);
+const $k0_limit = globalThis.Math.min($k0_last, $k0_pos + $k0_probe);
+if ($k0_set.length === 3) {
+const $k0_key0 = $k0_set[0]!;
+const $k0_key1 = $k0_set[1]!;
+const $k0_key2 = $k0_set[2]!;
+while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && ($k0_bytes[$k0_pos]! !== $k0_key1 && $k0_bytes[$k0_pos]! !== $k0_key2))) {
+$k0_pos = $k0_pos + 1;
+}
+} else {
+while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+$k0_pos = $k0_pos + 1;
+}
+}
+if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+let $k0_least = $k0_last;
+for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
+const $k0_key = $k0_set[$k0_j]!;
+let $k0_hit = $k0_memo[$k0_key]!;
+if ($k0_pos === 0 || $k0_hit < $k0_pos) {
+const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+$k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
+$k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+}
+if ($k0_hit < $k0_least) {
+$k0_least = $k0_hit;
+}
+}
+$k0_pos = $k0_least;
+}
+}
+const $k0_byte = $k0_bytes[$k0_pos]!;
+if (f($k0_s, $k0_pos, $k0_byte)) {
+const $k0_record = g($k0_s, $k0_pos, $k0_byte);
+$k0_out[$k0_used] = $k0_record[0]!;
+$k0_out[$k0_used + 1] = $k0_record[1]![0]!;
+$k0_out[$k0_used + 2] = $k0_record[1]![1]!;
+$k0_used = $k0_used + 3;
+}
+{
+const $k0_s$next = e($k0_s, $k0_pos, $k0_byte);
+$k0_s = $k0_s$next;
+}
+$k0_pos = $k0_pos + 1;
+}
+return $k0_out.subarray(0, $k0_used);
+})() (assumption)
+denseRows: (() => {
+const $k0_rows = a;
+const $k0_width = b;
+return ($k0_source: Float32Array | Float64Array, $k0_out: Float64Array, $k0_scratch: Float64Array, $k0_report: ((reason: string, operand: number) => void) | undefined) => {
+globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+if ($k0_out.length < $k0_rows * $k0_width) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('output capacity');
+}
+return $k0_report('output capacity', 0);
+}
+if ($k0_source.buffer === $k0_out.buffer && ($k0_source.byteLength && ($k0_out.byteLength && ($k0_source.byteOffset < $k0_out.byteOffset + $k0_out.byteLength && $k0_out.byteOffset < $k0_source.byteOffset + $k0_source.byteLength)))) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('overlapping views');
+}
+return $k0_report('overlapping views', 0);
+}
+for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+const $k0_base = $k0_row * $k0_width;
+const $k0_extent = c($k0_source, $k0_row);
+const $k0_count = globalThis.Math.trunc($k0_extent);
+if (!(0 <= $k0_count && $k0_count <= $k0_width)) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('invalid extent');
+}
+return $k0_report('invalid extent', $k0_extent);
+}
+let $k0_acc = 0;
+for (let $k0_i = 0; $k0_i < $k0_count; $k0_i += 1) {
+const $k0_delta = d($k0_source, $k0_row, $k0_i);
+const $k0_pair = e($k0_acc, $k0_delta);
+const $k0_next = $k0_pair[0]!;
+const $k0_cell = $k0_pair[1]![0]!;
+if (!$k0_pair[1]![1]!) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('invalid cell');
+}
+return $k0_report('invalid cell', $k0_next);
+}
+$k0_acc = $k0_next;
+$k0_out[$k0_base + $k0_i] = $k0_cell;
+}
+if ($k0_count < $k0_width) {
+$k0_out.fill(0, $k0_base + $k0_count, $k0_base + $k0_width);
+}
+}
+};
+})() (assumption)
+scatterRows: (() => {
+const $k0_rows = a;
+const $k0_width = b;
+const $k0_work = c;
+const $k0_updates = d;
+return ($k0_source: Float32Array | Float64Array, $k0_out: Float64Array, $k0_scratch: Float64Array, $k0_report: ((reason: string, operand: number) => void) | undefined) => {
+globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+if ($k0_out.length < $k0_rows * $k0_width) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('output capacity');
+}
+return $k0_report('output capacity', 0);
+}
+if ($k0_source.buffer === $k0_out.buffer && ($k0_source.byteLength && ($k0_out.byteLength && ($k0_source.byteOffset < $k0_out.byteOffset + $k0_out.byteLength && $k0_out.byteOffset < $k0_source.byteOffset + $k0_source.byteLength)))) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('overlapping views');
+}
+return $k0_report('overlapping views', 0);
+}
+globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_scratch.buffer);
+if ($k0_scratch.length < $k0_work || $k0_work < $k0_width) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('scratch capacity');
+}
+return $k0_report('scratch capacity', 0);
+}
+if ($k0_source.buffer === $k0_scratch.buffer && ($k0_source.byteLength && ($k0_scratch.byteLength && ($k0_source.byteOffset < $k0_scratch.byteOffset + $k0_scratch.byteLength && $k0_scratch.byteOffset < $k0_source.byteOffset + $k0_source.byteLength))) || $k0_out.buffer === $k0_scratch.buffer && ($k0_out.byteLength && ($k0_scratch.byteLength && ($k0_out.byteOffset < $k0_scratch.byteOffset + $k0_scratch.byteLength && $k0_scratch.byteOffset < $k0_out.byteOffset + $k0_out.byteLength)))) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('overlapping views');
+}
+return $k0_report('overlapping views', 0);
+}
+for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+const $k0_base = $k0_row * $k0_width;
+$k0_scratch.fill(0, 0, $k0_work);
+for (let $k0_j = 0; $k0_j < $k0_updates; $k0_j += 1) {
+const $k0_slot = globalThis.Math.floor(e($k0_source, $k0_row, $k0_j));
+if (!(0 <= $k0_slot && $k0_slot < $k0_work)) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('invalid slot');
+}
+return $k0_report('invalid slot', 0);
+}
+$k0_scratch[$k0_slot] = $k0_scratch[$k0_slot]! + f($k0_source, $k0_row, $k0_j);
+}
+let $k0_acc = 0;
+for (let $k0_i = 0; $k0_i < $k0_width; $k0_i += 1) {
+const $k0_delta = $k0_scratch[$k0_i]!;
+const $k0_pair = g($k0_acc, $k0_delta);
+const $k0_next = $k0_pair[0]!;
+const $k0_cell = $k0_pair[1]![0]!;
+if (!$k0_pair[1]![1]!) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('invalid cell');
+}
+return $k0_report('invalid cell', $k0_next);
+}
+$k0_acc = $k0_next;
+$k0_out[$k0_base + $k0_i] = $k0_cell;
+}
+}
+};
+})() (assumption)
+writtenCells: (() => {
+const $k0_writer = a;
+const $k0_source = b;
+const $k0_out = new globalThis.Float64Array(c);
+const $k0_work = new globalThis.Float64Array(d);
+$k0_writer($k0_source, $k0_out, $k0_work, () => {
+});
+return $k0_out;
+})() (assumption)
+recordWriter: (() => {
+return ($k0_input: Uint8Array, $k0_sink: Uint32Array, $k0_report: ((reason: string) => void) | undefined) => {
+const $k0_bytes = $k0_input;
+const $k0_probe = a;
+const $k0_end = $k0_bytes.length;
+const $k0_last = $k0_end - 1;
+const $k0_memo = new globalThis.Uint32Array(256);
+let $k0_pos = 0;
+let $k0_s = b;
+const $k0_out = $k0_sink;
+globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
+let $k0_used = 0;
+if ($k0_bytes.buffer === $k0_out.buffer && ($k0_bytes.byteLength && ($k0_out.byteLength && ($k0_bytes.byteOffset < $k0_out.byteOffset + $k0_out.byteLength && $k0_out.byteOffset < $k0_bytes.byteOffset + $k0_bytes.byteLength)))) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('overlapping views');
+}
+$k0_report('overlapping views');
+return [$k0_used / 3, h($k0_s)] as const;
+}
+while ($k0_pos < $k0_end) {
+if ($k0_pos < $k0_last) {
+const $k0_set = c($k0_s);
+const $k0_limit = globalThis.Math.min($k0_last, $k0_pos + $k0_probe);
+if ($k0_set.length === 3) {
+const $k0_key0 = $k0_set[0]!;
+const $k0_key1 = $k0_set[1]!;
+const $k0_key2 = $k0_set[2]!;
+while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && ($k0_bytes[$k0_pos]! !== $k0_key1 && $k0_bytes[$k0_pos]! !== $k0_key2))) {
+$k0_pos = $k0_pos + 1;
+}
+} else {
+while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+$k0_pos = $k0_pos + 1;
+}
+}
+if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+let $k0_least = $k0_last;
+for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
+const $k0_key = $k0_set[$k0_j]!;
+let $k0_hit = $k0_memo[$k0_key]!;
+if ($k0_pos === 0 || $k0_hit < $k0_pos) {
+const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+$k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
+$k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+}
+if ($k0_hit < $k0_least) {
+$k0_least = $k0_hit;
+}
+}
+$k0_pos = $k0_least;
+}
+}
+const $k0_byte = $k0_bytes[$k0_pos]!;
+const $k0_event = d($k0_s, $k0_pos, $k0_byte);
+if (f($k0_s, $k0_pos, $k0_event)) {
+if ($k0_out.length < $k0_used + 3) {
+if ($k0_report === undefined) {
+throw new globalThis.RangeError('record capacity');
+}
+$k0_report('record capacity');
+return [$k0_used / 3, h($k0_s)] as const;
+}
+const $k0_record = g($k0_s, $k0_pos, $k0_event);
+$k0_out[$k0_used] = $k0_record[0]!;
+$k0_out[$k0_used + 1] = $k0_record[1]![0]!;
+$k0_out[$k0_used + 2] = $k0_record[1]![1]!;
+$k0_used = $k0_used + 3;
+}
+{
+const $k0_s$next = e($k0_s, $k0_pos, $k0_event);
+$k0_s = $k0_s$next;
+}
+$k0_pos = $k0_pos + 1;
+}
+return [$k0_used / 3, h($k0_s)] as const;
+};
+})() (assumption)
+writtenWords: (() => {
+const $k0_writer = a;
+const $k0_input = b;
+const $k0_sink = new globalThis.Uint32Array(c);
+$k0_writer($k0_input, $k0_sink, () => {
+});
+return $k0_sink;
+})() (assumption)
+wordOfFloat: a >>> 0 (assumption)
+floatIsInt32: (a | 0) === a (assumption)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Translator.Core.Primitive.all.map fun primitive ↦

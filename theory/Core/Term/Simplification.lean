@@ -210,7 +210,7 @@ private def kernelCall : Term → Bool
   | .primitive op _ => match op with
     | .forRangeFold | .whileState | .whileResult | .foldFloat64Rows | .scatterInt32
     | .buildFloat64Array | .buildFloat32Array | .buildUint8Array | .buildInt32Array
-    | .buildUint32Array | .foldByteExits => true
+    | .buildUint32Array | .foldByteExits | .foldByteSet | .byteRecords | .recordWriter | .denseRows | .scatterRows => true
     | _ => false
   | _ => false
 

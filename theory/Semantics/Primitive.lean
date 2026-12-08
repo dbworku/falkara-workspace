@@ -169,6 +169,8 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .floatFround => ULift.up Falkara.Kernel.fround
   | .floatTrunc => ULift.up Falkara.Kernel.trunc
   | .floatIsFinite => ULift.up Float.isFinite
+  | .wordOfFloat => ULift.up Falkara.Kernel.wordOfFloat
+  | .floatIsInt32 => ULift.up Falkara.Kernel.isInt32
   | .floatIsInteger => ULift.up Falkara.Kernel.isInteger
   | .floatIsSafeInteger => ULift.up Falkara.Kernel.isSafeInteger
   | .uint32Clz => ULift.up Falkara.Kernel.clz32
@@ -205,6 +207,15 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .foldByteExits => @Falkara.Kernel.foldByteExits
   | .scatterInt32 => @Falkara.Kernel.scatterInt32
   | .whileResult => @Falkara.Kernel.whileResult
+  | .samplesOfArray => ULift.up Falkara.Kernel.Samples.mk
+  | .sampleGet => ULift.up Falkara.Kernel.Samples.get
+  | .foldByteSet => @Falkara.Kernel.foldByteSet
+  | .byteRecords => @Falkara.Kernel.byteRecords
+  | .denseRows => ULift.up Falkara.Kernel.denseRows
+  | .scatterRows => ULift.up Falkara.Kernel.scatterRows
+  | .writtenCells => ULift.up Falkara.Kernel.writtenCells
+  | .recordWriter => @Falkara.Kernel.recordWriter
+  | .writtenWords => ULift.up Falkara.Kernel.writtenWords
   | .arrayGet => fun _ array index fallback ↦ array.getD index fallback
   | .arrayGetOption => fun _ array index ↦ array[index]?
   | .arraySize => @Array.size

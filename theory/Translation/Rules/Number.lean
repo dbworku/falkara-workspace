@@ -134,6 +134,8 @@ translation_rule GetElem?.getElem? 7 at Array primitive arrayGetOption
 translation_rule Falkara.Kernel.fround 1 primitive floatFround
 translation_rule Falkara.Kernel.trunc 1 primitive floatTrunc
 translation_rule Float.isFinite 1 primitive floatIsFinite
+translation_rule Falkara.Kernel.wordOfFloat 1 primitive wordOfFloat
+translation_rule Falkara.Kernel.isInt32 1 primitive floatIsInt32
 translation_rule Falkara.Kernel.isInteger 1 primitive floatIsInteger
 translation_rule Falkara.Kernel.isSafeInteger 1 primitive floatIsSafeInteger
 translation_rule Falkara.Kernel.clz32 1 primitive uint32Clz
@@ -169,4 +171,13 @@ translation_rule Falkara.Kernel.buildFloat32Array 2 primitive buildFloat32Array
 translation_rule Falkara.Kernel.foldFloat64Rows 6 primitive foldFloat64Rows
 translation_rule Falkara.Kernel.foldByteExits 7 primitive foldByteExits
 translation_rule Falkara.Kernel.scatterInt32 11 primitive scatterInt32
+translation_rule Falkara.Kernel.Samples.mk 1 primitive samplesOfArray
+translation_rule Falkara.Kernel.Samples.get 2 primitive sampleGet
+translation_rule Falkara.Kernel.foldByteSet 8 primitive foldByteSet
+translation_rule Falkara.Kernel.byteRecords 8 primitive byteRecords
+translation_rule Falkara.Kernel.denseRows 5 primitive denseRows
+translation_rule Falkara.Kernel.scatterRows 7 primitive scatterRows
+translation_rule Falkara.Kernel.writtenCells 4 primitive writtenCells
+translation_rule Falkara.Kernel.recordWriter 9 primitive recordWriter
+translation_rule Falkara.Kernel.writtenWords 3 primitive writtenWords
 translation_rule Falkara.Kernel.whileResult 7 primitive whileResult

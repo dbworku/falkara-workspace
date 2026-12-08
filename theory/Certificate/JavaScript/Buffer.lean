@@ -142,4 +142,83 @@ theorem foldFloat64Rows_lane {ρ} (length rows lane : Nat) (initial : Float)
       List.foldl_cons, List.foldl_nil, read_buildFloat64Array _ _ _ inside] at *
     rw [ih]
 
+/-- Two half-open byte views are disjoint. Offsets and lengths are measured in bytes even
+when the source and destination use different element sizes. -/
+def BufferView.Disjoint (a b : BufferView) : Prop :=
+  a.store ≠ b.store ∨ a.length = 0 ∨ b.length = 0 ∨
+    a.offset + a.length ≤ b.offset ∨ b.offset + b.length ≤ a.offset
+
+/-- Negating the writer's runtime overlap test establishes disjointness. -/
+theorem disjoint_iff_no_overlap (a b : BufferView) :
+    a.Disjoint b ↔ ¬(a.store = b.store ∧ 0 < a.length ∧ 0 < b.length ∧
+      a.offset < b.offset + b.length ∧ b.offset < a.offset + a.length) := by
+  unfold BufferView.Disjoint
+  omega
+
+/-- Writing any byte of a disjoint view leaves all reads through the other view unchanged,
+including adjacent views of the very same backing store. -/
+theorem read_write_disjoint {α} (heap : Array (Array α)) (reader writer : BufferView)
+    (apart : writer.Disjoint reader) (i j : Nat) (x : α) :
+    reader.read (writer.write heap i x) j = reader.read heap j := by
+  by_cases same : writer.store = reader.store
+  · by_cases hi : i < writer.length
+    · by_cases hj : j < reader.length
+      · have addr : writer.offset + i ≠ reader.offset + j := by
+          unfold BufferView.Disjoint at apart
+          omega
+        cases h : heap[writer.store]? with
+        | none => simp [BufferView.write, hi, h]
+        | some data =>
+          have inside : writer.store < heap.size := by
+            by_cases lt : writer.store < heap.size
+            · exact lt
+            · simp [Array.getElem?_eq_none (by omega : heap.size ≤ writer.store)] at h
+          simp [BufferView.write, BufferView.read, hi, hj, ← same, h,
+            Array.getElem?_setIfInBounds_self_of_lt inside, Array.getElem?_setIfInBounds_ne addr]
+      · simp [BufferView.read, hj, guard]
+        rfl
+    · simp [BufferView.write, hi]
+  · exact read_write_other heap reader writer same i j x
+
+/-- All three words of a record fit when the sink has room for the next record.
+Capacity is checked in words and cannot silently truncate the final tuple. -/
+theorem triple_indices (written capacity : Nat) (space : 3 * (written + 1) ≤ capacity) :
+    3 * written < capacity ∧ 3 * written + 1 < capacity ∧ 3 * written + 2 < capacity := by omega
+
+/-- A checked store of several bytes leaves every read through a disjoint view unchanged.
+This covers element stores of different widths with offsets measured in bytes. -/
+theorem read_disjoint_byte_writes (heap : Array (Array UInt8)) (reader writer : BufferView)
+    (apart : writer.Disjoint reader) (writes : List (Nat × UInt8)) (j : Nat) :
+    reader.read (writes.foldl (fun h w ↦ writer.write h w.1 w.2) heap) j = reader.read heap j := by
+  induction writes generalizing heap with
+  | nil => rfl
+  | cons w ws ih =>
+    rw [List.foldl_cons, ih, read_write_disjoint _ _ _ apart]
+
+/-- A full record sink faults before its first pending word, preserving the completed prefix,
+the record count and its final observation. -/
+theorem record_capacity_fault {σ : Type _} (exits : σ → Array UInt8)
+    (decode : σ → Nat → UInt8 → UInt32) (advance : σ → Nat → UInt32 → σ)
+    (emit : σ → Nat → UInt32 → Bool) (record : σ → Nat → UInt32 → UInt32 × UInt32 × UInt32)
+    (finish : σ → UInt32) (b : UInt8) (bs : List UInt8) (i : Nat) (s : σ) (out : Array UInt32)
+    (count : Nat) (active : (bs.isEmpty || (exits s).contains b) = true)
+    (publishes : emit s i (decode s i b) = true) (full : out.size < count * 3 + 3) :
+    Falkara.Kernel.recordWriter.visit exits decode advance emit record finish (b :: bs) i s out
+      count = ⟨⟨out⟩, count, finish s, true⟩ := by
+  simp only [Falkara.Kernel.recordWriter.visit, active, publishes, full, ite_true]
+
+/-- Dense and scatter preflight faults preserve every caller-owned cell. -/
+theorem dense_short (rows width : Nat) (extent read step) (src out scratch)
+    (short : FloatArray.size out < rows * width) :
+    ((Falkara.Kernel.denseRows rows width extent read step).run src out scratch) =
+      ⟨out, scratch, some "output capacity"⟩ := by
+  simp [Falkara.Kernel.denseRows, short]
+
+/-- An undersized scatter work area is rejected before the first reset. -/
+theorem scatter_short (rows width work updates : Nat) (index value step) (src out scratch)
+    (fits : rows * width ≤ FloatArray.size out) (short : FloatArray.size scratch < work) :
+    ((Falkara.Kernel.scatterRows rows width work updates index value step).run src out scratch) =
+      ⟨out, scratch, some "scratch capacity"⟩ := by
+  simp [Falkara.Kernel.scatterRows, Nat.not_lt.mpr fits, short]
+
 end Translator.JavaScript

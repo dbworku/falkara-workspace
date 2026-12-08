@@ -97,6 +97,12 @@ inductive Former where
   | uint32Array
   /-- Finite arrays represented by Float32Array. -/
   | float32Array
+  /-- An immutable binary32 or binary64 input view. -/
+  | samples
+  /-- A checked operation on caller-provided binary64 views. -/
+  | float64Writer
+  /-- An operation appending complete records to a caller-owned word sink. -/
+  | recordWriter
   deriving Repr, DecidableEq
 
 vocabulary Former

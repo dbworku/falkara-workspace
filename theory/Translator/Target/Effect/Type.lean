@@ -5,6 +5,8 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import TypeScript.Kernel.Signature
+
 public import Core.Type
 public import TypeScript.Syntax -- shake: keep
 
@@ -85,6 +87,10 @@ def lowerType (context : Context) : Core.TypeTerm → TypeScript.TypeExpression
   | .natural | .numeric .integer | .numeric .uint8 | .numeric .uint32 | .numeric .float | .numeric .float32
   | .numeric .int32 =>
     .keyword .number
+  | .numeric .samples => TypeScript.sampleViewType
+  | .numeric .float64Writer => .function [] (TypeScript.floatWriterParameters id) (.keyword .void)
+  | .numeric .recordWriter => .function [] (TypeScript.recordWriterParameters id)
+      (.tuple [.keyword .number, .keyword .number])
   | .numeric .int32Array => .reference (.identifier "Int32Array") []
   | .numeric .uint32Array => .reference (.identifier "Uint32Array") []
   | .numeric .float32Array => .reference (.identifier "Float32Array") []

@@ -173,6 +173,33 @@ theorem throw_stops {α} (o : Operations α) {e s t v} (rest : List Statement)
     (h : evaluate o s e = some (v,t)) : Runs o (.throwError e :: rest) s t (.thrown v) :=
   .abrupt (by intro h; cases h) (.thrown h)
 
+/-- A rejected write branches to a throw before either the store or later statements can run.
+The fault expression only reads the supplied message, so the fault exposes exactly the heap
+at the guard, including writes completed by earlier iterations. -/
+theorem rejected_write {α} (o : Operations α) (s : Machine α)
+    (invalid fault base index value : Expression) (tail : List Statement) (flag reason : α)
+    (test : evaluate o s invalid = some (flag,s)) (bad : o.truth flag = true)
+    (message : evaluate o { s with frames := frameFor [.throwError fault] :: s.frames } fault =
+      some (reason, { s with frames := frameFor [.throwError fault] :: s.frames })) :
+    Runs o (.ifElse invalid [.throwError fault] [] :: .assignIndex base index value :: tail)
+      s s (.thrown reason) := by
+  apply Runs.abrupt (by intro h; cases h)
+  apply Executes.branch test
+  rw [bad]
+  exact .scope (throw_stops o [] message)
+
+/-- A successful prefix followed by an invalid cell exposes the prefix's final machine.
+This includes earlier writes within the faulting row and scratch cleared before a scatter. -/
+theorem append_normal {α} {o : Operations α} {before tail : List Statement} {s u : Machine α}
+    (run : Runs o before s u .normal) {t c} (after : Runs o tail u t c) :
+    Runs o (before ++ tail) s t c := by
+  induction before generalizing s with
+  | nil => cases run; exact after
+  | cons head rest ih =>
+    cases run with
+    | next h following => exact .next h (ih following)
+    | abrupt bad _ => exact False.elim (bad rfl)
+
 /-- A failure after a successful write exposes that write through every alias of the output.
 Statements after the throw leave the caller-visible heap at the fault site. -/
 theorem store_then_throw {α} (o : Operations α) (s : Machine α)

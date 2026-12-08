@@ -162,6 +162,8 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .floatFround => ULift (Float → Float)
   | .floatTrunc => ULift (Float → Float)
   | .floatIsFinite => ULift (Float → Bool)
+  | .wordOfFloat => ULift (Float → UInt32)
+  | .floatIsInt32 => ULift (Float → Bool)
   | .floatIsInteger => ULift (Float → Bool)
   | .floatIsSafeInteger => ULift (Float → Bool)
   | .uint32Clz => ULift (UInt32 → Nat)
@@ -200,6 +202,26 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .scatterInt32 => (σ α : Type u) → Nat → Nat → Nat → σ → (σ → Nat → σ) →
       (σ → Bool) → (σ → Nat) → (σ → Int32 → Int32 × σ) → (σ → Falkara.Kernel.Int32Array → α) → α
   | .whileResult => (σ α : Type u) → Nat → σ → (σ → Bool) → (σ → σ) → (σ → α) → α
+  | .samplesOfArray => ULift (FloatArray → Falkara.Kernel.Samples)
+  | .sampleGet => ULift (Falkara.Kernel.Samples → Nat → Float)
+  | .foldByteSet => (σ α : Type u) → ByteArray → Nat → σ → (σ → Array UInt8) → (σ → Nat →
+      UInt8 → σ) → (σ → α) → α
+  | .byteRecords => (σ : Type u) → ByteArray → Nat → σ → (σ → Array UInt8) → (σ → Nat →
+      UInt8 → σ) → (σ → Nat → UInt8 → Bool) → (σ → Nat → UInt8 → UInt32 × UInt32 × UInt32) →
+      Falkara.Kernel.Uint32Array
+  | .denseRows => ULift (Nat → Nat → (Falkara.Kernel.Samples → Nat → Float) →
+      (Falkara.Kernel.Samples → Nat → Nat → Float) →
+      (Float → Float → Float × Float × Bool) → Falkara.Kernel.Float64Writer)
+  | .scatterRows => ULift (Nat → Nat → Nat → Nat → (Falkara.Kernel.Samples → Nat → Nat →
+      Float) → (Falkara.Kernel.Samples → Nat → Nat → Float) →
+      (Float → Float → Float × Float × Bool) → Falkara.Kernel.Float64Writer)
+  | .writtenCells => ULift (Falkara.Kernel.Float64Writer → Falkara.Kernel.Samples → Nat →
+      Nat → FloatArray)
+  | .recordWriter => (σ : Type u) → Nat → σ → (σ → Array UInt8) → (σ → Nat → UInt8 → UInt32) →
+      (σ → Nat → UInt32 → σ) → (σ → Nat → UInt32 → Bool) →
+      (σ → Nat → UInt32 → UInt32 × UInt32 × UInt32) → (σ → UInt32) → Falkara.Kernel.RecordWriter
+  | .writtenWords =>
+    ULift (Falkara.Kernel.RecordWriter → ByteArray → Nat → Falkara.Kernel.Uint32Array)
   | .arrayGet => (α : Type u) → Array α → ℕ → α → α
   | .arrayGetOption => (α : Type u) → Array α → ℕ → Option α
   | .arraySize => (α : Type u) → Array α → ℕ

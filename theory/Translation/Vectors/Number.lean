@@ -335,4 +335,60 @@ translation_vector buildInt32Array buildUint32Array buildUint8Array int32ArraySi
 translation_vector int32ArrayOfArray uint32ArrayOfArray copiedWords
 translation_vector float32ArrayOfArray copiedFloats
 
+/-- Changing exit sets, including the final transition on a non-exit, on a sliced view. -/
+def byteSetObservations : List Nat :=
+  [0, 1, 2, 9].map fun n ↦
+    let bytes := (ByteArray.mk #[9, 4, 2, 3, 4, 1, 2, 0]).extract 1 n
+    Kernel.foldByteSet bytes 2 0 (fun s ↦ bif s < 1 then #[2, 4] else #[1, 3])
+      (fun s i b ↦ s + i + b.toNat) (fun s ↦ s)
+
+/-- Only the selected transitions publish records, in position order. -/
+def recordObservations : List Nat :=
+  [0, 1, 3, 7].map fun n ↦
+    let bytes := (ByteArray.mk #[9, 1, 0, 1, 2, 3, 7]).extract 0 n
+    let out := Kernel.byteRecords bytes 0 0 (fun _ignored ↦ #[1, 2])
+      (fun s _i _byte ↦ s + 1) (fun _state _i b ↦ decide (0 < b.toNat))
+      (fun s i b ↦ (UInt32.ofNat s, UInt32.ofNat i, b.toUInt32))
+    out.size + (out.get 1).toNat + (out.get 5).toNat
+
+/-- A fault after one successful store preserves a binary64 value outside the signed-word range. -/
+def denseObservations : List Float :=
+  [0, 1].map fun i ↦
+    let src := Kernel.Samples.mk ⟨#[4294967296.5, -1]⟩
+    let op := Kernel.denseRows 1 2 (fun _source _row ↦ 2)
+      (fun samples _row lane ↦ samples.get lane) (fun _prior x ↦ (x, x, decide (0 ≤ x)))
+    (Kernel.writtenCells op src 2 0).get! i
+
+/-- Repeated scatter slots accumulate in binary64, and scratch resets on each row. -/
+def scatterObservations : List Float :=
+  [0, 1, 2, 3].map fun i ↦
+    let src := Kernel.Samples.mk ⟨#[0.25, 1.5]⟩
+    let op := Kernel.scatterRows 2 2 3 2 (fun _source row _i ↦ Float.ofNat row)
+      (fun samples _row lane ↦ samples.get lane)
+      (fun acc delta ↦ (acc + delta, acc + delta, true))
+    (Kernel.writtenCells op src 4 3).get! i
+
+/-- A capacity fault leaves both trailing words intact. -/
+def partialRecords : List Nat :=
+  [0, 1, 2, 3, 4].map fun i ↦
+    let op := Kernel.recordWriter 2 0 (fun _state ↦ #[3, 1]) (fun _state _pos b ↦ b.toUInt32)
+      (fun s _i _b ↦ s + 1) (fun _s _i _b ↦ true)
+      (fun state pos b ↦ (UInt32.ofNat (state + 2), UInt32.ofNat pos, b))
+      (fun state ↦ UInt32.ofNat (state + 1))
+    let words := Kernel.writtenWords op (ByteArray.mk #[0, 3, 1, 2]) 5
+    (words.get i).toNat
+
+translation_vector recordWriter writtenWords partialRecords
+translation_vector foldByteSet byteSetObservations
+translation_vector byteRecords recordObservations
+translation_vector samplesOfArray sampleGet denseRows writtenCells denseObservations
+translation_vector scatterRows scatterObservations
+
+/-- Word conversion wraps beyond either end and truncates toward zero. -/
+def floatWords : List Nat :=
+  [0.0, -1.5, 4294967297.75, 2147483648, -2147483648, 1 / 0, 0 / 0].map fun x ↦
+    (Kernel.wordOfFloat x).toNat + (bif Kernel.isInt32 x then 1 else 0)
+
+translation_vector wordOfFloat floatIsInt32 floatWords
+
 end Falkara.Translation.Vectors

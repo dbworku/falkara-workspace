@@ -104,6 +104,9 @@ translation_rule Int 0 type integer
 translation_rule UInt8 0 type uint8
 translation_rule UInt32 0 type uint32
 translation_rule Int32 0 type int32
+translation_rule Falkara.Kernel.Samples 0 type samples
+translation_rule Falkara.Kernel.Float64Writer 0 type float64Writer
+translation_rule Falkara.Kernel.RecordWriter 0 type recordWriter
 translation_rule Float32 0 type float32
 translation_rule Falkara.Kernel.Int32Array 0 type int32Array
 translation_rule Falkara.Kernel.Uint32Array 0 type uint32Array

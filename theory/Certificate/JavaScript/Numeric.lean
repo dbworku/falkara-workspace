@@ -128,4 +128,32 @@ theorem predicates (x : Float) :
     run .floatIsFinite = some x.isFinite ∧ run .floatIsInteger = some (Falkara.Kernel.isInteger x) ∧
     run .floatIsSafeInteger = some (Falkara.Kernel.isSafeInteger x) := ⟨rfl, rfl, rfl⟩
 
+/-- ECMAScript first truncates a finite operand toward zero, sends nonfinite values to zero,
+and reduces modulo the word size before an unsigned shift. -/
+def unsignedFloatWord (x : Float) : Expression → Option UInt32
+  | .binary .unsignedShiftRight (.identifier "x") (.literal (.number 0)) =>
+    some (UInt32.ofInt (x.toModel.unpack.toInt 0 0))
+  | _ => none
+
+/-- The emitted unsigned cast agrees with binary64 truncation, including infinities and NaNs. -/
+theorem lowered_wordOfFloat (x : Float) :
+    (emitted .wordOfFloat ["x"]).bind (unsignedFloatWord x) = some (Falkara.Kernel.wordOfFloat x) := by
+  change some (UInt32.ofInt (x.toModel.unpack.toInt 0 0)) = _
+  unfold Falkara.Kernel.wordOfFloat
+  rfl
+
+/-- Compare the sign-extended low word with the original binary64 value, using IEEE equality. -/
+def signedRoundTrip (x : Float) : Expression → Option Bool
+  | .binary .strictEquals (.binary .bitwiseOr (.identifier "x") (.literal (.number 0)))
+      (.identifier "x") =>
+    some ((UInt32.ofInt (x.toModel.unpack.toInt 0 0)).toInt32.toFloat == x)
+  | _ => none
+
+/-- The signed fast-path predicate emitted by the translator tests the same round trip as Lean. -/
+theorem lowered_isInt32 (x : Float) :
+    (emitted .floatIsInt32 ["x"]).bind (signedRoundTrip x) = some (Falkara.Kernel.isInt32 x) := by
+  change some ((UInt32.ofInt (x.toModel.unpack.toInt 0 0)).toInt32.toFloat == x) = _
+  unfold Falkara.Kernel.isInt32 Falkara.Kernel.wordOfFloat
+  rfl
+
 end Translator.JavaScript.Numeric

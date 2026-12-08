@@ -474,6 +474,28 @@ inductive Primitive where
   | foldFloat64Rows
   /-- Fold a byte stream with one state-dependent exit byte. -/
   | foldByteExits
+  /-- Inject a binary64 source view. -/
+  | samplesOfArray
+  /-- Read a source value or zero outside its view. -/
+  | sampleGet
+  /-- Fold multi-exit automaton transitions. -/
+  | foldByteSet
+  /-- Collect three-word records at selected transitions. -/
+  | byteRecords
+  /-- Construct a bounded binary64 row writer. -/
+  | denseRows
+  /-- Construct a checked binary64 scatter writer. -/
+  | scatterRows
+  /-- Observe the output of a writer with fresh storage. -/
+  | writtenCells
+  /-- Prepare a transducer with a caller-owned word sink. -/
+  | recordWriter
+  /-- Observe the completed prefix of a word sink. -/
+  | writtenWords
+  /-- The low unsigned word of a truncated binary64 operand, with zero for nonfinite values. -/
+  | wordOfFloat
+  /-- Whether the signed word conversion preserves the operand. -/
+  | floatIsInt32
   deriving Repr, DecidableEq
 
 vocabulary Primitive

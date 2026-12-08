@@ -6,6 +6,7 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Init.Data.Float
+public import Init.Data.SInt.Float
 public import Init.Data.List.Nat.Range
 
 /-! # Pure operations for bounded numeric kernels -/
@@ -29,6 +30,13 @@ def isInteger (x : Float) : Bool := x.isFinite && x == trunc x
 
 /-- Whether every integer up to the magnitude of the value is exactly representable. -/
 def isSafeInteger (x : Float) : Bool := isInteger x && x.abs ≤ 9007199254740991
+
+/-- Truncate a binary64 value and reduce modulo two to the 32nd power.
+Nonfinite values convert to the zero word. -/
+def wordOfFloat (x : Float) : UInt32 := UInt32.ofInt (x.toModel.unpack.toInt 0 0)
+
+/-- Whether the signed word conversion preserves the binary64 value. -/
+def isInt32 (x : Float) : Bool := (wordOfFloat x).toInt32.toFloat == x
 
 /-- Index of the first equal byte at or after a natural offset, or -1. -/
 def indexOf (input : ByteArray) (value : UInt8) (start : Nat) : Int :=
@@ -139,5 +147,162 @@ def scatterInt32 {σ α : Type u} (size groups budget : Nat) (initial : σ)
       let (word, next) := update s (t.get i)
       (next, ⟨t.data.setIfInBounds i word⟩)
   finish state table
+
+/-- A byte-set automaton takes a transition only on an active byte. The last byte is always
+visited, allowing a distinct final transition table. Positions are relative to the input view. -/
+def setTransitions {σ : Type u} (exits : σ → Array UInt8) (step : σ → Nat → UInt8 → σ) :
+    List UInt8 → Nat → σ → σ
+  | [], _, s => s
+  | b :: tail, pos, s =>
+    let next := if tail.isEmpty || (exits s).contains b then step s pos b else s
+    setTransitions exits step tail (pos + 1) next
+
+/-- Fold over the active bytes of the current state. Probe length changes only the search
+strategy, never the observable state or the final transition. -/
+def foldByteSet {σ α : Type u} (input : ByteArray) (_probe : Nat) (initial : σ)
+    (exits : σ → Array UInt8) (advance : σ → Nat → UInt8 → σ) (finish : σ → α) : α :=
+  finish (setTransitions exits advance input.data.toList 0 initial)
+
+/-- A fixed-width record stream. At most one record is emitted per transition. The target
+owns the output, including its backing store. The logical view contains exactly the emitted words. -/
+def byteRecords {σ : Type u} (input : ByteArray) (_probe : Nat) (initial : σ)
+    (exits : σ → Array UInt8) (advance : σ → Nat → UInt8 → σ) (emit : σ → Nat → UInt8 → Bool)
+    (record : σ → Nat → UInt8 → UInt32 × UInt32 × UInt32) : Uint32Array :=
+  let result := setTransitions (fun x : σ × Array UInt32 ↦ exits x.1) (fun (s, out) i b ↦
+    let out := if emit s i b then
+      let (kind, first, last) := record s i b
+      ((out.push kind).push first).push last
+    else out
+    (advance s i b, out)) input.data.toList 0 (initial, #[])
+  ⟨result.2⟩
+
+/-- Return values from a borrowed record sink, including the complete triples before a fault. -/
+structure RecordResult where
+  /-- The caller's storage, with its unwritten suffix preserved. -/
+  output : Uint32Array
+  /-- Number of complete records. -/
+  count : Nat
+  /-- Observation of the last completed state. -/
+  value : UInt32
+  /-- The pending triple did not fit. -/
+  full : Bool
+
+/-- An operation on a byte source and a word sink. The caller keeps the sink disjoint
+from the input and the immutable tables captured by the operation. Writable views use ordinary
+ArrayBuffer storage. -/
+structure RecordWriter where
+  /-- The pure reference execution on the values of the disjoint input and sink. -/
+  run : ByteArray → Uint32Array → RecordResult
+
+/-- Configure a byte-set traversal that writes into an existing sink and observes the final
+state. The capacity check precedes every store of the next tuple. -/
+def recordWriter {σ : Type u} (_probe : Nat) (initial : σ) (exits : σ → Array UInt8)
+    (decode : σ → Nat → UInt8 → UInt32) (advance : σ → Nat → UInt32 → σ)
+    (emit : σ → Nat → UInt32 → Bool)
+    (record : σ → Nat → UInt32 → UInt32 × UInt32 × UInt32) (finish : σ → UInt32) :
+    RecordWriter := ⟨fun input sink ↦ visit input.data.toList 0 initial sink.data 0⟩
+where
+  visit : List UInt8 → Nat → σ → Array UInt32 → Nat → RecordResult
+    | [], _, s, out, count => ⟨⟨out⟩, count, finish s, false⟩
+    | b :: bs, i, s, out, count =>
+      if bs.isEmpty || (exits s).contains b then
+        let event := decode s i b
+        if emit s i event then
+          let offset := count * 3
+          if out.size < offset + 3 then ⟨⟨out⟩, count, finish s, true⟩
+          else
+            let (a, mid, last) := record s i event
+            let next := ((out.setIfInBounds offset a).setIfInBounds (offset + 1) mid)
+              |>.setIfInBounds (offset + 2) last
+            visit bs (i + 1) (advance s i event) next (count + 1)
+        else visit bs (i + 1) (advance s i event) out count
+      else visit bs (i + 1) s out count
+
+/-- Observe the completed prefix of a record writer using a fresh zero-filled word sink. -/
+def writtenWords (writer : RecordWriter) (input : ByteArray) (capacity : Nat) : Uint32Array :=
+  (writer.run input ⟨Array.replicate capacity 0⟩).output
+
+/-- A readonly sequence of binary64 values. Reading a binary32 view widens each element. -/
+structure Samples where
+  /-- Values in view order. -/
+  data : FloatArray
+
+/-- Zero outside the input view, matching the numeric get primitive. -/
+def Samples.get (source : Samples) (i : Nat) : Float := source.data.data[i]?.getD 0
+
+/-- Completion of a writer, including the caller-visible prefix and scratch at a fault. -/
+structure WriteResult where
+  /-- Output after the last completed store. -/
+  output : FloatArray
+  /-- Work buffer after the last completed store. -/
+  scratch : FloatArray
+  /-- A fault stops further writes. -/
+  fault : Option String := none
+
+/-- An explicit host operation. Constructing the operation is pure. Its foreign invocation
+borrows disjoint views with ordinary writable ArrayBuffers during the call. The source models
+writes and faults by threading explicit storage. -/
+structure Float64Writer where
+  /-- Run with the values of the three disjoint views. -/
+  run : Samples → FloatArray → FloatArray → WriteResult
+
+/-- Validate an integral row extent after truncating towards zero. -/
+def checkedCount (operand : Float) (limit : Nat) : Option Nat :=
+  let value := trunc operand
+  if 0 ≤ value ∧ value ≤ Float.ofNat limit then some value.toUInt64.toNat else none
+
+/-- Thread the prefix, destination and first fault through a single row. -/
+def publish (width row count : Nat) (read : Nat → Float)
+    (step : Float → Float → Float × Float × Bool) (state : WriteResult) :
+    WriteResult := Id.run do
+  let mut out := state.output.data
+  let mut acc := (0 : Float)
+  for i in [:width] do
+    let mut value := (0 : Float)
+    if i < count then
+      let (next, cell, accepted) := step acc (read i)
+      if !accepted then return {state with output := ⟨out⟩, fault := some "invalid cell"}
+      acc := next
+      value := cell
+    out := out.setIfInBounds (row * width + i) value
+  return {state with output := ⟨out⟩}
+
+/-- Build a checked row writer. Each row has a bounded extent and zero-filled tail. The
+callback returns the next prefix state, binary64 cell, and whether the cell may be published. -/
+def denseRows (rows width : Nat) (extent : Samples → Nat → Float)
+    (read : Samples → Nat → Nat → Float) (step : Float → Float → Float × Float × Bool) : Float64Writer := ⟨fun source output scratch ↦ Id.run do
+  let mut s : WriteResult := ⟨output, scratch, none⟩
+  if output.size < rows * width then return {s with fault := some "output capacity"}
+  for row in [:rows] do
+    let some count := checkedCount (extent source row) width |
+      return {s with fault := some "invalid extent"}
+    s := publish width row count (read source row) step s
+    if s.fault.isSome then return s
+  return s⟩
+
+/-- Build a scatter-add writer. Each group clears its work area, applies checked updates in
+order (including repeated indices), then scans binary64 cells directly into the destination. -/
+def scatterRows (rows width work updates : Nat) (index value : Samples → Nat → Nat → Float)
+    (step : Float → Float → Float × Float × Bool) : Float64Writer :=
+  ⟨fun source output scratch ↦ Id.run do
+    let mut s : WriteResult := ⟨output, scratch, none⟩
+    if output.size < rows * width then return {s with fault := some "output capacity"}
+    if scratch.size < work || work < width then return {s with fault := some "scratch capacity"}
+    for row in [:rows] do
+      let mut cells := s.scratch.data
+      for i in [:work] do cells := cells.setIfInBounds i 0
+      for i in [:updates] do
+        let slot := (index source row i).floor
+        if !(0 ≤ slot && slot < Float.ofNat work) then
+          return {s with scratch := ⟨cells⟩, fault := some "invalid slot"}
+        let addr := slot.toUInt64.toNat
+        cells := cells.setIfInBounds addr (cells[addr]! + value source row i)
+      s := publish width row width (fun i ↦ cells[i]!) step {s with scratch := ⟨cells⟩}
+      if s.fault.isSome then return s
+    return s⟩
+
+/-- Inspect the destination of a writer run on fresh zeroed storage, including a fault prefix. -/
+def writtenCells (writer : Float64Writer) (source : Samples) (length work : Nat) : FloatArray :=
+  (writer.run source ⟨Array.replicate length 0⟩ ⟨Array.replicate work 0⟩).output
 
 end Falkara.Kernel
