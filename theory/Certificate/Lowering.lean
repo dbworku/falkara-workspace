@@ -10,7 +10,6 @@ public import Certificate.Lowering.Body
 public import Certificate.Lowering.Sound
 
 import Semantics.Term.Equation
-import Core.Term.Simplification
 import Batteries.Tactic.SeqFocus
 import Certificate.Lowering.Application
 import Certificate.Lowering.Function
