@@ -10,8 +10,7 @@ public import Certificate.Lowering.Body
 public import Certificate.Lowering.Sound
 
 import Semantics.Term.Equation
-import all Core.Term.Simplification
-import all Core.Term
+import Core.Term.Simplification
 import Batteries.Tactic.SeqFocus
 import Certificate.Lowering.Application
 import Certificate.Lowering.Function
@@ -57,12 +56,11 @@ theorem denote_simplify_booleanCond (i : Interpretation) (c : Context) (test bra
     (known : test.denote i c .boolean = some predicate) :
     let choice := Term.primitive .booleanCond [test, branch, branch]
     (choice.simplify rules 1).denote i c type = choice.denote i c type := by
-  let choice := Term.primitive .booleanCond [test, branch, branch]
-  change (((if branch == branch then some branch else none : Option Term).map
-    (Term.simplify rules 0)).getD choice).denote i c type = choice.denote i c type
-  cases branch == branch with
-  | false => rfl
-  | true => exact (Term.denote_booleanCond_same i c test branch type known).symm
+  dsimp only
+  rw [Term.simplify_booleanCond]
+  split
+  · exact (Term.denote_booleanCond_same i c test branch type known).symm
+  · rfl
 
 mutual
 

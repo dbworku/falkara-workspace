@@ -124,7 +124,6 @@ input: Rat, output: Rat, inputs: box-1, delays: none
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   let rational := grammar.rational
-  let product := grammar.product
   let rec typeTextOf : Lean.Expr → String
     | .app (.app _ first) second => s!"({typeTextOf first} × {typeTextOf second})"
     | type => (type.constName?.getD .anonymous).toString
@@ -162,7 +161,7 @@ input: Rat, output: Rat, inputs: box-1, delays: none
     boxes := [boxOf "box-1" "Wiring.input", boxOf "box-4" "MealyMachine.make",
       boxOf "box-5" "Wiring.output"]
     wires := [wireOf "box-1" "signal" "box-4" "input", wireOf "box-4" "output" "box-5" "signal"] }
-  [(accumulator, Lean.mkApp2 product rational rational), (running, rational)].forM
+  [(accumulator, Lean.mkApp2 grammar.product rational rational), (running, rational)].forM
     fun (design, input) ↦ do
       let leaves : Leaves := {
         machines := [("box-4", { input, output := rational, state := .const `PUnit [] })]
@@ -191,9 +190,9 @@ The wire into `input` of `leaf` carries `Rat`, and the port takes `Rat × Rat`.
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   let rational := grammar.rational
-  let product := grammar.product
   let leaf : Leaf :=
-    { input := Lean.mkApp2 product rational rational, output := rational, state := rational }
+    { input := Lean.mkApp2 grammar.product rational rational, output := rational,
+      state := rational }
   let leaves : Leaves := { machines := [("leaf", leaf)], inputs := [("box-1", rational)] }
   let designOf := fun (boxes : List (String × String)) (wires : List Design.Wire) ↦
     ({ name := "Refused", boxes := boxes.map fun (id, primitive) ↦ boxOf id primitive, wires } :
