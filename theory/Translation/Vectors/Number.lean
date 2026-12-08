@@ -184,6 +184,14 @@ def floatArray : List (ℕ × Float × Float × Float × Float × Float × ℕ �
         (floats.set! 0 9).get! 0, floats.get! 0, floats[floats.size]!,
         (floats.set! floats.size 9).size, (floats.set! floats.size 9).get! 0)
 
+/-- Arrays of bytes as values: empty, after a byte pushed, and after a byte set. -/
+def byteArrays : List ByteArray :=
+  [ByteArray.empty, ByteArray.empty.push 4, (ByteArray.mk #[0, 2, 255]).set! 0 9]
+
+/-- Arrays of floats as values: empty, after a float pushed, and after a float set. -/
+def floatArrays : List FloatArray :=
+  [FloatArray.empty, FloatArray.empty.push 4, (FloatArray.mk #[0.5, 2.5]).set! 0 9]
+
 translation_vector naturalLessEqual naturalLessEqual
 translation_vector naturalEquals naturalEquals
 translation_vector naturalNotEquals naturalNotEquals
@@ -217,5 +225,7 @@ translation_vector floatToUInt8 floatToUInt32 floatToUInt
 translation_vector byteArrayOfArray byteArraySize byteArrayGet byteArrayPush byteArraySet byteArray
 translation_vector floatArrayOfArray floatArraySize floatArrayGet floatArrayPush floatArraySet
   floatArray
+translation_vector byteArrayEmpty byteArrayOfArray byteArrayPush byteArraySet byteArrays
+translation_vector floatArrayEmpty floatArrayOfArray floatArrayPush floatArraySet floatArrays
 
 end Falkara.Translation.Vectors

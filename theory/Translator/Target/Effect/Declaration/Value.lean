@@ -52,7 +52,8 @@ def floatOf (value : Float) : TypeScript.Expression :=
 value for every field, the constructor of the module being written unless a constructor is given,
 as a test names it in the module of the package, a pair as a tuple, a list as an array, a boolean
 and a natural number as their literals, an integer as its literal after {lit}`-` where it is
-negative, a float by {name}`floatOf`, and a character and a string as a string. -/
+negative, a float by {name}`floatOf`, an array of bytes or of floats by {lit}`Uint8Array.from` or
+{lit}`Float64Array.from` of the array of its elements, and a character and a string as a string. -/
 def initializerOf (value : Core.Value)
     (constructorOf : Core.Reference → TypeScript.Expression :=
       fun declaration ↦ .identifier (constructorNameOf declaration)) :
@@ -74,6 +75,9 @@ def initializerOf (value : Core.Value)
     if value < 0 then .unary .negate (.literal (.number value.natAbs))
     else .literal (.number value.toNat)
   | .float value => floatOf value
+  | .typedArray former elements =>
+    let constructor := if former == .byteArray then "Uint8Array" else "Float64Array"
+    .call (.member (.symbol (.global constructor)) "from") [.array (elementsOf elements)]
   | .character value => .literal (.string (String.singleton value))
   | .string value => .literal (.string value)
 where

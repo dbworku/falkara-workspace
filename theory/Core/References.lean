@@ -67,7 +67,8 @@ mutual
 
 /-- Gives the declarations that a value names, the structures it builds, in order. -/
 def Value.references : Value → List Reference
-  | .rational .. | .boolean _ | .natural _ | .integer .. | .float _ | .character _ | .string _ => []
+  | .rational .. | .boolean _ | .natural _ | .integer .. | .float _ | .typedArray .. | .character _
+  | .string _ => []
   | .structure declaration fields => declaration :: Value.fieldReferences fields
   | .pair first second => first.references ++ second.references
   | .array elements => Value.elementReferences elements

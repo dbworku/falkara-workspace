@@ -1023,7 +1023,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Read from: `ByteArray.mk`
 - Written as: `globalThis.Uint8Array.from($0)`
 - Assumes: `Uint8Array.from(a)` holds the elements of the array `a`, in order
-- Vectors: `Falkara.Translation.Vectors.byteArray`
+- Vectors: `Falkara.Translation.Vectors.byteArray`, `Falkara.Translation.Vectors.byteArrays`
 
 ### `byteArraySize`
 
@@ -1044,7 +1044,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Read from: `ByteArray.push`
 - Written as: `globalThis.Uint8Array.from(globalThis.Array.from($0).concat([$1]))`
 - Assumes: `Uint8Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`
-- Vectors: `Falkara.Translation.Vectors.byteArray`
+- Vectors: `Falkara.Translation.Vectors.byteArray`, `Falkara.Translation.Vectors.byteArrays`
 
 ### `byteArraySet`
 
@@ -1059,14 +1059,14 @@ An assumption states what an expression of Effect gives, and the audit of the ru
   }
   })($0, $1, $2)`
 - Assumes: a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end
-- Vectors: `Falkara.Translation.Vectors.byteArray`
+- Vectors: `Falkara.Translation.Vectors.byteArray`, `Falkara.Translation.Vectors.byteArrays`
 
 ### `floatArrayOfArray`
 
 - Read from: `FloatArray.mk`
 - Written as: `globalThis.Float64Array.from($0)`
 - Assumes: `Float64Array.from(a)` holds the elements of the array `a`, in order
-- Vectors: `Falkara.Translation.Vectors.floatArray`
+- Vectors: `Falkara.Translation.Vectors.floatArray`, `Falkara.Translation.Vectors.floatArrays`
 
 ### `floatArraySize`
 
@@ -1087,7 +1087,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Read from: `FloatArray.push`
 - Written as: `globalThis.Float64Array.from(globalThis.Array.from($0).concat([$1]))`
 - Assumes: `Float64Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`
-- Vectors: `Falkara.Translation.Vectors.floatArray`
+- Vectors: `Falkara.Translation.Vectors.floatArray`, `Falkara.Translation.Vectors.floatArrays`
 
 ### `floatArraySet`
 
@@ -1102,7 +1102,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
   }
   })($0, $1, $2)`
 - Assumes: a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end
-- Vectors: `Falkara.Translation.Vectors.floatArray`
+- Vectors: `Falkara.Translation.Vectors.floatArray`, `Falkara.Translation.Vectors.floatArrays`
 
 ### `arrayGet`
 
@@ -1199,13 +1199,13 @@ A structural rule maps a constructor of Lean to a constructor of Effect that hol
 
 - Read from: `ByteArray.empty`
 - Written as: `globalThis.Uint8Array.of()`
-- Vectors: none
+- Vectors: `Falkara.Translation.Vectors.byteArrays`
 
 ### `floatArrayEmpty`
 
 - Read from: `FloatArray.empty`
 - Written as: `globalThis.Float64Array.of()`
-- Vectors: none
+- Vectors: `Falkara.Translation.Vectors.floatArrays`
 
 ## Erasures
 

@@ -199,8 +199,8 @@ def toCoreBinder (context : TermContext) (alone : Bool) (source : Lean.Expr)
 /-- Gives an expression of a type that the reading reads as a value of the type, the value as Lean
 writes it: a number by its numeral, after the negation where it is negative, a boolean by its
 constructor, a character and a string by their literals, a pair and a list by their components, and
-a structure by its constructor, or none where the value has no such expression, as a float or a
-rational number that is no integer. -/
+a structure by its constructor, or none where the value has no such expression, as a float, a
+rational number that is no integer, or an array of bytes or of floats. -/
 partial def expressionOf? (type : Lean.Expr) : Core.Value → OptionT Lean.MetaM Lean.Expr
   | .natural value | .integer _ (.ofNat value) => Lean.Meta.mkNumeral type value
   | .integer _ (.negSucc value) => do
@@ -209,6 +209,7 @@ partial def expressionOf? (type : Lean.Expr) : Core.Value → OptionT Lean.MetaM
   | .float value => do
     guard (value.toBits == 0)
     Lean.Meta.mkNumeral type 0
+  | .typedArray .. => failure
   | .boolean value => pure (Lean.toExpr value)
   | .character value =>
     pure (Lean.mkApp (Lean.mkConst ``Char.ofNat) (Lean.mkRawNatLit value.toNat))

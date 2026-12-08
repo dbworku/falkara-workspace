@@ -41,9 +41,10 @@ kernel computes the operations of {name}`Nat` on literals, such as {name}`Nat.gc
 reads a field by its head alone and reduces its arguments further, as the kernel reduces an
 expression to its weak head normal form, such as {name}`Int.ofNat` of a quotient of literals.
 
-A string reduces to the structure of its bytes rather than to a literal, so the evaluation reads it
-by the list of its characters, {name}`String.toList`, and a character by its code point,
-{name}`Char.toNat`, which the kernel reduces to a literal.
+A string that reduces to a literal is that literal. Any other string reduces to the structure of
+its bytes, so the evaluation reads it by the list of its characters, {name}`String.toList`, and a
+character by its code point, {name}`Char.toNat`, which the kernel reduces to a literal. Every
+element of that list decodes the bytes again, so such a string takes time quadratic in its length.
 
 An expression that holds a free variable or a metavariable has no value, as the kernel never
 reduces either, such as a literal whose instance an elaboration leaves unsynthesized, so the
@@ -51,7 +52,12 @@ evaluation refuses it before it reduces anything, with the reason.
 
 Every evaluation takes fuel, a step for every level of a structure and for every successor of a
 natural number that the kernel gives as {name}`Nat.succ` rather than as a literal, and refuses
-where it runs out, so it ends on every expression.
+where it runs out, so it ends on every expression. A list is one level however long it is, so its
+elements take the fuel of one level each and their count is bounded by {lit}`elementLimit` apart,
+as a table of a module, such as the bytes of a module of WebAssembly, holds thousands of elements.
+
+An array of bytes or of floats reduces to the structure of its array, so the evaluation reads it by
+the list of its elements, {name}`Array.toList` of its field {lit}`data`, as it reads a string.
 -/
 
 public section
@@ -64,6 +70,9 @@ open Falkara
 where the kernel fails. -/
 def headOf (environment : Lean.Environment) (expression : Lean.Expr) : Except Refusal Lean.Expr :=
   (Lean.Kernel.whnf environment {} expression).mapError fun _ ↦ .irreducible expression
+
+/-- The most elements that the evaluation reads of one list. -/
+def elementLimit : Nat := 2 ^ 20
 
 /-- Gives the natural number that the kernel of Lean reduces an expression to, or refuses with the
 reason where it reduces to none or the fuel runs out. -/
@@ -95,9 +104,10 @@ def rationalOf (environment : Lean.Environment) (fuel : Nat) (expression : Lean.
     (← naturalOf environment fuel (Lean.mkApp (Lean.mkConst ``Rat.den) expression))
 
 /-- Gives the value of an expression of a type of the theory for a declaration: a rational number
-by its numerator and its denominator, a natural number, a boolean, a character, a string, and a
-structure that the binding exports by the value of every field, or refuses with the reason where
-the type has no value or the fuel runs out. -/
+by its numerator and its denominator, a natural number, a boolean, a character, a string, an
+array of bytes or of floats by its elements, and a structure that the binding exports by the value
+of every field, or refuses with the reason where the type has no value, the fuel runs out, or a list
+holds more than {name}`elementLimit` elements. -/
 def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Name) :
     Nat → Lean.Expr → Lean.Expr → Except Refusal Core.Value
   | 0, _, expression => throw (.fuel expression)
@@ -123,6 +133,8 @@ def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Nam
       | .const ``Bool.false _ => return .boolean false
       | reduced => throw (.noBoolean expression reduced)
     | _, some .string => do
+      -- A literal of a string is its value, which the kernel reads without reducing it further.
+      if let .lit (.strVal value) ← headOf environment expression then return .string value
       let characters ← literalOf environment packageNamespace name fuel
         (Lean.mkApp (Lean.mkConst ``List [.zero]) (Lean.mkConst ``Char))
         (Lean.mkApp (Lean.mkConst ``String.toList) expression)
@@ -130,6 +142,17 @@ def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Nam
       return .string (String.ofList (← characters.mapM fun
         | .character character => pure character
         | _ => throw (.noValue name type)))
+    | _, some (former@.byteArray) | _, some (former@.floatArray) => do
+      let (data, element) := if former == .byteArray then (``ByteArray.data, ``UInt8)
+        else (``FloatArray.data, ``Float)
+      let .array elements ← (literalOf environment packageNamespace name fuel
+          (Lean.mkApp (Lean.mkConst ``List [.zero]) (Lean.mkConst element))
+          (Lean.mkApp2 (Lean.mkConst ``Array.toList [.zero]) (Lean.mkConst element)
+            (Lean.mkApp (Lean.mkConst data) expression))).mapError fun
+          | .noValue .. => .noValue name type
+          | refusal => refusal
+        | throw (.noValue name type)
+      return .typedArray former elements
     | .const structureName _, _ => do
       unless ExportTypeScript.isExported environment structureName &&
           Lean.isStructure environment structureName do
@@ -159,14 +182,17 @@ def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Nam
       unless Falkara.Translation.formerOf? (Falkara.Translation.rulesOf environment) former ==
           some .array do
         throw (.noValue name type)
-      match ← headOf environment expression with
-      | .app (.app (.app (.const ``List.cons _) _) head) tail =>
-        let first ← literalOf environment packageNamespace name fuel elementType head
-        match ← literalOf environment packageNamespace name fuel type tail with
-        | .array rest => return .array (first :: rest)
+      let mut rest := expression
+      let mut elements := #[]
+      for _ in [0:elementLimit] do
+        match ← headOf environment rest with
+        | .app (.app (.app (.const ``List.cons _) _) head) tail =>
+          elements := elements.push
+            (← literalOf environment packageNamespace name fuel elementType head)
+          rest := tail
+        | .app (.const ``List.nil _) _ => return .array elements.toList
         | _ => throw (.noValue name type)
-      | .app (.const ``List.nil _) _ => return .array []
-      | _ => throw (.noValue name type)
+      throw (.fuel expression)
     | _, _ => throw (.noValue name type)
 
 end Translator.Lean.Evaluate

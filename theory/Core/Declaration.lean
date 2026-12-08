@@ -111,6 +111,9 @@ inductive Value where
   | integer (former : Former) (value : Int)
   /-- A float. -/
   | float (value : Float)
+  /-- An array of bytes or of floats, by its former and its elements, each a value of the former of
+  its elements. -/
+  | typedArray (former : Former) (elements : List Value)
   /-- A character. -/
   | character (value : Char)
   /-- A string. -/

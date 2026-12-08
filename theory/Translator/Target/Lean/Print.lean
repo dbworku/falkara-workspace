@@ -265,6 +265,9 @@ def Value.toLean (context : Context) : Core.Value → Except String String
   | .natural value => return s!"({value} : {← constantOf context (.type .natural)})"
   | .integer former value => return s!"({value} : {← constantOf context (.type former)})"
   | .float value => return s!"({← constantOf context (.type .float)}.ofBits {value.toBits})"
+  | .typedArray former elements => do
+    return s!"({← constantOf context (.type former)}.mk #[{", ".intercalate
+      (← elementsToLean elements)}])"
   | .character value => pure value.quote
   | .string value => pure value.quote
 where

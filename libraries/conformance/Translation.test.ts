@@ -4129,6 +4129,25 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that byteArrayEmpty. */
+  it('byteArrayEmpty', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
+    ];
+    const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that `Uint8Array.from(a)` holds the elements of the array `a`, in order. */
   it('byteArrayOfArray', () => {
     const actual = [
@@ -4200,6 +4219,25 @@ describe('Translation', () => {
       [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
       [3, [0, [7, [9, [0, [0, [3, 0]]]]]]],
     ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Uint8Array.from(a)` holds the elements of the array `a`, in order. */
+  it('byteArrayOfArray', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
+    ];
+    const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
     expect(actual).toEqual(expected);
   });
 
@@ -4425,6 +4463,25 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that `Uint8Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`. */
+  it('byteArrayPush', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
+    ];
+    const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('byteArraySet', () => {
     const actual = [
@@ -4499,6 +4556,44 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
+  it('byteArraySet', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
+    ];
+    const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that floatArrayEmpty. */
+  it('floatArrayEmpty', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
+    ];
+    const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that `Float64Array.from(a)` holds the elements of the array `a`, in order. */
   it('floatArrayOfArray', () => {
     const actual = [
@@ -4570,6 +4665,25 @@ describe('Translation', () => {
       [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
       [2, [-0, [7, [9, [-0, [0, [2, -0]]]]]]],
     ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Float64Array.from(a)` holds the elements of the array `a`, in order. */
+  it('floatArrayOfArray', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
+    ];
+    const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
     expect(actual).toEqual(expected);
   });
 
@@ -4795,6 +4909,25 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that `Float64Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`. */
+  it('floatArrayPush', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
+    ];
+    const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('floatArraySet', () => {
     const actual = [
@@ -4866,6 +4999,25 @@ describe('Translation', () => {
       [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
       [2, [-0, [7, [9, [-0, [0, [2, -0]]]]]]],
     ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
+  it('floatArraySet', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
+    ];
+    const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
     expect(actual).toEqual(expected);
   });
 
