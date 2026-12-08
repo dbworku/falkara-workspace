@@ -150,63 +150,6 @@ def Primitive.fixedSignature? (types : Types) (primitive : Primitive) :
       Option (FixedSignature types) :=
     binary domain domain .boolean test
   match primitive with
-  | .rationalNegate => unary .rational .rational (Primitive.denote.{0} .rationalNegate).down
-  | .rationalAdd => binary .rational .rational .rational (Primitive.denote.{0} .rationalAdd).down
-  | .rationalSubtract =>
-    binary .rational .rational .rational (Primitive.denote.{0} .rationalSubtract).down
-  | .rationalMultiply =>
-    binary .rational .rational .rational (Primitive.denote.{0} .rationalMultiply).down
-  | .rationalDivide =>
-    binary .rational .rational (.option .rational) (Primitive.denote.{0} .rationalDivide).down
-  | .rationalQuotient =>
-    binary .rational .rational .rational (Primitive.denote.{0} .rationalQuotient).down
-  | .rationalMinimum =>
-    binary .rational .rational .rational (Primitive.denote.{0} .rationalMinimum).down
-  | .rationalMaximum =>
-    binary .rational .rational .rational (Primitive.denote.{0} .rationalMaximum).down
-  | .rationalLessThan => comparison .rational fun a b ↦
-      @decide ((Primitive.denote.{0} .rationalLessThan).down a b) (Rat.instDecidableLt a b)
-  | .rationalLessEqual => comparison .rational fun a b ↦
-      @decide ((Primitive.denote.{0} .rationalLessEqual).down a b) (Rat.instDecidableLe a b)
-  | .rationalEquals => comparison .rational fun a b ↦
-      @decide ((Primitive.denote.{0} .rationalEquals).down a b) (instDecidableEqRat a b)
-  | .booleanTrue => nullary .boolean (Primitive.denote.{0} .booleanTrue).down
-  | .booleanFalse => nullary .boolean (Primitive.denote.{0} .booleanFalse).down
-  | .booleanNot => unary .boolean .boolean (Primitive.denote.{0} .booleanNot).down
-  | .booleanAnd => binary .boolean .boolean .boolean (Primitive.denote.{0} .booleanAnd).down
-  | .booleanOr => binary .boolean .boolean .boolean (Primitive.denote.{0} .booleanOr).down
-  | .booleanImplies =>
-    binary .boolean .boolean .boolean (Primitive.denote.{0} .booleanImplies).down
-  | .booleanExclusiveOr =>
-    binary .boolean .boolean .boolean (Primitive.denote.{0} .booleanExclusiveOr).down
-  | .booleanEquivalent =>
-    binary .boolean .boolean .boolean (Primitive.denote.{0} .booleanEquivalent).down
-  | .booleanDifference =>
-    binary .boolean .boolean .boolean (Primitive.denote.{0} .booleanDifference).down
-  | .naturalEquals => comparison .natural fun a b ↦
-      @decide ((Primitive.denote.{0} .naturalEquals).down a b) (instDecidableEqNat a b)
-  | .naturalNotEquals => comparison .natural fun a b ↦
-      @decide ((Primitive.denote.{0} .naturalNotEquals).down a b)
-        (instDecidableNot (dp := instDecidableEqNat a b))
-  | .naturalLessThan => comparison .natural fun a b ↦
-      @decide ((Primitive.denote.{0} .naturalLessThan).down a b) (Nat.decLt a b)
-  | .naturalLessEqual => comparison .natural fun a b ↦
-      @decide ((Primitive.denote.{0} .naturalLessEqual).down a b) (Nat.decLe a b)
-  | .naturalAdd => binary .natural .natural .natural (Primitive.denote.{0} .naturalAdd).down
-  | .naturalSub => binary .natural .natural .natural (Primitive.denote.{0} .naturalSub).down
-  | .naturalMul => binary .natural .natural .natural (Primitive.denote.{0} .naturalMul).down
-  | .naturalMin => binary .natural .natural .natural (Primitive.denote.{0} .naturalMin).down
-  | .naturalMax => binary .natural .natural .natural (Primitive.denote.{0} .naturalMax).down
-  | .naturalDiv => binary .natural .natural .natural (Primitive.denote.{0} .naturalDiv).down
-  | .naturalMod => binary .natural .natural .natural (Primitive.denote.{0} .naturalMod).down
-  | .stringCharacters =>
-    unary .string (.array .character) (Primitive.denote.{0} .stringCharacters).down
-  | .stringOfCharacters =>
-    unary (.array .character) .string (Primitive.denote.{0} .stringOfCharacters).down
-  | .stringPush => binary .string .character .string (Primitive.denote.{0} .stringPush).down
-  | .characterToUpper => unary .character .character (Primitive.denote.{0} .characterToUpper).down
-  | .characterEquals => comparison .character (Primitive.denote.{0} .characterEquals).down
-  | .characterNotEquals => comparison .character (Primitive.denote.{0} .characterNotEquals).down
   | .integerOfNatural => unary .natural .integer (Primitive.denote.{0} .integerOfNatural).down
   | .integerNegate => unary .integer .integer (Primitive.denote.{0} .integerNegate).down
   | .integerToNatural => unary .integer .natural (Primitive.denote.{0} .integerToNatural).down
@@ -345,8 +288,26 @@ def Term.type? (context : Context) : Term → Option SemanticType
   | .construct reference none _ => some (.named reference)
   | .global reference arguments => do
     (← interpretation.globals.lookup reference).1.called? arguments.length
-  | .primitive .rationalLiteral _ => some .rational
+  | .primitive .rationalLiteral _ | .primitive .rationalNegate _ | .primitive .rationalAdd _
+  | .primitive .rationalSubtract _ | .primitive .rationalMultiply _
+  | .primitive .rationalQuotient _ | .primitive .rationalMinimum _
+  | .primitive .rationalMaximum _ => some .rational
+  | .primitive .rationalDivide _ => some (.option .rational)
+  | .primitive .booleanTrue _ | .primitive .booleanFalse _ | .primitive .booleanAnd _
+  | .primitive .booleanNot _ | .primitive .naturalLessEqual _ | .primitive .characterEquals _
+  | .primitive .characterNotEquals _ | .primitive .arrayEvery _ | .primitive .arrayContains _
+  | .primitive .optionAny _ | .primitive .rationalLessThan _ | .primitive .rationalLessEqual _
+  | .primitive .rationalEquals _ | .primitive .booleanOr _ | .primitive .booleanImplies _
+  | .primitive .booleanExclusiveOr _ | .primitive .booleanEquivalent _
+  | .primitive .booleanDifference _ | .primitive .naturalEquals _
+  | .primitive .naturalNotEquals _ | .primitive .naturalLessThan _ => some .boolean
+  | .primitive .naturalAdd _ | .primitive .naturalSub _ | .primitive .naturalMul _
+  | .primitive .naturalMin _ | .primitive .naturalMax _ | .primitive .naturalDiv _
+  | .primitive .naturalMod _ => some .natural
   | .primitive .booleanCond [_, whenTrue, _] => Term.type? context whenTrue
+  | .primitive .stringCharacters _ => some (.array .character)
+  | .primitive .stringOfCharacters _ | .primitive .stringPush _ => some .string
+  | .primitive .characterToUpper _ => some .character
   | .primitive .arrayLength _ => some .natural
   | .primitive .optionSome [value] => return .option (← Term.type? context value)
   | .primitive .optionGetD [option, _] => do
@@ -393,8 +354,6 @@ def Term.type? (context : Context) : Term → Option SemanticType
     let .stream a ← Term.type? context left | none
     let .stream b ← Term.type? context right | none
     return .stream (.product none a b)
-  | .primitive .arrayEvery _ | .primitive .arrayContains _ | .primitive .optionAny _ =>
-    some .boolean
   | .primitive .arrayGet [_, _, fallback] => Term.type? context fallback
   | .primitive .arrayGetOption [elements, _] => do
     let .array item ← Term.type? context elements | none

@@ -79,15 +79,12 @@ theorem Selection.read_componentsOf {constants : String → Option Value} {input
       cases right : Selection.pairOf (second :: tail) with
       | none => simp [Selection.pairOf, right] at pack
       | some rightPort =>
-        have hp : Selection.pair head rightPort = packed := by
-          simpa only [Selection.pairOf, right, Option.map_some, Option.some.injEq] using pack
-        subst packed
+        obtain rfl : Selection.pair head rightPort = packed := by
+          simpa [Selection.pairOf, right] using pack
         cases hhead : head.read constants input <;> cases htail : rightPort.read constants input <;>
           simp only [Selection.read, hhead, htail, bind, Option.bind] at source <;> cases source
-        simp only [List.length_cons, Selection.componentsOf, List.map_cons]
-        congr 1
-        · simp [Selection.read, placed, hhead]
-        · exact ih right htail (by simp [Selection.read, placed])
+        simpa [Selection.componentsOf, Selection.read, placed, hhead] using
+          ih right htail (by simp [Selection.read, placed])
 
 /-- The signals of a diagram, sampled at natural-number clock ticks. -/
 abbrev Signal := Nat → Value
@@ -196,24 +193,16 @@ theorem behavior_schedule (steps : List Term) (last : Term) (x y : Signal) :
       Schedule.Runs steps last leaf constants initial x y := by
   induction steps generalizing x with
   | nil =>
-    constructor
-    · intro h
-      exact ⟨[], rfl, by simp, h⟩
-    · rintro ⟨outputs, length, edges, result⟩
-      cases outputs with
-      | nil => exact result
-      | cons => contradiction
+    exact ⟨fun h ↦ ⟨[], rfl, by simp, h⟩, fun ⟨outputs, _, _, result⟩ ↦ by
+      cases outputs <;> simp_all⟩
   | cons first rest ih =>
     rw [List.foldr_cons, Term.behavior_seriesOf]
-    constructor
-    · rintro ⟨mid, step, tail⟩
-      obtain ⟨outputs, length, edges, result⟩ := (ih mid).mp tail
+    refine ⟨fun ⟨mid, step, tail⟩ ↦ ?_, fun ⟨outputs, length, edges, result⟩ ↦ ?_⟩
+    · obtain ⟨outputs, length, edges, result⟩ := (ih mid).mp tail
       exact ⟨mid :: outputs, congrArg Nat.succ length, by simpa using And.intro step edges, result⟩
-    · rintro ⟨outputs, length, edges, result⟩
-      cases outputs with
-      | nil => contradiction
-      | cons mid tail =>
-        simp only [List.zip_cons_cons, List.forall_mem_cons] at edges
+    · rcases outputs with _ | ⟨mid, tail⟩
+      · contradiction
+      · simp only [List.zip_cons_cons, List.forall_mem_cons] at edges
         exact ⟨mid, edges.1, (ih mid).mpr ⟨tail, Nat.succ.inj length, edges.2, result⟩⟩
 
 /-- At every stage the output is the input of the next stage. Feedback relates the stored signal
@@ -232,17 +221,10 @@ theorem behavior_of_compile {grammar : Grammar} {leaves : Leaves} {diagram : Des
     ∃ plan, schedule grammar leaves diagram = .ok plan ∧ ∀ x y,
       compiled.term.Behavior leaf constants initial x y ↔
         plan.Realizes leaf constants initial x y := by
-  cases hs : schedule grammar leaves diagram with
-  | error e =>
-    change Except.map Schedule.assemble (schedule grammar leaves diagram) = .ok compiled at h
-    rw [hs] at h
-    cases h
-  | ok plan =>
-    change Except.map Schedule.assemble (schedule grammar leaves diagram) = .ok compiled at h
-    rw [hs] at h
-    cases h
-    refine ⟨plan, rfl, fun x y ↦ ?_⟩
-    simp only [Schedule.assemble, Schedule.Realizes]
-    split <;> simp only [Term.Behavior, behavior_schedule]
+  change Except.map Schedule.assemble (schedule grammar leaves diagram) = .ok compiled at h
+  cases hs : schedule grammar leaves diagram <;> rw [hs] at h <;> cases h
+  refine ⟨_, rfl, fun x y ↦ ?_⟩
+  simp only [Schedule.assemble, Schedule.Realizes]
+  split <;> simp only [Term.Behavior, behavior_schedule]
 
 end Translator.Wiring

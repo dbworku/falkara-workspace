@@ -53,9 +53,10 @@ the sign. A float converted to an integer without sign is truncated and bounded 
 the width, and NaN gives 0, as Lean converts it.
 
 An array of bytes is a {lit}`Uint8Array` and an array of floats a {lit}`Float64Array`, and a push
-and a set preserve the original array: a push constructs a typed array of the elements followed
-by the new element, and an in-bounds set copies the array with {lit}`slice` and updates the index
-with {lit}`set`. An element of either beyond its end is
+and a set give a copy, as Lean leaves the array that it pushes onto or sets in unchanged where it is
+still read: a push the typed array of an array of its elements and the new element, and a set the
+copy that {lit}`with` gives, or the array itself at an index beyond its end, where {lit}`with`
+throws and Lean leaves the array as it is. An element of either beyond its end is
 {lit}`undefined`, where Lean gives 0, the default of its elements, so the rule takes 0 for it by
 {lit}`??`.
 -/

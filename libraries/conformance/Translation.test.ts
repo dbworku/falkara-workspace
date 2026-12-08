@@ -1454,7 +1454,7 @@ describe('Translation', () => {
   /** Checks that `Array.from(s)` gives the characters of a well-formed string `s`, one for every code point. */
   it('stringCharacters', () => {
     const actual = globalThis.Array.from('a😀.');
-    const expected = globalThis.Array.from('a😀.');
+    const expected = ['a', '😀', '.'];
     expect(actual).toEqual(expected);
   });
 
@@ -1652,7 +1652,7 @@ describe('Translation', () => {
             0,
             values.findIndex((value) => !predicate(value)),
           ))(globalThis.Array.from('a.b.c'), (character: string) => character !== '.');
-    const expected = globalThis.Array.from('a');
+    const expected = ['a'];
     expect(actual).toEqual(expected);
   });
 
@@ -1661,7 +1661,7 @@ describe('Translation', () => {
     const actual = ['a', 'z', 'A', 'ı', 'ß', '{', '`'].map((character: string) =>
       'a' <= character && character <= 'z' ? character.toUpperCase() : character,
     );
-    const expected = globalThis.Array.from('AZAıß{`');
+    const expected = ['A', 'Z', 'A', 'ı', 'ß', '{', '`'];
     expect(actual).toEqual(expected);
   });
 
@@ -1670,7 +1670,7 @@ describe('Translation', () => {
     const actual = ['a', 'z', 'A', 'ı', 'ß', '{', '`'].map((character: string) =>
       'a' <= character && character <= 'z' ? character.toUpperCase() : character,
     );
-    const expected = globalThis.Array.from('AZAıß{`');
+    const expected = ['A', 'Z', 'A', 'ı', 'ß', '{', '`'];
     expect(actual).toEqual(expected);
   });
 

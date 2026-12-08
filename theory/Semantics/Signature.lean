@@ -81,6 +81,22 @@ given its inferred auxiliary types and its result type. -/
 def Primitive.signature? : Primitive → List SemanticType → (result : SemanticType) →
     Option ((domains : SemanticTypes) ×
       domains.Denotation interpretation.types (result.Denotation interpretation.types))
+  | .rationalNegate, [], .rational =>
+    some ⟨.ofList [.rational], (Primitive.denote.{0} .rationalNegate).down⟩
+  | .rationalAdd, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalAdd).down⟩
+  | .rationalSubtract, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalSubtract).down⟩
+  | .rationalMultiply, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalMultiply).down⟩
+  | .rationalDivide, [], .option .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalDivide).down⟩
+  | .rationalQuotient, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalQuotient).down⟩
+  | .rationalMinimum, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalMinimum).down⟩
+  | .rationalMaximum, [], .rational =>
+    some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalMaximum).down⟩
   | .optionSome, [], .option item =>
     some ⟨.ofList [item], Primitive.denote.{0} .optionSome _⟩
   | .optionNone, [], .option item =>
@@ -102,8 +118,70 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
     some ⟨.ofList [.sum left right], Primitive.denote.{0} .sumGetRight _ _⟩
   | .sumMap, [domain], .sum left codomain =>
     some ⟨.ofList [.unary domain codomain, .sum left domain], Primitive.denote.{0} .sumMap _ _ _⟩
+  | .booleanTrue, [], .boolean => some ⟨.nil, (Primitive.denote.{0} .booleanTrue).down⟩
+  | .booleanFalse, [], .boolean => some ⟨.nil, (Primitive.denote.{0} .booleanFalse).down⟩
+  | .booleanAnd, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanAnd).down⟩
+  | .booleanNot, [], .boolean =>
+    some ⟨.ofList [.boolean], (Primitive.denote.{0} .booleanNot).down⟩
+  | .booleanOr, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanOr).down⟩
+  | .booleanImplies, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanImplies).down⟩
+  | .booleanExclusiveOr, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanExclusiveOr).down⟩
+  | .booleanEquivalent, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanEquivalent).down⟩
+  | .booleanDifference, [], .boolean =>
+    some ⟨.ofList [.boolean, .boolean], (Primitive.denote.{0} .booleanDifference).down⟩
+  | .rationalLessThan, [], .boolean =>
+    some ⟨.ofList [.rational, .rational], fun a b ↦
+      @decide ((Primitive.denote.{0} .rationalLessThan).down a b) (Rat.instDecidableLt a b)⟩
+  | .rationalLessEqual, [], .boolean =>
+    some ⟨.ofList [.rational, .rational], fun a b ↦
+      @decide ((Primitive.denote.{0} .rationalLessEqual).down a b) (Rat.instDecidableLe a b)⟩
+  | .rationalEquals, [], .boolean =>
+    some ⟨.ofList [.rational, .rational], fun a b ↦
+      @decide ((Primitive.denote.{0} .rationalEquals).down a b) (instDecidableEqRat a b)⟩
   | .booleanCond, [], type =>
     some ⟨.ofList [.boolean, type, type], Primitive.denote.{0} .booleanCond _⟩
+  | .naturalLessEqual, [], .boolean =>
+    some ⟨.ofList [.natural, .natural], fun a b ↦
+      @decide ((Primitive.denote.{0} .naturalLessEqual).down a b) (Nat.decLe a b)⟩
+  | .naturalEquals, [], .boolean =>
+    some ⟨.ofList [.natural, .natural], fun a b ↦
+      @decide ((Primitive.denote.{0} .naturalEquals).down a b) (instDecidableEqNat a b)⟩
+  | .naturalNotEquals, [], .boolean =>
+    some ⟨.ofList [.natural, .natural], fun a b ↦
+      @decide ((Primitive.denote.{0} .naturalNotEquals).down a b)
+        (instDecidableNot (dp := instDecidableEqNat a b))⟩
+  | .naturalLessThan, [], .boolean =>
+    some ⟨.ofList [.natural, .natural], fun a b ↦
+      @decide ((Primitive.denote.{0} .naturalLessThan).down a b) (Nat.decLt a b)⟩
+  | .naturalAdd, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalAdd).down⟩
+  | .naturalSub, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalSub).down⟩
+  | .naturalMul, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalMul).down⟩
+  | .naturalMin, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalMin).down⟩
+  | .naturalMax, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalMax).down⟩
+  | .naturalDiv, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalDiv).down⟩
+  | .naturalMod, [], .natural =>
+    some ⟨.ofList [.natural, .natural], (Primitive.denote.{0} .naturalMod).down⟩
+  | .stringCharacters, [], .array .character =>
+    some ⟨.ofList [.string], (Primitive.denote.{0} .stringCharacters).down⟩
+  | .stringOfCharacters, [], .string =>
+    some ⟨.ofList [.array .character], (Primitive.denote.{0} .stringOfCharacters).down⟩
+  | .characterToUpper, [], .character =>
+    some ⟨.ofList [.character], (Primitive.denote.{0} .characterToUpper).down⟩
+  | .characterEquals, [], .boolean =>
+    some ⟨.ofList [.character, .character], (Primitive.denote.{0} .characterEquals).down⟩
+  | .characterNotEquals, [], .boolean =>
+    some ⟨.ofList [.character, .character], (Primitive.denote.{0} .characterNotEquals).down⟩
   | .arrayLength, [item], .natural =>
     some ⟨.ofList [.array item], Primitive.denote.{0} .arrayLength _⟩
   | .arrayEvery, [item], .boolean =>
@@ -123,6 +201,8 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
   | .arrayFoldl, [item], accumulator =>
     some ⟨.ofList [.binary accumulator item accumulator, accumulator, .array item],
       Primitive.denote.{0} .arrayFoldl _ _⟩
+  | .stringPush, [], .string =>
+    some ⟨.ofList [.string, .character], (Primitive.denote.{0} .stringPush).down⟩
   | .streamMap, [domain], .stream codomain =>
     some ⟨.ofList [.unary domain codomain, .stream domain], Primitive.denote.{0} .streamMap _ _⟩
   | .sequenceMap, [domain], .sequence codomain =>

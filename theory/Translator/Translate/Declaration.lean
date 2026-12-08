@@ -11,6 +11,7 @@ public import Translator.Lean.Elaborate.Type
 public import Translator.Lean.Reify.Declaration
 
 import Binding.Effect.Rules
+import Core.Term.Simplification
 import Translator.Lean.Body
 import Translator.Lean.Elaborate.Declaration
 import Translator.Lean.Reify.Vector

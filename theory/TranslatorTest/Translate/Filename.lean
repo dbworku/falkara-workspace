@@ -1,6 +1,5 @@
 module
 
-meta import Translator.Target.Effect.Module
 meta import Translator.Translate
 import Binding.Effect.Cli.Filename
 import Falkara.Linter.Bibliography -- shake: keep
@@ -40,7 +39,7 @@ export const reservedNames: ReadonlyArray<string> = ['CON', 'PRN', 'AUX', 'NUL',
  *
  * @see https://doi.org/10.1109/IEEESTD.2024.10555529 3.265
  */
-export const portableFilenameCharacters: ReadonlyArray<string> = globalThis.Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-');
+export const portableFilenameCharacters: ReadonlyArray<string> = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '_', '-'];
 
 /**
  * Tells whether a character is in the portable filename character set.
@@ -117,16 +116,3 @@ export type Filename = typeof Filename.Type;
 #eval show Lean.MetaM Unit from do
   Translator.Lean.Source.recordAddresses
   IO.print (← Translator.fileOf `Falkara.Cli `Falkara.Cli `Falkara.Cli.Filename)
-
--- The filename functions call siblings and refer to exported constants. Selecting them for
--- certification must give the same signatures, bodies and order as preparing the complete module.
-/-- info: true -/
-#guard_msgs in
-#eval show Lean.MetaM Bool from do
-  let module := `Falkara.Cli.Filename
-  let full ← Translator.implementedModuleOf `Falkara.Cli module
-  let selected ← Translator.implementedModuleOf `Falkara.Cli module (· matches .function)
-  let prepare := Translator.Effect.preparedModuleOf
-    { theory := `Falkara.Cli, mainModule := module, channels := false }
-  return !selected.declarations.isEmpty && (prepare selected).declarations ==
-    (prepare full).declarations.filter (· matches .function ..)

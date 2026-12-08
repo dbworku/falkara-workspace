@@ -174,12 +174,12 @@ theorem representsContext_cons {needed : String → Prop} {environment : Environ
       boundRepresents⟩
 
 /-- Masking an appended environment masks both parts. -/
-@[grind =] private theorem mask_append (blocked : List String) (first second : Environment) :
+private theorem mask_append (blocked : List String) (first second : Environment) :
     mask blocked (first ++ second) = mask blocked first ++ mask blocked second :=
   List.filter_append first second
 
 /-- Masking twice masks the union of both name lists. -/
-@[grind =] private theorem mask_mask (first second : List String) (environment : Environment) :
+private theorem mask_mask (first second : List String) (environment : Environment) :
     mask first (mask second environment) = mask (first ++ second) environment := by
   simp only [mask, List.filter_filter]
   congr 1; funext entry; simp

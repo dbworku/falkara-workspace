@@ -89,7 +89,7 @@ inductive ArrayFold {State Result : Type} (iteration : ArrayIteration State Resu
 def everyIteration : ArrayIteration Unit Bool where
   leading _ := []
   finish _ := some true
-  step _ value := match value with
+  step _
     | .boolean false => some (.inl false)
     | .boolean true => some (.inr ((), id))
     | _ => none
@@ -98,22 +98,18 @@ def everyIteration : ArrayIteration Unit Bool where
 def findIndexIteration : ArrayIteration Unit ℕ where
   leading _ := []
   finish _ := none
-  step index value := match value with
+  step index
     | .boolean true => some (.inl index)
     | .boolean false => some (.inr ((), id))
     | _ => none
 
 /-- Collects the callback results in order. -/
-def mapIteration : ArrayIteration Unit (List Value) where
-  leading _ := []
-  finish _ := some []
-  step _ value := some (.inr ((), List.cons value))
+def mapIteration : ArrayIteration Unit (List Value) :=
+  ⟨fun _ ↦ [], fun _ ↦ some [], fun _ value ↦ some (.inr ((), List.cons value))⟩
 
 /-- Passes the previous result as the leading argument of the next callback. -/
-def reduceIteration : ArrayIteration Value Value where
-  leading value := [value]
-  finish := some
-  step _ value := some (.inr (value, id))
+def reduceIteration : ArrayIteration Value Value :=
+  ⟨fun value ↦ [value], some, fun _ value ↦ some (.inr (value, id))⟩
 
 set_option inductive.autoPromoteIndices false in
 /-- The value that the call of a built-in object gives with a value of {lit}`this` and arguments. -/

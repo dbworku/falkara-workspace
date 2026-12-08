@@ -419,12 +419,11 @@ theorem lookup_append_of_absent {name : String} {environment : Environment} :
       lookup_append_of_absent fun entry member ↦ absent entry (.tail _ member)]
 
 /-- Masking no names leaves an environment unchanged. -/
-@[grind =] theorem mask_nil (environment : Environment) : mask [] environment = environment := by
+theorem mask_nil (environment : Environment) : mask [] environment = environment := by
   simp [mask]
 
 /-- Looking up a name outside a dead-zone mask agrees with looking it up in the unmasked
 environment. -/
-@[grind =]
 theorem lookup_mask_of_absent {blocked : List String} {name : String} (absent : name ∉ blocked) :
     ∀ {environment : Environment}, (mask blocked environment).lookup name = environment.lookup name
   | [] => rfl
@@ -433,7 +432,6 @@ theorem lookup_mask_of_absent {blocked : List String} {name : String} (absent : 
     by_cases h : key ∈ blocked <;> grind [mask, List.lookup]
 
 /-- Looking up a masked name always returns {lit}`none`. -/
-@[grind =]
 theorem lookup_mask_of_mem {blocked : List String} {name : String} (member : name ∈ blocked) :
     ∀ (environment : Environment), (mask blocked environment).lookup name = none
   | [] => rfl

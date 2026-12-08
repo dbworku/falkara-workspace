@@ -120,22 +120,6 @@ private theorem evaluates_bitwise {environment : Environment} {left right : Type
   · exact unsigned_of_word host (.bitwise le re result)
       ((Value.word32?_signedWord x.toNat).trans (congrArg some (Nat.mod_eq_of_lt x.toNat_lt)))
 
-/-- Checking zero before taking the remainder matches total division modulo zero. -/
-private theorem evaluates_mod {environment : Environment} {left right : TypeScript.Expression}
-    {x y : Nat} (le : Evaluates host environment left (.number x))
-    (re : Evaluates host environment right (.number y)) (xb : x < 2 ^ 53) (yb : y < 2 ^ 53) :
-    Evaluates host environment
-      (.conditional (.binary .strictEquals right (.literal (.number 0))) left
-        (.binary .remainder left right))
-      (.number (x % y)) := by
-  by_cases zero : y = 0
-  · simp only [zero, Nat.mod_zero]
-    exact .conditionalTrue (.compare re .literal (by
-      simp [Value.ofLiteral, compare?, strictlyEqual?, zero])) le
-  · exact .conditionalFalse (.compare re .literal (by simp [Value.ofLiteral, compare?,
-      strictlyEqual?, zero])) (.arithmetic le re (by simp [arithmetic?, zero]) xb yb
-      (lt_of_le_of_lt (Nat.mod_le x y) xb))
-
 /-- Masking an unsigned number by 7 computes its residue modulo 8. -/
 private theorem nibble_of_word {environment : Environment} {expression : TypeScript.Expression}
     {x : UInt8} (ev : Evaluates host environment expression (.number x.toNat)) :
@@ -149,98 +133,27 @@ private theorem nibble_of_word {environment : Environment} {expression : TypeScr
   simp only [Value.signedWord, Nat.mod_eq_of_lt (show x.toNat % 8 < 2 ^ 32 by omega)]
   split <;> first | rfl | omega
 
+/-- Checking zero before taking the remainder matches total division modulo zero. -/
+private theorem evaluates_mod {environment : Environment} {left right : TypeScript.Expression}
+    {x y : Nat} (le : Evaluates host environment left (.number x))
+    (re : Evaluates host environment right (.number y)) (xb : x < 2 ^ 53) (yb : y < 2 ^ 53) :
+    Evaluates host environment
+      (.conditional (.binary .strictEquals right (.literal (.number 0))) left
+        (.binary .remainder left right))
+      (.number (x % y)) := by
+  by_cases zero : y = 0
+  · simp only [zero, Nat.mod_zero]
+    exact .conditionalTrue (.compare re .literal (by simp [Value.ofLiteral, compare?,
+      strictlyEqual?, zero])) le
+  · exact .conditionalFalse (.compare re .literal (by simp [Value.ofLiteral, compare?,
+      strictlyEqual?, zero])) (.arithmetic le re (by simp [arithmetic?, zero]) xb yb
+      (lt_of_le_of_lt (Nat.mod_le x y) xb))
+
 /-- A sequence of uniquely represented elements is the pointwise image of the represented list. -/
 private theorem eq_map_of_forall₂ {α : Type} (encode : α → Value) :
     ∀ {vs xs}, List.Forall₂ (fun v x ↦ v = encode x) vs xs → vs = xs.map encode
   | [], [], .nil => rfl
   | _ :: _, _ :: _, .cons rfl rest => congrArg (_ :: ·) (eq_map_of_forall₂ encode rest)
-
-/-- Exact natural subtraction matches its bounded conditional template. -/
-private theorem computes_naturalSub (environment : Environment) :
-    ComputesOp host representation .naturalSub environment (.ofList [.natural, .natural]) .natural
-      (Primitive.denote.{0} .naturalSub).down [] := by
-  rintro _ (x : ℕ) ⟨_, le, rfl, xb⟩ _ (y : ℕ) ⟨_, re, rfl, yb⟩ _ w
-  cases writes_eq (primitive := .naturalSub) rfl w
-  have bounded : x - y < 2 ^ 53 := lt_of_le_of_lt (Nat.sub_le x y) xb
-  by_cases order : y ≤ x
-  · exact ⟨_, .conditionalTrue (.compare re le (by simp [compare?, order]))
-      (.arithmetic le re (by simp [arithmetic?, order]) xb yb bounded), rfl, bounded⟩
-  · exact ⟨_, .conditionalFalse (.compare re le (by simp [compare?, order])) .literal,
-      by simp [Value.ofLiteral, Primitive.denote, Nat.sub_eq_zero_of_le (Nat.le_of_not_le order)],
-      bounded⟩
-
-/-- Converts a character literal via {lit}`toUpperCase` on ASCII lowercase letters. -/
-private theorem computes_characterToUpper (environment : Environment) :
-    ComputesOp host representation .characterToUpper environment (.ofList [.character]) .character
-      (Primitive.denote.{0} .characterToUpper).down [] := by
-  rintro _ (c : Char) ⟨_, evaluated, rfl⟩ _ w
-  cases writes_eq (primitive := .characterToUpper) rfl w
-  obtain ⟨atLeast, atMost⟩ := compare?_letter c
-  have unchanged : ¬(97 ≤ c.toNat ∧ c.toNat ≤ 122) →
-      JavaScript.Value.string (String.singleton c) = .string (String.singleton c.toUpper) :=
-    fun outside ↦ congrArg (JavaScript.Value.string ∘ String.singleton) (by
-      unfold Char.toUpper
-      exact (dite_eq_right_iff.mpr fun inside ↦
-        absurd ⟨UInt32.le_iff_toNat_le.mp inside.1, UInt32.le_iff_toNat_le.mp inside.2⟩
-          outside).symm)
-  by_cases lower : 97 ≤ c.toNat
-  · by_cases upper : c.toNat ≤ 122
-    · refine ⟨_, .conditionalTrue (.andTrue (.compare .literal evaluated
-        (atLeast.trans (by simp [lower]))) (.compare evaluated .literal
-          ((atMost lower).trans (by simp [upper]))))
-        (.method evaluated rfl .nil (.intrinsic (.stringToUpperCase (by simp; omega)))), ?_⟩
-      change _ = JavaScript.Value.string (String.singleton c.toUpper)
-      congr 1; apply String.ext; simp [String.toList_map]
-    · exact ⟨_, .conditionalFalse (.andTrue (.compare .literal evaluated
-        (atLeast.trans (by simp [lower]))) (.compare evaluated .literal
-          ((atMost lower).trans (by simp [upper])))) evaluated, unchanged (by omega)⟩
-  · exact ⟨_, .conditionalFalse (.andFalse (.compare .literal evaluated
-      (atLeast.trans (by simp [lower])))) evaluated, unchanged (by omega)⟩
-
-/-- Taking a prefix matching a predicate matches its guarded {lit}`slice` / {lit}`findIndex`
-template. -/
-private theorem assumption_arrayTakeWhile :
-    Assumption host representation .arrayTakeWhile := by
-  intro i t _ _ h env; rcases i with _ | _ <;> cases t <;> cases h
-  rename_i item
-  rintro _ p ⟨predVal, predicate, predicateRepresents⟩ _ xs ⟨_, listed, values, rfl, bound, all⟩ _
-    ⟨_, _, ⟨⟩, ⟨⟩⟩
-  have called := calls_predicate host representation predicateRepresents
-  let innerEnv : Environment := [("predicate", predVal), ("values", .array values)] ++ env
-  have valsEval : Evaluates host innerEnv (.identifier "values") (.array values) := .identifier rfl
-  have every : Evaluates host innerEnv
-      (.call (.member (.identifier "values") "every") [.identifier "predicate"])
-      (.boolean ((xs : List _).all p)) :=
-    .method valsEval rfl (.cons (.identifier rfl) .nil)
-      (.intrinsic (.arrayEvery (every_of_forall₂ host representation (index := 0) called all)))
-  have wrap : ∀ {tp t1 t2 body result}, Evaluates host innerEnv body result →
-      Evaluates host env (.call (.arrow tp [.mk (.identifier "values") t1,
-        .mk (.identifier "predicate") t2] .inline none (.expression body)) [_, _]) result :=
-    fun evalBody ↦ .call (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h) .arrow
-      (.cons listed (.cons predicate .nil))
-      (.closure (bound := [("predicate", predVal), ("values", .array values)])
-        (by simp [bindParameters?, bind?]) (.expression evalBody))
-  cases holds : (xs : List _).all p
-  · have negated : ∀ argument x, Represents host representation item argument x → ∀ extra,
-        Calls host (.closure innerEnv [.mk (.identifier "value") none]
-          (.expression (.not (.call (.identifier "predicate") [.identifier "value"]))))
-          .undefined (argument :: extra) (.boolean (!p x)) :=
-      fun argument x represents _ ↦
-        .closure (bound := [("value", argument)]) (by simp [bindParameters?, bind?])
-          (.expression (.not (.call (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
-            (.identifier rfl) (.cons (.identifier rfl) .nil) (called argument x represents []))))
-    obtain ⟨found, foundIdx, prefixRepresents⟩ :=
-      findsIndex_of_forall₂ host representation (index := 0) (whole := .array values)
-        negated all holds
-    refine ⟨_, wrap (.conditionalFalse (holds ▸ every) (.method valsEval rfl
-      (.cons .literal (.cons (.method valsEval rfl (.cons .arrow .nil)
-        (.intrinsic (.arrayFindIndex (by simpa using foundIdx)))) .nil))
-      (.intrinsic (.arraySlice bound)))),
-      _, rfl, by simpa using (List.length_take_le' found values).trans_lt bound,
-      by simpa [Primitive.denote] using prefixRepresents⟩
-  · exact ⟨_, wrap (.conditionalTrue (holds ▸ every) valsEval), values, rfl, bound,
-      by simpa [Primitive.denote, List.takeWhile_eq_self_iff.mpr (List.all_eq_true.mp holds)]
-        using all⟩
 
 /-- Word operations on unsigned bytes and 32-bit words satisfy their rules. -/
 private theorem computes_word {primitive : Primitive}
@@ -304,9 +217,8 @@ private theorem computes_word {primitive : Primitive}
     have xl := x.toNat_lt; have yl := y.toNat_lt
     have sub := Evaluates.integerSubtract (x := x.toNat) (y := y.toNat) le re
       (by omega) (by omega) (by omega)
-    have residue := word32?_ofInt_sub (show x.toNat < 2 ^ 32 by omega)
-      (show y.toNat < 2 ^ 32 by omega)
-    refine ⟨_, byte_of_word host sub residue, ?_⟩
+    refine ⟨_, byte_of_word host sub
+      (word32?_ofInt_sub (show x.toNat < 2 ^ 32 by omega) (show y.toNat < 2 ^ 32 by omega)), ?_⟩
     change Value.number ((2 ^ 32 + x.toNat - y.toNat) % 2 ^ 32 % 256) = .number (x - y).toNat
     rw [UInt8.toNat_sub, Nat.mod_mod_of_dvd _ (by decide),
       show 2 ^ 32 + x.toNat - y.toNat = (2 ^ 8 - y.toNat + x.toNat) + 256 * (2 ^ 24 - 1) by omega,
@@ -314,8 +226,7 @@ private theorem computes_word {primitive : Primitive}
   · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
     cases writes_eq (primitive := .uint8Mul) rfl w
     have xl := x.toNat_lt; have yl := y.toNat_lt
-    have prodLt : x.toNat * y.toNat < 2 ^ 16 := by
-      simpa using Nat.mul_lt_mul_of_lt_of_lt xl yl
+    have prodLt : x.toNat * y.toNat < 2 ^ 16 := by simpa using Nat.mul_lt_mul_of_lt_of_lt xl yl
     have arithmetic := Evaluates.arithmetic (operator := .multiply) le re rfl
       (by omega) (by omega) (by omega)
     refine ⟨_, byte_of_word host arithmetic rfl, ?_⟩
@@ -336,8 +247,7 @@ private theorem computes_word {primitive : Primitive}
     have arithmetic := Evaluates.arithmetic (operator := .add) le re rfl
       (by omega) (by omega) (by omega)
     refine ⟨_, unsigned_of_word host arithmetic rfl, ?_⟩
-    change Value.number _ = .number (x + y).toNat
-    simp [UInt32.toNat_add]
+    change Value.number _ = .number (x + y).toNat; simp [UInt32.toNat_add]
   · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
     cases writes_eq (primitive := .uint32Sub) rfl w
     have xl := x.toNat_lt; have yl := y.toNat_lt
@@ -356,7 +266,7 @@ private theorem computes_word {primitive : Primitive}
   · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
     cases writes_eq (primitive := .uint32ShiftRight) rfl w
     refine ⟨_, .bitwise le re ?_, rfl⟩
-    change bitwise? _ _ _ = some (.number ((x >>> y).toNat))
+    change bitwise? _ _ _ = some (.number (x >>> y).toNat)
     simp [bitwise?, Value.word32?, UInt32.toNat_shiftRight,
       Nat.mod_eq_of_lt x.toNat_lt, Nat.mod_eq_of_lt y.toNat_lt]
   · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
@@ -371,9 +281,7 @@ private theorem computes_word {primitive : Primitive}
       congrArg Value.number (UInt32.toNat_mod x y).symm⟩
   · rintro _ (x : UInt32) ⟨_, e, rfl⟩ _ w
     cases writes_eq (primitive := .uint32Complement) rfl w
-    have word : (Value.number x.toNat).word32? = some x.toNat :=
-      congrArg some (Nat.mod_eq_of_lt x.toNat_lt)
-    have complement := Evaluates.complement e word
+    have complement := Evaluates.complement e (congrArg some (Nat.mod_eq_of_lt x.toNat_lt))
     have residue := Value.word32?_signedWord (~~~x).toNat
     rw [Nat.mod_eq_of_lt (~~~x).toNat_lt, UInt32.toNat_not] at residue
     exact ⟨_, unsigned_of_word host complement residue,
@@ -391,8 +299,7 @@ private theorem computes_word {primitive : Primitive}
     change bitwise? _ _ _ = some (.number (~~~x).toNat)
     have low : (x ^^^ (-1 : UInt8)).toNat = x.toNat ^^^ 255 := UInt8.toNat_xor x (-1)
     have full := signedWord_byte (x ^^^ (-1 : UInt8))
-    rw [low] at full
-    simp only [UInt8.xor_neg_one] at low
+    rw [low] at full; simp only [UInt8.xor_neg_one] at low
     simp [bitwise?, Value.word32?, Value.ofLiteral, low, full]
   · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
     cases writes_eq (primitive := .uint8ShiftRight) rfl w
@@ -417,8 +324,7 @@ private theorem assumption_of_scalarAndBuffer {primitive : Primitive}
     apply assumption_fixed host representation
     intro environment
   all_goals try
-    rintro _ _ ⟨_, le, rfl⟩ _ _ ⟨_, re, rfl⟩ _ w
-    cases writes_eq (writes := w) rfl
+    rintro _ _ ⟨_, le, rfl⟩ _ _ ⟨_, re, rfl⟩ _ w; cases writes_eq (writes := w) rfl
     exact ⟨_, .floatArithmetic le re rfl, rfl⟩
   · rintro _ _ ⟨_, e, rfl⟩ _ w; cases writes_eq (primitive := .floatNegate) rfl w
     exact ⟨_, .floatNegate e, rfl⟩
@@ -467,9 +373,9 @@ private theorem assumption_of_scalarAndBuffer {primitive : Primitive}
   · rintro _ (x : Int) ⟨_, e, rfl, bound⟩ _ w
     cases writes_eq (primitive := .integerNegate) rfl w
     have negated : (0 - x).natAbs < 2 ^ 53 := by simpa using bound
-    refine ⟨_, .integerSubtract (x := 0) .literal e (by decide) bound negated, ?_, ?_⟩
-    · change Value.ofInt (0 - x) = .ofInt (-x); rw [zero_sub]
-    · change (-x).natAbs < 2 ^ 53; simpa using bound
+    refine ⟨_, .integerSubtract (x := 0) .literal e (by decide) bound negated,
+      by change Value.ofInt (0 - x) = .ofInt (-x); rw [zero_sub],
+      by change (-x).natAbs < 2 ^ 53; simpa using bound⟩
   · rintro _ (x : Int) ⟨_, e, rfl, bound⟩ _ w
     cases writes_eq (primitive := .integerAbsolute) rfl w
     exact ⟨_, .method .symbol rfl (.cons e .nil) (.intrinsic (.integerAbs bound)), rfl, bound⟩
@@ -523,30 +429,29 @@ private theorem assumption_of_comparison {primitive : Primitive}
     (member : primitive ∈ [.integerEquals, .integerNotEquals, .integerLessThan, .integerLessEqual,
       .uint8Equals, .uint8NotEquals, .uint8LessThan, .uint8LessEqual, .uint32Equals,
       .uint32NotEquals, .uint32LessThan, .uint32LessEqual, .floatEquals, .floatNotEquals,
-      .floatLessThan, .floatLessEqual, .naturalEquals, .naturalNotEquals, .naturalLessThan,
-      .naturalLessEqual, .characterEquals, .characterNotEquals]) :
+      .floatLessThan, .floatLessEqual]) :
     Assumption host representation primitive := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · refine assumption_compare host representation .integer .strictEquals
-      (fun (a b : ℤ) ↦ decide (a = b)) ?_
-    rintro (a b : ℤ) _ _ ⟨rfl, _⟩ ⟨rfl, _⟩
-    cases a <;> cases b <;> simp [Value.ofInt, compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
-    omega
-  · refine assumption_compare host representation .integer .strictNotEquals
-      (fun (a b : ℤ) ↦ decide (a ≠ b)) ?_
-    rintro (a b : ℤ) _ _ ⟨rfl, _⟩ ⟨rfl, _⟩
-    cases a <;> cases b <;> simp [Value.ofInt, compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
-    omega
-  · refine assumption_compare host representation .integer .lessThan
-      (fun (a b : ℤ) ↦ decide (a < b)) ?_
-    rintro (a b : ℤ) _ _ ⟨rfl, _⟩ ⟨rfl, _⟩
-    cases a <;> cases b <;> simp [Value.ofInt, compare?] <;> omega
-  · refine assumption_compare host representation .integer .lessEqual
-      (fun (a b : ℤ) ↦ decide (a ≤ b)) ?_
-    rintro (a b : ℤ) _ _ ⟨rfl, _⟩ ⟨rfl, _⟩
-    cases a <;> cases b <;> simp [Value.ofInt, compare?] <;> omega
+    rfl | rfl | rfl
+  · exact assumption_compare host representation .integer .strictEquals
+      (fun (a b : ℤ) ↦ decide (a = b)) fun (a b : ℤ) _ _ lr rr ↦ by
+        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+        cases a <;> cases b <;> simp [Value.ofInt, compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
+        omega
+  · exact assumption_compare host representation .integer .strictNotEquals
+      (fun (a b : ℤ) ↦ decide (a ≠ b)) fun (a b : ℤ) _ _ lr rr ↦ by
+        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+        cases a <;> cases b <;> simp [Value.ofInt, compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
+        omega
+  · exact assumption_compare host representation .integer .lessThan
+      (fun (a b : ℤ) ↦ decide (a < b)) fun (a b : ℤ) _ _ lr rr ↦ by
+        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+        cases a <;> cases b <;> simp [Value.ofInt, compare?] <;> omega
+  · exact assumption_compare host representation .integer .lessEqual
+      (fun (a b : ℤ) ↦ decide (a ≤ b)) fun (a b : ℤ) _ _ lr rr ↦ by
+        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+        cases a <;> cases b <;> simp [Value.ofInt, compare?] <;> omega
   · exact assumption_compare host representation .uint8 .strictEquals
       (fun (a b : UInt8) ↦ decide (a = b)) fun (a b : UInt8) _ _ lr rr ↦ by
         obtain rfl := lr; obtain rfl := rr
@@ -587,27 +492,6 @@ private theorem assumption_of_comparison {primitive : Primitive}
   · exact assumption_compare host representation .float .lessEqual
       (fun (a b : Float) ↦ decide (a ≤ b)) fun (_ _ : Float) _ _ lr rr ↦ by
         obtain rfl := lr; obtain rfl := rr; rfl
-  · exact assumption_compare host representation .natural .strictEquals
-      (fun (a b : ℕ) ↦ decide (a = b)) fun (_ _ : ℕ) _ _ lr rr ↦ by
-        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
-        simp [compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
-  · exact assumption_compare host representation .natural .strictNotEquals
-      (fun (a b : ℕ) ↦ decide (a ≠ b)) fun (_ _ : ℕ) _ _ lr rr ↦ by
-        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
-        simp [compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
-  · exact assumption_compare host representation .natural .lessThan
-      (fun (a b : ℕ) ↦ decide (a < b)) fun (_ _ : ℕ) _ _ lr rr ↦ by
-        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr; rfl
-  · exact assumption_compare host representation .natural .lessEqual
-      (fun (a b : ℕ) ↦ decide (a ≤ b)) fun (_ _ : ℕ) _ _ lr rr ↦ by
-        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr; rfl
-  · exact assumption_compare host representation .character .strictEquals
-      (fun (a b : Char) ↦ a == b) fun (_ _ : Char) _ _ lr rr ↦ by
-        obtain rfl := lr; obtain rfl := rr; simp [compare?, strictlyEqual?, String.singleton_inj]
-  · exact assumption_compare host representation .character .strictNotEquals
-      (fun (a b : Char) ↦ a != b) fun (_ _ : Char) _ _ lr rr ↦ by
-        obtain rfl := lr; obtain rfl := rr
-        simp [compare?, strictlyEqual?, bne, String.singleton_inj]
 
 /-- The primitives discharged by the certificate. -/
 def provedPrimitives : List Primitive := Effect.provedPrimitives
@@ -630,9 +514,18 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
   by_cases comp : primitive ∈ [.integerEquals, .integerNotEquals, .integerLessThan,
       .integerLessEqual, .uint8Equals, .uint8NotEquals, .uint8LessThan, .uint8LessEqual,
       .uint32Equals, .uint32NotEquals, .uint32LessThan, .uint32LessEqual, .floatEquals,
-      .floatNotEquals, .floatLessThan, .floatLessEqual, .naturalEquals, .naturalNotEquals,
-      .naturalLessThan, .naturalLessEqual, .characterEquals, .characterNotEquals]
+      .floatNotEquals, .floatLessThan, .floatLessEqual]
   · exact assumption_of_comparison host representation comp
+  by_cases size : primitive = .arraySize
+  · subst size
+    intro i t _ _ h _; rcases i with _ | ⟨item, _ | _⟩ <;> cases t <;> cases h
+    rintro _ (xs : List (item.Denotation interpretation.types)) ⟨_, e, vs, rfl, bound, all⟩ _ w
+    cases writes_eq (primitive := .arraySize) rfl w
+    have len : xs.toArray.size = xs.length := List.size_toArray
+    exact ⟨_, .member e rfl, congrArg Value.number (all.length_eq.trans len.symm), by
+      change xs.toArray.size < 2 ^ 53
+      rw [len, ← all.length_eq]
+      exact lt_trans bound (by decide)⟩
   simp only [provedPrimitives, Effect.provedPrimitives, List.mem_cons, List.not_mem_nil,
     or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
@@ -652,6 +545,16 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
       cases x <;> first | exact .andFalse le | exact .andTrue le re
   · intro i t _ _ h _; cases i <;> cases t <;> cases h
     rintro _ _ ⟨_, e, rfl⟩ _ ⟨_, _, ⟨⟩, ⟨⟩⟩; exact ⟨_, .not e, rfl⟩
+  · exact assumption_compare host representation .natural .lessEqual
+      (fun (a b : ℕ) ↦ decide (a ≤ b)) fun (_ _ : ℕ) _ _ lr rr ↦ by
+        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr; rfl
+  · exact assumption_compare host representation .character .strictEquals
+      (fun (a b : Char) ↦ a == b) fun (_ _ : Char) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr; simp [compare?, strictlyEqual?, String.singleton_inj]
+  · exact assumption_compare host representation .character .strictNotEquals
+      (fun (a b : Char) ↦ a != b) fun (_ _ : Char) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr
+        simp [compare?, strictlyEqual?, bne, String.singleton_inj]
   · exact assumption_bool2 host representation (· || ·) fun x _ le re _ w ↦ by
       cases writes_eq (primitive := .booleanOr) rfl w
       cases x <;> first | exact .orFalse le re | exact .orTrue le
@@ -673,8 +576,25 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
     refine ⟨.number vs.length, .member e rfl, congrArg Value.number all.length_eq, ?_⟩
     change xs.length < 2 ^ 53
     rw [← all.length_eq]; exact lt_trans bound (Nat.pow_lt_pow_right (by decide) (by decide))
-  · exact assumption_fixed host representation rfl (by intro xs t; cases xs <;> rfl) (by decide)
-      (computes_naturalSub host representation)
+  · exact assumption_compare host representation .natural .strictEquals
+      (fun (a b : ℕ) ↦ decide (a = b)) fun (_ _ : ℕ) _ _ lr rr ↦ by
+        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+        simp [compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
+  · exact assumption_compare host representation .natural .strictNotEquals
+      (fun (a b : ℕ) ↦ decide (a ≠ b)) fun (_ _ : ℕ) _ _ lr rr ↦ by
+        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+        simp [compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
+  · exact assumption_compare host representation .natural .lessThan (fun (a b : ℕ) ↦ decide (a < b))
+      fun (_ _ : ℕ) _ _ lr rr ↦ by obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr; rfl
+  · intro i t _ _ h _; cases i <;> cases t <;> cases h
+    rintro _ (x : ℕ) ⟨_, le, rfl, xb⟩ _ (y : ℕ) ⟨_, re, rfl, yb⟩ _ ⟨_, _, ⟨⟩, ⟨⟩⟩
+    have bounded : x - y < 2 ^ 53 := lt_of_le_of_lt (Nat.sub_le x y) xb
+    by_cases order : y ≤ x
+    · exact ⟨_, .conditionalTrue (.compare re le (by simp [compare?, order]))
+        (.arithmetic le re (by simp [arithmetic?, order]) xb yb bounded), rfl, bounded⟩
+    · exact ⟨_, .conditionalFalse (.compare re le (by simp [compare?, order])) .literal,
+        by simp [Value.ofLiteral, Primitive.denote, Nat.sub_eq_zero_of_le (Nat.le_of_not_le order)],
+        bounded⟩
   · exact assumption_math2 host representation "min" .mathMin min rfl fun xb yb ↦
       ⟨.intrinsic (.mathMin xb yb), (Nat.min_le_left _ _).trans_lt xb⟩
   · exact assumption_math2 host representation "max" .mathMax max rfl fun xb yb ↦
@@ -709,19 +629,35 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
           argument x represents .undefined extra (.inl rfl)) all
     exact ⟨_, .method listed rfl (.cons mapped .nil) (.intrinsic (.arrayMap bound maps)), results,
       rfl, length ▸ bound, resultsRepresent⟩
-  · refine assumption_fixed host representation rfl (by intro xs t; cases xs <;> rfl) (by decide)
-      fun _ ↦ ?_
-    rintro _ (cs : List Char) ⟨_, listed, _, rfl, bound, all⟩ _ w
-    cases writes_eq (primitive := .stringOfCharacters) rfl w
+  · intro i t _ _ h _; cases i <;> cases t <;> cases h
+    rintro _ (cs : List Char) ⟨_, listed, _, rfl, bound, all⟩ _ ⟨_, _, ⟨⟩, ⟨⟩⟩
     exact ⟨_, .method listed rfl (.cons .literal .nil)
       (.intrinsic (.arrayJoin (stringsOf?_of_forall₂ all))),
-      congrArg JavaScript.Value.string (intercalate_singleton cs), by
-        change (String.ofList cs).toList.length < 2 ^ 32
-        rw [String.toList_ofList]
-        convert bound
-        exact all.length_eq.symm⟩
-  · exact assumption_fixed host representation rfl (by intro xs t; cases xs <;> rfl) (by decide)
-      (computes_characterToUpper host representation)
+      congrArg JavaScript.Value.string (intercalate_singleton cs),
+      by simpa [Primitive.denote] using all.length_eq ▸ bound⟩
+  · intro i t _ _ h _; cases i <;> cases t <;> cases h
+    rintro _ (c : Char) ⟨_, evaluated, rfl⟩ _ ⟨_, _, ⟨⟩, ⟨⟩⟩
+    obtain ⟨atLeast, atMost⟩ := compare?_letter c
+    have unchanged : ¬(97 ≤ c.toNat ∧ c.toNat ≤ 122) →
+        JavaScript.Value.string (String.singleton c) = .string (String.singleton c.toUpper) :=
+      fun outside ↦ congrArg (JavaScript.Value.string ∘ String.singleton) (by
+        unfold Char.toUpper
+        exact (dite_eq_right_iff.mpr fun inside ↦
+          absurd ⟨UInt32.le_iff_toNat_le.mp inside.1, UInt32.le_iff_toNat_le.mp inside.2⟩
+            outside).symm)
+    by_cases lower : 97 ≤ c.toNat
+    · by_cases upper : c.toNat ≤ 122
+      · refine ⟨_, .conditionalTrue (.andTrue (.compare .literal evaluated
+          (atLeast.trans (by simp [lower]))) (.compare evaluated .literal
+            ((atMost lower).trans (by simp [upper]))))
+          (.method evaluated rfl .nil (.intrinsic (.stringToUpperCase (by simp; omega)))), ?_⟩
+        change _ = JavaScript.Value.string (String.singleton c.toUpper)
+        congr 1; apply String.ext; simp [String.toList_map]
+      · exact ⟨_, .conditionalFalse (.andTrue (.compare .literal evaluated
+          (atLeast.trans (by simp [lower]))) (.compare evaluated .literal
+            ((atMost lower).trans (by simp [upper])))) evaluated, unchanged (by omega)⟩
+    · exact ⟨_, .conditionalFalse (.andFalse (.compare .literal evaluated
+        (atLeast.trans (by simp [lower])))) evaluated, unchanged (by omega)⟩
   · intro i t _ _ h _; rcases i with _ | _ <;> try cases h
     cases t with
     | array item =>
@@ -730,7 +666,47 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
       exact ⟨_, .method .symbol rfl (.cons stringed .nil) (.intrinsic (.arrayFrom bound)), _, rfl,
         by simpa using bound, List.forall₂_map_left_iff.mpr (List.forall₂_same.mpr fun _ _ ↦ rfl)⟩
     | _ => cases h
-  · exact assumption_arrayTakeWhile host representation
+  · intro i t _ _ h env; rcases i with _ | _ <;> cases t <;> cases h
+    rename_i item
+    rintro _ p ⟨predVal, predicate, predicateRepresents⟩ _ xs ⟨_, listed, values, rfl, bound, all⟩ _
+      ⟨_, _, ⟨⟩, ⟨⟩⟩
+    have called := calls_predicate host representation predicateRepresents
+    let innerEnv : Environment := [("predicate", predVal), ("values", .array values)] ++ env
+    have valsEval : Evaluates host innerEnv (.identifier "values") (.array values) :=
+      .identifier rfl
+    have every : Evaluates host innerEnv
+        (.call (.member (.identifier "values") "every") [.identifier "predicate"])
+        (.boolean ((xs : List _).all p)) :=
+      .method valsEval rfl (.cons (.identifier rfl) .nil)
+        (.intrinsic (.arrayEvery (every_of_forall₂ host representation (index := 0) called all)))
+    have wrap : ∀ {tp t1 t2 body result}, Evaluates host innerEnv body result →
+        Evaluates host env (.call (.arrow tp [.mk (.identifier "values") t1,
+          .mk (.identifier "predicate") t2] .inline none (.expression body)) [_, _]) result :=
+      fun evalBody ↦ .call (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h) .arrow
+        (.cons listed (.cons predicate .nil))
+        (.closure (bound := [("predicate", predVal), ("values", .array values)])
+          (by simp [bindParameters?, bind?]) (.expression evalBody))
+    cases holds : (xs : List _).all p
+    · have negated : ∀ argument x, Represents host representation item argument x → ∀ extra,
+          Calls host (.closure innerEnv [.mk (.identifier "value") none]
+            (.expression (.not (.call (.identifier "predicate") [.identifier "value"]))))
+            .undefined (argument :: extra) (.boolean (!p x)) :=
+        fun argument x represents _ ↦
+          .closure (bound := [("value", argument)]) (by simp [bindParameters?, bind?])
+            (.expression (.not (.call (fun _ _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
+              (.identifier rfl) (.cons (.identifier rfl) .nil) (called argument x represents []))))
+      obtain ⟨found, foundIdx, prefixRepresents⟩ :=
+        findsIndex_of_forall₂ host representation (index := 0) (whole := .array values)
+          negated all holds
+      refine ⟨_, wrap (.conditionalFalse (holds ▸ every) (.method valsEval rfl
+        (.cons .literal (.cons (.method valsEval rfl (.cons .arrow .nil)
+          (.intrinsic (.arrayFindIndex (by simpa using foundIdx)))) .nil))
+        (.intrinsic (.arraySlice bound)))),
+        _, rfl, by simpa using (List.length_take_le' found values).trans_lt bound,
+        by simpa [Primitive.denote] using prefixRepresents⟩
+    · exact ⟨_, wrap (.conditionalTrue (holds ▸ every) valsEval), values, rfl, bound,
+        by simpa [Primitive.denote, List.takeWhile_eq_self_iff.mpr (List.all_eq_true.mp holds)]
+          using all⟩
   · intro i t _ _ h _; rcases i with _ | ⟨_, _ | _⟩ <;> cases h
     rintro _ _ ⟨_, folded, functionRepresents⟩ _ _ ⟨_, initialized, initialRepresents⟩
       _ _ ⟨_, listed, values, rfl, _, all⟩ _ ⟨_, _, ⟨⟩, ⟨⟩⟩
@@ -744,16 +720,14 @@ theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPr
       (.intrinsic (.arrayReduce reduces)), resultRepresents⟩
   · intro i t _ _ h _; cases i <;> cases t <;> cases h
     rintro _ (x : ℕ) ⟨_, le, rfl, xb⟩ _ (y : ℕ) ⟨_, re, rfl, yb⟩ _ ⟨_, _, ⟨⟩, ⟨⟩⟩
-    exact ⟨_, evaluates_mod host le re xb yb, congrArg Value.number rfl,
-      lt_of_le_of_lt (Nat.mod_le x y) xb⟩
-  · intro i t _ _ h _; rcases i with _ | ⟨item, _ | _⟩ <;> cases t <;> cases h
-    rintro _ (xs : List (item.Denotation interpretation.types)) ⟨_, e, vs, rfl, bound, all⟩ _ w
-    cases writes_eq (primitive := .arraySize) rfl w
-    have size : xs.toArray.size = xs.length := List.size_toArray
-    exact ⟨_, .member e rfl, congrArg Value.number (all.length_eq.trans size.symm), by
-      change xs.toArray.size < 2 ^ 53
-      rw [size, ← all.length_eq]
-      exact lt_trans bound (by decide)⟩
+    by_cases zero : y = 0
+    · subst zero
+      exact ⟨_, .conditionalTrue (.compare re .literal (by simp [compare?, strictlyEqual?,
+        Value.ofLiteral])) le, by simp [Primitive.denote], by simpa [Primitive.denote] using xb⟩
+    · have bounded : x % y < 2 ^ 53 := lt_of_le_of_lt (Nat.mod_le x y) xb
+      exact ⟨_, .conditionalFalse (.compare re .literal (by simp [compare?, strictlyEqual?,
+        Value.ofLiteral, zero])) (.arithmetic le re (by simp [arithmetic?, zero]) xb yb bounded),
+        rfl, bounded⟩
 
 /-- Gives the primitives whose assumptions the assumption of a primitive follows from: the three
 that the rule of the total quotient of two rational numbers composes, and the primitive itself
@@ -771,20 +745,11 @@ theorem assumption_of_grounds {primitive : Primitive}
   have holds : ∀ ground ∈ grounds primitive, Assumption host representation ground :=
     fun ground member ↦ if proved : ground ∈ provedPrimitives then
       assumption_of_proved host representation proved else grounded ground member proved
-  by_cases quotient : primitive = .rationalQuotient
-  · subst primitive
-    refine assumption_fixed host representation rfl (by intro xs t; cases xs <;> rfl) (by decide)
-      fun env ↦ ?_
+  cases primitive
+  case rationalQuotient =>
+    intro i t _ _ h env; cases i <;> cases t <;> cases h
     intro _ (x : ℚ) lc _ (y : ℚ) rc _ w; cases writes_eq (primitive := .rationalQuotient) rfl w
-    have divSig : Primitive.rationalDivide.signature? interpretation [] (.option .rational) =
-        some ⟨.ofList [.rational, .rational], (Primitive.denote.{0} .rationalDivide).down⟩ := by
-      change Primitive.fixedAt? interpretation.types .rationalDivide [] (.option .rational) = _
-      rw [Primitive.fixedAt?, show Primitive.fixedSignature? interpretation.types .rationalDivide =
-        some ⟨.option .rational, .ofList [.rational, .rational],
-          (Primitive.denote.{0} .rationalDivide).down⟩ from rfl]
-      simp
-    have divC := holds .rationalDivide (by simp [grounds]) [] (.option .rational)
-      (.ofList [.rational, .rational]) (Primitive.denote.{0} .rationalDivide).down divSig env
+    have divC := holds .rationalDivide (by simp [grounds]) [] (.option .rational) _ _ rfl env
       _ x lc _ y rc _ ⟨_, _, rfl, rfl⟩
     have zeroC := holds .rationalLiteral (by simp [grounds]) env 0 _ ⟨_, _, rfl, rfl⟩
     have total :
@@ -793,9 +758,8 @@ theorem assumption_of_grounds {primitive : Primitive}
         (Primitive.denote.{0} .rationalQuotient).down x y := by
       change (Rat.div? x y).getD ((0 : ℕ) : Rat) = (x / y : Rat)
       unfold Rat.div?; split <;> simp [*, Rat.div_def, Rat.inv_def]
-    exact total ▸ holds .optionGetD (by simp [grounds]) [] .rational
-      (.ofList [.option .rational, .rational]) _ rfl env
+    exact total ▸ holds .optionGetD (by simp [grounds]) [] .rational _ _ rfl env
       _ _ divC _ _ zeroC _ ⟨_, _, rfl, rfl⟩
-  · exact holds primitive (by simp [grounds])
+  all_goals exact holds _ (by simp [grounds])
 
 end Translator.Certificate

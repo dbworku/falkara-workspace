@@ -545,74 +545,6 @@ theorem behavior_mapInput {Input MappedInput Output : Type u}
     rw [← behaviorM_take (machine.mapInput f) state inputs n, ← behaviorM_take]
     exact behaviorM_mapInput machine f state inputs n
 
-/-- In a commutative lawful monad, the behavior of two Mealy machines in series is the behavior of
-the second upon the behavior of the first, whatever follows it. -/
-theorem behaviorM_series {Input Middle Output : Type u} {m : Type u → Type u} [Monad m]
-    [LawfulMonad m] [CommApplicative m] (first : MealyMachine Input Middle m)
-    (second : MealyMachine Middle Output m) (firstState : first.V) (secondState : second.V)
-    (inputs : Stream' Input) (rest : Stream' Middle) (count : ℕ) :
-    (first.series second).behaviorM (firstState, secondState) inputs count =
-      first.behaviorM firstState inputs count >>= fun middles ↦
-        second.behaviorM secondState (middles ++ₛ rest) count := by
-  -- The maps of the pairs of a step are the identity, which the law of the combinator leaves out.
-  have h (firstStep : m (Middle × first.V)) (secondStep : Middle → m (Output × second.V)) :
-      (fun (result : Output × first.V × second.V) ↦ (result.1, result.2)) <$>
-        (firstStep >>= fun (firstResult : Middle × first.V) ↦
-          (fun (secondResult : Output × second.V) ↦
-            (secondResult.1, firstResult.2, secondResult.2)) <$> secondStep firstResult.1) =
-      ((fun (result : Middle × first.V) ↦ (result.1, result.2)) <$> firstStep) >>=
-        fun firstResult ↦
-          (fun (secondResult : Output × second.V) ↦
-            (secondResult.1, firstResult.2, secondResult.2)) <$>
-            (fun (result : Output × second.V) ↦ (result.1, result.2)) <$>
-              secondStep firstResult.1 := by
-    simp [map_bind, Functor.map_map]
-  exact (congrArg (MonadicStream.mapAccum · (firstState, secondState) inputs count)
-    (funext fun current ↦ funext fun input ↦ h _ _)).trans
-    (MonadicStream.mapAccum_series
-      (fun current input ↦
-        let step : Input ⟶ m (Middle × first.V) := first.str current
-        (fun (result : Middle × first.V) ↦ (result.1, result.2)) <$> step input)
-      (fun current input ↦
-        let step : Middle ⟶ m (Output × second.V) := second.str current
-        (fun (result : Output × second.V) ↦ (result.1, result.2)) <$> step input)
-      firstState secondState inputs rest count)
-
-/-- In a commutative lawful monad, the behavior of two Mealy machines side by side pairs their
-behaviors upon the parts of the inputs. -/
-theorem behaviorM_parallel {FirstInput FirstOutput SecondInput SecondOutput : Type u}
-    {m : Type u → Type u} [Monad m] [LawfulMonad m] [CommApplicative m]
-    (first : MealyMachine FirstInput FirstOutput m)
-    (second : MealyMachine SecondInput SecondOutput m) (firstState : first.V)
-    (secondState : second.V) (inputs : Stream' (FirstInput × SecondInput)) (count : ℕ) :
-    (first.parallel second).behaviorM (firstState, secondState) inputs count =
-      Applicative.map₂ List.zip (first.behaviorM firstState (inputs.map Prod.fst) count)
-        (second.behaviorM secondState (inputs.map Prod.snd) count) := by
-  -- The maps of the pairs of a step are the identity, which the law of the combinator leaves out.
-  have h (firstStep : m (FirstOutput × first.V)) (secondStep : m (SecondOutput × second.V)) :
-      (fun (result : (FirstOutput × SecondOutput) × first.V × second.V) ↦
-          (result.1, result.2)) <$>
-        Applicative.map₂
-          (fun (firstResult : FirstOutput × first.V) (secondResult : SecondOutput × second.V) ↦
-            ((firstResult.1, secondResult.1), firstResult.2, secondResult.2))
-          firstStep secondStep =
-      Applicative.map₂
-        (fun (firstResult : FirstOutput × first.V) (secondResult : SecondOutput × second.V) ↦
-          ((firstResult.1, secondResult.1), firstResult.2, secondResult.2))
-        ((fun (result : FirstOutput × first.V) ↦ (result.1, result.2)) <$> firstStep)
-        ((fun (result : SecondOutput × second.V) ↦ (result.1, result.2)) <$> secondStep) := by
-    simp [Applicative.map₂_eq_bind, map_bind, Functor.map_map]
-  exact (congrArg (MonadicStream.mapAccum · (firstState, secondState) inputs count)
-    (funext fun current ↦ funext fun input ↦ h _ _)).trans
-    (MonadicStream.mapAccum_parallel
-      (fun current input ↦
-        let step : FirstInput ⟶ m (FirstOutput × first.V) := first.str current
-        (fun (result : FirstOutput × first.V) ↦ (result.1, result.2)) <$> step input)
-      (fun current input ↦
-        let step : SecondInput ⟶ m (SecondOutput × second.V) := second.str current
-        (fun (result : SecondOutput × second.V) ↦ (result.1, result.2)) <$> step input)
-      firstState secondState inputs count)
-
 /-- The behavior of two Mealy machines in series is the behavior of the second upon the behavior of
 the first. -/
 theorem behavior_series {Input Middle Output : Type u}
@@ -623,7 +555,10 @@ theorem behavior_series {Input Middle Output : Type u}
   Stream'.take_theorem _ _ fun n ↦ by
     let middles := first.behavior firstState inputs
     rw [← behaviorM_take (first.series second) (firstState, secondState) inputs n]
-    refine (behaviorM_series first second firstState secondState inputs (middles.drop n) n).trans ?_
+    refine (MonadicStream.mapAccum_series (m := Id)
+      (fun current input ↦ let step : Input ⟶ Middle × first.V := first.str current; step input)
+      (fun current input ↦ let step : Middle ⟶ Output × second.V := second.str current; step input)
+      firstState secondState inputs (middles.drop n) n).trans ?_
     change second.behaviorM secondState (first.behaviorM firstState inputs n ++ₛ middles.drop n) n =
       (second.behavior secondState middles).take n
     rw [behaviorM_take first, Stream'.append_take_drop, behaviorM_take]
@@ -639,7 +574,12 @@ theorem behavior_parallel {FirstInput FirstOutput SecondInput SecondOutput : Typ
         (second.behavior secondState (inputs.map Prod.snd)) :=
   Stream'.take_theorem _ _ fun n ↦ by
     rw [← behaviorM_take (first.parallel second) (firstState, secondState) inputs n]
-    refine (behaviorM_parallel first second firstState secondState inputs n).trans ?_
+    refine (MonadicStream.mapAccum_parallel (m := Id)
+      (fun current input ↦
+        let step : FirstInput ⟶ FirstOutput × first.V := first.str current; step input)
+      (fun current input ↦
+        let step : SecondInput ⟶ SecondOutput × second.V := second.str current; step input)
+      firstState secondState inputs n).trans ?_
     change (first.behaviorM firstState (inputs.map Prod.fst) n).zip
       (second.behaviorM secondState (inputs.map Prod.snd) n) = _
     rw [behaviorM_take, behaviorM_take, Stream'.zip_take]
@@ -811,6 +751,74 @@ theorem take_behavior_append {Input Output : Type u} (machine : MealyMachine Inp
     (machine.behavior state (inputs ++ₛ rest)).take inputs.length =
       (machine.behavior state (inputs ++ₛ other)).take inputs.length :=
   Stream'.take_mapAccum_append _ state inputs rest other
+
+/-- In a commutative lawful monad, the behavior of two Mealy machines in series is the behavior of
+the second upon the behavior of the first, whatever follows it. -/
+theorem behaviorM_series {Input Middle Output : Type u} {m : Type u → Type u} [Monad m]
+    [LawfulMonad m] [CommApplicative m] (first : MealyMachine Input Middle m)
+    (second : MealyMachine Middle Output m) (firstState : first.V) (secondState : second.V)
+    (inputs : Stream' Input) (rest : Stream' Middle) (count : ℕ) :
+    (first.series second).behaviorM (firstState, secondState) inputs count =
+      first.behaviorM firstState inputs count >>= fun middles ↦
+        second.behaviorM secondState (middles ++ₛ rest) count := by
+  -- The maps of the pairs of a step are the identity, which the law of the combinator leaves out.
+  have h (firstStep : m (Middle × first.V)) (secondStep : Middle → m (Output × second.V)) :
+      (fun (result : Output × first.V × second.V) ↦ (result.1, result.2)) <$>
+        (firstStep >>= fun (firstResult : Middle × first.V) ↦
+          (fun (secondResult : Output × second.V) ↦
+            (secondResult.1, firstResult.2, secondResult.2)) <$> secondStep firstResult.1) =
+      ((fun (result : Middle × first.V) ↦ (result.1, result.2)) <$> firstStep) >>=
+        fun firstResult ↦
+          (fun (secondResult : Output × second.V) ↦
+            (secondResult.1, firstResult.2, secondResult.2)) <$>
+            (fun (result : Output × second.V) ↦ (result.1, result.2)) <$>
+              secondStep firstResult.1 := by
+    simp [map_bind, Functor.map_map]
+  exact (congrArg (MonadicStream.mapAccum · (firstState, secondState) inputs count)
+    (funext fun current ↦ funext fun input ↦ h _ _)).trans
+    (MonadicStream.mapAccum_series
+      (fun current input ↦
+        let step : Input ⟶ m (Middle × first.V) := first.str current
+        (fun (result : Middle × first.V) ↦ (result.1, result.2)) <$> step input)
+      (fun current input ↦
+        let step : Middle ⟶ m (Output × second.V) := second.str current
+        (fun (result : Output × second.V) ↦ (result.1, result.2)) <$> step input)
+      firstState secondState inputs rest count)
+
+/-- In a commutative lawful monad, the behavior of two Mealy machines side by side pairs their
+behaviors upon the parts of the inputs. -/
+theorem behaviorM_parallel {FirstInput FirstOutput SecondInput SecondOutput : Type u}
+    {m : Type u → Type u} [Monad m] [LawfulMonad m] [CommApplicative m]
+    (first : MealyMachine FirstInput FirstOutput m)
+    (second : MealyMachine SecondInput SecondOutput m) (firstState : first.V)
+    (secondState : second.V) (inputs : Stream' (FirstInput × SecondInput)) (count : ℕ) :
+    (first.parallel second).behaviorM (firstState, secondState) inputs count =
+      Applicative.map₂ List.zip (first.behaviorM firstState (inputs.map Prod.fst) count)
+        (second.behaviorM secondState (inputs.map Prod.snd) count) := by
+  -- The maps of the pairs of a step are the identity, which the law of the combinator leaves out.
+  have h (firstStep : m (FirstOutput × first.V)) (secondStep : m (SecondOutput × second.V)) :
+      (fun (result : (FirstOutput × SecondOutput) × first.V × second.V) ↦
+          (result.1, result.2)) <$>
+        Applicative.map₂
+          (fun (firstResult : FirstOutput × first.V) (secondResult : SecondOutput × second.V) ↦
+            ((firstResult.1, secondResult.1), firstResult.2, secondResult.2))
+          firstStep secondStep =
+      Applicative.map₂
+        (fun (firstResult : FirstOutput × first.V) (secondResult : SecondOutput × second.V) ↦
+          ((firstResult.1, secondResult.1), firstResult.2, secondResult.2))
+        ((fun (result : FirstOutput × first.V) ↦ (result.1, result.2)) <$> firstStep)
+        ((fun (result : SecondOutput × second.V) ↦ (result.1, result.2)) <$> secondStep) := by
+    simp [Applicative.map₂_eq_bind, map_bind, Functor.map_map]
+  exact (congrArg (MonadicStream.mapAccum · (firstState, secondState) inputs count)
+    (funext fun current ↦ funext fun input ↦ h _ _)).trans
+    (MonadicStream.mapAccum_parallel
+      (fun current input ↦
+        let step : FirstInput ⟶ m (FirstOutput × first.V) := first.str current
+        (fun (result : FirstOutput × first.V) ↦ (result.1, result.2)) <$> step input)
+      (fun current input ↦
+        let step : SecondInput ⟶ m (SecondOutput × second.V) := second.str current
+        (fun (result : SecondOutput × second.V) ↦ (result.1, result.2)) <$> step input)
+      firstState secondState inputs count)
 
 end MealyMachine
 

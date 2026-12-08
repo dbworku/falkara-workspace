@@ -7,8 +7,6 @@ module
 
 public import Translator.Target.Effect.Declaration.Name
 
-public import Core.Term.Simplification
-
 /-!
 # Value
 
@@ -70,11 +68,7 @@ def initializerOf (value : Core.Value)
     .call (constructorOf declaration) [.object (initializersOf fields)]
   | .pair first second =>
     .array [initializerOf first constructorOf, initializerOf second constructorOf]
-  | .array elements =>
-    match elements.mapM (fun | .character c => some c | _ => none) with
-    | some (c :: cs) => .call (.member (.symbol (.global "Array")) "from")
-        [.literal (.string (String.ofList (c :: cs)))]
-    | _ => .array (elementsOf elements)
+  | .array elements => .array (elementsOf elements)
   | .boolean value => .literal (.boolean value)
   | .natural value => .literal (.number value)
   | .integer _ value =>
@@ -97,36 +91,20 @@ where
     | [] => []
     | value :: rest => initializerOf value constructorOf :: elementsOf rest
 
-/-- The parameters that a morphism reads. -/
-def morphismNames : Core.Morphism Core.TypeTerm → List String
-  | .parameter name => [name]
-  | .identity _ => []
-  | .compose first second => morphismNames first ++ morphismNames second
-  | .map _ _ morphism => morphismNames morphism
-
 /-- Gives the expression of TypeScript that a morphism of a law takes: a variable by its name, an
-identity as {lit}`Function.identity`, a composite as a function, and the action of the
+identity as {lit}`Function.identity`, a composite as {lit}`Function.flow`, and the action of the
 functor on a morphism as {lit}`instance.map`, each with its types. -/
 def morphismOf (context : Context) : Core.Morphism Core.TypeTerm → TypeScript.Expression
   | .parameter name => .identifier name
   | .identity type =>
     .instantiation (.symbol (.effect "Function" "identity")) [lowerType context type]
   | .compose first second =>
-    let name := Core.freshIn (morphismNames first ++ morphismNames second) "input"
-    .arrow [] [.mk (.identifier name) none] .inline none
-      (.expression (.call (morphismOf context second)
-        [.call (morphismOf context first) [.identifier name]]))
+    .call (.symbol (.effect "Function" "flow"))
+      [morphismOf context first, morphismOf context second]
   | .map domain codomain morphism =>
     .call (.instantiation (.member (.identifier "instance") "map")
         [lowerType context domain, lowerType context codomain])
       [morphismOf context morphism]
-
-/-- Applies a composite directly to the input of a law. -/
-def applyMorphism (context : Context) (morphism : Core.Morphism Core.TypeTerm)
-    (value : TypeScript.Expression) : TypeScript.Expression :=
-  match morphism with
-  | .compose first second => applyMorphism context second (applyMorphism context first value)
-  | other => .call (morphismOf context other) [value]
 
 /-- Gives the predicate of TypeScript that a law takes, a function of the variables of the law and
 of a value of the domain of its morphisms that tells by {lit}`equivalence` whether the two morphisms
@@ -142,7 +120,7 @@ def lawOf (context : Context) (law : Core.Law Core.TypeTerm) : TypeScript.Proper
         [.mk (.identifier "value") (some (lowerType context law.domain))])
       .inline (some (.keyword .boolean))
       (.expression (.call equivalence
-        [applyMorphism context law.left (.identifier "value"),
-          applyMorphism context law.right (.identifier "value")])))
+        [.call (morphismOf context law.left) [.identifier "value"],
+          .call (morphismOf context law.right) [.identifier "value"]])))
 
 end Translator.Effect

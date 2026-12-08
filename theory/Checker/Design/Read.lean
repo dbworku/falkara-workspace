@@ -213,9 +213,9 @@ where
   loop : Nat → List Design.Box → List Design.Box → List Design.Box × List Design.Box
     | 0, placed, remaining => (placed, remaining)
     | fuel + 1, placed, remaining =>
-      let (ready, blocked) := remaining.partition fun box ↦ design.wires.all fun wire ↦
+      let ready := remaining.filter fun box ↦ design.wires.all fun wire ↦
         wire.to.box != box.id || placed.any (·.id == wire.from.box)
       if ready.isEmpty then (placed, remaining)
-      else loop fuel (placed ++ ready) blocked
+      else loop fuel (placed ++ ready) (remaining.filter (!ready.contains ·))
 
 end Translator

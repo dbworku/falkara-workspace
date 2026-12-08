@@ -104,23 +104,13 @@ variable (interpretation : Interpretation) (context : Context) {name declared : 
 theorem Term.denote_ofRat (i : Interpretation) (c : Context) (q : Rat) :
     (Term.ofRat q).denote i c .rational = some (fun _ ↦ q) := by
   have numerator : (if q.num < 0 then -((q.num.natAbs : Nat) : Rat)
-      else (q.num.natAbs : Rat)) = (q.num : Rat) := by
-    cases q.num <;> simp
+      else (q.num.natAbs : Rat)) = (q.num : Rat) := by cases q.num <;> simp
   have val : (if q.num < 0 then -(if q.den = 1 then (q.num.natAbs : Rat) else
       (q.num.natAbs : Rat) / q.den) else
       if q.den = 1 then (q.num.natAbs : Rat) else (q.num.natAbs : Rat) / q.den) = q := by
-    have num_div := Rat.num_div_den q
-    by_cases sign : q.num < 0 <;> by_cases den : q.den = 1 <;> simp only [sign, den, ↓reduceIte]
-    · have : -((q.num.natAbs : Nat) : Rat) = (q.num : Rat) := by simpa [sign] using numerator
-      simpa [this, den] using num_div
-    · have : -((q.num.natAbs : Nat) : Rat) = (q.num : Rat) := by simpa [sign] using numerator
-      rw [← neg_div, this]
-      exact num_div
-    · have : ((q.num.natAbs : Nat) : Rat) = (q.num : Rat) := by simpa [sign] using numerator
-      simpa [this, den] using num_div
-    · have : ((q.num.natAbs : Nat) : Rat) = (q.num : Rat) := by simpa [sign] using numerator
-      rw [this]
-      exact num_div
+    by_cases sign : q.num < 0 <;> by_cases den : q.den = 1 <;>
+      simp only [sign, den, ↓reduceIte] at numerator ⊢ <;>
+      simpa only [← neg_div, numerator, den, Nat.cast_one, div_one] using Rat.num_div_den q
   dsimp only [Term.ofRat]
   by_cases sign : q.num < 0 <;> by_cases den : q.den = 1 <;>
     simp only [sign, den, ↓reduceIte] at val ⊢ <;>
