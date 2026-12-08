@@ -210,11 +210,30 @@ private def kernelCall : Term → Bool
   | .primitive op _ => match op with
     | .forRangeFold | .whileState | .whileResult | .foldFloat64Rows | .scatterInt32
     | .buildFloat64Array | .buildFloat32Array | .buildUint8Array | .buildInt32Array
-    | .buildUint32Array | .foldByteExits | .foldByteSet | .byteRecords | .recordWriter | .denseRows | .scatterRows => true
+    | .buildUint32Array | .foldByteExits | .foldByteSet | .byteRecords | .recordWriter
+    | .denseRows | .scatterRows => true
     | _ => false
   | _ => false
 
-/-- Inline a local function only where every use is a fully applied call. Renamed or
+/-- A local function passed to one of these primitive slots is called at a known arity.
+Other arguments may escape, for example when a fold carries a function in its state. -/
+private def callbackSlots : Primitive → List (Nat × Nat)
+  | .forRangeFold => [(4,2)]
+  | .whileState => [(2,1),(3,1)]
+  | .whileResult => [(2,1),(3,1),(4,1)]
+  | .foldFloat64Rows => [(3,1),(4,3)]
+  | .foldByteExits => [(2,1),(3,2),(4,1)]
+  | .foldByteSet => [(3,1),(4,3),(5,1)]
+  | .byteRecords => [(3,1),(4,3),(5,3),(6,3)]
+  | .recordWriter => [(2,1),(3,3),(4,3),(5,3),(6,3),(7,1)]
+  | .denseRows => [(2,2),(3,3),(4,2)]
+  | .scatterRows => [(4,3),(5,3),(6,2)]
+  | .scatterInt32 => [(4,2),(5,1),(6,1),(7,2),(8,2)]
+  | .buildFloat64Array | .buildFloat32Array | .buildUint8Array | .buildInt32Array
+    | .buildUint32Array => [(1,1)]
+  | _ => []
+
+/-- Inline a local function only where every use is fully applied, directly or by a kernel. Renamed or
 escaping closures retain their lexical binding and identity. -/
 private def inlineLocalCalls? (inKernel : Bool) (name : String) (value body : Term) : Option Term := do
   let .lambda binders _ _ := value | none
@@ -227,6 +246,10 @@ private def inlineLocalCalls? (inKernel : Bool) (name : String) (value body : Te
     if bound.contains name then [] else match t with
       | .bound n => if n == name then [false] else []
       | .call (.bound f) args => if f == name && args.length == binders.length then [true] else []
+      | .primitive op args => (callbackSlots op).filterMap fun (i,arity) ↦ do
+        let .bound f ← args[i]? | none
+        guard (f == name && arity == binders.length)
+        return true
       | _ => []) []
   guard (uses.count true == uses.count false)
   return body.substitute [(name, value)]

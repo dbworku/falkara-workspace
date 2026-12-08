@@ -33,4 +33,15 @@ def adjusted (n : Nat) : Nat :=
 
 export_typescript adjusted r"Add the adjusted inner result at each index."
 
+/-- A named local decoder reads a scalar field of the traversal state. -/
+def decoded (limit : Nat) : RecordWriter :=
+  let decoder := fun (s : Nat × Nat) (pos : Nat) (byte : UInt8) ↦
+    UInt32.ofNat (s.1 + pos + byte.toNat)
+  recordWriter 1 (0,limit) (fun _state ↦ #[9]) decoder
+    (fun s _pos word ↦ (s.1 + word.toNat, s.2)) (fun _s _pos _word ↦ true)
+    (fun s pos word ↦ (word, UInt32.ofNat s.1, UInt32.ofNat pos))
+    (fun s ↦ UInt32.ofNat s.1)
+
+export_typescript decoded r"Prepare a record writer with a local decoder."
+
 end Fixture.Nested
