@@ -166,7 +166,9 @@ def Statement.printIn (qualified : String → Bool) : Statement → String
     let annotated := (type.map (s!": {·.print}")).getD ""
     s!"{printDocumentation documentation}{printExport exported}const {name}{annotated} = \
       {value.printIn qualified};\n"
-  | .mutable name value => s!"let {name} = {value.printIn qualified};\n"
+  | .mutable name value type =>
+    let annotated := (type.map (s!": {·.print}")).getD ""
+    s!"let {name}{annotated} = {value.printIn qualified};\n"
   | .assign name value => s!"{name} = {value.printIn qualified};\n"
   | .assignIndex array index value =>
     let base := parenthesize 17 array (array.printIn qualified)
@@ -263,7 +265,7 @@ def Import.names : Import → List String
 /-- Gives the name that a statement of a module declares in the file, where it declares one. -/
 def Statement.declaredName? : Statement → Option String
   | .constant _ _ name .. | .typeAlias _ _ name .. | .interface _ _ name ..
-  | .function _ _ name .. | .mutable name _ => some name
+  | .function _ _ name .. | .mutable name .. => some name
   | _ => none
 
 /-- Tells whether a file reads a property of the global object after {lit}`globalThis`: where it is

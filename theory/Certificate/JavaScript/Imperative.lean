@@ -40,7 +40,7 @@ structure Machine (α : Type) where
 
 /-- Create uninitialized slots for all lexical declarations directly in a block. -/
 def frameFor {α : Type} (body : List Statement) : Frame α := body.filterMap fun
-  | .mutable name _ => some (name, ⟨true, none⟩)
+  | .mutable name _ _ => some (name, ⟨true, none⟩)
   | .constant _ false name _ _ => some (name, ⟨false, none⟩)
   | _ => none
 
@@ -119,8 +119,8 @@ mutual
 inductive Executes {α : Type} (o : Operations α) :
     Statement → Machine α → Machine α → Completion α → Prop where
   /-- Initialize a mutable slot in the current scope. -/
-  | mutable {n e s t u v} : evaluate o s e = some (v,t) → initializeSlot t n v = some u →
-    Executes o (.mutable n e) s u .normal
+  | mutable {n e ty s t u v} : evaluate o s e = some (v,t) → initializeSlot t n v = some u →
+    Executes o (.mutable n e ty) s u .normal
   /-- Initialize the lexical constant after computing its initializer. -/
   | constant {d n ty e s t u v} : evaluate o s e = some (v,t) → initializeSlot t n v = some u →
     Executes o (.constant d false n ty e) s u .normal
@@ -241,5 +241,109 @@ theorem execute_while {α S : Type} (o : Operations α) (condition : Expression)
     obtain ⟨k, rest⟩ := ih
     obtain ⟨v, read, h⟩ := guardEval (_ + 1) _
     exact ⟨k, .whileNext read (by simpa [go] using h) (bodyEval _ _ _ advance) rest⟩
+
+/-- Realize {name}`RangeExecution` on the desugared loop body of {lit}`forRange`. -/
+theorem execute_forRange_while {α S : Type} (o : Operations α) (idx : String)
+    (stop stride : Expression) (body : List Statement)
+    (stopVal strideVal : Nat) (step : Nat → S → S → Prop)
+    (stateOf : Nat → S → Machine α)
+    (testEval : ∀ i s, ∃ v,
+      evaluate o (stateOf i s) (.binary .lessThan (.identifier idx) stop) = some (v, stateOf i s) ∧
+      o.truth v = decide (i < stopVal))
+    (iterEval : ∀ i s t, i < stopVal → i + strideVal < 2 ^ 53 → step i s t →
+      Executes o (.scope [.scope body, .assign idx (.binary .add (.identifier idx) stride)])
+        (stateOf i s) (stateOf (i + strideVal) t) .normal)
+    {startVal s t} (run : RangeExecution stopVal strideVal step startVal s t) :
+    ∃ endIdx, Executes o (.whileLoop (.binary .lessThan (.identifier idx) stop)
+      [.scope body, .assign idx (.binary .add (.identifier idx) stride)])
+      (stateOf startVal s) (stateOf endIdx t) .normal := by
+  induction run with
+  | @done i s hdone =>
+    obtain ⟨v, read, ht⟩ := testEval i s
+    exact ⟨i, .whileDone read (by simpa [Nat.not_lt.mpr hdone] using ht)⟩
+  | @next i s u r hlt hsafe hstep _ ih =>
+    obtain ⟨endIdx, hrest⟩ := ih
+    obtain ⟨v, read, ht⟩ := testEval i s
+    exact ⟨endIdx, .whileNext read (by simpa [hlt] using ht) (iterEval i s u hlt hsafe hstep) hrest⟩
+
+/-- Realize {name}`RangeExecution` directly with the emitted {lit}`forRange` statement. -/
+theorem execute_forRange {α S : Type} (o : Operations α) (idx : String)
+    (start stop stride : Expression) (body : List Statement)
+    (stopVal strideVal startVal : Nat) (step : Nat → S → S → Prop)
+    (stateOf : Nat → S → Machine α) (s0 : Machine α) (s t : S)
+    (initStep :
+      Executes o (.mutable idx start none)
+        { s0 with frames :=
+            frameFor [.mutable idx start none,
+              .whileLoop (.binary .lessThan (.identifier idx) stop)
+                [.scope body, .assign idx (.binary .add (.identifier idx) stride)]] :: s0.frames }
+        (stateOf startVal s) .normal)
+    (testEval : ∀ i x, ∃ v,
+      evaluate o (stateOf i x) (.binary .lessThan (.identifier idx) stop) = some (v, stateOf i x) ∧
+      o.truth v = decide (i < stopVal))
+    (iterEval : ∀ i x y, i < stopVal → i + strideVal < 2 ^ 53 → step i x y →
+      Executes o (.scope [.scope body, .assign idx (.binary .add (.identifier idx) stride)])
+        (stateOf i x) (stateOf (i + strideVal) y) .normal)
+    (run : RangeExecution stopVal strideVal step startVal s t)
+    (frameShape : ∀ endIdx, ∃ f outer, (stateOf endIdx t).frames = f :: outer) :
+    ∃ endIdx f outer, (stateOf endIdx t).frames = f :: outer ∧
+      Executes o (.forRange idx start stop stride body) s0 ⟨outer, (stateOf endIdx t).heap⟩ .normal := by
+  obtain ⟨endIdx, hwhile⟩ := execute_forRange_while o idx stop stride body stopVal strideVal step
+    stateOf testEval iterEval run
+  obtain ⟨f, outer, hframes⟩ := frameShape endIdx
+  refine ⟨endIdx, f, outer, hframes, .range (.scope (f := f) ?_)⟩
+  have hruns : Runs o [.mutable idx start none,
+      .whileLoop (.binary .lessThan (.identifier idx) stop)
+        [.scope body, .assign idx (.binary .add (.identifier idx) stride)]]
+      { s0 with frames :=
+          frameFor [.mutable idx start none,
+            .whileLoop (.binary .lessThan (.identifier idx) stop)
+              [.scope body, .assign idx (.binary .add (.identifier idx) stride)]] :: s0.frames }
+      (stateOf endIdx t) .normal :=
+    .next initStep (.next hwhile .nil)
+  cases hend : stateOf endIdx t with
+  | mk frames heap =>
+    rw [hend] at hframes hruns
+    dsimp only at hframes
+    subst hframes
+    exact hruns
+
+/-- An overlap guard rejects non-disjoint views before any subsequent writes execute. -/
+theorem overlap_guard_rejects {α} (o : Operations α) (s : Machine α)
+    (overlapExpr fault : Expression) (body : List Statement) (a b : BufferView)
+    (flag reason : α)
+    (notApart : ¬a.Disjoint b)
+    (evalOverlap : evaluate o s overlapExpr = some (flag, s))
+    (matchesModel : o.truth flag =
+      decide (a.store = b.store ∧ 0 < a.length ∧ 0 < b.length ∧
+        a.offset < b.offset + b.length ∧ b.offset < a.offset + a.length))
+    (faultEval : evaluate o { s with frames := frameFor [.throwError fault] :: s.frames } fault =
+      some (reason, { s with frames := frameFor [.throwError fault] :: s.frames })) :
+    Runs o (.ifElse overlapExpr [.throwError fault] [] :: body) s s (.thrown reason) := by
+  have htrue : o.truth flag = true := by
+    rw [matchesModel, decide_eq_true_iff]
+    exact Classical.not_not.mp (mt (disjoint_iff_no_overlap a b).mpr notApart)
+  apply Runs.abrupt (by intro h; cases h)
+  apply Executes.branch evalOverlap
+  rw [htrue]
+  exact .scope (throw_stops o [] faultEval)
+
+/-- Three checked word stores execute atomically after capacity verification and preserve every
+disjoint view of the heap. -/
+theorem atomic_triple_preserves_disjoint {α} (o : Operations α) (s : Machine α)
+    (outExpr k0 k1 k2 v0 v1 v2 : Expression) (writer reader : BufferView)
+    (apart : writer.Disjoint reader) (s1 s2 s3 : Machine α)
+    (h0 : store o s outExpr k0 v0 = some s1)
+    (h1 : store o s1 outExpr k1 v1 = some s2)
+    (h2 : store o s2 outExpr k2 v2 = some s3)
+    (viewOnly : (∃ i x, s1.heap = writer.write s.heap i x) ∧
+      (∃ i x, s2.heap = writer.write s1.heap i x) ∧
+      (∃ i x, s3.heap = writer.write s2.heap i x)) (j : Nat) :
+    Runs o [.assignIndex outExpr k0 v0, .assignIndex outExpr k1 v1, .assignIndex outExpr k2 v2]
+      s s3 .normal ∧ reader.read s3.heap j = reader.read s.heap j := by
+  rcases viewOnly with ⟨⟨i0, x0, e0⟩, ⟨i1, x1, e1⟩, ⟨i2, x2, e2⟩⟩
+  refine ⟨.next (.assignIndex h0) (.next (.assignIndex h1) (.next (.assignIndex h2) .nil)), ?_⟩
+  rw [e2, read_write_disjoint _ _ _ apart, e1, read_write_disjoint _ _ _ apart,
+    e0, read_write_disjoint _ _ _ apart]
 
 end Translator.JavaScript.Imperative

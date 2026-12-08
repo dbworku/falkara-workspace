@@ -154,8 +154,8 @@ inductive Statement where
   where it annotates one. -/
   | constant (documentation : Option Documentation) (exported : Bool) (name : String)
       (type : Option TypeExpression) (value : Expression)
-  /-- A block-local variable initialized by an expression. -/
-  | mutable (name : String) (value : Expression)
+  /-- A block-local variable initialized by an expression, with an optional type annotation. -/
+  | mutable (name : String) (value : Expression) (type : Option TypeExpression := none)
   /-- A lexical scope for the declarations of an inlined loop. -/
   | scope (body : List Statement)
   /-- Replace the value of a mutable local. -/
@@ -270,7 +270,7 @@ def statementsClosed (bound : List String) : Nat → List Statement → Bool
   | fuel + 1, statements =>
     -- A constant of a block binds its name in the statements after it.
     (statements.foldl (init := (bound, true)) fun (names, closed) ↦ fun
-      | .constant _ false name _ value | .mutable name value =>
+      | .constant _ false name _ value | .mutable name value _ =>
         (name :: names, closed && Expression.isClosed names fuel value)
       | .assign name value =>
         (names, closed && names.contains name && Expression.isClosed names fuel value)

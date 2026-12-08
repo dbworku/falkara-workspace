@@ -221,4 +221,46 @@ theorem scatter_short (rows width work updates : Nat) (index value step) (src ou
       ⟨out, scratch, some "scratch capacity"⟩ := by
   simp [Falkara.Kernel.scatterRows, Nat.not_lt.mpr fits, short]
 
+/-- Every cell address within a checked {lit}`rows * width` destination slice lies strictly inside
+the backing view, so no write can fall outside the destination buffer. -/
+theorem safeOutputCapacity_cell {rows width outLen row lane : Nat}
+    (cap : rows * width ≤ outLen) (hrow : row < rows) (hlane : lane < width) :
+    row * width + lane < outLen := by
+  have h1 : (row + 1) * width ≤ rows * width := Nat.mul_le_mul_right width (Nat.succ_le_of_lt hrow)
+  rw [Nat.add_mul, Nat.one_mul] at h1
+  omega
+
+/-- A checked scatter work area ({lit}`width ≤ work ≤ scratchLen`) bounds both scatter slots and
+subsequent dense scan lanes. -/
+theorem safeScratchCapacity_bounds {width work scratchLen : Nat}
+    (ok : width ≤ work ∧ work ≤ scratchLen) :
+    (∀ slot, slot < work → slot < scratchLen) ∧
+      (∀ lane, lane < width → lane < work ∧ lane < scratchLen) :=
+  ⟨fun _ h ↦ Nat.lt_of_lt_of_le h ok.2, fun _ h ↦ ⟨Nat.lt_of_lt_of_le h ok.1, Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le h ok.1) ok.2⟩⟩
+
+/-- Disjointness of {lit}`source` and {lit}`out` preserves every source sample read across an
+arbitrary sequence of destination stores. -/
+theorem denseRows_disjoint_reads (heap : Array (Array Float)) (source out : BufferView)
+    (apart : out.Disjoint source) (writes : List (Nat × Float)) (j : Nat) :
+    source.read (writes.foldl (fun h w ↦ out.write h w.1 w.2) heap) j = source.read heap j := by
+  induction writes generalizing heap with
+  | nil => rfl
+  | cons w ws ih =>
+    rw [List.foldl_cons, ih, read_write_disjoint _ _ _ apart]
+
+/-- Pairwise disjointness of {lit}`source`, {lit}`out`, and {lit}`scratch` isolates both source
+reads and output cells from every scratch reset and scatter-add update. -/
+theorem scatterRows_scratch_isolated (heap : Array (Array Float)) (source out scratch : BufferView)
+    (apartSrc : scratch.Disjoint source) (apartOut : scratch.Disjoint out)
+    (writes : List (Nat × Float)) (i j : Nat) :
+    let after := writes.foldl (fun h w ↦ scratch.write h w.1 w.2) heap
+    source.read after i = source.read heap i ∧ out.read after j = out.read heap j := by
+  induction writes generalizing heap with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons w ws ih =>
+    have ⟨hs, ho⟩ := ih (scratch.write heap w.1 w.2)
+    rw [List.foldl_cons]
+    exact ⟨by rw [hs, read_write_disjoint _ _ _ apartSrc],
+      by rw [ho, read_write_disjoint _ _ _ apartOut]⟩
+
 end Translator.JavaScript

@@ -6019,8 +6019,34 @@ describe('Translation', () => {
           $k0_scratch: Float64Array,
           $k0_report: ((reason: string, operand: number) => void) | undefined,
         ) => {
-          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
-          if ($k0_out.length < $k0_rows * $k0_width) {
+          if (
+            !globalThis.ArrayBuffer.isView($k0_source) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_source.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            return $k0_report('fixed ordinary buffer', 0);
+          }
+          if (
+            !globalThis.ArrayBuffer.isView($k0_out) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_out.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            return $k0_report('fixed ordinary buffer', 0);
+          }
+          if (
+            !(
+              0 <= $k0_rows &&
+              Number.isSafeInteger($k0_rows) &&
+              0 <= $k0_width &&
+              Number.isSafeInteger($k0_width) &&
+              Number.isSafeInteger($k0_rows * $k0_width) &&
+              $k0_rows * $k0_width <= $k0_out.length
+            )
+          ) {
             if ($k0_report === undefined) {
               throw new globalThis.RangeError('output capacity');
             }
@@ -6048,18 +6074,15 @@ describe('Translation', () => {
               }
               return $k0_report('invalid extent', $k0_extent);
             }
-            let $k0_acc = 0;
             for (let $k0_i = 0; $k0_i < $k0_count; $k0_i += 1) {
               const $k0_delta = $k0_source[$k0_i] ?? 0;
-              const $k0_next = $k0_delta;
               const $k0_cell = $k0_delta;
               if (!(0 <= $k0_delta)) {
                 if ($k0_report === undefined) {
                   throw new globalThis.RangeError('invalid cell');
                 }
-                return $k0_report('invalid cell', $k0_next);
+                return $k0_report('invalid cell', $k0_cell);
               }
-              $k0_acc = $k0_next;
               $k0_out[$k0_base + $k0_i] = $k0_cell;
             }
             if ($k0_count < $k0_width) {
@@ -6096,8 +6119,34 @@ describe('Translation', () => {
           $k0_scratch: Float64Array,
           $k0_report: ((reason: string, operand: number) => void) | undefined,
         ) => {
-          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
-          if ($k0_out.length < $k0_rows * $k0_width) {
+          if (
+            !globalThis.ArrayBuffer.isView($k0_source) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_source.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            return $k0_report('fixed ordinary buffer', 0);
+          }
+          if (
+            !globalThis.ArrayBuffer.isView($k0_out) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_out.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            return $k0_report('fixed ordinary buffer', 0);
+          }
+          if (
+            !(
+              0 <= $k0_rows &&
+              Number.isSafeInteger($k0_rows) &&
+              0 <= $k0_width &&
+              Number.isSafeInteger($k0_width) &&
+              Number.isSafeInteger($k0_rows * $k0_width) &&
+              $k0_rows * $k0_width <= $k0_out.length
+            )
+          ) {
             if ($k0_report === undefined) {
               throw new globalThis.RangeError('output capacity');
             }
@@ -6125,18 +6174,15 @@ describe('Translation', () => {
               }
               return $k0_report('invalid extent', $k0_extent);
             }
-            let $k0_acc = 0;
             for (let $k0_i = 0; $k0_i < $k0_count; $k0_i += 1) {
               const $k0_delta = $k0_source[$k0_i] ?? 0;
-              const $k0_next = $k0_delta;
               const $k0_cell = $k0_delta;
               if (!(0 <= $k0_delta)) {
                 if ($k0_report === undefined) {
                   throw new globalThis.RangeError('invalid cell');
                 }
-                return $k0_report('invalid cell', $k0_next);
+                return $k0_report('invalid cell', $k0_cell);
               }
-              $k0_acc = $k0_next;
               $k0_out[$k0_base + $k0_i] = $k0_cell;
             }
             if ($k0_count < $k0_width) {
@@ -6169,71 +6215,247 @@ describe('Translation', () => {
         const $k0_probe = 2;
         const $k0_end = $k0_bytes.length;
         const $k0_last = $k0_end - 1;
-        const $k0_memo = new Uint32Array(256);
+        const $k0_fits = $k0_end < 4294967295;
+        let $k0_memo: Uint32Array | undefined = undefined;
+        let $k0_marks: Uint32Array | undefined = undefined;
+        let $k0_stamp = 0;
+        let $k0_markSet: ReadonlyArray<number> | undefined = undefined;
         let $k0_pos = 0;
         let $k0_s = 0;
         while ($k0_pos < $k0_end) {
           if ($k0_pos < $k0_last) {
             const $k0_set = $k0_s < 1 ? [2, 4] : [1, 3];
-            const $k0_limit = Math.min($k0_last, $k0_pos + $k0_probe);
-            if ($k0_set.length === 3) {
-              const $k0_key0 = $k0_set[0]!;
-              const $k0_key1 = $k0_set[1]!;
-              const $k0_key2 = $k0_set[2]!;
+            const $k0_setLen = $k0_set.length;
+            const $k0_nextLimit = $k0_pos + $k0_probe;
+            const $k0_limit = $k0_nextLimit < $k0_last ? $k0_nextLimit : $k0_last;
+            if ($k0_setLen === 3) {
+              const $k0_key0 = $k0_set[0] ?? 0;
+              const $k0_key1 = $k0_set[1] ?? 0;
+              const $k0_key2 = $k0_set[2] ?? 0;
               while (
                 $k0_pos < $k0_limit &&
-                $k0_bytes[$k0_pos]! !== $k0_key0 &&
-                $k0_bytes[$k0_pos]! !== $k0_key1 &&
-                $k0_bytes[$k0_pos]! !== $k0_key2
+                $k0_bytes[$k0_pos] !== $k0_key0 &&
+                $k0_bytes[$k0_pos] !== $k0_key1 &&
+                $k0_bytes[$k0_pos] !== $k0_key2
               ) {
                 $k0_pos = $k0_pos + 1;
               }
+              if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                if ($k0_memo === undefined) {
+                  $k0_memo = new Uint32Array(256);
+                }
+                let $k0_least = $k0_last;
+                let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                if ($k0_hit0 <= $k0_pos) {
+                  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                  $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                  $k0_memo[$k0_key0] = $k0_fits ? $k0_hit0 : $k0_hit0 <= 4294967295 ? $k0_hit0 : 0;
+                }
+                if ($k0_hit0 - 1 < $k0_least) {
+                  $k0_least = $k0_hit0 - 1;
+                }
+                let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                if ($k0_hit1 <= $k0_pos) {
+                  const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                  $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                  $k0_memo[$k0_key1] = $k0_fits ? $k0_hit1 : $k0_hit1 <= 4294967295 ? $k0_hit1 : 0;
+                }
+                if ($k0_hit1 - 1 < $k0_least) {
+                  $k0_least = $k0_hit1 - 1;
+                }
+                let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+                if ($k0_hit2 <= $k0_pos) {
+                  const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+                  $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+                  $k0_memo[$k0_key2] = $k0_fits ? $k0_hit2 : $k0_hit2 <= 4294967295 ? $k0_hit2 : 0;
+                }
+                if ($k0_hit2 - 1 < $k0_least) {
+                  $k0_least = $k0_hit2 - 1;
+                }
+                $k0_pos = $k0_least;
+              }
             } else {
-              if ($k0_set.length === 2) {
-                const $k0_key0 = $k0_set[0]!;
-                const $k0_key1 = $k0_set[1]!;
+              if ($k0_setLen === 2) {
+                const $k0_key0 = $k0_set[0] ?? 0;
+                const $k0_key1 = $k0_set[1] ?? 0;
                 while (
                   $k0_pos < $k0_limit &&
-                  $k0_bytes[$k0_pos]! !== $k0_key0 &&
-                  $k0_bytes[$k0_pos]! !== $k0_key1
+                  $k0_bytes[$k0_pos] !== $k0_key0 &&
+                  $k0_bytes[$k0_pos] !== $k0_key1
                 ) {
                   $k0_pos = $k0_pos + 1;
                 }
+                if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                  if ($k0_memo === undefined) {
+                    $k0_memo = new Uint32Array(256);
+                  }
+                  let $k0_least = $k0_last;
+                  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                  if ($k0_hit0 <= $k0_pos) {
+                    const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                    $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                    $k0_memo[$k0_key0] = $k0_fits
+                      ? $k0_hit0
+                      : $k0_hit0 <= 4294967295
+                        ? $k0_hit0
+                        : 0;
+                  }
+                  if ($k0_hit0 - 1 < $k0_least) {
+                    $k0_least = $k0_hit0 - 1;
+                  }
+                  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                  if ($k0_hit1 <= $k0_pos) {
+                    const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                    $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                    $k0_memo[$k0_key1] = $k0_fits
+                      ? $k0_hit1
+                      : $k0_hit1 <= 4294967295
+                        ? $k0_hit1
+                        : 0;
+                  }
+                  if ($k0_hit1 - 1 < $k0_least) {
+                    $k0_least = $k0_hit1 - 1;
+                  }
+                  $k0_pos = $k0_least;
+                }
               } else {
-                if ($k0_set.length === 1) {
-                  const $k0_key0 = $k0_set[0]!;
-                  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos]! !== $k0_key0) {
+                if ($k0_setLen === 1) {
+                  const $k0_key0 = $k0_set[0] ?? 0;
+                  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0) {
                     $k0_pos = $k0_pos + 1;
                   }
+                  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                    const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                    $k0_pos = $k0_found0 < 0 || $k0_last < $k0_found0 ? $k0_last : $k0_found0;
+                  }
                 } else {
-                  if ($k0_set.length === 0) {
-                    $k0_pos = $k0_last;
-                  } else {
-                    while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+                  if ($k0_setLen === 4) {
+                    const $k0_key0 = $k0_set[0] ?? 0;
+                    const $k0_key1 = $k0_set[1] ?? 0;
+                    const $k0_key2 = $k0_set[2] ?? 0;
+                    const $k0_key3 = $k0_set[3] ?? 0;
+                    while (
+                      $k0_pos < $k0_limit &&
+                      $k0_bytes[$k0_pos] !== $k0_key0 &&
+                      $k0_bytes[$k0_pos] !== $k0_key1 &&
+                      $k0_bytes[$k0_pos] !== $k0_key2 &&
+                      $k0_bytes[$k0_pos] !== $k0_key3
+                    ) {
                       $k0_pos = $k0_pos + 1;
+                    }
+                    if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                      if ($k0_memo === undefined) {
+                        $k0_memo = new Uint32Array(256);
+                      }
+                      let $k0_least = $k0_last;
+                      let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                      if ($k0_hit0 <= $k0_pos) {
+                        const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                        $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                        $k0_memo[$k0_key0] = $k0_fits
+                          ? $k0_hit0
+                          : $k0_hit0 <= 4294967295
+                            ? $k0_hit0
+                            : 0;
+                      }
+                      if ($k0_hit0 - 1 < $k0_least) {
+                        $k0_least = $k0_hit0 - 1;
+                      }
+                      let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                      if ($k0_hit1 <= $k0_pos) {
+                        const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                        $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                        $k0_memo[$k0_key1] = $k0_fits
+                          ? $k0_hit1
+                          : $k0_hit1 <= 4294967295
+                            ? $k0_hit1
+                            : 0;
+                      }
+                      if ($k0_hit1 - 1 < $k0_least) {
+                        $k0_least = $k0_hit1 - 1;
+                      }
+                      let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+                      if ($k0_hit2 <= $k0_pos) {
+                        const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+                        $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+                        $k0_memo[$k0_key2] = $k0_fits
+                          ? $k0_hit2
+                          : $k0_hit2 <= 4294967295
+                            ? $k0_hit2
+                            : 0;
+                      }
+                      if ($k0_hit2 - 1 < $k0_least) {
+                        $k0_least = $k0_hit2 - 1;
+                      }
+                      let $k0_hit3 = $k0_memo[$k0_key3] ?? 0;
+                      if ($k0_hit3 <= $k0_pos) {
+                        const $k0_found3 = $k0_bytes.indexOf($k0_key3, $k0_pos);
+                        $k0_hit3 = ($k0_found3 < 0 ? $k0_end : $k0_found3) + 1;
+                        $k0_memo[$k0_key3] = $k0_fits
+                          ? $k0_hit3
+                          : $k0_hit3 <= 4294967295
+                            ? $k0_hit3
+                            : 0;
+                      }
+                      if ($k0_hit3 - 1 < $k0_least) {
+                        $k0_least = $k0_hit3 - 1;
+                      }
+                      $k0_pos = $k0_least;
+                    }
+                  } else {
+                    if ($k0_setLen === 0) {
+                      $k0_pos = $k0_last;
+                    } else {
+                      if ($k0_marks === undefined) {
+                        $k0_marks = new Uint32Array(256);
+                      }
+                      if ($k0_set !== $k0_markSet) {
+                        $k0_stamp = ($k0_stamp + 1) >>> 0;
+                        if ($k0_stamp === 0) {
+                          $k0_marks.fill(0);
+                          $k0_stamp = 1;
+                        }
+                        for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+                          $k0_marks[$k0_set[$k0_j] ?? 0] = $k0_stamp;
+                        }
+                        $k0_markSet = $k0_set;
+                      }
+                      while (
+                        $k0_pos < $k0_limit &&
+                        $k0_marks[$k0_bytes[$k0_pos] ?? 0] !== $k0_stamp
+                      ) {
+                        $k0_pos = $k0_pos + 1;
+                      }
+                      if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                        if ($k0_memo === undefined) {
+                          $k0_memo = new Uint32Array(256);
+                        }
+                        let $k0_least = $k0_last;
+                        for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+                          const $k0_key = $k0_set[$k0_j] ?? 0;
+                          let $k0_hit = $k0_memo[$k0_key] ?? 0;
+                          if ($k0_hit <= $k0_pos) {
+                            const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+                            $k0_hit = ($k0_found < 0 ? $k0_end : $k0_found) + 1;
+                            $k0_memo[$k0_key] = $k0_fits
+                              ? $k0_hit
+                              : $k0_hit <= 4294967295
+                                ? $k0_hit
+                                : 0;
+                          }
+                          if ($k0_hit - 1 < $k0_least) {
+                            $k0_least = $k0_hit - 1;
+                          }
+                        }
+                        $k0_pos = $k0_least;
+                      }
                     }
                   }
                 }
               }
             }
-            if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
-              let $k0_least = $k0_last;
-              for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
-                const $k0_key = $k0_set[$k0_j]!;
-                let $k0_hit = $k0_memo[$k0_key]!;
-                if ($k0_pos === 0 || $k0_hit < $k0_pos) {
-                  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
-                  $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
-                  $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
-                }
-                if ($k0_hit < $k0_least) {
-                  $k0_least = $k0_hit;
-                }
-              }
-              $k0_pos = $k0_least;
-            }
           }
-          const $k0_byte = $k0_bytes[$k0_pos]!;
+          const $k0_byte = $k0_bytes[$k0_pos] ?? 0;
           {
             const $k0_s$next = $k0_s + $k0_pos + $k0_byte;
             $k0_s = $k0_s$next;
@@ -6256,7 +6478,11 @@ describe('Translation', () => {
         const $k0_probe = 0;
         const $k0_end = $k0_bytes.length;
         const $k0_last = $k0_end - 1;
-        const $k0_memo = new Uint32Array(256);
+        const $k0_fits = $k0_end < 4294967295;
+        let $k0_memo: Uint32Array | undefined = undefined;
+        let $k0_marks: Uint32Array | undefined = undefined;
+        let $k0_stamp = 0;
+        let $k0_markSet: ReadonlyArray<number> | undefined = undefined;
         let $k0_pos = 0;
         let $k0_s = 0;
         const $k0_out = new Uint32Array($k0_end * 3);
@@ -6264,65 +6490,237 @@ describe('Translation', () => {
         while ($k0_pos < $k0_end) {
           if ($k0_pos < $k0_last) {
             const $k0_set = [1, 2];
-            const $k0_limit = Math.min($k0_last, $k0_pos + $k0_probe);
-            if ($k0_set.length === 3) {
-              const $k0_key0 = $k0_set[0]!;
-              const $k0_key1 = $k0_set[1]!;
-              const $k0_key2 = $k0_set[2]!;
+            const $k0_setLen = $k0_set.length;
+            const $k0_nextLimit = $k0_pos + $k0_probe;
+            const $k0_limit = $k0_nextLimit < $k0_last ? $k0_nextLimit : $k0_last;
+            if ($k0_setLen === 3) {
+              const $k0_key0 = $k0_set[0] ?? 0;
+              const $k0_key1 = $k0_set[1] ?? 0;
+              const $k0_key2 = $k0_set[2] ?? 0;
               while (
                 $k0_pos < $k0_limit &&
-                $k0_bytes[$k0_pos]! !== $k0_key0 &&
-                $k0_bytes[$k0_pos]! !== $k0_key1 &&
-                $k0_bytes[$k0_pos]! !== $k0_key2
+                $k0_bytes[$k0_pos] !== $k0_key0 &&
+                $k0_bytes[$k0_pos] !== $k0_key1 &&
+                $k0_bytes[$k0_pos] !== $k0_key2
               ) {
                 $k0_pos = $k0_pos + 1;
               }
+              if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                if ($k0_memo === undefined) {
+                  $k0_memo = new Uint32Array(256);
+                }
+                let $k0_least = $k0_last;
+                let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                if ($k0_hit0 <= $k0_pos) {
+                  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                  $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                  $k0_memo[$k0_key0] = $k0_fits ? $k0_hit0 : $k0_hit0 <= 4294967295 ? $k0_hit0 : 0;
+                }
+                if ($k0_hit0 - 1 < $k0_least) {
+                  $k0_least = $k0_hit0 - 1;
+                }
+                let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                if ($k0_hit1 <= $k0_pos) {
+                  const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                  $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                  $k0_memo[$k0_key1] = $k0_fits ? $k0_hit1 : $k0_hit1 <= 4294967295 ? $k0_hit1 : 0;
+                }
+                if ($k0_hit1 - 1 < $k0_least) {
+                  $k0_least = $k0_hit1 - 1;
+                }
+                let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+                if ($k0_hit2 <= $k0_pos) {
+                  const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+                  $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+                  $k0_memo[$k0_key2] = $k0_fits ? $k0_hit2 : $k0_hit2 <= 4294967295 ? $k0_hit2 : 0;
+                }
+                if ($k0_hit2 - 1 < $k0_least) {
+                  $k0_least = $k0_hit2 - 1;
+                }
+                $k0_pos = $k0_least;
+              }
             } else {
-              if ($k0_set.length === 2) {
-                const $k0_key0 = $k0_set[0]!;
-                const $k0_key1 = $k0_set[1]!;
+              if ($k0_setLen === 2) {
+                const $k0_key0 = $k0_set[0] ?? 0;
+                const $k0_key1 = $k0_set[1] ?? 0;
                 while (
                   $k0_pos < $k0_limit &&
-                  $k0_bytes[$k0_pos]! !== $k0_key0 &&
-                  $k0_bytes[$k0_pos]! !== $k0_key1
+                  $k0_bytes[$k0_pos] !== $k0_key0 &&
+                  $k0_bytes[$k0_pos] !== $k0_key1
                 ) {
                   $k0_pos = $k0_pos + 1;
                 }
+                if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                  if ($k0_memo === undefined) {
+                    $k0_memo = new Uint32Array(256);
+                  }
+                  let $k0_least = $k0_last;
+                  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                  if ($k0_hit0 <= $k0_pos) {
+                    const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                    $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                    $k0_memo[$k0_key0] = $k0_fits
+                      ? $k0_hit0
+                      : $k0_hit0 <= 4294967295
+                        ? $k0_hit0
+                        : 0;
+                  }
+                  if ($k0_hit0 - 1 < $k0_least) {
+                    $k0_least = $k0_hit0 - 1;
+                  }
+                  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                  if ($k0_hit1 <= $k0_pos) {
+                    const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                    $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                    $k0_memo[$k0_key1] = $k0_fits
+                      ? $k0_hit1
+                      : $k0_hit1 <= 4294967295
+                        ? $k0_hit1
+                        : 0;
+                  }
+                  if ($k0_hit1 - 1 < $k0_least) {
+                    $k0_least = $k0_hit1 - 1;
+                  }
+                  $k0_pos = $k0_least;
+                }
               } else {
-                if ($k0_set.length === 1) {
-                  const $k0_key0 = $k0_set[0]!;
-                  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos]! !== $k0_key0) {
+                if ($k0_setLen === 1) {
+                  const $k0_key0 = $k0_set[0] ?? 0;
+                  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0) {
                     $k0_pos = $k0_pos + 1;
                   }
+                  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                    const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                    $k0_pos = $k0_found0 < 0 || $k0_last < $k0_found0 ? $k0_last : $k0_found0;
+                  }
                 } else {
-                  if ($k0_set.length === 0) {
-                    $k0_pos = $k0_last;
-                  } else {
-                    while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+                  if ($k0_setLen === 4) {
+                    const $k0_key0 = $k0_set[0] ?? 0;
+                    const $k0_key1 = $k0_set[1] ?? 0;
+                    const $k0_key2 = $k0_set[2] ?? 0;
+                    const $k0_key3 = $k0_set[3] ?? 0;
+                    while (
+                      $k0_pos < $k0_limit &&
+                      $k0_bytes[$k0_pos] !== $k0_key0 &&
+                      $k0_bytes[$k0_pos] !== $k0_key1 &&
+                      $k0_bytes[$k0_pos] !== $k0_key2 &&
+                      $k0_bytes[$k0_pos] !== $k0_key3
+                    ) {
                       $k0_pos = $k0_pos + 1;
+                    }
+                    if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                      if ($k0_memo === undefined) {
+                        $k0_memo = new Uint32Array(256);
+                      }
+                      let $k0_least = $k0_last;
+                      let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                      if ($k0_hit0 <= $k0_pos) {
+                        const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                        $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                        $k0_memo[$k0_key0] = $k0_fits
+                          ? $k0_hit0
+                          : $k0_hit0 <= 4294967295
+                            ? $k0_hit0
+                            : 0;
+                      }
+                      if ($k0_hit0 - 1 < $k0_least) {
+                        $k0_least = $k0_hit0 - 1;
+                      }
+                      let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                      if ($k0_hit1 <= $k0_pos) {
+                        const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                        $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                        $k0_memo[$k0_key1] = $k0_fits
+                          ? $k0_hit1
+                          : $k0_hit1 <= 4294967295
+                            ? $k0_hit1
+                            : 0;
+                      }
+                      if ($k0_hit1 - 1 < $k0_least) {
+                        $k0_least = $k0_hit1 - 1;
+                      }
+                      let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+                      if ($k0_hit2 <= $k0_pos) {
+                        const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+                        $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+                        $k0_memo[$k0_key2] = $k0_fits
+                          ? $k0_hit2
+                          : $k0_hit2 <= 4294967295
+                            ? $k0_hit2
+                            : 0;
+                      }
+                      if ($k0_hit2 - 1 < $k0_least) {
+                        $k0_least = $k0_hit2 - 1;
+                      }
+                      let $k0_hit3 = $k0_memo[$k0_key3] ?? 0;
+                      if ($k0_hit3 <= $k0_pos) {
+                        const $k0_found3 = $k0_bytes.indexOf($k0_key3, $k0_pos);
+                        $k0_hit3 = ($k0_found3 < 0 ? $k0_end : $k0_found3) + 1;
+                        $k0_memo[$k0_key3] = $k0_fits
+                          ? $k0_hit3
+                          : $k0_hit3 <= 4294967295
+                            ? $k0_hit3
+                            : 0;
+                      }
+                      if ($k0_hit3 - 1 < $k0_least) {
+                        $k0_least = $k0_hit3 - 1;
+                      }
+                      $k0_pos = $k0_least;
+                    }
+                  } else {
+                    if ($k0_setLen === 0) {
+                      $k0_pos = $k0_last;
+                    } else {
+                      if ($k0_marks === undefined) {
+                        $k0_marks = new Uint32Array(256);
+                      }
+                      if ($k0_set !== $k0_markSet) {
+                        $k0_stamp = ($k0_stamp + 1) >>> 0;
+                        if ($k0_stamp === 0) {
+                          $k0_marks.fill(0);
+                          $k0_stamp = 1;
+                        }
+                        for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+                          $k0_marks[$k0_set[$k0_j] ?? 0] = $k0_stamp;
+                        }
+                        $k0_markSet = $k0_set;
+                      }
+                      while (
+                        $k0_pos < $k0_limit &&
+                        $k0_marks[$k0_bytes[$k0_pos] ?? 0] !== $k0_stamp
+                      ) {
+                        $k0_pos = $k0_pos + 1;
+                      }
+                      if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                        if ($k0_memo === undefined) {
+                          $k0_memo = new Uint32Array(256);
+                        }
+                        let $k0_least = $k0_last;
+                        for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+                          const $k0_key = $k0_set[$k0_j] ?? 0;
+                          let $k0_hit = $k0_memo[$k0_key] ?? 0;
+                          if ($k0_hit <= $k0_pos) {
+                            const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+                            $k0_hit = ($k0_found < 0 ? $k0_end : $k0_found) + 1;
+                            $k0_memo[$k0_key] = $k0_fits
+                              ? $k0_hit
+                              : $k0_hit <= 4294967295
+                                ? $k0_hit
+                                : 0;
+                          }
+                          if ($k0_hit - 1 < $k0_least) {
+                            $k0_least = $k0_hit - 1;
+                          }
+                        }
+                        $k0_pos = $k0_least;
+                      }
                     }
                   }
                 }
               }
             }
-            if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
-              let $k0_least = $k0_last;
-              for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
-                const $k0_key = $k0_set[$k0_j]!;
-                let $k0_hit = $k0_memo[$k0_key]!;
-                if ($k0_pos === 0 || $k0_hit < $k0_pos) {
-                  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
-                  $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
-                  $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
-                }
-                if ($k0_hit < $k0_least) {
-                  $k0_least = $k0_hit;
-                }
-              }
-              $k0_pos = $k0_least;
-            }
           }
-          const $k0_byte = $k0_bytes[$k0_pos]!;
+          const $k0_byte = $k0_bytes[$k0_pos] ?? 0;
           if (0 < $k0_byte) {
             const $k0_firstWord = $k0_s >>> 0;
             const $k0_secondWord = $k0_pos >>> 0;
@@ -6359,8 +6757,34 @@ describe('Translation', () => {
           $k0_scratch: Float64Array,
           $k0_report: ((reason: string, operand: number) => void) | undefined,
         ) => {
-          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
-          if ($k0_out.length < $k0_rows * $k0_width) {
+          if (
+            !globalThis.ArrayBuffer.isView($k0_source) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_source.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            return $k0_report('fixed ordinary buffer', 0);
+          }
+          if (
+            !globalThis.ArrayBuffer.isView($k0_out) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_out.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            return $k0_report('fixed ordinary buffer', 0);
+          }
+          if (
+            !(
+              0 <= $k0_rows &&
+              Number.isSafeInteger($k0_rows) &&
+              0 <= $k0_width &&
+              Number.isSafeInteger($k0_width) &&
+              Number.isSafeInteger($k0_rows * $k0_width) &&
+              $k0_rows * $k0_width <= $k0_out.length
+            )
+          ) {
             if ($k0_report === undefined) {
               throw new globalThis.RangeError('output capacity');
             }
@@ -6388,18 +6812,15 @@ describe('Translation', () => {
               }
               return $k0_report('invalid extent', $k0_extent);
             }
-            let $k0_acc = 0;
             for (let $k0_i = 0; $k0_i < $k0_count; $k0_i += 1) {
               const $k0_delta = $k0_source[$k0_i] ?? 0;
-              const $k0_next = $k0_delta;
               const $k0_cell = $k0_delta;
               if (!(0 <= $k0_delta)) {
                 if ($k0_report === undefined) {
                   throw new globalThis.RangeError('invalid cell');
                 }
-                return $k0_report('invalid cell', $k0_next);
+                return $k0_report('invalid cell', $k0_cell);
               }
-              $k0_acc = $k0_next;
               $k0_out[$k0_base + $k0_i] = $k0_cell;
             }
             if ($k0_count < $k0_width) {
@@ -6438,8 +6859,34 @@ describe('Translation', () => {
           $k0_scratch: Float64Array,
           $k0_report: ((reason: string, operand: number) => void) | undefined,
         ) => {
-          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
-          if ($k0_out.length < $k0_rows * $k0_width) {
+          if (
+            !globalThis.ArrayBuffer.isView($k0_source) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_source.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            return $k0_report('fixed ordinary buffer', 0);
+          }
+          if (
+            !globalThis.ArrayBuffer.isView($k0_out) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_out.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            return $k0_report('fixed ordinary buffer', 0);
+          }
+          if (
+            !(
+              0 <= $k0_rows &&
+              Number.isSafeInteger($k0_rows) &&
+              0 <= $k0_width &&
+              Number.isSafeInteger($k0_width) &&
+              Number.isSafeInteger($k0_rows * $k0_width) &&
+              $k0_rows * $k0_width <= $k0_out.length
+            )
+          ) {
             if ($k0_report === undefined) {
               throw new globalThis.RangeError('output capacity');
             }
@@ -6457,12 +6904,27 @@ describe('Translation', () => {
             }
             return $k0_report('overlapping views', 0);
           }
-          globalThis.Reflect.get(
-            globalThis.ArrayBuffer.prototype,
-            'byteLength',
-            $k0_scratch.buffer,
-          );
-          if ($k0_scratch.length < $k0_work || $k0_work < $k0_width) {
+          if (
+            !globalThis.ArrayBuffer.isView($k0_scratch) ||
+            globalThis.Reflect.get(
+              globalThis.ArrayBuffer.prototype,
+              'resizable',
+              $k0_scratch.buffer,
+            )
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            return $k0_report('fixed ordinary buffer', 0);
+          }
+          if (
+            !(
+              0 <= $k0_work &&
+              Number.isSafeInteger($k0_work) &&
+              $k0_width <= $k0_work &&
+              $k0_work <= $k0_scratch.length
+            )
+          ) {
             if ($k0_report === undefined) {
               throw new globalThis.RangeError('scratch capacity');
             }
@@ -6496,11 +6958,11 @@ describe('Translation', () => {
                 }
                 return $k0_report('invalid slot', 0);
               }
-              $k0_scratch[$k0_slot] = $k0_scratch[$k0_slot]! + ($k0_source[$k0_j] ?? 0);
+              $k0_scratch[$k0_slot] = ($k0_scratch[$k0_slot] ?? 0) + ($k0_source[$k0_j] ?? 0);
             }
             let $k0_acc = 0;
             for (let $k0_i = 0; $k0_i < $k0_width; $k0_i += 1) {
-              const $k0_delta = $k0_scratch[$k0_i]!;
+              const $k0_delta = $k0_scratch[$k0_i] ?? 0;
               const $k0_next = $k0_acc + $k0_delta;
               const $k0_cell = $k0_acc + $k0_delta;
               $k0_acc = $k0_next;
@@ -6537,8 +6999,34 @@ describe('Translation', () => {
           $k0_scratch: Float64Array,
           $k0_report: ((reason: string, operand: number) => void) | undefined,
         ) => {
-          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
-          if ($k0_out.length < $k0_rows * $k0_width) {
+          if (
+            !globalThis.ArrayBuffer.isView($k0_source) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_source.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            return $k0_report('fixed ordinary buffer', 0);
+          }
+          if (
+            !globalThis.ArrayBuffer.isView($k0_out) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_out.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            return $k0_report('fixed ordinary buffer', 0);
+          }
+          if (
+            !(
+              0 <= $k0_rows &&
+              Number.isSafeInteger($k0_rows) &&
+              0 <= $k0_width &&
+              Number.isSafeInteger($k0_width) &&
+              Number.isSafeInteger($k0_rows * $k0_width) &&
+              $k0_rows * $k0_width <= $k0_out.length
+            )
+          ) {
             if ($k0_report === undefined) {
               throw new globalThis.RangeError('output capacity');
             }
@@ -6566,18 +7054,15 @@ describe('Translation', () => {
               }
               return $k0_report('invalid extent', $k0_extent);
             }
-            let $k0_acc = 0;
             for (let $k0_i = 0; $k0_i < $k0_count; $k0_i += 1) {
               const $k0_delta = $k0_source[$k0_i] ?? 0;
-              const $k0_next = $k0_delta;
               const $k0_cell = $k0_delta;
               if (!(0 <= $k0_delta)) {
                 if ($k0_report === undefined) {
                   throw new globalThis.RangeError('invalid cell');
                 }
-                return $k0_report('invalid cell', $k0_next);
+                return $k0_report('invalid cell', $k0_cell);
               }
-              $k0_acc = $k0_next;
               $k0_out[$k0_base + $k0_i] = $k0_cell;
             }
             if ($k0_count < $k0_width) {
@@ -6614,12 +7099,35 @@ describe('Translation', () => {
           const $k0_probe = 2;
           const $k0_end = $k0_bytes.length;
           const $k0_last = $k0_end - 1;
-          const $k0_memo = new Uint32Array(256);
+          const $k0_fits = $k0_end < 4294967295;
+          let $k0_memo: Uint32Array | undefined = undefined;
+          let $k0_marks: Uint32Array | undefined = undefined;
+          let $k0_stamp = 0;
+          let $k0_markSet: ReadonlyArray<number> | undefined = undefined;
           let $k0_pos = 0;
           let $k0_s = 0;
           const $k0_out = $k0_sink;
-          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
           let $k0_used = 0;
+          if (
+            !globalThis.ArrayBuffer.isView($k0_bytes) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_bytes.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            $k0_report('fixed ordinary buffer');
+            return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+          }
+          if (
+            !globalThis.ArrayBuffer.isView($k0_out) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_out.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            $k0_report('fixed ordinary buffer');
+            return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+          }
           if (
             $k0_bytes.buffer === $k0_out.buffer &&
             $k0_bytes.byteLength &&
@@ -6633,85 +7141,268 @@ describe('Translation', () => {
             $k0_report('overlapping views');
             return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
           }
+          const $k0_outLen = $k0_out.length;
           while ($k0_pos < $k0_end) {
             if ($k0_pos < $k0_last) {
               const $k0_set = [3, 1];
-              const $k0_limit = Math.min($k0_last, $k0_pos + $k0_probe);
-              if ($k0_set.length === 3) {
-                const $k0_key0 = $k0_set[0]!;
-                const $k0_key1 = $k0_set[1]!;
-                const $k0_key2 = $k0_set[2]!;
+              const $k0_setLen = $k0_set.length;
+              const $k0_nextLimit = $k0_pos + $k0_probe;
+              const $k0_limit = $k0_nextLimit < $k0_last ? $k0_nextLimit : $k0_last;
+              if ($k0_setLen === 3) {
+                const $k0_key0 = $k0_set[0] ?? 0;
+                const $k0_key1 = $k0_set[1] ?? 0;
+                const $k0_key2 = $k0_set[2] ?? 0;
                 while (
                   $k0_pos < $k0_limit &&
-                  $k0_bytes[$k0_pos]! !== $k0_key0 &&
-                  $k0_bytes[$k0_pos]! !== $k0_key1 &&
-                  $k0_bytes[$k0_pos]! !== $k0_key2
+                  $k0_bytes[$k0_pos] !== $k0_key0 &&
+                  $k0_bytes[$k0_pos] !== $k0_key1 &&
+                  $k0_bytes[$k0_pos] !== $k0_key2
                 ) {
                   $k0_pos = $k0_pos + 1;
                 }
+                if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                  if ($k0_memo === undefined) {
+                    $k0_memo = new Uint32Array(256);
+                  }
+                  let $k0_least = $k0_last;
+                  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                  if ($k0_hit0 <= $k0_pos) {
+                    const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                    $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                    $k0_memo[$k0_key0] = $k0_fits
+                      ? $k0_hit0
+                      : $k0_hit0 <= 4294967295
+                        ? $k0_hit0
+                        : 0;
+                  }
+                  if ($k0_hit0 - 1 < $k0_least) {
+                    $k0_least = $k0_hit0 - 1;
+                  }
+                  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                  if ($k0_hit1 <= $k0_pos) {
+                    const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                    $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                    $k0_memo[$k0_key1] = $k0_fits
+                      ? $k0_hit1
+                      : $k0_hit1 <= 4294967295
+                        ? $k0_hit1
+                        : 0;
+                  }
+                  if ($k0_hit1 - 1 < $k0_least) {
+                    $k0_least = $k0_hit1 - 1;
+                  }
+                  let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+                  if ($k0_hit2 <= $k0_pos) {
+                    const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+                    $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+                    $k0_memo[$k0_key2] = $k0_fits
+                      ? $k0_hit2
+                      : $k0_hit2 <= 4294967295
+                        ? $k0_hit2
+                        : 0;
+                  }
+                  if ($k0_hit2 - 1 < $k0_least) {
+                    $k0_least = $k0_hit2 - 1;
+                  }
+                  $k0_pos = $k0_least;
+                }
               } else {
-                if ($k0_set.length === 2) {
-                  const $k0_key0 = $k0_set[0]!;
-                  const $k0_key1 = $k0_set[1]!;
+                if ($k0_setLen === 2) {
+                  const $k0_key0 = $k0_set[0] ?? 0;
+                  const $k0_key1 = $k0_set[1] ?? 0;
                   while (
                     $k0_pos < $k0_limit &&
-                    $k0_bytes[$k0_pos]! !== $k0_key0 &&
-                    $k0_bytes[$k0_pos]! !== $k0_key1
+                    $k0_bytes[$k0_pos] !== $k0_key0 &&
+                    $k0_bytes[$k0_pos] !== $k0_key1
                   ) {
                     $k0_pos = $k0_pos + 1;
                   }
+                  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                    if ($k0_memo === undefined) {
+                      $k0_memo = new Uint32Array(256);
+                    }
+                    let $k0_least = $k0_last;
+                    let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                    if ($k0_hit0 <= $k0_pos) {
+                      const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                      $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                      $k0_memo[$k0_key0] = $k0_fits
+                        ? $k0_hit0
+                        : $k0_hit0 <= 4294967295
+                          ? $k0_hit0
+                          : 0;
+                    }
+                    if ($k0_hit0 - 1 < $k0_least) {
+                      $k0_least = $k0_hit0 - 1;
+                    }
+                    let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                    if ($k0_hit1 <= $k0_pos) {
+                      const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                      $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                      $k0_memo[$k0_key1] = $k0_fits
+                        ? $k0_hit1
+                        : $k0_hit1 <= 4294967295
+                          ? $k0_hit1
+                          : 0;
+                    }
+                    if ($k0_hit1 - 1 < $k0_least) {
+                      $k0_least = $k0_hit1 - 1;
+                    }
+                    $k0_pos = $k0_least;
+                  }
                 } else {
-                  if ($k0_set.length === 1) {
-                    const $k0_key0 = $k0_set[0]!;
-                    while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos]! !== $k0_key0) {
+                  if ($k0_setLen === 1) {
+                    const $k0_key0 = $k0_set[0] ?? 0;
+                    while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0) {
                       $k0_pos = $k0_pos + 1;
                     }
+                    if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                      const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                      $k0_pos = $k0_found0 < 0 || $k0_last < $k0_found0 ? $k0_last : $k0_found0;
+                    }
                   } else {
-                    if ($k0_set.length === 0) {
-                      $k0_pos = $k0_last;
-                    } else {
-                      while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+                    if ($k0_setLen === 4) {
+                      const $k0_key0 = $k0_set[0] ?? 0;
+                      const $k0_key1 = $k0_set[1] ?? 0;
+                      const $k0_key2 = $k0_set[2] ?? 0;
+                      const $k0_key3 = $k0_set[3] ?? 0;
+                      while (
+                        $k0_pos < $k0_limit &&
+                        $k0_bytes[$k0_pos] !== $k0_key0 &&
+                        $k0_bytes[$k0_pos] !== $k0_key1 &&
+                        $k0_bytes[$k0_pos] !== $k0_key2 &&
+                        $k0_bytes[$k0_pos] !== $k0_key3
+                      ) {
                         $k0_pos = $k0_pos + 1;
+                      }
+                      if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                        if ($k0_memo === undefined) {
+                          $k0_memo = new Uint32Array(256);
+                        }
+                        let $k0_least = $k0_last;
+                        let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                        if ($k0_hit0 <= $k0_pos) {
+                          const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                          $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                          $k0_memo[$k0_key0] = $k0_fits
+                            ? $k0_hit0
+                            : $k0_hit0 <= 4294967295
+                              ? $k0_hit0
+                              : 0;
+                        }
+                        if ($k0_hit0 - 1 < $k0_least) {
+                          $k0_least = $k0_hit0 - 1;
+                        }
+                        let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                        if ($k0_hit1 <= $k0_pos) {
+                          const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                          $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                          $k0_memo[$k0_key1] = $k0_fits
+                            ? $k0_hit1
+                            : $k0_hit1 <= 4294967295
+                              ? $k0_hit1
+                              : 0;
+                        }
+                        if ($k0_hit1 - 1 < $k0_least) {
+                          $k0_least = $k0_hit1 - 1;
+                        }
+                        let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+                        if ($k0_hit2 <= $k0_pos) {
+                          const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+                          $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+                          $k0_memo[$k0_key2] = $k0_fits
+                            ? $k0_hit2
+                            : $k0_hit2 <= 4294967295
+                              ? $k0_hit2
+                              : 0;
+                        }
+                        if ($k0_hit2 - 1 < $k0_least) {
+                          $k0_least = $k0_hit2 - 1;
+                        }
+                        let $k0_hit3 = $k0_memo[$k0_key3] ?? 0;
+                        if ($k0_hit3 <= $k0_pos) {
+                          const $k0_found3 = $k0_bytes.indexOf($k0_key3, $k0_pos);
+                          $k0_hit3 = ($k0_found3 < 0 ? $k0_end : $k0_found3) + 1;
+                          $k0_memo[$k0_key3] = $k0_fits
+                            ? $k0_hit3
+                            : $k0_hit3 <= 4294967295
+                              ? $k0_hit3
+                              : 0;
+                        }
+                        if ($k0_hit3 - 1 < $k0_least) {
+                          $k0_least = $k0_hit3 - 1;
+                        }
+                        $k0_pos = $k0_least;
+                      }
+                    } else {
+                      if ($k0_setLen === 0) {
+                        $k0_pos = $k0_last;
+                      } else {
+                        if ($k0_marks === undefined) {
+                          $k0_marks = new Uint32Array(256);
+                        }
+                        if ($k0_set !== $k0_markSet) {
+                          $k0_stamp = ($k0_stamp + 1) >>> 0;
+                          if ($k0_stamp === 0) {
+                            $k0_marks.fill(0);
+                            $k0_stamp = 1;
+                          }
+                          for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+                            $k0_marks[$k0_set[$k0_j] ?? 0] = $k0_stamp;
+                          }
+                          $k0_markSet = $k0_set;
+                        }
+                        while (
+                          $k0_pos < $k0_limit &&
+                          $k0_marks[$k0_bytes[$k0_pos] ?? 0] !== $k0_stamp
+                        ) {
+                          $k0_pos = $k0_pos + 1;
+                        }
+                        if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                          if ($k0_memo === undefined) {
+                            $k0_memo = new Uint32Array(256);
+                          }
+                          let $k0_least = $k0_last;
+                          for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+                            const $k0_key = $k0_set[$k0_j] ?? 0;
+                            let $k0_hit = $k0_memo[$k0_key] ?? 0;
+                            if ($k0_hit <= $k0_pos) {
+                              const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+                              $k0_hit = ($k0_found < 0 ? $k0_end : $k0_found) + 1;
+                              $k0_memo[$k0_key] = $k0_fits
+                                ? $k0_hit
+                                : $k0_hit <= 4294967295
+                                  ? $k0_hit
+                                  : 0;
+                            }
+                            if ($k0_hit - 1 < $k0_least) {
+                              $k0_least = $k0_hit - 1;
+                            }
+                          }
+                          $k0_pos = $k0_least;
+                        }
                       }
                     }
                   }
                 }
               }
-              if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
-                let $k0_least = $k0_last;
-                for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
-                  const $k0_key = $k0_set[$k0_j]!;
-                  let $k0_hit = $k0_memo[$k0_key]!;
-                  if ($k0_pos === 0 || $k0_hit < $k0_pos) {
-                    const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
-                    $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
-                    $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
-                  }
-                  if ($k0_hit < $k0_least) {
-                    $k0_least = $k0_hit;
-                  }
-                }
-                $k0_pos = $k0_least;
-              }
             }
-            const $k0_byte = $k0_bytes[$k0_pos]!;
+            const $k0_byte = $k0_bytes[$k0_pos] ?? 0;
             const $k0_event = $k0_byte;
-            if (true) {
-              if ($k0_out.length < $k0_used + 3) {
-                if ($k0_report === undefined) {
-                  throw new globalThis.RangeError('record capacity');
-                }
-                $k0_report('record capacity');
-                return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+            if ($k0_outLen < $k0_used + 3) {
+              if ($k0_report === undefined) {
+                throw new globalThis.RangeError('record capacity');
               }
-              const $k0_firstWord = ($k0_s + 2) >>> 0;
-              const $k0_secondWord = $k0_pos >>> 0;
-              const $k0_thirdWord = $k0_event;
-              $k0_out[$k0_used] = $k0_firstWord;
-              $k0_out[$k0_used + 1] = $k0_secondWord;
-              $k0_out[$k0_used + 2] = $k0_thirdWord;
-              $k0_used = $k0_used + 3;
+              $k0_report('record capacity');
+              return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
             }
+            const $k0_firstWord = ($k0_s + 2) >>> 0;
+            const $k0_secondWord = $k0_pos >>> 0;
+            const $k0_thirdWord = $k0_event;
+            $k0_out[$k0_used] = $k0_firstWord;
+            $k0_out[$k0_used + 1] = $k0_secondWord;
+            $k0_out[$k0_used + 2] = $k0_thirdWord;
+            $k0_used = $k0_used + 3;
             {
               const $k0_s$next = $k0_s + 1;
               $k0_s = $k0_s$next;
@@ -6747,12 +7438,35 @@ describe('Translation', () => {
           const $k0_probe = 2;
           const $k0_end = $k0_bytes.length;
           const $k0_last = $k0_end - 1;
-          const $k0_memo = new Uint32Array(256);
+          const $k0_fits = $k0_end < 4294967295;
+          let $k0_memo: Uint32Array | undefined = undefined;
+          let $k0_marks: Uint32Array | undefined = undefined;
+          let $k0_stamp = 0;
+          let $k0_markSet: ReadonlyArray<number> | undefined = undefined;
           let $k0_pos = 0;
           let $k0_s = 0;
           const $k0_out = $k0_sink;
-          globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
           let $k0_used = 0;
+          if (
+            !globalThis.ArrayBuffer.isView($k0_bytes) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_bytes.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            $k0_report('fixed ordinary buffer');
+            return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+          }
+          if (
+            !globalThis.ArrayBuffer.isView($k0_out) ||
+            globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_out.buffer)
+          ) {
+            if ($k0_report === undefined) {
+              throw new globalThis.RangeError('fixed ordinary buffer');
+            }
+            $k0_report('fixed ordinary buffer');
+            return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+          }
           if (
             $k0_bytes.buffer === $k0_out.buffer &&
             $k0_bytes.byteLength &&
@@ -6766,85 +7480,268 @@ describe('Translation', () => {
             $k0_report('overlapping views');
             return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
           }
+          const $k0_outLen = $k0_out.length;
           while ($k0_pos < $k0_end) {
             if ($k0_pos < $k0_last) {
               const $k0_set = [3, 1];
-              const $k0_limit = Math.min($k0_last, $k0_pos + $k0_probe);
-              if ($k0_set.length === 3) {
-                const $k0_key0 = $k0_set[0]!;
-                const $k0_key1 = $k0_set[1]!;
-                const $k0_key2 = $k0_set[2]!;
+              const $k0_setLen = $k0_set.length;
+              const $k0_nextLimit = $k0_pos + $k0_probe;
+              const $k0_limit = $k0_nextLimit < $k0_last ? $k0_nextLimit : $k0_last;
+              if ($k0_setLen === 3) {
+                const $k0_key0 = $k0_set[0] ?? 0;
+                const $k0_key1 = $k0_set[1] ?? 0;
+                const $k0_key2 = $k0_set[2] ?? 0;
                 while (
                   $k0_pos < $k0_limit &&
-                  $k0_bytes[$k0_pos]! !== $k0_key0 &&
-                  $k0_bytes[$k0_pos]! !== $k0_key1 &&
-                  $k0_bytes[$k0_pos]! !== $k0_key2
+                  $k0_bytes[$k0_pos] !== $k0_key0 &&
+                  $k0_bytes[$k0_pos] !== $k0_key1 &&
+                  $k0_bytes[$k0_pos] !== $k0_key2
                 ) {
                   $k0_pos = $k0_pos + 1;
                 }
+                if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                  if ($k0_memo === undefined) {
+                    $k0_memo = new Uint32Array(256);
+                  }
+                  let $k0_least = $k0_last;
+                  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                  if ($k0_hit0 <= $k0_pos) {
+                    const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                    $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                    $k0_memo[$k0_key0] = $k0_fits
+                      ? $k0_hit0
+                      : $k0_hit0 <= 4294967295
+                        ? $k0_hit0
+                        : 0;
+                  }
+                  if ($k0_hit0 - 1 < $k0_least) {
+                    $k0_least = $k0_hit0 - 1;
+                  }
+                  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                  if ($k0_hit1 <= $k0_pos) {
+                    const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                    $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                    $k0_memo[$k0_key1] = $k0_fits
+                      ? $k0_hit1
+                      : $k0_hit1 <= 4294967295
+                        ? $k0_hit1
+                        : 0;
+                  }
+                  if ($k0_hit1 - 1 < $k0_least) {
+                    $k0_least = $k0_hit1 - 1;
+                  }
+                  let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+                  if ($k0_hit2 <= $k0_pos) {
+                    const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+                    $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+                    $k0_memo[$k0_key2] = $k0_fits
+                      ? $k0_hit2
+                      : $k0_hit2 <= 4294967295
+                        ? $k0_hit2
+                        : 0;
+                  }
+                  if ($k0_hit2 - 1 < $k0_least) {
+                    $k0_least = $k0_hit2 - 1;
+                  }
+                  $k0_pos = $k0_least;
+                }
               } else {
-                if ($k0_set.length === 2) {
-                  const $k0_key0 = $k0_set[0]!;
-                  const $k0_key1 = $k0_set[1]!;
+                if ($k0_setLen === 2) {
+                  const $k0_key0 = $k0_set[0] ?? 0;
+                  const $k0_key1 = $k0_set[1] ?? 0;
                   while (
                     $k0_pos < $k0_limit &&
-                    $k0_bytes[$k0_pos]! !== $k0_key0 &&
-                    $k0_bytes[$k0_pos]! !== $k0_key1
+                    $k0_bytes[$k0_pos] !== $k0_key0 &&
+                    $k0_bytes[$k0_pos] !== $k0_key1
                   ) {
                     $k0_pos = $k0_pos + 1;
                   }
+                  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                    if ($k0_memo === undefined) {
+                      $k0_memo = new Uint32Array(256);
+                    }
+                    let $k0_least = $k0_last;
+                    let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                    if ($k0_hit0 <= $k0_pos) {
+                      const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                      $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                      $k0_memo[$k0_key0] = $k0_fits
+                        ? $k0_hit0
+                        : $k0_hit0 <= 4294967295
+                          ? $k0_hit0
+                          : 0;
+                    }
+                    if ($k0_hit0 - 1 < $k0_least) {
+                      $k0_least = $k0_hit0 - 1;
+                    }
+                    let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                    if ($k0_hit1 <= $k0_pos) {
+                      const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                      $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                      $k0_memo[$k0_key1] = $k0_fits
+                        ? $k0_hit1
+                        : $k0_hit1 <= 4294967295
+                          ? $k0_hit1
+                          : 0;
+                    }
+                    if ($k0_hit1 - 1 < $k0_least) {
+                      $k0_least = $k0_hit1 - 1;
+                    }
+                    $k0_pos = $k0_least;
+                  }
                 } else {
-                  if ($k0_set.length === 1) {
-                    const $k0_key0 = $k0_set[0]!;
-                    while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos]! !== $k0_key0) {
+                  if ($k0_setLen === 1) {
+                    const $k0_key0 = $k0_set[0] ?? 0;
+                    while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0) {
                       $k0_pos = $k0_pos + 1;
                     }
+                    if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                      const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                      $k0_pos = $k0_found0 < 0 || $k0_last < $k0_found0 ? $k0_last : $k0_found0;
+                    }
                   } else {
-                    if ($k0_set.length === 0) {
-                      $k0_pos = $k0_last;
-                    } else {
-                      while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
+                    if ($k0_setLen === 4) {
+                      const $k0_key0 = $k0_set[0] ?? 0;
+                      const $k0_key1 = $k0_set[1] ?? 0;
+                      const $k0_key2 = $k0_set[2] ?? 0;
+                      const $k0_key3 = $k0_set[3] ?? 0;
+                      while (
+                        $k0_pos < $k0_limit &&
+                        $k0_bytes[$k0_pos] !== $k0_key0 &&
+                        $k0_bytes[$k0_pos] !== $k0_key1 &&
+                        $k0_bytes[$k0_pos] !== $k0_key2 &&
+                        $k0_bytes[$k0_pos] !== $k0_key3
+                      ) {
                         $k0_pos = $k0_pos + 1;
+                      }
+                      if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                        if ($k0_memo === undefined) {
+                          $k0_memo = new Uint32Array(256);
+                        }
+                        let $k0_least = $k0_last;
+                        let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+                        if ($k0_hit0 <= $k0_pos) {
+                          const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+                          $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+                          $k0_memo[$k0_key0] = $k0_fits
+                            ? $k0_hit0
+                            : $k0_hit0 <= 4294967295
+                              ? $k0_hit0
+                              : 0;
+                        }
+                        if ($k0_hit0 - 1 < $k0_least) {
+                          $k0_least = $k0_hit0 - 1;
+                        }
+                        let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+                        if ($k0_hit1 <= $k0_pos) {
+                          const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+                          $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+                          $k0_memo[$k0_key1] = $k0_fits
+                            ? $k0_hit1
+                            : $k0_hit1 <= 4294967295
+                              ? $k0_hit1
+                              : 0;
+                        }
+                        if ($k0_hit1 - 1 < $k0_least) {
+                          $k0_least = $k0_hit1 - 1;
+                        }
+                        let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+                        if ($k0_hit2 <= $k0_pos) {
+                          const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+                          $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+                          $k0_memo[$k0_key2] = $k0_fits
+                            ? $k0_hit2
+                            : $k0_hit2 <= 4294967295
+                              ? $k0_hit2
+                              : 0;
+                        }
+                        if ($k0_hit2 - 1 < $k0_least) {
+                          $k0_least = $k0_hit2 - 1;
+                        }
+                        let $k0_hit3 = $k0_memo[$k0_key3] ?? 0;
+                        if ($k0_hit3 <= $k0_pos) {
+                          const $k0_found3 = $k0_bytes.indexOf($k0_key3, $k0_pos);
+                          $k0_hit3 = ($k0_found3 < 0 ? $k0_end : $k0_found3) + 1;
+                          $k0_memo[$k0_key3] = $k0_fits
+                            ? $k0_hit3
+                            : $k0_hit3 <= 4294967295
+                              ? $k0_hit3
+                              : 0;
+                        }
+                        if ($k0_hit3 - 1 < $k0_least) {
+                          $k0_least = $k0_hit3 - 1;
+                        }
+                        $k0_pos = $k0_least;
+                      }
+                    } else {
+                      if ($k0_setLen === 0) {
+                        $k0_pos = $k0_last;
+                      } else {
+                        if ($k0_marks === undefined) {
+                          $k0_marks = new Uint32Array(256);
+                        }
+                        if ($k0_set !== $k0_markSet) {
+                          $k0_stamp = ($k0_stamp + 1) >>> 0;
+                          if ($k0_stamp === 0) {
+                            $k0_marks.fill(0);
+                            $k0_stamp = 1;
+                          }
+                          for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+                            $k0_marks[$k0_set[$k0_j] ?? 0] = $k0_stamp;
+                          }
+                          $k0_markSet = $k0_set;
+                        }
+                        while (
+                          $k0_pos < $k0_limit &&
+                          $k0_marks[$k0_bytes[$k0_pos] ?? 0] !== $k0_stamp
+                        ) {
+                          $k0_pos = $k0_pos + 1;
+                        }
+                        if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+                          if ($k0_memo === undefined) {
+                            $k0_memo = new Uint32Array(256);
+                          }
+                          let $k0_least = $k0_last;
+                          for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+                            const $k0_key = $k0_set[$k0_j] ?? 0;
+                            let $k0_hit = $k0_memo[$k0_key] ?? 0;
+                            if ($k0_hit <= $k0_pos) {
+                              const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+                              $k0_hit = ($k0_found < 0 ? $k0_end : $k0_found) + 1;
+                              $k0_memo[$k0_key] = $k0_fits
+                                ? $k0_hit
+                                : $k0_hit <= 4294967295
+                                  ? $k0_hit
+                                  : 0;
+                            }
+                            if ($k0_hit - 1 < $k0_least) {
+                              $k0_least = $k0_hit - 1;
+                            }
+                          }
+                          $k0_pos = $k0_least;
+                        }
                       }
                     }
                   }
                 }
               }
-              if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
-                let $k0_least = $k0_last;
-                for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
-                  const $k0_key = $k0_set[$k0_j]!;
-                  let $k0_hit = $k0_memo[$k0_key]!;
-                  if ($k0_pos === 0 || $k0_hit < $k0_pos) {
-                    const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
-                    $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
-                    $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
-                  }
-                  if ($k0_hit < $k0_least) {
-                    $k0_least = $k0_hit;
-                  }
-                }
-                $k0_pos = $k0_least;
-              }
             }
-            const $k0_byte = $k0_bytes[$k0_pos]!;
+            const $k0_byte = $k0_bytes[$k0_pos] ?? 0;
             const $k0_event = $k0_byte;
-            if (true) {
-              if ($k0_out.length < $k0_used + 3) {
-                if ($k0_report === undefined) {
-                  throw new globalThis.RangeError('record capacity');
-                }
-                $k0_report('record capacity');
-                return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+            if ($k0_outLen < $k0_used + 3) {
+              if ($k0_report === undefined) {
+                throw new globalThis.RangeError('record capacity');
               }
-              const $k0_firstWord = ($k0_s + 2) >>> 0;
-              const $k0_secondWord = $k0_pos >>> 0;
-              const $k0_thirdWord = $k0_event;
-              $k0_out[$k0_used] = $k0_firstWord;
-              $k0_out[$k0_used + 1] = $k0_secondWord;
-              $k0_out[$k0_used + 2] = $k0_thirdWord;
-              $k0_used = $k0_used + 3;
+              $k0_report('record capacity');
+              return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
             }
+            const $k0_firstWord = ($k0_s + 2) >>> 0;
+            const $k0_secondWord = $k0_pos >>> 0;
+            const $k0_thirdWord = $k0_event;
+            $k0_out[$k0_used] = $k0_firstWord;
+            $k0_out[$k0_used + 1] = $k0_secondWord;
+            $k0_out[$k0_used + 2] = $k0_thirdWord;
+            $k0_used = $k0_used + 3;
             {
               const $k0_s$next = $k0_s + 1;
               $k0_s = $k0_s$next;

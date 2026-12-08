@@ -366,4 +366,157 @@ theorem validStops_storeWord {input : Nat → UInt8} {pos stop : Nat} {cache : U
     · exact Or.inl (by simp [eq, fits])
     · simpa [eq] using valid key
 
+/-- Offset-by-one cache invariant: zero unconditionally marks an absent entry even at cursor zero,
+and any live entry {lit}`memo b > pos` encodes the exact least occurrence {lit}`memo b - 1`. -/
+def ValidMemo (input : Nat → UInt8) (pos stop : Nat) (memo : UInt8 → Nat) : Prop :=
+  ∀ b, memo b ≤ pos ∨ FirstStop input b pos stop (memo b - 1)
+
+/-- An uninitialized zero table satisfies {name}`ValidMemo` at every cursor, including zero. -/
+theorem zeroMemo (input : Nat → UInt8) (pos stop : Nat) :
+    ValidMemo input pos stop (fun _ ↦ 0) :=
+  fun _ ↦ Or.inl (Nat.zero_le _)
+
+/-- Advancing the cursor preserves {name}`ValidMemo` without clearing the table. -/
+theorem validMemo_advance {input : Nat → UInt8} {pos next stop : Nat} {memo : UInt8 → Nat}
+    (h : ValidMemo input pos stop memo) (advance : pos ≤ next) :
+    ValidMemo input next stop memo := by
+  intro b
+  rcases h b with stale | ⟨_, hi, hit, prior⟩
+  · exact Or.inl (Nat.le_trans stale advance)
+  · by_cases expired : memo b ≤ next
+    · exact Or.inl expired
+    · exact Or.inr ⟨by omega, hi, hit, fun i lo lt ↦ prior i (by omega) lt⟩
+
+/-- Look up an offset-by-one memo entry, refreshing if and only if {lit}`memo b ≤ pos`. -/
+def lookupMemo (input : Nat → UInt8) (b : UInt8) (pos stop : Nat) (memo : UInt8 → Nat) : Nat :=
+  if memo b ≤ pos then firstStop input b pos (stop - pos) + 1 else memo b
+
+/-- Every offset-by-one lookup decodes via {lit}`- 1` to the exact least occurrence from
+{lit}`pos`. -/
+theorem lookupMemo_spec {input : Nat → UInt8} (b : UInt8) {pos stop : Nat} {memo : UInt8 → Nat}
+    (valid : ValidMemo input pos stop memo) (bound : pos ≤ stop) :
+    pos < lookupMemo input b pos stop memo ∧
+      FirstStop input b pos stop (lookupMemo input b pos stop memo - 1) := by
+  unfold lookupMemo
+  split <;> rename_i h
+  · have spec := firstStop_spec input b pos (stop - pos)
+    rw [Nat.add_sub_of_le bound] at spec
+    exact ⟨by have := spec.1; omega, by simpa using spec⟩
+  · rcases valid b with stale | exact
+    · exact False.elim (h stale)
+    · exact ⟨by omega, exact⟩
+
+/-- Storing a refreshed offset-by-one word (falling back to zero above {lit}`2^32 - 1`) preserves
+{name}`ValidMemo` across all keys. -/
+theorem validMemo_storeWord {input : Nat → UInt8} {pos stop : Nat} {memo : UInt8 → Nat}
+    (b : UInt8) (valid : ValidMemo input pos stop memo) (bound : pos ≤ stop) :
+    let encoded := lookupMemo input b pos stop memo
+    ValidMemo input pos stop (fun key ↦ if key = b then
+      (if encoded ≤ 4294967295 then encoded else 0) else memo key) := by
+  intro encoded key
+  by_cases eq : key = b
+  · subst eq
+    by_cases fits : encoded ≤ 4294967295
+    · simp only [ite_true, fits]
+      exact Or.inr (lookupMemo_spec key valid bound).2
+    · simp only [ite_true, fits, ite_false]
+      exact Or.inl (Nat.zero_le _)
+  · simpa [eq] using valid key
+
+/-- Direct single-exit skip: when a state has one active byte, jumping to the clamped first
+occurrence skips only self-loop bytes and lands on either the active byte or the final byte. -/
+theorem singleExit_skip {input : Nat → UInt8} {pos end_ last : Nat} (k0 : UInt8)
+    (posLt : pos ≤ last) (lastLt : last < end_) :
+    let target := min (firstStop input k0 pos (end_ - pos)) last
+    (∀ i, pos ≤ i → i < target → input i ≠ k0) ∧ (target = last ∨ input target = k0) := by
+  have spec := firstStop_spec input k0 pos (end_ - pos)
+  rw [Nat.add_sub_of_le (by omega : pos ≤ end_)] at spec
+  refine ⟨fun i lo hi ↦ spec.2.2.2 i lo (by omega), ?_⟩
+  by_cases h : firstStop input k0 pos (end_ - pos) < last
+  · rw [Nat.min_eq_left (Nat.le_of_lt h)]
+    exact Or.inr (spec.2.2.1 (by omega))
+  · rw [Nat.min_eq_right (by omega)]
+    exact Or.inl rfl
+
+/-- Invariant of the lazy {lit}`O(1)` stamp table used for states with five or more exit bytes. -/
+def StampValid (marks : UInt8 → Nat) (stamp : Nat) (keys : List UInt8) : Prop :=
+  stamp ≠ 0 ∧ ∀ b, marks b = stamp ↔ b ∈ keys
+
+/-- Stamping a fresh mark into a table whose prior entries are all strictly below {lit}`stamp`
+establishes {name}`StampValid` for the active key list. -/
+theorem stampRebuild_valid (marks : UInt8 → Nat) (stamp : Nat) (keys : List UInt8)
+    (nonzero : stamp ≠ 0) (fresh : ∀ b, marks b ≠ stamp) :
+    StampValid (keys.foldl (fun m k b ↦ if b = k then stamp else m b) marks) stamp keys := by
+  refine ⟨nonzero, ?_⟩
+  have h : ∀ (ks : List UInt8) (m : UInt8 → Nat) (b : UInt8),
+      (ks.foldl (fun acc k x ↦ if x = k then stamp else acc x) m) b = stamp ↔
+        b ∈ ks ∨ m b = stamp := by
+    intro ks
+    induction ks with
+    | nil => intro m b; simp
+    | cons k rest ih =>
+      intro m b
+      rw [List.foldl_cons, ih]
+      by_cases eq : b = k
+      · subst eq; simp
+      · simp [eq]
+  intro b
+  simpa [fresh b] using h keys marks b
+
+/-- Under {name}`StampValid`, a single table read mismatch proves the byte is a self-loop byte. -/
+theorem stampProbe_quiet {marks : UInt8 → Nat} {stamp : Nat} {keys : List UInt8}
+    (valid : StampValid marks stamp keys) {b : UInt8} (miss : marks b ≠ stamp) : b ∉ keys :=
+  fun mem ↦ miss ((valid.2 b).mpr mem)
+
+/-- Full inductive prefix, bounds, and suffix-preservation invariant for {lit}`recordWriter.visit`:
+the sink size never changes, {lit}`3 * count ≤ out.size`, existing records below {lit}`3 * count0`
+are untouched, and the unwritten suffix starting at {lit}`3 * result.count` is untouched. -/
+theorem recordWriter_prefix {σ : Type _} (exits : σ → Array UInt8)
+    (decode : σ → Nat → UInt8 → UInt32) (advance : σ → Nat → UInt32 → σ)
+    (emit : σ → Nat → UInt32 → Bool) (record : σ → Nat → UInt32 → UInt32 × UInt32 × UInt32)
+    (finish : σ → UInt32) :
+    ∀ (bs : List UInt8) (i : Nat) (s : σ) (out : Array UInt32) (count : Nat),
+      count * 3 ≤ out.size →
+      let r := Falkara.Kernel.recordWriter.visit exits decode advance emit record finish bs i s out
+        count
+      r.output.size = out.size ∧
+      count ≤ r.count ∧
+      r.count * 3 ≤ r.output.size ∧
+      (∀ j, j < count * 3 → r.output.data[j]? = out[j]?) ∧
+      (∀ j, r.count * 3 ≤ j → r.output.data[j]? = out[j]?)
+  | [], _, s, out, count, hbound => by
+    simp [Falkara.Kernel.recordWriter.visit, Falkara.Kernel.Uint32Array.size, hbound]
+  | b :: bs, i, s, out, count, hbound => by
+    dsimp only [Falkara.Kernel.recordWriter.visit]
+    split
+    · split
+      · split
+        · simp [Falkara.Kernel.Uint32Array.size, hbound]
+        · rename_i hact hemit hfit
+          have hroom : count * 3 + 3 ≤ out.size := Nat.not_lt.mp hfit
+          generalize hnext :
+            ((out.setIfInBounds (count * 3) (record s i (decode s i b)).1).setIfInBounds
+              (count * 3 + 1) (record s i (decode s i b)).2.1).setIfInBounds
+              (count * 3 + 2) (record s i (decode s i b)).2.2 = next
+          have hsize : next.size = out.size := by rw [← hnext]; simp
+          have hbound' : (count + 1) * 3 ≤ next.size := by rw [hsize]; omega
+          have ih := recordWriter_prefix exits decode advance emit record finish bs (i + 1)
+            (advance s i (decode s i b)) next (count + 1) hbound'
+          rcases ih with ⟨hs, hc, hcb, hpre, hsuf⟩
+          have houtside : ∀ j, (j < count * 3 ∨ (count + 1) * 3 ≤ j) → next[j]? = out[j]? := by
+            intro j hj
+            rw [← hnext]
+            rw [Array.getElem?_setIfInBounds_ne (by omega),
+              Array.getElem?_setIfInBounds_ne (by omega),
+              Array.getElem?_setIfInBounds_ne (by omega)]
+          refine ⟨by rw [hs, hsize], by omega, hcb, ?_, ?_⟩
+          · intro j hj
+            rw [hpre j (by omega), houtside j (Or.inl hj)]
+          · intro j hj
+            rw [hsuf j hj, houtside j (Or.inr (by omega))]
+      · exact recordWriter_prefix exits decode advance emit record finish bs (i + 1)
+          (advance s i (decode s i b)) out count hbound
+    · exact recordWriter_prefix exits decode advance emit record finish bs (i + 1) s out count
+        hbound
+
 end Translator.JavaScript

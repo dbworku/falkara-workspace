@@ -139,7 +139,9 @@ def Statement.symbols : Statement → List (Symbol × Usage)
         | none => []) ++
       members.flatMap Member.symbols
   | .expression _ inner | .returnIf inner | .«return» inner => inner.symbols
-  | .mutable _ value | .assign _ value | .throwError value => value.symbols
+  | .mutable _ value type =>
+    (match type with | some ty => ty.symbols | none => []) ++ value.symbols
+  | .assign _ value | .throwError value => value.symbols
   | .assignIndex array index value => array.symbols ++ index.symbols ++ value.symbols
   | .forRange _ start stop stride body =>
     start.symbols ++ stop.symbols ++ stride.symbols ++ body.flatMap Statement.symbols

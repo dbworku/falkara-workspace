@@ -388,7 +388,7 @@ theorem bindParameters?_cons_of_bind? {binding : Binding} {type : Option TypeExp
 /-- Gives the names that the constant declarations of statements bind in their block. -/
 def declaredNames : List Statement → List String
   | [] => []
-  | .constant _ false name _ _ :: rest | .mutable name _ :: rest => name :: declaredNames rest
+  | .constant _ false name _ _ :: rest | .mutable name _ _ :: rest => name :: declaredNames rest
   | _ :: rest => declaredNames rest
 
 /-- Removes every binding of a name in a temporal dead zone from an environment, so that reading

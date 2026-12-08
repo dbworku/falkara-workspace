@@ -1454,62 +1454,201 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   const $k0_probe = $1;
   const $k0_end = $k0_bytes.length;
   const $k0_last = $k0_end - 1;
-  const $k0_memo = new globalThis.Uint32Array(256);
+  const $k0_fits = $k0_end < 4294967295;
+  let $k0_memo: Uint32Array | undefined = undefined;
+  let $k0_marks: Uint32Array | undefined = undefined;
+  let $k0_stamp = 0;
+  let $k0_markSet: ReadonlyArray<number> | undefined = undefined;
   let $k0_pos = 0;
   let $k0_s = $2;
   while ($k0_pos < $k0_end) {
   if ($k0_pos < $k0_last) {
   const $k0_set = $3($k0_s);
-  const $k0_limit = globalThis.Math.min($k0_last, $k0_pos + $k0_probe);
-  if ($k0_set.length === 3) {
-  const $k0_key0 = $k0_set[0]!;
-  const $k0_key1 = $k0_set[1]!;
-  const $k0_key2 = $k0_set[2]!;
-  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && ($k0_bytes[$k0_pos]! !== $k0_key1 && $k0_bytes[$k0_pos]! !== $k0_key2))) {
+  const $k0_setLen = $k0_set.length;
+  const $k0_nextLimit = $k0_pos + $k0_probe;
+  const $k0_limit = $k0_nextLimit < $k0_last ? $k0_nextLimit : $k0_last;
+  if ($k0_setLen === 3) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  const $k0_key1 = $k0_set[1] ?? 0;
+  const $k0_key2 = $k0_set[2] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0 && $k0_bytes[$k0_pos] !== $k0_key1 && $k0_bytes[$k0_pos] !== $k0_key2) {
   $k0_pos = $k0_pos + 1;
-  }
-  } else {
-  if ($k0_set.length === 2) {
-  const $k0_key0 = $k0_set[0]!;
-  const $k0_key1 = $k0_set[1]!;
-  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && $k0_bytes[$k0_pos]! !== $k0_key1)) {
-  $k0_pos = $k0_pos + 1;
-  }
-  } else {
-  if ($k0_set.length === 1) {
-  const $k0_key0 = $k0_set[0]!;
-  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos]! !== $k0_key0) {
-  $k0_pos = $k0_pos + 1;
-  }
-  } else {
-  if ($k0_set.length === 0) {
-  $k0_pos = $k0_last;
-  } else {
-  while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
-  $k0_pos = $k0_pos + 1;
-  }
-  }
-  }
-  }
   }
   if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
-  let $k0_least = $k0_last;
-  for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
-  const $k0_key = $k0_set[$k0_j]!;
-  let $k0_hit = $k0_memo[$k0_key]!;
-  if ($k0_pos === 0 || $k0_hit < $k0_pos) {
-  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
-  $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
-  $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
   }
-  if ($k0_hit < $k0_least) {
-  $k0_least = $k0_hit;
+  let $k0_least = $k0_last;
+  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+  if ($k0_hit0 <= $k0_pos) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+  $k0_memo[$k0_key0] = $k0_fits ? $k0_hit0 : ($k0_hit0 <= 4294967295 ? $k0_hit0 : 0);
+  }
+  if ($k0_hit0 - 1 < $k0_least) {
+  $k0_least = $k0_hit0 - 1;
+  }
+  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+  if ($k0_hit1 <= $k0_pos) {
+  const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+  $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+  $k0_memo[$k0_key1] = $k0_fits ? $k0_hit1 : ($k0_hit1 <= 4294967295 ? $k0_hit1 : 0);
+  }
+  if ($k0_hit1 - 1 < $k0_least) {
+  $k0_least = $k0_hit1 - 1;
+  }
+  let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+  if ($k0_hit2 <= $k0_pos) {
+  const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+  $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+  $k0_memo[$k0_key2] = $k0_fits ? $k0_hit2 : ($k0_hit2 <= 4294967295 ? $k0_hit2 : 0);
+  }
+  if ($k0_hit2 - 1 < $k0_least) {
+  $k0_least = $k0_hit2 - 1;
+  }
+  $k0_pos = $k0_least;
+  }
+  } else {
+  if ($k0_setLen === 2) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  const $k0_key1 = $k0_set[1] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0 && $k0_bytes[$k0_pos] !== $k0_key1) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
+  }
+  let $k0_least = $k0_last;
+  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+  if ($k0_hit0 <= $k0_pos) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+  $k0_memo[$k0_key0] = $k0_fits ? $k0_hit0 : ($k0_hit0 <= 4294967295 ? $k0_hit0 : 0);
+  }
+  if ($k0_hit0 - 1 < $k0_least) {
+  $k0_least = $k0_hit0 - 1;
+  }
+  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+  if ($k0_hit1 <= $k0_pos) {
+  const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+  $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+  $k0_memo[$k0_key1] = $k0_fits ? $k0_hit1 : ($k0_hit1 <= 4294967295 ? $k0_hit1 : 0);
+  }
+  if ($k0_hit1 - 1 < $k0_least) {
+  $k0_least = $k0_hit1 - 1;
+  }
+  $k0_pos = $k0_least;
+  }
+  } else {
+  if ($k0_setLen === 1) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_pos = $k0_found0 < 0 || $k0_last < $k0_found0 ? $k0_last : $k0_found0;
+  }
+  } else {
+  if ($k0_setLen === 4) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  const $k0_key1 = $k0_set[1] ?? 0;
+  const $k0_key2 = $k0_set[2] ?? 0;
+  const $k0_key3 = $k0_set[3] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0 && $k0_bytes[$k0_pos] !== $k0_key1 && $k0_bytes[$k0_pos] !== $k0_key2 && $k0_bytes[$k0_pos] !== $k0_key3) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
+  }
+  let $k0_least = $k0_last;
+  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+  if ($k0_hit0 <= $k0_pos) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+  $k0_memo[$k0_key0] = $k0_fits ? $k0_hit0 : ($k0_hit0 <= 4294967295 ? $k0_hit0 : 0);
+  }
+  if ($k0_hit0 - 1 < $k0_least) {
+  $k0_least = $k0_hit0 - 1;
+  }
+  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+  if ($k0_hit1 <= $k0_pos) {
+  const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+  $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+  $k0_memo[$k0_key1] = $k0_fits ? $k0_hit1 : ($k0_hit1 <= 4294967295 ? $k0_hit1 : 0);
+  }
+  if ($k0_hit1 - 1 < $k0_least) {
+  $k0_least = $k0_hit1 - 1;
+  }
+  let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+  if ($k0_hit2 <= $k0_pos) {
+  const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+  $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+  $k0_memo[$k0_key2] = $k0_fits ? $k0_hit2 : ($k0_hit2 <= 4294967295 ? $k0_hit2 : 0);
+  }
+  if ($k0_hit2 - 1 < $k0_least) {
+  $k0_least = $k0_hit2 - 1;
+  }
+  let $k0_hit3 = $k0_memo[$k0_key3] ?? 0;
+  if ($k0_hit3 <= $k0_pos) {
+  const $k0_found3 = $k0_bytes.indexOf($k0_key3, $k0_pos);
+  $k0_hit3 = ($k0_found3 < 0 ? $k0_end : $k0_found3) + 1;
+  $k0_memo[$k0_key3] = $k0_fits ? $k0_hit3 : ($k0_hit3 <= 4294967295 ? $k0_hit3 : 0);
+  }
+  if ($k0_hit3 - 1 < $k0_least) {
+  $k0_least = $k0_hit3 - 1;
+  }
+  $k0_pos = $k0_least;
+  }
+  } else {
+  if ($k0_setLen === 0) {
+  $k0_pos = $k0_last;
+  } else {
+  if ($k0_marks === undefined) {
+  $k0_marks = new globalThis.Uint32Array(256);
+  }
+  if ($k0_set !== $k0_markSet) {
+  $k0_stamp = $k0_stamp + 1 >>> 0;
+  if ($k0_stamp === 0) {
+  $k0_marks.fill(0);
+  $k0_stamp = 1;
+  }
+  for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+  $k0_marks[$k0_set[$k0_j] ?? 0] = $k0_stamp;
+  }
+  $k0_markSet = $k0_set;
+  }
+  while ($k0_pos < $k0_limit && $k0_marks[$k0_bytes[$k0_pos] ?? 0] !== $k0_stamp) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
+  }
+  let $k0_least = $k0_last;
+  for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+  const $k0_key = $k0_set[$k0_j] ?? 0;
+  let $k0_hit = $k0_memo[$k0_key] ?? 0;
+  if ($k0_hit <= $k0_pos) {
+  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+  $k0_hit = ($k0_found < 0 ? $k0_end : $k0_found) + 1;
+  $k0_memo[$k0_key] = $k0_fits ? $k0_hit : ($k0_hit <= 4294967295 ? $k0_hit : 0);
+  }
+  if ($k0_hit - 1 < $k0_least) {
+  $k0_least = $k0_hit - 1;
   }
   }
   $k0_pos = $k0_least;
   }
   }
-  const $k0_byte = $k0_bytes[$k0_pos]!;
+  }
+  }
+  }
+  }
+  }
+  const $k0_byte = $k0_bytes[$k0_pos] ?? 0;
   {
   const $k0_s$next = $4($k0_s, $k0_pos, $k0_byte);
   $k0_s = $k0_s$next;
@@ -1529,7 +1668,11 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   const $k0_probe = $1;
   const $k0_end = $k0_bytes.length;
   const $k0_last = $k0_end - 1;
-  const $k0_memo = new globalThis.Uint32Array(256);
+  const $k0_fits = $k0_end < 4294967295;
+  let $k0_memo: Uint32Array | undefined = undefined;
+  let $k0_marks: Uint32Array | undefined = undefined;
+  let $k0_stamp = 0;
+  let $k0_markSet: ReadonlyArray<number> | undefined = undefined;
   let $k0_pos = 0;
   let $k0_s = $2;
   const $k0_out = new globalThis.Uint32Array($k0_end * 3);
@@ -1537,61 +1680,196 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   while ($k0_pos < $k0_end) {
   if ($k0_pos < $k0_last) {
   const $k0_set = $3($k0_s);
-  const $k0_limit = globalThis.Math.min($k0_last, $k0_pos + $k0_probe);
-  if ($k0_set.length === 3) {
-  const $k0_key0 = $k0_set[0]!;
-  const $k0_key1 = $k0_set[1]!;
-  const $k0_key2 = $k0_set[2]!;
-  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && ($k0_bytes[$k0_pos]! !== $k0_key1 && $k0_bytes[$k0_pos]! !== $k0_key2))) {
+  const $k0_setLen = $k0_set.length;
+  const $k0_nextLimit = $k0_pos + $k0_probe;
+  const $k0_limit = $k0_nextLimit < $k0_last ? $k0_nextLimit : $k0_last;
+  if ($k0_setLen === 3) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  const $k0_key1 = $k0_set[1] ?? 0;
+  const $k0_key2 = $k0_set[2] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0 && $k0_bytes[$k0_pos] !== $k0_key1 && $k0_bytes[$k0_pos] !== $k0_key2) {
   $k0_pos = $k0_pos + 1;
-  }
-  } else {
-  if ($k0_set.length === 2) {
-  const $k0_key0 = $k0_set[0]!;
-  const $k0_key1 = $k0_set[1]!;
-  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && $k0_bytes[$k0_pos]! !== $k0_key1)) {
-  $k0_pos = $k0_pos + 1;
-  }
-  } else {
-  if ($k0_set.length === 1) {
-  const $k0_key0 = $k0_set[0]!;
-  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos]! !== $k0_key0) {
-  $k0_pos = $k0_pos + 1;
-  }
-  } else {
-  if ($k0_set.length === 0) {
-  $k0_pos = $k0_last;
-  } else {
-  while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
-  $k0_pos = $k0_pos + 1;
-  }
-  }
-  }
-  }
   }
   if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
-  let $k0_least = $k0_last;
-  for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
-  const $k0_key = $k0_set[$k0_j]!;
-  let $k0_hit = $k0_memo[$k0_key]!;
-  if ($k0_pos === 0 || $k0_hit < $k0_pos) {
-  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
-  $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
-  $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
   }
-  if ($k0_hit < $k0_least) {
-  $k0_least = $k0_hit;
+  let $k0_least = $k0_last;
+  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+  if ($k0_hit0 <= $k0_pos) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+  $k0_memo[$k0_key0] = $k0_fits ? $k0_hit0 : ($k0_hit0 <= 4294967295 ? $k0_hit0 : 0);
+  }
+  if ($k0_hit0 - 1 < $k0_least) {
+  $k0_least = $k0_hit0 - 1;
+  }
+  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+  if ($k0_hit1 <= $k0_pos) {
+  const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+  $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+  $k0_memo[$k0_key1] = $k0_fits ? $k0_hit1 : ($k0_hit1 <= 4294967295 ? $k0_hit1 : 0);
+  }
+  if ($k0_hit1 - 1 < $k0_least) {
+  $k0_least = $k0_hit1 - 1;
+  }
+  let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+  if ($k0_hit2 <= $k0_pos) {
+  const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+  $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+  $k0_memo[$k0_key2] = $k0_fits ? $k0_hit2 : ($k0_hit2 <= 4294967295 ? $k0_hit2 : 0);
+  }
+  if ($k0_hit2 - 1 < $k0_least) {
+  $k0_least = $k0_hit2 - 1;
+  }
+  $k0_pos = $k0_least;
+  }
+  } else {
+  if ($k0_setLen === 2) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  const $k0_key1 = $k0_set[1] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0 && $k0_bytes[$k0_pos] !== $k0_key1) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
+  }
+  let $k0_least = $k0_last;
+  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+  if ($k0_hit0 <= $k0_pos) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+  $k0_memo[$k0_key0] = $k0_fits ? $k0_hit0 : ($k0_hit0 <= 4294967295 ? $k0_hit0 : 0);
+  }
+  if ($k0_hit0 - 1 < $k0_least) {
+  $k0_least = $k0_hit0 - 1;
+  }
+  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+  if ($k0_hit1 <= $k0_pos) {
+  const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+  $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+  $k0_memo[$k0_key1] = $k0_fits ? $k0_hit1 : ($k0_hit1 <= 4294967295 ? $k0_hit1 : 0);
+  }
+  if ($k0_hit1 - 1 < $k0_least) {
+  $k0_least = $k0_hit1 - 1;
+  }
+  $k0_pos = $k0_least;
+  }
+  } else {
+  if ($k0_setLen === 1) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_pos = $k0_found0 < 0 || $k0_last < $k0_found0 ? $k0_last : $k0_found0;
+  }
+  } else {
+  if ($k0_setLen === 4) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  const $k0_key1 = $k0_set[1] ?? 0;
+  const $k0_key2 = $k0_set[2] ?? 0;
+  const $k0_key3 = $k0_set[3] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0 && $k0_bytes[$k0_pos] !== $k0_key1 && $k0_bytes[$k0_pos] !== $k0_key2 && $k0_bytes[$k0_pos] !== $k0_key3) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
+  }
+  let $k0_least = $k0_last;
+  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+  if ($k0_hit0 <= $k0_pos) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+  $k0_memo[$k0_key0] = $k0_fits ? $k0_hit0 : ($k0_hit0 <= 4294967295 ? $k0_hit0 : 0);
+  }
+  if ($k0_hit0 - 1 < $k0_least) {
+  $k0_least = $k0_hit0 - 1;
+  }
+  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+  if ($k0_hit1 <= $k0_pos) {
+  const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+  $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+  $k0_memo[$k0_key1] = $k0_fits ? $k0_hit1 : ($k0_hit1 <= 4294967295 ? $k0_hit1 : 0);
+  }
+  if ($k0_hit1 - 1 < $k0_least) {
+  $k0_least = $k0_hit1 - 1;
+  }
+  let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+  if ($k0_hit2 <= $k0_pos) {
+  const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+  $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+  $k0_memo[$k0_key2] = $k0_fits ? $k0_hit2 : ($k0_hit2 <= 4294967295 ? $k0_hit2 : 0);
+  }
+  if ($k0_hit2 - 1 < $k0_least) {
+  $k0_least = $k0_hit2 - 1;
+  }
+  let $k0_hit3 = $k0_memo[$k0_key3] ?? 0;
+  if ($k0_hit3 <= $k0_pos) {
+  const $k0_found3 = $k0_bytes.indexOf($k0_key3, $k0_pos);
+  $k0_hit3 = ($k0_found3 < 0 ? $k0_end : $k0_found3) + 1;
+  $k0_memo[$k0_key3] = $k0_fits ? $k0_hit3 : ($k0_hit3 <= 4294967295 ? $k0_hit3 : 0);
+  }
+  if ($k0_hit3 - 1 < $k0_least) {
+  $k0_least = $k0_hit3 - 1;
+  }
+  $k0_pos = $k0_least;
+  }
+  } else {
+  if ($k0_setLen === 0) {
+  $k0_pos = $k0_last;
+  } else {
+  if ($k0_marks === undefined) {
+  $k0_marks = new globalThis.Uint32Array(256);
+  }
+  if ($k0_set !== $k0_markSet) {
+  $k0_stamp = $k0_stamp + 1 >>> 0;
+  if ($k0_stamp === 0) {
+  $k0_marks.fill(0);
+  $k0_stamp = 1;
+  }
+  for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+  $k0_marks[$k0_set[$k0_j] ?? 0] = $k0_stamp;
+  }
+  $k0_markSet = $k0_set;
+  }
+  while ($k0_pos < $k0_limit && $k0_marks[$k0_bytes[$k0_pos] ?? 0] !== $k0_stamp) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
+  }
+  let $k0_least = $k0_last;
+  for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+  const $k0_key = $k0_set[$k0_j] ?? 0;
+  let $k0_hit = $k0_memo[$k0_key] ?? 0;
+  if ($k0_hit <= $k0_pos) {
+  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+  $k0_hit = ($k0_found < 0 ? $k0_end : $k0_found) + 1;
+  $k0_memo[$k0_key] = $k0_fits ? $k0_hit : ($k0_hit <= 4294967295 ? $k0_hit : 0);
+  }
+  if ($k0_hit - 1 < $k0_least) {
+  $k0_least = $k0_hit - 1;
   }
   }
   $k0_pos = $k0_least;
   }
   }
-  const $k0_byte = $k0_bytes[$k0_pos]!;
+  }
+  }
+  }
+  }
+  }
+  const $k0_byte = $k0_bytes[$k0_pos] ?? 0;
   if ($5($k0_s, $k0_pos, $k0_byte)) {
   const $k0_record = $6($k0_s, $k0_pos, $k0_byte);
-  const $k0_firstWord = $k0_record[0]!;
-  const $k0_secondWord = $k0_record[1]![0]!;
-  const $k0_thirdWord = $k0_record[1]![1]!;
+  const $k0_firstWord = $k0_record[0];
+  const $k0_secondWord = $k0_record[1][0];
+  const $k0_thirdWord = $k0_record[1][1];
   $k0_out[$k0_used] = $k0_firstWord;
   $k0_out[$k0_used + 1] = $k0_secondWord;
   $k0_out[$k0_used + 2] = $k0_thirdWord;
@@ -1615,8 +1893,19 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   const $k0_rows = $0;
   const $k0_width = $1;
   return ($k0_source: Float32Array | Float64Array, $k0_out: Float64Array, $k0_scratch: Float64Array, $k0_report: ((reason: string, operand: number) => void) | undefined) => {
-  globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
-  if ($k0_out.length < $k0_rows * $k0_width) {
+  if (!globalThis.ArrayBuffer.isView($k0_source) || globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_source.buffer)) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('fixed ordinary buffer');
+  }
+  return $k0_report('fixed ordinary buffer', 0);
+  }
+  if (!globalThis.ArrayBuffer.isView($k0_out) || globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_out.buffer)) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('fixed ordinary buffer');
+  }
+  return $k0_report('fixed ordinary buffer', 0);
+  }
+  if (!(0 <= $k0_rows && (globalThis.Number.isSafeInteger($k0_rows) && (0 <= $k0_width && (globalThis.Number.isSafeInteger($k0_width) && (globalThis.Number.isSafeInteger($k0_rows * $k0_width) && $k0_rows * $k0_width <= $k0_out.length)))))) {
   if ($k0_report === undefined) {
   throw new globalThis.RangeError('output capacity');
   }
@@ -1642,13 +1931,13 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   for (let $k0_i = 0; $k0_i < $k0_count; $k0_i += 1) {
   const $k0_delta = $3($k0_source, $k0_row, $k0_i);
   const $k0_pair = $4($k0_acc, $k0_delta);
-  const $k0_next = $k0_pair[0]!;
-  const $k0_cell = $k0_pair[1]![0]!;
-  if (!$k0_pair[1]![1]!) {
+  const $k0_next = $k0_pair[0];
+  const $k0_cell = $k0_pair[1][0];
+  if (!$k0_pair[1][1]) {
   if ($k0_report === undefined) {
   throw new globalThis.RangeError('invalid cell');
   }
-  return $k0_report('invalid cell', $k0_next);
+  return $k0_report('invalid cell', $k0_cell);
   }
   $k0_acc = $k0_next;
   $k0_out[$k0_base + $k0_i] = $k0_cell;
@@ -1671,8 +1960,19 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   const $k0_work = $2;
   const $k0_updates = $3;
   return ($k0_source: Float32Array | Float64Array, $k0_out: Float64Array, $k0_scratch: Float64Array, $k0_report: ((reason: string, operand: number) => void) | undefined) => {
-  globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
-  if ($k0_out.length < $k0_rows * $k0_width) {
+  if (!globalThis.ArrayBuffer.isView($k0_source) || globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_source.buffer)) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('fixed ordinary buffer');
+  }
+  return $k0_report('fixed ordinary buffer', 0);
+  }
+  if (!globalThis.ArrayBuffer.isView($k0_out) || globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_out.buffer)) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('fixed ordinary buffer');
+  }
+  return $k0_report('fixed ordinary buffer', 0);
+  }
+  if (!(0 <= $k0_rows && (globalThis.Number.isSafeInteger($k0_rows) && (0 <= $k0_width && (globalThis.Number.isSafeInteger($k0_width) && (globalThis.Number.isSafeInteger($k0_rows * $k0_width) && $k0_rows * $k0_width <= $k0_out.length)))))) {
   if ($k0_report === undefined) {
   throw new globalThis.RangeError('output capacity');
   }
@@ -1684,8 +1984,13 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   }
   return $k0_report('overlapping views', 0);
   }
-  globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_scratch.buffer);
-  if ($k0_scratch.length < $k0_work || $k0_work < $k0_width) {
+  if (!globalThis.ArrayBuffer.isView($k0_scratch) || globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_scratch.buffer)) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('fixed ordinary buffer');
+  }
+  return $k0_report('fixed ordinary buffer', 0);
+  }
+  if (!(0 <= $k0_work && (globalThis.Number.isSafeInteger($k0_work) && ($k0_width <= $k0_work && $k0_work <= $k0_scratch.length)))) {
   if ($k0_report === undefined) {
   throw new globalThis.RangeError('scratch capacity');
   }
@@ -1708,19 +2013,19 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   }
   return $k0_report('invalid slot', 0);
   }
-  $k0_scratch[$k0_slot] = $k0_scratch[$k0_slot]! + $5($k0_source, $k0_row, $k0_j);
+  $k0_scratch[$k0_slot] = ($k0_scratch[$k0_slot] ?? 0) + $5($k0_source, $k0_row, $k0_j);
   }
   let $k0_acc = 0;
   for (let $k0_i = 0; $k0_i < $k0_width; $k0_i += 1) {
-  const $k0_delta = $k0_scratch[$k0_i]!;
+  const $k0_delta = $k0_scratch[$k0_i] ?? 0;
   const $k0_pair = $6($k0_acc, $k0_delta);
-  const $k0_next = $k0_pair[0]!;
-  const $k0_cell = $k0_pair[1]![0]!;
-  if (!$k0_pair[1]![1]!) {
+  const $k0_next = $k0_pair[0];
+  const $k0_cell = $k0_pair[1][0];
+  if (!$k0_pair[1][1]) {
   if ($k0_report === undefined) {
   throw new globalThis.RangeError('invalid cell');
   }
-  return $k0_report('invalid cell', $k0_next);
+  return $k0_report('invalid cell', $k0_cell);
   }
   $k0_acc = $k0_next;
   $k0_out[$k0_base + $k0_i] = $k0_cell;
@@ -1755,12 +2060,29 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   const $k0_probe = $0;
   const $k0_end = $k0_bytes.length;
   const $k0_last = $k0_end - 1;
-  const $k0_memo = new globalThis.Uint32Array(256);
+  const $k0_fits = $k0_end < 4294967295;
+  let $k0_memo: Uint32Array | undefined = undefined;
+  let $k0_marks: Uint32Array | undefined = undefined;
+  let $k0_stamp = 0;
+  let $k0_markSet: ReadonlyArray<number> | undefined = undefined;
   let $k0_pos = 0;
   let $k0_s = $1;
   const $k0_out = $k0_sink;
-  globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'byteLength', $k0_out.buffer);
   let $k0_used = 0;
+  if (!globalThis.ArrayBuffer.isView($k0_bytes) || globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_bytes.buffer)) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('fixed ordinary buffer');
+  }
+  $k0_report('fixed ordinary buffer');
+  return [$k0_used / 3, $7($k0_s)] as const;
+  }
+  if (!globalThis.ArrayBuffer.isView($k0_out) || globalThis.Reflect.get(globalThis.ArrayBuffer.prototype, 'resizable', $k0_out.buffer)) {
+  if ($k0_report === undefined) {
+  throw new globalThis.RangeError('fixed ordinary buffer');
+  }
+  $k0_report('fixed ordinary buffer');
+  return [$k0_used / 3, $7($k0_s)] as const;
+  }
   if ($k0_bytes.buffer === $k0_out.buffer && ($k0_bytes.byteLength && ($k0_out.byteLength && ($k0_bytes.byteOffset < $k0_out.byteOffset + $k0_out.byteLength && $k0_out.byteOffset < $k0_bytes.byteOffset + $k0_bytes.byteLength)))) {
   if ($k0_report === undefined) {
   throw new globalThis.RangeError('overlapping views');
@@ -1768,62 +2090,198 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   $k0_report('overlapping views');
   return [$k0_used / 3, $7($k0_s)] as const;
   }
+  const $k0_outLen = $k0_out.length;
   while ($k0_pos < $k0_end) {
   if ($k0_pos < $k0_last) {
   const $k0_set = $2($k0_s);
-  const $k0_limit = globalThis.Math.min($k0_last, $k0_pos + $k0_probe);
-  if ($k0_set.length === 3) {
-  const $k0_key0 = $k0_set[0]!;
-  const $k0_key1 = $k0_set[1]!;
-  const $k0_key2 = $k0_set[2]!;
-  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && ($k0_bytes[$k0_pos]! !== $k0_key1 && $k0_bytes[$k0_pos]! !== $k0_key2))) {
+  const $k0_setLen = $k0_set.length;
+  const $k0_nextLimit = $k0_pos + $k0_probe;
+  const $k0_limit = $k0_nextLimit < $k0_last ? $k0_nextLimit : $k0_last;
+  if ($k0_setLen === 3) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  const $k0_key1 = $k0_set[1] ?? 0;
+  const $k0_key2 = $k0_set[2] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0 && $k0_bytes[$k0_pos] !== $k0_key1 && $k0_bytes[$k0_pos] !== $k0_key2) {
   $k0_pos = $k0_pos + 1;
-  }
-  } else {
-  if ($k0_set.length === 2) {
-  const $k0_key0 = $k0_set[0]!;
-  const $k0_key1 = $k0_set[1]!;
-  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && $k0_bytes[$k0_pos]! !== $k0_key1)) {
-  $k0_pos = $k0_pos + 1;
-  }
-  } else {
-  if ($k0_set.length === 1) {
-  const $k0_key0 = $k0_set[0]!;
-  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos]! !== $k0_key0) {
-  $k0_pos = $k0_pos + 1;
-  }
-  } else {
-  if ($k0_set.length === 0) {
-  $k0_pos = $k0_last;
-  } else {
-  while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
-  $k0_pos = $k0_pos + 1;
-  }
-  }
-  }
-  }
   }
   if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
-  let $k0_least = $k0_last;
-  for (let $k0_j = 0; $k0_j < $k0_set.length; $k0_j += 1) {
-  const $k0_key = $k0_set[$k0_j]!;
-  let $k0_hit = $k0_memo[$k0_key]!;
-  if ($k0_pos === 0 || $k0_hit < $k0_pos) {
-  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
-  $k0_hit = $k0_found < 0 ? $k0_end : $k0_found;
-  $k0_memo[$k0_key] = $k0_hit <= 4294967295 ? $k0_hit : 0;
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
   }
-  if ($k0_hit < $k0_least) {
-  $k0_least = $k0_hit;
+  let $k0_least = $k0_last;
+  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+  if ($k0_hit0 <= $k0_pos) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+  $k0_memo[$k0_key0] = $k0_fits ? $k0_hit0 : ($k0_hit0 <= 4294967295 ? $k0_hit0 : 0);
+  }
+  if ($k0_hit0 - 1 < $k0_least) {
+  $k0_least = $k0_hit0 - 1;
+  }
+  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+  if ($k0_hit1 <= $k0_pos) {
+  const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+  $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+  $k0_memo[$k0_key1] = $k0_fits ? $k0_hit1 : ($k0_hit1 <= 4294967295 ? $k0_hit1 : 0);
+  }
+  if ($k0_hit1 - 1 < $k0_least) {
+  $k0_least = $k0_hit1 - 1;
+  }
+  let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+  if ($k0_hit2 <= $k0_pos) {
+  const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+  $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+  $k0_memo[$k0_key2] = $k0_fits ? $k0_hit2 : ($k0_hit2 <= 4294967295 ? $k0_hit2 : 0);
+  }
+  if ($k0_hit2 - 1 < $k0_least) {
+  $k0_least = $k0_hit2 - 1;
+  }
+  $k0_pos = $k0_least;
+  }
+  } else {
+  if ($k0_setLen === 2) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  const $k0_key1 = $k0_set[1] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0 && $k0_bytes[$k0_pos] !== $k0_key1) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
+  }
+  let $k0_least = $k0_last;
+  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+  if ($k0_hit0 <= $k0_pos) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+  $k0_memo[$k0_key0] = $k0_fits ? $k0_hit0 : ($k0_hit0 <= 4294967295 ? $k0_hit0 : 0);
+  }
+  if ($k0_hit0 - 1 < $k0_least) {
+  $k0_least = $k0_hit0 - 1;
+  }
+  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+  if ($k0_hit1 <= $k0_pos) {
+  const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+  $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+  $k0_memo[$k0_key1] = $k0_fits ? $k0_hit1 : ($k0_hit1 <= 4294967295 ? $k0_hit1 : 0);
+  }
+  if ($k0_hit1 - 1 < $k0_least) {
+  $k0_least = $k0_hit1 - 1;
+  }
+  $k0_pos = $k0_least;
+  }
+  } else {
+  if ($k0_setLen === 1) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_pos = $k0_found0 < 0 || $k0_last < $k0_found0 ? $k0_last : $k0_found0;
+  }
+  } else {
+  if ($k0_setLen === 4) {
+  const $k0_key0 = $k0_set[0] ?? 0;
+  const $k0_key1 = $k0_set[1] ?? 0;
+  const $k0_key2 = $k0_set[2] ?? 0;
+  const $k0_key3 = $k0_set[3] ?? 0;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos] !== $k0_key0 && $k0_bytes[$k0_pos] !== $k0_key1 && $k0_bytes[$k0_pos] !== $k0_key2 && $k0_bytes[$k0_pos] !== $k0_key3) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
+  }
+  let $k0_least = $k0_last;
+  let $k0_hit0 = $k0_memo[$k0_key0] ?? 0;
+  if ($k0_hit0 <= $k0_pos) {
+  const $k0_found0 = $k0_bytes.indexOf($k0_key0, $k0_pos);
+  $k0_hit0 = ($k0_found0 < 0 ? $k0_end : $k0_found0) + 1;
+  $k0_memo[$k0_key0] = $k0_fits ? $k0_hit0 : ($k0_hit0 <= 4294967295 ? $k0_hit0 : 0);
+  }
+  if ($k0_hit0 - 1 < $k0_least) {
+  $k0_least = $k0_hit0 - 1;
+  }
+  let $k0_hit1 = $k0_memo[$k0_key1] ?? 0;
+  if ($k0_hit1 <= $k0_pos) {
+  const $k0_found1 = $k0_bytes.indexOf($k0_key1, $k0_pos);
+  $k0_hit1 = ($k0_found1 < 0 ? $k0_end : $k0_found1) + 1;
+  $k0_memo[$k0_key1] = $k0_fits ? $k0_hit1 : ($k0_hit1 <= 4294967295 ? $k0_hit1 : 0);
+  }
+  if ($k0_hit1 - 1 < $k0_least) {
+  $k0_least = $k0_hit1 - 1;
+  }
+  let $k0_hit2 = $k0_memo[$k0_key2] ?? 0;
+  if ($k0_hit2 <= $k0_pos) {
+  const $k0_found2 = $k0_bytes.indexOf($k0_key2, $k0_pos);
+  $k0_hit2 = ($k0_found2 < 0 ? $k0_end : $k0_found2) + 1;
+  $k0_memo[$k0_key2] = $k0_fits ? $k0_hit2 : ($k0_hit2 <= 4294967295 ? $k0_hit2 : 0);
+  }
+  if ($k0_hit2 - 1 < $k0_least) {
+  $k0_least = $k0_hit2 - 1;
+  }
+  let $k0_hit3 = $k0_memo[$k0_key3] ?? 0;
+  if ($k0_hit3 <= $k0_pos) {
+  const $k0_found3 = $k0_bytes.indexOf($k0_key3, $k0_pos);
+  $k0_hit3 = ($k0_found3 < 0 ? $k0_end : $k0_found3) + 1;
+  $k0_memo[$k0_key3] = $k0_fits ? $k0_hit3 : ($k0_hit3 <= 4294967295 ? $k0_hit3 : 0);
+  }
+  if ($k0_hit3 - 1 < $k0_least) {
+  $k0_least = $k0_hit3 - 1;
+  }
+  $k0_pos = $k0_least;
+  }
+  } else {
+  if ($k0_setLen === 0) {
+  $k0_pos = $k0_last;
+  } else {
+  if ($k0_marks === undefined) {
+  $k0_marks = new globalThis.Uint32Array(256);
+  }
+  if ($k0_set !== $k0_markSet) {
+  $k0_stamp = $k0_stamp + 1 >>> 0;
+  if ($k0_stamp === 0) {
+  $k0_marks.fill(0);
+  $k0_stamp = 1;
+  }
+  for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+  $k0_marks[$k0_set[$k0_j] ?? 0] = $k0_stamp;
+  }
+  $k0_markSet = $k0_set;
+  }
+  while ($k0_pos < $k0_limit && $k0_marks[$k0_bytes[$k0_pos] ?? 0] !== $k0_stamp) {
+  $k0_pos = $k0_pos + 1;
+  }
+  if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
+  if ($k0_memo === undefined) {
+  $k0_memo = new globalThis.Uint32Array(256);
+  }
+  let $k0_least = $k0_last;
+  for (let $k0_j = 0; $k0_j < $k0_setLen; $k0_j += 1) {
+  const $k0_key = $k0_set[$k0_j] ?? 0;
+  let $k0_hit = $k0_memo[$k0_key] ?? 0;
+  if ($k0_hit <= $k0_pos) {
+  const $k0_found = $k0_bytes.indexOf($k0_key, $k0_pos);
+  $k0_hit = ($k0_found < 0 ? $k0_end : $k0_found) + 1;
+  $k0_memo[$k0_key] = $k0_fits ? $k0_hit : ($k0_hit <= 4294967295 ? $k0_hit : 0);
+  }
+  if ($k0_hit - 1 < $k0_least) {
+  $k0_least = $k0_hit - 1;
   }
   }
   $k0_pos = $k0_least;
   }
   }
-  const $k0_byte = $k0_bytes[$k0_pos]!;
+  }
+  }
+  }
+  }
+  }
+  const $k0_byte = $k0_bytes[$k0_pos] ?? 0;
   const $k0_event = $3($k0_s, $k0_pos, $k0_byte);
   if ($5($k0_s, $k0_pos, $k0_event)) {
-  if ($k0_out.length < $k0_used + 3) {
+  if ($k0_outLen < $k0_used + 3) {
   if ($k0_report === undefined) {
   throw new globalThis.RangeError('record capacity');
   }
@@ -1831,9 +2289,9 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   return [$k0_used / 3, $7($k0_s)] as const;
   }
   const $k0_record = $6($k0_s, $k0_pos, $k0_event);
-  const $k0_firstWord = $k0_record[0]!;
-  const $k0_secondWord = $k0_record[1]![0]!;
-  const $k0_thirdWord = $k0_record[1]![1]!;
+  const $k0_firstWord = $k0_record[0];
+  const $k0_secondWord = $k0_record[1][0];
+  const $k0_thirdWord = $k0_record[1][1];
   $k0_out[$k0_used] = $k0_firstWord;
   $k0_out[$k0_used + 1] = $k0_secondWord;
   $k0_out[$k0_used + 2] = $k0_thirdWord;
