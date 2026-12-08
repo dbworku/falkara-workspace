@@ -103,6 +103,10 @@ inductive Intrinsic where
   | mathCeil
   /-- The function {lit}`Math.abs`. -/
   | mathAbs
+  /-- The function {lit}`Math.imul`. -/
+  | mathImul
+  /-- The function {lit}`Math.sqrt`. -/
+  | mathSqrt
   /-- The method {lit}`toUpperCase` of the strings. -/
   | stringToUpperCase
   deriving DecidableEq
@@ -188,6 +192,8 @@ def Host.Property (host : Host) : Value → String → Value → Prop
   | .intrinsic .math, "min", value => value = .intrinsic .mathMin
   | .intrinsic .math, "max", value => value = .intrinsic .mathMax
   | .intrinsic .math, "abs", value => value = .intrinsic .mathAbs
+  | .intrinsic .math, "imul", value => value = .intrinsic .mathImul
+  | .intrinsic .math, "sqrt", value => value = .intrinsic .mathSqrt
   | .intrinsic .math, "floor", value => value = .intrinsic .mathFloor
   | .intrinsic .math, "ceil", value => value = .intrinsic .mathCeil
   | other, name, value => host.member other name value
@@ -258,12 +264,6 @@ def Value.word32? : Value → Option Nat
 def Value.signedWord (n : Nat) : Value :=
   let bits := n % 2 ^ 32
   if bits < 2 ^ 31 then .number bits else .negative (2 ^ 32 - 1 - bits)
-
-/-- Unsigned conversion recovers the residue of either sign. -/
-@[simp] theorem Value.word32?_signedWord (n : Nat) :
-    (Value.signedWord n).word32? = some (n % 2 ^ 32) := by
-  simp only [Value.signedWord]
-  split <;> simp only [Value.word32?, Option.some.injEq] <;> omega
 
 /-- A binary bitwise operator applies to the low 32 bits of each operand. The unsigned right
 shift returns an unsigned number. The other operators return a signed number. -/
@@ -365,6 +365,12 @@ def bindParameters? : List Parameter → List Value → Option Environment
   | .mk binding _ :: rest, values => do
     let first ← bind? binding (values.headD .undefined)
     return (← bindParameters? rest values.tail) ++ first
+
+/-- Unsigned conversion recovers the residue of either sign. -/
+@[simp] theorem Value.word32?_signedWord (n : Nat) :
+    (Value.signedWord n).word32? = some (n % 2 ^ 32) := by
+  simp only [Value.signedWord]
+  split <;> simp only [Value.word32?, Option.some.injEq] <;> omega
 
 /-- Consuming a non-rest parameter whose pattern binds the leading argument reduces
 {name}`bindParameters?` to binding the remaining parameters. -/

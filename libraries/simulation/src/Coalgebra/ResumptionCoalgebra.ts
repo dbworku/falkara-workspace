@@ -215,20 +215,20 @@ export const channelEffect = <Output, Done, State, E, R>(
     Channel.flattenArray(
       Stream.toChannel(
         Stream.paginate(state, (current: State) =>
-          Effect.map(
-            Effect.map(coalgebra.structure(current), (step) =>
+          Effect.map(coalgebra.structure(current), (step) =>
+            Function.pipe(
               Result.map(step, (step) => [step.output, step.next] as const),
-            ),
-            (step) =>
-              [
+              (step) =>
                 [
-                  Result.match(step, {
-                    onFailure: Exit.succeed,
-                    onSuccess: (pair) => Array.of(pair[0]),
-                  }),
-                ],
-                Option.map(Result.getSuccess(step), (pair) => pair[1]),
-              ] as const,
+                  [
+                    Result.match(step, {
+                      onFailure: Exit.succeed,
+                      onSuccess: (pair) => Array.of(pair[0]),
+                    }),
+                  ],
+                  Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                ] as const,
+            ),
           ),
         ),
       ),

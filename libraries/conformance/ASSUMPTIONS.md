@@ -402,40 +402,12 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Assumes: `b === 0 ? a : a % b < 0 ? a % b + Math.abs(b) : a % b + 0` is the Euclidean remainder of the integer `a` by `b`, and `a` where `b` is 0
 - Vectors: `Falkara.Translation.Vectors.integerArithmetic`
 
-### `uint8Sub`
-
-- Read from: `HSub.hSub` at `UInt8`
-- Written as: `$0 - $1 & 255`
-- Assumes: `(a - b) & 255` is the difference of `a` and `b` modulo 2^8
-- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
-
 ### `uint8Div`
 
 - Read from: `HDiv.hDiv` at `UInt8`
 - Written as: `$0 / $1 >>> 0`
 - Assumes: `(a / b) >>> 0` is the quotient of `a` and `b` rounded down, and 0 where `b` is 0
 - Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
-
-### `uint8ShiftLeft`
-
-- Read from: `HShiftLeft.hShiftLeft` at `UInt8`
-- Written as: `$0 << ($1 & 7) & 255`
-- Assumes: `(a << (b & 7)) & 255` is `a` shifted to the left by `b` modulo 8, modulo 2^8
-- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
-
-### `uint32Sub`
-
-- Read from: `HSub.hSub` at `UInt32`
-- Written as: `$0 - $1 >>> 0`
-- Assumes: `(a - b) >>> 0` is the difference of `a` and `b` modulo 2^32
-- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
-
-### `uint32Mul`
-
-- Read from: `HMul.hMul` at `UInt32`
-- Written as: `globalThis.Math.imul($0, $1) >>> 0`
-- Assumes: `Math.imul(a, b) >>> 0` is the product of `a` and `b` modulo 2^32
-- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
 
 ### `uint32Div`
 
@@ -451,33 +423,12 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Assumes: the number `a` is the float of the natural number `a`, below 2^53
 - Vectors: `Falkara.Translation.Vectors.floatOfNatural`
 
-### `floatMin`
-
-- Read from: `Min.min` at `Float`
-- Written as: `globalThis.Math.min($0, $1)`
-- Assumes: `Math.min(a, b)` is the lesser of the numbers `a` and `b`
-- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
-
-### `floatMax`
-
-- Read from: `Max.max` at `Float`
-- Written as: `globalThis.Math.max($0, $1)`
-- Assumes: `Math.max(a, b)` is the greater of the numbers `a` and `b`
-- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
-
 ### `floatRound`
 
 - Read from: `Float.round`
 - Written as: `globalThis.Math.sign($0) * globalThis.Math.round(globalThis.Math.abs($0))`
 - Assumes: `Math.sign(a) * Math.round(Math.abs(a))` is the float `a` rounded to the nearest integer, half away from 0
 - Vectors: `Falkara.Translation.Vectors.floatRound`
-
-### `floatSqrt`
-
-- Read from: `Float.sqrt`
-- Written as: `globalThis.Math.sqrt($0)`
-- Assumes: `Math.sqrt(a)` is the square root of the float `a`
-- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
 
 ### `floatToUInt8`
 
@@ -503,8 +454,16 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `byteArraySet`
 
 - Read from: `ByteArray.set!`
-- Written as: `((array: Uint8Array, index: number, value: number): Uint8Array => index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)($0, $1, $2)`
-- Assumes: assigning `c` at `i` in a slice of `a` replaces that element alone, and an out-of-bounds index gives `a`
+- Written as: `((array: Uint8Array, index: number, value: number): Uint8Array => {
+  if (index < array.length) {
+  const copy = array.slice();
+  copy.set([value], index);
+  return copy;
+  } else {
+  return array;
+  }
+  })($0, $1, $2)`
+- Assumes: a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.byteArray`, `Falkara.Translation.Vectors.byteArrays`
 
 ### `floatArrayPush`
@@ -517,8 +476,16 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 ### `floatArraySet`
 
 - Read from: `FloatArray.set!`
-- Written as: `((array: Float64Array, index: number, value: number): Float64Array => index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)($0, $1, $2)`
-- Assumes: assigning `c` at `i` in a slice of `a` replaces that element alone, and an out-of-bounds index gives `a`
+- Written as: `((array: Float64Array, index: number, value: number): Float64Array => {
+  if (index < array.length) {
+  const copy = array.slice();
+  copy.set([value], index);
+  return copy;
+  } else {
+  return array;
+  }
+  })($0, $1, $2)`
+- Assumes: a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.floatArray`, `Falkara.Translation.Vectors.floatArrays`
 
 ### `arrayGet`
@@ -767,6 +734,12 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
 - Written as: `$0 + $1 & 255`
 - Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
 
+### `uint8Sub`
+
+- Read from: `HSub.hSub` at `UInt8`
+- Written as: `$0 - $1 & 255`
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
 ### `uint8Mul`
 
 - Read from: `HMul.hMul` at `UInt8`
@@ -801,6 +774,12 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
 
 - Read from: `Complement.complement` at `UInt8`
 - Written as: `$0 ^ 255`
+- Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
+
+### `uint8ShiftLeft`
+
+- Read from: `HShiftLeft.hShiftLeft` at `UInt8`
+- Written as: `$0 << ($1 & 7) & 255`
 - Vectors: `Falkara.Translation.Vectors.uint8Arithmetic`
 
 ### `uint8ShiftRight`
@@ -843,6 +822,18 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
 
 - Read from: `HAdd.hAdd` at `UInt32`
 - Written as: `$0 + $1 >>> 0`
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32Sub`
+
+- Read from: `HSub.hSub` at `UInt32`
+- Written as: `$0 - $1 >>> 0`
+- Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
+
+### `uint32Mul`
+
+- Read from: `HMul.hMul` at `UInt32`
+- Written as: `globalThis.Math.imul($0, $1) >>> 0`
 - Vectors: `Falkara.Translation.Vectors.uint32Arithmetic`
 
 ### `uint32Mod`
@@ -971,6 +962,18 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
 - Written as: `$0 !== $1`
 - Vectors: `Falkara.Translation.Vectors.floatOrder`
 
+### `floatMin`
+
+- Read from: `Min.min` at `Float`
+- Written as: `globalThis.Math.min($0, $1)`
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
+
+### `floatMax`
+
+- Read from: `Max.max` at `Float`
+- Written as: `globalThis.Math.max($0, $1)`
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
+
 ### `floatFloor`
 
 - Read from: `Float.floor`
@@ -982,6 +985,12 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
 - Read from: `Float.ceil`
 - Written as: `globalThis.Math.ceil($0)`
 - Vectors: `Falkara.Translation.Vectors.floatCeil`
+
+### `floatSqrt`
+
+- Read from: `Float.sqrt`
+- Written as: `globalThis.Math.sqrt($0)`
+- Vectors: `Falkara.Translation.Vectors.floatArithmetic`
 
 ### `floatAbsolute`
 

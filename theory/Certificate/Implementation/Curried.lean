@@ -6,7 +6,9 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Certificate.Implementation.Parameter
+public import Translator.Target.Effect.Body
 
+import Certificate.Implementation.Shape
 import Certificate.Lowering
 
 import all Translator.Target.Effect.Body
@@ -100,37 +102,22 @@ theorem evaluatesAll_range_element {environment : Environment} {name : String}
   | nil => exact .nil
   | cons _ _ rest => exact .cons (.element (.identifier looked) .literal) rest
 
-/-- The arguments already captured on either side of the argument supplied by a curried call. -/
-structure ArgumentSlot (arity : Nat) where
-  /-- The arguments before the piped argument. -/
-  before : List Value
-  /-- The arguments after the piped argument. -/
-  after : List Value
-  /-- Filling the slot gives the declared arity. -/
-  length : before.length + 1 + after.length = arity
-
-/-- Fills a forwarding slot without disturbing the lexical order of the captured arguments. -/
-@[simp] def ArgumentSlot.fill {arity : Nat} (slot : ArgumentSlot arity) (value : Value) :
-    List Value :=
-  slot.before ++ value :: slot.after
-
 /-- Tells whether a callback, called with an argument and any arguments after it, or with none
 where the argument is {lit}`undefined`, gives what another value gives called with the arguments
 that a function places the argument among. -/
-def Forwards {arity : Nat} (callback self : Value) (place : ArgumentSlot arity) : Prop :=
-  ∀ argument args value, Calls host self .undefined (place.fill argument) value →
+def Forwards (callback self : Value) (place : Value → List Value) : Prop :=
+  ∀ argument args value, Calls host self .undefined (place argument) value →
     ((∃ extra, args = argument :: extra) ∨ (argument = .undefined ∧ args = [])) →
     ∀ this, Calls host callback this args value
 
 /-- A callback that forwards its argument to a value that, called with the argument, gives a value
 that represents a function at it represents the function. -/
-theorem represents_unary_of_forwards {callback self : Value} {arity : Nat}
-    {place : ArgumentSlot arity}
+theorem represents_unary_of_forwards {callback self : Value} {place : Value → List Value}
     {domain result : SemanticType}
     {g : domain.Denotation interpretation.types → result.Denotation interpretation.types}
     (forwards : Forwards host callback self place)
     (represents : ∀ argument x, Represents host representation domain argument x →
-      ∃ value, Calls host self .undefined (place.fill argument) value ∧
+      ∃ value, Calls host self .undefined (place argument) value ∧
         Represents host representation result value (g x)) :
     Represents host representation (.unary domain result) callback g := by
   have unary : RepresentsFunction host representation (.cons domain .nil) true callback [] result
@@ -147,10 +134,10 @@ theorem represents_unary_of_forwards {callback self : Value} {arity : Nat}
 /-- Calling a {lit}`(piped) => name(...exprs)` closure forwards {lit}`argument` (or {lit}`undefined`
 on a zero-argument call) to {lit}`self`. -/
 theorem forwards_piped_callback {captured : Environment} {name : String}
-    {exprs : List TypeScript.Expression} {self : Value} {arity : Nat} {place : ArgumentSlot arity}
+    {exprs : List TypeScript.Expression} {self : Value} {place : Value → List Value}
     (looked : ∀ argument, (("piped", argument) :: captured).lookup name = some self)
     (evals : ∀ argument,
-      EvaluatesAll host (("piped", argument) :: captured) exprs (place.fill argument)) :
+      EvaluatesAll host (("piped", argument) :: captured) exprs (place argument)) :
     Forwards host (.closure captured [.mk (.identifier "piped") none]
       (.expression (.call (.identifier name) exprs))) self place :=
   fun argument _ _ called hArgs _ ↦ .closure (bound := [("piped", argument)])
@@ -165,8 +152,7 @@ theorem representsFunction_dataLastDenotation {declared self : Value}
     {first result : SemanticType} {count : ℕ}
     (calls : ∀ (given : List Value) this, given.length = count →
       ∃ callback, Calls host declared this given callback ∧
-        Forwards (arity := given.length + 1) host callback self
-          ⟨[], given, by simp [Nat.add_comm]⟩) :
+        Forwards host callback self (· :: given)) :
     ∀ {rest : List SemanticType} {given : List Value}
       {g : first.Denotation interpretation.types →
         (SemanticTypes.ofList rest).Denotation interpretation.types
@@ -197,7 +183,7 @@ theorem representsFunction_curriedLastDenotation {declared self : Value}
     (calls : ∀ (given missing : List Value) this, given.length = count →
       (missing = [] ∨ missing = [.undefined]) →
       ∃ callback, Calls host declared this (given ++ missing) callback ∧
-        Forwards (arity := given.length + 1) host callback self ⟨given, [], by simp⟩) :
+        Forwards host callback self (given ++ [·])) :
     ∀ {types : List SemanticType} {given : List Value}
       {g : (SemanticTypes.ofList (types ++ [piped])).Denotation interpretation.types
         (result.Denotation interpretation.types)},

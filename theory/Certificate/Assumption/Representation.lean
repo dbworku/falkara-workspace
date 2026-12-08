@@ -238,12 +238,6 @@ def Writes (primitive : Primitive) (arguments : List TypeScript.Expression)
   ∃ template trust, Effect.rule primitive = .implemented template trust ∧
     template.instantiate arguments = .ok expression
 
-/-- The rule of conditional choice writes the condition of its arguments. -/
-theorem writes_booleanCond {condition whenTrue whenFalse : TypeScript.Expression} :
-    Writes .booleanCond [condition, whenTrue, whenFalse]
-      (.conditional condition whenTrue whenFalse) :=
-  ⟨_, _, rfl, rfl⟩
-
 /-- Tells whether the expression that the rule of Effect writes for a primitive at arguments
 extending {lit}`accumulated` computes the meaning of an operation at the values that the arguments
 compute. -/

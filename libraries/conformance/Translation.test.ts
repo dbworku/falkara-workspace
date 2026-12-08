@@ -520,15 +520,14 @@ describe('Translation', () => {
                   Option.Option<Rational.Rational>,
                 ]) =>
                   Effect.map(
-                    Effect.map(
-                      Option.getOrElse(
-                        Option.map(current, (number: Rational.Rational) => Effect.succeed(number)),
-                        () => Effect.fail(Rational.fromBigInt(7n)),
-                      ),
-                      (number: Rational.Rational) =>
-                        Option.some([number, [following, Option.none()] as const] as const),
+                    Option.getOrElse(
+                      Option.map(current, (number: Rational.Rational) => Effect.succeed(number)),
+                      () => Effect.fail(Rational.fromBigInt(7n)),
                     ),
-                    Option.getOrUndefined,
+                    (number: Rational.Rational) =>
+                      Option.getOrUndefined(
+                        Option.some([number, [following, Option.none()] as const] as const),
+                      ),
                   ),
               ),
               count,
@@ -855,14 +854,14 @@ describe('Translation', () => {
                               Option.Option<Option.Option<Rational.Rational>>,
                             ]) =>
                               Effect.map(
-                                Effect.map(
-                                  Option.getOrElse(
-                                    Option.map(current, (number: Rational.Rational) =>
-                                      Effect.succeed(number),
-                                    ),
-                                    () => Effect.fail(Rational.fromBigInt(7n)),
+                                Option.getOrElse(
+                                  Option.map(current, (number: Rational.Rational) =>
+                                    Effect.succeed(number),
                                   ),
-                                  (number: Rational.Rational) =>
+                                  () => Effect.fail(Rational.fromBigInt(7n)),
+                                ),
+                                (number: Rational.Rational) =>
+                                  Function.pipe(
                                     Option.getOrElse(
                                       Option.map(
                                         following,
@@ -874,17 +873,17 @@ describe('Translation', () => {
                                       ),
                                       () => Result.fail(number),
                                     ),
-                                ),
-                                (step) =>
-                                  [
-                                    [
-                                      Result.match(step, {
-                                        onFailure: Exit.succeed,
-                                        onSuccess: (pair) => Array.of(pair[0]),
-                                      }),
-                                    ],
-                                    Option.map(Result.getSuccess(step), (pair) => pair[1]),
-                                  ] as const,
+                                    (step) =>
+                                      [
+                                        [
+                                          Result.match(step, {
+                                            onFailure: Exit.succeed,
+                                            onSuccess: (pair) => Array.of(pair[0]),
+                                          }),
+                                        ],
+                                        Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                      ] as const,
+                                  ),
                               ),
                           ),
                         ),
@@ -943,14 +942,14 @@ describe('Translation', () => {
                               Option.Option<Option.Option<Rational.Rational>>,
                             ]) =>
                               Effect.map(
-                                Effect.map(
-                                  Option.getOrElse(
-                                    Option.map(current, (number: Rational.Rational) =>
-                                      Effect.succeed(number),
-                                    ),
-                                    () => Effect.fail(Rational.fromBigInt(7n)),
+                                Option.getOrElse(
+                                  Option.map(current, (number: Rational.Rational) =>
+                                    Effect.succeed(number),
                                   ),
-                                  (number: Rational.Rational) =>
+                                  () => Effect.fail(Rational.fromBigInt(7n)),
+                                ),
+                                (number: Rational.Rational) =>
+                                  Function.pipe(
                                     Option.getOrElse(
                                       Option.map(
                                         following,
@@ -962,17 +961,17 @@ describe('Translation', () => {
                                       ),
                                       () => Result.fail(number),
                                     ),
-                                ),
-                                (step) =>
-                                  [
-                                    [
-                                      Result.match(step, {
-                                        onFailure: Exit.succeed,
-                                        onSuccess: (pair) => Array.of(pair[0]),
-                                      }),
-                                    ],
-                                    Option.map(Result.getSuccess(step), (pair) => pair[1]),
-                                  ] as const,
+                                    (step) =>
+                                      [
+                                        [
+                                          Result.match(step, {
+                                            onFailure: Exit.succeed,
+                                            onSuccess: (pair) => Array.of(pair[0]),
+                                          }),
+                                        ],
+                                        Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                      ] as const,
+                                  ),
                               ),
                           ),
                         ),
@@ -1334,14 +1333,14 @@ describe('Translation', () => {
                           Option.Option<Option.Option<Rational.Rational>>,
                         ]) =>
                           Effect.map(
-                            Effect.map(
-                              Option.getOrElse(
-                                Option.map(current, (number: Rational.Rational) =>
-                                  Effect.succeed(number),
-                                ),
-                                () => Effect.fail(Rational.fromBigInt(7n)),
+                            Option.getOrElse(
+                              Option.map(current, (number: Rational.Rational) =>
+                                Effect.succeed(number),
                               ),
-                              (number: Rational.Rational) =>
+                              () => Effect.fail(Rational.fromBigInt(7n)),
+                            ),
+                            (number: Rational.Rational) =>
+                              Function.pipe(
                                 Option.getOrElse(
                                   Option.map(following, (next: Option.Option<Rational.Rational>) =>
                                     Result.succeed([
@@ -1351,17 +1350,17 @@ describe('Translation', () => {
                                   ),
                                   () => Result.fail(number),
                                 ),
-                            ),
-                            (step) =>
-                              [
-                                [
-                                  Result.match(step, {
-                                    onFailure: Exit.succeed,
-                                    onSuccess: (pair) => Array.of(pair[0]),
-                                  }),
-                                ],
-                                Option.map(Result.getSuccess(step), (pair) => pair[1]),
-                              ] as const,
+                                (step) =>
+                                  [
+                                    [
+                                      Result.match(step, {
+                                        onFailure: Exit.succeed,
+                                        onSuccess: (pair) => Array.of(pair[0]),
+                                      }),
+                                    ],
+                                    Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                  ] as const,
+                              ),
                           ),
                       ),
                     ),
@@ -1402,14 +1401,14 @@ describe('Translation', () => {
                           Option.Option<Option.Option<Rational.Rational>>,
                         ]) =>
                           Effect.map(
-                            Effect.map(
-                              Option.getOrElse(
-                                Option.map(current, (number: Rational.Rational) =>
-                                  Effect.succeed(number),
-                                ),
-                                () => Effect.fail(Rational.fromBigInt(7n)),
+                            Option.getOrElse(
+                              Option.map(current, (number: Rational.Rational) =>
+                                Effect.succeed(number),
                               ),
-                              (number: Rational.Rational) =>
+                              () => Effect.fail(Rational.fromBigInt(7n)),
+                            ),
+                            (number: Rational.Rational) =>
+                              Function.pipe(
                                 Option.getOrElse(
                                   Option.map(following, (next: Option.Option<Rational.Rational>) =>
                                     Result.succeed([
@@ -1419,17 +1418,17 @@ describe('Translation', () => {
                                   ),
                                   () => Result.fail(number),
                                 ),
-                            ),
-                            (step) =>
-                              [
-                                [
-                                  Result.match(step, {
-                                    onFailure: Exit.succeed,
-                                    onSuccess: (pair) => Array.of(pair[0]),
-                                  }),
-                                ],
-                                Option.map(Result.getSuccess(step), (pair) => pair[1]),
-                              ] as const,
+                                (step) =>
+                                  [
+                                    [
+                                      Result.match(step, {
+                                        onFailure: Exit.succeed,
+                                        onSuccess: (pair) => Array.of(pair[0]),
+                                      }),
+                                    ],
+                                    Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                  ] as const,
+                              ),
                           ),
                       ),
                     ),
@@ -4140,12 +4139,15 @@ describe('Translation', () => {
     const actual = [
       Uint8Array.of(),
       Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
-      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-        index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)(
-        Uint8Array.from([0, 2, 255]),
-        0,
-        9,
-      ),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
     ];
     const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
     expect(actual).toEqual(expected);
@@ -4177,23 +4179,38 @@ describe('Translation', () => {
             [
               Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
               [
-                ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                  index < array.length
-                    ? globalThis.Object.assign(array.slice(), { [index]: value })
-                    : array)(bytes, 0, 9)[0] ?? 0,
+                ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(bytes, 0, 9)[0] ?? 0,
                 [
                   bytes[0] ?? 0,
                   [
                     bytes[bytes.length] ?? 0,
                     [
-                      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(bytes, bytes.length, 9).length,
-                      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(bytes, bytes.length, 9)[0] ?? 0,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9).length,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9)[0] ?? 0,
                     ] as const,
                   ] as const,
                 ] as const,
@@ -4215,12 +4232,15 @@ describe('Translation', () => {
     const actual = [
       Uint8Array.of(),
       Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
-      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-        index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)(
-        Uint8Array.from([0, 2, 255]),
-        0,
-        9,
-      ),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
     ];
     const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
     expect(actual).toEqual(expected);
@@ -4252,23 +4272,38 @@ describe('Translation', () => {
             [
               Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
               [
-                ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                  index < array.length
-                    ? globalThis.Object.assign(array.slice(), { [index]: value })
-                    : array)(bytes, 0, 9)[0] ?? 0,
+                ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(bytes, 0, 9)[0] ?? 0,
                 [
                   bytes[0] ?? 0,
                   [
                     bytes[bytes.length] ?? 0,
                     [
-                      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(bytes, bytes.length, 9).length,
-                      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(bytes, bytes.length, 9)[0] ?? 0,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9).length,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9)[0] ?? 0,
                     ] as const,
                   ] as const,
                 ] as const,
@@ -4311,23 +4346,38 @@ describe('Translation', () => {
             [
               Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
               [
-                ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                  index < array.length
-                    ? globalThis.Object.assign(array.slice(), { [index]: value })
-                    : array)(bytes, 0, 9)[0] ?? 0,
+                ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(bytes, 0, 9)[0] ?? 0,
                 [
                   bytes[0] ?? 0,
                   [
                     bytes[bytes.length] ?? 0,
                     [
-                      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(bytes, bytes.length, 9).length,
-                      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(bytes, bytes.length, 9)[0] ?? 0,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9).length,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9)[0] ?? 0,
                     ] as const,
                   ] as const,
                 ] as const,
@@ -4370,23 +4420,38 @@ describe('Translation', () => {
             [
               Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
               [
-                ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                  index < array.length
-                    ? globalThis.Object.assign(array.slice(), { [index]: value })
-                    : array)(bytes, 0, 9)[0] ?? 0,
+                ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(bytes, 0, 9)[0] ?? 0,
                 [
                   bytes[0] ?? 0,
                   [
                     bytes[bytes.length] ?? 0,
                     [
-                      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(bytes, bytes.length, 9).length,
-                      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(bytes, bytes.length, 9)[0] ?? 0,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9).length,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9)[0] ?? 0,
                     ] as const,
                   ] as const,
                 ] as const,
@@ -4408,18 +4473,21 @@ describe('Translation', () => {
     const actual = [
       Uint8Array.of(),
       Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
-      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-        index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)(
-        Uint8Array.from([0, 2, 255]),
-        0,
-        9,
-      ),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
     ];
     const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that assigning `c` at `i` in a slice of `a` replaces that element alone, and an out-of-bounds index gives `a`. */
+  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('byteArraySet', () => {
     const actual = [
       Uint8Array.of(),
@@ -4445,23 +4513,38 @@ describe('Translation', () => {
             [
               Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
               [
-                ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                  index < array.length
-                    ? globalThis.Object.assign(array.slice(), { [index]: value })
-                    : array)(bytes, 0, 9)[0] ?? 0,
+                ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(bytes, 0, 9)[0] ?? 0,
                 [
                   bytes[0] ?? 0,
                   [
                     bytes[bytes.length] ?? 0,
                     [
-                      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(bytes, bytes.length, 9).length,
-                      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(bytes, bytes.length, 9)[0] ?? 0,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9).length,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9)[0] ?? 0,
                     ] as const,
                   ] as const,
                 ] as const,
@@ -4478,17 +4561,20 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that assigning `c` at `i` in a slice of `a` replaces that element alone, and an out-of-bounds index gives `a`. */
+  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('byteArraySet', () => {
     const actual = [
       Uint8Array.of(),
       Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
-      ((array: Uint8Array, index: number, value: number): Uint8Array =>
-        index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)(
-        Uint8Array.from([0, 2, 255]),
-        0,
-        9,
-      ),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
     ];
     const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
     expect(actual).toEqual(expected);
@@ -4499,12 +4585,15 @@ describe('Translation', () => {
     const actual = [
       Float64Array.of(),
       Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
-      ((array: Float64Array, index: number, value: number): Float64Array =>
-        index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)(
-        Float64Array.from([0.5, 2.5]),
-        0,
-        9,
-      ),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
     ];
     const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
     expect(actual).toEqual(expected);
@@ -4536,23 +4625,38 @@ describe('Translation', () => {
             [
               Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
               [
-                ((array: Float64Array, index: number, value: number): Float64Array =>
-                  index < array.length
-                    ? globalThis.Object.assign(array.slice(), { [index]: value })
-                    : array)(floats, 0, 9)[0] ?? 0,
+                ((array: Float64Array, index: number, value: number): Float64Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(floats, 0, 9)[0] ?? 0,
                 [
                   floats[0] ?? 0,
                   [
                     floats[floats.length] ?? 0,
                     [
-                      ((array: Float64Array, index: number, value: number): Float64Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(floats, floats.length, 9).length,
-                      ((array: Float64Array, index: number, value: number): Float64Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(floats, floats.length, 9)[0] ?? 0,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9).length,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9)[0] ?? 0,
                     ] as const,
                   ] as const,
                 ] as const,
@@ -4574,12 +4678,15 @@ describe('Translation', () => {
     const actual = [
       Float64Array.of(),
       Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
-      ((array: Float64Array, index: number, value: number): Float64Array =>
-        index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)(
-        Float64Array.from([0.5, 2.5]),
-        0,
-        9,
-      ),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
     ];
     const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
     expect(actual).toEqual(expected);
@@ -4611,23 +4718,38 @@ describe('Translation', () => {
             [
               Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
               [
-                ((array: Float64Array, index: number, value: number): Float64Array =>
-                  index < array.length
-                    ? globalThis.Object.assign(array.slice(), { [index]: value })
-                    : array)(floats, 0, 9)[0] ?? 0,
+                ((array: Float64Array, index: number, value: number): Float64Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(floats, 0, 9)[0] ?? 0,
                 [
                   floats[0] ?? 0,
                   [
                     floats[floats.length] ?? 0,
                     [
-                      ((array: Float64Array, index: number, value: number): Float64Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(floats, floats.length, 9).length,
-                      ((array: Float64Array, index: number, value: number): Float64Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(floats, floats.length, 9)[0] ?? 0,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9).length,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9)[0] ?? 0,
                     ] as const,
                   ] as const,
                 ] as const,
@@ -4670,23 +4792,38 @@ describe('Translation', () => {
             [
               Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
               [
-                ((array: Float64Array, index: number, value: number): Float64Array =>
-                  index < array.length
-                    ? globalThis.Object.assign(array.slice(), { [index]: value })
-                    : array)(floats, 0, 9)[0] ?? 0,
+                ((array: Float64Array, index: number, value: number): Float64Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(floats, 0, 9)[0] ?? 0,
                 [
                   floats[0] ?? 0,
                   [
                     floats[floats.length] ?? 0,
                     [
-                      ((array: Float64Array, index: number, value: number): Float64Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(floats, floats.length, 9).length,
-                      ((array: Float64Array, index: number, value: number): Float64Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(floats, floats.length, 9)[0] ?? 0,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9).length,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9)[0] ?? 0,
                     ] as const,
                   ] as const,
                 ] as const,
@@ -4729,23 +4866,38 @@ describe('Translation', () => {
             [
               Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
               [
-                ((array: Float64Array, index: number, value: number): Float64Array =>
-                  index < array.length
-                    ? globalThis.Object.assign(array.slice(), { [index]: value })
-                    : array)(floats, 0, 9)[0] ?? 0,
+                ((array: Float64Array, index: number, value: number): Float64Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(floats, 0, 9)[0] ?? 0,
                 [
                   floats[0] ?? 0,
                   [
                     floats[floats.length] ?? 0,
                     [
-                      ((array: Float64Array, index: number, value: number): Float64Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(floats, floats.length, 9).length,
-                      ((array: Float64Array, index: number, value: number): Float64Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(floats, floats.length, 9)[0] ?? 0,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9).length,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9)[0] ?? 0,
                     ] as const,
                   ] as const,
                 ] as const,
@@ -4767,18 +4919,21 @@ describe('Translation', () => {
     const actual = [
       Float64Array.of(),
       Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
-      ((array: Float64Array, index: number, value: number): Float64Array =>
-        index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)(
-        Float64Array.from([0.5, 2.5]),
-        0,
-        9,
-      ),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
     ];
     const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that assigning `c` at `i` in a slice of `a` replaces that element alone, and an out-of-bounds index gives `a`. */
+  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('floatArraySet', () => {
     const actual = [
       Float64Array.of(),
@@ -4804,23 +4959,38 @@ describe('Translation', () => {
             [
               Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
               [
-                ((array: Float64Array, index: number, value: number): Float64Array =>
-                  index < array.length
-                    ? globalThis.Object.assign(array.slice(), { [index]: value })
-                    : array)(floats, 0, 9)[0] ?? 0,
+                ((array: Float64Array, index: number, value: number): Float64Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(floats, 0, 9)[0] ?? 0,
                 [
                   floats[0] ?? 0,
                   [
                     floats[floats.length] ?? 0,
                     [
-                      ((array: Float64Array, index: number, value: number): Float64Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(floats, floats.length, 9).length,
-                      ((array: Float64Array, index: number, value: number): Float64Array =>
-                        index < array.length
-                          ? globalThis.Object.assign(array.slice(), { [index]: value })
-                          : array)(floats, floats.length, 9)[0] ?? 0,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9).length,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9)[0] ?? 0,
                     ] as const,
                   ] as const,
                 ] as const,
@@ -4837,17 +5007,20 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that assigning `c` at `i` in a slice of `a` replaces that element alone, and an out-of-bounds index gives `a`. */
+  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('floatArraySet', () => {
     const actual = [
       Float64Array.of(),
       Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
-      ((array: Float64Array, index: number, value: number): Float64Array =>
-        index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)(
-        Float64Array.from([0.5, 2.5]),
-        0,
-        9,
-      ),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
     ];
     const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
     expect(actual).toEqual(expected);

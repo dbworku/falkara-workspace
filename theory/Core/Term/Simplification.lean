@@ -7,8 +7,6 @@ module
 
 public import Core.Term
 
-import all Core.Term
-
 /-!
 # Simplification
 
@@ -215,14 +213,6 @@ def Term.simplify (simplification : Simplification) : Nat → Term → Term
             if whenTrue == whenFalse then some whenTrue else none
           | _ => none
         (simplified.map (again simplification)).getD term
-
-/-- One step discards a conditional's test when its branches compare equal. -/
-theorem Term.simplify_booleanCond (rules : Simplification) (test yes no : Term) :
-    (Term.primitive .booleanCond [test, yes, no]).simplify rules 1 =
-      if yes == no then yes else .primitive .booleanCond [test, yes, no] := by
-  change ((if yes == no then some yes else none : Option Term).map
-    (Term.simplify rules 0)).getD _ = _
-  cases yes == no <;> rfl
 
 /-- Gives the simplification of a term until it holds still, for at most a number of rounds, given
 the parameters and the term of every function of the theory that it may inline. -/

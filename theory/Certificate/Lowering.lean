@@ -7,11 +7,11 @@ module
 
 public import Certificate.Assumption -- shake: keep
 public import Certificate.Lowering.Body
-public import Certificate.Lowering.Sound
+public import Certificate.Lowering.Scope
 
-import Semantics.Term.Equation
 import Batteries.Tactic.SeqFocus
 import Certificate.Lowering.Application
+import Certificate.Lowering.Data
 import Certificate.Lowering.Function
 
 import all Translator.Target.Effect.Declaration
@@ -47,19 +47,6 @@ open JavaScript
 
 variable {interpretation : Interpretation} (host : Host)
   (representation : Representation interpretation)
-
-/-- One simplification step on a conditional with equal branches preserves its denotation
-when the test denotes a boolean. -/
-theorem denote_simplify_booleanCond (i : Interpretation) (c : Context) (test branch : Term)
-    (type : SemanticType) (rules : Simplification) {predicate}
-    (known : test.denote i c .boolean = some predicate) :
-    let choice := Term.primitive .booleanCond [test, branch, branch]
-    (choice.simplify rules 1).denote i c type = choice.denote i c type := by
-  dsimp only
-  rw [Term.simplify_booleanCond]
-  split
-  · exact (Term.denote_booleanCond_same i c test branch type known).symm
-  · rfl
 
 mutual
 

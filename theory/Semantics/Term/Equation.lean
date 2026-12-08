@@ -100,56 +100,30 @@ variable (interpretation : Interpretation) (context : Context) {name declared : 
         let restValue ← denoteBinders types body extended rest restDomains codomain
         return fun values argument ↦ restValue (binding (argument, values))) else none := rfl
 
-/-- A conditional with a denoting test and identical branches means its branch. -/
-theorem Term.denote_booleanCond_same (i : Interpretation) (c : Context) (test branch : Term)
-    (type : SemanticType) {predicate} (known : test.denote i c .boolean = some predicate) :
-    (Term.primitive .booleanCond [test, branch, branch]).denote i c type =
-      branch.denote i c type := by
-  change (do
-    let p ← test.denote i c .boolean
-    let a ← branch.denote i c type
-    let b ← branch.denote i c type
-    pure fun ρ ↦ cond (p ρ) (a ρ) (b ρ)) = _
-  rw [known]
-  cases branch.denote i c type with
-  | none => rfl
-  | some value =>
-    exact congrArg some (funext fun env ↦ Bool.cond_self (predicate env) (value env))
-
-/-- A pure computation applies the monad's unit to the value at each environment. -/
-theorem Term.denote_monadPure (i : Interpretation) (c : Context) (term : Term)
-    (type : SemanticType) :
-    (Term.primitive .monadPure [term]).denote i c (.monadic type) =
-      (term.denote i c type).map fun value env ↦ i.monadInstance.pure (value env) := by
-  change (do
-    let value ← term.denote i c type
-    pure fun env ↦ i.monadInstance.pure (value env)) = _
-  cases term.denote i c type <;> rfl
-
 /-- A canonical rational literal denotes the rational number in every context. -/
 theorem Term.denote_ofRat (i : Interpretation) (c : Context) (q : Rat) :
-    (Term.ofRat q).denote i c .rational = some (fun _ => q) := by
-  have signs : (if q.num < 0 then -((q.num.natAbs : Nat) : Rat)
+    (Term.ofRat q).denote i c .rational = some (fun _ ↦ q) := by
+  have numerator : (if q.num < 0 then -((q.num.natAbs : Nat) : Rat)
       else (q.num.natAbs : Rat)) = (q.num : Rat) := by
     cases q.num <;> simp
-  have reduced := Rat.num_div_den q
-  by_cases den : q.den = 1 <;> by_cases sign : q.num < 0 <;>
-    simp only [Term.ofRat, den, sign, ↓reduceIte]
-  · change some (fun _ : c.Denotation i.types => - (q.num.natAbs : Rat)) = _
-    apply congrArg (fun r : Rat => some (fun _ : c.Denotation i.types => r))
-    exact (by simpa [sign] using signs : - (q.num.natAbs : Rat) = q.num).trans
-      (by simpa [den] using reduced)
-  · change some (fun _ : c.Denotation i.types => (q.num.natAbs : Rat)) = _
-    apply congrArg (fun r : Rat => some (fun _ : c.Denotation i.types => r))
-    exact (by simpa [sign] using signs : (q.num.natAbs : Rat) = q.num).trans
-      (by simpa [den] using reduced)
-  · change some (fun _ : c.Denotation i.types => - ((q.num.natAbs : Rat) / q.den)) = _
-    apply congrArg (fun r : Rat => some (fun _ : c.Denotation i.types => r))
-    rw [← neg_div, (by simpa [sign] using signs : - (q.num.natAbs : Rat) = q.num)]
-    exact reduced
-  · change some (fun _ : c.Denotation i.types => (q.num.natAbs : Rat) / q.den) = _
-    apply congrArg (fun r : Rat => some (fun _ : c.Denotation i.types => r))
-    rw [(by simpa [sign] using signs : (q.num.natAbs : Rat) = q.num)]
-    exact reduced
+  have val : (if q.num < 0 then -(if q.den = 1 then (q.num.natAbs : Rat) else
+      (q.num.natAbs : Rat) / q.den) else
+      if q.den = 1 then (q.num.natAbs : Rat) else (q.num.natAbs : Rat) / q.den) = q := by
+    have num_div := Rat.num_div_den q
+    by_cases sign : q.num < 0 <;> by_cases den : q.den = 1 <;> simp only [sign, den, ↓reduceIte]
+    · have : -((q.num.natAbs : Nat) : Rat) = (q.num : Rat) := by simpa [sign] using numerator
+      simpa [this, den] using num_div
+    · have : -((q.num.natAbs : Nat) : Rat) = (q.num : Rat) := by simpa [sign] using numerator
+      rw [← neg_div, this]
+      exact num_div
+    · have : ((q.num.natAbs : Nat) : Rat) = (q.num : Rat) := by simpa [sign] using numerator
+      simpa [this, den] using num_div
+    · have : ((q.num.natAbs : Nat) : Rat) = (q.num : Rat) := by simpa [sign] using numerator
+      rw [this]
+      exact num_div
+  dsimp only [Term.ofRat]
+  by_cases sign : q.num < 0 <;> by_cases den : q.den = 1 <;>
+    simp only [sign, den, ↓reduceIte] at val ⊢ <;>
+    exact congrArg (fun r : Rat ↦ some (fun _ : c.Denotation i.types ↦ r)) val
 
 end Translator.Core

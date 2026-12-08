@@ -1,7 +1,7 @@
 /-
-Copyright (c) 2026 Falkara contributors. All rights reserved.
+Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Falkara contributors
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -158,7 +158,7 @@ theorem Selection.read_pair_eq_some {constants : String → Option Value} {input
   cases hl : left.read constants input <;> cases hr : right.read constants input <;>
     simp [Selection.read, hl, hr]
 
-/-- A scheduled leaf reads the selected operand, keeps the selected live wires and pairs them
+/-- A scheduled leaf reads the selected operand, keeps the selected live wires, and pairs them
 with its output. This covers both keeping the whole environment and compacting its live ports. -/
 theorem Term.behavior_leafStage (environment keptType : Lean.Expr) (kept operand : Selection)
     (id : String) (x y : Signal) :
@@ -179,7 +179,7 @@ theorem Term.behavior_leafStage (environment keptType : Lean.Expr) (kept operand
     exact ⟨pairSignals a b, fun n ↦ Selection.read_pair_eq_some.mpr ⟨saved n, argument n⟩,
       a, b, a, d, rfl, rfl, rfl, box⟩
 
-/-- A schedule has one output signal per stage. Each stage reads its predecessor's output,
+/-- A schedule has one output signal per stage. Each stage reads the output of its predecessor,
 and the last selection reads the final signal. -/
 def Schedule.Runs (steps : List Term) (last : Term) (leaf : String → Signal → Signal → Prop)
     (constants : String → Option Value) (initial : Value) (x y : Signal) : Prop :=
@@ -216,8 +216,8 @@ theorem behavior_schedule (steps : List Term) (last : Term) (x y : Signal) :
         simp only [List.zip_cons_cons, List.forall_mem_cons] at edges
         exact ⟨mid, edges.1, (ih mid).mpr ⟨tail, Nat.succ.inj length, edges.2, result⟩⟩
 
-/-- At every stage the output is the next stage's input. Feedback relates the stored signal to
-the next value of each delay, with the initial values at tick zero. -/
+/-- At every stage the output is the input of the next stage. Feedback relates the stored signal
+to the next value of each delay, with the initial values at tick zero. -/
 def Schedule.Realizes (plan : Schedule) (leaf : String → Signal → Signal → Prop)
     (constants : String → Option Value) (initial : Value) (x y : Signal) : Prop :=
   let run := Schedule.Runs plan.steps plan.last leaf constants initial

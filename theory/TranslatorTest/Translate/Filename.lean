@@ -33,7 +33,7 @@ export const maximumFilenameLength: number = 255;
  *
  * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions
  */
-export const reservedNames: ReadonlyArray<string> = 'CON PRN AUX NUL COM1 COM2 COM3 COM4 COM5 COM6 COM7 COM8 COM9 LPT1 LPT2 LPT3 LPT4 LPT5 LPT6 LPT7 LPT8 LPT9'.split(' ');
+export const reservedNames: ReadonlyArray<string> = ['CON', 'PRN', 'AUX', 'NUL', 'COM1', 'COM2', 'COM3', 'COM4', 'COM5', 'COM6', 'COM7', 'COM8', 'COM9', 'LPT1', 'LPT2', 'LPT3', 'LPT4', 'LPT5', 'LPT6', 'LPT7', 'LPT8', 'LPT9'];
 
 /**
  * The characters of the portable filename character set.
@@ -97,15 +97,7 @@ name: string,
  */
 export const isFilename = (
 name: string,
-): boolean => {
-const state = globalThis.Array.from(name).reduce(([count, [portable, [leadingHyphenMinus, [_trailingPeriod, [extended, device]]]]]: readonly [number, readonly [boolean, readonly [boolean, readonly [boolean, readonly [boolean, string]]]]], character): readonly [number, readonly [boolean, readonly [boolean, readonly [boolean, readonly [boolean, string]]]]] => [count + 1, [portable && isPortableFilenameCharacter(character), [leadingHyphenMinus || count === 0 && character === '-', [character === '.', [extended || character === '.', extended || character === '.' ? device : device + ('a' <= character && character <= 'z' ? character.toUpperCase() : character)] as const] as const] as const] as const] as const, [0, [true, [false, [false, [false, ''] as const] as const] as const] as const] as const);
-const count = state[0];
-const portable = state[1][0];
-const leadingHyphenMinus = state[1][1][0];
-const trailingPeriod = state[1][1][1][0];
-const device = state[1][1][1][1][1];
-return 1 <= count && count <= maximumFilenameLength && portable && !leadingHyphenMinus && !trailingPeriod && !reservedNames.includes(device);
-};
+): boolean => isPortableFilename(name) && !hasLeadingHyphenMinus(name) && !hasTrailingPeriod(name) && !isReservedName(name);
 
 /**
  * A schema that decodes a filename from a string, failing where the string would name a file or a directory differently on some system.

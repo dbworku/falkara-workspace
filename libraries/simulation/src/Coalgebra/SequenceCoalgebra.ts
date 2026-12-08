@@ -202,11 +202,8 @@ export const behaviorEffect = <Output, State, E, R>(
   state: State,
 ): Stream.Stream<Output, E, R> =>
   Stream.unfold(state, (current: State) =>
-    Effect.map(
-      Effect.map(coalgebra.structure(current), (step) =>
-        Option.map(step, (step) => [step.output, step.next] as const),
-      ),
-      Option.getOrUndefined,
+    Effect.map(coalgebra.structure(current), (step) =>
+      Option.getOrUndefined(Option.map(step, (step) => [step.output, step.next] as const)),
     ),
   );
 
@@ -220,10 +217,7 @@ export const stepsEffect = <Output, State, E, R>(
   state: State,
 ): Stream.Stream<{ readonly output: Output; readonly next: State }, E, R> =>
   Stream.unfold(state, (current: State) =>
-    Effect.map(
-      Effect.map(coalgebra.structure(current), (step) =>
-        Option.map(step, (step) => [step, step.next] as const),
-      ),
-      Option.getOrUndefined,
+    Effect.map(coalgebra.structure(current), (step) =>
+      Option.getOrUndefined(Option.map(step, (step) => [step, step.next] as const)),
     ),
   );

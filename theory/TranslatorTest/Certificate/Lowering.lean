@@ -106,7 +106,7 @@ info: [("Falkara.Presentation.Tristimulus.add",
   ("Falkara.Cli.isReservedName",
     "certified as an arrow function by the assumptions [] and the declarations [Falkara.Cli.reservedNames/0]"),
   ("Falkara.Cli.isFilename",
-    "certified as an arrow function by the assumptions [naturalAdd, stringPush] and the declarations [Falkara.Cli.isPortableFilenameCharacter/1, Falkara.Cli.maximumFilenameLength/0, Falkara.Cli.reservedNames/0]")]
+    "certified as an arrow function by the assumptions [] and the declarations [Falkara.Cli.isPortableFilename/1, Falkara.Cli.hasLeadingHyphenMinus/1, Falkara.Cli.hasTrailingPeriod/1, Falkara.Cli.isReservedName/1]")]
 -/
 #guard_msgs in
 #eval show Lean.Elab.TermElabM (List (String × String)) from

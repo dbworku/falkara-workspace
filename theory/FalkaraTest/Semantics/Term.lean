@@ -1,8 +1,7 @@
 module
 
 public import Semantics.Term
-import all Core.Term
-import all Core.Term.Simplification
+import Semantics.Term.Equation
 
 /-!
 # Term
@@ -32,19 +31,10 @@ type parameter stands for the empty type and whose monad is the identity monad. 
 abbrev uninterpreted : Interpretation :=
   ⟨⟨fun _ ↦ PEmpty, fun _ ↦ PEmpty, Id⟩, inferInstanceAs (Monad Id), [], [], [], []⟩
 
--- Dropping an unused variable can turn a failed denotation into unit.
-example :
-    let term := Term.bind "x" (.bound "missing") .unit
-    (term.denote uninterpreted [] .unit).isNone &&
-      ((term.simplify { functions := fun _ ↦ none } 1).denote uninterpreted [] .unit).isSome := by
-  decide +kernel
-
--- Erasing a unit-pattern map can likewise drop a computation with no denotation.
-example :
-    let term := Term.primitive .monadMap [.lambda [⟨.unit, none⟩] .unit, .bound "missing"]
-    (term.denote uninterpreted [] (.monadic .unit)).isNone = true ∧
-      term.atIdentity 3 = some .unit := by
-  constructor <;> rfl
+/-- A canonical rational literal denotes itself in an empty interpretation. -/
+theorem denote_ofRat_uninterpreted (q : Rat) :
+    denote uninterpreted [] (ofRat q) .rational = some fun _ ↦ q :=
+  Term.denote_ofRat uninterpreted [] q
 
 /-- A function that takes a pair apart by a pattern and swaps its components means the swap of
 Lean, $`(a, b) \mapsto (b, a)`. -/

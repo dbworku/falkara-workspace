@@ -48,8 +48,8 @@ inductive Template where
   | call (callee : Template) (arguments : List Template)
   /-- An array by its elements. -/
   | array (elements : List Template)
-  /-- A read-only tuple by its elements. -/
-  | tuple (elements : List Template)
+  /-- An expression whose arrays TypeScript reads as read-only tuples. -/
+  | asConst (operand : Template)
   /-- An expression that names no argument and no variable but its own. -/
   | closed (expression : Expression)
   /-- An operator applied to two operands. -/
@@ -112,7 +112,7 @@ def Template.instantiate (arguments : List Expression) :
   | .call callee templates => do
     return .call (← Template.instantiate arguments callee) (← instantiateAll templates)
   | .array templates => .array <$> instantiateAll templates
-  | .tuple templates => (.asConst ∘ .array) <$> instantiateAll templates
+  | .asConst operand => .asConst <$> Template.instantiate arguments operand
   | .closed expression => pure expression
   | .binary operator left right => do
     return .binary operator (← Template.instantiate arguments left)
@@ -166,14 +166,15 @@ def Template.argumentIndices (deferredOnly : Bool := false) : Template → List 
   | .call callee templates | .method callee _ templates =>
     callee.argumentIndices deferredOnly ++
       templates.attach.flatMap fun ⟨template, _⟩ ↦ template.argumentIndices deferredOnly
-  | .array templates | .tuple templates =>
+  | .array templates =>
     templates.attach.flatMap fun ⟨template, _⟩ ↦ template.argumentIndices deferredOnly
   | .binary _ left right | .element left right =>
     left.argumentIndices deferredOnly ++ right.argumentIndices deferredOnly
   | .conditional condition whenTrue whenFalse =>
     condition.argumentIndices deferredOnly ++ whenTrue.argumentIndices deferredOnly ++
       whenFalse.argumentIndices deferredOnly
-  | .member object _ | .not object | .unary _ object => object.argumentIndices deferredOnly
+  | .member object _ | .not object | .unary _ object | .asConst object =>
+    object.argumentIndices deferredOnly
   | .symbol _ | .literal _ | .closed _ => []
 
 /-- Gives the least count of arguments that fills every argument hole of a template. -/
@@ -197,11 +198,12 @@ def Template.closedOf : Template → List Expression
   | .closed expression => [expression]
   | .call callee templates => Template.closedOf callee ++ templates.attach.flatMap
       fun ⟨template, _⟩ ↦ Template.closedOf template
-  | .array templates | .tuple templates => templates.attach.flatMap fun ⟨template, _⟩ ↦ Template.closedOf template
+  | .array templates => templates.attach.flatMap fun ⟨template, _⟩ ↦ Template.closedOf template
   | .binary _ left right => Template.closedOf left ++ Template.closedOf right
   | .conditional condition whenTrue whenFalse =>
     Template.closedOf condition ++ Template.closedOf whenTrue ++ Template.closedOf whenFalse
-  | .member object _ | .not object | .unary _ object | .thunk object => Template.closedOf object
+  | .member object _ | .not object | .unary _ object | .thunk object | .asConst object =>
+    Template.closedOf object
   | .element object index => Template.closedOf object ++ Template.closedOf index
   | .method object _ templates => Template.closedOf object ++ templates.attach.flatMap
       fun ⟨template, _⟩ ↦ Template.closedOf template

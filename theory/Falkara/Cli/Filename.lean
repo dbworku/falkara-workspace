@@ -1,13 +1,11 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon, Daniel Worku
+Authors: Filip Falcon
 -/
 module
 
 public import Mathlib.Data.Nat.Notation
-
-import Mathlib.Data.List.Induction
 
 /-!
 # Filename
@@ -77,30 +75,6 @@ def portableFilenameCharacters : List Char :=
 def isPortableFilenameCharacter (character : Char) : Bool :=
   portableFilenameCharacters.contains character
 
-/-- The POSIX portable filename alphabet by ASCII scalar ranges.
-
-{cite "ieee2024posix"}[3.265] -/
-def portableScalar (n : Nat) : Bool :=
-  decide ((65 ≤ n ∧ n ≤ 90) ∨ (97 ≤ n ∧ n ≤ 122) ∨ (48 ≤ n ∧ n ≤ 57) ∨
-    n = 45 ∨ n = 46 ∨ n = 95)
-
-/-- Membership in the portable filename alphabet agrees with the ASCII interval test.
-
-{cite "ieee2024posix"}[3.265] -/
-theorem isPortableFilenameCharacter_eq_scalar (c : Char) :
-    isPortableFilenameCharacter c = portableScalar c.toNat := by
-  by_cases small : c.toNat < 128
-  · have checked : ∀ n : Fin 128,
-        isPortableFilenameCharacter (Char.ofNat n.val) = portableScalar n.val := by decide +kernel
-    simpa using checked ⟨c.toNat, small⟩
-  · have ascii : portableFilenameCharacters.all (fun x ↦ decide (x.toNat < 128)) = true := by
-      decide +kernel
-    have absent : c ∉ portableFilenameCharacters :=
-      fun member ↦ small (of_decide_eq_true (List.all_eq_true.mp ascii c member))
-    have outside : portableScalar c.toNat = false := by
-      simp only [portableScalar, decide_eq_false_iff_not]; omega
-    simp [isPortableFilenameCharacter, absent, outside]
-
 /-- Tells whether a name is a portable filename, 1 to 255 characters of the portable filename
 character set.
 
@@ -139,69 +113,13 @@ that Windows reserves.
 
 {cite "ieee2024posix"}[3.146] -/
 def isFilename (name : String) : Bool :=
-  let state := name.toList.foldl
-    (fun (count, portable, leadingHyphenMinus, _trailingPeriod, extended, device) character ↦
-      (count + 1, portable && isPortableFilenameCharacter character,
-        leadingHyphenMinus || count = 0 && character == '-', character == '.',
-        extended || character == '.',
-        bif extended || character == '.' then device else device.push character.toUpper))
-    (0, true, false, false, false, "")
-  let (count, portable, leadingHyphenMinus, trailingPeriod, _, device) := state
-  1 ≤ count && count ≤ maximumFilenameLength && portable && !leadingHyphenMinus &&
-    !trailingPeriod && !reservedNames.contains device
+  isPortableFilename name && !hasLeadingHyphenMinus name && !hasTrailingPeriod name &&
+    !isReservedName name
 
 /-- A filename that names a file or a directory in the same way on every system.
 
 {cite "ieee2024posix"}[3.146] -/
 abbrev Filename := { name : String // isFilename name = true }
-
-/-- The prefix of a list $`l` followed by an element $`a` of whose elements a predicate $`p`
-holds is the prefix of $`l` followed by that of $`a` where $`p` holds of every element of $`l`,
-$`\mathrm{takeWhile}_p(l \mathbin{+\!\!+} [a]) = \mathrm{takeWhile}_p(l) \mathbin{+\!\!+}
-(\text{if } \forall x \in l,\ p(x) \text{ then } \mathrm{takeWhile}_p([a]) \text{ else } [\,])`. -/
-private theorem takeWhile_append_singleton {α : Type} (p : α → Bool) (list : List α) (a : α) :
-    (list ++ [a]).takeWhile p = list.takeWhile p ++ if list.all p then [a].takeWhile p else [] := by
-  induction list with
-  | nil => simp
-  | cons x rest _ => by_cases holds : p x <;> simp_all [List.takeWhile_cons]
-
-/-- Reading the characters of a name in one pass gives their count, whether every one is a
-portable filename character, whether the first is a hyphen-minus, whether the last is a period,
-whether one is a period, and the capitals of those before the first period. -/
-private theorem foldl_characters (characters : List Char) :
-    characters.foldl
-      (fun (count, portable, leadingHyphenMinus, _trailingPeriod, extended, device) character ↦
-        (count + 1, portable && isPortableFilenameCharacter character,
-          leadingHyphenMinus || count = 0 && character == '-', character == '.',
-          extended || character == '.',
-          bif extended || character == '.' then device else device.push character.toUpper))
-      (0, true, false, false, false, "") =
-    (characters.length, characters.all (fun character ↦ isPortableFilenameCharacter character),
-      characters.head?.any (fun character ↦ character == '-'),
-      characters.getLast?.any (fun character ↦ character == '.'),
-      characters.any (fun character ↦ character == '.'),
-      String.ofList ((characters.takeWhile fun character ↦ character != '.').map
-        fun character ↦ character.toUpper)) := by
-  induction characters using List.reverseRecOn with
-  | nil => rfl
-  | append_singleton list character ih =>
-    rw [List.foldl_append, ih]
-    clear ih
-    simp only [List.foldl_cons, List.foldl_nil]
-    simp only [List.length_append, List.length_singleton, List.all_append, List.all_cons,
-      List.all_nil, Bool.and_true, List.any_append, List.any_cons, List.any_nil, Bool.or_false,
-      List.getLast?_append, List.getLast?_singleton, takeWhile_append_singleton]
-    refine Prod.ext rfl (Prod.ext rfl (Prod.ext ?_ (Prod.ext rfl (Prod.ext rfl ?_))))
-    · cases list <;> simp
-    · have extended : (list.any fun character ↦ character == '.') =
-          !(list.all fun character ↦ character != '.') := by
-        induction list with
-        | nil => rfl
-        | cons first rest next =>
-          rw [List.any_cons, List.all_cons, next]; simp only [bne]; cases first == '.' <;> rfl
-      rw [extended]
-      cases list.all (fun character ↦ character != '.') <;> by_cases period : character = '.' <;>
-        simp [period]
 
 /-- A name $`n` is a filename exactly when it is a portable filename that starts with no
 hyphen-minus, ends with no period, and is no name that Windows reserves,
@@ -214,10 +132,7 @@ theorem isFilename_iff (name : String) :
     isFilename name = true ↔
       isPortableFilename name = true ∧ hasLeadingHyphenMinus name = false ∧
         hasTrailingPeriod name = false ∧ isReservedName name = false := by
-  unfold isFilename
-  rw [foldl_characters]
-  simp only [isPortableFilename, hasLeadingHyphenMinus, hasTrailingPeriod, isReservedName,
-    Bool.and_eq_true, Bool.not_eq_true', and_assoc]
+  simp only [isFilename, Bool.and_eq_true, Bool.not_eq_true', and_assoc]
 
 /-- Dot is no filename, as it ends with a period.
 

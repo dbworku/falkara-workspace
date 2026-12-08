@@ -54,7 +54,8 @@ the width, and NaN gives 0, as Lean converts it.
 
 An array of bytes is a {lit}`Uint8Array` and an array of floats a {lit}`Float64Array`, and a push
 and a set preserve the original array: a push constructs a typed array of the elements followed
-by the new element, and an in-bounds set assigns the indexed property of a slice. An element of either beyond its end is
+by the new element, and an in-bounds set copies the array with {lit}`slice` and updates the index
+with {lit}`set`. An element of either beyond its end is
 {lit}`undefined`, where Lean gives 0, the default of its elements, so the rule takes 0 for it by
 {lit}`??`.
 -/
@@ -96,7 +97,7 @@ abbrev pushed (constructor : String) : TypeScript.Template :=
   global constructor "from"
     [.method (global "Array" "from" [.argument 0]) "concat" [.array [.argument 1]]]
 /-- The closed helper that copies a typed array with one element updated, returning the array itself
-where the index lies beyond its end, using {lit}`Object.assign` on a slice. -/
+where the index lies beyond its end, using ES2022 {lit}`slice` and {lit}`set`. -/
 abbrev setElement (constructor : String) : TypeScript.Expression :=
   let arrayType := TypeScript.TypeExpression.reference (.identifier constructor) []
   .arrow []
@@ -104,12 +105,13 @@ abbrev setElement (constructor : String) : TypeScript.Expression :=
       .mk (.identifier "index") (some (.keyword .number)),
       .mk (.identifier "value") (some (.keyword .number))]
     .inline (some arrayType)
-    (.expression (.conditional (.binary .lessThan (.identifier "index")
-      (.member (.identifier "array") "length"))
-      (.call (.member (.symbol (.global "Object")) "assign")
-        [.call (.member (.identifier "array") "slice") [],
-          .object [.computed (.identifier "index") (.identifier "value")]])
-      (.identifier "array")))
+    (.block
+      [.ifElse (.binary .lessThan (.identifier "index") (.member (.identifier "array") "length"))
+        [.constant none false "copy" none (.call (.member (.identifier "array") "slice") []),
+          .expression none (.call (.member (.identifier "copy") "set")
+            [.array [.identifier "value"], .identifier "index"]),
+          .«return» (.identifier "copy")]
+        [TypeScript.Statement.«return» (.identifier "array")]])
 
 end Template
 
@@ -281,8 +283,8 @@ def numberRule (otherwise : Target.Rule) (primitive : Core.Primitive) : Target.R
       (.assumption "`a.length` is the number of the elements of the typed array `a`")
   | .byteArraySet | .floatArraySet => .implemented (.call (.closed
       (setElement (typedArrayOf primitive))) [.argument 0, .argument 1, .argument 2])
-      (.assumption "assigning `c` at `i` in a slice of `a` replaces that element alone, \
-        and an out-of-bounds index gives `a`")
+      (.assumption "a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when \
+        `i < a.length`, and `a` where `i` lies beyond its end")
   | _ => otherwise
 
 end Translator.Effect

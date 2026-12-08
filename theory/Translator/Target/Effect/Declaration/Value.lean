@@ -74,14 +74,7 @@ def initializerOf (value : Core.Value)
     match elements.mapM (fun | .character c => some c | _ => none) with
     | some (c :: cs) => .call (.member (.symbol (.global "Array")) "from")
         [.literal (.string (String.ofList (c :: cs)))]
-    | _ =>
-      let words := elements.mapM fun | .string s => some s | _ => none
-      match words with
-      | some names =>
-        if names.length ≥ 8 && names.all (fun name ↦ !name.isEmpty && !name.contains ' ') then
-          .call (.member (.literal (.string (" ".intercalate names))) "split") [.literal (.string " ")]
-        else .array (elementsOf elements)
-      | none => .array (elementsOf elements)
+    | _ => .array (elementsOf elements)
   | .boolean value => .literal (.boolean value)
   | .natural value => .literal (.number value)
   | .integer _ value =>
