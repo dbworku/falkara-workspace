@@ -231,16 +231,6 @@ theorem evaluatesProperties_of_denoteRecord {environment : Environment} {context
         representsRest object fun entry member ↦ holds entry (List.mem_cons_of_mem _ member)⟩
     | _ => cases denoted
 
-end Translator.Certificate
-
-namespace Translator.Certificate
-
-open Core hiding Value
-open JavaScript
-
-variable {interpretation : Interpretation} (host : Host)
-  (representation : Representation interpretation)
-
 /-- The lowering keeps the meaning of an array whose elements it keeps the meanings of. -/
 theorem soundAt_array {lowering : Effect.TermContext} {elements : List Term}
     (sound : ∀ term ∈ elements, SoundAt host representation lowering term) :
@@ -454,16 +444,6 @@ theorem soundAt_global {lowering : Effect.TermContext} {reference : Reference} {
           (representsFunction_of_represents host representation representsCall)
         exact evaluates_call host evaluated evaluatedAll (by simpa using calls)
       | _ => cases denoted
-
-end Translator.Certificate
-
-namespace Translator.Certificate
-
-open Core hiding Value
-open JavaScript
-
-variable {interpretation : Interpretation} (host : Host)
-  (representation : Representation interpretation)
 
 /-- The lowering keeps the meaning of a call of a function on arguments where it keeps the meanings
 of all. -/

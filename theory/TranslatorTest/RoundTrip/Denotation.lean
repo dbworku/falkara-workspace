@@ -50,24 +50,25 @@ its definition, at the monad of the function or at the identity monad: the varia
 statement, every type parameter and carrier of the function and its monad and the instances on it
 where the monad is a parameter, the interpretation, the semantic type of the signature, and the
 definition as the function of the values of that type, or gives the reason why the statement has
-no such parts. -/
+no such parts. Callers that have already prepared the declaration can pass its monad and signature
+to avoid reading the same function again. -/
 def withStatement (bundles : List (Core.Reference × List (Core.TypeParameter Core.Argument) ×
       List (Core.Field Core.TypeTerm)))
     (package name : Lean.Name) (body : Core.Body) (atIdentity : Bool)
     (computation : Array Lean.Expr → Lean.Expr → Core.SemanticType → Lean.Expr →
-      Lean.Elab.TermElabM (Except String String)) :
+      Lean.Elab.TermElabM (Except String String))
+    (prepared : Option (Option Core.FunctionMonad × Core.TypeTerm) := none) :
     Lean.Elab.TermElabM (Except String String) := do
-  let context ← contextOf package
-  let functions := (← declarationsOf package name).filterMap fun
-    | .function _ _ _ _ monad signature _ => some (monad, signature)
-    | _ => none
-  let some (monad, signature) := functions.find? fun (monad, _) ↦
-      (monad == some .identity) == atIdentity
+  let some (monad, signature) ← (prepared.map some).getDM (do
+      return (← declarationsOf package name).findSome? fun
+        | .function _ _ _ _ monad signature _ =>
+          if (monad == some .identity) == atIdentity then some (monad, signature) else none
+        | _ => none)
     | return .error "the function has no declaration at the monad"
-  let reading : Core.TypeReading := match monad with
-    | some (.parameter parameter) => { monads := [parameter] }
-    | some (.computation ..) => { computation := context.effect }
-    | _ => {}
+  let reading : Core.TypeReading ← match monad with
+    | some (.parameter parameter) => pure { monads := [parameter] }
+    | some (.computation ..) => pure { computation := (← contextOf package).effect }
+    | _ => pure {}
   let some type := signature.semanticSignature? reading bundles
     | return .error "the signature has no semantic type"
   let information ← Lean.getConstInfo name

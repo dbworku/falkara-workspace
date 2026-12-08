@@ -267,16 +267,6 @@ theorem signatureOf_parameters_length {context : Effect.Context}
       signature.parametersAndResult.1.length := by
   simp [Effect.signatureOf, notUnit]
 
-end Translator.Certificate
-
-namespace Translator.Certificate
-
-open Core hiding Value
-open JavaScript
-
-variable {interpretation : Interpretation} (host : Host)
-  (representation : Representation interpretation)
-
 /-- The four declaration shapes emitted by {name}`Effect.implementationOf`: a plain arrow function,
 a zero-parameter arrow function for a single {name}`SemanticType.unit` parameter, an overloaded
 dual function unpacking {lit}`...args`, or a pipeable function returning a curried wrapper when its

@@ -59,6 +59,36 @@ theorem wire_of_wireSource {design : Design} {box : Design.Box} {port : String}
     exact ⟨wire, List.mem_of_find?_eq_some found, target.1, target.2, Except.ok.inj h⟩
   next => contradiction
 
+/-- Packing the live ports and selecting their components in the next environment preserves
+every port value in order, including when the only live port is the whole product. -/
+theorem Selection.read_componentsOf {constants : String → Option Value} {input target : Value}
+    (ports : List Selection) {packed base : Selection} {saved : Value}
+    (pack : Selection.pairOf ports = some packed)
+    (source : packed.read constants input = some saved)
+    (placed : base.read constants target = some saved) :
+    ((Selection.componentsOf ports.length base).map (Selection.read constants target)) =
+      ports.map (Selection.read constants input) := by
+  induction ports generalizing packed base saved with
+  | nil => cases pack
+  | cons head rest ih =>
+    cases rest with
+    | nil =>
+      cases pack
+      simpa [Selection.componentsOf] using placed.trans source.symm
+    | cons second tail =>
+      cases right : Selection.pairOf (second :: tail) with
+      | none => simp [Selection.pairOf, right] at pack
+      | some rightPort =>
+        have hp : Selection.pair head rightPort = packed := by
+          simpa only [Selection.pairOf, right, Option.map_some, Option.some.injEq] using pack
+        subst packed
+        cases hhead : head.read constants input <;> cases htail : rightPort.read constants input <;>
+          simp only [Selection.read, hhead, htail, bind, Option.bind] at source <;> cases source
+        simp only [List.length_cons, Selection.componentsOf, List.map_cons]
+        congr 1
+        · simp [Selection.read, placed, hhead]
+        · exact ih right htail (by simp [Selection.read, placed])
+
 /-- The signals of a diagram, sampled at natural-number clock ticks. -/
 abbrev Signal := Nat → Value
 

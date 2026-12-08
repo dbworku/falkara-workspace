@@ -173,7 +173,8 @@ def certifyPackages (packages : List Lean.Name) : Lean.Elab.TermElabM (List (Str
         let label := if atIdentity then s!"{reference.declaration} at the identity monad"
           else reference.declaration.toString
         let outcome ← Lean.withoutModifyingEnv do
-          withStatement bundles package reference.declaration body atIdentity
+          withStatement (prepared := some (monad, signature)) bundles package
+            reference.declaration body atIdentity
             fun quantified interpretation type meaning ↦ do
               let (types, result) := match body.parameters.length, type with
                 | 0, rest => ([], rest)

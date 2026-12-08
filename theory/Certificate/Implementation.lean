@@ -83,7 +83,8 @@ namespace Translator.Certificate
 open Core hiding Value
 open JavaScript
 
-variable (host : Host)
+variable {interpretation : Interpretation} (host : Host)
+  (representation : Representation interpretation)
 
 /-- Tells whether a value is the primitive constructor that the translator writes for a bundled
 structure of the names of its fields: the closure of the parameter {lit}`fields` over an
@@ -224,16 +225,6 @@ theorem bundle_of_declaresPrimitive {lowering : Effect.TermContext} {environment
     declared constructor lowered
   exact ⟨function, evaluated, fun _ named distinct this ↦ calls_of_primitive host
     (primitive_of_declares host declares pipeAbsent keyAbsent piped branded) distinct named this⟩
-
-end Translator.Certificate
-
-namespace Translator.Certificate
-
-open Core hiding Value
-open JavaScript
-
-variable {interpretation : Interpretation} (host : Host)
-  (representation : Representation interpretation)
 
 /-- The declaration that the translator writes for a function of the theory with a body declares a
 value that represents the function: where the implementation of the function is a declaration, and
@@ -458,16 +449,6 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
         (lookup_zip_reverse lastNamed lastArgument (typed.symm.trans represented.length_eq))))
       .literal rfl)
       (evaluatesStatements_of_evaluatesBody host evaluated))
-
-end Translator.Certificate
-
-namespace Translator.Certificate
-
-open Core hiding Value
-open JavaScript
-
-variable {interpretation : Interpretation} (host : Host)
-  (representation : Representation interpretation)
 
 /-- The declaration that the translator writes for a dual function of the theory declares a value
 that, called with values for every parameter but the first at any value of {lit}`this`, gives a

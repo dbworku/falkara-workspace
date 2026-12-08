@@ -1,7 +1,13 @@
 module
 
+public import Checker.Design.Wiring.Trace
+
 meta import all Checker.Design.Read
 meta import all Checker.Design.Wiring
+
+import all Checker.Design.Read
+import all Checker.Design.Wiring
+import all Checker.Design.Wiring.Trace
 
 /-!
 # Wiring
@@ -31,6 +37,82 @@ Mathlib refuses.
 
 open Translator Translator.Wiring
 
+private meta def grammar : Grammar where
+  unit := .const `PUnit []
+  unitValue := .const `PUnit.unit []
+  product := .const `Prod []
+  pair := .const `Prod.mk []
+  first := .const `Prod.fst []
+  second := .const `Prod.snd []
+  zip := .const `Stream'.zip []
+  identity := .const `identity []
+  ofFunction := .const `ofFunction []
+  series := .const `series []
+  parallel := .const `parallel []
+  feedback := .const `feedback []
+  behavior := .const `behavior []
+  rational := .const `Rat []
+  natural := .const `natural []
+  negate := .const `negate []
+  fraction := .const `fraction []
+  stream := .const `Stream' []
+  cons := .const `Stream'.cons []
+  constant := .const `Stream'.const []
+  boolean := .const `Bool []
+  booleanTrue := .const `Bool.true []
+  booleanFalse := .const `Bool.false []
+
+private def boxOf (id primitive : String) : Design.Box := { id, primitive, parameters := [] }
+
+private def wireOf (source sourcePort target targetPort : String) : Design.Wire :=
+  ⟨⟨source, sourcePort⟩, ⟨target, targetPort⟩⟩
+
+namespace TranslatorTest.Wiring
+
+/-- A delay line with both taps connected to its output. -/
+public def twoDelays : Design := {
+  name := "TwoDelays"
+  boxes := [boxOf "in" "Wiring.input", boxOf "a" "Wiring.delay", boxOf "b" "Wiring.delay",
+    boxOf "pair" "Wiring.pair", boxOf "out" "Wiring.output"]
+  wires := [wireOf "in" "signal" "a" "input", wireOf "a" "output" "b" "input",
+    wireOf "a" "output" "pair" "first", wireOf "b" "output" "pair" "second",
+    wireOf "pair" "pair" "out" "signal"] }
+
+set_option maxRecDepth 8192 in
+/-- The two taps of the compiled diagram carry the input one and two ticks ago. -/
+public theorem behavior_twoDelays (grammar : Grammar) (type : Lean.Expr) (a b : Value)
+    (x y : Signal)
+    (leaf : String → Signal → Signal → Prop) (constants : String → Option Value) :
+    ∃ compiled, compile grammar ⟨[], [("in", type)], [], []⟩ twoDelays = .ok compiled ∧
+      (compiled.term.Behavior leaf constants (.pair a b) x y ↔
+        y = pairSignals (delaySignal a x) (delaySignal b (delaySignal a x))) := by
+  refine ⟨_, rfl, ?_⟩
+  let first := Selection.first (.second .whole)
+  let second := Selection.second (.second .whole)
+  let ports := Selection.pair (.pair first second) (.pair (.first .whole) first)
+  change (∃ loop, ∀ n, ports.read constants (.pair (x n) (delaySignal (.pair a b) loop n)) =
+    some (.pair (y n) (loop n))) ↔ _
+  constructor
+  · rintro ⟨loop, step⟩
+    have emit (n : Nat) (state : delaySignal (.pair a b) loop n =
+        .pair (delaySignal a x n) (delaySignal b (delaySignal a x) n)) :
+        pairSignals (delaySignal a x) (delaySignal b (delaySignal a x)) n = y n ∧
+          Value.pair (x n) (delaySignal a x n) = loop n := by
+      have h := step n
+      rw [state] at h
+      exact Value.pair.inj (Option.some.inj h)
+    have stored (n : Nat) : delaySignal (.pair a b) loop n =
+        .pair (delaySignal a x n) (delaySignal b (delaySignal a x) n) := by
+      induction n with
+      | zero => rfl
+      | succ n ih => exact (emit n ih).2.symm
+    exact funext fun n ↦ (emit n (stored n)).1.symm
+  · rintro rfl
+    refine ⟨pairSignals x (delaySignal a x), fun n ↦ ?_⟩
+    cases n <;> rfl
+
+end TranslatorTest.Wiring
+
 /--
 info: feedback (series (series (ofFunction (Rat × Rat) (x.1, x.2)) (box-4)) (ofFunction Rat (x, x)))
 state: (((unit, box-4), unit), delay box-2)
@@ -41,36 +123,8 @@ input: Rat, output: Rat, inputs: box-1, delays: none
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
-  let rational := Lean.mkConst `Rat
-  let product := Lean.mkConst `Prod
-  let grammar : Grammar := {
-    unit := .const `PUnit []
-    unitValue := .const `PUnit.unit []
-    product
-    pair := .const `Prod.mk []
-    first := .const `Prod.fst []
-    second := .const `Prod.snd []
-    zip := .const `Stream'.zip []
-    identity := .const `identity []
-    ofFunction := .const `ofFunction []
-    series := .const `series []
-    parallel := .const `parallel []
-    feedback := .const `feedback []
-    behavior := .const `behavior []
-    rational
-    natural := .const `natural []
-    negate := .const `negate []
-    fraction := .const `fraction []
-    stream := .const `Stream' []
-    cons := .const `Stream'.cons []
-    constant := .const `Stream'.const []
-    boolean := .const `Bool []
-    booleanTrue := .const `Bool.true []
-    booleanFalse := .const `Bool.false [] }
-  let boxOf := fun (id primitive : String) ↦ ({ id, primitive, parameters := [] } : Design.Box)
-  let wireOf := fun (source sourcePort target targetPort : String) ↦ ({
-    «from» := { box := source, port := sourcePort }
-    to := { box := target, port := targetPort } } : Design.Wire)
+  let rational := grammar.rational
+  let product := grammar.product
   let rec typeTextOf : Lean.Expr → String
     | .app (.app _ first) second => s!"({typeTextOf first} × {typeTextOf second})"
     | type => (type.constName?.getD .anonymous).toString
@@ -136,39 +190,11 @@ The wire into `input` of `leaf` carries `Rat`, and the port takes `Rat × Rat`.
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
-  let rational := Lean.mkConst `Rat
-  let product := Lean.mkConst `Prod
-  let grammar : Grammar := {
-    unit := .const `PUnit []
-    unitValue := .const `PUnit.unit []
-    product
-    pair := .const `Prod.mk []
-    first := .const `Prod.fst []
-    second := .const `Prod.snd []
-    zip := .const `Stream'.zip []
-    identity := .const `identity []
-    ofFunction := .const `ofFunction []
-    series := .const `series []
-    parallel := .const `parallel []
-    feedback := .const `feedback []
-    behavior := .const `behavior []
-    rational
-    natural := .const `natural []
-    negate := .const `negate []
-    fraction := .const `fraction []
-    stream := .const `Stream' []
-    cons := .const `Stream'.cons []
-    constant := .const `Stream'.const []
-    boolean := .const `Bool []
-    booleanTrue := .const `Bool.true []
-    booleanFalse := .const `Bool.false [] }
+  let rational := grammar.rational
+  let product := grammar.product
   let leaf : Leaf :=
     { input := Lean.mkApp2 product rational rational, output := rational, state := rational }
   let leaves : Leaves := { machines := [("leaf", leaf)], inputs := [("box-1", rational)] }
-  let boxOf := fun (id primitive : String) ↦ ({ id, primitive, parameters := [] } : Design.Box)
-  let wireOf := fun (source sourcePort target targetPort : String) ↦ ({
-    «from» := { box := source, port := sourcePort }
-    to := { box := target, port := targetPort } } : Design.Wire)
   let designOf := fun (boxes : List (String × String)) (wires : List Design.Wire) ↦
     ({ name := "Refused", boxes := boxes.map fun (id, primitive) ↦ boxOf id primitive, wires } :
       Design)

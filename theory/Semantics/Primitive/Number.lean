@@ -25,171 +25,97 @@ abbrev FixedSignature (types : Types) :=
     domains.Denotation types (result.Denotation types)
 
 /-- Gives the signature of a numeric or typed-array operation. -/
-def Primitive.numericSignature? (types : Types) : Primitive → Option (FixedSignature types)
-  | .integerOfNatural => some ⟨.integer, .ofList [.natural],
-      (Primitive.denote.{0} .integerOfNatural).down⟩
-  | .integerNegate => some ⟨.integer, .ofList [.integer],
-      (Primitive.denote.{0} .integerNegate).down⟩
-  | .integerAdd => some ⟨.integer, .ofList [.integer, .integer],
-      (Primitive.denote.{0} .integerAdd).down⟩
-  | .integerSub => some ⟨.integer, .ofList [.integer, .integer],
-      (Primitive.denote.{0} .integerSub).down⟩
-  | .integerMul => some ⟨.integer, .ofList [.integer, .integer],
-      (Primitive.denote.{0} .integerMul).down⟩
-  | .integerDiv => some ⟨.integer, .ofList [.integer, .integer],
-      (Primitive.denote.{0} .integerDiv).down⟩
-  | .integerMod => some ⟨.integer, .ofList [.integer, .integer],
-      (Primitive.denote.{0} .integerMod).down⟩
-  | .integerMin => some ⟨.integer, .ofList [.integer, .integer],
-      (Primitive.denote.{0} .integerMin).down⟩
-  | .integerMax => some ⟨.integer, .ofList [.integer, .integer],
-      (Primitive.denote.{0} .integerMax).down⟩
-  | .integerEquals => some ⟨.boolean, .ofList [.integer, .integer],
-      fun (a b : ℤ) ↦ decide (a = b)⟩
-  | .integerNotEquals => some ⟨.boolean, .ofList [.integer, .integer],
-      fun (a b : ℤ) ↦ decide (a ≠ b)⟩
-  | .integerLessThan => some ⟨.boolean, .ofList [.integer, .integer],
-      fun (a b : ℤ) ↦ decide (a < b)⟩
-  | .integerLessEqual => some ⟨.boolean, .ofList [.integer, .integer],
-      fun (a b : ℤ) ↦ decide (a ≤ b)⟩
-  | .integerToNatural => some ⟨.natural, .ofList [.integer],
-      (Primitive.denote.{0} .integerToNatural).down⟩
-  | .integerAbsolute => some ⟨.natural, .ofList [.integer],
-      (Primitive.denote.{0} .integerAbsolute).down⟩
-  | .uint8OfNatural => some ⟨.uint8, .ofList [.natural],
-      (Primitive.denote.{0} .uint8OfNatural).down⟩
-  | .uint8ToNatural => some ⟨.natural, .ofList [.uint8],
-      (Primitive.denote.{0} .uint8ToNatural).down⟩
-  | .uint8Add => some ⟨.uint8, .ofList [.uint8, .uint8],
-      (Primitive.denote.{0} .uint8Add).down⟩
-  | .uint8Sub => some ⟨.uint8, .ofList [.uint8, .uint8],
-      (Primitive.denote.{0} .uint8Sub).down⟩
-  | .uint8Mul => some ⟨.uint8, .ofList [.uint8, .uint8],
-      (Primitive.denote.{0} .uint8Mul).down⟩
-  | .uint8Div => some ⟨.uint8, .ofList [.uint8, .uint8],
-      (Primitive.denote.{0} .uint8Div).down⟩
-  | .uint8Mod => some ⟨.uint8, .ofList [.uint8, .uint8],
-      (Primitive.denote.{0} .uint8Mod).down⟩
-  | .uint8And => some ⟨.uint8, .ofList [.uint8, .uint8],
-      (Primitive.denote.{0} .uint8And).down⟩
-  | .uint8Or => some ⟨.uint8, .ofList [.uint8, .uint8],
-      (Primitive.denote.{0} .uint8Or).down⟩
-  | .uint8Xor => some ⟨.uint8, .ofList [.uint8, .uint8],
-      (Primitive.denote.{0} .uint8Xor).down⟩
-  | .uint8ShiftLeft => some ⟨.uint8, .ofList [.uint8, .uint8],
-      (Primitive.denote.{0} .uint8ShiftLeft).down⟩
-  | .uint8ShiftRight => some ⟨.uint8, .ofList [.uint8, .uint8],
-      (Primitive.denote.{0} .uint8ShiftRight).down⟩
-  | .uint8Complement => some ⟨.uint8, .ofList [.uint8],
-      (Primitive.denote.{0} .uint8Complement).down⟩
-  | .uint8Equals => some ⟨.boolean, .ofList [.uint8, .uint8],
-      fun (a b : UInt8) ↦ decide (a = b)⟩
-  | .uint8NotEquals => some ⟨.boolean, .ofList [.uint8, .uint8],
-      fun (a b : UInt8) ↦ decide (a ≠ b)⟩
-  | .uint8LessThan => some ⟨.boolean, .ofList [.uint8, .uint8],
-      fun (a b : UInt8) ↦ decide (a < b)⟩
-  | .uint8LessEqual => some ⟨.boolean, .ofList [.uint8, .uint8],
-      fun (a b : UInt8) ↦ decide (a ≤ b)⟩
-  | .uint8ToUInt32 => some ⟨.uint32, .ofList [.uint8],
-      (Primitive.denote.{0} .uint8ToUInt32).down⟩
-  | .uint32OfNatural => some ⟨.uint32, .ofList [.natural],
-      (Primitive.denote.{0} .uint32OfNatural).down⟩
-  | .uint32ToNatural => some ⟨.natural, .ofList [.uint32],
-      (Primitive.denote.{0} .uint32ToNatural).down⟩
-  | .uint32Add => some ⟨.uint32, .ofList [.uint32, .uint32],
-      (Primitive.denote.{0} .uint32Add).down⟩
-  | .uint32Sub => some ⟨.uint32, .ofList [.uint32, .uint32],
-      (Primitive.denote.{0} .uint32Sub).down⟩
-  | .uint32Mul => some ⟨.uint32, .ofList [.uint32, .uint32],
-      (Primitive.denote.{0} .uint32Mul).down⟩
-  | .uint32Div => some ⟨.uint32, .ofList [.uint32, .uint32],
-      (Primitive.denote.{0} .uint32Div).down⟩
-  | .uint32Mod => some ⟨.uint32, .ofList [.uint32, .uint32],
-      (Primitive.denote.{0} .uint32Mod).down⟩
-  | .uint32And => some ⟨.uint32, .ofList [.uint32, .uint32],
-      (Primitive.denote.{0} .uint32And).down⟩
-  | .uint32Or => some ⟨.uint32, .ofList [.uint32, .uint32],
-      (Primitive.denote.{0} .uint32Or).down⟩
-  | .uint32Xor => some ⟨.uint32, .ofList [.uint32, .uint32],
-      (Primitive.denote.{0} .uint32Xor).down⟩
-  | .uint32ShiftLeft => some ⟨.uint32, .ofList [.uint32, .uint32],
-      (Primitive.denote.{0} .uint32ShiftLeft).down⟩
-  | .uint32ShiftRight => some ⟨.uint32, .ofList [.uint32, .uint32],
-      (Primitive.denote.{0} .uint32ShiftRight).down⟩
-  | .uint32Complement => some ⟨.uint32, .ofList [.uint32],
-      (Primitive.denote.{0} .uint32Complement).down⟩
-  | .uint32Equals => some ⟨.boolean, .ofList [.uint32, .uint32],
-      fun (a b : UInt32) ↦ decide (a = b)⟩
-  | .uint32NotEquals => some ⟨.boolean, .ofList [.uint32, .uint32],
-      fun (a b : UInt32) ↦ decide (a ≠ b)⟩
-  | .uint32LessThan => some ⟨.boolean, .ofList [.uint32, .uint32],
-      fun (a b : UInt32) ↦ decide (a < b)⟩
-  | .uint32LessEqual => some ⟨.boolean, .ofList [.uint32, .uint32],
-      fun (a b : UInt32) ↦ decide (a ≤ b)⟩
-  | .uint32ToUInt8 => some ⟨.uint8, .ofList [.uint32],
-      (Primitive.denote.{0} .uint32ToUInt8).down⟩
-  | .floatOfNatural => some ⟨.float, .ofList [.natural],
-      (Primitive.denote.{0} .floatOfNatural).down⟩
-  | .floatNegate => some ⟨.float, .ofList [.float],
-      (Primitive.denote.{0} .floatNegate).down⟩
-  | .floatFloor => some ⟨.float, .ofList [.float],
-      (Primitive.denote.{0} .floatFloor).down⟩
-  | .floatCeil => some ⟨.float, .ofList [.float],
-      (Primitive.denote.{0} .floatCeil).down⟩
-  | .floatRound => some ⟨.float, .ofList [.float],
-      (Primitive.denote.{0} .floatRound).down⟩
-  | .floatSqrt => some ⟨.float, .ofList [.float],
-      (Primitive.denote.{0} .floatSqrt).down⟩
-  | .floatAbsolute => some ⟨.float, .ofList [.float],
-      (Primitive.denote.{0} .floatAbsolute).down⟩
-  | .floatAdd => some ⟨.float, .ofList [.float, .float],
-      (Primitive.denote.{0} .floatAdd).down⟩
-  | .floatSub => some ⟨.float, .ofList [.float, .float],
-      (Primitive.denote.{0} .floatSub).down⟩
-  | .floatMul => some ⟨.float, .ofList [.float, .float],
-      (Primitive.denote.{0} .floatMul).down⟩
-  | .floatDiv => some ⟨.float, .ofList [.float, .float],
-      (Primitive.denote.{0} .floatDiv).down⟩
-  | .floatMin => some ⟨.float, .ofList [.float, .float],
-      (Primitive.denote.{0} .floatMin).down⟩
-  | .floatMax => some ⟨.float, .ofList [.float, .float],
-      (Primitive.denote.{0} .floatMax).down⟩
-  | .floatLessThan => some ⟨.boolean, .ofList [.float, .float],
-      fun (a b : Float) ↦ decide (a < b)⟩
-  | .floatLessEqual => some ⟨.boolean, .ofList [.float, .float],
-      fun (a b : Float) ↦ decide (a ≤ b)⟩
-  | .floatEquals => some ⟨.boolean, .ofList [.float, .float],
-      (Primitive.denote.{0} .floatEquals).down⟩
-  | .floatNotEquals => some ⟨.boolean, .ofList [.float, .float],
-      (Primitive.denote.{0} .floatNotEquals).down⟩
-  | .floatToUInt8 => some ⟨.uint8, .ofList [.float],
-      (Primitive.denote.{0} .floatToUInt8).down⟩
-  | .floatToUInt32 => some ⟨.uint32, .ofList [.float],
-      (Primitive.denote.{0} .floatToUInt32).down⟩
-  | .byteArrayEmpty => some ⟨.byteArray, .ofList [],
-      (Primitive.denote.{0} .byteArrayEmpty).down⟩
-  | .byteArrayOfArray => some ⟨.byteArray, .ofList [.array .uint8],
-      fun values ↦ (Primitive.denote.{0} .byteArrayOfArray).down values.toArray⟩
-  | .byteArraySize => some ⟨.natural, .ofList [.byteArray],
-      (Primitive.denote.{0} .byteArraySize).down⟩
-  | .byteArrayGet => some ⟨.uint8, .ofList [.byteArray, .natural],
-      (Primitive.denote.{0} .byteArrayGet).down⟩
-  | .byteArrayPush => some ⟨.byteArray, .ofList [.byteArray, .uint8],
-      (Primitive.denote.{0} .byteArrayPush).down⟩
-  | .byteArraySet => some ⟨.byteArray, .ofList [.byteArray, .natural, .uint8],
-      (Primitive.denote.{0} .byteArraySet).down⟩
-  | .floatArrayEmpty => some ⟨.floatArray, .ofList [],
-      (Primitive.denote.{0} .floatArrayEmpty).down⟩
-  | .floatArrayOfArray => some ⟨.floatArray, .ofList [.array .float],
-      fun values ↦ (Primitive.denote.{0} .floatArrayOfArray).down values.toArray⟩
-  | .floatArraySize => some ⟨.natural, .ofList [.floatArray],
-      (Primitive.denote.{0} .floatArraySize).down⟩
-  | .floatArrayGet => some ⟨.float, .ofList [.floatArray, .natural],
-      (Primitive.denote.{0} .floatArrayGet).down⟩
-  | .floatArrayPush => some ⟨.floatArray, .ofList [.floatArray, .float],
-      (Primitive.denote.{0} .floatArrayPush).down⟩
-  | .floatArraySet => some ⟨.floatArray, .ofList [.floatArray, .natural, .float],
-      (Primitive.denote.{0} .floatArraySet).down⟩
-  | _ => none
+def Primitive.numericSignature? (types : Types) (primitive : Primitive) :
+    Option (FixedSignature types) :=
+  let comparison (domain : SemanticType)
+      (test : domain.Denotation types → domain.Denotation types → Bool) :
+      Option (FixedSignature types) :=
+    some ⟨.boolean, .ofList [domain, domain], test⟩
+  let read : (p : Primitive) → p.Denotation.{0} → Option (FixedSignature types)
+    | .integerOfNatural =>
+      fun meaning ↦ some ⟨.integer, .ofList [.natural], meaning.down⟩
+    | .integerNegate =>
+      fun meaning ↦ some ⟨.integer, .ofList [.integer], meaning.down⟩
+    | .integerAdd | .integerSub | .integerMul | .integerDiv | .integerMod | .integerMin
+    | .integerMax =>
+      fun meaning ↦ some ⟨.integer, .ofList [.integer, .integer], meaning.down⟩
+    | .integerEquals => fun _ ↦ comparison .integer (fun (a b : ℤ) ↦ decide (a = b))
+    | .integerNotEquals => fun _ ↦ comparison .integer (fun (a b : ℤ) ↦ decide (a ≠ b))
+    | .integerLessThan => fun _ ↦ comparison .integer (fun (a b : ℤ) ↦ decide (a < b))
+    | .integerLessEqual => fun _ ↦ comparison .integer (fun (a b : ℤ) ↦ decide (a ≤ b))
+    | .integerToNatural | .integerAbsolute =>
+      fun meaning ↦ some ⟨.natural, .ofList [.integer], meaning.down⟩
+    | .uint8OfNatural =>
+      fun meaning ↦ some ⟨.uint8, .ofList [.natural], meaning.down⟩
+    | .uint8ToNatural =>
+      fun meaning ↦ some ⟨.natural, .ofList [.uint8], meaning.down⟩
+    | .uint8Add | .uint8Sub | .uint8Mul | .uint8Div | .uint8Mod | .uint8And | .uint8Or
+    | .uint8Xor | .uint8ShiftLeft | .uint8ShiftRight =>
+      fun meaning ↦ some ⟨.uint8, .ofList [.uint8, .uint8], meaning.down⟩
+    | .uint8Complement =>
+      fun meaning ↦ some ⟨.uint8, .ofList [.uint8], meaning.down⟩
+    | .uint8Equals => fun _ ↦ comparison .uint8 (fun (a b : UInt8) ↦ decide (a = b))
+    | .uint8NotEquals => fun _ ↦ comparison .uint8 (fun (a b : UInt8) ↦ decide (a ≠ b))
+    | .uint8LessThan => fun _ ↦ comparison .uint8 (fun (a b : UInt8) ↦ decide (a < b))
+    | .uint8LessEqual => fun _ ↦ comparison .uint8 (fun (a b : UInt8) ↦ decide (a ≤ b))
+    | .uint8ToUInt32 =>
+      fun meaning ↦ some ⟨.uint32, .ofList [.uint8], meaning.down⟩
+    | .uint32OfNatural =>
+      fun meaning ↦ some ⟨.uint32, .ofList [.natural], meaning.down⟩
+    | .uint32ToNatural =>
+      fun meaning ↦ some ⟨.natural, .ofList [.uint32], meaning.down⟩
+    | .uint32Add | .uint32Sub | .uint32Mul | .uint32Div | .uint32Mod | .uint32And | .uint32Or
+    | .uint32Xor | .uint32ShiftLeft | .uint32ShiftRight =>
+      fun meaning ↦ some ⟨.uint32, .ofList [.uint32, .uint32], meaning.down⟩
+    | .uint32Complement =>
+      fun meaning ↦ some ⟨.uint32, .ofList [.uint32], meaning.down⟩
+    | .uint32Equals => fun _ ↦ comparison .uint32 (fun (a b : UInt32) ↦ decide (a = b))
+    | .uint32NotEquals => fun _ ↦ comparison .uint32 (fun (a b : UInt32) ↦ decide (a ≠ b))
+    | .uint32LessThan => fun _ ↦ comparison .uint32 (fun (a b : UInt32) ↦ decide (a < b))
+    | .uint32LessEqual => fun _ ↦ comparison .uint32 (fun (a b : UInt32) ↦ decide (a ≤ b))
+    | .uint32ToUInt8 =>
+      fun meaning ↦ some ⟨.uint8, .ofList [.uint32], meaning.down⟩
+    | .floatOfNatural =>
+      fun meaning ↦ some ⟨.float, .ofList [.natural], meaning.down⟩
+    | .floatNegate | .floatFloor | .floatCeil | .floatRound | .floatSqrt | .floatAbsolute =>
+      fun meaning ↦ some ⟨.float, .ofList [.float], meaning.down⟩
+    | .floatAdd | .floatSub | .floatMul | .floatDiv | .floatMin | .floatMax =>
+      fun meaning ↦ some ⟨.float, .ofList [.float, .float], meaning.down⟩
+    | .floatLessThan => fun _ ↦ comparison .float (fun (a b : Float) ↦ decide (a < b))
+    | .floatLessEqual => fun _ ↦ comparison .float (fun (a b : Float) ↦ decide (a ≤ b))
+    | .floatEquals | .floatNotEquals =>
+      fun meaning ↦ some ⟨.boolean, .ofList [.float, .float], meaning.down⟩
+    | .floatToUInt8 =>
+      fun meaning ↦ some ⟨.uint8, .ofList [.float], meaning.down⟩
+    | .floatToUInt32 =>
+      fun meaning ↦ some ⟨.uint32, .ofList [.float], meaning.down⟩
+    | .byteArrayEmpty =>
+      fun meaning ↦ some ⟨.byteArray, .ofList [], meaning.down⟩
+    | .byteArrayOfArray =>
+      fun meaning ↦ some ⟨.byteArray, .ofList [.array .uint8],
+        fun values ↦ meaning.down values.toArray⟩
+    | .byteArraySize =>
+      fun meaning ↦ some ⟨.natural, .ofList [.byteArray], meaning.down⟩
+    | .byteArrayGet =>
+      fun meaning ↦ some ⟨.uint8, .ofList [.byteArray, .natural], meaning.down⟩
+    | .byteArrayPush =>
+      fun meaning ↦ some ⟨.byteArray, .ofList [.byteArray, .uint8], meaning.down⟩
+    | .byteArraySet =>
+      fun meaning ↦ some ⟨.byteArray, .ofList [.byteArray, .natural, .uint8], meaning.down⟩
+    | .floatArrayEmpty =>
+      fun meaning ↦ some ⟨.floatArray, .ofList [], meaning.down⟩
+    | .floatArrayOfArray =>
+      fun meaning ↦ some ⟨.floatArray, .ofList [.array .float],
+        fun values ↦ meaning.down values.toArray⟩
+    | .floatArraySize =>
+      fun meaning ↦ some ⟨.natural, .ofList [.floatArray], meaning.down⟩
+    | .floatArrayGet =>
+      fun meaning ↦ some ⟨.float, .ofList [.floatArray, .natural], meaning.down⟩
+    | .floatArrayPush =>
+      fun meaning ↦ some ⟨.floatArray, .ofList [.floatArray, .float], meaning.down⟩
+    | .floatArraySet =>
+      fun meaning ↦ some ⟨.floatArray, .ofList [.floatArray, .natural, .float], meaning.down⟩
+    | _ => fun _ ↦ none
+  read primitive primitive.denote
 
 end Translator.Core

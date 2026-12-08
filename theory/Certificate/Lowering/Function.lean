@@ -223,16 +223,6 @@ theorem representsFunction_of_binders {lowering : Effect.TermContext}
   | [], _ :: _, _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _
   | _ :: _, [], _, _, _, _, _, _, _, _, _, _, _, _, _, shape, _ => by cases shape
 
-end Translator.Certificate
-
-namespace Translator.Certificate
-
-open Core hiding Value
-open JavaScript
-
-variable {interpretation : Interpretation} (host : Host)
-  (representation : Representation interpretation)
-
 /-- The lowering keeps the meaning of a morphism applied to an argument where it keeps the meanings
 of both. -/
 theorem soundAt_applyMorphism {lowering : Effect.TermContext} {arrow argument : Term}

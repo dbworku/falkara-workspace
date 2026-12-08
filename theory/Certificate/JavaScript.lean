@@ -240,10 +240,6 @@ inductive Intrinsic.Calls (calls : Host → Value → Value → List Value → V
     Intrinsic.Calls calls host .stringToUpperCase (.string string) arguments
       (.string (string.map Char.toUpper))
 
-end Translator.JavaScript
-
-namespace Translator.JavaScript
-
 open TypeScript
 
 mutual

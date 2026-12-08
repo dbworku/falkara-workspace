@@ -66,6 +66,16 @@ def Primitive.inferTypes? (context : Context) (op : Primitive) (arguments : List
     match ty x with | some (.monadicStream a) => some [a] | _ => none
   | _, _ => some []
 
+/-- Reads a fixed numeric signature at the expected result type. Numeric operations take no
+inferred type arguments. -/
+def Primitive.numericAt? (types : Types) (primitive : Primitive) :
+    List SemanticType → (expected : SemanticType) → Option ((domains : SemanticTypes) ×
+      domains.Denotation types (expected.Denotation types))
+  | [], expected => do
+    let ⟨result, domains, op⟩ ← primitive.numericSignature? types
+    if h : result = expected then return ⟨domains, h ▸ op⟩ else none
+  | _ :: _, _ => none
+
 /-- Gives the parameter types and denotation of a covered primitive other than a rational literal,
 given its inferred auxiliary types and its result type. -/
 def Primitive.signature? : Primitive → List SemanticType → (result : SemanticType) →
@@ -288,9 +298,6 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
       Primitive.denote.{0} .arrayGetOption _ xs.toArray⟩
   | .arraySize, [item], .natural =>
     some ⟨.ofList [.array item], fun xs ↦ Primitive.denote.{0} .arraySize _ xs.toArray⟩
-  | op, [], expected => do
-    let ⟨result, domains, operation⟩ ← op.numericSignature? interpretation.types
-    if same : result = expected then return ⟨domains, same ▸ operation⟩ else none
-  | _, _, _ => none
+  | op, inferred, expected => op.numericAt? interpretation.types inferred expected
 
 end Translator.Core

@@ -100,6 +100,32 @@ variable (interpretation : Interpretation) (context : Context) {name declared : 
         let restValue ← denoteBinders types body extended rest restDomains codomain
         return fun values argument ↦ restValue (binding (argument, values))) else none := rfl
 
+/-- A conditional with a denoting test and identical branches means its branch. -/
+theorem Term.denote_booleanCond_same (i : Interpretation) (c : Context) (test branch : Term)
+    (type : SemanticType) {predicate} (known : test.denote i c .boolean = some predicate) :
+    (Term.primitive .booleanCond [test, branch, branch]).denote i c type =
+      branch.denote i c type := by
+  change (do
+    let p ← test.denote i c .boolean
+    let a ← branch.denote i c type
+    let b ← branch.denote i c type
+    pure fun ρ ↦ cond (p ρ) (a ρ) (b ρ)) = _
+  rw [known]
+  cases branch.denote i c type with
+  | none => rfl
+  | some value =>
+    exact congrArg some (funext fun env ↦ Bool.cond_self (predicate env) (value env))
+
+/-- A pure computation applies the monad's unit to the value at each environment. -/
+theorem Term.denote_monadPure (i : Interpretation) (c : Context) (term : Term)
+    (type : SemanticType) :
+    (Term.primitive .monadPure [term]).denote i c (.monadic type) =
+      (term.denote i c type).map fun value env ↦ i.monadInstance.pure (value env) := by
+  change (do
+    let value ← term.denote i c type
+    pure fun env ↦ i.monadInstance.pure (value env)) = _
+  cases term.denote i c type <;> rfl
+
 /-- A canonical rational literal denotes the rational number in every context. -/
 theorem Term.denote_ofRat (i : Interpretation) (c : Context) (q : Rat) :
     (Term.ofRat q).denote i c .rational = some (fun _ => q) := by

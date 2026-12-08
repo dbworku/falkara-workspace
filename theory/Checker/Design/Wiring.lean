@@ -419,13 +419,13 @@ def Grammar.productOf (grammar : Grammar) : List Lean.Expr → Option Lean.Expr
 
 /-- Gives the selections of the components of a right-nested product of a number of components that
 a selection gives. -/
-def Selection.componentsOf : Nat → Selection → List Selection
+@[expose] def Selection.componentsOf : Nat → Selection → List Selection
   | 0, _ => []
   | 1, product => [product]
   | count + 2, product => .first product :: Selection.componentsOf (count + 1) (.second product)
 
 /-- Gives the right-nested pair of selections, the selection itself for one, and none for none. -/
-def Selection.pairOf : List Selection → Option Selection
+@[expose] def Selection.pairOf : List Selection → Option Selection
   | [] => none
   | [selection] => some selection
   | selection :: rest => (Selection.pairOf rest).map (.pair selection)

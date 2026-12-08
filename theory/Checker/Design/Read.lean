@@ -213,9 +213,60 @@ where
   loop : Nat → List Design.Box → List Design.Box → List Design.Box × List Design.Box
     | 0, placed, remaining => (placed, remaining)
     | fuel + 1, placed, remaining =>
-      let ready := remaining.filter fun box ↦ design.wires.all fun wire ↦
+      let (ready, blocked) := remaining.partition fun box ↦ design.wires.all fun wire ↦
         wire.to.box != box.id || placed.any (·.id == wire.from.box)
       if ready.isEmpty then (placed, remaining)
-      else loop fuel (placed ++ ready) (remaining.filter (!ready.contains ·))
+      else loop fuel (placed ++ ready) blocked
+
+/-- Every scheduled box after the seeded inputs and delays follows the sources of all its wires. -/
+def Design.Topological (design : Design) (seeds order : List Design.Box) : Prop :=
+  ∀ box ∈ order, box ∈ seeds ∨ ∃ before after, order = before ++ box :: after ∧
+    ∀ wire ∈ design.wires, wire.to.box = box.id → ∃ source ∈ before, source.id = wire.from.box
+
+/-- One round may append all boxes whose predecessors were placed in earlier rounds. -/
+private theorem Design.Topological.append_ready {design : Design} {seeds placed batch}
+    (old : design.Topological seeds placed)
+    (ready : ∀ b ∈ batch, ∀ w ∈ design.wires, w.to.box = b.id →
+      ∃ source ∈ placed, source.id = w.from.box) : design.Topological seeds (placed ++ batch) := by
+  intro b member
+  rcases List.mem_append.mp member with earlier | new
+  · rcases old b earlier with seed | ⟨pre, post, rfl, wires⟩
+    · exact Or.inl seed
+    · exact Or.inr ⟨pre, post ++ batch, by simp, wires⟩
+  · obtain ⟨pre, post, split⟩ := List.append_of_mem new
+    refine Or.inr ⟨placed ++ pre, post, by rw [split, List.append_assoc], ?_⟩
+    intro wire member enters
+    obtain ⟨source, known, id⟩ := ready b new wire member enters
+    exact ⟨source, List.mem_append_left _ known, id⟩
+
+/-- Each round preserves both the dependency order and the set of boxes still to be placed. -/
+private theorem Design.orderOf_loop {design : Design} {seeds : List Design.Box} (fuel : Nat)
+    (placed pending : List Design.Box) (ordered : design.Topological seeds placed) :
+    let (done, blocked) := Design.orderOf.loop design fuel placed pending
+    design.Topological seeds done ∧ ∀ b, b ∈ done ++ blocked ↔ b ∈ placed ++ pending := by
+  induction fuel generalizing placed pending with
+  | zero => exact ⟨ordered, fun _ ↦ Iff.rfl⟩
+  | succ fuel ih =>
+    simp only [Design.orderOf.loop, List.partition_eq_filter_filter]
+    split
+    · exact ⟨ordered, fun _ ↦ Iff.rfl⟩
+    · have ordered' := ordered.append_ready (batch := pending.filter fun box ↦
+          design.wires.all fun w ↦ w.to.box != box.id || placed.any (·.id == w.from.box)) (by
+          intro box hb w hw enters
+          have h := List.all_eq_true.mp (List.mem_filter.mp hb).2 w hw
+          simpa [enters, List.any_eq_true] using h)
+      obtain ⟨topology, members⟩ := ih _ (pending.filter _) ordered'
+      refine ⟨topology, fun b ↦ ?_⟩
+      rw [members]
+      simp only [List.mem_append, List.mem_filter]
+      grind
+
+/-- Every scheduled box has its predecessors, and every unseeded box occurs in the order or in
+the list of blocked boxes. -/
+theorem Design.topological_orderOf (design : Design) (seeds : List Design.Box) :
+    let (done, blocked) := design.orderOf seeds
+    design.Topological seeds done ∧ ∀ b, b ∈ done ++ blocked ↔
+      b ∈ seeds ++ design.boxes.filter (!seeds.contains ·) :=
+  Design.orderOf_loop design.boxes.length seeds _ (fun _ h ↦ Or.inl h)
 
 end Translator

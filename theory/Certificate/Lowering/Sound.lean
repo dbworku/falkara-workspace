@@ -243,16 +243,6 @@ def Lowers (lowering : Effect.TermContext) (block : Bool) (term : Term) (body : 
       ∀ scope, Effect.ownNames scope term → name ∉ scope) ∧
     Sound host representation lowering term (Effect.expressionOf body)
 
-end Translator.Certificate
-
-namespace Translator.Certificate
-
-open Core hiding Value
-open JavaScript
-
-variable {interpretation : Interpretation} (host : Host)
-  (representation : Representation interpretation)
-
 /-- The same names before a list and before a larger list give a larger list. -/
 private theorem append_subset_append {front s₁ s₂ : List String} (sub : s₁ ⊆ s₂) :
     front ++ s₁ ⊆ front ++ s₂ :=

@@ -86,7 +86,8 @@ theorem assumption_compare {primitive : Primitive} (domain : SemanticType)
     (f : domain.Denotation interpretation.types → domain.Denotation interpretation.types → Bool)
     (agrees : ∀ (x y : domain.Denotation interpretation.types) lv rv,
       Represents host representation domain lv x → Represents host representation domain rv y →
-      JavaScript.compare? operator lv rv = some (f x y))
+      JavaScript.compare? operator lv rv = some (f x y) := by
+      rintro _ _ _ _ ⟨⟩ ⟨⟩; rfl)
     (notLit : primitive ≠ .rationalLiteral := by decide)
     (ruled : ∃ trust, Effect.rule primitive =
       .implemented (.binary operator (.argument 0) (.argument 1)) trust := by exact ⟨_, rfl⟩)
@@ -271,16 +272,6 @@ theorem findsIndex_of_forall₂ {item : SemanticType} {callback whole : Value}
           called value x represents [.number index, whole])
         rfl (by simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using foundRest),
         by simpa [holds] using List.Forall₂.cons represents prefixRepresents⟩
-
-end Translator.Certificate
-
-namespace Translator.Certificate
-
-open Core hiding Value
-open JavaScript
-
-variable {interpretation : Interpretation} (host : Host)
-  (representation : Representation interpretation)
 
 /-- The assumptions of the operations on booleans, strings, lists and natural numbers. -/
 private theorem assumption_of_data {primitive : Primitive} (h : primitive ∈ Effect.dataPrimitives) :
@@ -488,72 +479,74 @@ private theorem assumption_of_numericComparison {primitive : Primitive}
   simp only [Effect.numericComparisons, List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · apply assumption_compare host representation .integer .strictEquals
-      (fun (a b : ℤ) ↦ decide (a = b))
+  · refine assumption_compare host representation .integer .strictEquals
+      (fun (a b : ℤ) ↦ decide (a = b)) ?_
     rintro (a b : ℤ) _ _ ⟨rfl, _⟩ ⟨rfl, _⟩
     cases a <;> cases b <;> simp [Value.ofInt, compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
     omega
-  · apply assumption_compare host representation .integer .strictNotEquals
-      (fun (a b : ℤ) ↦ decide (a ≠ b))
+  · refine assumption_compare host representation .integer .strictNotEquals
+      (fun (a b : ℤ) ↦ decide (a ≠ b)) ?_
     rintro (a b : ℤ) _ _ ⟨rfl, _⟩ ⟨rfl, _⟩
     cases a <;> cases b <;> simp [Value.ofInt, compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
     omega
-  · apply assumption_compare host representation .integer .lessThan
-      (fun (a b : ℤ) ↦ decide (a < b))
+  · refine assumption_compare host representation .integer .lessThan
+      (fun (a b : ℤ) ↦ decide (a < b)) ?_
     rintro (a b : ℤ) _ _ ⟨rfl, _⟩ ⟨rfl, _⟩
     cases a <;> cases b <;> simp [Value.ofInt, compare?] <;> omega
-  · apply assumption_compare host representation .integer .lessEqual
-      (fun (a b : ℤ) ↦ decide (a ≤ b))
+  · refine assumption_compare host representation .integer .lessEqual
+      (fun (a b : ℤ) ↦ decide (a ≤ b)) ?_
     rintro (a b : ℤ) _ _ ⟨rfl, _⟩ ⟨rfl, _⟩
     cases a <;> cases b <;> simp [Value.ofInt, compare?] <;> omega
-  · apply assumption_compare host representation .uint8 .strictEquals
+  · exact assumption_compare host representation .uint8 .strictEquals
       (fun (a b : UInt8) ↦ decide (a = b))
-    rintro (a b : UInt8) _ _ ⟨⟩ ⟨⟩
-    simpa [compare?, strictlyEqual?, Bool.beq_eq_decide_eq] using
-      (UInt8.toNat_inj (a := a) (b := b))
-  · apply assumption_compare host representation .uint8 .strictNotEquals
+  · exact assumption_compare host representation .uint8 .strictNotEquals
       (fun (a b : UInt8) ↦ decide (a ≠ b))
-    rintro (a b : UInt8) _ _ ⟨⟩ ⟨⟩
-    simpa [compare?, strictlyEqual?, Bool.beq_eq_decide_eq] using
-      (UInt8.toNat_inj (a := a) (b := b))
-  · apply assumption_compare host representation .uint8 .lessThan
+  · exact assumption_compare host representation .uint8 .lessThan
       (fun (a b : UInt8) ↦ decide (a < b))
-    rintro (a b : UInt8) _ _ ⟨⟩ ⟨⟩
-    rfl
-  · apply assumption_compare host representation .uint8 .lessEqual
+  · exact assumption_compare host representation .uint8 .lessEqual
       (fun (a b : UInt8) ↦ decide (a ≤ b))
-    rintro (a b : UInt8) _ _ ⟨⟩ ⟨⟩
-    rfl
-  · apply assumption_compare host representation .uint32 .strictEquals
+  · exact assumption_compare host representation .uint32 .strictEquals
       (fun (a b : UInt32) ↦ decide (a = b))
-    rintro (a b : UInt32) _ _ ⟨⟩ ⟨⟩
-    simpa [compare?, strictlyEqual?, Bool.beq_eq_decide_eq] using
-      (UInt32.toNat_inj (a := a) (b := b))
-  · apply assumption_compare host representation .uint32 .strictNotEquals
+  · exact assumption_compare host representation .uint32 .strictNotEquals
       (fun (a b : UInt32) ↦ decide (a ≠ b))
-    rintro (a b : UInt32) _ _ ⟨⟩ ⟨⟩
-    simpa [compare?, strictlyEqual?, Bool.beq_eq_decide_eq] using
-      (UInt32.toNat_inj (a := a) (b := b))
-  · apply assumption_compare host representation .uint32 .lessThan
+  · exact assumption_compare host representation .uint32 .lessThan
       (fun (a b : UInt32) ↦ decide (a < b))
-    rintro (a b : UInt32) _ _ ⟨⟩ ⟨⟩
-    rfl
-  · apply assumption_compare host representation .uint32 .lessEqual
+  · exact assumption_compare host representation .uint32 .lessEqual
       (fun (a b : UInt32) ↦ decide (a ≤ b))
-    rintro (a b : UInt32) _ _ ⟨⟩ ⟨⟩
-    rfl
-  · apply assumption_compare host representation .float .strictEquals
+  · exact assumption_compare host representation .float .strictEquals
       (fun (a b : Float) ↦ a == b)
-    rintro _ _ _ _ ⟨⟩ ⟨⟩; rfl
-  · apply assumption_compare host representation .float .strictNotEquals
+  · exact assumption_compare host representation .float .strictNotEquals
       (fun (a b : Float) ↦ a != b)
-    rintro _ _ _ _ ⟨⟩ ⟨⟩; rfl
-  · apply assumption_compare host representation .float .lessThan
+  · exact assumption_compare host representation .float .lessThan
       (fun (a b : Float) ↦ decide (a < b))
-    rintro _ _ _ _ ⟨⟩ ⟨⟩; rfl
-  · apply assumption_compare host representation .float .lessEqual
+  · exact assumption_compare host representation .float .lessEqual
       (fun (a b : Float) ↦ decide (a ≤ b))
-    rintro _ _ _ _ ⟨⟩ ⟨⟩; rfl
+
+/-- A rule at a fixed signature needs its computation proof only at that signature. All other
+requested result types and all nonempty lists of type arguments are refused. -/
+private theorem assumption_fixed {primitive : Primitive} {result : SemanticType}
+    {domains : SemanticTypes}
+    {operation : domains.Denotation interpretation.types (result.Denotation interpretation.types)}
+    (signature : primitive.numericSignature? interpretation.types =
+      some ⟨result, domains, operation⟩)
+    (fixed : ∀ inferred type, primitive.signature? interpretation inferred type =
+      primitive.numericAt? interpretation.types inferred type)
+    (ordinary : primitive ≠ .rationalLiteral)
+    (computes : ∀ env, ComputesOp host representation primitive env domains result operation []) :
+    Assumption host representation primitive := by
+  simp only [Assumption, ordinary, ↓reduceIte]
+  intro inferred type ds op h env
+  rw [fixed] at h
+  cases inferred with
+  | cons => contradiction
+  | nil =>
+    simp only [Primitive.numericAt?, signature, bind, Option.bind] at h
+    split at h
+    · rename_i same
+      subst type
+      cases h
+      exact computes env
+    · contradiction
 
 /-- Binary64 arithmetic, width-preserving conversions and lengths satisfy their rules. -/
 private theorem assumption_of_numericOperation {primitive : Primitive}
@@ -563,19 +556,11 @@ private theorem assumption_of_numericOperation {primitive : Primitive}
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
-    intro inferred type _ _ h environment
-    cases inferred <;> cases type <;> cases h
-  · rintro _ _ ⟨_, le, rfl⟩ _ _ ⟨_, re, rfl⟩ _ w
-    cases writes_eq (primitive := .floatAdd) rfl w
-    exact ⟨_, .floatArithmetic le re rfl, rfl⟩
-  · rintro _ _ ⟨_, le, rfl⟩ _ _ ⟨_, re, rfl⟩ _ w
-    cases writes_eq (primitive := .floatSub) rfl w
-    exact ⟨_, .floatArithmetic le re rfl, rfl⟩
-  · rintro _ _ ⟨_, le, rfl⟩ _ _ ⟨_, re, rfl⟩ _ w
-    cases writes_eq (primitive := .floatMul) rfl w
-    exact ⟨_, .floatArithmetic le re rfl, rfl⟩
-  · rintro _ _ ⟨_, le, rfl⟩ _ _ ⟨_, re, rfl⟩ _ w
-    cases writes_eq (primitive := .floatDiv) rfl w
+    apply assumption_fixed host representation rfl (by intro xs type; cases xs <;> rfl) (by decide)
+    intro environment
+  all_goals try
+    rintro _ _ ⟨_, le, rfl⟩ _ _ ⟨_, re, rfl⟩ _ w
+    cases writes_eq (writes := w) rfl
     exact ⟨_, .floatArithmetic le re rfl, rfl⟩
   · rintro _ x ⟨_, e, rfl⟩ _ w
     cases writes_eq (primitive := .floatNegate) rfl w
@@ -638,6 +623,22 @@ private theorem byte_of_number {environment : Environment} {expression : TypeScr
   rw [mask]
   exact congrArg some (signedWord_byte n.toUInt8)
 
+/-- Bitwise operators return a signed word. A byte result is already nonnegative, and the
+unsigned shift by zero recovers a 32-bit result, including one with its high bit set. -/
+private theorem evaluates_bitwise {environment : Environment} {left right : TypeScript.Expression}
+    {a b : Value} {operator : TypeScript.BinaryOperator} {bits : Nat}
+    (le : Evaluates host environment left a) (re : Evaluates host environment right b)
+    (result : bitwise? operator a b = some (.signedWord bits)) :
+    (∀ x : UInt8, bits = x.toNat →
+      Evaluates host environment (.binary operator left right) (.number x.toNat)) ∧
+    (∀ x : UInt32, bits = x.toNat → Evaluates host environment
+      (.binary .unsignedShiftRight (.binary operator left right) (.literal (.number 0)))
+      (.number x.toNat)) := by
+  constructor <;> rintro x rfl
+  · exact .bitwise le re (result.trans (congrArg some (signedWord_byte x)))
+  · exact unsigned_of_word host (.bitwise le re result)
+      ((Value.word32?_signedWord x.toNat).trans (congrArg some (Nat.mod_eq_of_lt x.toNat_lt)))
+
 /-- The low-word projections realize the word operators on represented arguments. -/
 private theorem assumption_of_word {primitive : Primitive}
     (member : primitive ∈ Effect.wordOperations) :
@@ -645,56 +646,35 @@ private theorem assumption_of_word {primitive : Primitive}
   simp only [Effect.wordOperations, List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
-    intro inferred type _ _ h environment
-    cases inferred <;> cases type <;> cases h
+    apply assumption_fixed host representation rfl (by intro xs type; cases xs <;> rfl) (by decide)
+    intro environment
   · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
     cases writes_eq (primitive := .uint8And) rfl w
-    have bits : bitwise? .bitwiseAnd (.number x.toNat) (.number y.toNat) =
-        some (.signedWord ((x &&& y).toNat)) := by
-      simp [bitwise?, Value.word32?, UInt8.toNat_and]
-    rw [signedWord_byte] at bits
-    exact ⟨_, .bitwise le re bits, rfl⟩
+    refine ⟨_, (evaluates_bitwise host le re ?_).1 (x &&& y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt8.toNat_and]
   · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
     cases writes_eq (primitive := .uint8Or) rfl w
-    have bits : bitwise? .bitwiseOr (.number x.toNat) (.number y.toNat) =
-        some (.signedWord ((x ||| y).toNat)) := by
-      simp [bitwise?, Value.word32?, UInt8.toNat_or]
-    rw [signedWord_byte] at bits
-    exact ⟨_, .bitwise le re bits, rfl⟩
+    refine ⟨_, (evaluates_bitwise host le re ?_).1 (x ||| y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt8.toNat_or]
   · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
     cases writes_eq (primitive := .uint8Xor) rfl w
-    have bits : bitwise? .bitwiseExclusiveOr (.number x.toNat) (.number y.toNat) =
-        some (.signedWord ((x ^^^ y).toNat)) := by
-      simp [bitwise?, Value.word32?, UInt8.toNat_xor]
-    rw [signedWord_byte] at bits
-    exact ⟨_, .bitwise le re bits, rfl⟩
+    refine ⟨_, (evaluates_bitwise host le re ?_).1 (x ^^^ y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt8.toNat_xor]
   · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
     cases writes_eq (primitive := .uint32And) rfl w
-    have bits : bitwise? .bitwiseAnd (.number x.toNat) (.number y.toNat) =
-        some (.signedWord ((x &&& y).toNat)) := by
-      simp [bitwise?, Value.word32?, Nat.mod_eq_of_lt x.toNat_lt,
-        Nat.mod_eq_of_lt y.toNat_lt, UInt32.toNat_and]
-    have residue := Value.word32?_signedWord (x &&& y).toNat
-    rw [Nat.mod_eq_of_lt (x &&& y).toNat_lt] at residue
-    exact ⟨_, unsigned_of_word host (.bitwise le re bits) residue, rfl⟩
+    refine ⟨_, (evaluates_bitwise host le re ?_).2 (x &&& y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt32.toNat_and,
+        Nat.mod_eq_of_lt x.toNat_lt, Nat.mod_eq_of_lt y.toNat_lt]
   · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
     cases writes_eq (primitive := .uint32Or) rfl w
-    have bits : bitwise? .bitwiseOr (.number x.toNat) (.number y.toNat) =
-        some (.signedWord ((x ||| y).toNat)) := by
-      simp [bitwise?, Value.word32?, Nat.mod_eq_of_lt x.toNat_lt,
-        Nat.mod_eq_of_lt y.toNat_lt, UInt32.toNat_or]
-    have residue := Value.word32?_signedWord (x ||| y).toNat
-    rw [Nat.mod_eq_of_lt (x ||| y).toNat_lt] at residue
-    exact ⟨_, unsigned_of_word host (.bitwise le re bits) residue, rfl⟩
+    refine ⟨_, (evaluates_bitwise host le re ?_).2 (x ||| y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt32.toNat_or,
+        Nat.mod_eq_of_lt x.toNat_lt, Nat.mod_eq_of_lt y.toNat_lt]
   · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
     cases writes_eq (primitive := .uint32Xor) rfl w
-    have bits : bitwise? .bitwiseExclusiveOr (.number x.toNat) (.number y.toNat) =
-        some (.signedWord ((x ^^^ y).toNat)) := by
-      simp [bitwise?, Value.word32?, Nat.mod_eq_of_lt x.toNat_lt,
-        Nat.mod_eq_of_lt y.toNat_lt, UInt32.toNat_xor]
-    have residue := Value.word32?_signedWord (x ^^^ y).toNat
-    rw [Nat.mod_eq_of_lt (x ^^^ y).toNat_lt] at residue
-    exact ⟨_, unsigned_of_word host (.bitwise le re bits) residue, rfl⟩
+    refine ⟨_, (evaluates_bitwise host le re ?_).2 (x ^^^ y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt32.toNat_xor,
+        Nat.mod_eq_of_lt x.toNat_lt, Nat.mod_eq_of_lt y.toNat_lt]
   · rintro _ (n : Nat) ⟨_, e, rfl, _⟩ _ w
     cases writes_eq (primitive := .uint8OfNatural) rfl w
     exact ⟨_, byte_of_number host e, rfl⟩
@@ -752,8 +732,8 @@ private theorem assumption_of_buffer {primitive : Primitive}
   simp only [Effect.bufferOperations, List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl | rfl | rfl
   all_goals
-    intro inferred type _ _ h environment
-    cases inferred <;> cases type <;> cases h
+    apply assumption_fixed host representation rfl (by intro xs type; cases xs <;> rfl) (by decide)
+    intro environment
   · rintro _ w
     cases writes_eq (primitive := .byteArrayEmpty) rfl w
     exact ⟨_, .method .symbol rfl .nil (.intrinsic .uint8ArrayOf), rfl,
@@ -782,8 +762,8 @@ private theorem assumption_of_exactInteger {primitive : Primitive}
   simp only [Effect.exactIntegerOperations, List.mem_cons, List.not_mem_nil, or_false] at member
   rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
-    intro inferred type _ _ h environment
-    cases inferred <;> cases type <;> cases h
+    apply assumption_fixed host representation rfl (by intro xs type; cases xs <;> rfl) (by decide)
+    intro environment
   · rintro _ (x : Int) ⟨_, e, rfl, bound⟩ _ w
     cases writes_eq (primitive := .integerNegate) rfl w
     have negated : (0 - x).natAbs < 2 ^ 53 := by simpa using bound
