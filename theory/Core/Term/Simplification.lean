@@ -39,7 +39,7 @@ namespace Translator.Core
 copies to every place that reads it. -/
 def Term.atomic : Term → Bool
   | .bound _ | .sample _ | .natural _ | .number _ | .numeral .. | .character _ | .text _ | .unit
-  | .global _ [] => true
+  | .global _ [] | .primitive .booleanTrue [] | .primitive .booleanFalse [] => true
   | _ => false
 
 /-- Tells whether a term is atomic or a projection of a copyable term, which a simplification copies
@@ -118,6 +118,8 @@ structure Simplification where
   inlining : List Reference := []
   /-- The value of known components of every variable around the term that binds one. -/
   known : List (String × Term) := []
+  /-- Whether the current subterm belongs to a bounded numeric kernel. -/
+  inKernel : Bool := false
 
 /-- Gives the simplification under binders of names, which forgets every variable that the names
 hide and every value that reads one. -/
@@ -176,6 +178,59 @@ def Simplification.project? (simplification : Simplification) (projection : Term
     (simplification.inline? reference arguments).bind (·.project? projection)
   | whole => ((simplification.structure? whole).getD whole).project? projection
 
+/-- Expand a fold over a small literal range, keeping the ordinary loop for dynamic bounds.
+The application of a lambda uses the same capture checks as other beta reductions. -/
+private def unrollRange? : List Term → Option Term
+  | [.number start, .number stop, .number stride, initial, .lambda binders body _] => do
+    if stride = 0 then return initial
+    let count := (stop - start + stride - 1) / stride
+    guard (count ≤ 32)
+    (List.range' start count stride).foldlM
+      (fun state i ↦ Term.beta? binders body [state, .number i]) initial
+  | _ => none
+
+/-- Static parameters select a branch or bound a loop. A numeric literal used as an ordinary
+operand is common in generated graphs and does not justify duplicating the called function. -/
+private def staticControl (functions : Reference → Option (List String × Term))
+    (reference : Reference) (arguments : List Term) : Bool := Id.run do
+  let some (params, body) := functions reference | return false
+  let static := (params.zip arguments).filterMap fun (name, value) ↦ match value with
+    | .primitive .booleanTrue [] | .primitive .booleanFalse [] => some name
+    | .number n => if n ≤ 32 then some name else none
+    | _ => none
+  if static.isEmpty then return false
+  return (body.collect (fun _ term ↦ match term with
+    | .primitive .booleanCond [.bound name, _, _] => [name]
+    | .primitive .naturalEquals [.bound name, .number _]
+    | .primitive .naturalLessThan [.bound name, .number _]
+    | .primitive .forRangeFold [_, .bound name, _, _, _] => [name]
+    | _ => []) []).any static.contains
+
+private def kernelCall : Term → Bool
+  | .primitive op _ => match op with
+    | .forRangeFold | .whileState | .whileResult | .foldFloat64Rows | .scatterInt32
+    | .buildFloat64Array | .buildFloat32Array | .buildUint8Array | .buildInt32Array
+    | .buildUint32Array | .foldByteExits => true
+    | _ => false
+  | _ => false
+
+/-- Inline a local function only where every use is a fully applied call. Renamed or
+escaping closures retain their lexical binding and identity. -/
+private def inlineLocalCalls? (inKernel : Bool) (name : String) (value body : Term) : Option Term := do
+  let .lambda binders _ _ := value | none
+  guard (inKernel || !(body.collect (fun _ t ↦ if kernelCall t then [()] else []) []).isEmpty)
+  let free := value.collect (fun bound t ↦ match t with
+    | .bound n | .sample n => if bound.contains n then [] else [n]
+    | _ => []) []
+  guard (!(body.names false).any free.contains)
+  let uses := body.collect (fun bound t ↦
+    if bound.contains name then [] else match t with
+      | .bound n => if n == name then [false] else []
+      | .call (.bound f) args => if f == name && args.length == binders.length then [true] else []
+      | _ => []) []
+  guard (uses.count true == uses.count false)
+  return body.substitute [(name, value)]
+
 /-- Gives the simplification of a term, with fuel for every step: a binding of an atomic value
 copies the value, a binding that its body leaves unread is dropped, the projection of a whole of
 known components is the component, the function applied at once is its body, a choice between one
@@ -186,9 +241,15 @@ def Term.simplify (simplification : Simplification) : Nat → Term → Term
   | fuel + 1, term =>
     let again := fun (inner : Simplification) ↦ Term.simplify inner fuel
     match term with
+    | .bind name (.primitive .whileState args) (.element (.bound read) i) =>
+      if name == read then
+        again simplification (.primitive .whileResult
+          (args ++ [.lambda [⟨.name name, none⟩] (.element (.bound name) i)]))
+      else term
     | .bind given value body =>
       let value := again simplification value
-      if value.atomic && !(body.names false).any value.mentions then
+      if let some expanded := inlineLocalCalls? simplification.inKernel given value body then again simplification expanded
+      else if value.atomic && !(body.names false).any value.mentions then
         again simplification (body.substitute [(given, value)])
       else
         let inner := simplification.under [given]
@@ -196,10 +257,12 @@ def Term.simplify (simplification : Simplification) : Nat → Term → Term
         let body := again { inner with known := known.map (given, ·) ++ inner.known } body
         if body.mentions given then .bind given value body else body
     | term =>
-      let term := term.descend fun bound sub _ ↦ again (simplification.under bound) sub
+      let nested := if kernelCall term then { simplification with inKernel := true } else simplification
+      let term := term.descend fun bound sub _ ↦ again (nested.under bound) sub
       match term with
       | .global reference arguments =>
-        if arguments.any (simplification.structure? · |>.isSome) then
+        if arguments.any (fun arg ↦ (simplification.structure? arg).isSome) ||
+            staticControl simplification.functions reference arguments then
           match simplification.inline? reference arguments with
           | some inlined =>
             again { simplification with inlining := reference :: simplification.inlining } inlined
@@ -209,10 +272,71 @@ def Term.simplify (simplification : Simplification) : Nat → Term → Term
         let simplified := match term with
           | .field whole _ | .element whole _ => simplification.project? term whole
           | .call (.lambda binders body _) arguments => Term.beta? binders body arguments
+          | .primitive .booleanCond [.primitive .booleanTrue [], yes, _] => some yes
+          | .primitive .booleanCond [.primitive .booleanFalse [], _, no] => some no
+          | .primitive .forRangeFold args => unrollRange? args
+          | .primitive .naturalLessThan [.number a, .number b] =>
+            some (.primitive (if a < b then .booleanTrue else .booleanFalse) [])
+          | .primitive .naturalEquals [.number a, .number b] =>
+            some (.primitive (if a == b then .booleanTrue else .booleanFalse) [])
           | .primitive .booleanCond [_, whenTrue, whenFalse] =>
             if whenTrue == whenFalse then some whenTrue else none
           | _ => none
         (simplified.map (again simplification)).getD term
+
+private def packFields : List Term → Term
+  | [] => .unit
+  | [field] => field
+  | field :: rest => .pair none field (packFields rest)
+
+private def unpackFields (whole : Term) : List String → List (String × Term)
+  | [] => []
+  | [name] => [(name, whole)]
+  | name :: rest => (name, .element whole 0) :: unpackFields (.element whole 1) rest
+
+/-- Convert only structurally visible record returns, preserving evaluation order and branches. -/
+private def packReturn (ref : Reference) (names : List String) : Term → Option Term
+  | .construct made none fields => do
+    guard (made == ref && fields.map (·.1) == names)
+    return packFields (fields.map (·.2))
+  | .bind n v rest => .bind n v <$> packReturn ref names rest
+  | .primitive .booleanCond [c, yes, no] => do
+    return .primitive .booleanCond [c, ← packReturn ref names yes, ← packReturn ref names no]
+  | _ => none
+
+/-- A callback receives the state as scalar fields. Reconstructing its source record in the
+core keeps arbitrary reads well typed. The simplifier removes the constructor at projections. -/
+private def recordCallback (ref : Reference) (names : List String) (packs : Bool) :
+    Term → Option Term
+  | .lambda (binder@⟨.name name, _⟩ :: more) body _ => do
+    let asRecord := Term.construct ref none (unpackFields (.bound name) names)
+    let body := body.substitute [(name, asRecord)]
+    return .lambda ({binder with type := none} :: more)
+      (← if packs then packReturn ref names body else some body)
+  | _ => none
+
+/-- Use a tuple of fields for the private state of a fold over a plain record. Only the
+structural constructors whose generated function returns its fields unchanged are eligible. -/
+def Term.scalarizeRecords (records : List Reference) (term : Term) : Term :=
+  if records.isEmpty then term else term.rewrite (fun _ sub ↦ do
+    let .primitive p args := sub | none
+    let (seed, update, readers) ← match p with
+      | .forRangeFold => some (3, 4, [])
+      | .whileState => some (1, 3, [2])
+      | .whileResult => some (1, 3, [2, 4])
+      | .foldByteExits => some (1, 3, [2, 4])
+      | _ => none
+    let .construct ref none fields ← args[seed]? | none
+    guard (records.contains ref && !fields.isEmpty)
+    let names := fields.map (·.1)
+    let step ← recordCallback ref names true (← args[update]?)
+    let args := (args.set seed (packFields (fields.map (·.2)))).set update step
+    let args ← readers.foldlM (fun xs i ↦ do
+      return xs.set i (← recordCallback ref names false (← xs[i]?))) args
+    let loop := Term.primitive p args
+    if p == .whileResult || p == .foldByteExits then return loop
+    let name := freshIn (sub.names true ++ sub.names false) "finalState"
+    return .bind name loop (.construct ref none (unpackFields (.bound name) names))) []
 
 /-- Gives the simplification of a term until it holds still, for at most a number of rounds, given
 the parameters and the term of every function of the theory that it may inline. -/

@@ -96,6 +96,24 @@ def reservedNamesOf (context : Context) (reference : Core.Reference)
   let channels := (signatureOf context typeParameters monad signature).channels.flatten
   reservedOf form (valueNameOf reference) channels
 
+/-- Place a tail loop following immutable initializers in a lexical block. Its bindings remain
+local even when a preceding initializer reads the same name. -/
+def tailStatements : List TypeScript.Statement → List TypeScript.Statement
+  | [.return (.call (.parenthesized (.arrow [] [] .inline none (.block body))) [])] => [.scope body]
+  | .constant d false name ty value :: rest =>
+    .constant d false name ty value :: tailStatements rest
+  | other => other
+
+/-- Remove the zero-argument arrow surrounding a block in tail position. Its lexical declarations
+may move into the exported function only when they do not redeclare a parameter. -/
+def tailBody (parameters : List String) (body : TypeScript.Body) : TypeScript.Body :=
+  match body with
+  | .expression (.call (.parenthesized (.arrow [] [] .inline none (.block statements))) []) =>
+    if statements.any (fun s ↦ s.declaredName?.any parameters.contains) then body
+    else .block statements
+  | .block statements => .block (tailStatements statements)
+  | _ => body
+
 /-- Gives the implementation of a function of the core with a body, which carries its signature
 itself, given the bundled structures of its module and the functions that the modules of the
 package declare, by their modules and their names, or refuses where the body names fewer
@@ -159,7 +177,7 @@ def implementationOf (context : Context) (bundles : List Core.Reference)
           match body.parameters with
           | [param] => unitBodyOf param (body.term.mentions param) loweredBody
           | _ => loweredBody
-        else loweredBody
+        else tailBody body.parameters loweredBody
       pure (.constant (some (documentationOf documentation)) true name none
         (.arrow generics written .lines (some resultType) finalBody))
 

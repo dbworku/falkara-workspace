@@ -457,13 +457,13 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Written as: `((array: Uint8Array, index: number, value: number): Uint8Array => {
   if (index < array.length) {
   const copy = array.slice();
-  copy.set([value], index);
+  copy[index] = value;
   return copy;
   } else {
   return array;
   }
   })($0, $1, $2)`
-- Assumes: a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end
+- Assumes: a copy of `a` via `slice()` with `copy[i] = c` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.byteArray`, `Falkara.Translation.Vectors.byteArrays`
 
 ### `floatArrayPush`
@@ -479,18 +479,18 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Written as: `((array: Float64Array, index: number, value: number): Float64Array => {
   if (index < array.length) {
   const copy = array.slice();
-  copy.set([value], index);
+  copy[index] = value;
   return copy;
   } else {
   return array;
   }
   })($0, $1, $2)`
-- Assumes: a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end
+- Assumes: a copy of `a` via `slice()` with `copy[i] = c` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.floatArray`, `Falkara.Translation.Vectors.floatArrays`
 
 ### `arrayGet`
 
-- Read from: `GetElem?.getElem!` at `Array`
+- Read from: `Array.getD`, `GetElem?.getElem!` at `Array`
 - Written as: `$0[$1] ?? $2`
 - Assumes: `xs[i] ?? d` is the element of the array `xs` at `i`, where no element is `null` or `undefined`, and the default `d` of its elements where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.arrayGet`
@@ -1039,6 +1039,398 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
 - Read from: `Array.size`
 - Written as: `$0.length`
 - Vectors: `Falkara.Translation.Vectors.arrayGet`
+
+### `floatFround`
+
+- Read from: `Falkara.Kernel.fround`
+- Written as: `globalThis.Math.fround($0)`
+- Assumes: Math.fround
+- Vectors: `Falkara.Translation.Vectors.roundedFloats`
+
+### `floatTrunc`
+
+- Read from: `Falkara.Kernel.trunc`
+- Written as: `globalThis.Math.trunc($0)`
+- Assumes: Math.trunc
+- Vectors: `Falkara.Translation.Vectors.integralFloats`
+
+### `floatIsFinite`
+
+- Read from: `Float.isFinite`
+- Written as: `globalThis.Number.isFinite($0)`
+- Assumes: Number.isFinite
+- Vectors: `Falkara.Translation.Vectors.integralFloats`
+
+### `floatIsInteger`
+
+- Read from: `Falkara.Kernel.isInteger`
+- Written as: `globalThis.Number.isInteger($0)`
+- Assumes: Number.isInteger
+- Vectors: `Falkara.Translation.Vectors.integralFloats`
+
+### `floatIsSafeInteger`
+
+- Read from: `Falkara.Kernel.isSafeInteger`
+- Written as: `globalThis.Number.isSafeInteger($0)`
+- Assumes: Number.isSafeInteger
+- Vectors: `Falkara.Translation.Vectors.integralFloats`
+
+### `uint32Clz`
+
+- Read from: `Falkara.Kernel.clz32`
+- Written as: `globalThis.Math.clz32($0)`
+- Assumes: Math.clz32
+- Vectors: `Falkara.Translation.Vectors.signedWords`
+
+### `floatToFloat32`
+
+- Read from: `Float.toFloat32`
+- Written as: `globalThis.Math.fround($0)`
+- Assumes: Math.fround
+- Vectors: `Falkara.Translation.Vectors.builtFloats`
+
+### `float32ToFloat`
+
+- Read from: `Float32.toFloat`
+- Written as: `$0`
+- Assumes: Exact widening to binary64
+- Vectors: `Falkara.Translation.Vectors.builtFloats`
+
+### `uint32ToInt32`
+
+- Read from: `UInt32.toInt32`
+- Written as: `$0 | 0`
+- Assumes: Interpret a word with sign
+- Vectors: `Falkara.Translation.Vectors.signedWords`
+
+### `int32ToUInt32`
+
+- Read from: `Int32.toUInt32`
+- Written as: `$0 >>> 0`
+- Assumes: Interpret a word without sign
+- Vectors: `Falkara.Translation.Vectors.signedWords`
+
+### `int32ToInt`
+
+- Read from: `Int32.toInt`
+- Written as: `$0`
+- Assumes: The signed integer value
+- Vectors: `Falkara.Translation.Vectors.signedWords`
+
+### `int32And`
+
+- Read from: `HAnd.hAnd` at `Int32`
+- Written as: `$0 & $1`
+- Assumes: Signed 32-bit And
+- Vectors: `Falkara.Translation.Vectors.signedWords`
+
+### `int32Or`
+
+- Read from: `HOr.hOr` at `Int32`
+- Written as: `$0 | $1`
+- Assumes: Signed 32-bit Or
+- Vectors: `Falkara.Translation.Vectors.signedWords`
+
+### `int32Xor`
+
+- Read from: `HXor.hXor` at `Int32`
+- Written as: `$0 ^ $1`
+- Assumes: Signed 32-bit Xor
+- Vectors: `Falkara.Translation.Vectors.signedWords`
+
+### `int32ShiftLeft`
+
+- Read from: `HShiftLeft.hShiftLeft` at `Int32`
+- Written as: `$0 << $1`
+- Assumes: Signed 32-bit ShiftLeft
+- Vectors: `Falkara.Translation.Vectors.signedWords`
+
+### `int32Mul`
+
+- Read from: `HMul.hMul` at `Int32`
+- Written as: `globalThis.Math.imul($0, $1)`
+- Assumes: Signed 32-bit Mul
+- Vectors: `Falkara.Translation.Vectors.signedWords`
+
+### `int32Complement`
+
+- Read from: `Complement.complement` at `Int32`
+- Written as: `~$0`
+- Assumes: Signed bitwise complement
+- Vectors: `Falkara.Translation.Vectors.signedWords`
+
+### `byteArrayIndexOf`
+
+- Read from: `Falkara.Kernel.indexOf`
+- Written as: `$0.indexOf($1, $2)`
+- Assumes: Find a byte from an offset
+- Vectors: `Falkara.Translation.Vectors.byteSearches`
+
+### `byteArraySubview`
+
+- Read from: `ByteArray.extract`
+- Written as: `$0.subarray($1, $2)`
+- Assumes: View the half-open interval without copying
+- Vectors: `Falkara.Translation.Vectors.byteSearches`
+
+### `int32ArrayGet`
+
+- Read from: `Falkara.Kernel.Int32Array.get`
+- Written as: `$0[$1] ?? 0`
+- Assumes: Read with zero outside the bounds
+- Vectors: `Falkara.Translation.Vectors.builtWords`
+
+### `int32ArraySize`
+
+- Read from: `Falkara.Kernel.Int32Array.size`
+- Written as: `$0.length`
+- Assumes: Number of elements
+- Vectors: `Falkara.Translation.Vectors.builtWords`
+
+### `int32ArrayOfArray`
+
+- Read from: `Falkara.Kernel.Int32Array.mk`
+- Written as: `globalThis.Int32Array.from($0)`
+- Assumes: Copy the elements into a new Int32Array
+- Vectors: `Falkara.Translation.Vectors.copiedWords`
+
+### `uint32ArrayGet`
+
+- Read from: `Falkara.Kernel.Uint32Array.get`
+- Written as: `$0[$1] ?? 0`
+- Assumes: Read with zero outside the bounds
+- Vectors: `Falkara.Translation.Vectors.builtWords`
+
+### `uint32ArraySize`
+
+- Read from: `Falkara.Kernel.Uint32Array.size`
+- Written as: `$0.length`
+- Assumes: Number of elements
+- Vectors: `Falkara.Translation.Vectors.builtWords`
+
+### `uint32ArrayOfArray`
+
+- Read from: `Falkara.Kernel.Uint32Array.mk`
+- Written as: `globalThis.Uint32Array.from($0)`
+- Assumes: Copy the elements into a new Uint32Array
+- Vectors: `Falkara.Translation.Vectors.copiedWords`
+
+### `float32ArrayGet`
+
+- Read from: `Falkara.Kernel.Float32Array.get`
+- Written as: `$0[$1] ?? 0`
+- Assumes: Read with zero outside the bounds
+- Vectors: `Falkara.Translation.Vectors.builtFloats`
+
+### `float32ArraySize`
+
+- Read from: `Falkara.Kernel.Float32Array.size`
+- Written as: `$0.length`
+- Assumes: Number of elements
+- Vectors: `Falkara.Translation.Vectors.builtFloats`
+
+### `float32ArrayOfArray`
+
+- Read from: `Falkara.Kernel.Float32Array.mk`
+- Written as: `globalThis.Float32Array.from($0)`
+- Assumes: Copy the elements into a new Float32Array
+- Vectors: `Falkara.Translation.Vectors.copiedFloats`
+
+### `forRangeFold`
+
+- Read from: `Falkara.Kernel.forRangeFold`
+- Written as: `(() => {
+  const $k0_start = $0;
+  const $k0_stop = $1;
+  const $k0_stride = $2;
+  let $k0_s = $3;
+  for (let $k0_i = $k0_start; $k0_i < (0 < $k0_stride ? $k0_stop : 0); $k0_i += $k0_stride) {
+  const $k0_s$next = $4($k0_s, $k0_i);
+  $k0_s = $k0_s$next;
+  }
+  return $k0_s;
+  })()`
+- Assumes: the loop computes the bounded forRangeFold in index order
+- Vectors: `Falkara.Translation.Vectors.rangeFolds`
+
+### `whileState`
+
+- Read from: `Falkara.Kernel.whileState`
+- Written as: `(() => {
+  let $k0_fuel = $0;
+  let $k0_s = $1;
+  while (0 < $k0_fuel && $2($k0_s)) {
+  $k0_fuel = $k0_fuel - 1;
+  const $k0_s$next = $3($k0_s);
+  $k0_s = $k0_s$next;
+  }
+  return $k0_s;
+  })()`
+- Assumes: the loop computes the bounded whileState in index order
+- Vectors: `Falkara.Translation.Vectors.whileStates`
+
+### `buildUint8Array`
+
+- Read from: `Falkara.Kernel.buildUint8Array`
+- Written as: `(() => {
+  const $k0_n = $0;
+  const $k0_out = new globalThis.Uint8Array($k0_n);
+  for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+  $k0_out[$k0_i] = $1($k0_i);
+  }
+  return $k0_out;
+  })()`
+- Assumes: the loop computes the bounded buildUint8Array in index order
+- Vectors: `Falkara.Translation.Vectors.builtWords`
+
+### `buildFloat64Array`
+
+- Read from: `Falkara.Kernel.buildFloat64Array`
+- Written as: `(() => {
+  const $k0_n = $0;
+  const $k0_out = new globalThis.Float64Array($k0_n);
+  for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+  $k0_out[$k0_i] = $1($k0_i);
+  }
+  return $k0_out;
+  })()`
+- Assumes: the loop computes the bounded buildFloat64Array in index order
+- Vectors: `Falkara.Translation.Vectors.builtFloats`
+
+### `buildInt32Array`
+
+- Read from: `Falkara.Kernel.buildInt32Array`
+- Written as: `(() => {
+  const $k0_n = $0;
+  const $k0_out = new globalThis.Int32Array($k0_n);
+  for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+  $k0_out[$k0_i] = $1($k0_i);
+  }
+  return $k0_out;
+  })()`
+- Assumes: the loop computes the bounded buildInt32Array in index order
+- Vectors: `Falkara.Translation.Vectors.builtWords`
+
+### `buildUint32Array`
+
+- Read from: `Falkara.Kernel.buildUint32Array`
+- Written as: `(() => {
+  const $k0_n = $0;
+  const $k0_out = new globalThis.Uint32Array($k0_n);
+  for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+  $k0_out[$k0_i] = $1($k0_i);
+  }
+  return $k0_out;
+  })()`
+- Assumes: the loop computes the bounded buildUint32Array in index order
+- Vectors: `Falkara.Translation.Vectors.builtWords`
+
+### `buildFloat32Array`
+
+- Read from: `Falkara.Kernel.buildFloat32Array`
+- Written as: `(() => {
+  const $k0_n = $0;
+  const $k0_out = new globalThis.Float32Array($k0_n);
+  for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+  $k0_out[$k0_i] = $1($k0_i);
+  }
+  return $k0_out;
+  })()`
+- Assumes: the loop computes the bounded buildFloat32Array in index order
+- Vectors: `Falkara.Translation.Vectors.builtFloats`
+
+### `whileResult`
+
+- Read from: `Falkara.Kernel.whileResult`
+- Written as: `(() => {
+  let $k0_fuel = $0;
+  let $k0_s = $1;
+  while (0 < $k0_fuel && $2($k0_s)) {
+  $k0_fuel = $k0_fuel - 1;
+  const $k0_s$next = $3($k0_s);
+  $k0_s = $k0_s$next;
+  }
+  return $4($k0_s);
+  })()`
+- Assumes: the observer reads the final state of a bounded while loop
+- Vectors: `Falkara.Translation.Vectors.whileResults`
+
+### `scatterInt32`
+
+- Read from: `Falkara.Kernel.scatterInt32`
+- Written as: `(() => {
+  const $k0_out = new globalThis.Int32Array($0);
+  const $k0_groups = $1;
+  const $k0_budget = $2;
+  let $k0_s = $3;
+  for (let $k0_i = 0; $k0_i < $k0_groups; $k0_i += 1) {
+  {
+  const $k0_s$next = $4($k0_s, $k0_i);
+  $k0_s = $k0_s$next;
+  }
+  let $k0_fuel = $k0_budget;
+  while (0 < $k0_fuel && $5($k0_s)) {
+  $k0_fuel = $k0_fuel - 1;
+  const $k0_addr = $6($k0_s);
+  const $k0_old = $k0_out[$k0_addr] ?? 0;
+  const $k0_change = $7($k0_s, $k0_old);
+  const $k0_word = $k0_change[0];
+  const $k0_s$next = $k0_change[1];
+  $k0_s = $k0_s$next;
+  $k0_out[$k0_addr] = $k0_word;
+  }
+  }
+  return $8($k0_s, $k0_out);
+  })()`
+- Assumes: grouped indexed updates modify only a fresh Int32Array
+- Vectors: `Falkara.Translation.Vectors.scatteredWords`
+
+### `foldFloat64Rows`
+
+- Read from: `Falkara.Kernel.foldFloat64Rows`
+- Written as: `(() => {
+  const $k0_n = $0;
+  const $k0_rows = $1;
+  const $k0_initial = $2;
+  const $k0_out = new globalThis.Float64Array($k0_n);
+  for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+  $k0_out[$k0_i] = $k0_initial;
+  }
+  for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+  const $k0_arg = $3($k0_row);
+  for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+  $k0_out[$k0_i] = $4($k0_arg, $k0_out[$k0_i] ?? 0, $k0_i);
+  }
+  }
+  return $k0_out;
+  })()`
+- Assumes: each row updates only the current lane of a fresh Float64Array
+- Vectors: `Falkara.Translation.Vectors.accumulatedRows`
+
+### `foldByteExits`
+
+- Read from: `Falkara.Kernel.foldByteExits`
+- Written as: `(() => {
+  const $k0_bytes = $0;
+  const $k0_end = $k0_bytes.length;
+  let $k0_cursor = 0;
+  let $k0_s = $1;
+  while ($k0_cursor < $k0_end) {
+  const $k0_found = $k0_bytes.indexOf($2($k0_s), $k0_cursor);
+  if ($k0_found < 0) {
+  return $4($k0_s);
+  } else {
+  {
+  const $k0_s$next = $3($k0_s, $k0_found);
+  $k0_s = $k0_s$next;
+  }
+  $k0_cursor = $k0_found + 1;
+  }
+  }
+  return $4($k0_s);
+  })()`
+- Assumes: indexOf skips precisely the bytes on which the state transition is the identity
+- Vectors: `Falkara.Translation.Vectors.byteTransitions`
 
 ## Structural rules
 

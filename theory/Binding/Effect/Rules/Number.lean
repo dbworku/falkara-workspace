@@ -98,7 +98,7 @@ abbrev pushed (constructor : String) : TypeScript.Template :=
   global constructor "from"
     [.method (global "Array" "from" [.argument 0]) "concat" [.array [.argument 1]]]
 /-- The closed helper that copies a typed array with one element updated, returning the array itself
-where the index lies beyond its end, using ES2022 {lit}`slice` and {lit}`set`. -/
+where the index lies beyond its end, using ES2022 {lit}`slice` and indexed assignment. -/
 abbrev setElement (constructor : String) : TypeScript.Expression :=
   let arrayType := TypeScript.TypeExpression.reference (.identifier constructor) []
   .arrow []
@@ -109,8 +109,7 @@ abbrev setElement (constructor : String) : TypeScript.Expression :=
     (.block
       [.ifElse (.binary .lessThan (.identifier "index") (.member (.identifier "array") "length"))
         [.constant none false "copy" none (.call (.member (.identifier "array") "slice") []),
-          .expression none (.call (.member (.identifier "copy") "set")
-            [.array [.identifier "value"], .identifier "index"]),
+          .assignIndex (.identifier "copy") (.identifier "index") (.identifier "value"),
           .«return» (.identifier "copy")]
         [TypeScript.Statement.«return» (.identifier "array")]])
 
@@ -284,8 +283,86 @@ def numberRule (otherwise : Target.Rule) (primitive : Core.Primitive) : Target.R
       (.assumption "`a.length` is the number of the elements of the typed array `a`")
   | .byteArraySet | .floatArraySet => .implemented (.call (.closed
       (setElement (typedArrayOf primitive))) [.argument 0, .argument 1, .argument 2])
-      (.assumption "a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when \
+      (.assumption "a copy of `a` via `slice()` with `copy[i] = c` holds `c` at `i` when \
         `i < a.length`, and `a` where `i` lies beyond its end")
+  | .floatFround => .implemented (global "Math" "fround" [.argument 0])
+      (.assumption "Math.fround")
+  | .floatTrunc => .implemented (global "Math" "trunc" [.argument 0])
+      (.assumption "Math.trunc")
+  | .floatIsFinite => .implemented (global "Number" "isFinite" [.argument 0])
+      (.assumption "Number.isFinite")
+  | .floatIsInteger => .implemented (global "Number" "isInteger" [.argument 0])
+      (.assumption "Number.isInteger")
+  | .floatIsSafeInteger => .implemented (global "Number" "isSafeInteger" [.argument 0])
+      (.assumption "Number.isSafeInteger")
+  | .uint32Clz => .implemented (global "Math" "clz32" [.argument 0])
+      (.assumption "Math.clz32")
+  | .floatToFloat32 => .implemented (global "Math" "fround" [.argument 0])
+      (.assumption "Math.fround")
+  | .float32ToFloat => .implemented (.argument 0)
+      (.assumption "Exact widening to binary64")
+  | .uint32ToInt32 => .implemented (.binary .bitwiseOr (.argument 0) (number 0))
+      (.assumption "Interpret a word with sign")
+  | .int32ToUInt32 => .implemented (unsigned (.argument 0))
+      (.assumption "Interpret a word without sign")
+  | .int32ToInt => .implemented (.argument 0)
+      (.assumption "The signed integer value")
+  | .int32And => .implemented (operation .bitwiseAnd)
+      (.assumption "Signed 32-bit And")
+  | .int32Or => .implemented (operation .bitwiseOr)
+      (.assumption "Signed 32-bit Or")
+  | .int32Xor => .implemented (operation .bitwiseExclusiveOr)
+      (.assumption "Signed 32-bit Xor")
+  | .int32ShiftLeft => .implemented (operation .shiftLeft)
+      (.assumption "Signed 32-bit ShiftLeft")
+  | .int32Mul => .implemented (global "Math" "imul" [.argument 0, .argument 1])
+      (.assumption "Signed 32-bit Mul")
+  | .int32Complement => .implemented (.unary .complement (.argument 0))
+      (.assumption "Signed bitwise complement")
+  | .byteArrayIndexOf => .implemented (.method (.argument 0) "indexOf" [.argument 1, .argument 2])
+      (.assumption "Find a byte from an offset")
+  | .byteArraySubview => .implemented (.method (.argument 0) "subarray" [.argument 1, .argument 2])
+      (.assumption "View the half-open interval without copying")
+  | .int32ArrayGet => .implemented elementOr0
+      (.assumption "Read with zero outside the bounds")
+  | .int32ArraySize => .implemented (.member (.argument 0) "length")
+      (.assumption "Number of elements")
+  | .int32ArrayOfArray => .implemented (global "Int32Array" "from" [.argument 0])
+      (.assumption "Copy the elements into a new Int32Array")
+  | .uint32ArrayGet => .implemented elementOr0
+      (.assumption "Read with zero outside the bounds")
+  | .uint32ArraySize => .implemented (.member (.argument 0) "length")
+      (.assumption "Number of elements")
+  | .uint32ArrayOfArray => .implemented (global "Uint32Array" "from" [.argument 0])
+      (.assumption "Copy the elements into a new Uint32Array")
+  | .float32ArrayGet => .implemented elementOr0
+      (.assumption "Read with zero outside the bounds")
+  | .float32ArraySize => .implemented (.member (.argument 0) "length")
+      (.assumption "Number of elements")
+  | .float32ArrayOfArray => .implemented (global "Float32Array" "from" [.argument 0])
+      (.assumption "Copy the elements into a new Float32Array")
+  | .forRangeFold => .implemented (.kernel .range)
+      (.assumption "the loop computes the bounded forRangeFold in index order")
+  | .whileState => .implemented (.kernel .boundedWhile)
+      (.assumption "the loop computes the bounded whileState in index order")
+  | .buildUint8Array => .implemented (.kernel (.build "Uint8Array"))
+      (.assumption "the loop computes the bounded buildUint8Array in index order")
+  | .buildFloat64Array => .implemented (.kernel (.build "Float64Array"))
+      (.assumption "the loop computes the bounded buildFloat64Array in index order")
+  | .buildInt32Array => .implemented (.kernel (.build "Int32Array"))
+      (.assumption "the loop computes the bounded buildInt32Array in index order")
+  | .buildUint32Array => .implemented (.kernel (.build "Uint32Array"))
+      (.assumption "the loop computes the bounded buildUint32Array in index order")
+  | .buildFloat32Array => .implemented (.kernel (.build "Float32Array"))
+      (.assumption "the loop computes the bounded buildFloat32Array in index order")
+  | .foldFloat64Rows => .implemented (.kernel .float64Rows)
+      (.assumption "each row updates only the current lane of a fresh Float64Array")
+  | .foldByteExits => .implemented (.kernel .byteExits)
+      (.assumption "indexOf skips precisely the bytes on which the state transition is the identity")
+  | .scatterInt32 => .implemented (.kernel .scatterInt32)
+      (.assumption "grouped indexed updates modify only a fresh Int32Array")
+  | .whileResult => .implemented (.kernel .whileResult)
+      (.assumption "the observer reads the final state of a bounded while loop")
   | _ => otherwise
 
 end Translator.Effect

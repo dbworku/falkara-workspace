@@ -188,7 +188,7 @@ byteArrayPush: globalThis.Uint8Array.from(globalThis.Array.from(a).concat([b])) 
 byteArraySet: ((array: Uint8Array, index: number, value: number): Uint8Array => {
 if (index < array.length) {
 const copy = array.slice();
-copy.set([value], index);
+copy[index] = value;
 return copy;
 } else {
 return array;
@@ -202,7 +202,7 @@ floatArrayPush: globalThis.Float64Array.from(globalThis.Array.from(a).concat([b]
 floatArraySet: ((array: Float64Array, index: number, value: number): Float64Array => {
 if (index < array.length) {
 const copy = array.slice();
-copy.set([value], index);
+copy[index] = value;
 return copy;
 } else {
 return array;
@@ -211,13 +211,172 @@ return array;
 arrayGet: a[b] ?? c (assumption)
 arrayGetOption: Array.get(a, b) (assumption)
 arraySize: a.length (assumption)
+floatFround: globalThis.Math.fround(a) (assumption)
+floatTrunc: globalThis.Math.trunc(a) (assumption)
+floatIsFinite: globalThis.Number.isFinite(a) (assumption)
+floatIsInteger: globalThis.Number.isInteger(a) (assumption)
+floatIsSafeInteger: globalThis.Number.isSafeInteger(a) (assumption)
+uint32Clz: globalThis.Math.clz32(a) (assumption)
+floatToFloat32: globalThis.Math.fround(a) (assumption)
+float32ToFloat: a (assumption)
+uint32ToInt32: a | 0 (assumption)
+int32ToUInt32: a >>> 0 (assumption)
+int32ToInt: a (assumption)
+int32And: a & b (assumption)
+int32Or: a | b (assumption)
+int32Xor: a ^ b (assumption)
+int32ShiftLeft: a << b (assumption)
+int32Mul: globalThis.Math.imul(a, b) (assumption)
+int32Complement: ~a (assumption)
+byteArrayIndexOf: a.indexOf(b, c) (assumption)
+byteArraySubview: a.subarray(b, c) (assumption)
+int32ArrayGet: a[b] ?? 0 (assumption)
+int32ArraySize: a.length (assumption)
+int32ArrayOfArray: globalThis.Int32Array.from(a) (assumption)
+uint32ArrayGet: a[b] ?? 0 (assumption)
+uint32ArraySize: a.length (assumption)
+uint32ArrayOfArray: globalThis.Uint32Array.from(a) (assumption)
+float32ArrayGet: a[b] ?? 0 (assumption)
+float32ArraySize: a.length (assumption)
+float32ArrayOfArray: globalThis.Float32Array.from(a) (assumption)
+forRangeFold: (() => {
+const $k0_start = a;
+const $k0_stop = b;
+const $k0_stride = c;
+let $k0_s = d;
+for (let $k0_i = $k0_start; $k0_i < (0 < $k0_stride ? $k0_stop : 0); $k0_i += $k0_stride) {
+const $k0_s$next = e($k0_s, $k0_i);
+$k0_s = $k0_s$next;
+}
+return $k0_s;
+})() (assumption)
+whileState: (() => {
+let $k0_fuel = a;
+let $k0_s = b;
+while (0 < $k0_fuel && c($k0_s)) {
+$k0_fuel = $k0_fuel - 1;
+const $k0_s$next = d($k0_s);
+$k0_s = $k0_s$next;
+}
+return $k0_s;
+})() (assumption)
+buildUint8Array: (() => {
+const $k0_n = a;
+const $k0_out = new globalThis.Uint8Array($k0_n);
+for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+$k0_out[$k0_i] = b($k0_i);
+}
+return $k0_out;
+})() (assumption)
+buildFloat64Array: (() => {
+const $k0_n = a;
+const $k0_out = new globalThis.Float64Array($k0_n);
+for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+$k0_out[$k0_i] = b($k0_i);
+}
+return $k0_out;
+})() (assumption)
+buildInt32Array: (() => {
+const $k0_n = a;
+const $k0_out = new globalThis.Int32Array($k0_n);
+for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+$k0_out[$k0_i] = b($k0_i);
+}
+return $k0_out;
+})() (assumption)
+buildUint32Array: (() => {
+const $k0_n = a;
+const $k0_out = new globalThis.Uint32Array($k0_n);
+for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+$k0_out[$k0_i] = b($k0_i);
+}
+return $k0_out;
+})() (assumption)
+buildFloat32Array: (() => {
+const $k0_n = a;
+const $k0_out = new globalThis.Float32Array($k0_n);
+for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+$k0_out[$k0_i] = b($k0_i);
+}
+return $k0_out;
+})() (assumption)
+whileResult: (() => {
+let $k0_fuel = a;
+let $k0_s = b;
+while (0 < $k0_fuel && c($k0_s)) {
+$k0_fuel = $k0_fuel - 1;
+const $k0_s$next = d($k0_s);
+$k0_s = $k0_s$next;
+}
+return e($k0_s);
+})() (assumption)
+scatterInt32: (() => {
+const $k0_out = new globalThis.Int32Array(a);
+const $k0_groups = b;
+const $k0_budget = c;
+let $k0_s = d;
+for (let $k0_i = 0; $k0_i < $k0_groups; $k0_i += 1) {
+{
+const $k0_s$next = e($k0_s, $k0_i);
+$k0_s = $k0_s$next;
+}
+let $k0_fuel = $k0_budget;
+while (0 < $k0_fuel && f($k0_s)) {
+$k0_fuel = $k0_fuel - 1;
+const $k0_addr = g($k0_s);
+const $k0_old = $k0_out[$k0_addr] ?? 0;
+const $k0_change = h($k0_s, $k0_old);
+const $k0_word = $k0_change[0];
+const $k0_s$next = $k0_change[1];
+$k0_s = $k0_s$next;
+$k0_out[$k0_addr] = $k0_word;
+}
+}
+return i($k0_s, $k0_out);
+})() (assumption)
+foldFloat64Rows: (() => {
+const $k0_n = a;
+const $k0_rows = b;
+const $k0_initial = c;
+const $k0_out = new globalThis.Float64Array($k0_n);
+for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+$k0_out[$k0_i] = $k0_initial;
+}
+for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+const $k0_arg = d($k0_row);
+for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+$k0_out[$k0_i] = e($k0_arg, $k0_out[$k0_i] ?? 0, $k0_i);
+}
+}
+return $k0_out;
+})() (assumption)
+foldByteExits: (() => {
+const $k0_bytes = a;
+const $k0_end = $k0_bytes.length;
+let $k0_cursor = 0;
+let $k0_s = b;
+while ($k0_cursor < $k0_end) {
+const $k0_found = $k0_bytes.indexOf(c($k0_s), $k0_cursor);
+if ($k0_found < 0) {
+return e($k0_s);
+} else {
+{
+const $k0_s$next = d($k0_s, $k0_found);
+$k0_s = $k0_s$next;
+}
+$k0_cursor = $k0_found + 1;
+}
+}
+return e($k0_s);
+})() (assumption)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Translator.Core.Primitive.all.map fun primitive ↦
-  let arguments := [.identifier "a", .identifier "b", .identifier "c"]
+  let names := ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
+  let arguments := names.map TypeScript.Expression.identifier
   let written := match Effect.rule primitive with
     | .implemented template trust =>
-      let expression := (template.instantiate arguments).toOption.map
+      let expression := (template.instantiate (arguments.take template.arity)).toOption.map
         TypeScript.Expression.print
       let kind := match trust with
         | .erasure => "erasure"

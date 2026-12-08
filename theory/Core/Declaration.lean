@@ -109,6 +109,8 @@ inductive Value where
   | natural (value : Nat)
   /-- An integer of a type of numbers other than the natural numbers, by its former. -/
   | integer (former : Former) (value : Int)
+  /-- A binary32 value, preserving signed zero and every representable bit pattern. -/
+  | float32 (bits : UInt32)
   /-- A float. -/
   | float (value : Float)
   /-- An array of bytes or of floats, by its former and its elements, each a value of the former of

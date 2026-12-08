@@ -5,7 +5,7 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import TypeScript.Syntax
+public import TypeScript.Kernel
 
 /-!
 # Template
@@ -66,6 +66,8 @@ inductive Template where
   | member (object : Template) (name : String)
   /-- A call of a method of an object by its name. -/
   | method (object : Template) (name : String) (arguments : List Template)
+  /-- A bounded loop with locally owned state. -/
+  | kernel (loop : Kernel)
   /-- A zero-parameter arrow function returning a template body without binding any name. -/
   | thunk (body : Template)
   /-- Applies a closed template of one argument to the result of an arrow, or writes the
@@ -82,6 +84,8 @@ inductive Template where
 inductive Template.Failure where
   /-- The template names an argument that the arguments do not give. -/
   | missingArgument
+  /-- A loop callback or accumulator cannot be lowered in this fragment. -/
+  | unsupportedLoop
   deriving Repr, DecidableEq
 
 /-- Changes the result of an arrow whose block consists of constants and a final return. -/
@@ -104,6 +108,9 @@ private def simpleRead : Expression → Bool
 application, or fails where it names an argument that the arguments do not give. -/
 def Template.instantiate (arguments : List Expression) :
     Template → Except Template.Failure Expression
+  | .kernel loop => do
+    let some body := loop.block? arguments | throw .unsupportedLoop
+    return .call (.parenthesized (.arrow [] [] .inline none (.block body))) []
   | .argument index => match arguments[index]? with
     | some expression => pure expression
     | none => throw .missingArgument
@@ -161,6 +168,7 @@ def Template.argumentIndices (deferredOnly : Bool := false) : Template → List 
   | .mapReturn function _ fallback | .openPair function _ fallback
   | .mapCallback _ function _ fallback =>
     function.argumentIndices deferredOnly ++ fallback.argumentIndices deferredOnly
+  | .kernel loop => if deferredOnly then [] else List.range loop.arity
   | .argument index => if deferredOnly then [] else [index]
   | .thunk body => body.argumentIndices false
   | .call callee templates | .method callee _ templates =>
@@ -207,6 +215,6 @@ def Template.closedOf : Template → List Expression
   | .element object index => Template.closedOf object ++ Template.closedOf index
   | .method object _ templates => Template.closedOf object ++ templates.attach.flatMap
       fun ⟨template, _⟩ ↦ Template.closedOf template
-  | .argument _ | .symbol _ | .literal _ => []
+  | .argument _ | .symbol _ | .literal _ | .kernel _ => []
 
 end Translator.TypeScript

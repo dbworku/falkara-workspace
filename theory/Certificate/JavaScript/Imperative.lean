@@ -1,0 +1,218 @@
+/-
+Copyright (c) 2026 Filip Falcon. All rights reserved.
+Released under MIT license as described in the file LICENSE.
+Authors: Filip Falcon, Daniel Worku
+-/
+module
+
+public import Certificate.JavaScript.Buffer
+public import TypeScript.Syntax
+
+/-! # Execution of the first-order imperative fragment
+
+A frame contains the lexical names of one block. Declarations start uninitialized, so both
+a missing binding and a read in the temporal dead zone get stuck. Expression evaluation is
+a parameter, as are typed-array element conversion and the representation of scalar values.
+The statement rules fix evaluation order, assignment, iteration and abrupt completion.
+-/
+
+@[expose] public section
+
+namespace Translator.JavaScript.Imperative
+open TypeScript
+
+/-- A declared lexical name and its initialized value, if any. -/
+structure Slot (α : Type) where
+  /-- Whether an assignment may replace this value after initialization. -/
+  writable : Bool
+  /-- Absent until execution reaches the declaration. -/
+  value : Option α
+
+/-- A frame in declaration order, with distinct names for a well-formed block. -/
+abbrev Frame (α : Type) := List (String × Slot α)
+
+/-- The lexical frames, innermost first, and the element-indexed backing allocations. -/
+structure Machine (α : Type) where
+  /-- Lexical frames. -/
+  frames : List (Frame α)
+  /-- The contents of typed-array allocations after element conversion. -/
+  heap : Array (Array α)
+
+/-- Create uninitialized slots for all lexical declarations directly in a block. -/
+def frameFor {α : Type} (body : List Statement) : Frame α := body.filterMap fun
+  | .mutable name _ => some (name, ⟨true, none⟩)
+  | .constant _ false name _ _ => some (name, ⟨false, none⟩)
+  | _ => none
+
+/-- Resolve a lexical name, including an uninitialized slot that shadows an outer name. -/
+def lookup {α : Type} (name : String) : List (Frame α) → Option (Slot α)
+  | [] => none
+  | frame :: rest => (frame.lookup name).orElse fun _ ↦ lookup name rest
+
+/-- Change the nearest binding, only if it exists and the requested change is legal. -/
+def change {α : Type} (name : String) (f : Slot α → Option (Slot α)) :
+    List (Frame α) → Option (List (Frame α))
+  | [] => none
+  | frame :: rest => match frame.lookup name with
+    | some slot => do
+      let updated ← f slot
+      return frame.set (frame.findIdx (·.1 == name)) (name, updated) :: rest
+    | none => (frame :: ·) <$> change name f rest
+
+/-- A normal completion, return, or throw. -/
+inductive Completion (α : Type) where
+  /-- Execution continues to the next statement. -/
+  | normal
+  /-- A return carries its result out of the function. -/
+  | returned (value : α)
+  /-- An exception carries its value out of the kernel. -/
+  | thrown (value : α)
+
+/-- The numeric expression fragment supplies evaluation, truth values, array references,
+element addresses and the conversion performed by each typed-array store. -/
+structure Operations (α : Type) where
+  /-- Evaluate an expression with read-only lexical bindings. Allocations extend the heap. -/
+  eval : List (Frame α) → Array (Array α) → Expression → Option (α × Array (Array α))
+  /-- The boolean value of a condition. -/
+  truth : α → Bool
+  /-- Resolve a typed-array reference to a view. -/
+  view : α → Option BufferView
+  /-- A nonnegative integer index, absent for other numeric indices. -/
+  index : α → Option Nat
+  /-- Convert the right-hand value to the element representation of the destination. -/
+  convert : α → α → α
+
+/-- Evaluate an expression and carry the resulting heap forward. -/
+def evaluate {α} (o : Operations α) (s : Machine α) (e : Expression) :
+    Option (α × Machine α) := do
+  let (v, h) ← o.eval s.frames s.heap e
+  return (v, { s with heap := h })
+
+/-- Initialize an uninitialized slot. -/
+def initializeSlot {α} (s : Machine α) (name : String) (v : α) : Option (Machine α) := do
+  let frames ← change name (fun slot ↦ do
+    guard slot.value.isNone
+    return { slot with value := some v }) s.frames
+  return { s with frames }
+
+/-- Replace an initialized writable slot. -/
+def assign {α} (s : Machine α) (name : String) (v : α) : Option (Machine α) := do
+  let frames ← change name (fun slot ↦ do
+    guard (slot.writable && slot.value.isSome)
+    return { slot with value := some v }) s.frames
+  return { s with frames }
+
+/-- Store through the typed-array view after evaluating base, index, and value in that order. -/
+def store {α} (o : Operations α) (s : Machine α) (base index value : Expression) :
+    Option (Machine α) := do
+  let (array, s) ← evaluate o s base
+  let (key, s) ← evaluate o s index
+  let (v, s) ← evaluate o s value
+  let view ← o.view array
+  match o.index key with
+  | none => return s
+  | some i => return { s with heap := view.write s.heap i (o.convert array v) }
+
+mutual
+
+/-- Execution of a single statement on a normal incoming path. -/
+inductive Executes {α : Type} (o : Operations α) :
+    Statement → Machine α → Machine α → Completion α → Prop where
+  /-- Initialize a mutable slot in the current scope. -/
+  | mutable {n e s t u v} : evaluate o s e = some (v,t) → initializeSlot t n v = some u →
+    Executes o (.mutable n e) s u .normal
+  /-- Initialize the lexical constant after computing its initializer. -/
+  | constant {d n ty e s t u v} : evaluate o s e = some (v,t) → initializeSlot t n v = some u →
+    Executes o (.constant d false n ty e) s u .normal
+  /-- Update the nearest mutable binding. -/
+  | assignName {n e s t u v} : evaluate o s e = some (v,t) → assign t n v = some u →
+    Executes o (.assign n e) s u .normal
+  /-- Update one typed-array cell. -/
+  | assignIndex {a i e s t} : store o s a i e = some t → Executes o (.assignIndex a i e) s t .normal
+  /-- Return the evaluated expression. -/
+  | returned {e s t v} : evaluate o s e = some (v,t) → Executes o (.return e) s t (.returned v)
+  /-- Throw the evaluated expression. -/
+  | thrown {e s t v} : evaluate o s e = some (v,t) → Executes o (.throwError e) s t (.thrown v)
+  /-- Leave a lexical frame on both normal and abrupt exits. -/
+  | scope {body s f outer h c} :
+    Runs o body { s with frames := frameFor body :: s.frames } ⟨f :: outer, h⟩ c →
+    Executes o (.scope body) s ⟨outer, h⟩ c
+  /-- Enter only the selected branch. -/
+  | branch {e yes no s t u v c} : evaluate o s e = some (v,t) →
+    Executes o (.scope (if o.truth v then yes else no)) t u c →
+    Executes o (.ifElse e yes no) s u c
+  /-- A false condition terminates the loop. -/
+  | whileDone {e body s t v} : evaluate o s e = some (v,t) → o.truth v = false →
+    Executes o (.whileLoop e body) s t .normal
+  /-- A normal iteration tests the condition again. -/
+  | whileNext {e body s t u r v c} : evaluate o s e = some (v,t) → o.truth v = true →
+    Executes o (.scope body) t u .normal → Executes o (.whileLoop e body) u r c →
+    Executes o (.whileLoop e body) s r c
+  /-- A return or throw bypasses the back edge. -/
+  | whileAbrupt {e body s t u v c} : evaluate o s e = some (v,t) → o.truth v = true →
+    c ≠ .normal → Executes o (.scope body) t u c → Executes o (.whileLoop e body) s u c
+  /-- Evaluate the initializer once, the bound per test, and the stride after a normal body. -/
+  | range {i start stop stride body s t c} :
+    Executes o (.scope [.mutable i start, .whileLoop (.binary .lessThan (.identifier i) stop)
+      [.scope body, .assign i (.binary .add (.identifier i) stride)]]) s t c →
+    Executes o (.forRange i start stop stride body) s t c
+
+/-- Sequence statements up to the first return or throw. -/
+inductive Runs {α : Type} (o : Operations α) :
+    List Statement → Machine α → Machine α → Completion α → Prop where
+  /-- An empty sequence completes normally. -/
+  | nil {s} : Runs o [] s s .normal
+  /-- Continue after a normal statement. -/
+  | next {h tail s t u c} : Executes o h s t .normal → Runs o tail t u c → Runs o (h :: tail) s u c
+  /-- Propagate an abrupt completion. -/
+  | abrupt {h tail s t c} : c ≠ .normal → Executes o h s t c → Runs o (h :: tail) s t c
+end
+
+/-- Throw bypasses all following statements, including indexed writes. -/
+theorem throw_stops {α} (o : Operations α) {e s t v} (rest : List Statement)
+    (h : evaluate o s e = some (v,t)) : Runs o (.throwError e :: rest) s t (.thrown v) :=
+  .abrupt (by intro h; cases h) (.thrown h)
+
+/-- A failure after a successful write exposes that write through every alias of the output.
+Statements after the throw leave the caller-visible heap at the fault site. -/
+theorem store_then_throw {α} (o : Operations α) (s : Machine α)
+    (base key value fault : Expression) (rest : List Statement)
+    (a k v exception : α) (writer reader : BufferView) (i j : Nat)
+    (baseEval : evaluate o s base = some (a, s)) (keyEval : evaluate o s key = some (k, s))
+    (valueEval : evaluate o s value = some (v, s)) (resolve : o.view a = some writer)
+    (index : o.index k = some i) (same : reader.store = writer.store)
+    (inWriter : i < writer.length) (inReader : j < reader.length)
+    (address : reader.offset + j = writer.offset + i) (data : Array α)
+    (present : s.heap[writer.store]? = some data) (within : writer.offset + i < data.size)
+    (faultEval : ∀ h, evaluate o { s with heap := h } fault = some (exception, { s with heap := h })) :
+    ∃ t, Runs o (.assignIndex base key value :: .throwError fault :: rest) s t (.thrown exception) ∧
+      reader.read t.heap j = some (o.convert a v) := by
+  let t := { s with heap := writer.write s.heap i (o.convert a v) }
+  refine ⟨t, .next (.assignIndex ?_) (throw_stops o rest (faultEval _)), ?_⟩
+  · simp [store, baseEval, keyEval, valueEval, resolve, index]
+  · exact read_write_alias s.heap reader writer same i j inWriter inReader address data present within _
+
+/-- Realize the bounded-loop relation with the actual while statement. The generated fuel
+local and scalar state may be represented by any layout that the guard and body preserve. -/
+theorem execute_while {α S : Type} (o : Operations α) (condition : Expression)
+    (statements : List Statement) (test : S → Bool) (step : S → S → Prop)
+    (layout : Nat → S → Machine α)
+    (guardEval : ∀ n s, ∃ v, evaluate o (layout n s) condition = some (v, layout n s) ∧
+      o.truth v = (decide (0 < n) && test s))
+    (bodyEval : ∀ n s t, step s t →
+      Executes o (.scope statements) (layout (n + 1) s) (layout n t) .normal)
+    {n s t} (run : WhileExecution test step n s t) :
+    ∃ k, Executes o (.whileLoop condition statements) (layout n s) (layout k t) .normal := by
+  induction run with
+  | exhausted =>
+    obtain ⟨v, read, h⟩ := guardEval 0 _
+    exact ⟨0, .whileDone read (by simpa using h)⟩
+  | stop halt =>
+    obtain ⟨v, read, h⟩ := guardEval (_ + 1) _
+    exact ⟨_, .whileDone read (by simpa [halt] using h)⟩
+  | next go advance _ ih =>
+    obtain ⟨k, rest⟩ := ih
+    obtain ⟨v, read, h⟩ := guardEval (_ + 1) _
+    exact ⟨k, .whileNext read (by simpa [go] using h) (bodyEval _ _ _ advance) rest⟩
+
+end Translator.JavaScript.Imperative

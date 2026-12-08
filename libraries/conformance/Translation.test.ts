@@ -4142,7 +4142,7 @@ describe('Translation', () => {
       ((array: Uint8Array, index: number, value: number): Uint8Array => {
         if (index < array.length) {
           const copy = array.slice();
-          copy.set([value], index);
+          copy[index] = value;
           return copy;
         } else {
           return array;
@@ -4182,7 +4182,7 @@ describe('Translation', () => {
                 ((array: Uint8Array, index: number, value: number): Uint8Array => {
                   if (index < array.length) {
                     const copy = array.slice();
-                    copy.set([value], index);
+                    copy[index] = value;
                     return copy;
                   } else {
                     return array;
@@ -4196,7 +4196,7 @@ describe('Translation', () => {
                       ((array: Uint8Array, index: number, value: number): Uint8Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4205,7 +4205,7 @@ describe('Translation', () => {
                       ((array: Uint8Array, index: number, value: number): Uint8Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4235,7 +4235,7 @@ describe('Translation', () => {
       ((array: Uint8Array, index: number, value: number): Uint8Array => {
         if (index < array.length) {
           const copy = array.slice();
-          copy.set([value], index);
+          copy[index] = value;
           return copy;
         } else {
           return array;
@@ -4275,7 +4275,7 @@ describe('Translation', () => {
                 ((array: Uint8Array, index: number, value: number): Uint8Array => {
                   if (index < array.length) {
                     const copy = array.slice();
-                    copy.set([value], index);
+                    copy[index] = value;
                     return copy;
                   } else {
                     return array;
@@ -4289,7 +4289,7 @@ describe('Translation', () => {
                       ((array: Uint8Array, index: number, value: number): Uint8Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4298,7 +4298,7 @@ describe('Translation', () => {
                       ((array: Uint8Array, index: number, value: number): Uint8Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4349,7 +4349,7 @@ describe('Translation', () => {
                 ((array: Uint8Array, index: number, value: number): Uint8Array => {
                   if (index < array.length) {
                     const copy = array.slice();
-                    copy.set([value], index);
+                    copy[index] = value;
                     return copy;
                   } else {
                     return array;
@@ -4363,7 +4363,7 @@ describe('Translation', () => {
                       ((array: Uint8Array, index: number, value: number): Uint8Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4372,7 +4372,7 @@ describe('Translation', () => {
                       ((array: Uint8Array, index: number, value: number): Uint8Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4423,7 +4423,7 @@ describe('Translation', () => {
                 ((array: Uint8Array, index: number, value: number): Uint8Array => {
                   if (index < array.length) {
                     const copy = array.slice();
-                    copy.set([value], index);
+                    copy[index] = value;
                     return copy;
                   } else {
                     return array;
@@ -4437,7 +4437,7 @@ describe('Translation', () => {
                       ((array: Uint8Array, index: number, value: number): Uint8Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4446,7 +4446,7 @@ describe('Translation', () => {
                       ((array: Uint8Array, index: number, value: number): Uint8Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4476,7 +4476,7 @@ describe('Translation', () => {
       ((array: Uint8Array, index: number, value: number): Uint8Array => {
         if (index < array.length) {
           const copy = array.slice();
-          copy.set([value], index);
+          copy[index] = value;
           return copy;
         } else {
           return array;
@@ -4487,7 +4487,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
+  /** Checks that a copy of `a` via `slice()` with `copy[i] = c` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('byteArraySet', () => {
     const actual = [
       Uint8Array.of(),
@@ -4516,7 +4516,7 @@ describe('Translation', () => {
                 ((array: Uint8Array, index: number, value: number): Uint8Array => {
                   if (index < array.length) {
                     const copy = array.slice();
-                    copy.set([value], index);
+                    copy[index] = value;
                     return copy;
                   } else {
                     return array;
@@ -4530,7 +4530,7 @@ describe('Translation', () => {
                       ((array: Uint8Array, index: number, value: number): Uint8Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4539,7 +4539,7 @@ describe('Translation', () => {
                       ((array: Uint8Array, index: number, value: number): Uint8Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4561,7 +4561,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
+  /** Checks that a copy of `a` via `slice()` with `copy[i] = c` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('byteArraySet', () => {
     const actual = [
       Uint8Array.of(),
@@ -4569,7 +4569,7 @@ describe('Translation', () => {
       ((array: Uint8Array, index: number, value: number): Uint8Array => {
         if (index < array.length) {
           const copy = array.slice();
-          copy.set([value], index);
+          copy[index] = value;
           return copy;
         } else {
           return array;
@@ -4588,7 +4588,7 @@ describe('Translation', () => {
       ((array: Float64Array, index: number, value: number): Float64Array => {
         if (index < array.length) {
           const copy = array.slice();
-          copy.set([value], index);
+          copy[index] = value;
           return copy;
         } else {
           return array;
@@ -4628,7 +4628,7 @@ describe('Translation', () => {
                 ((array: Float64Array, index: number, value: number): Float64Array => {
                   if (index < array.length) {
                     const copy = array.slice();
-                    copy.set([value], index);
+                    copy[index] = value;
                     return copy;
                   } else {
                     return array;
@@ -4642,7 +4642,7 @@ describe('Translation', () => {
                       ((array: Float64Array, index: number, value: number): Float64Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4651,7 +4651,7 @@ describe('Translation', () => {
                       ((array: Float64Array, index: number, value: number): Float64Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4681,7 +4681,7 @@ describe('Translation', () => {
       ((array: Float64Array, index: number, value: number): Float64Array => {
         if (index < array.length) {
           const copy = array.slice();
-          copy.set([value], index);
+          copy[index] = value;
           return copy;
         } else {
           return array;
@@ -4721,7 +4721,7 @@ describe('Translation', () => {
                 ((array: Float64Array, index: number, value: number): Float64Array => {
                   if (index < array.length) {
                     const copy = array.slice();
-                    copy.set([value], index);
+                    copy[index] = value;
                     return copy;
                   } else {
                     return array;
@@ -4735,7 +4735,7 @@ describe('Translation', () => {
                       ((array: Float64Array, index: number, value: number): Float64Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4744,7 +4744,7 @@ describe('Translation', () => {
                       ((array: Float64Array, index: number, value: number): Float64Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4795,7 +4795,7 @@ describe('Translation', () => {
                 ((array: Float64Array, index: number, value: number): Float64Array => {
                   if (index < array.length) {
                     const copy = array.slice();
-                    copy.set([value], index);
+                    copy[index] = value;
                     return copy;
                   } else {
                     return array;
@@ -4809,7 +4809,7 @@ describe('Translation', () => {
                       ((array: Float64Array, index: number, value: number): Float64Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4818,7 +4818,7 @@ describe('Translation', () => {
                       ((array: Float64Array, index: number, value: number): Float64Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4869,7 +4869,7 @@ describe('Translation', () => {
                 ((array: Float64Array, index: number, value: number): Float64Array => {
                   if (index < array.length) {
                     const copy = array.slice();
-                    copy.set([value], index);
+                    copy[index] = value;
                     return copy;
                   } else {
                     return array;
@@ -4883,7 +4883,7 @@ describe('Translation', () => {
                       ((array: Float64Array, index: number, value: number): Float64Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4892,7 +4892,7 @@ describe('Translation', () => {
                       ((array: Float64Array, index: number, value: number): Float64Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4922,7 +4922,7 @@ describe('Translation', () => {
       ((array: Float64Array, index: number, value: number): Float64Array => {
         if (index < array.length) {
           const copy = array.slice();
-          copy.set([value], index);
+          copy[index] = value;
           return copy;
         } else {
           return array;
@@ -4933,7 +4933,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
+  /** Checks that a copy of `a` via `slice()` with `copy[i] = c` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('floatArraySet', () => {
     const actual = [
       Float64Array.of(),
@@ -4962,7 +4962,7 @@ describe('Translation', () => {
                 ((array: Float64Array, index: number, value: number): Float64Array => {
                   if (index < array.length) {
                     const copy = array.slice();
-                    copy.set([value], index);
+                    copy[index] = value;
                     return copy;
                   } else {
                     return array;
@@ -4976,7 +4976,7 @@ describe('Translation', () => {
                       ((array: Float64Array, index: number, value: number): Float64Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -4985,7 +4985,7 @@ describe('Translation', () => {
                       ((array: Float64Array, index: number, value: number): Float64Array => {
                         if (index < array.length) {
                           const copy = array.slice();
-                          copy.set([value], index);
+                          copy[index] = value;
                           return copy;
                         } else {
                           return array;
@@ -5007,7 +5007,7 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
+  /** Checks that a copy of `a` via `slice()` with `copy[i] = c` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
   it('floatArraySet', () => {
     const actual = [
       Float64Array.of(),
@@ -5015,7 +5015,7 @@ describe('Translation', () => {
       ((array: Float64Array, index: number, value: number): Float64Array => {
         if (index < array.length) {
           const copy = array.slice();
-          copy.set([value], index);
+          copy[index] = value;
           return copy;
         } else {
           return array;
@@ -5086,6 +5086,923 @@ describe('Translation', () => {
       [1, [3, [2, 2]]],
       [5, [1, [9, 0]]],
     ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Math.fround. */
+  it('floatFround', () => {
+    const actual = [
+      0,
+      -0,
+      1.0000000596046448,
+      16777217,
+      0.0000000000000000000000000000000000000000000001,
+      1e39,
+      0 / 0,
+    ].map((x: number) => Math.fround(x));
+    const expected = [0, -0, 1, 16777216, 0, Number.POSITIVE_INFINITY, Number.NaN];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Math.trunc. */
+  it('floatTrunc', () => {
+    const actual = [-0, -0.25, 1.5, 9007199254740991, 9007199254740992, 1 / 0, 0 / 0].map(
+      (x: number) =>
+        Math.trunc(x) +
+        (Number.isFinite(x)
+          ? Number.isInteger(x)
+            ? Number.isSafeInteger(x)
+              ? 10
+              : 20
+            : 30
+          : 40),
+    );
+    const expected = [
+      10,
+      30,
+      31,
+      Number(9007199254741000n),
+      Number(9007199254741012n),
+      Number.POSITIVE_INFINITY,
+      Number.NaN,
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Number.isFinite. */
+  it('floatIsFinite', () => {
+    const actual = [-0, -0.25, 1.5, 9007199254740991, 9007199254740992, 1 / 0, 0 / 0].map(
+      (x: number) =>
+        Math.trunc(x) +
+        (Number.isFinite(x)
+          ? Number.isInteger(x)
+            ? Number.isSafeInteger(x)
+              ? 10
+              : 20
+            : 30
+          : 40),
+    );
+    const expected = [
+      10,
+      30,
+      31,
+      Number(9007199254741000n),
+      Number(9007199254741012n),
+      Number.POSITIVE_INFINITY,
+      Number.NaN,
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Number.isInteger. */
+  it('floatIsInteger', () => {
+    const actual = [-0, -0.25, 1.5, 9007199254740991, 9007199254740992, 1 / 0, 0 / 0].map(
+      (x: number) =>
+        Math.trunc(x) +
+        (Number.isFinite(x)
+          ? Number.isInteger(x)
+            ? Number.isSafeInteger(x)
+              ? 10
+              : 20
+            : 30
+          : 40),
+    );
+    const expected = [
+      10,
+      30,
+      31,
+      Number(9007199254741000n),
+      Number(9007199254741012n),
+      Number.POSITIVE_INFINITY,
+      Number.NaN,
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Number.isSafeInteger. */
+  it('floatIsSafeInteger', () => {
+    const actual = [-0, -0.25, 1.5, 9007199254740991, 9007199254740992, 1 / 0, 0 / 0].map(
+      (x: number) =>
+        Math.trunc(x) +
+        (Number.isFinite(x)
+          ? Number.isInteger(x)
+            ? Number.isSafeInteger(x)
+              ? 10
+              : 20
+            : 30
+          : 40),
+    );
+    const expected = [
+      10,
+      30,
+      31,
+      Number(9007199254741000n),
+      Number(9007199254741012n),
+      Number.POSITIVE_INFINITY,
+      Number.NaN,
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Math.clz32. */
+  it('uint32Clz', () => {
+    const actual = [
+      [0, 31] as const,
+      [4294967295, 0] as const,
+      [2147483648, 1] as const,
+      [65537, 65537] as const,
+    ].map(([x, y]: readonly [number, number]) => {
+      const a = x | 0;
+      const b = y | 0;
+      return [a & b, a | b, a ^ b, a << b, ~a, Math.imul(a, b), a >>> 0, Math.clz32(x)];
+    });
+    const expected = [
+      [0, 31, 31, 0, -1, 0, 0, 32],
+      [0, -1, -1, -1, 0, 0, 4294967295, 0],
+      [0, -2147483647, -2147483647, 0, 2147483647, -2147483648, 2147483648, 0],
+      [65537, 65537, 0, 131074, -65538, 131073, 65537, 15],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Math.fround. */
+  it('floatToFloat32', () => {
+    const actual = [0, 1, 2].map((i: number) => {
+      const xs = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float64Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = $k0_i + 16777216;
+        }
+        return $k0_out;
+      })();
+      const ys = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = Math.fround(xs[$k0_i] ?? 0);
+        }
+        return $k0_out;
+      })();
+      return (ys[i] ?? 0) + ys.length;
+    });
+    const expected = [16777218, 16777218, 2];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Exact widening to binary64. */
+  it('float32ToFloat', () => {
+    const actual = [0, 1, 2].map((i: number) => {
+      const xs = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float64Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = $k0_i + 16777216;
+        }
+        return $k0_out;
+      })();
+      const ys = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = Math.fround(xs[$k0_i] ?? 0);
+        }
+        return $k0_out;
+      })();
+      return (ys[i] ?? 0) + ys.length;
+    });
+    const expected = [16777218, 16777218, 2];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Interpret a word with sign. */
+  it('uint32ToInt32', () => {
+    const actual = [
+      [0, 31] as const,
+      [4294967295, 0] as const,
+      [2147483648, 1] as const,
+      [65537, 65537] as const,
+    ].map(([x, y]: readonly [number, number]) => {
+      const a = x | 0;
+      const b = y | 0;
+      return [a & b, a | b, a ^ b, a << b, ~a, Math.imul(a, b), a >>> 0, Math.clz32(x)];
+    });
+    const expected = [
+      [0, 31, 31, 0, -1, 0, 0, 32],
+      [0, -1, -1, -1, 0, 0, 4294967295, 0],
+      [0, -2147483647, -2147483647, 0, 2147483647, -2147483648, 2147483648, 0],
+      [65537, 65537, 0, 131074, -65538, 131073, 65537, 15],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Interpret a word without sign. */
+  it('int32ToUInt32', () => {
+    const actual = [
+      [0, 31] as const,
+      [4294967295, 0] as const,
+      [2147483648, 1] as const,
+      [65537, 65537] as const,
+    ].map(([x, y]: readonly [number, number]) => {
+      const a = x | 0;
+      const b = y | 0;
+      return [a & b, a | b, a ^ b, a << b, ~a, Math.imul(a, b), a >>> 0, Math.clz32(x)];
+    });
+    const expected = [
+      [0, 31, 31, 0, -1, 0, 0, 32],
+      [0, -1, -1, -1, 0, 0, 4294967295, 0],
+      [0, -2147483647, -2147483647, 0, 2147483647, -2147483648, 2147483648, 0],
+      [65537, 65537, 0, 131074, -65538, 131073, 65537, 15],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that The signed integer value. */
+  it('int32ToInt', () => {
+    const actual = [
+      [0, 31] as const,
+      [4294967295, 0] as const,
+      [2147483648, 1] as const,
+      [65537, 65537] as const,
+    ].map(([x, y]: readonly [number, number]) => {
+      const a = x | 0;
+      const b = y | 0;
+      return [a & b, a | b, a ^ b, a << b, ~a, Math.imul(a, b), a >>> 0, Math.clz32(x)];
+    });
+    const expected = [
+      [0, 31, 31, 0, -1, 0, 0, 32],
+      [0, -1, -1, -1, 0, 0, 4294967295, 0],
+      [0, -2147483647, -2147483647, 0, 2147483647, -2147483648, 2147483648, 0],
+      [65537, 65537, 0, 131074, -65538, 131073, 65537, 15],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Signed 32-bit And. */
+  it('int32And', () => {
+    const actual = [
+      [0, 31] as const,
+      [4294967295, 0] as const,
+      [2147483648, 1] as const,
+      [65537, 65537] as const,
+    ].map(([x, y]: readonly [number, number]) => {
+      const a = x | 0;
+      const b = y | 0;
+      return [a & b, a | b, a ^ b, a << b, ~a, Math.imul(a, b), a >>> 0, Math.clz32(x)];
+    });
+    const expected = [
+      [0, 31, 31, 0, -1, 0, 0, 32],
+      [0, -1, -1, -1, 0, 0, 4294967295, 0],
+      [0, -2147483647, -2147483647, 0, 2147483647, -2147483648, 2147483648, 0],
+      [65537, 65537, 0, 131074, -65538, 131073, 65537, 15],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Signed 32-bit Or. */
+  it('int32Or', () => {
+    const actual = [
+      [0, 31] as const,
+      [4294967295, 0] as const,
+      [2147483648, 1] as const,
+      [65537, 65537] as const,
+    ].map(([x, y]: readonly [number, number]) => {
+      const a = x | 0;
+      const b = y | 0;
+      return [a & b, a | b, a ^ b, a << b, ~a, Math.imul(a, b), a >>> 0, Math.clz32(x)];
+    });
+    const expected = [
+      [0, 31, 31, 0, -1, 0, 0, 32],
+      [0, -1, -1, -1, 0, 0, 4294967295, 0],
+      [0, -2147483647, -2147483647, 0, 2147483647, -2147483648, 2147483648, 0],
+      [65537, 65537, 0, 131074, -65538, 131073, 65537, 15],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Signed 32-bit Xor. */
+  it('int32Xor', () => {
+    const actual = [
+      [0, 31] as const,
+      [4294967295, 0] as const,
+      [2147483648, 1] as const,
+      [65537, 65537] as const,
+    ].map(([x, y]: readonly [number, number]) => {
+      const a = x | 0;
+      const b = y | 0;
+      return [a & b, a | b, a ^ b, a << b, ~a, Math.imul(a, b), a >>> 0, Math.clz32(x)];
+    });
+    const expected = [
+      [0, 31, 31, 0, -1, 0, 0, 32],
+      [0, -1, -1, -1, 0, 0, 4294967295, 0],
+      [0, -2147483647, -2147483647, 0, 2147483647, -2147483648, 2147483648, 0],
+      [65537, 65537, 0, 131074, -65538, 131073, 65537, 15],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Signed 32-bit ShiftLeft. */
+  it('int32ShiftLeft', () => {
+    const actual = [
+      [0, 31] as const,
+      [4294967295, 0] as const,
+      [2147483648, 1] as const,
+      [65537, 65537] as const,
+    ].map(([x, y]: readonly [number, number]) => {
+      const a = x | 0;
+      const b = y | 0;
+      return [a & b, a | b, a ^ b, a << b, ~a, Math.imul(a, b), a >>> 0, Math.clz32(x)];
+    });
+    const expected = [
+      [0, 31, 31, 0, -1, 0, 0, 32],
+      [0, -1, -1, -1, 0, 0, 4294967295, 0],
+      [0, -2147483647, -2147483647, 0, 2147483647, -2147483648, 2147483648, 0],
+      [65537, 65537, 0, 131074, -65538, 131073, 65537, 15],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Signed 32-bit Mul. */
+  it('int32Mul', () => {
+    const actual = [
+      [0, 31] as const,
+      [4294967295, 0] as const,
+      [2147483648, 1] as const,
+      [65537, 65537] as const,
+    ].map(([x, y]: readonly [number, number]) => {
+      const a = x | 0;
+      const b = y | 0;
+      return [a & b, a | b, a ^ b, a << b, ~a, Math.imul(a, b), a >>> 0, Math.clz32(x)];
+    });
+    const expected = [
+      [0, 31, 31, 0, -1, 0, 0, 32],
+      [0, -1, -1, -1, 0, 0, 4294967295, 0],
+      [0, -2147483647, -2147483647, 0, 2147483647, -2147483648, 2147483648, 0],
+      [65537, 65537, 0, 131074, -65538, 131073, 65537, 15],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Signed bitwise complement. */
+  it('int32Complement', () => {
+    const actual = [
+      [0, 31] as const,
+      [4294967295, 0] as const,
+      [2147483648, 1] as const,
+      [65537, 65537] as const,
+    ].map(([x, y]: readonly [number, number]) => {
+      const a = x | 0;
+      const b = y | 0;
+      return [a & b, a | b, a ^ b, a << b, ~a, Math.imul(a, b), a >>> 0, Math.clz32(x)];
+    });
+    const expected = [
+      [0, 31, 31, 0, -1, 0, 0, 32],
+      [0, -1, -1, -1, 0, 0, 4294967295, 0],
+      [0, -2147483647, -2147483647, 0, 2147483647, -2147483648, 2147483648, 0],
+      [65537, 65537, 0, 131074, -65538, 131073, 65537, 15],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Find a byte from an offset. */
+  it('byteArrayIndexOf', () => {
+    const bytes = Uint8Array.from([11, 22, 11, 33]).subarray(1, 9);
+    const actual = [0, 1, 2, 3, 9].map((i: number) => bytes.indexOf(11, i));
+    const expected = [1, 1, -1, -1, -1];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that View the half-open interval without copying. */
+  it('byteArraySubview', () => {
+    const bytes = Uint8Array.from([11, 22, 11, 33]).subarray(1, 9);
+    const actual = [0, 1, 2, 3, 9].map((i: number) => bytes.indexOf(11, i));
+    const expected = [1, 1, -1, -1, -1];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Read with zero outside the bounds. */
+  it('int32ArrayGet', () => {
+    const actual = [0, 1, 3].map((i: number) => {
+      const us = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Uint32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (($k0_i >>> 0) + 4294967295) >>> 0;
+        }
+        return $k0_out;
+      })();
+      const ss = (() => {
+        const $k0_n = us.length;
+        const $k0_out = new Int32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) | 0;
+        }
+        return $k0_out;
+      })();
+      const bs = (() => {
+        const $k0_n = ss.length;
+        const $k0_out = new Uint8Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) & 255;
+        }
+        return $k0_out;
+      })();
+      return (ss[i] ?? 0) + (bs[i] ?? 0);
+    });
+    const expected = [254, 0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Number of elements. */
+  it('int32ArraySize', () => {
+    const actual = [0, 1, 3].map((i: number) => {
+      const us = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Uint32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (($k0_i >>> 0) + 4294967295) >>> 0;
+        }
+        return $k0_out;
+      })();
+      const ss = (() => {
+        const $k0_n = us.length;
+        const $k0_out = new Int32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) | 0;
+        }
+        return $k0_out;
+      })();
+      const bs = (() => {
+        const $k0_n = ss.length;
+        const $k0_out = new Uint8Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) & 255;
+        }
+        return $k0_out;
+      })();
+      return (ss[i] ?? 0) + (bs[i] ?? 0);
+    });
+    const expected = [254, 0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Copy the elements into a new Int32Array. */
+  it('int32ArrayOfArray', () => {
+    const ss = Int32Array.from([-2147483648, 2147483647]);
+    const us = Uint32Array.from([4294967295, 1]);
+    const actual = [0, 1, 2].map((i: number) => (ss[i] ?? 0) + (us[i] ?? 0));
+    const expected = [2147483647, 2147483648, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Read with zero outside the bounds. */
+  it('uint32ArrayGet', () => {
+    const actual = [0, 1, 3].map((i: number) => {
+      const us = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Uint32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (($k0_i >>> 0) + 4294967295) >>> 0;
+        }
+        return $k0_out;
+      })();
+      const ss = (() => {
+        const $k0_n = us.length;
+        const $k0_out = new Int32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) | 0;
+        }
+        return $k0_out;
+      })();
+      const bs = (() => {
+        const $k0_n = ss.length;
+        const $k0_out = new Uint8Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) & 255;
+        }
+        return $k0_out;
+      })();
+      return (ss[i] ?? 0) + (bs[i] ?? 0);
+    });
+    const expected = [254, 0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Number of elements. */
+  it('uint32ArraySize', () => {
+    const actual = [0, 1, 3].map((i: number) => {
+      const us = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Uint32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (($k0_i >>> 0) + 4294967295) >>> 0;
+        }
+        return $k0_out;
+      })();
+      const ss = (() => {
+        const $k0_n = us.length;
+        const $k0_out = new Int32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) | 0;
+        }
+        return $k0_out;
+      })();
+      const bs = (() => {
+        const $k0_n = ss.length;
+        const $k0_out = new Uint8Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) & 255;
+        }
+        return $k0_out;
+      })();
+      return (ss[i] ?? 0) + (bs[i] ?? 0);
+    });
+    const expected = [254, 0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Copy the elements into a new Uint32Array. */
+  it('uint32ArrayOfArray', () => {
+    const ss = Int32Array.from([-2147483648, 2147483647]);
+    const us = Uint32Array.from([4294967295, 1]);
+    const actual = [0, 1, 2].map((i: number) => (ss[i] ?? 0) + (us[i] ?? 0));
+    const expected = [2147483647, 2147483648, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Read with zero outside the bounds. */
+  it('float32ArrayGet', () => {
+    const actual = [0, 1, 2].map((i: number) => {
+      const xs = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float64Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = $k0_i + 16777216;
+        }
+        return $k0_out;
+      })();
+      const ys = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = Math.fround(xs[$k0_i] ?? 0);
+        }
+        return $k0_out;
+      })();
+      return (ys[i] ?? 0) + ys.length;
+    });
+    const expected = [16777218, 16777218, 2];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Number of elements. */
+  it('float32ArraySize', () => {
+    const actual = [0, 1, 2].map((i: number) => {
+      const xs = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float64Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = $k0_i + 16777216;
+        }
+        return $k0_out;
+      })();
+      const ys = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = Math.fround(xs[$k0_i] ?? 0);
+        }
+        return $k0_out;
+      })();
+      return (ys[i] ?? 0) + ys.length;
+    });
+    const expected = [16777218, 16777218, 2];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Copy the elements into a new Float32Array. */
+  it('float32ArrayOfArray', () => {
+    const xs = Float32Array.from([Math.fround(16777217), Math.fround(-0)]);
+    const actual = [0, 1, 2].map((i: number) => xs[i] ?? 0);
+    const expected = [16777216, -0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that the loop computes the bounded forRangeFold in index order. */
+  it('forRangeFold', () => {
+    const actual = [
+      [0, [0, 1] as const] as const,
+      [1, [10, 8] as const] as const,
+      [2, [11, 3] as const] as const,
+      [1, [5, 0] as const] as const,
+    ].map(([a, [b, d]]: readonly [number, readonly [number, number]]): readonly [number, number] =>
+      (() => {
+        const $k0_start = a;
+        const $k0_stop = b;
+        const $k0_stride = d;
+        let $k0_s_0 = 1;
+        let $k0_s_1 = 2;
+        for (let $k0_i = $k0_start; $k0_i < (0 < $k0_stride ? $k0_stop : 0); $k0_i += $k0_stride) {
+          const $k0_s_0$next = $k0_s_1;
+          const $k0_s_1$next = $k0_s_0 + $k0_i;
+          $k0_s_0 = $k0_s_0$next;
+          $k0_s_1 = $k0_s_1$next;
+        }
+        return [$k0_s_0, $k0_s_1] as const;
+      })(),
+    );
+    const expected = [
+      [1, 2],
+      [2, 11],
+      [7, 11],
+      [1, 2],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that the loop computes the bounded whileState in index order. */
+  it('whileState', () => {
+    const actual = [0, 2, 8].map((fuel: number) =>
+      (() => {
+        let $k0_fuel = fuel;
+        let $k0_s = 1;
+        while (0 < $k0_fuel && $k0_s < 5) {
+          $k0_fuel = $k0_fuel - 1;
+          const $k0_s$next = $k0_s + 2;
+          $k0_s = $k0_s$next;
+        }
+        return $k0_s;
+      })(),
+    );
+    const expected = [1, 5, 5];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that the loop computes the bounded buildUint8Array in index order. */
+  it('buildUint8Array', () => {
+    const actual = [0, 1, 3].map((i: number) => {
+      const us = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Uint32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (($k0_i >>> 0) + 4294967295) >>> 0;
+        }
+        return $k0_out;
+      })();
+      const ss = (() => {
+        const $k0_n = us.length;
+        const $k0_out = new Int32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) | 0;
+        }
+        return $k0_out;
+      })();
+      const bs = (() => {
+        const $k0_n = ss.length;
+        const $k0_out = new Uint8Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) & 255;
+        }
+        return $k0_out;
+      })();
+      return (ss[i] ?? 0) + (bs[i] ?? 0);
+    });
+    const expected = [254, 0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that the loop computes the bounded buildFloat64Array in index order. */
+  it('buildFloat64Array', () => {
+    const actual = [0, 1, 2].map((i: number) => {
+      const xs = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float64Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = $k0_i + 16777216;
+        }
+        return $k0_out;
+      })();
+      const ys = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = Math.fround(xs[$k0_i] ?? 0);
+        }
+        return $k0_out;
+      })();
+      return (ys[i] ?? 0) + ys.length;
+    });
+    const expected = [16777218, 16777218, 2];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that the loop computes the bounded buildInt32Array in index order. */
+  it('buildInt32Array', () => {
+    const actual = [0, 1, 3].map((i: number) => {
+      const us = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Uint32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (($k0_i >>> 0) + 4294967295) >>> 0;
+        }
+        return $k0_out;
+      })();
+      const ss = (() => {
+        const $k0_n = us.length;
+        const $k0_out = new Int32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) | 0;
+        }
+        return $k0_out;
+      })();
+      const bs = (() => {
+        const $k0_n = ss.length;
+        const $k0_out = new Uint8Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) & 255;
+        }
+        return $k0_out;
+      })();
+      return (ss[i] ?? 0) + (bs[i] ?? 0);
+    });
+    const expected = [254, 0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that the loop computes the bounded buildUint32Array in index order. */
+  it('buildUint32Array', () => {
+    const actual = [0, 1, 3].map((i: number) => {
+      const us = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Uint32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (($k0_i >>> 0) + 4294967295) >>> 0;
+        }
+        return $k0_out;
+      })();
+      const ss = (() => {
+        const $k0_n = us.length;
+        const $k0_out = new Int32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) | 0;
+        }
+        return $k0_out;
+      })();
+      const bs = (() => {
+        const $k0_n = ss.length;
+        const $k0_out = new Uint8Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = (us[$k0_i] ?? 0) & 255;
+        }
+        return $k0_out;
+      })();
+      return (ss[i] ?? 0) + (bs[i] ?? 0);
+    });
+    const expected = [254, 0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that the loop computes the bounded buildFloat32Array in index order. */
+  it('buildFloat32Array', () => {
+    const actual = [0, 1, 2].map((i: number) => {
+      const xs = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float64Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = $k0_i + 16777216;
+        }
+        return $k0_out;
+      })();
+      const ys = (() => {
+        const $k0_n = 2;
+        const $k0_out = new Float32Array($k0_n);
+        for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+          $k0_out[$k0_i] = Math.fround(xs[$k0_i] ?? 0);
+        }
+        return $k0_out;
+      })();
+      return (ys[i] ?? 0) + ys.length;
+    });
+    const expected = [16777218, 16777218, 2];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that the observer reads the final state of a bounded while loop. */
+  it('whileResult', () => {
+    const actual = [0, 1, 3].map((fuel: number) =>
+      (() => {
+        let $k0_fuel = fuel;
+        let $k0_s_0 = 1;
+        let $k0_s_1 = 2;
+        while (0 < $k0_fuel && $k0_s_0 < 5) {
+          $k0_fuel = $k0_fuel - 1;
+          const $k0_s_0$next = $k0_s_1;
+          const $k0_s_1$next = $k0_s_0 + $k0_s_1;
+          $k0_s_0 = $k0_s_0$next;
+          $k0_s_1 = $k0_s_1$next;
+        }
+        return $k0_s_1;
+      })(),
+    );
+    const expected = [2, 3, 8];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that grouped indexed updates modify only a fresh Int32Array. */
+  it('scatterInt32', () => {
+    const actual = [0, 1, 3].map((n: number) =>
+      (() => {
+        const $k0_out = new Int32Array(n);
+        const $k0_groups = 4;
+        const $k0_budget = 2;
+        let $k0_s_0 = 0;
+        let $k0_s_1 = 0;
+        for (let $k0_i = 0; $k0_i < $k0_groups; $k0_i += 1) {
+          {
+            const $k0_s_0$next = $k0_i % 2;
+            const $k0_s_1$next = $k0_s_1;
+            $k0_s_0 = $k0_s_0$next;
+            $k0_s_1 = $k0_s_1$next;
+          }
+          let $k0_fuel = $k0_budget;
+          while (0 < $k0_fuel && $k0_s_0 < 3) {
+            $k0_fuel = $k0_fuel - 1;
+            const $k0_addr = $k0_s_0;
+            const $k0_old = $k0_out[$k0_addr] ?? 0;
+            const $k0_word = $k0_old ^ 3;
+            const $k0_s_0$next = $k0_s_0 + 1;
+            const $k0_s_1$next = $k0_s_1 + 1;
+            $k0_s_0 = $k0_s_0$next;
+            $k0_s_1 = $k0_s_1$next;
+            $k0_out[$k0_addr] = $k0_word;
+          }
+        }
+        return ($k0_out[0] ?? 0) + ($k0_out[1] ?? 0) + $k0_s_1;
+      })(),
+    );
+    const expected = [8, 8, 8];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that each row updates only the current lane of a fresh Float64Array. */
+  it('foldFloat64Rows', () => {
+    const actual = [[0, 3] as const, [1, 0] as const, [4, 3] as const].map(
+      ([n, m]: readonly [number, number]) => {
+        const out = (() => {
+          const $k0_n = n;
+          const $k0_rows = m;
+          const $k0_initial = 2;
+          const $k0_out = new Float64Array($k0_n);
+          for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+            $k0_out[$k0_i] = $k0_initial;
+          }
+          for (let $k0_row = 0; $k0_row < $k0_rows; $k0_row += 1) {
+            const $k0_arg_0 = $k0_row;
+            const $k0_arg_1 = [3, 1][$k0_row] ?? 2;
+            for (let $k0_i = 0; $k0_i < $k0_n; $k0_i += 1) {
+              $k0_out[$k0_i] =
+                $k0_arg_0 < 2
+                  ? ($k0_out[$k0_i] ?? 0) * 2
+                  : ($k0_out[$k0_i] ?? 0) + ($k0_arg_1 + $k0_i);
+            }
+          }
+          return $k0_out;
+        })();
+        return 2 < out.length ? (out[2] ?? 0) : 0;
+      },
+    );
+    const expected = [0, 0, 12];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that indexOf skips precisely the bytes on which the state transition is the identity. */
+  it('foldByteExits', () => {
+    const actual = [0, 1, 5, 7].map((n: number) => {
+      const bytes = Uint8Array.from([0, 2, 1, 0, 1, 1, 0]).subarray(0, n);
+      return (() => {
+        const $k0_bytes = bytes;
+        const $k0_end = $k0_bytes.length;
+        let $k0_cursor = 0;
+        let $k0_s_0 = 0;
+        let $k0_s_1 = 0;
+        while ($k0_cursor < $k0_end) {
+          const $k0_found = $k0_bytes.indexOf(($k0_s_0 % 2) & 255, $k0_cursor);
+          if ($k0_found < 0) {
+            return $k0_s_0 + $k0_s_1;
+          } else {
+            {
+              const $k0_s_0$next = $k0_s_0 + 1;
+              const $k0_s_1$next = $k0_found;
+              $k0_s_0 = $k0_s_0$next;
+              $k0_s_1 = $k0_s_1$next;
+            }
+            $k0_cursor = $k0_found + 1;
+          }
+        }
+        return $k0_s_0 + $k0_s_1;
+      })();
+    });
+    const expected = [0, 1, 8, 11];
     expect(actual).toEqual(expected);
   });
 });

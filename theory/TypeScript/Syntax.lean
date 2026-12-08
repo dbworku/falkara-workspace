@@ -99,6 +99,8 @@ inductive Expression where
   | member (object : Expression) (name : String)
   /-- An element of a value by its index, such as {lit}`table[state]`. -/
   | element (object index : Expression)
+  /-- An indexed read whose caller has established presence. The postfix assertion erases in JS. -/
+  | elementNonNull (object index : Expression)
   /-- A call of a function. -/
   | call (callee : Expression) (arguments : List Expression)
   /-- A generic function at type arguments, such as {lit}`Function.identity<X>`. -/
@@ -152,6 +154,20 @@ inductive Statement where
   where it annotates one. -/
   | constant (documentation : Option Documentation) (exported : Bool) (name : String)
       (type : Option TypeExpression) (value : Expression)
+  /-- A block-local variable initialized by an expression. -/
+  | mutable (name : String) (value : Expression)
+  /-- A lexical scope for the declarations of an inlined loop. -/
+  | scope (body : List Statement)
+  /-- Replace the value of a mutable local. -/
+  | assign (name : String) (value : Expression)
+  /-- Write one element of a buffer. -/
+  | assignIndex (array index value : Expression)
+  /-- Iterate upward from an inclusive start to an exclusive stop. -/
+  | forRange (index : String) (start stop stride : Expression) (body : List Statement)
+  /-- Repeat a block while its condition holds. -/
+  | whileLoop (condition : Expression) (body : List Statement)
+  /-- Throw an exception with the given value. -/
+  | throwError (value : Expression)
   /-- A type alias, exported or not, with its documentation comment and its type parameters. -/
   | typeAlias (documentation : Option Documentation) (exported : Bool) (name : String)
       (typeParameters : List TypeParameter) (type : TypeExpression)
@@ -228,7 +244,7 @@ def Expression.isClosed (bound : List String) : Nat → Expression → Bool
     | .symbol _ | .literal _ | .numeral .. => true
     | .member whole _ | .not whole | .unary _ whole | .parenthesized whole | .asConst whole =>
       Expression.isClosed bound fuel whole
-    | .element whole index | .binary _ whole index =>
+    | .element whole index | .elementNonNull whole index | .binary _ whole index =>
       Expression.isClosed bound fuel whole && Expression.isClosed bound fuel index
     | .conditional condition whenTrue whenFalse =>
       Expression.isClosed bound fuel condition && Expression.isClosed bound fuel whenTrue &&
@@ -254,9 +270,22 @@ def statementsClosed (bound : List String) : Nat → List Statement → Bool
   | fuel + 1, statements =>
     -- A constant of a block binds its name in the statements after it.
     (statements.foldl (init := (bound, true)) fun (names, closed) ↦ fun
-      | .constant _ false name _ value =>
+      | .constant _ false name _ value | .mutable name value =>
         (name :: names, closed && Expression.isClosed names fuel value)
-      | .expression _ value | .return value | .returnIf value =>
+      | .assign name value =>
+        (names, closed && names.contains name && Expression.isClosed names fuel value)
+      | .assignIndex array index value =>
+        (names, closed && Expression.isClosed names fuel array &&
+          Expression.isClosed names fuel index && Expression.isClosed names fuel value)
+      | .forRange index start stop stride body =>
+        let inner := index :: names
+        (names, closed && Expression.isClosed (names.filter (· != index)) fuel start &&
+          Expression.isClosed inner fuel stop && Expression.isClosed inner fuel stride &&
+          statementsClosed inner fuel body)
+      | .scope body => (names, closed && statementsClosed names fuel body)
+      | .whileLoop condition body =>
+        (names, closed && Expression.isClosed names fuel condition && statementsClosed names fuel body)
+      | .throwError value | .expression _ value | .return value | .returnIf value =>
         (names, closed && Expression.isClosed names fuel value)
       | .returnWhen condition value =>
         (names, closed && Expression.isClosed names fuel condition &&

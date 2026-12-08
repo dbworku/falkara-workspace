@@ -396,6 +396,84 @@ inductive Primitive where
   | arrayGetOption
   /-- The number of the elements of an array. -/
   | arraySize
+  /-- Math.fround. -/
+  | floatFround
+  /-- Math.trunc. -/
+  | floatTrunc
+  /-- Number.isFinite. -/
+  | floatIsFinite
+  /-- Number.isInteger. -/
+  | floatIsInteger
+  /-- Number.isSafeInteger. -/
+  | floatIsSafeInteger
+  /-- Math.clz32. -/
+  | uint32Clz
+  /-- Math.fround. -/
+  | floatToFloat32
+  /-- Exact widening to binary64. -/
+  | float32ToFloat
+  /-- Interpret a word with sign. -/
+  | uint32ToInt32
+  /-- Interpret a word without sign. -/
+  | int32ToUInt32
+  /-- The signed integer value. -/
+  | int32ToInt
+  /-- Signed 32-bit And. -/
+  | int32And
+  /-- Signed 32-bit Or. -/
+  | int32Or
+  /-- Signed 32-bit Xor. -/
+  | int32Xor
+  /-- Signed 32-bit ShiftLeft. -/
+  | int32ShiftLeft
+  /-- Signed 32-bit Mul. -/
+  | int32Mul
+  /-- Signed bitwise complement. -/
+  | int32Complement
+  /-- Find a byte from an offset. -/
+  | byteArrayIndexOf
+  /-- View the half-open interval without copying. -/
+  | byteArraySubview
+  /-- Read with zero outside the bounds. -/
+  | int32ArrayGet
+  /-- Number of elements. -/
+  | int32ArraySize
+  /-- Copy the elements into a new Int32Array. -/
+  | int32ArrayOfArray
+  /-- Read with zero outside the bounds. -/
+  | uint32ArrayGet
+  /-- Number of elements. -/
+  | uint32ArraySize
+  /-- Copy the elements into a new Uint32Array. -/
+  | uint32ArrayOfArray
+  /-- Read with zero outside the bounds. -/
+  | float32ArrayGet
+  /-- Number of elements. -/
+  | float32ArraySize
+  /-- Copy the elements into a new Float32Array. -/
+  | float32ArrayOfArray
+  /-- Bounded iteration by {lit}`Falkara.Kernel.forRangeFold`. -/
+  | forRangeFold
+  /-- Bounded iteration by {lit}`Falkara.Kernel.whileState`. -/
+  | whileState
+  /-- Bounded iteration by {lit}`Falkara.Kernel.buildUint8Array`. -/
+  | buildUint8Array
+  /-- Bounded iteration by {lit}`Falkara.Kernel.buildFloat64Array`. -/
+  | buildFloat64Array
+  /-- Bounded iteration by {lit}`Falkara.Kernel.buildInt32Array`. -/
+  | buildInt32Array
+  /-- Bounded iteration by {lit}`Falkara.Kernel.buildUint32Array`. -/
+  | buildUint32Array
+  /-- Bounded iteration by {lit}`Falkara.Kernel.buildFloat32Array`. -/
+  | buildFloat32Array
+  /-- A bounded while loop with a final observation. -/
+  | whileResult
+  /-- A bounded grouped fold with a local signed-word scratch table. -/
+  | scatterInt32
+  /-- Apply row transformations to a private binary64 accumulator. -/
+  | foldFloat64Rows
+  /-- Fold a byte stream with one state-dependent exit byte. -/
+  | foldByteExits
   deriving Repr, DecidableEq
 
 vocabulary Primitive

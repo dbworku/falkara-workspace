@@ -264,6 +264,7 @@ def Value.toLean (context : Context) : Core.Value → Except String String
   | .boolean value => pure (toString value)
   | .natural value => return s!"({value} : {← constantOf context (.type .natural)})"
   | .integer former value => return s!"({value} : {← constantOf context (.type former)})"
+  | .float32 bits => return s!"({← constantOf context (.type .float32)}.ofBits {bits})"
   | .float value => return s!"({← constantOf context (.type .float)}.ofBits {value.toBits})"
   | .typedArray former elements => do
     return s!"({← constantOf context (.type former)}.mk #[{", ".intercalate

@@ -55,7 +55,7 @@ inductive ImplementedShape (signature : TypeTerm) (reference : Reference)
       {written documentation exported name type typeParameters result}
       (named : Named body.parameters written)
       (eq : statement = .constant documentation exported name type
-        (.arrow typeParameters written .lines result inner))
+        (.arrow typeParameters written .lines result (Effect.tailBody body.parameters inner)))
   /-- An arrow function without parameters, for a function of the one value of the type of one
   value alone. -/
   | unit (isUnit : Effect.isUnitParameters signature.parametersAndResult.1 = true)

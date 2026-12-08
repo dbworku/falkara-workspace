@@ -5,6 +5,8 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import Core.Kernel
+
 public import Core.Vocabulary
 public import Falkara.Simulation.MonadicResumption
 
@@ -157,6 +159,47 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .floatArrayGet => ULift (FloatArray → ℕ → Float)
   | .floatArrayPush => ULift (FloatArray → Float → FloatArray)
   | .floatArraySet => ULift (FloatArray → ℕ → Float → FloatArray)
+  | .floatFround => ULift (Float → Float)
+  | .floatTrunc => ULift (Float → Float)
+  | .floatIsFinite => ULift (Float → Bool)
+  | .floatIsInteger => ULift (Float → Bool)
+  | .floatIsSafeInteger => ULift (Float → Bool)
+  | .uint32Clz => ULift (UInt32 → Nat)
+  | .floatToFloat32 => ULift (Float → Float32)
+  | .float32ToFloat => ULift (Float32 → Float)
+  | .uint32ToInt32 => ULift (UInt32 → Int32)
+  | .int32ToUInt32 => ULift (Int32 → UInt32)
+  | .int32ToInt => ULift (Int32 → Int)
+  | .int32And => ULift (Int32 → Int32 → Int32)
+  | .int32Or => ULift (Int32 → Int32 → Int32)
+  | .int32Xor => ULift (Int32 → Int32 → Int32)
+  | .int32ShiftLeft => ULift (Int32 → Int32 → Int32)
+  | .int32Mul => ULift (Int32 → Int32 → Int32)
+  | .int32Complement => ULift (Int32 → Int32)
+  | .byteArrayIndexOf => ULift (ByteArray → UInt8 → Nat → Int)
+  | .byteArraySubview => ULift (ByteArray → Nat → Nat → ByteArray)
+  | .int32ArrayGet => ULift (Falkara.Kernel.Int32Array → Nat → Int32)
+  | .int32ArraySize => ULift (Falkara.Kernel.Int32Array → Nat)
+  | .int32ArrayOfArray => ULift (Array Int32 → Falkara.Kernel.Int32Array)
+  | .uint32ArrayGet => ULift (Falkara.Kernel.Uint32Array → Nat → UInt32)
+  | .uint32ArraySize => ULift (Falkara.Kernel.Uint32Array → Nat)
+  | .uint32ArrayOfArray => ULift (Array UInt32 → Falkara.Kernel.Uint32Array)
+  | .float32ArrayGet => ULift (Falkara.Kernel.Float32Array → Nat → Float32)
+  | .float32ArraySize => ULift (Falkara.Kernel.Float32Array → Nat)
+  | .float32ArrayOfArray => ULift (Array Float32 → Falkara.Kernel.Float32Array)
+  | .forRangeFold => (σ : Type u) → Nat → Nat → Nat → σ → (σ → Nat → σ) → σ
+  | .whileState => (σ : Type u) → Nat → σ → (σ → Bool) → (σ → σ) → σ
+  | .buildUint8Array => ULift (Nat → (Nat → UInt8) → ByteArray)
+  | .buildFloat64Array => ULift (Nat → (Nat → Float) → FloatArray)
+  | .buildInt32Array => ULift (Nat → (Nat → Int32) → Falkara.Kernel.Int32Array)
+  | .buildUint32Array => ULift (Nat → (Nat → UInt32) → Falkara.Kernel.Uint32Array)
+  | .buildFloat32Array => ULift (Nat → (Nat → Float32) → Falkara.Kernel.Float32Array)
+  | .foldFloat64Rows => (ρ : Type u) → Nat → Nat → Float → (Nat → ρ) →
+      (ρ → Float → Nat → Float) → FloatArray
+  | .foldByteExits => (σ α : Type u) → ByteArray → σ → (σ → UInt8) → (σ → Nat → σ) → (σ → α) → α
+  | .scatterInt32 => (σ α : Type u) → Nat → Nat → Nat → σ → (σ → Nat → σ) →
+      (σ → Bool) → (σ → Nat) → (σ → Int32 → Int32 × σ) → (σ → Falkara.Kernel.Int32Array → α) → α
+  | .whileResult => (σ α : Type u) → Nat → σ → (σ → Bool) → (σ → σ) → (σ → α) → α
   | .arrayGet => (α : Type u) → Array α → ℕ → α → α
   | .arrayGetOption => (α : Type u) → Array α → ℕ → Option α
   | .arraySize => (α : Type u) → Array α → ℕ

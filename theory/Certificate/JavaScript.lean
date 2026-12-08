@@ -75,6 +75,11 @@ inductive Evaluates : Host → Environment → Expression → Value → Prop
   | bufferElement {host environment object index buffer i v} :
     Evaluates host environment object buffer → Evaluates host environment index (.number i) →
     buffer.bufferElement? i = some v → Evaluates host environment (.element object index) v
+  /-- A postfix assertion on an indexed read erases, including on an out-of-bounds read. -/
+  | elementNonNull {host : Host} {environment : Environment} {object index : Expression}
+      {value : Value} :
+    Evaluates host environment (.element object index) value →
+    Evaluates host environment (.elementNonNull object index) value
   /-- Coalescing a numeric value returns that value. -/
   | coalesceNumber {host environment left right v} : Evaluates host environment left v →
     v.isNumber → Evaluates host environment (.binary .coalesce left right) v
@@ -265,6 +270,10 @@ name to be distinct from later constant declarations in the same block and remov
 uninitialized block constant from the environment while its initializer evaluates, modeling the
 temporal dead zone of ECMA-262 block-scoped constants. -/
 inductive EvaluatesStatements : Host → Environment → List Statement → Value → Prop
+  /-- A lexical block that returns propagates its return out of the enclosing function. -/
+  | scope {host : Host} {environment : Environment} {body rest : List Statement} {result : Value} :
+    EvaluatesStatements host (mask (declaredNames rest) environment) body result →
+    EvaluatesStatements host environment (.scope body :: rest) result
   /-- A constant binds its name to its value for the statements after it, where its name is unique
   among later constants in the block and its initializer evaluates with every uninitialized block
   constant masked out of the environment. -/
@@ -307,6 +316,16 @@ inductive EvaluatesStatements : Host → Environment → List Statement → Valu
     EvaluatesStatements host environment (.ifElse condition whenTrue whenFalse :: rest) value
 
 end
+
+/-- The TypeScript assertion on an indexed read cannot change the observed JavaScript value. -/
+theorem evaluates_elementNonNull_iff {host : Host} {environment : Environment}
+    {object index : Expression} {value : Value} :
+    Evaluates host environment (.elementNonNull object index) value ↔
+      Evaluates host environment (.element object index) value := by
+  constructor
+  · intro h
+    cases h with | elementNonNull e => exact e
+  · exact Evaluates.elementNonNull
 
 /-- The value that a declaration of a module gives its name in the environment of the module: a
 constant the value of its expression, and a function whose first parameter declares no type of

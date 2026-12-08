@@ -5,6 +5,8 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import Core.Kernel
+
 public import Mathlib.Data.Int.Notation
 public import Mathlib.Data.Nat.Notation
 
@@ -227,5 +229,110 @@ translation_vector floatArrayOfArray floatArraySize floatArrayGet floatArrayPush
   floatArray
 translation_vector byteArrayEmpty byteArrayOfArray byteArrayPush byteArraySet byteArrays
 translation_vector floatArrayEmpty floatArrayOfArray floatArrayPush floatArraySet floatArrays
+
+/-- Midpoints, signed zero and values outside binary32's exponent range. -/
+def roundedFloats : List Float :=
+  [0.0, -0.0, 1.0000000596046448, 16777217, 1e-46, 1e39, 0 / 0].map fun x ↦ Kernel.fround x
+
+/-- Truncation and numeric predicates at infinities and the safe-integer boundary. -/
+def integralFloats : List Float :=
+  [-0.0, -0.25, 1.5, 9007199254740991, 9007199254740992, 1 / 0, 0 / 0].map fun x ↦
+    Kernel.trunc x + cond x.isFinite (cond (Kernel.isInteger x)
+      (cond (Kernel.isSafeInteger x) 10 20) 30) 40
+
+/-- Operations on words with the sign bit set and shifts across bit 31. -/
+def signedWords : List (List Int) :=
+  [(0, 31), (4294967295, 0), (2147483648, 1), (65537, 65537)].map fun ((x, y) : UInt32 × UInt32) ↦
+    let a := x.toInt32
+    let b := y.toInt32
+    [(a &&& b).toInt, (a ||| b).toInt, (a ^^^ b).toInt, (a <<< b).toInt, (~~~a).toInt,
+      (a * b).toInt, Int.ofNat a.toUInt32.toNat, Int.ofNat (Kernel.clz32 x)]
+
+/-- The subview end is exclusive. The offsets of matches are relative to that view. -/
+def byteSearches : List Int :=
+  let bytes := (ByteArray.mk #[11, 22, 11, 33]).extract 1 9
+  [0, 1, 2, 3, 9].map fun i ↦ Kernel.indexOf bytes 11 i
+
+/-- Strides exceeding the remaining length, an empty range, and a simultaneous product update. -/
+def rangeFolds : List (Nat × Nat) :=
+  [(0, 0, 1), (1, 10, 8), (2, 11, 3), (1, 5, 0)].map fun ((a, b, d) : Nat × Nat × Nat) ↦
+    Kernel.forRangeFold a b d (1, 2) fun s i ↦ (s.2, s.1 + i)
+
+/-- A false initial condition, fuel exhaustion, and termination at the condition. -/
+def whileStates : List Nat :=
+  [0, 2, 8].map fun fuel ↦ Kernel.whileState fuel 1 (fun x ↦ decide (x < 5)) (fun x ↦ x + 2)
+
+/-- Fresh float buffers, including a binary32 midpoint. -/
+def builtFloats : List Float :=
+  [0, 1, 2].map fun i ↦
+    let xs := Kernel.buildFloat64Array 2 fun j ↦ Float.ofNat j + 16777216
+    let ys := Kernel.buildFloat32Array 2 fun j ↦ (xs.get! j).toFloat32
+    (ys.get i).toFloat + Float.ofNat ys.size
+
+/-- Empty and out-of-range reads of signed, unsigned and byte buffers. -/
+def builtWords : List Int :=
+  [0, 1, 3].map fun i ↦
+    let us := Kernel.buildUint32Array 2 fun j ↦ (UInt32.ofNat j) + 4294967295
+    let ss := Kernel.buildInt32Array us.size fun j ↦ (us.get j).toInt32
+    let bs := Kernel.buildUint8Array ss.size fun j ↦ (us.get j).toUInt8
+    (ss.get i).toInt + Int.ofNat (bs.get! i).toNat
+
+/-- Constructors at the bounds of signed and unsigned arrays. -/
+def copiedWords : List Int :=
+  let ss := Kernel.Int32Array.mk #[2147483648, 2147483647]
+  let us := Kernel.Uint32Array.mk #[4294967295, 1]
+  [0, 1, 2].map fun i ↦ (ss.get i).toInt + Int.ofNat (us.get i).toNat
+
+/-- Conversion through a binary32 array and back to a number. -/
+def copiedFloats : List Float :=
+  let xs := Kernel.Float32Array.mk #[Float.toFloat32 16777217, Float.toFloat32 (-0.0)]
+  [0, 1, 2].map fun i ↦ (xs.get i).toFloat
+
+translation_vector floatFround roundedFloats
+translation_vector floatTrunc floatIsFinite floatIsInteger floatIsSafeInteger integralFloats
+translation_vector int32And int32Or int32Xor int32ShiftLeft int32Mul int32Complement uint32Clz
+  uint32ToInt32 int32ToUInt32 int32ToInt signedWords
+translation_vector byteArrayIndexOf byteArraySubview byteSearches
+/-- Project the last component after a simultaneous state change. -/
+def whileResults : List Nat :=
+  [0, 1, 3].map fun fuel ↦ Kernel.whileResult fuel (1, 2)
+    (fun s ↦ decide (s.1 < 5)) (fun s ↦ (s.2, s.1 + s.2)) (fun s ↦ s.2)
+
+/-- Repeated writes to one address observe one another. Writes past the end read zero. -/
+def scatteredWords : List Int :=
+  [0, 1, 3].map fun n ↦
+    Kernel.scatterInt32 n 4 2 (0, 0)
+      (fun s i ↦ (i % 2, s.2)) (fun s ↦ decide (s.1 < 3)) (fun s ↦ s.1)
+      (fun s old ↦ (old ^^^ 3, (s.1 + 1, s.2 + 1)))
+      (fun s table ↦ (table.get 0).toInt + (table.get 1).toInt + Int.ofNat s.2)
+
+/-- Alternate the exit byte after each transition, retaining the byte offset of the latest one. -/
+def byteTransitions : List Nat :=
+  [0, 1, 5, 7].map fun n ↦
+    let bytes := (ByteArray.mk #[0, 2, 1, 0, 1, 1, 0]).extract 0 n
+    Kernel.foldByteExits bytes (0, 0) (fun s ↦ UInt8.ofNat (s.1 % 2))
+      (fun s i ↦ (s.1 + 1, i)) (fun s ↦ s.1 + s.2)
+
+/-- Empty buffers, empty row lists and successive in-place updates. -/
+def accumulatedRows : List Float :=
+  [(0, 3), (1, 0), (4, 3)].map fun (n, m) ↦
+    let out := Kernel.foldFloat64Rows n m 2 (fun row ↦ (row, (#[3, 1] : Array Nat).getD row 2))
+      (fun info prior i ↦ bif info.1 < 2 then prior * 2 else prior + Float.ofNat (info.2 + i))
+    bif 2 < out.size then out.get! 2 else 0
+
+translation_vector foldFloat64Rows accumulatedRows
+translation_vector foldByteExits byteTransitions
+
+translation_vector scatterInt32 scatteredWords
+
+translation_vector whileResult whileResults
+translation_vector forRangeFold rangeFolds
+translation_vector whileState whileStates
+translation_vector buildFloat64Array buildFloat32Array float32ArraySize float32ArrayGet
+  floatToFloat32 float32ToFloat builtFloats
+translation_vector buildInt32Array buildUint32Array buildUint8Array int32ArraySize int32ArrayGet
+  uint32ArraySize uint32ArrayGet builtWords
+translation_vector int32ArrayOfArray uint32ArrayOfArray copiedWords
+translation_vector float32ArrayOfArray copiedFloats
 
 end Falkara.Translation.Vectors

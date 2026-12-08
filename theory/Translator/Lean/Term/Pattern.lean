@@ -209,6 +209,7 @@ partial def expressionOf? (type : Lean.Expr) : Core.Value → OptionT Lean.MetaM
   | .float value => do
     guard (value.toBits == 0)
     Lean.Meta.mkNumeral type 0
+  | .float32 bits => pure (Lean.mkApp (Lean.mkConst ``Float32.ofBits) (Lean.toExpr bits))
   | .typedArray .. => failure
   | .boolean value => pure (Lean.toExpr value)
   | .character value =>

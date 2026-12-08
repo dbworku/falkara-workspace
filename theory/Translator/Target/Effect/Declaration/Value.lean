@@ -74,9 +74,15 @@ def initializerOf (value : Core.Value)
   | .integer _ value =>
     if value < 0 then .unary .negate (.literal (.number value.natAbs))
     else .literal (.number value.toNat)
+  | .float32 bits => floatOf (Float32.ofBits bits).toFloat
   | .float value => floatOf value
   | .typedArray former elements =>
-    let constructor := if former == .byteArray then "Uint8Array" else "Float64Array"
+    let constructor := match former with
+      | .byteArray => "Uint8Array"
+      | .int32Array => "Int32Array"
+      | .uint32Array => "Uint32Array"
+      | .float32Array => "Float32Array"
+      | _ => "Float64Array"
     .call (.member (.symbol (.global constructor)) "from") [.array (elementsOf elements)]
   | .character value => .literal (.string (String.singleton value))
   | .string value => .literal (.string value)

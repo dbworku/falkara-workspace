@@ -113,6 +113,8 @@ def Refusal.render : Refusal → Lean.MessageData
       fails to reduce it."
   | .missingRule part => m!"The rules of the translator give no constant the structural part \
       `{part}`, so the module `Translation.Rules` is missing from the environment."
+  | .unsupportedLoop primitive => m!"The loop `{primitive}` requires a first-order callback \
+      with the same product layout as its initial state."
   | .templateArity primitive => m!"The rule of the target for `{primitive}` names an argument \
       that the application of the primitive does not give."
   | .unverifiedRule primitive statement => m!"The rule of the target for `{primitive}` assumes \

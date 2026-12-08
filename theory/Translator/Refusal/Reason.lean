@@ -120,6 +120,8 @@ inductive Refusal where
   /-- The template of the rule of a target names an argument that the application of its primitive
   does not give. -/
   | templateArity (primitive : String)
+  /-- A bounded loop has an unsupported callback or accumulator. -/
+  | unsupportedLoop (primitive : String)
   /-- The rule of a target assumes a statement of its primitive that no vector checks. -/
   | unverifiedRule (primitive statement : String)
   /-- A function of the theory that the binding exports and no vector checks. -/

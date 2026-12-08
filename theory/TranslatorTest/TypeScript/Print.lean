@@ -225,3 +225,10 @@ export const lesser = (a: number, b: number) => globalThis.Math.min(a, b);
 /-- info: [true, true, true, false] -/
 #guard_msgs in
 #eval IO.print (["Math", "Array", "globalThis", "math"].map isForbiddenBinder)
+
+/-- info: ["(yes)", "(no)", "9007199254740993 === 9007199254740992 ? yes : no"] -/
+#guard_msgs in
+#eval
+  let choose (a b : Nat) := Expression.conditional
+    (.binary .strictEquals (.literal (.number a)) (.literal (.number b))) (.identifier "yes") (.identifier "no")
+  [(choose 0 0).print, (choose 8 0).print, (choose (2^53 + 1) (2^53)).print]
