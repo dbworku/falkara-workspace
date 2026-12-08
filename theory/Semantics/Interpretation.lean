@@ -5,6 +5,7 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import Semantics.Primitive.Number
 public import Semantics.Reading
 
 /-!
@@ -71,6 +72,9 @@ structure Interpretation where
   /-- The semantic type and the value of every function and value that the interpretation
   interprets. -/
   globals : List (Reference × (type : SemanticType) × type.Denotation types)
+  /-- The exception instances available at each error type of the interpreted monad. -/
+  exceptions : List ((error : SemanticType) × MonadExcept (error.Denotation types) types.monad) :=
+    []
 
 /-- Gives the interpretation of a structure that an interpretation interprets, or none. -/
 def Interpretation.structure? (interpretation : Interpretation) (reference : Reference) :
@@ -132,6 +136,11 @@ parameters its arguments determine. -/
 def Term.type? (context : Context) : Term → Option SemanticType
   | .bound name => (context.lookup? interpretation.types name).map (·.1)
   | .number _ => some .natural
+  | .numeral .integer _ 0 => some .integer
+  | .numeral .uint8 _ 0 => some .uint8
+  | .numeral .uint32 _ 0 => some .uint32
+  | .numeral .float _ _ => some .float
+  | .array (first :: _) => .array <$> Term.type? context first
   | .character _ => some .character
   | .text _ => some .string
   | .unit => some .unit
@@ -227,6 +236,16 @@ def Term.type? (context : Context) : Term → Option SemanticType
   | .primitive .monadicResumptionOutputs [resumption] => do
     let .monadicResumption output _ ← Term.type? context resumption | none
     return .monadicStream output
+  | .primitive .streamZip [left, right] => do
+    let .stream a ← Term.type? context left | none
+    let .stream b ← Term.type? context right | none
+    return .stream (.product none a b)
+  | .primitive .arrayGet [_, _, fallback] => Term.type? context fallback
+  | .primitive .arrayGetOption [elements, _] => do
+    let .array item ← Term.type? context elements | none
+    return .option item
+  | .primitive .arraySize _ => some .natural
+  | .primitive op _ => (op.numericSignature? interpretation.types).map (·.1)
   | _ => none
 
 end Translator.Core

@@ -143,7 +143,7 @@ equivalence: <X>(self: HKT.Kind<Motion, never, never, never, X>, that: HKT.Kind<
 /** A functor preserves identity morphisms. */
 map_id: <X>(value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<X>(instance.map<X, X>(Function.identity<X>)(value), Function.identity<HKT.Kind<Motion, never, never, never, X>>(value)),
 /** A functor preserves composition. */
-map_comp: <X, Y, Z>(f: (x: X) => Y, g: (y: Y) => Z, value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<Z>(instance.map<X, Z>(Function.flow(f, g))(value), Function.flow(instance.map<X, Y>(f), instance.map<Y, Z>(g))(value)),
+map_comp: <X, Y, Z>(f: (x: X) => Y, g: (y: Y) => Z, value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<Z>(instance.map<X, Z>((input) => g(f(input)))(value), instance.map<Y, Z>(g)(instance.map<X, Y>(f)(value))),
 });
 
 /** A gear train, which moves every state by one gear and then by another. */
@@ -206,7 +206,7 @@ return Stream.zip(heard, peal(bell, state));
 
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Carillon`, so every change by hand is lost when the translator runs.
-import { Effect, Function, type HKT, Result, Stream } from 'effect';
+import { Effect, type HKT, Result, Stream } from 'effect';
 
 import * as Clock from '#src/Fixture/Clock';
 
@@ -254,10 +254,10 @@ readonly str: (v: V) => HKT.Kind<Belfry<E, R>, never, never, never, readonly [B,
 export const rounds = <B, V>(
 carillon: Carillon<B, V>,
 state: V,
-): Stream.Stream<readonly [B, V]> => Stream.unfold(state, Function.flow((current: V) => {
+): Stream.Stream<readonly [B, V]> => Stream.unfold(state, (current: V) => {
 const step = carillon.str(current);
-return [step, step[1]] as const;
-}, Effect.succeed));
+return Effect.succeed([step, step[1]] as const);
+});
 
 /** The carillon that rings two carillons side by side and keeps the chime of the first after a choice, upon the pairs of their states. */
 export function pair<B, FirstV, SecondV>(first: Carillon<B, FirstV>, second: Carillon<B, SecondV>, choice: (chime: B) => B): Carillon<B, readonly [FirstV, SecondV]>;

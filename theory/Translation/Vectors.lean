@@ -51,6 +51,9 @@ branches take its proof, and a match by literals. -/
 
 namespace Falkara.Translation.Vectors
 
+/-- A negative fraction whose numerator exceeds the safe integer range of a number. -/
+def rationalFraction : Rat := mkRat (-18014398509481986) 10
+
 /-- The rational number of a literal. -/
 def rationalLiteral : Rat := 7
 
@@ -258,6 +261,7 @@ translation_vector rationalDivide rationalDivide
 translation_vector rationalDivide rationalDivideZero
 translation_vector rationalQuotient rationalQuotient
 translation_vector rationalQuotient rationalQuotientZero
+translation_vector rationalQuotient rationalFraction
 translation_vector rationalMinimum rationalMinimum
 translation_vector rationalMinimum rationalMinimumFirst
 translation_vector rationalMaximum rationalMaximum

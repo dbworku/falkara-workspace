@@ -203,7 +203,7 @@ theorem channel_outputs {Output Done : Type u} (coalgebra : ResumptionCoalgebra 
   -- The map of the pair of a step is the identity, which the right summand keeps.
   have h (step : Done ⊕ (Output × coalgebra.V)) :
       ((fun (step : Output × coalgebra.V) ↦ (step.1, step.2)) <$> step).getRight? =
-        step.getRight? := by
+        step.getRight?.map (fun pair ↦ (pair.1, pair.2)) := by
     rcases step with result | result <;> rfl
   exact h _
 

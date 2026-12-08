@@ -181,22 +181,21 @@ export const channel = <Output, Done, State>(
   Channel.flattenTake(
     Channel.flattenArray(
       Stream.toChannel(
-        Stream.paginate(
-          state,
-          Function.flow(
-            (current: State) =>
+        Stream.paginate(state, (current: State) =>
+          Effect.succeed(
+            Function.pipe(
               Result.map(coalgebra.structure(current), (step) => [step.output, step.next] as const),
-            (step) =>
-              [
+              (step) =>
                 [
-                  Result.match(step, {
-                    onFailure: Exit.succeed,
-                    onSuccess: (pair) => Array.of(pair[0]),
-                  }),
-                ],
-                Option.map(Result.getSuccess(step), (pair) => pair[1]),
-              ] as const,
-            Effect.succeed,
+                  [
+                    Result.match(step, {
+                      onFailure: Exit.succeed,
+                      onSuccess: (pair) => Array.of(pair[0]),
+                    }),
+                  ],
+                  Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                ] as const,
+            ),
           ),
         ),
       ),
@@ -215,25 +214,21 @@ export const channelEffect = <Output, Done, State, E, R>(
   Channel.flattenTake(
     Channel.flattenArray(
       Stream.toChannel(
-        Stream.paginate(
-          state,
-          Function.flow(
-            (current: State) =>
-              Effect.map(coalgebra.structure(current), (step) =>
-                Result.map(step, (step) => [step.output, step.next] as const),
-              ),
-            Effect.map(
-              (step) =>
-                [
-                  [
-                    Result.match(step, {
-                      onFailure: Exit.succeed,
-                      onSuccess: (pair) => Array.of(pair[0]),
-                    }),
-                  ],
-                  Option.map(Result.getSuccess(step), (pair) => pair[1]),
-                ] as const,
+        Stream.paginate(state, (current: State) =>
+          Effect.map(
+            Effect.map(coalgebra.structure(current), (step) =>
+              Result.map(step, (step) => [step.output, step.next] as const),
             ),
+            (step) =>
+              [
+                [
+                  Result.match(step, {
+                    onFailure: Exit.succeed,
+                    onSuccess: (pair) => Array.of(pair[0]),
+                  }),
+                ],
+                Option.map(Result.getSuccess(step), (pair) => pair[1]),
+              ] as const,
           ),
         ),
       ),

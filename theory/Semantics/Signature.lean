@@ -6,7 +6,6 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Semantics.Interpretation
-public import Semantics.Primitive
 
 /-!
 # Signature
@@ -44,8 +43,8 @@ def Primitive.inferTypes? (context : Context) (op : Primitive) (arguments : List
     match ty x, ty y with | some (.option a), some (.option b) => some [a, b] | _, _ => none
   | .sumGetRight, [x] => match ty x with | some (.sum a _) => some [a] | _ => none
   | .sumMap, [_, x] => match ty x with | some (.sum _ a) => some [a] | _ => none
-  | .arrayLength, [x] | .arrayEvery, [x, _] | .arrayContains, [x, _] | .arrayMap, [_, x]
-  | .arrayFoldl, [_, _, x] =>
+  | .arraySize, [x] | .arrayLength, [x] | .arrayEvery, [x, _] | .arrayContains, [x, _]
+  | .arrayMap, [_, x] | .arrayFoldl, [_, _, x] =>
     match ty x with | some (.array a) => some [a] | _ => none
   | .streamMap, [_, x] | .streamScan, [_, _, x] | .monadicStreamScan, [_, _, x] =>
     match ty x with | some (.stream a) => some [a] | _ => none
@@ -58,6 +57,7 @@ def Primitive.inferTypes? (context : Context) (op : Primitive) (arguments : List
   | .streamUnfold, [_, s] | .sequenceUnfold, [_, s] | .resumptionUnfold, [_, s]
   | .monadicStreamUnfold, [_, s] | .monadicStreamUnfoldOption, [_, s]
   | .monadicResumptionUnfold, [_, s] => (ty s).map ([·])
+  | .computationFail, [x] => (ty x).map ([·])
   | .monadMap, [_, x] | .monadBind, [x, _] =>
     match ty x with | some (.monadic a) => some [a] | _ => none
   | .monadMap₂, [_, x, y] =>
@@ -269,6 +269,28 @@ def Primitive.signature? : Primitive → List SemanticType → (result : Semanti
     some ⟨.ofList [.unary stateType (.monadic (.sum result (.product none output stateType))),
       stateType], letI := interpretation.monadInstance
       Primitive.denote.{0} .monadicResumptionUnfold interpretation.types.monad _ _ _⟩
+  | .computationFail, [error], .monadic item =>
+    interpretation.exceptions.findSome? fun ⟨found, instance_⟩ ↦
+      if same : found = error then
+        letI : MonadExcept (error.Denotation interpretation.types) interpretation.types.monad :=
+          same ▸ instance_
+        some ⟨.ofList [error],
+          Primitive.denote.{0} .computationFail _ interpretation.types.monad
+            (item.Denotation interpretation.types)⟩
+      else none
+  | .streamZip, [], .stream (.product none a b) =>
+    some ⟨.ofList [.stream a, .stream b], Primitive.denote.{0} .streamZip _ _ _ Prod.mk⟩
+  | .arrayGet, [], item =>
+    some ⟨.ofList [.array item, .natural, item], fun xs ↦
+      Primitive.denote.{0} .arrayGet _ xs.toArray⟩
+  | .arrayGetOption, [], .option item =>
+    some ⟨.ofList [.array item, .natural], fun xs ↦
+      Primitive.denote.{0} .arrayGetOption _ xs.toArray⟩
+  | .arraySize, [item], .natural =>
+    some ⟨.ofList [.array item], fun xs ↦ Primitive.denote.{0} .arraySize _ xs.toArray⟩
+  | op, [], expected => do
+    let ⟨result, domains, operation⟩ ← op.numericSignature? interpretation.types
+    if same : result = expected then return ⟨domains, same ▸ operation⟩ else none
   | _, _, _ => none
 
 end Translator.Core

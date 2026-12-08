@@ -48,6 +48,8 @@ inductive Template where
   | call (callee : Template) (arguments : List Template)
   /-- An array by its elements. -/
   | array (elements : List Template)
+  /-- A read-only tuple by its elements. -/
+  | tuple (elements : List Template)
   /-- An expression that names no argument and no variable but its own. -/
   | closed (expression : Expression)
   /-- An operator applied to two operands. -/
@@ -66,6 +68,14 @@ inductive Template where
   | method (object : Template) (name : String) (arguments : List Template)
   /-- A zero-parameter arrow function returning a template body without binding any name. -/
   | thunk (body : Template)
+  /-- Applies a closed template of one argument to the result of an arrow, or writes the
+  composition given by the binding when the function has another form. -/
+  | mapReturn (function transform fallback : Template)
+  /-- Rewrites the callback of a two-argument map, retaining the source of that map. The
+  binding supplies the mapped callback and the fallback for other expressions. -/
+  | mapCallback (operator : Symbol) (operand callback fallback : Template)
+  /-- Opens a pair of simple reads in a template with two local holes. -/
+  | openPair (pair body fallback : Template)
   deriving Repr, BEq
 
 /-- The failure of a template to take an expression at the expressions of the arguments. -/
@@ -73,6 +83,22 @@ inductive Template.Failure where
   /-- The template names an argument that the arguments do not give. -/
   | missingArgument
   deriving Repr, DecidableEq
+
+/-- Changes the result of an arrow whose block consists of constants and a final return. -/
+private def mapResult? (transform : Expression → Option Expression) : Body → Option Body
+  | .expression value => .expression <$> transform value
+  | .block statements => .block <$> walk statements
+where
+  walk : List Statement → Option (List Statement)
+    | [.return value] => return [.return (← transform value)]
+    | head@(.constant ..) :: rest => (head :: ·) <$> walk rest
+    | _ => none
+
+/-- A variable or a projection of one, used when a binding rearranges a literal pair. -/
+private def simpleRead : Expression → Bool
+  | .identifier _ => true
+  | .member value _ => simpleRead value
+  | _ => false
 
 /-- Gives the expression that a template takes at the expressions of the arguments of an
 application, or fails where it names an argument that the arguments do not give. -/
@@ -86,6 +112,7 @@ def Template.instantiate (arguments : List Expression) :
   | .call callee templates => do
     return .call (← Template.instantiate arguments callee) (← instantiateAll templates)
   | .array templates => .array <$> instantiateAll templates
+  | .tuple templates => (.asConst ∘ .array) <$> instantiateAll templates
   | .closed expression => pure expression
   | .binary operator left right => do
     return .binary operator (← Template.instantiate arguments left)
@@ -103,6 +130,22 @@ def Template.instantiate (arguments : List Expression) :
   | .method object name templates => do
     return .call (.member (← Template.instantiate arguments object) name)
       (← instantiateAll templates)
+  | .mapReturn function transform fallback => do
+    if let .arrow types parameters layout none body ← Template.instantiate arguments function then
+      if let some mapped := mapResult? (fun value ↦
+          (Template.instantiate [value] transform).toOption) body then
+        return .arrow types parameters layout none mapped
+    Template.instantiate arguments fallback
+  | .mapCallback operator operand callback fallback => do
+    if let .call (.symbol given) [source, f] ← Template.instantiate arguments operand then
+      if given == operator then
+        return .call (.symbol operator) [source, ← Template.instantiate [f] callback]
+    Template.instantiate arguments fallback
+  | .openPair pair body fallback => do
+    if let .asConst (.array [first, second]) ← Template.instantiate arguments pair then
+      if simpleRead first && simpleRead second then
+        return ← Template.instantiate [first, second] body
+    Template.instantiate arguments fallback
   | .thunk body =>
     (.arrow [] [] .inline none ∘ .expression) <$> Template.instantiate arguments body
 where
@@ -115,12 +158,15 @@ where
 /-- Gives the indices of the arguments that a template names, all of them or only those deferred
 inside a thunk. -/
 def Template.argumentIndices (deferredOnly : Bool := false) : Template → List Nat
+  | .mapReturn function _ fallback | .openPair function _ fallback
+  | .mapCallback _ function _ fallback =>
+    function.argumentIndices deferredOnly ++ fallback.argumentIndices deferredOnly
   | .argument index => if deferredOnly then [] else [index]
   | .thunk body => body.argumentIndices false
   | .call callee templates | .method callee _ templates =>
     callee.argumentIndices deferredOnly ++
       templates.attach.flatMap fun ⟨template, _⟩ ↦ template.argumentIndices deferredOnly
-  | .array templates =>
+  | .array templates | .tuple templates =>
     templates.attach.flatMap fun ⟨template, _⟩ ↦ template.argumentIndices deferredOnly
   | .binary _ left right | .element left right =>
     left.argumentIndices deferredOnly ++ right.argumentIndices deferredOnly
@@ -145,10 +191,13 @@ def Template.holes (template : Template) : Expression :=
 /-- Gives the expressions that a template holds as they stand, the expressions that name no
 argument. -/
 def Template.closedOf : Template → List Expression
+  | .mapReturn function transform fallback | .openPair function transform fallback
+  | .mapCallback _ function transform fallback =>
+    function.closedOf ++ transform.closedOf ++ fallback.closedOf
   | .closed expression => [expression]
   | .call callee templates => Template.closedOf callee ++ templates.attach.flatMap
       fun ⟨template, _⟩ ↦ Template.closedOf template
-  | .array templates => templates.attach.flatMap fun ⟨template, _⟩ ↦ Template.closedOf template
+  | .array templates | .tuple templates => templates.attach.flatMap fun ⟨template, _⟩ ↦ Template.closedOf template
   | .binary _ left right => Template.closedOf left ++ Template.closedOf right
   | .conditional condition whenTrue whenFalse =>
     Template.closedOf condition ++ Template.closedOf whenTrue ++ Template.closedOf whenFalse

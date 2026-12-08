@@ -38,8 +38,7 @@ shapes of the plumbing, and a check of the checker in Node.js holds every file i
 the file of the program {lit}`design`.
 
 A diagram whose leaf is no operation gives no program, as the image holds the term of the core of
-no other leaf, and neither does a rational number that is no integer, as the target Effect has no
-expression of a fraction.
+no other leaf.
 -/
 
 public section
@@ -62,18 +61,12 @@ def jsonOf {α : Type} [Lean.FromJson α] (image : Image) (name : Lean.Name) : E
   let some text := stringOf? image name | throw s!"The image holds no `{name}`."
   Lean.fromJson? (← Lean.Json.parse text)
 
-/-- Gives the term of the core of a value, a rational number as the literal of a natural number,
-negated where it is negative, as the reading of the theory gives the term of Lean of the value, or
-refuses with the reason where a rational number is no integer. -/
+/-- Gives the term of the core of a value, a rational number in lowest terms, or
+refuses where its denominator is zero. -/
 def valueTermOf : Value → Except String Core.Term
   | .rational numerator denominator =>
-    let divisor := numerator.natAbs.gcd denominator
-    if denominator == 0 || denominator / divisor != 1 then
-      throw s!"The rational number `{numerator}/{denominator}` is no integer, and the target \
-        Effect has no expression of a fraction."
-    else
-      let literal := Core.Term.primitive .rationalLiteral [.natural (numerator.natAbs / divisor)]
-      pure (if numerator < 0 then .primitive .rationalNegate [literal] else literal)
+    if denominator = 0 then throw "a rational number takes a positive denominator"
+    else pure (.ofRat (mkRat numerator denominator))
   | .boolean value => pure (.primitive (if value then .booleanTrue else .booleanFalse) [])
   | .pair first second => return .pair none (← valueTermOf first) (← valueTermOf second)
   | .stream opening rest => do

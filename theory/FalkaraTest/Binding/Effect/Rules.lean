@@ -185,29 +185,13 @@ byteArrayOfArray: globalThis.Uint8Array.from(a) (assumption)
 byteArraySize: a.length (assumption)
 byteArrayGet: a[b] ?? 0 (assumption)
 byteArrayPush: globalThis.Uint8Array.from(globalThis.Array.from(a).concat([b])) (assumption)
-byteArraySet: ((array: Uint8Array, index: number, value: number): Uint8Array => {
-if (index < array.length) {
-const copy = array.slice();
-copy.set([value], index);
-return copy;
-} else {
-return array;
-}
-})(a, b, c) (assumption)
+byteArraySet: ((array: Uint8Array, index: number, value: number): Uint8Array => index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)(a, b, c) (assumption)
 floatArrayEmpty: globalThis.Float64Array.of() (structural)
 floatArrayOfArray: globalThis.Float64Array.from(a) (assumption)
 floatArraySize: a.length (assumption)
 floatArrayGet: a[b] ?? 0 (assumption)
 floatArrayPush: globalThis.Float64Array.from(globalThis.Array.from(a).concat([b])) (assumption)
-floatArraySet: ((array: Float64Array, index: number, value: number): Float64Array => {
-if (index < array.length) {
-const copy = array.slice();
-copy.set([value], index);
-return copy;
-} else {
-return array;
-}
-})(a, b, c) (assumption)
+floatArraySet: ((array: Float64Array, index: number, value: number): Float64Array => index < array.length ? globalThis.Object.assign(array.slice(), { [index]: value }) : array)(a, b, c) (assumption)
 arrayGet: a[b] ?? c (assumption)
 arrayGetOption: Array.get(a, b) (assumption)
 arraySize: a.length (assumption)

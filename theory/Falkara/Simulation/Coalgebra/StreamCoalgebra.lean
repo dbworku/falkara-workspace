@@ -227,28 +227,19 @@ the behavior of the coalgebra. -/
 theorem behavior_mapOutput {Output MappedOutput : Type u}
     (coalgebra : StreamCoalgebra Output) (f : (output : Output) → MappedOutput)
     (state : coalgebra.V) :
-    (coalgebra.mapOutput f).behavior state = (coalgebra.behavior state).map f := by
-  refine Stream'.eq_of_bisim (fun first second ↦ ∃ current,
-    first = (coalgebra.mapOutput f).behavior current ∧
-      second = (coalgebra.behavior current).map f) ?_ ⟨state, rfl, rfl⟩
-  rintro _ _ ⟨current, rfl, rfl⟩
-  refine ⟨rfl, _, congrArg Stream'.tail (StreamCoalgebra.behavior_eq _ _), ?_⟩
-  -- The state of the mapped coalgebra is one of the coalgebra, which a rewrite finds by unfolding.
-  erw [StreamCoalgebra.behavior_eq coalgebra current, Stream'.map_cons]
-  rfl
+    (coalgebra.mapOutput f).behavior state = (coalgebra.behavior state).map f :=
+  Stream'.take_theorem _ _ fun n ↦ by
+    rw [← behaviorM_take (coalgebra.mapOutput f) state n, ← Stream'.map_take]
+    simpa only [MonadicStream.map_id, behaviorM_take] using
+      behaviorM_mapOutput coalgebra f state n
 
 /-- The Mealy machine of a stream coalgebra behaves upon any inputs as the coalgebra. -/
 theorem behavior_toMealyMachine {Output : Type u}
     (coalgebra : StreamCoalgebra Output) (state : coalgebra.V) (inputs : Stream' PUnit) :
-    coalgebra.toMealyMachine.behavior state inputs = coalgebra.behavior state := by
-  refine Stream'.eq_of_bisim (fun first second ↦ ∃ current rest,
-    first = coalgebra.toMealyMachine.behavior current rest ∧
-      second = coalgebra.behavior current) ?_ ⟨state, inputs, rfl, rfl⟩
-  rintro _ _ ⟨current, rest, rfl, rfl⟩
-  refine ⟨rfl, _, rest.tail, congrArg Stream'.tail (MealyMachine.behavior_eq _ _ _), ?_⟩
-  -- The state of the machine is one of the coalgebra, which a rewrite finds by unfolding.
-  erw [StreamCoalgebra.behavior_eq coalgebra current]
-  rfl
+    coalgebra.toMealyMachine.behavior state inputs = coalgebra.behavior state :=
+  Stream'.take_theorem _ _ fun n ↦ by
+    rw [← MealyMachine.behaviorM_take coalgebra.toMealyMachine state inputs n, ← behaviorM_take]
+    exact behaviorM_toMealyMachine coalgebra state inputs n
 
 end StreamCoalgebra
 

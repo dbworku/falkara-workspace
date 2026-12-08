@@ -7,11 +7,10 @@ module
 
 public import Certificate.Assumption -- shake: keep
 public import Certificate.Lowering.Body
-public import Certificate.Lowering.Scope
+public import Certificate.Lowering.Sound
 
 import Batteries.Tactic.SeqFocus
 import Certificate.Lowering.Application
-import Certificate.Lowering.Data
 import Certificate.Lowering.Function
 
 import all Translator.Target.Effect.Declaration

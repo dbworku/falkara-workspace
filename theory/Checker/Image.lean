@@ -151,12 +151,12 @@ reduces to none or the fuel runs out. -/
 def Image.naturalOf (image : Image) : Nat → Lean.Expr → Except String Nat
   | 0, _ => throw "the reduction of a natural number runs out of fuel"
   | _ + 1, .lit (.natVal value) => pure value
-  | fuel + 1, expression =>
-    match Lean.Kernel.whnf image.environment {} expression with
+  | _ + 1, expression =>
+    -- The kernel evaluates a shift of a closed natural number on its binary literal.
+    let binary := Lean.mkApp2 (Lean.mkConst ``Nat.shiftRight) expression (Lean.mkRawNatLit 0)
+    match Lean.Kernel.whnf image.environment {} binary with
     | .ok (.lit (.natVal value)) => pure value
     | .ok (.const ``Nat.zero _) => pure 0
-    | .ok (.app (.const ``Nat.succ _) predecessor) =>
-      return (← image.naturalOf fuel predecessor) + 1
     | .ok _ => throw "an expression reduces to no natural number"
     | .error error => throw (Image.describe error)
 

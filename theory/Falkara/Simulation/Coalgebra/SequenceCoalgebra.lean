@@ -57,7 +57,8 @@ that the coalgebra gives from the state on until it gives nothing.
 {cite "jacobs2017introduction"}[Definition 2.3.1] -/
 def SequenceCoalgebra.behavior {Output : Type u} (coalgebra : SequenceCoalgebra Output)
     (state : coalgebra.V) : Stream'.Seq Output :=
-  Stream'.Seq.corec coalgebra.str state
+  Stream'.Seq.corec (fun current ↦
+    (coalgebra.str current : Option (Output × coalgebra.V)).map fun step ↦ (step.1, step.2)) state
 
 /-- The steps of a sequence coalgebra, which gives from every state the sequence of the steps that
 the coalgebra takes from the state on until it gives nothing, each an output with the next state,
@@ -105,31 +106,6 @@ def SequenceCoalgebra.stepsM {Output : Type u} {m : Type u → Type u} [Monad m]
     (fun (step : Option (Output × coalgebra.V)) ↦ step.map fun step ↦ (step, step.2)) <$>
       (coalgebra.str current : m (Option (Output × coalgebra.V)))) state
 
-/-- The sequence that a step gives, with every output mapped by a function, is the sequence that the
-step gives with the function applied to every output it gives. -/
-private theorem map_corec {Output MappedOutput State : Type u}
-    (step : State → Option (Output × State)) (f : Output → MappedOutput) (state : State) :
-    Stream'.Seq.map f (Stream'.Seq.corec step state) =
-      Stream'.Seq.corec (fun current ↦ (step current).map fun some ↦ (f some.1, some.2)) state := by
-  refine Stream'.Seq.eq_of_bisim (fun first second ↦ ∃ current,
-    first = Stream'.Seq.map f (Stream'.Seq.corec step current) ∧
-      second = Stream'.Seq.corec (fun current ↦ (step current).map fun some ↦ (f some.1, some.2))
-        current) ?_ ⟨state, rfl, rfl⟩
-  rintro _ _ ⟨current, rfl, rfl⟩
-  have original := Stream'.Seq.corec_eq step current
-  have mapped := Stream'.Seq.corec_eq
-    (fun current ↦ (step current).map fun some ↦ (f some.1, some.2)) current
-  rcases h : step current with _ | ⟨output, next⟩
-  · simp only [h, Option.map_none, Stream'.Seq.omap] at original mapped
-    rw [Stream'.Seq.destruct_eq_none original, Stream'.Seq.destruct_eq_none mapped,
-      Stream'.Seq.map_nil]
-    exact trivial
-  · simp only [h, Option.map_some, Stream'.Seq.omap] at original mapped
-    rw [Stream'.Seq.destruct_eq_cons original, Stream'.Seq.destruct_eq_cons mapped,
-      Stream'.Seq.map_cons]
-    simp only [Stream'.Seq.destruct_cons, Stream'.Seq.BisimO]
-    exact ⟨trivial, next, rfl, rfl⟩
-
 namespace SequenceCoalgebra
 
 /-- The coalgebra that maps every output of a sequence coalgebra by a function is the image of the
@@ -151,12 +127,8 @@ theorem mapOutput_eq_functorOfNatTrans_obj {Output MappedOutput : Type u} {m : T
 prefix of its behavior. -/
 theorem behaviorM_take {Output : Type u} (coalgebra : SequenceCoalgebra Output)
     (state : coalgebra.V) (count : ℕ) :
-    coalgebra.behaviorM state count = (coalgebra.behavior state).take count := by
-  rw [SequenceCoalgebra.behaviorM, MonadicStream.unfoldOption_id]
-  -- The step maps every pair to the pair of its components, the pair itself.
-  congr 2
-  funext current
-  exact Option.map_id'
+    coalgebra.behaviorM state count = (coalgebra.behavior state).take count :=
+  MonadicStream.unfoldOption_id _ _ _
 
 /-- In the identity monad, every prefix of the steps of a sequence coalgebra in a monad is the
 prefix of its steps. -/
@@ -207,6 +179,23 @@ theorem behaviorM_mapOutput {Output MappedOutput : Type u} {m : Type u → Type 
   exact (congrArg (MonadicStream.unfoldOption · state count) (funext fun _ ↦ h _)).trans
     (MonadicStream.unfoldOption_map _ f state count)
 
+/-- Projecting the two fields of a step leaves the step of the unfold fixed. -/
+private theorem behavior_eq_corec {Output : Type u} (coalgebra : SequenceCoalgebra Output)
+    (state : coalgebra.V) : coalgebra.behavior state = Stream'.Seq.corec coalgebra.str state := by
+  unfold SequenceCoalgebra.behavior
+  congr 1
+  funext current
+  exact Option.map_id'
+
+/-- Equality of mapped finite observations determines a mapped sequence. -/
+private theorem eq_map_of_take {α β : Type u} (s : Stream'.Seq α) (t : Stream'.Seq β)
+    (f : β → α) (h : ∀ n, s.take n = (t.take n).map f) : s = t.map f := by
+  apply Stream'.Seq.ext
+  intro n
+  have observed := congrArg (·[n]?) (h (n + 1))
+  simpa only [List.getElem?_map, Stream'.Seq.getElem?_take, Nat.lt_succ_self, ite_true,
+    Stream'.Seq.map_get?] using observed
+
 /-- The behavior of a sequence coalgebra at a state ends where the coalgebra gives nothing from the
 state, and otherwise opens with the output that the coalgebra gives and goes on with the behavior at
 the next state.
@@ -216,7 +205,10 @@ theorem behavior_destruct {Output : Type u}
     (coalgebra : SequenceCoalgebra Output) (state : coalgebra.V) :
     (coalgebra.behavior state).destruct =
       Stream'.Seq.omap coalgebra.behavior (coalgebra.str state) :=
-  Stream'.Seq.corec_eq _ _
+  by
+    rw [show coalgebra.behavior = Stream'.Seq.corec coalgebra.str from
+      funext (behavior_eq_corec coalgebra)]
+    exact Stream'.Seq.corec_eq _ _
 
 /-- The behavior of a sequence coalgebra at a state ends where the coalgebra gives nothing, and
 otherwise opens with the output that the coalgebra gives and goes on with the behavior at the next
@@ -263,28 +255,11 @@ theorem steps_eq {Output : Type u} (coalgebra : SequenceCoalgebra Output)
 /-- The behavior of a sequence coalgebra at a state is the sequence of the outputs of its steps. -/
 theorem behavior_eq_map_steps {Output : Type u}
     (coalgebra : SequenceCoalgebra Output) (state : coalgebra.V) :
-    coalgebra.behavior state = (coalgebra.steps state).map Prod.fst := by
-  refine Stream'.Seq.eq_of_bisim
-    (fun first second ↦ ∃ current, first = coalgebra.behavior current ∧
-      second = (coalgebra.steps current).map Prod.fst) ?_ ⟨state, rfl, rfl⟩
-  rintro _ _ ⟨current, rfl, rfl⟩
-  have behavior := Stream'.Seq.corec_eq coalgebra.str current
-  have steps := Stream'.Seq.corec_eq
-    (fun current ↦ (coalgebra.str current : Option (Output × coalgebra.V)).map
-      fun step ↦ (step, step.2)) current
-  rcases h : (coalgebra.str current : Option (Output × coalgebra.V)) with _ | ⟨output, next⟩
-  · simp only [h, Option.map_none, Stream'.Seq.omap] at behavior steps
-    rw [SequenceCoalgebra.behavior, SequenceCoalgebra.steps, Stream'.Seq.destruct_eq_none behavior,
-      Stream'.Seq.destruct_eq_none steps]
-    -- The steps take their elements as objects of the functor, which `map_nil` reaches only by
-    -- unfolding them into products.
-    erw [Stream'.Seq.map_nil]
-    exact trivial
-  · simp only [h, Stream'.Seq.omap] at behavior steps
-    simp only [SequenceCoalgebra.behavior, SequenceCoalgebra.steps,
-      Stream'.Seq.destruct_eq_cons behavior, Stream'.Seq.destruct_eq_cons steps,
-      Stream'.Seq.destruct_cons, Stream'.Seq.BisimO]
-    exact ⟨rfl, next, rfl, rfl⟩
+    coalgebra.behavior state = (coalgebra.steps state).map Prod.fst :=
+  eq_map_of_take _ _ _ fun n ↦
+    ((behaviorM_take coalgebra state n).symm.trans
+      (behaviorM_eq_map_stepsM coalgebra state n)).trans
+      (congrArg (List.map Prod.fst) (stepsM_take coalgebra state n))
 
 /-- The behavior of the coalgebra that maps every output of a sequence coalgebra maps every output
 of the behavior of the coalgebra. -/
@@ -292,7 +267,9 @@ theorem behavior_mapOutput {Output MappedOutput : Type u}
     (coalgebra : SequenceCoalgebra Output) (f : (output : Output) → MappedOutput)
     (state : coalgebra.V) :
     (coalgebra.mapOutput f).behavior state = (coalgebra.behavior state).map f :=
-  (map_corec (fun current ↦ (coalgebra.str current : Option (Output × coalgebra.V))) f state).symm
+  eq_map_of_take _ _ _ fun n ↦ by
+    rw [← behaviorM_take (coalgebra.mapOutput f) state n, ← behaviorM_take]
+    exact behaviorM_mapOutput coalgebra f state n
 
 end SequenceCoalgebra
 

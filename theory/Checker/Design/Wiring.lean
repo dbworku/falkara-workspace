@@ -94,6 +94,15 @@ inductive Term where
   | feedback (body : Term)
   deriving Repr, BEq, Inhabited
 
+/-- Whether a machine passes its entire input through without state. -/
+@[expose] def Term.passesInput : Term → Bool
+  | .identity _ | .ofFunction _ .whole => true
+  | _ => false
+
+/-- Places two machines in series, eliding the unit state of identity plumbing. -/
+@[expose] def Term.seriesOf (first second : Term) : Term :=
+  if first.passesInput then second else if second.passesInput then first else .series first second
+
 /-- The state that a term starts from, by the boxes of its diagram. -/
 inductive State where
   /-- The one state of a machine of a function or of an identity machine. -/
@@ -316,6 +325,23 @@ structure Compiled where
   delays : List (String × Lean.Expr)
   deriving Repr, BEq
 
+/-- The topological schedule before the machine and its initial state are assembled. -/
+structure Schedule where
+  /-- Leaf stages in topological order. -/
+  steps : List Term
+  /-- Selects the outputs and next delay values from the last stage. -/
+  last : Term
+  /-- The initial values of the delays, where the schedule closes a feedback loop. -/
+  loops : Option State
+  /-- The type of the external input. -/
+  input : Lean.Expr
+  /-- The type of the external output. -/
+  output : Lean.Expr
+  /-- Input boxes in product order. -/
+  inputs : List String
+  /-- Delay boxes and their signal types in product order. -/
+  delays : List (String × Lean.Expr)
+
 /-- A refusal of the compiler: a refusal of a design that names no type, or one that names types of
 Lean, which a refusal of a design takes as Lean prints them. -/
 inductive Refusal where
@@ -413,7 +439,7 @@ def Selection.readsArgument : Selection → Bool
 
 /-- Gives the selection that a selection gives where its argument is what another selection gives,
 as the selections of the environment become once a leaf extends it. -/
-def Selection.rebase (base : Selection) : Selection → Selection
+@[expose] def Selection.rebase (base : Selection) : Selection → Selection
   | .whole => base
   | .first of => .first (Selection.rebase base of)
   | .second of => .second (Selection.rebase base of)
@@ -583,9 +609,16 @@ def typesOf (grammar : Grammar) (leaves : Leaves) (design : Design)
       return type.map ((box.id, port), ·)
     if found.isEmpty then pure known else typesOf grammar leaves design kinds fuel (known ++ found)
 
+/-- The source port of the wire entering an input of a box. -/
+@[expose] def wireSource (design : Design) (box : Design.Box) (port : String) :
+    Except Refusal (String × String) :=
+  match design.wires.find? (fun wire ↦ wire.to.box == box.id && wire.to.port == port) with
+  | some wire => .ok (wire.from.box, wire.from.port)
+  | none => .error (.design (.missingInput box.id port))
+
 /-- Gives the compiled diagram of a design of signals, given the types of its leaves and its
 inputs, or refuses with the reason. -/
-def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Refusal Compiled := do
+def schedule (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Refusal Schedule := do
   let kinds ← design.boxes.mapM fun box ↦ return (box.id, ← kindOf leaves box)
   -- Every wire leaves an output port and enters an input port of its boxes.
   for wire in design.wires do
@@ -615,11 +648,7 @@ def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Ref
     (match types.lookup (box.id, port) with
     | some type => pure type
     | none => throw (.design (.undeterminedType box.id port)) : Except Refusal Lean.Expr)
-  -- The source of the wire into an input port of a box, which every check above gives.
-  let sourceOf := fun (box : Design.Box) (port : String) ↦
-    (match design.wires.find? fun wire ↦ wire.to.box == box.id && wire.to.port == port with
-    | some wire => pure (wire.from.box, wire.from.port)
-    | none => throw (.design (.missingInput box.id port)) : Except Refusal (String × String))
+  let sourceOf := wireSource design
   for box in design.boxes do
     for port in ((kinds.lookup box.id).map Kind.outputs).getD [] do
       let _ ← typeOf box port
@@ -682,7 +711,7 @@ def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Ref
             ((box.id, "output"), Selection.second .whole) ::
               selections.map fun (port, selection) ↦
                 (port, Selection.rebase (.first .whole) selection),
-            steps ++ [.series (.ofFunction environment (.pair .whole selection))
+            steps ++ [Term.seriesOf (.ofFunction environment (.pair .whole selection))
               (.parallel (.identity environment) (.box box.id))])
         match grammar.productOf keptTypes, Selection.pairOf (kept.map (·.2)) with
         | some keptType, some keptSelection =>
@@ -691,12 +720,12 @@ def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Ref
               (kept.zip (Selection.componentsOf kept.length .whole)).map
                 (fun ((port, _), component) ↦ (port, Selection.rebase (.first .whole) component)) ++
               constants,
-            steps ++ [.series (.ofFunction environment (.pair keptSelection selection))
+            steps ++ [Term.seriesOf (.ofFunction environment (.pair keptSelection selection))
               (.parallel (.identity keptType) (.box box.id))])
         | _, _ =>
           -- Nothing is kept beside the output of the box, which is then the whole environment.
           return (leaf.output, ((box.id, "output"), Selection.whole) :: constants,
-            steps ++ [.series (.ofFunction environment selection) (.box box.id)])
+            steps ++ [Term.seriesOf (.ofFunction environment selection) (.box box.id)])
       | some .constant =>
         return (environment, ((box.id, "output"), .constant box.id) :: selections, steps)
       | some .pair =>
@@ -729,15 +758,24 @@ def compile (grammar : Grammar) (leaves : Leaves) (design : Design) : Except Ref
       (Term.ofFunction environment (.pair outputSelection loopSelection),
         delayStates.dropLast.foldr State.pair last)
     | _, _ => (Term.ofFunction environment outputSelection, State.unit)
-  let body := steps.foldr Term.series final
-  let term := if delays.isEmpty then body else Term.feedback body
   return {
-    term
+    steps, last := final, loops := if delays.isEmpty then none else some loops
     input := inputType
     output := outputType
-    state := term.stateOf loops
     inputs := inputs.map (·.id)
     delays := delays.map (·.id) |>.zip delayTypes }
+
+/-- Assembles a schedule into one machine, with the state matching its simplified term. -/
+@[expose] def Schedule.assemble (plan : Schedule) : Compiled :=
+  let body := plan.steps.foldr Term.seriesOf plan.last
+  let term := if plan.loops.isSome then Term.feedback body else body
+  { term, input := plan.input, output := plan.output, inputs := plan.inputs, delays := plan.delays,
+    state := term.stateOf (plan.loops.getD .unit) }
+
+/-- Compiles an accepted wiring diagram into its synchronous machine. -/
+@[expose] def compile (grammar : Grammar) (leaves : Leaves) (design : Design) :
+    Except Refusal Compiled :=
+  Schedule.assemble <$> schedule grammar leaves design
 
 /-- Gives the JSON of a selection, an object that names its case by {lit}`_tag`. -/
 def Selection.toJson : Selection → Lean.Json

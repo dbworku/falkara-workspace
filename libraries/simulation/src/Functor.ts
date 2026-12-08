@@ -49,8 +49,8 @@ export const axioms = <Endofunctor extends HKT.TypeLambda>(
     value: HKT.Kind<Endofunctor, never, never, never, X>,
   ): boolean =>
     equivalence<Z>(
-      instance.map<X, Z>(Function.flow(f, g))(value),
-      Function.flow(instance.map<X, Y>(f), instance.map<Y, Z>(g))(value),
+      instance.map<X, Z>((input) => g(f(input)))(value),
+      instance.map<Y, Z>(g)(instance.map<X, Y>(f)(value)),
     ),
 });
 

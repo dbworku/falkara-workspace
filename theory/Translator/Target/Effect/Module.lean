@@ -9,7 +9,6 @@ public import Core.Declaration
 public import Translator.Refusal -- shake: keep
 public import Translator.Target.Effect.Type
 
-import Core.Term.Simplification
 import Translator.Fresh
 import Translator.Target.Effect.Body
 

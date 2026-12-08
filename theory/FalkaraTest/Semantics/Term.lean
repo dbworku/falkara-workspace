@@ -28,7 +28,7 @@ namespace Translator.Core.Term
 /-- The interpretation that interprets no declaration of the theory, whose every structure and
 type parameter stands for the empty type and whose monad is the identity monad. -/
 abbrev uninterpreted : Interpretation :=
-  ⟨⟨fun _ ↦ PEmpty, fun _ ↦ PEmpty, Id⟩, inferInstanceAs (Monad Id), [], [], []⟩
+  ⟨⟨fun _ ↦ PEmpty, fun _ ↦ PEmpty, Id⟩, inferInstanceAs (Monad Id), [], [], [], []⟩
 
 /-- A function that takes a pair apart by a pattern and swaps its components means the swap of
 Lean, $`(a, b) \mapsto (b, a)`. -/

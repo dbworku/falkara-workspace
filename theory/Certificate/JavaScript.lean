@@ -5,7 +5,7 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import Certificate.JavaScript.Intrinsic
+public import Certificate.JavaScript.Value
 
 /-!
 # JavaScript
@@ -36,9 +36,211 @@ in one whose first parameter declares the type of {lit}`this`, which TypeScript 
 method {lit}`pipe` of a root, which has no value in the model. The environment of the module is the
 one the model is given, so a function that reads its own name reads what the environment binds it
 to.
+
+## Intrinsic
+
+The module defines the calls of the built-in objects of ECMAScript that the model gives, at a
+relation of the calls of every function, which the evaluation gives.
+
+## Implementation Notes
+
+The model gives the built-in objects that the rules of the primitives on plain data call, each as
+the clause of ECMA-262 of its name states it for the values that the model holds, and no program
+replaces them, as no file that the translator writes changes a built-in object: the constructor
+{lit}`Array` and the namespace {lit}`Math`, which a file reads by name or from {lit}`globalThis`,
+with {lit}`Array.from` at a string alone, whose iterator, {lit}`String.prototype[Symbol.iterator]`,
+gives the string of every code point in order, and {lit}`Math.min` and {lit}`Math.max` at two
+numbers below $`2^{53}`; the methods {lit}`Array.prototype.every`, {lit}`Array.prototype.findIndex`,
+and {lit}`Array.prototype.map` at a callback alone, which they call with {lit}`undefined` as
+{lit}`this` and with the element, its index, and the array, {lit}`every` up to the first element at
+which the callback gives {lit}`false`, {lit}`findIndex` up to the first at which it gives
+{lit}`true`, and {lit}`map` at every element; the method {lit}`Array.prototype.reduce` at a callback
+and an initial value, which it calls with {lit}`undefined` as {lit}`this` and with the value that
+the call before gives, from the initial value on, the element, its index, and the array, at every
+element; the method {lit}`Array.prototype.includes` at a value alone, by {lit}`SameValueZero` of the
+value and each element in order, including two NaNs;
+ the method {lit}`Array.prototype.join` at a string, on an array of strings; the method
+{lit}`Array.prototype.slice` at two numbers; and the method {lit}`String.prototype.toUpperCase` on a
+string of code points below $`2^{7}`, where the default case conversion of Unicode maps every letter
+from {lit}`a` to {lit}`z` to its capital and keeps every other code point, as {name}`Char.toUpper`
+does.
+
+The built-in objects give fewer values than JavaScript as well: {lit}`every` and {lit}`findIndex`
+only where the callback gives a boolean, which JavaScript converts from any value, {lit}`findIndex`
+only where an element matches, as the index {lit}`-1` that JavaScript gives otherwise is no natural
+number, and {lit}`Array.from`, {lit}`map`, and {lit}`slice` only where the array that they give
+holds fewer than $`2^{32}` elements, which JavaScript refuses beyond. The model takes the callback
+of {lit}`every`, {lit}`findIndex`, {lit}`map`, and {lit}`reduce` as a function, as the type check
+of TypeScript refuses a call whose callback is no function, which JavaScript refuses even on an
+empty array.
 -/
 
 @[expose] public section
+
+namespace Translator.JavaScript
+
+/-- The arguments and control of a JavaScript array callback. A continuing step combines the
+result of the remaining elements with the value of the call. -/
+structure ArrayIteration (State Result : Type) where
+  /-- The arguments that precede the element, index and array. -/
+  leading : State → List Value
+  /-- The result at the end of the array. -/
+  finish : State → Option Result
+  /-- The result of stopping, or the next state and the function on the remaining result. -/
+  step : ℕ → Value → Option (Result ⊕ (State × (Result → Result)))
+
+set_option inductive.autoPromoteIndices false in
+/-- Evaluates successive calls of an array method up to a short circuit or the end of the array.
+The intermediate callback result is explicit, as in the factoring of evaluation rules of
+{cite "chargueraud2013pretty"}[Section 2]. -/
+inductive ArrayFold {State Result : Type} (iteration : ArrayIteration State Result)
+    (calls : Host → Value → Value → List Value → Value → Prop) :
+    Host → Value → Value → ℕ → State → List Value → Result → Prop
+  /-- The result of exhausting the array. -/
+  | nil {host callback whole index state result} : iteration.finish state = some result →
+      ArrayFold iteration calls host callback whole index state [] result
+  /-- The current call gives the result without visiting the tail. -/
+  | stop {host callback whole index state value reply rest result} :
+      calls host callback .undefined (iteration.leading state ++
+        [value, .number index, whole]) reply →
+      iteration.step index reply = some (.inl result) →
+      ArrayFold iteration calls host callback whole index state (value :: rest) result
+  /-- The current call continues with the next index and state. -/
+  | next {host callback whole index state value reply rest nextState combine result} :
+      calls host callback .undefined (iteration.leading state ++
+        [value, .number index, whole]) reply →
+      iteration.step index reply = some (.inr (nextState, combine)) →
+      ArrayFold iteration calls host callback whole (index + 1) nextState rest result →
+      ArrayFold iteration calls host callback whole index state (value :: rest) (combine result)
+
+/-- Returns false at the first failed predicate, or true at the end. -/
+def everyIteration : ArrayIteration Unit Bool where
+  leading _ := []
+  finish _ := some true
+  step _ value := match value with
+    | .boolean false => some (.inl false)
+    | .boolean true => some (.inr ((), id))
+    | _ => none
+
+/-- Returns the index of the first successful predicate. -/
+def findIndexIteration : ArrayIteration Unit ℕ where
+  leading _ := []
+  finish _ := none
+  step index value := match value with
+    | .boolean true => some (.inl index)
+    | .boolean false => some (.inr ((), id))
+    | _ => none
+
+/-- Collects the callback results in their original order. -/
+def mapIteration : ArrayIteration Unit (List Value) where
+  leading _ := []
+  finish _ := some []
+  step _ value := some (.inr ((), List.cons value))
+
+/-- Passes the previous result as the leading argument of the next callback. -/
+def reduceIteration : ArrayIteration Value Value where
+  leading value := [value]
+  finish := some
+  step _ value := some (.inr (value, id))
+
+set_option inductive.autoPromoteIndices false in
+/-- The value that the call of a built-in object gives with a value of {lit}`this` and arguments. -/
+inductive Intrinsic.Calls (calls : Host → Value → Value → List Value → Value → Prop) :
+    Host → Intrinsic → Value → List Value → Value → Prop
+  /-- The function {lit}`from` of the constructor {lit}`Array` at a string with fewer than
+  $`2^{32}` code points the array of the strings of its code points, in order. -/
+  | arrayFrom {host : Host} {string : String} :
+    string.toList.length < 2 ^ 32 →
+    Intrinsic.Calls calls host .arrayFrom (.intrinsic .array) [.string string]
+      (.array (string.toList.map fun character ↦ .string (String.singleton character)))
+  /-- The method {lit}`every` of an array at a callback whether the callback gives {lit}`true` at
+  every element, up to the first at which it gives {lit}`false`. -/
+  | arrayEvery {host : Host} {values : List Value} {callback : Value} {result : Bool} :
+    ArrayFold everyIteration calls host callback (.array values) 0 () values result →
+    Intrinsic.Calls calls host .arrayEvery (.array values) [callback] (.boolean result)
+  /-- The method {lit}`includes` of an array at a value whether an element equals the value. -/
+  | arrayIncludes {host : Host} {values : List Value} {target : Value} {result : Bool} :
+    includes? target values = some result →
+    Intrinsic.Calls calls host .arrayIncludes (.array values) [target] (.boolean result)
+  /-- The method {lit}`map` of an array of fewer than $`2^{32}` elements at a callback the array of
+  the values that the callback gives at its elements, in order. -/
+  | arrayMap {host : Host} {values : List Value} {callback : Value} {results : List Value} :
+    values.length < 2 ^ 32 →
+    ArrayFold mapIteration calls host callback (.array values) 0 () values results →
+    Intrinsic.Calls calls host .arrayMap (.array values) [callback] (.array results)
+  /-- The ByteArray constructor's empty {lit}`of` call. -/
+  | uint8ArrayOf {host} : Intrinsic.Calls calls host .uint8ArrayOf (.intrinsic .uint8Array) []
+      (.bytes ByteArray.empty)
+  /-- The typed-array constructor copies an array of represented elements in order. -/
+  | uint8ArrayFrom {host} {xs : List UInt8} : xs.length < 2 ^ 32 →
+    Intrinsic.Calls calls host .uint8ArrayFrom (.intrinsic .uint8Array)
+      [.array (xs.map (fun x : UInt8 ↦ Value.number x.toNat))] (.bytes ⟨xs.toArray⟩)
+  /-- The FloatArray constructor's empty {lit}`of` call. -/
+  | float64ArrayOf {host} : Intrinsic.Calls calls host .float64ArrayOf (.intrinsic .float64Array) []
+      (.floats FloatArray.empty)
+  /-- The typed-array constructor copies an array of represented elements in order. -/
+  | float64ArrayFrom {host} {xs : List Float} : xs.length < 2 ^ 32 →
+    Intrinsic.Calls calls host .float64ArrayFrom (.intrinsic .float64Array)
+      [.array (xs.map (Value.binary64))] (.floats ⟨xs.toArray⟩)
+  /-- The floor operation on one binary64 operand. -/
+  | mathFloor {host x} : Intrinsic.Calls calls host .mathFloor (.intrinsic .math)
+      [.binary64 x] (.binary64 (Float.floor x))
+  /-- The ceil operation on one binary64 operand. -/
+  | mathCeil {host x} : Intrinsic.Calls calls host .mathCeil (.intrinsic .math)
+      [.binary64 x] (.binary64 (Float.ceil x))
+  /-- The abs operation on one binary64 operand. -/
+  | mathAbs {host x} : Intrinsic.Calls calls host .mathAbs (.intrinsic .math)
+      [.binary64 x] (.binary64 (Float.abs x))
+  /-- The method {lit}`reduce` of an array at a callback and an initial value the value that the
+  callback gives from the initial value on at every element in turn. -/
+  | arrayReduce {host : Host} {values : List Value} {callback initial result : Value} :
+    ArrayFold reduceIteration calls host callback (.array values) 0 initial values result →
+    Intrinsic.Calls calls host .arrayReduce (.array values) [callback, initial] result
+  /-- The method {lit}`join` of an array of strings at a string the strings of the array with the
+  string between every two of them. -/
+  | arrayJoin {host : Host} {values : List Value} {separator : String} {strings : List String} :
+    stringsOf? values = some strings →
+    Intrinsic.Calls calls host .arrayJoin (.array values) [.string separator]
+      (.string (separator.intercalate strings))
+  /-- The method {lit}`slice` of an array of fewer than $`2^{32}` elements at two numbers the
+  elements from the first index up to the second, the end of the array where the second lies
+  past it. -/
+  | arraySlice {host : Host} {values : List Value} {start finish : ℕ} :
+    values.length < 2 ^ 32 →
+    Intrinsic.Calls calls host .arraySlice (.array values) [.number start, .number finish]
+      (.array ((values.drop start).take (finish - start)))
+  /-- The method {lit}`findIndex` of an array at a callback the index of the first element at which
+  the callback gives {lit}`true`. -/
+  | arrayFindIndex {host : Host} {values : List Value} {callback : Value} {index : ℕ} :
+    ArrayFold findIndexIteration calls host callback (.array values) 0 () values index →
+    Intrinsic.Calls calls host .arrayFindIndex (.array values) [callback] (.number index)
+  /-- The absolute value of an exactly represented integer. -/
+  | integerAbs {host x} : x.natAbs < 2 ^ 53 →
+    Intrinsic.Calls calls host .mathAbs (.intrinsic .math) [.ofInt x] (.number x.natAbs)
+  /-- The minimum of two exactly represented integers. -/
+  | integerMin {host x y} : x.natAbs < 2 ^ 53 → y.natAbs < 2 ^ 53 →
+    Intrinsic.Calls calls host .mathMin (.intrinsic .math) [.ofInt x, .ofInt y] (.ofInt (min x y))
+  /-- The maximum of two exactly represented integers. -/
+  | integerMax {host x y} : x.natAbs < 2 ^ 53 → y.natAbs < 2 ^ 53 →
+    Intrinsic.Calls calls host .mathMax (.intrinsic .math) [.ofInt x, .ofInt y] (.ofInt (max x y))
+  /-- The function {lit}`min` of {lit}`Math` at two numbers below $`2^{53}` the lesser. -/
+  | mathMin {host : Host} {left right : ℕ} :
+    left < 2 ^ 53 → right < 2 ^ 53 →
+    Intrinsic.Calls calls host .mathMin (.intrinsic .math) [.number left, .number right]
+      (.number (min left right))
+  /-- The function {lit}`max` of {lit}`Math` at two numbers below $`2^{53}` the greater. -/
+  | mathMax {host : Host} {left right : ℕ} :
+    left < 2 ^ 53 → right < 2 ^ 53 →
+    Intrinsic.Calls calls host .mathMax (.intrinsic .math) [.number left, .number right]
+      (.number (max left right))
+  /-- The method {lit}`toUpperCase` of a string of code points below $`2^{7}` the string of their
+  capitals, as {name}`Char.toUpper` gives them. -/
+  | stringToUpperCase {host : Host} {string : String} {arguments : List Value} :
+    (∀ character ∈ string.toList, character.toNat < 2 ^ 7) →
+    Intrinsic.Calls calls host .stringToUpperCase (.string string) arguments
+      (.string (string.map Char.toUpper))
+
+end Translator.JavaScript
 
 namespace Translator.JavaScript
 
@@ -68,6 +270,23 @@ inductive Evaluates : Host → Environment → Expression → Value → Prop
     Evaluates host environment object (.array values) →
     Evaluates host environment index (.number position) →
     Evaluates host environment (.element object index) (values.getD position .undefined)
+  /-- A numeric zero literal can also be read as binary64 positive zero. -/
+  | floatZero {host environment} :
+    Evaluates host environment (.literal (.number 0)) (.binary64 default)
+  /-- An integer-indexed exotic object gives its numeric element or undefined. -/
+  | bufferElement {host environment object index buffer i v} :
+    Evaluates host environment object buffer → Evaluates host environment index (.number i) →
+    buffer.bufferElement? i = some v → Evaluates host environment (.element object index) v
+  /-- Coalescing a numeric value returns that value. -/
+  | coalesceNumber {host environment left right v} : Evaluates host environment left v →
+    v.isNumber → Evaluates host environment (.binary .coalesce left right) v
+  /-- Coalescing an out-of-bounds read evaluates the default expression. -/
+  | coalesceUndefined {host environment left right v} : Evaluates host environment left .undefined →
+    Evaluates host environment right v → Evaluates host environment (.binary .coalesce left right) v
+  /-- Bitwise complement inverts the low 32 bits and returns a signed number. -/
+  | complement {host environment term v n} : Evaluates host environment term v →
+    v.word32? = some n →
+    Evaluates host environment (.unary .complement term) (.signedWord (2 ^ 32 - 1 - n))
   /-- The call of a function that is no property, with {lit}`undefined` as {lit}`this`. -/
   | call {host : Host} {environment : Environment} {callee : Expression}
     {arguments : List Expression} {function result : Value} {values : List Value} :
@@ -150,6 +369,24 @@ inductive Evaluates : Host → Environment → Expression → Value → Prop
     arithmetic? operator leftValue rightValue = some result →
     leftValue < 2 ^ 53 → rightValue < 2 ^ 53 → result < 2 ^ 53 →
     Evaluates host environment (.binary operator left right) (.number result)
+  /-- Subtraction of exactly represented integers with exactly representable difference. -/
+  | integerSubtract {host environment left right} {x y : Int} :
+    Evaluates host environment left (.ofInt x) → Evaluates host environment right (.ofInt y) →
+    x.natAbs < 2 ^ 53 → y.natAbs < 2 ^ 53 → (x - y).natAbs < 2 ^ 53 →
+    Evaluates host environment (.binary .subtract left right) (.ofInt (x - y))
+  /-- A bitwise binary operator converts its operands to words before computing its result. -/
+  | bitwise {host environment operator left right x y z} :
+    Evaluates host environment left x → Evaluates host environment right y →
+    bitwise? operator x y = some z → Evaluates host environment (.binary operator left right) z
+  /-- An arithmetic operator on two binary64 operands. -/
+  | floatArithmetic {host environment operator left right x y z} :
+    Evaluates host environment left (.binary64 x) → Evaluates host environment right (.binary64 y) →
+    floatArithmetic? operator x y = some z →
+    Evaluates host environment (.binary operator left right) (.binary64 z)
+  /-- Unary minus on a binary64 operand, including signed zeros. -/
+  | floatNegate {host environment expression x} :
+    Evaluates host environment expression (.binary64 x) →
+    Evaluates host environment (.unary .negate expression) (.binary64 (-x))
   /-- A condition that holds the value of its first branch. -/
   | conditionalTrue {host : Host} {environment : Environment}
     {condition whenTrue whenFalse : Expression} {value : Value} :

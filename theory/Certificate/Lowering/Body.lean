@@ -7,7 +7,6 @@ module
 
 public import Certificate.Lowering.Sound
 
-import Certificate.Lowering.Scope
 import Semantics.Term.Equation
 
 import all Translator.Target.Effect.Declaration

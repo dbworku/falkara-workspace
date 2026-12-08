@@ -98,6 +98,18 @@ inductive SemanticType where
   | character
   /-- The natural numbers. -/
   | natural
+  /-- The values of {name}`Int`. -/
+  | integer
+  /-- The values of {name}`UInt8`. -/
+  | uint8
+  /-- The values of {name}`UInt32`. -/
+  | uint32
+  /-- The values of {name}`Float`. -/
+  | float
+  /-- The values of {name}`ByteArray`. -/
+  | byteArray
+  /-- The values of {name}`FloatArray`. -/
+  | floatArray
   /-- A structure of the theory by its declaration. -/
   | named (reference : Reference)
   /-- A type parameter by its name. -/
@@ -187,6 +199,12 @@ def SemanticType.Denotation (types : Types) : SemanticType → Type
   | .unit => Unit
   | .character => Char
   | .natural => ℕ
+  | .integer => Int
+  | .uint8 => UInt8
+  | .uint32 => UInt32
+  | .float => Float
+  | .byteArray => ByteArray
+  | .floatArray => FloatArray
   | .named reference => types.named reference
   | .parameter name => types.parameters name
   | .option element => Option (element.Denotation types)

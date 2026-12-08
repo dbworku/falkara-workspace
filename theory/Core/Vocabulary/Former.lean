@@ -138,6 +138,8 @@ inductive Structural where
   | resumptionPrefix
   /-- The character of a code point literal. -/
   | characterLiteral
+  /-- A rational constant given by its numerator and denominator. -/
+  | rationalFraction
   /-- The natural number of a literal. -/
   | naturalLiteral
   /-- The list of an element followed by a list. -/

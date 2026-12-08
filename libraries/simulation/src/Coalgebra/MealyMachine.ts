@@ -1,5 +1,5 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.MealyMachine`, so every change by hand is lost when the translator runs.
-import { Effect, Function, type HKT, Stream } from 'effect';
+import { Effect, type HKT, Stream } from 'effect';
 
 import * as Coalgebra from '#src/Coalgebra';
 import type * as Functor from '#src/Functor';
@@ -109,14 +109,11 @@ export function behavior<Input, Output, State, E, R>(
   return Stream.mapAccum(
     inputs,
     () => state,
-    Function.flow(
-      (current: State, input: Input) => {
-        const step = machine.structure(current);
-        const result = step(input);
-        return [result.output, result.next] as const;
-      },
-      ([output, next]) => [next, [output]] as const,
-    ),
+    (current: State, input: Input) => {
+      const step = machine.structure(current);
+      const result = step(input);
+      return [result.next, [result.output]] as const;
+    },
   );
 }
 
@@ -149,14 +146,11 @@ export function steps<Input, Output, State, E, R>(
   return Stream.mapAccum(
     inputs,
     () => state,
-    Function.flow(
-      (current: State, input: Input) => {
-        const step = machine.structure(current);
-        const result = step(input);
-        return [result, result.next] as const;
-      },
-      ([output, next]) => [next, [output]] as const,
-    ),
+    (current: State, input: Input) => {
+      const step = machine.structure(current);
+      const result = step(input);
+      return [result.next, [result]] as const;
+    },
   );
 }
 
@@ -649,13 +643,10 @@ export function behaviorEffect<Input, Output, State, E, R, E2, R2>(
   return Stream.mapAccumEffect(
     inputs,
     () => state,
-    Function.flow(
-      (current: State, input: Input) => {
-        const step = machine.structure(current);
-        return Effect.map(step(input), (result) => [result.output, result.next] as const);
-      },
-      Effect.map(([output, next]) => [next, [output]] as const),
-    ),
+    (current: State, input: Input) => {
+      const step = machine.structure(current);
+      return Effect.map(step(input), (result) => [result.next, [result.output]] as const);
+    },
   );
 }
 
@@ -688,12 +679,9 @@ export function stepsEffect<Input, Output, State, E, R, E2, R2>(
   return Stream.mapAccumEffect(
     inputs,
     () => state,
-    Function.flow(
-      (current: State, input: Input) => {
-        const step = machine.structure(current);
-        return Effect.map(step(input), (result) => [result, result.next] as const);
-      },
-      Effect.map(([output, next]) => [next, [output]] as const),
-    ),
+    (current: State, input: Input) => {
+      const step = machine.structure(current);
+      return Effect.map(step(input), (result) => [result.next, [result]] as const);
+    },
   );
 }

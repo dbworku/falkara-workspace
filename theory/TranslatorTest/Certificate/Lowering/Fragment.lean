@@ -112,8 +112,8 @@ example (host : JavaScript.Host)
       simp only [Core.Term.primitives, Core.Term.primitivesAll, List.append_nil, List.nil_append,
         List.mem_cons, List.not_mem_nil, or_false] at member
       rcases member with rfl | rfl
-      · exact Certificate.assumption_of_proved host representation (by decide)
-      · exact Certificate.assumption_of_proved host representation (by decide))
+      · exact Certificate.assumption_of_proved host representation (by decide +kernel)
+      · exact Certificate.assumption_of_proved host representation (by decide +kernel))
     (fun _ member ↦ nomatch member)
     (fun _ _ found ↦ nomatch found) (fun _ member ↦ nomatch member)
     represented rfl rfl

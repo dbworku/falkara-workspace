@@ -95,7 +95,7 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl by the denotation"),
   ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine", "rfl by the denotation"),
   ("Falkara.Simulation.DeterministicAutomaton.toMealyMachine at the identity monad", "rfl by the denotation"),
   ("Falkara.Simulation.DeterministicAutomaton.behaviorM", "rfl by the denotation"),
-  ("Falkara.Simulation.SequenceCoalgebra.behavior", "a congruence by the denotation"),
+  ("Falkara.Simulation.SequenceCoalgebra.behavior", "rfl by the denotation"),
   ("Falkara.Simulation.SequenceCoalgebra.steps", "rfl by the denotation"),
   ("Falkara.Simulation.SequenceCoalgebra.mapOutput", "rfl by the denotation"),
   ("Falkara.Simulation.SequenceCoalgebra.mapOutput at the identity monad", "rfl by the denotation"),
@@ -182,14 +182,7 @@ info: [("Falkara.Simulation.MealyMachine.behavior", "rfl by the denotation"),
                 pure (some (← Lean.instantiateMVars printed))
               catch _ => pure none
             let some printed := printed | return "the text does not elaborate"
-            if ← Lean.Meta.isDefEq printed value then return "rfl"
-            -- The two bodies at the parameters, as the unfold that they apply is closed by its
-            -- congruence.
-            let target ← Lean.Meta.mkEq (printed.beta parameters) (value.beta parameters)
-            return if (← tryProveByTactic target
-                "(congr 1; funext current; exact Option.map_id')").isSome then
-              "a congruence"
-            else "the term differs"
+            return if ← Lean.Meta.isDefEq printed value then "rfl" else "the term differs"
   let bundled ← [`Falkara.Simulation, `Falkara.Presentation, `Falkara.Cli].mapM fun package ↦
     return (package, ← bundlesOf package)
   -- Every function takes the heartbeats of a command of its own.

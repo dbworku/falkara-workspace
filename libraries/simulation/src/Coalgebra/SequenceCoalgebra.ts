@@ -1,5 +1,5 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.SequenceCoalgebra`, so every change by hand is lost when the translator runs.
-import { Effect, Function, type HKT, Option, Stream } from 'effect';
+import { Effect, type HKT, Option, Stream } from 'effect';
 
 import * as Coalgebra from '#src/Coalgebra';
 import type * as Functor from '#src/Functor';
@@ -101,13 +101,11 @@ export const behavior = <Output, State>(
   coalgebra: SequenceCoalgebra<Output, State>,
   state: State,
 ): Stream.Stream<Output> =>
-  Stream.unfold(
-    state,
-    Function.flow(
-      (current) =>
+  Stream.unfold(state, (current: State) =>
+    Effect.succeed(
+      Option.getOrUndefined(
         Option.map(coalgebra.structure(current), (step) => [step.output, step.next] as const),
-      Option.getOrUndefined,
-      Effect.succeed,
+      ),
     ),
   );
 
@@ -120,17 +118,12 @@ export const steps = <Output, State>(
   coalgebra: SequenceCoalgebra<Output, State>,
   state: State,
 ): Stream.Stream<{ readonly output: Output; readonly next: State }> =>
-  Stream.unfold(
-    state,
-    Function.flow(
-      (current: State) => {
-        const step = coalgebra.structure(current);
-        return Option.map(step, (step) => [step, step.next] as const);
-      },
-      Option.getOrUndefined,
-      Effect.succeed,
-    ),
-  );
+  Stream.unfold(state, (current: State) => {
+    const step = coalgebra.structure(current);
+    return Effect.succeed(
+      Option.getOrUndefined(Option.map(step, (step) => [step, step.next] as const)),
+    );
+  });
 
 /**
  * The coalgebra that maps every output of a sequence coalgebra by a function, upon the state space of the coalgebra.
@@ -208,14 +201,12 @@ export const behaviorEffect = <Output, State, E, R>(
   coalgebra: SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
   state: State,
 ): Stream.Stream<Output, E, R> =>
-  Stream.unfold(
-    state,
-    Function.flow(
-      (current: State) =>
-        Effect.map(coalgebra.structure(current), (step) =>
-          Option.map(step, (step) => [step.output, step.next] as const),
-        ),
-      Effect.map(Option.getOrUndefined),
+  Stream.unfold(state, (current: State) =>
+    Effect.map(
+      Effect.map(coalgebra.structure(current), (step) =>
+        Option.map(step, (step) => [step.output, step.next] as const),
+      ),
+      Option.getOrUndefined,
     ),
   );
 
@@ -228,13 +219,11 @@ export const stepsEffect = <Output, State, E, R>(
   coalgebra: SequenceCoalgebra<Output, State, EffectFunctor.EffectFunctor<E, R>>,
   state: State,
 ): Stream.Stream<{ readonly output: Output; readonly next: State }, E, R> =>
-  Stream.unfold(
-    state,
-    Function.flow(
-      (current: State) =>
-        Effect.map(coalgebra.structure(current), (step) =>
-          Option.map(step, (step) => [step, step.next] as const),
-        ),
-      Effect.map(Option.getOrUndefined),
+  Stream.unfold(state, (current: State) =>
+    Effect.map(
+      Effect.map(coalgebra.structure(current), (step) =>
+        Option.map(step, (step) => [step, step.next] as const),
+      ),
+      Option.getOrUndefined,
     ),
   );

@@ -35,8 +35,8 @@ open Translator Translator.Wiring
 info: feedback (series (series (ofFunction (Rat × Rat) (x.1, x.2)) (box-4)) (ofFunction Rat (x, x)))
 state: (((unit, box-4), unit), delay box-2)
 input: Rat, output: Rat, inputs: box-1, delays: box-2 Rat
-series (series (ofFunction Rat x) (box-4)) (ofFunction Rat x)
-state: ((unit, box-4), unit)
+box-4
+state: box-4
 input: Rat, output: Rat, inputs: box-1, delays: none
 -/
 #guard_msgs in

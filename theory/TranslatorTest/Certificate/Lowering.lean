@@ -106,7 +106,7 @@ info: [("Falkara.Presentation.Tristimulus.add",
   ("Falkara.Cli.isReservedName",
     "certified as an arrow function by the assumptions [] and the declarations [Falkara.Cli.reservedNames/0]"),
   ("Falkara.Cli.isFilename",
-    "certified as an arrow function by the assumptions [] and the declarations [Falkara.Cli.isPortableFilename/1, Falkara.Cli.hasLeadingHyphenMinus/1, Falkara.Cli.hasTrailingPeriod/1, Falkara.Cli.isReservedName/1]")]
+    "certified as an arrow function by the assumptions [naturalAdd, stringPush] and the declarations [Falkara.Cli.isPortableFilenameCharacter/1, Falkara.Cli.maximumFilenameLength/0, Falkara.Cli.reservedNames/0]")]
 -/
 #guard_msgs in
 #eval show Lean.Elab.TermElabM (List (String × String)) from
@@ -160,7 +160,7 @@ info: [("Falkara.Simulation.MealyMachine.behavior",
   ("Falkara.Simulation.DeterministicAutomaton.behaviorM",
     "certified as a function that a stream pipes into with and without the stream by the assumptions [monadicStreamMap, monadicStreamScan] and the declarations []"),
   ("Falkara.Simulation.SequenceCoalgebra.behavior",
-    "certified as an arrow function by the assumptions [sequenceUnfold, optionMap] and the declarations [], its meaning by a congruence"),
+    "certified as an arrow function by the assumptions [sequenceUnfold, optionMap] and the declarations []"),
   ("Falkara.Simulation.SequenceCoalgebra.steps",
     "certified as an arrow function by the assumptions [sequenceUnfold, optionMap] and the declarations []"),
   ("Falkara.Simulation.SequenceCoalgebra.mapOutput",

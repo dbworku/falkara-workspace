@@ -46,7 +46,7 @@ abbrev provedPrimitives : List Core.Primitive := Certificate.provedPrimitives
 /-- Gives the primitives that the meaning of the core leaves out, whose assumption holds of no
 signature. -/
 def unstatedPrimitives : List Core.Primitive :=
-  [.streamZip, .sequenceDestruct, .computationFail]
+  [.sequenceDestruct]
 
 /-- Checks that the Lean kernel accepts a theorem expression quantified over {lit}`quantified`. -/
 def kernelAccepts (quantified : Array Lean.Expr) (proof : Lean.Expr) : Lean.MetaM Bool := do
@@ -84,7 +84,7 @@ def certificateSummary (declared : String) (body : Core.Body)
 of Lean. -/
 def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : Core.Body)
     (signature : Core.TypeTerm) (types : List Core.SemanticType) (result : Core.SemanticType)
-    (meaning : Lean.Expr) (module : Lean.Name) (declaration : Option Lean.Name := none)
+    (meaning : Lean.Expr) (module : Lean.Name)
     (bundles : List Core.Reference := []) :
     Lean.Elab.TermElabM (Except String String) := do
   if body.lambda.primitives.any unstatedPrimitives.contains then
@@ -102,12 +102,7 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
   let resultExpr := Lean.toExpr result
   let writtenExpr := Lean.toExpr module
   let termExpr := Lean.mkApp (Lean.mkConst ``Core.Body.lambda) bodyExpr
-  let typesOf := Lean.mkApp (Lean.mkConst ``Core.Interpretation.types) interpretation
-  let values := Lean.mkApp2 (Lean.mkConst ``Core.Context.Denotation) typesOf
-    (Lean.toExpr ([] : Core.Context))
   let type := Core.SemanticType.ofParameters types result
-  let meaningType := Lean.mkForall `values .default values
-    (Lean.mkApp2 (Lean.mkConst ``Core.SemanticType.Denotation) typesOf (Lean.toExpr type))
   let covered := Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool)
     (Lean.mkApp2 (Lean.mkConst ``Core.Term.covered) termExpr (Lean.mkConst ``Bool.true))
   let free := Lean.mkApp2 (Lean.mkConst ``Eq.refl [1]) (Lean.mkConst ``Bool)
@@ -128,13 +123,6 @@ def certify (quantified : Array Lean.Expr) (interpretation : Lean.Expr) (body : 
     | .pipeable => "a function that a stream pipes into with and without the stream"
   let certified := certificateSummary declared body bundles
   if ← accepts (← Lean.Meta.mkEqRefl denotation) then return .ok certified
-  let some declaration := declaration | return .error "the kernel refuses the certificate"
-  let .ok reduced := Lean.Kernel.whnf (← Lean.getEnv) (← Lean.getLCtx) denotation
-    | return .error "the kernel refuses the certificate"
-  let someMeaning ← Lean.Meta.mkSome meaningType meaning
-  if let some proof ← closeDenotationEq declaration reduced someMeaning then
-    if ← accepts proof then
-      return .ok s!"{certified}, its meaning by a congruence"
   return .error "the kernel refuses the certificate"
 
 /-- Certifies a palette operation lowered as a plain arrow function via
@@ -208,7 +196,7 @@ def certifyPackages (packages : List Lean.Name) : Lean.Elab.TermElabM (List (Str
                 (Lean.toExpr ([] : Core.Context))
               certify quantified interpretation body signature types result
                 (Lean.mkLambda `values .default values meaning) reference.module
-                (some reference.declaration) (bundles.map (·.1))
+                (bundles.map (·.1))
         return (label, match outcome with | .ok result | .error result => result)
 
 end

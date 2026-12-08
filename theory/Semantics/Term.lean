@@ -78,6 +78,11 @@ def Term.denote (context : Context) : Term → (type : SemanticType) →
         else none
       | _, _ => none
   | .number value, .natural => some fun _ ↦ value
+  | .numeral .integer n 0, .integer => some fun _ ↦ (n : Int)
+  | .numeral .uint8 n 0, .uint8 => some fun _ ↦ n.toUInt8
+  | .numeral .uint32 n 0, .uint32 => some fun _ ↦ n.toUInt32
+  | .numeral .float m e, .float =>
+    some fun _ ↦ (OfScientific.ofScientific m (e < 0) e.natAbs : Float)
   | .character value, .character => some fun _ ↦ value
   | .text value, .string => some fun _ ↦ value
   | .unit, .unit => some fun _ ↦ ()

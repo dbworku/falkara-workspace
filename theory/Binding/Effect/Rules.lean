@@ -210,4 +210,55 @@ where
              [.arrow [] [.mk (.identifier "value") none] .inline none
                (.expression (.not (.call (.identifier "predicate") [.identifier "value"])))]])))
 
+/-- Gives the primitives whose assumptions the certificate proves directly from the JavaScript
+model. -/
+@[expose] def dataPrimitives : List Core.Primitive :=
+  [.booleanTrue, .booleanFalse, .booleanAnd, .booleanNot, .naturalLessEqual, .characterEquals,
+    .characterNotEquals, .booleanOr, .booleanCond, .booleanImplies, .booleanExclusiveOr,
+    .booleanEquivalent, .booleanDifference, .arrayLength, .naturalEquals, .naturalNotEquals,
+    .naturalLessThan, .naturalSub, .naturalMin, .naturalMax, .arrayEvery, .arrayContains,
+    .arrayMap, .stringOfCharacters, .characterToUpper, .stringCharacters, .arrayTakeWhile,
+    .arrayFoldl, .naturalMod]
+
+/-- The decidable comparisons on the signed integers, machine words and binary64 numbers. -/
+@[expose] def numericComparisons : List Core.Primitive :=
+  [.integerEquals, .integerNotEquals, .integerLessThan, .integerLessEqual,
+    .uint8Equals, .uint8NotEquals, .uint8LessThan, .uint8LessEqual,
+    .uint32Equals, .uint32NotEquals, .uint32LessThan, .uint32LessEqual,
+    .floatEquals, .floatNotEquals, .floatLessThan, .floatLessEqual]
+
+/-- The real arithmetical operations, exact conversions and buffer lengths with a certificate. -/
+@[expose] def numericOperations : List Core.Primitive :=
+  [.floatAdd, .floatSub, .floatMul, .floatDiv,
+    .floatNegate, .floatFloor, .floatCeil, .floatAbsolute,
+    .uint8ToNatural, .uint32ToNatural, .uint8ToUInt32, .integerOfNatural,
+    .byteArraySize, .floatArraySize]
+
+/-- The word operations discharged through the ECMAScript low-word projections. -/
+@[expose] def wordOperations : List Core.Primitive :=
+  [.uint8And, .uint8Or, .uint8Xor, .uint32And,
+    .uint32Or, .uint32Xor, .uint8OfNatural, .uint32ToUInt8,
+    .uint32OfNatural, .uint8Add, .uint8Mul, .uint32Add,
+    .uint32ShiftRight]
+
+/-- The constructors that copy represented elements into typed arrays. -/
+@[expose] def bufferOperations : List Core.Primitive :=
+  [.byteArrayEmpty, .byteArrayOfArray, .floatArrayEmpty, .floatArrayOfArray]
+
+/-- The signed and remainder operations that preserve exact integer representation. -/
+@[expose] def exactIntegerOperations : List Core.Primitive :=
+  [.integerNegate, .integerAbsolute, .integerToNatural, .integerMin, .integerMax,
+    .uint8Mod, .uint32Mod]
+
+/-- Indexed reads, lengths and word shifts realized by the JavaScript model. -/
+@[expose] def indexedOperations : List Core.Primitive :=
+  [.arraySize, .byteArrayGet, .floatArrayGet, .uint32Complement, .uint32ShiftLeft,
+    .uint8Complement, .uint8ShiftRight]
+
+/-- The inventory checked by the certificate theorem and printed in the register. -/
+@[expose] def provedPrimitives : List Core.Primitive :=
+  dataPrimitives ++ numericComparisons ++
+    numericOperations ++ wordOperations ++ bufferOperations ++
+    exactIntegerOperations ++ indexedOperations
+
 end Translator.Effect
