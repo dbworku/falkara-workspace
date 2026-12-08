@@ -1,5 +1,5 @@
 // Written by the translator from `Falkara.Simulation.Coalgebra.StreamCoalgebra`, so every change by hand is lost when the translator runs.
-import { Effect, Function, type HKT, Stream } from 'effect';
+import { Effect, type HKT, Stream } from 'effect';
 
 import * as Coalgebra from '#src/Coalgebra';
 import * as MealyMachine from '#src/Coalgebra/MealyMachine';
@@ -81,13 +81,10 @@ export const behavior = <Output, State>(
   coalgebra: StreamCoalgebra<Output, State>,
   state: State,
 ): Stream.Stream<Output> =>
-  Stream.unfold(
-    state,
-    Function.flow((current) => {
-      const step = coalgebra.structure(current);
-      return [step.output, step.next] as const;
-    }, Effect.succeed),
-  );
+  Stream.unfold(state, (current) => {
+    const step = coalgebra.structure(current);
+    return Effect.succeed([step.output, step.next] as const);
+  });
 
 /**
  * The steps of a stream coalgebra, which gives from every state the stream of the steps that the coalgebra takes from the state on, each an output with the next state, the behavior of the coalgebra whose output is the whole step.
@@ -98,13 +95,10 @@ export const steps = <Output, State>(
   coalgebra: StreamCoalgebra<Output, State>,
   state: State,
 ): Stream.Stream<{ readonly output: Output; readonly next: State }> =>
-  Stream.unfold(
-    state,
-    Function.flow((current: State) => {
-      const step = coalgebra.structure(current);
-      return [step, step.next] as const;
-    }, Effect.succeed),
-  );
+  Stream.unfold(state, (current: State) => {
+    const step = coalgebra.structure(current);
+    return Effect.succeed([step, step.next] as const);
+  });
 
 /**
  * The coalgebra that maps every output of a stream coalgebra by a function, upon the state space of the coalgebra.

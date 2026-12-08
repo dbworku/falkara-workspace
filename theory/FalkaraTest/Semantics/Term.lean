@@ -1,6 +1,7 @@
 module
 
 public import Semantics.Term
+import Semantics.Term.Equation
 
 /-!
 # Term
@@ -28,7 +29,12 @@ namespace Translator.Core.Term
 /-- The interpretation that interprets no declaration of the theory, whose every structure and
 type parameter stands for the empty type and whose monad is the identity monad. -/
 abbrev uninterpreted : Interpretation :=
-  ⟨⟨fun _ ↦ PEmpty, fun _ ↦ PEmpty, Id⟩, inferInstanceAs (Monad Id), [], [], []⟩
+  ⟨⟨fun _ ↦ PEmpty, fun _ ↦ PEmpty, Id⟩, inferInstanceAs (Monad Id), [], [], [], []⟩
+
+/-- A canonical rational literal denotes itself in an empty interpretation. -/
+theorem denote_ofRat_uninterpreted (q : Rat) :
+    denote uninterpreted [] (ofRat q) .rational = some fun _ ↦ q :=
+  Term.denote_ofRat uninterpreted [] q
 
 /-- A function that takes a pair apart by a pattern and swaps its components means the swap of
 Lean, $`(a, b) \mapsto (b, a)`. -/

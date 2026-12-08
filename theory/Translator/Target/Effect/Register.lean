@@ -109,9 +109,15 @@ def registerOf (rules : List Falkara.Translation.Rule) (vectors : Core.Primitive
     sectionOf "Assumptions" "An assumption states what an expression of Effect gives, and the \
         audit of the rules refuses one that no vector checks."
       (implementedOf fun primitive template ↦ fun
-        | .assumption statement => some [s!"Read from: {readingOf primitive}",
+        | .assumption statement => if primitive ∈ provedPrimitives then none else some [s!"Read from: {readingOf primitive}",
             s!"Written as: `{template.holes.print}`", s!"Assumes: {statement}",
             s!"Vectors: {vectorsOf primitive}"]
+        | _ => none),
+    sectionOf "Kernel-proved rules" "The Lean kernel checks these rules against the JavaScript \
+        model in `Certificate.assumption_of_proved`."
+      (implementedOf fun primitive template trust ↦ match trust with
+        | .assumption _ => if primitive ∈ provedPrimitives then some [s!"Read from: {readingOf primitive}",
+            s!"Written as: `{template.holes.print}`", s!"Vectors: {vectorsOf primitive}"] else none
         | _ => none),
     sectionOf "Structural rules" "A structural rule maps a constructor of Lean to a constructor of \
         Effect that holds the same values, so it holds by its form."

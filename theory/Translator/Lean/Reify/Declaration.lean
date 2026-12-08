@@ -591,11 +591,14 @@ the theory gives it a counterpart: the declaration, and the instance of the clas
 a functor, a curried functor, or a type constructor takes, every function in a monad at the
 identity monad alone where the reading takes it alone, or refuses with the reason where the
 declaration has none. -/
-def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool := false) :
+def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool := false)
+    (includeKind : DeclarationKind → Bool := fun _ ↦ true) :
     Lean.MetaM (List (Core.Declaration Tree Tree Tree)) := do
   let environment ← Lean.getEnv
   unless ExportTypeScript.isExported environment name do
     Lean.throwError (Refusal.render (.notExported name))
+  let kind ← kindOf name
+  unless includeKind kind do return []
   let reference ← declarationReferenceOf packageNamespace name
   let rules ← rulesOf
   let context : Reify.Context := { rules, packageNamespace, target := none }
@@ -606,7 +609,6 @@ def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool :
   let instanceOf := fun (typeParameters : List (Core.TypeParameter Tree)) ↦ do
     if (← functorClassOf).isNone then Lean.throwError (Refusal.render (.noInstanceClass name))
     return Core.Declaration.instance reference (← derived .instance) typeParameters none
-  let kind ← kindOf name
   -- A function takes its signature after its type parameters, with a type parameter for every
   -- field whose value is a type of a bundled structure among its parameters, such as `State` of a
   -- coalgebra, and its body is read apart, where a target takes the function from the theory.
@@ -771,14 +773,15 @@ def reifyDeclaration (packageNamespace name : Lean.Name) (identityAlone : Bool :
 /-- Gives the trees of a module of the core that a module of the theory takes: the declarations of
 the module that the theory gives a counterpart, in the order of their lines, every function in a
 monad at the identity monad alone where the reading takes it alone, and the class of functors, where
-the theory gives one a counterpart. -/
-def reifyModule (packageNamespace module : Lean.Name) (identityAlone : Bool := false) :
+the theory gives one a counterpart. A caller may select declarations before their values are read. -/
+def reifyModule (packageNamespace module : Lean.Name) (identityAlone : Bool := false)
+    (includeKind : DeclarationKind → Bool := fun _ ↦ true) :
     Lean.MetaM (Core.Module Tree Tree Tree) := do
   let source := Source.moduleOf (← Lean.getEnv) module
   return {
     module
     declarations := ← source.declarations.flatMapM fun name ↦
-      reifyDeclaration packageNamespace name identityAlone
+      reifyDeclaration packageNamespace name identityAlone includeKind
     functorClass := ← (← functorClassOf).mapM (declarationReferenceOf packageNamespace) }
 
 end Translator.Lean

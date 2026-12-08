@@ -128,15 +128,15 @@ theorem every_of_forall₂ {item : SemanticType} {callback whole : Value}
       Calls host callback .undefined (argument :: extra) (.boolean (p x))) :
     ∀ {index : ℕ} {values : List Value} {xs : List (item.Denotation interpretation.types)},
       List.Forall₂ (Represents host representation item) values xs →
-      Every Calls host callback whole index values (xs.all p)
-  | _, [], [], .nil => .nil
+      ArrayFold everyIteration Calls host callback whole index () values (xs.all p)
+  | _, [], [], .nil => .nil rfl
   | index, value :: _, x :: _, .cons represents rest => by
     cases holds : p x
-    · simpa [holds] using
-        Every.stop (rest := _) (holds ▸ called value x represents [.number index, whole])
-    · simpa [holds] using
-        Every.next (holds ▸ called value x represents [.number index, whole])
-          (every_of_forall₂ called rest)
+    · simp only [List.all_cons, holds, Bool.false_and]
+      exact .stop (holds ▸ called value x represents [.number index, whole]) rfl
+    · simp only [List.all_cons, holds, Bool.true_and]
+      exact .next (combine := id) (holds ▸ called value x represents [.number index, whole]) rfl
+        (every_of_forall₂ called rest)
 
 /-- A callback that represents a function gives, at the elements that represent a list, values
 that represent the map of the function over the list. -/
@@ -147,14 +147,15 @@ theorem maps_of_forall₂ {domain codomain : SemanticType} {callback whole : Val
         Represents host representation codomain result (f x)) :
     ∀ {index : ℕ} {values : List Value} {xs : List (domain.Denotation interpretation.types)},
       List.Forall₂ (Represents host representation domain) values xs →
-      ∃ results, Maps Calls host callback whole index values results ∧
+      ∃ results, ArrayFold mapIteration Calls host callback whole index () values results ∧
         results.length = values.length ∧
         List.Forall₂ (Represents host representation codomain) results (xs.map f)
-  | _, [], [], .nil => ⟨[], .nil, rfl, .nil⟩
+  | _, [], [], .nil => ⟨[], .nil rfl, rfl, .nil⟩
   | index, value :: _, x :: _, .cons represents rest => by
     obtain ⟨result, call, resultRepresents⟩ := called value x represents [.number index, whole]
     obtain ⟨results, maps, length, all⟩ := maps_of_forall₂ called rest
-    exact ⟨result :: results, .cons call maps, by simp [length], .cons resultRepresents all⟩
+    exact ⟨result :: results, .next (combine := List.cons result) call rfl maps, by simp [length],
+      .cons resultRepresents all⟩
 
 /-- A value representing a unary predicate evaluates to its boolean on any represented argument and
 trailing arguments. -/
@@ -169,10 +170,11 @@ theorem calls_predicate {item : SemanticType} {callback : Value}
     simpa using call
 
 /-- An array whose elements represent a list holds a value that represents a value where the list
-contains it, as the strict equality of the value and every element is the equality of Lean. -/
+contains it, as {lit}`SameValueZero` between the target and every element agrees with Lean
+equality. -/
 theorem includes?_of_forall₂ {α : Type} {_ : BEq α} {represents : Value → α → Prop}
     {target : Value} {x : α}
-    (compared : ∀ value y, represents value y → strictlyEqual? target value = some (x == y)) :
+    (compared : ∀ value y, represents value y → sameValueZero? target value = some (x == y)) :
     ∀ {values : List Value} {xs : List α}, List.Forall₂ represents values xs →
       includes? target values = some (xs.contains x)
   | [], [], .nil => rfl
@@ -195,14 +197,14 @@ theorem reduces_of_forall₂ {accumulator item : SemanticType} {callback whole :
       {values : List Value} {xs : List (item.Denotation interpretation.types)},
       Represents host representation accumulator initial y →
       List.Forall₂ (Represents host representation item) values xs →
-      ∃ result, Reduces Calls host callback whole index initial values result ∧
+      ∃ result, ArrayFold reduceIteration Calls host callback whole index initial values result ∧
         Represents host representation accumulator result (xs.foldl f y)
-  | _, _, _, [], [], represented, .nil => ⟨_, .nil, represented⟩
+  | _, _, _, [], [], represented, .nil => ⟨_, .nil rfl, represented⟩
   | index, initial, y, value :: _, x :: _, represented, .cons elementRepresents rest => by
     obtain ⟨next, call, nextRepresents⟩ :=
       called initial y represented value x elementRepresents [.number index, whole]
     obtain ⟨result, reduces, resultRepresents⟩ := reduces_of_forall₂ called nextRepresents rest
-    exact ⟨result, .cons call reduces, resultRepresents⟩
+    exact ⟨result, .next (combine := id) call rfl reduces, resultRepresents⟩
 
 /-- The strings of one code point each, joined, are the string of the code points. -/
 theorem intercalate_singleton (characters : List Char) :
@@ -247,20 +249,23 @@ theorem findsIndex_of_forall₂ {item : SemanticType} {callback whole : Value}
       Calls host callback .undefined (argument :: extra) (.boolean (!p x))) :
     ∀ {index : ℕ} {values : List Value} {xs : List (item.Denotation interpretation.types)},
       List.Forall₂ (Represents host representation item) values xs → xs.all p = false →
-      ∃ found, FindsIndex Calls host callback whole index values (index + found) ∧
+      ∃ found, ArrayFold findIndexIteration Calls host callback whole index () values
+        (index + found) ∧
         List.Forall₂ (Represents host representation item) (values.take found) (xs.takeWhile p)
   | _, _, _, .nil, failed => by simp at failed
   | index, value :: _, x :: _, .cons represents rest, failed => by
     cases holds : p x
     · refine ⟨0, ?_, by simp [holds]⟩
-      simpa using FindsIndex.found (rest := _)
-        (by simpa [holds] using called value x represents [.number index, whole])
+      exact .stop (reply := .boolean true)
+        (by simpa [holds, findIndexIteration] using
+          called value x represents [.number index, whole]) rfl
     · obtain ⟨found, foundRest, prefixRepresents⟩ :=
         findsIndex_of_forall₂ (index := index + 1) (whole := whole) called rest
           (by simpa [holds] using failed)
-      exact ⟨found + 1, .next
-        (by simpa [holds] using called value x represents [.number index, whole])
-        (by simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using foundRest),
+      exact ⟨found + 1, .next (reply := .boolean false) (combine := id)
+        (by simpa [holds, findIndexIteration] using
+          called value x represents [.number index, whole])
+        rfl (by simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using foundRest),
         by simpa [holds] using List.Forall₂.cons represents prefixRepresents⟩
 
 end Translator.Certificate

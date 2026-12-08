@@ -11,6 +11,8 @@ public import Falkara.Simulation.Functor.ExponentFunctor
 public import Falkara.Simulation.MonadicStream
 public import Mathlib.CategoryTheory.Endofunctor.Algebra
 
+import Mathlib.Control.Applicative
+
 /-!
 # Mealy Machine
 
@@ -527,30 +529,21 @@ behavior of the machine. -/
 theorem behavior_mapOutput {Input Output MappedOutput : Type u}
     (machine : MealyMachine Input Output) (f : (output : Output) → MappedOutput)
     (state : machine.V) (inputs : Stream' Input) :
-    (machine.mapOutput f).behavior state inputs = (machine.behavior state inputs).map f := by
-  refine Stream'.eq_of_bisim (fun first second ↦ ∃ current rest,
-    first = (machine.mapOutput f).behavior current rest ∧
-      second = (machine.behavior current rest).map f) ?_ ⟨state, inputs, rfl, rfl⟩
-  rintro _ _ ⟨current, rest, rfl, rfl⟩
-  refine ⟨rfl, _, rest.tail, congrArg Stream'.tail (MealyMachine.behavior_eq _ _ _), ?_⟩
-  -- The state of the mapped machine is one of the machine, which a rewrite finds by unfolding.
-  erw [MealyMachine.behavior_eq machine current rest, Stream'.map_cons]
-  rfl
+    (machine.mapOutput f).behavior state inputs = (machine.behavior state inputs).map f :=
+  Stream'.take_theorem _ _ fun n ↦ by
+    rw [← behaviorM_take (machine.mapOutput f) state inputs n, ← Stream'.map_take]
+    simpa only [MonadicStream.map_id, behaviorM_take] using
+      behaviorM_mapOutput machine f state inputs n
 
 /-- The behavior of the machine that maps every input before a Mealy machine takes it is the
 behavior of the machine upon the mapped inputs. -/
 theorem behavior_mapInput {Input MappedInput Output : Type u}
     (machine : MealyMachine Input Output) (f : (input : MappedInput) → Input)
     (state : machine.V) (inputs : Stream' MappedInput) :
-    (machine.mapInput f).behavior state inputs = machine.behavior state (inputs.map f) := by
-  refine Stream'.eq_of_bisim (fun first second ↦ ∃ current rest,
-    first = (machine.mapInput f).behavior current rest ∧
-      second = machine.behavior current (rest.map f)) ?_ ⟨state, inputs, rfl, rfl⟩
-  rintro _ _ ⟨current, rest, rfl, rfl⟩
-  refine ⟨rfl, _, rest.tail, congrArg Stream'.tail (MealyMachine.behavior_eq _ _ _), ?_⟩
-  -- The state of the mapped machine is one of the machine, which a rewrite finds by unfolding.
-  erw [MealyMachine.behavior_eq machine current (rest.map f)]
-  rfl
+    (machine.mapInput f).behavior state inputs = machine.behavior state (inputs.map f) :=
+  Stream'.take_theorem _ _ fun n ↦ by
+    rw [← behaviorM_take (machine.mapInput f) state inputs n, ← behaviorM_take]
+    exact behaviorM_mapInput machine f state inputs n
 
 /-- The behavior of two Mealy machines in series is the behavior of the second upon the behavior of
 the first. -/
@@ -558,18 +551,17 @@ theorem behavior_series {Input Middle Output : Type u}
     (first : MealyMachine Input Middle) (second : MealyMachine Middle Output)
     (firstState : first.V) (secondState : second.V) (inputs : Stream' Input) :
     (first.series second).behavior (firstState, secondState) inputs =
-      second.behavior secondState (first.behavior firstState inputs) := by
-  refine Stream'.eq_of_bisim (fun left right ↦ ∃ firstCurrent secondCurrent rest,
-    left = (first.series second).behavior (firstCurrent, secondCurrent) rest ∧
-      right = second.behavior secondCurrent (first.behavior firstCurrent rest)) ?_
-    ⟨firstState, secondState, inputs, rfl, rfl⟩
-  rintro _ _ ⟨firstCurrent, secondCurrent, rest, rfl, rfl⟩
-  refine ⟨rfl, _, _, rest.tail, congrArg Stream'.tail (MealyMachine.behavior_eq _ _ _), ?_⟩
-  -- The state of the composed machine is a pair of states of the machines, which a rewrite finds
-  -- by unfolding.
-  erw [MealyMachine.behavior_eq first firstCurrent rest,
-    MealyMachine.behavior_eq second secondCurrent _]
-  rfl
+      second.behavior secondState (first.behavior firstState inputs) :=
+  Stream'.take_theorem _ _ fun n ↦ by
+    let middles := first.behavior firstState inputs
+    rw [← behaviorM_take (first.series second) (firstState, secondState) inputs n]
+    refine (MonadicStream.mapAccum_series (m := Id)
+      (fun current input ↦ let step : Input ⟶ Middle × first.V := first.str current; step input)
+      (fun current input ↦ let step : Middle ⟶ Output × second.V := second.str current; step input)
+      firstState secondState inputs (middles.drop n) n).trans ?_
+    change second.behaviorM secondState (first.behaviorM firstState inputs n ++ₛ middles.drop n) n =
+      (second.behavior secondState middles).take n
+    rw [behaviorM_take first, Stream'.append_take_drop, behaviorM_take]
 
 /-- The behavior of two Mealy machines side by side pairs the behavior of the first upon the first
 parts of the inputs with the behavior of the second upon the second parts. -/
@@ -579,28 +571,26 @@ theorem behavior_parallel {FirstInput FirstOutput SecondInput SecondOutput : Typ
     (inputs : Stream' (FirstInput × SecondInput)) :
     (first.parallel second).behavior (firstState, secondState) inputs =
       Stream'.zip Prod.mk (first.behavior firstState (inputs.map Prod.fst))
-        (second.behavior secondState (inputs.map Prod.snd)) := by
-  refine Stream'.eq_of_bisim (fun left right ↦ ∃ firstCurrent secondCurrent rest,
-    left = (first.parallel second).behavior (firstCurrent, secondCurrent) rest ∧
-      right = Stream'.zip Prod.mk (first.behavior firstCurrent (rest.map Prod.fst))
-        (second.behavior secondCurrent (rest.map Prod.snd))) ?_
-    ⟨firstState, secondState, inputs, rfl, rfl⟩
-  rintro _ _ ⟨firstCurrent, secondCurrent, rest, rfl, rfl⟩
-  refine ⟨rfl, _, _, rest.tail, congrArg Stream'.tail (MealyMachine.behavior_eq _ _ _), ?_⟩
-  -- The state of the composed machine is a pair of states of the machines, which a rewrite finds
-  -- by unfolding.
-  erw [MealyMachine.behavior_eq first firstCurrent _,
-    MealyMachine.behavior_eq second secondCurrent _, Stream'.tail_zip]
-  rfl
+        (second.behavior secondState (inputs.map Prod.snd)) :=
+  Stream'.take_theorem _ _ fun n ↦ by
+    rw [← behaviorM_take (first.parallel second) (firstState, secondState) inputs n]
+    refine (MonadicStream.mapAccum_parallel (m := Id)
+      (fun current input ↦
+        let step : FirstInput ⟶ FirstOutput × first.V := first.str current; step input)
+      (fun current input ↦
+        let step : SecondInput ⟶ SecondOutput × second.V := second.str current; step input)
+      firstState secondState inputs n).trans ?_
+    change (first.behaviorM firstState (inputs.map Prod.fst) n).zip
+      (second.behaviorM secondState (inputs.map Prod.snd) n) = _
+    rw [behaviorM_take, behaviorM_take, Stream'.zip_take]
 
 /-- The behavior of the machine of a function maps every input by the function. -/
 theorem behavior_ofFunction {Input Output : Type u} (f : (input : Input) → Output)
     (state : PUnit) (inputs : Stream' Input) :
-    (ofFunction f).behavior state inputs = inputs.map f := by
-  refine Stream'.eq_of_bisim (fun left right ↦ ∃ current rest,
-    left = (ofFunction f).behavior current rest ∧ right = rest.map f) ?_ ⟨state, inputs, rfl, rfl⟩
-  rintro _ _ ⟨current, rest, rfl, rfl⟩
-  exact ⟨rfl, _, rest.tail, congrArg Stream'.tail (MealyMachine.behavior_eq _ _ _), rfl⟩
+    (ofFunction f).behavior state inputs = inputs.map f :=
+  Stream'.take_theorem _ _ fun n ↦ by
+    rw [← behaviorM_take (ofFunction f) state inputs n]
+    exact behaviorM_ofFunction (m := Id) f state inputs n
 
 /-- The behavior of the identity machine gives the inputs as they are. -/
 theorem behavior_identity {Value : Type u} (state : PUnit) (inputs : Stream' Value) :
@@ -684,7 +674,8 @@ theorem steps_feedback {Input Output Loop : Type u}
     congrArg Stream'.tail (congrArg (Stream'.map _) (MealyMachine.steps_eq _ _ _))⟩
   -- The values that the machine with feedback feeds back open with the one of its first step.
   rw [← Stream'.eta ((machine.feedback.steps (current, loop) rest).map fun step ↦ step.2.2)]
-  erw [MealyMachine.steps_eq machine current, MealyMachine.steps_eq machine.feedback]
+  rw [MealyMachine.steps_eq machine current _,
+    MealyMachine.steps_eq machine.feedback (current, loop) rest]
   rfl
 
 /-- Upon every state of a Mealy machine, first value fed back, and stream of inputs, exactly one
@@ -722,7 +713,8 @@ theorem existsUnique_loops_feedback {Input Output Loop : Type u}
     have head : loops.head = loop := by rw [h]; rfl
     refine ⟨head, ?_⟩
     conv_lhs => rw [h]
-    erw [Stream'.tail_cons, MealyMachine.behavior_eq, Stream'.map_cons, Stream'.head_zip,
+    rw [Stream'.tail_cons, MealyMachine.behavior_eq machine current _, Stream'.map_cons,
+      Stream'.head_zip,
       Stream'.tail_zip, head]
   exact ⟨(next first hFirst).1.trans (next second hSecond).1.symm, _, _, _, (next first hFirst).2,
     (next second hSecond).2⟩

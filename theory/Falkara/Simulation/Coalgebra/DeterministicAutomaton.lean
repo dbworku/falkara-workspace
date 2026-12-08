@@ -258,47 +258,21 @@ output of the behavior of the automaton. -/
 theorem behavior_mapOutput {Input Output MappedOutput : Type u}
     (automaton : DeterministicAutomaton Input Output) (f : (output : Output) → MappedOutput)
     (state : automaton.V) (inputs : Stream' Input) :
-    (automaton.mapOutput f).behavior state inputs = (automaton.behavior state inputs).map f := by
-  refine Stream'.eq_of_bisim (fun first second ↦ ∃ current rest,
-    first = (automaton.mapOutput f).behavior current rest ∧
-      second = (automaton.behavior current rest).map f) ?_ ⟨state, inputs, rfl, rfl⟩
-  rintro _ _ ⟨current, rest, rfl, rfl⟩
-  refine ⟨rfl, _, rest.tail,
-    congrArg Stream'.tail (DeterministicAutomaton.behavior_eq _ _ _), ?_⟩
-  -- The state of the mapped automaton is one of the automaton, which a rewrite finds by unfolding.
-  erw [DeterministicAutomaton.behavior_eq automaton current rest, Stream'.map_cons]
-  rfl
+    (automaton.mapOutput f).behavior state inputs = (automaton.behavior state inputs).map f :=
+  Stream'.take_theorem _ _ fun n ↦ by
+    rw [← behaviorM_take (automaton.mapOutput f) state inputs n, ← Stream'.map_take]
+    simpa only [MonadicStream.map_id, behaviorM_take] using
+      behaviorM_mapOutput automaton f state inputs n
 
 /-- The behavior of the automaton that maps every input before a deterministic automaton takes it
 is the behavior of the automaton upon the mapped inputs. -/
 theorem behavior_mapInput {Input MappedInput Output : Type u}
     (automaton : DeterministicAutomaton Input Output) (f : (input : MappedInput) → Input)
     (state : automaton.V) (inputs : Stream' MappedInput) :
-    (automaton.mapInput f).behavior state inputs = automaton.behavior state (inputs.map f) := by
-  refine Stream'.eq_of_bisim (fun first second ↦ ∃ current rest,
-    first = (automaton.mapInput f).behavior current rest ∧
-      second = automaton.behavior current (rest.map f)) ?_ ⟨state, inputs, rfl, rfl⟩
-  rintro _ _ ⟨current, rest, rfl, rfl⟩
-  refine ⟨rfl, _, rest.tail,
-    congrArg Stream'.tail (DeterministicAutomaton.behavior_eq _ _ _), ?_⟩
-  -- The state of the mapped automaton is one of the automaton, which a rewrite finds by unfolding.
-  erw [DeterministicAutomaton.behavior_eq automaton current (rest.map f)]
-  rfl
-
-/-- The Mealy machine of a deterministic automaton behaves upon every stream of inputs as the
-automaton. -/
-theorem behavior_toMealyMachine {Input Output : Type u}
-    (automaton : DeterministicAutomaton Input Output) (state : automaton.V)
-    (inputs : Stream' Input) :
-    automaton.toMealyMachine.behavior state inputs = automaton.behavior state inputs := by
-  refine Stream'.eq_of_bisim (fun first second ↦ ∃ current rest,
-    first = automaton.toMealyMachine.behavior current rest ∧
-      second = automaton.behavior current rest) ?_ ⟨state, inputs, rfl, rfl⟩
-  rintro _ _ ⟨current, rest, rfl, rfl⟩
-  refine ⟨rfl, _, rest.tail, congrArg Stream'.tail (MealyMachine.behavior_eq _ _ _), ?_⟩
-  -- The state of the machine is one of the automaton, which a rewrite finds by unfolding.
-  erw [DeterministicAutomaton.behavior_eq automaton current rest]
-  rfl
+    (automaton.mapInput f).behavior state inputs = automaton.behavior state (inputs.map f) :=
+  Stream'.take_theorem _ _ fun n ↦ by
+    rw [← behaviorM_take (automaton.mapInput f) state inputs n, ← behaviorM_take]
+    exact behaviorM_mapInput automaton f state inputs n
 
 /-- In every lawful monad, every prefix of the behavior of the Mealy machine of a deterministic
 automaton is the prefix of the behavior of the automaton that is one longer, without its last
@@ -330,6 +304,18 @@ theorem behaviorM_toMealyMachine {Input Output : Type u} {m : Type u → Type u}
   congr 1
   funext states
   exact List.map_dropLast ..
+
+/-- The Mealy machine of a deterministic automaton behaves upon every stream of inputs as the
+automaton. -/
+theorem behavior_toMealyMachine {Input Output : Type u}
+    (automaton : DeterministicAutomaton Input Output) (state : automaton.V)
+    (inputs : Stream' Input) :
+    automaton.toMealyMachine.behavior state inputs = automaton.behavior state inputs :=
+  Stream'.take_theorem _ _ fun n ↦ by
+    rw [← MealyMachine.behaviorM_take automaton.toMealyMachine state inputs n]
+    refine (behaviorM_toMealyMachine automaton state inputs n).trans ?_
+    change (automaton.behaviorM state inputs (n + 1)).dropLast = _
+    rw [behaviorM_take, Stream'.dropLast_take, Nat.add_one_sub_one]
 
 /-- Upon inputs that open with a list, the behavior of a deterministic automaton opens with one
 output more than the list, the outputs of the state and of every state that the list leads to.

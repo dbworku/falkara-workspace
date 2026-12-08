@@ -8,6 +8,8 @@ module
 public import Mathlib.Data.Int.Notation
 public import Mathlib.Data.Nat.Notation
 public import TypeScript.Syntax
+import Batteries.Data.List.Lemmas
+import Std.Data.DTreeMap.Internal.Balancing
 
 /-!
 # Value
@@ -38,9 +40,8 @@ value, which JavaScript converts to a string or takes as a symbol, which the mod
 The model reads a property named {lit}`__proto__` as a property, where JavaScript sets the prototype
 of the object, so it covers the objects whose properties take other names.
 
-A number of the model is a natural number and a string a string of Lean, a list of code points, as
-JavaScript holds a natural number exactly below $`2^{53}` and every string that Lean holds as a
-string of the same code points, so the model covers the programs whose numbers stay below $`2^{53}`.
+The model represents binary64 numbers by {name}`Float` and exact integers of magnitude below
+$`2^{53}` by their sign and magnitude. Strings hold the code points of a Lean string.
 The sum, the difference, and the product of two numbers have a value only where both numbers and
 the exact result lie below $`2^{53}`, and the difference only where the subtrahend is at most the
 minuend, as JavaScript computes them exactly there and rounds or gives a negative number elsewhere.
@@ -84,6 +85,28 @@ inductive Intrinsic where
   | mathMin
   /-- The function {lit}`Math.max`. -/
   | mathMax
+  /-- The built-in {lit}`Uint8Array`. -/
+  | uint8Array
+  /-- The built-in {lit}`Float64Array`. -/
+  | float64Array
+  /-- The built-in {lit}`Uint8Array.of`. -/
+  | uint8ArrayOf
+  /-- The built-in {lit}`Float64Array.of`. -/
+  | float64ArrayOf
+  /-- The built-in {lit}`Uint8Array.from`. -/
+  | uint8ArrayFrom
+  /-- The built-in {lit}`Float64Array.from`. -/
+  | float64ArrayFrom
+  /-- The function {lit}`Math.floor`. -/
+  | mathFloor
+  /-- The function {lit}`Math.ceil`. -/
+  | mathCeil
+  /-- The function {lit}`Math.abs`. -/
+  | mathAbs
+  /-- The function {lit}`Math.imul`. -/
+  | mathImul
+  /-- The function {lit}`Math.sqrt`. -/
+  | mathSqrt
   /-- The method {lit}`toUpperCase` of the strings. -/
   | stringToUpperCase
   deriving DecidableEq
@@ -96,6 +119,14 @@ inductive Value where
   | boolean (value : Bool)
   /-- A number, a natural number. -/
   | number (value : ℕ)
+  /-- A negative safe integer by the predecessor of its magnitude. -/
+  | negative (predecessor : ℕ)
+  /-- A binary64 number in the format of {cite "ieee2019floating"}[Section 3.6]. -/
+  | binary64 (value : Float)
+  /-- A typed array of bytes. -/
+  | bytes (data : ByteArray)
+  /-- A typed array of binary64 values. -/
+  | floats (data : FloatArray)
   /-- An integer of arbitrary size. -/
   | bigInt (value : ℤ)
   /-- A string by its code points. -/
@@ -129,6 +160,8 @@ structure Host where
 other. -/
 def Host.symbolValue (host : Host) : Symbol → Value
   | .global "Array" => .intrinsic .array
+  | .global "Uint8Array" => .intrinsic .uint8Array
+  | .global "Float64Array" => .intrinsic .float64Array
   | .global "Math" => .intrinsic .math
   | symbol => host.symbol symbol
 
@@ -140,6 +173,8 @@ of its method {lit}`toUpperCase`, the constructor {lit}`Array` the intrinsic of 
 value. -/
 def Host.Property (host : Host) : Value → String → Value → Prop
   | .object properties, name, value => properties.lookup name = some value
+  | .bytes bytes, "length", value => value = .number bytes.size
+  | .floats floats, "length", value => value = .number floats.size
   | .array values, "length", value => value = .number values.length
   | .array _, "every", value => value = .intrinsic .arrayEvery
   | .array _, "includes", value => value = .intrinsic .arrayIncludes
@@ -150,8 +185,17 @@ def Host.Property (host : Host) : Value → String → Value → Prop
   | .array _, "findIndex", value => value = .intrinsic .arrayFindIndex
   | .string _, "toUpperCase", value => value = .intrinsic .stringToUpperCase
   | .intrinsic .array, "from", value => value = .intrinsic .arrayFrom
+  | .intrinsic .uint8Array, "from", value => value = .intrinsic .uint8ArrayFrom
+  | .intrinsic .uint8Array, "of", value => value = .intrinsic .uint8ArrayOf
+  | .intrinsic .float64Array, "from", value => value = .intrinsic .float64ArrayFrom
+  | .intrinsic .float64Array, "of", value => value = .intrinsic .float64ArrayOf
   | .intrinsic .math, "min", value => value = .intrinsic .mathMin
   | .intrinsic .math, "max", value => value = .intrinsic .mathMax
+  | .intrinsic .math, "abs", value => value = .intrinsic .mathAbs
+  | .intrinsic .math, "imul", value => value = .intrinsic .mathImul
+  | .intrinsic .math, "sqrt", value => value = .intrinsic .mathSqrt
+  | .intrinsic .math, "floor", value => value = .intrinsic .mathFloor
+  | .intrinsic .math, "ceil", value => value = .intrinsic .mathCeil
   | other, name, value => host.member other name value
 
 /-- Gives the value of a literal. -/
@@ -170,6 +214,11 @@ def codeUnitsOf (string : String) : List ℕ :=
     else [0xD800 + (character.toNat - 0x10000) / 0x400,
       0xDC00 + (character.toNat - 0x10000) % 0x400]
 
+/-- The JavaScript number for an exactly representable integer. -/
+def Value.ofInt : ℤ → Value
+  | .ofNat n => .number n
+  | .negSucc n => .negative n
+
 /-- Gives whether two values of one primitive kind are strictly equal, false for {lit}`undefined`
 and a value of the host, or none for two other values of different kinds or for a value that is no
 primitive. -/
@@ -177,6 +226,9 @@ def strictlyEqual? : Value → Value → Option Bool
   | .undefined, .undefined => some true
   | .boolean left, .boolean right => some (left == right)
   | .number left, .number right => some (left == right)
+  | .negative left, .negative right => some (left == right)
+  | .number _, .negative _ | .negative _, .number _ => some false
+  | .binary64 left, .binary64 right => some (left == right)
   | .bigInt left, .bigInt right => some (left == right)
   | .string left, .string right => some (left == right)
   | .undefined, .host _ | .host _, .undefined => some false
@@ -190,9 +242,64 @@ the host. -/
 def compare? : BinaryOperator → Value → Value → Option Bool
   | .lessEqual, .number left, .number right => some (decide (left ≤ right))
   | .lessThan, .number left, .number right => some (decide (left < right))
+  | .lessEqual, .negative left, .negative right => some (decide (right ≤ left))
+  | .lessThan, .negative left, .negative right => some (decide (right < left))
+  | .lessEqual, .negative _, .number _ | .lessThan, .negative _, .number _ => some true
+  | .lessEqual, .number _, .negative _ | .lessThan, .number _, .negative _ => some false
+  | .lessEqual, .binary64 left, .binary64 right => some (decide (left ≤ right))
+  | .lessThan, .binary64 left, .binary64 right => some (decide (left < right))
   | .lessEqual, .string left, .string right => some (decide (codeUnitsOf left ≤ codeUnitsOf right))
   | .strictEquals, left, right => strictlyEqual? left right
   | .strictNotEquals, left, right => (strictlyEqual? left right).map (!·)
+  | _, _, _ => none
+
+/-- The residue of a represented integer under the unsigned 32-bit conversion in
+{cite "ecma2022ecmascript"}[§7.1.7]. -/
+def Value.word32? : Value → Option Nat
+  | .number n => some (n % 2 ^ 32)
+  | .negative n => some (2 ^ 32 - 1 - n % 2 ^ 32)
+  | _ => none
+
+/-- Interprets the low 32 bits as a two's-complement JavaScript number. -/
+def Value.signedWord (n : Nat) : Value :=
+  let bits := n % 2 ^ 32
+  if bits < 2 ^ 31 then .number bits else .negative (2 ^ 32 - 1 - bits)
+
+/-- A binary bitwise operator applies to the low 32 bits of each operand. The unsigned right
+shift returns an unsigned number. The other operators return a signed number. -/
+def bitwise? (operator : BinaryOperator) (left right : Value) : Option Value := do
+  let a ← left.word32?
+  let b ← right.word32?
+  match operator with
+  | .bitwiseAnd => return .signedWord (a &&& b)
+  | .bitwiseOr => return .signedWord (a ||| b)
+  | .bitwiseExclusiveOr => return .signedWord (a ^^^ b)
+  | .shiftLeft => return .signedWord (a <<< (b % 32))
+  | .unsignedShiftRight => return .number (a >>> (b % 32))
+  | _ => none
+
+/-- The value read at an index of a typed array, including an out-of-bounds read. -/
+def Value.bufferElement? : Value → Nat → Option Value
+  | .bytes xs, i => some ((xs.data[i]?.map fun x ↦ .number x.toNat).getD .undefined)
+  | .floats xs, i => some ((xs.data[i]?.map .binary64).getD .undefined)
+  | _, _ => none
+
+/-- Whether a value represents a JavaScript number. -/
+def Value.isNumber : Value → Bool
+  | .number _ | .negative _ | .binary64 _ => true
+  | _ => false
+
+/-- The SameValueZero comparison of array elements, including two binary64 NaNs. -/
+def sameValueZero? : Value → Value → Option Bool
+  | .binary64 x, .binary64 y => some (x == y || (x.isNaN && y.isNaN))
+  | x, y => strictlyEqual? x y
+
+/-- Arithmetic of two binary64 numbers. -/
+def floatArithmetic? : BinaryOperator → Float → Float → Option Float
+  | .add, x, y => some (x + y)
+  | .subtract, x, y => some (x - y)
+  | .multiply, x, y => some (x * y)
+  | .divide, x, y => some (x / y)
   | _, _, _ => none
 
 /-- Gives whether an array holds a value, by the strict equality of the value and each element in
@@ -200,7 +307,7 @@ order up to the first that equals it, or none where a comparison before it has n
 model. -/
 def includes? (target : Value) : List Value → Option Bool
   | [] => some false
-  | value :: rest => do if ← strictlyEqual? target value then return true else includes? target rest
+  | value :: rest => do if ← sameValueZero? target value then return true else includes? target rest
 
 /-- Gives the strings that the elements of an array are, or none where an element is no string. -/
 def stringsOf? : List Value → Option (List String)
@@ -258,6 +365,12 @@ def bindParameters? : List Parameter → List Value → Option Environment
   | .mk binding _ :: rest, values => do
     let first ← bind? binding (values.headD .undefined)
     return (← bindParameters? rest values.tail) ++ first
+
+/-- Unsigned conversion recovers the residue of either sign. -/
+@[simp] theorem Value.word32?_signedWord (n : Nat) :
+    (Value.signedWord n).word32? = some (n % 2 ^ 32) := by
+  simp only [Value.signedWord]
+  split <;> simp only [Value.word32?, Option.some.injEq] <;> omega
 
 /-- Consuming a non-rest parameter whose pattern binds the leading argument reduces
 {name}`bindParameters?` to binding the remaining parameters. -/

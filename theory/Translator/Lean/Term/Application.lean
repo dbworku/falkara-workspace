@@ -160,6 +160,12 @@ def applicationOf (context : TermContext) (fuel : Nat) (expected : Option Lean.E
     return .element (.sample stream) 0
   | .erase kept, _ => translateAt kept
   | .structural .morphism, [function] => return .morphism (← translateAt function)
+  | .structural .rationalFraction, _ => do
+    if expression.hasFVar || expression.hasMVar then refuse (.noTestExpression expression)
+    match Evaluate.rationalOf (← Lean.getEnv) fuel expression with
+    | .ok (.rational numerator denominator) => return .ofRat (mkRat numerator denominator)
+    | .error reason => refuse reason
+    | _ => refuse (.noTestExpression expression)
   | .structural .characterLiteral, _ => return .character (Char.ofNat (← natural))
   | .structural .naturalLiteral, _ => return .number (← natural)
   | .structural .numeral, _ =>

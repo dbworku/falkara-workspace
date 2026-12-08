@@ -159,7 +159,8 @@ def interpretationOf (package : Lean.Name) (value : Lean.Expr)
     Lean.mkApp4 (Lean.mkConst ``Prod.mk [.zero, .zero]) reference valueType (Lean.toExpr callee)
       (Lean.mkApp4 (Lean.mkConst ``Sigma.mk [.zero, .zero]) semanticType valueFamily
         (Lean.toExpr type) entryValue)
-  return Lean.mkAppN (Lean.mkConst ``Core.Interpretation.mk) #[types, monadInstance,
+  let partialInterpretation := Lean.mkAppN (Lean.mkConst ``Core.Interpretation.mk) #[
+    types, monadInstance,
     ← Lean.Meta.mkListLit
       (Lean.mkApp2 (Lean.mkConst ``Sigma [.zero, .zero]) reference structureFamily)
       structureEntries,
@@ -167,6 +168,9 @@ def interpretationOf (package : Lean.Name) (value : Lean.Expr)
       (bundles.map Lean.toExpr),
     ← Lean.Meta.mkListLit (Lean.mkApp2 (Lean.mkConst ``Prod [.zero, .zero]) reference valueType)
       (entriesOf ++ globals)]
+  let .forallE _ exceptions _ _ ← Lean.Meta.whnf (← Lean.Meta.inferType partialInterpretation)
+    | Lean.throwError "the interpretation takes no exception instances"
+  return Lean.mkApp partialInterpretation (← Lean.Meta.mkListLit exceptions.getAppArgs.back! [])
 
 /-- Gives the value of Lean that a function means at the semantic types of its explicit parameters,
 given the function applied to every argument before them: the function of the values of those
@@ -229,6 +233,12 @@ def semanticOfExpression (parameters : List (String × Lean.Expr)) :
     | .const ``String _, #[] => return some .string
     | .const ``Char _, #[] => return some .character
     | .const ``Nat _, #[] => return some .natural
+    | .const ``Int _, #[] => return some .integer
+    | .const ``UInt8 _, #[] => return some .uint8
+    | .const ``UInt32 _, #[] => return some .uint32
+    | .const ``Float _, #[] => return some .float
+    | .const ``ByteArray _, #[] => return some .byteArray
+    | .const ``FloatArray _, #[] => return some .floatArray
     | .const ``Prod _, #[first, second] => do
       let some first ← semanticOfExpression parameters fuel first | return none
       let some second ← semanticOfExpression parameters fuel second | return none

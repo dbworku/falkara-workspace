@@ -139,6 +139,7 @@ translation_rule OfNat.ofNat 3 at Int structural numeral
 translation_rule OfNat.ofNat 3 at UInt8 structural numeral
 translation_rule OfNat.ofNat 3 at UInt32 structural numeral
 translation_rule OfNat.ofNat 3 at Float structural numeral
+translation_rule mkRat 2 structural rationalFraction
 translation_rule OfScientific.ofScientific 5 at Float structural numeral
 translation_rule List.toArray 2 erase 1
 translation_rule List.cons 3 structural arrayCons

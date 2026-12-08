@@ -7,6 +7,8 @@ module
 
 public import Binding.Rule
 
+meta import Mathlib.Util.VersoRoles -- shake: keep (the documentation uses the citation role)
+
 /-!
 # Stream
 
@@ -16,11 +18,12 @@ Stream, Result, Effect, and Channel of Effect.
 
 ## Implementation Notes
 
-A stream and a sequence unfold by {lit}`Stream.unfold`, whose step gives an effect, so the step of
-the theory composes with {lit}`Effect.succeed` by {lit}`Function.flow`, after
+A stream and a sequence unfold by {lit}`Stream.unfold`, whose step gives an effect, so the step
+returns its result under {lit}`Effect.succeed`, after
 {lit}`Option.getOrUndefined` for a sequence, whose step gives an option where {lit}`Stream.unfold`
-takes a value or {lit}`undefined`. The composition names no parameter, so no argument of the
-template binds a name of the term.
+takes a value or {lit}`undefined`. When the step is a lambda, its return expression absorbs the
+output map. A pair of simple projections can then supply the two fields directly, following the
+stream-fusion principle of {cite "coutts2007stream"}[Section 2].
 
 The accumulating map and the scan of a stream take the stream first, their state lazily by a
 capture-free thunk {lit}`() => state`, and a step of both parameters at once. The accumulating map
@@ -73,10 +76,26 @@ abbrev call (module name : String) (arguments : List TypeScript.Template) :
 abbrev swapPair : TypeScript.Expression :=
   .arrow [] [.mk (.array [.identifier "output", .identifier "next"]) none] .inline none
     (.expression (.asConst (.array [.identifier "next", .array [.identifier "output"]])))
+/-- Maps the result of a step inside the step, retaining ordinary composition for a named
+function. -/
+abbrev stepMap (result : TypeScript.Template) (tail : List TypeScript.Template) :
+    TypeScript.Template :=
+  .mapReturn (.argument 0) result (call "Function" "flow" (.argument 0 :: tail))
+
+/-- Rearranges the two components of a literal transition directly. -/
+abbrev outputs : TypeScript.Template :=
+  .openPair (.argument 0) (.asConst (.array [.argument 1, .array [.argument 0]]))
+    (call "Function" "pipe" [.argument 0, .closed swapPair])
+/-- Fuses a mapped step inside the callback of an existing {lit}`Effect.map`. -/
+abbrev effectMap (result adapter : TypeScript.Template) : TypeScript.Template :=
+  .mapCallback (.effect "Effect" "map") (.argument 0) (stepMap result [adapter])
+    (call "Effect" "map" [.argument 0, adapter])
+
 /-- The channel of the pages of a stream that a step composed with functions gives. -/
-abbrev paginate (tail : List TypeScript.Template) : TypeScript.Template :=
+abbrev paginate (result : TypeScript.Template) (tail : List TypeScript.Template) :
+    TypeScript.Template :=
   call "Channel" "flattenTake" [call "Channel" "flattenArray" [call "Stream" "toChannel"
-    [call "Stream" "paginate" [.argument 1, call "Function" "flow" (.argument 0 :: tail)]]]]
+    [call "Stream" "paginate" [.argument 1, stepMap result tail]]]]
 
 end Template
 
@@ -105,13 +124,14 @@ def streamRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
       (.assumption "`Stream.prepend(s, [x])` is the sequence `x` followed by `s`")
   | .streamUnfold => .implemented
       (call "Stream" "unfold"
-        [.argument 1, call "Function" "flow" [.argument 0, effect "Effect" "succeed"]])
+        [.argument 1, stepMap (call "Effect" "succeed" [.argument 0]) [effect "Effect" "succeed"]])
       (.assumption "`Stream.unfold(s, Function.flow(f, Effect.succeed))` gives the first \
         components of the pairs that `f` gives from `s` on, each from the second component of the \
         pair before")
   | .sequenceUnfold => .implemented
-      (call "Stream" "unfold" [.argument 1, call "Function" "flow"
-        [.argument 0, effect "Option" "getOrUndefined", effect "Effect" "succeed"]])
+      (call "Stream" "unfold" [.argument 1, stepMap
+        (call "Effect" "succeed" [call "Option" "getOrUndefined" [.argument 0]])
+        [effect "Option" "getOrUndefined", effect "Effect" "succeed"]])
       (.assumption "`Stream.unfold(s, Function.flow(f, Option.getOrUndefined, Effect.succeed))` \
         gives the first components of the pairs that `f` gives from `s` on, each from the second \
         component of the pair before, and ends where `f` gives none")
@@ -125,7 +145,7 @@ def streamRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
         where `r` fails")
   | .streamMapAccum => .implemented
       (call "Stream" "mapAccum"
-        [.argument 2, .thunk (.argument 1), call "Function" "flow" [.argument 0, .closed swapPair]])
+        [.argument 2, .thunk (.argument 1), stepMap outputs [.closed swapPair]])
       (.assumption "`Stream.mapAccum(s, () => state, Function.flow(f, ([output, \
         next]) => [next, [output]] as const))` gives the first component of the pair that `f` \
         gives from the state upon every element of `s`, in order, each from the second component \
@@ -149,15 +169,17 @@ def streamRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
         effects of `f` give from `s` on, each from the second component of the pair before, \
         running an effect of `f` for every element in order, and fails where an effect fails")
   | .monadicStreamUnfoldOption => .implemented
-      (call "Stream" "unfold" [.argument 1, call "Function" "flow"
-        [.argument 0, call "Effect" "map" [effect "Option" "getOrUndefined"]]])
+      (call "Stream" "unfold" [.argument 1, stepMap
+        (effectMap (call "Option" "getOrUndefined" [.argument 0])
+          (effect "Option" "getOrUndefined"))
+        [call "Effect" "map" [effect "Option" "getOrUndefined"]]])
       (.assumption "`Stream.unfold(s, Function.flow(f, Effect.map(Option.getOrUndefined)))` gives \
         the first components of the pairs that the effects of `f` give from `s` on, each from the \
         second component of the pair before, running an effect of `f` for every element in \
         order, ends where an effect gives none, and fails where an effect fails")
   | .monadicStreamMapAccum => .implemented
       (call "Stream" "mapAccumEffect" [.argument 2, .thunk (.argument 1),
-        call "Function" "flow" [.argument 0, call "Effect" "map" [.closed swapPair]]])
+        stepMap (effectMap outputs (.closed swapPair)) [call "Effect" "map" [.closed swapPair]]])
       (.assumption "`Stream.mapAccumEffect(s, () => state, Function.flow(f, \
         Effect.map(([output, next]) => [next, [output]] as const)))` gives the first component \
         of the pair that the effect of `f` gives from the state upon every element of `s`, in \
@@ -172,14 +194,18 @@ def streamRule (otherwise : Target.Rule) : Core.Primitive → Target.Rule
   | .monadicStreamMap => .implemented (call "Stream" "map" [.argument 1, .argument 0])
       (.assumption "`Stream.map(s, f)` gives `f` of every element of the stream of effects `s`, \
         in order, and fails where `s` fails")
-  | .resumptionUnfold => .implemented (paginate [.closed pageOf, effect "Effect" "succeed"])
+  | .resumptionUnfold => .implemented (paginate
+      (call "Effect" "succeed" [call "Function" "pipe" [.argument 0, .closed pageOf]])
+      [.closed pageOf, effect "Effect" "succeed"])
       (.assumption "`Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(s, \
         Function.flow(f, (step) => [[Result.match(step, { onFailure: Exit.succeed, onSuccess: \
         (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => pair[1])] \
         as const, Effect.succeed)))))` emits the first components of the pairs that `f` gives \
         from `s` on, each from the second component of the pair before, one for every pull, and \
         ends with the failure of the result that `f` gives where it gives one")
-  | .monadicResumptionUnfold => .implemented (paginate [call "Effect" "map" [.closed pageOf]])
+  | .monadicResumptionUnfold => .implemented (paginate
+      (effectMap (call "Function" "pipe" [.argument 0, .closed pageOf]) (.closed pageOf))
+      [call "Effect" "map" [.closed pageOf]])
       (.assumption "`Channel.flattenTake(Channel.flattenArray(Stream.toChannel(Stream.paginate(s, \
         Function.flow(f, Effect.map((step) => [[Result.match(step, { onFailure: Exit.succeed, \
         onSuccess: (pair) => Array.of(pair[0]) })], Option.map(Result.getSuccess(step), (pair) => \

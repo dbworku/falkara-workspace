@@ -8,20 +8,16 @@ module
 public import Certificate.Assumption.Template
 
 import Mathlib.Data.List.TakeWhile
-
 import all Binding.Effect.Rules
+import all Init.Data.FloatArray.Basic
 import all TypeScript.Template
 
 /-!
 # Assumption
 
-The module proves the assumption of every rule of Effect whose template is an operator, a literal,
-or a call of a built-in object of JavaScript from the model alone, but for the sum, the product,
-and the quotient of two natural numbers, which may lie beyond $`2^{53}` where the numbers lie below
-it or divide by non-zero numbers outside the integer arithmetic rules of the model, and the string
-of a string followed by a character, which may hold $`2^{32}` code points where the string holds
-fewer, and derives {name}`Translator.Core.Primitive.rationalQuotient` from its component
-assumptions.
+The module proves the assumption of every rule of Effect in
+{name}`Translator.Effect.provedPrimitives` from the JavaScript model alone, and derives
+{name}`Translator.Core.Primitive.rationalQuotient` from its component assumptions.
 -/
 
 @[expose] public section
@@ -34,22 +30,512 @@ open JavaScript
 variable {interpretation : Interpretation} (host : Host)
   (representation : Representation interpretation)
 
-/-- Gives the primitives whose assumptions the certificate proves directly from the JavaScript
-model. -/
-def provedPrimitives : List Primitive :=
-  [.booleanTrue, .booleanFalse, .booleanAnd, .booleanNot, .naturalLessEqual, .characterEquals,
-    .characterNotEquals, .booleanOr, .booleanCond, .booleanImplies, .booleanExclusiveOr,
-    .booleanEquivalent, .booleanDifference, .arrayLength, .naturalEquals, .naturalNotEquals,
-    .naturalLessThan, .naturalSub, .naturalMin, .naturalMax, .arrayEvery, .arrayContains,
-    .arrayMap, .stringOfCharacters, .characterToUpper, .stringCharacters, .arrayTakeWhile,
-    .arrayFoldl, .naturalMod]
+/-- A rule at a fixed signature needs its computation proof only at that signature. All other
+requested result types and all nonempty lists of type arguments are refused. -/
+private theorem assumption_fixed {primitive : Primitive} {result : SemanticType}
+    {domains : SemanticTypes}
+    {operation : domains.Denotation interpretation.types (result.Denotation interpretation.types)}
+    (signature : primitive.fixedSignature? interpretation.types =
+      some ⟨result, domains, operation⟩ := by rfl)
+    (fixed : ∀ inferred type, primitive.signature? interpretation inferred type =
+      primitive.fixedAt? interpretation.types inferred type := by intro xs t; cases xs <;> rfl)
+    (ordinary : primitive ≠ .rationalLiteral := by decide)
+    (computes : ∀ env, ComputesOp host representation primitive env domains result operation []) :
+    Assumption host representation primitive := by
+  simp only [Assumption, ordinary, ↓reduceIte]
+  intro inferred type _ _ h env
+  rw [fixed] at h
+  cases inferred with
+  | cons => contradiction
+  | nil =>
+    simp only [Primitive.fixedAt?, signature, bind, Option.bind] at h
+    split at h
+    · rename_i same
+      subst type
+      cases h
+      exact computes env
+    · contradiction
+
+/-- An eight-bit residue never sets the sign bit of a 32-bit word. -/
+private theorem signedWord_byte (x : UInt8) : Value.signedWord x.toNat = .number x.toNat := by
+  have small := x.toNat_lt
+  simp only [Value.signedWord, Nat.mod_eq_of_lt (show x.toNat < 2 ^ 32 by omega)]
+  split <;> first | rfl | omega
+
+/-- The unsigned right shift by zero projects an integer to its low 32 bits. -/
+private theorem unsigned_of_word {environment : Environment} {expression : TypeScript.Expression}
+    {v : Value} {bits : Nat} (ev : Evaluates host environment expression v)
+    (word : v.word32? = some bits) :
+    Evaluates host environment (.binary .unsignedShiftRight expression (.literal (.number 0)))
+      (.number bits) :=
+  .bitwise ev .literal (by
+    simp only [bitwise?, word, Value.ofLiteral]
+    change some (Value.number (bits >>> 0)) = _
+    simp)
+
+/-- Masking an integer with a 32-bit residue by 255 gives its low eight bits. -/
+private theorem byte_of_word {environment : Environment} {expression : TypeScript.Expression}
+    {v : Value} {bits : Nat} (ev : Evaluates host environment expression v)
+    (word : v.word32? = some bits) :
+    Evaluates host environment (.binary .bitwiseAnd expression (.literal (.number 255)))
+      (.number (bits % 256)) := by
+  apply Evaluates.bitwise ev .literal
+  simp only [bitwise?, word, Value.ofLiteral]
+  change some (Value.signedWord (bits &&& (255 % 2 ^ 32))) = _
+  rw [show 255 % 2 ^ 32 = 2 ^ 8 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
+  exact congrArg some (signedWord_byte bits.toUInt8)
+
+/-- The low 32-bit residue of the signed difference of two 32-bit words. -/
+private theorem word32?_ofInt_sub {a b : Nat} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) :
+    (Value.ofInt ((a : Int) - b)).word32? = some ((2 ^ 32 + a - b) % 2 ^ 32) := by
+  cases h : (a : Int) - b with
+  | ofNat n =>
+    change (a : Int) - b = (n : Int) at h
+    have le : b ≤ a := by omega
+    have hn : n = a - b := by omega
+    subst hn
+    simp only [Value.ofInt, Value.word32?, Option.some.injEq]
+    omega
+  | negSucc n =>
+    change (a : Int) - b = -((n + 1 : Nat) : Int) at h
+    have lt : a < b := by omega
+    have hn : n + 1 = b - a := by omega
+    simp only [Value.ofInt, Value.word32?, Option.some.injEq]
+    rw [Nat.mod_eq_of_lt (by omega)]
+    omega
+
+/-- Bitwise operators return a signed word, from which masking or shifting recovers the unsigned
+value. -/
+private theorem evaluates_bitwise {environment : Environment} {left right : TypeScript.Expression}
+    {a b : Value} {operator : TypeScript.BinaryOperator} {bits : Nat}
+    (le : Evaluates host environment left a) (re : Evaluates host environment right b)
+    (result : bitwise? operator a b = some (.signedWord bits)) :
+    (∀ x : UInt8, bits = x.toNat →
+      Evaluates host environment (.binary operator left right) (.number x.toNat)) ∧
+    (∀ x : UInt32, bits = x.toNat → Evaluates host environment
+      (.binary .unsignedShiftRight (.binary operator left right) (.literal (.number 0)))
+      (.number x.toNat)) := by
+  constructor <;> rintro x rfl
+  · exact .bitwise le re (result.trans (congrArg some (signedWord_byte x)))
+  · exact unsigned_of_word host (.bitwise le re result)
+      ((Value.word32?_signedWord x.toNat).trans (congrArg some (Nat.mod_eq_of_lt x.toNat_lt)))
+
+/-- Masking an unsigned number by 7 computes its residue modulo 8. -/
+private theorem nibble_of_word {environment : Environment} {expression : TypeScript.Expression}
+    {x : UInt8} (ev : Evaluates host environment expression (.number x.toNat)) :
+    Evaluates host environment (.binary .bitwiseAnd expression (.literal (.number 7)))
+      (.number (x.toNat % 8)) := by
+  refine .bitwise ev .literal ?_
+  have h := x.toNat_lt
+  change some (Value.signedWord ((x.toNat % 2 ^ 32) &&& 7)) = _
+  rw [Nat.mod_eq_of_lt (show x.toNat < 2 ^ 32 by omega),
+    show 7 = 2 ^ 3 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
+  simp only [Value.signedWord, Nat.mod_eq_of_lt (show x.toNat % 8 < 2 ^ 32 by omega)]
+  split <;> first | rfl | omega
+
+/-- Checking zero before taking the remainder matches total division modulo zero. -/
+private theorem evaluates_mod {environment : Environment} {left right : TypeScript.Expression}
+    {x y : Nat} (le : Evaluates host environment left (.number x))
+    (re : Evaluates host environment right (.number y)) (xb : x < 2 ^ 53) (yb : y < 2 ^ 53) :
+    Evaluates host environment
+      (.conditional (.binary .strictEquals right (.literal (.number 0))) left
+        (.binary .remainder left right))
+      (.number (x % y)) := by
+  by_cases zero : y = 0
+  · simp only [zero, Nat.mod_zero]
+    exact .conditionalTrue (.compare re .literal (by simp [Value.ofLiteral, compare?,
+      strictlyEqual?, zero])) le
+  · exact .conditionalFalse (.compare re .literal (by simp [Value.ofLiteral, compare?,
+      strictlyEqual?, zero])) (.arithmetic le re (by simp [arithmetic?, zero]) xb yb
+      (lt_of_le_of_lt (Nat.mod_le x y) xb))
+
+/-- A sequence of uniquely represented elements is the pointwise image of the represented list. -/
+private theorem eq_map_of_forall₂ {α : Type} (encode : α → Value) :
+    ∀ {vs xs}, List.Forall₂ (fun v x ↦ v = encode x) vs xs → vs = xs.map encode
+  | [], [], .nil => rfl
+  | _ :: _, _ :: _, .cons rfl rest => congrArg (_ :: ·) (eq_map_of_forall₂ encode rest)
+
+/-- Word operations on unsigned bytes and 32-bit words satisfy their rules. -/
+private theorem computes_word {primitive : Primitive}
+    (member : primitive ∈ [.uint8And, .uint8Or, .uint8Xor, .uint32And, .uint32Or, .uint32Xor,
+      .uint8OfNatural, .uint32ToUInt8, .uint32OfNatural, .uint8Add, .uint8Sub, .uint8Mul,
+      .uint8ShiftLeft, .uint32Add, .uint32Sub, .uint32Mul, .uint32ShiftRight, .uint8Mod,
+      .uint32Mod, .uint32Complement, .uint32ShiftLeft, .uint8Complement, .uint8ShiftRight]) :
+    Assumption host representation primitive := by
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals
+    apply assumption_fixed host representation
+    intro environment
+  · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint8And) rfl w
+    refine ⟨_, (evaluates_bitwise host le re ?_).1 (x &&& y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt8.toNat_and]
+  · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint8Or) rfl w
+    refine ⟨_, (evaluates_bitwise host le re ?_).1 (x ||| y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt8.toNat_or]
+  · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint8Xor) rfl w
+    refine ⟨_, (evaluates_bitwise host le re ?_).1 (x ^^^ y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt8.toNat_xor]
+  · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint32And) rfl w
+    refine ⟨_, (evaluates_bitwise host le re ?_).2 (x &&& y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt32.toNat_and,
+      Nat.mod_eq_of_lt x.toNat_lt, Nat.mod_eq_of_lt y.toNat_lt]
+  · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint32Or) rfl w
+    refine ⟨_, (evaluates_bitwise host le re ?_).2 (x ||| y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt32.toNat_or,
+      Nat.mod_eq_of_lt x.toNat_lt, Nat.mod_eq_of_lt y.toNat_lt]
+  · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint32Xor) rfl w
+    refine ⟨_, (evaluates_bitwise host le re ?_).2 (x ^^^ y) rfl, rfl⟩
+    simp [bitwise?, Value.word32?, UInt32.toNat_xor,
+      Nat.mod_eq_of_lt x.toNat_lt, Nat.mod_eq_of_lt y.toNat_lt]
+  · rintro _ (n : Nat) ⟨_, e, rfl, _⟩ _ w
+    cases writes_eq (primitive := .uint8OfNatural) rfl w
+    exact ⟨_, byte_of_word host e rfl, congrArg Value.number (Nat.mod_mod_of_dvd n (by decide))⟩
+  · rintro _ (x : UInt32) ⟨_, e, rfl⟩ _ w
+    cases writes_eq (primitive := .uint32ToUInt8) rfl w
+    exact ⟨_, byte_of_word host e (congrArg some (Nat.mod_eq_of_lt x.toNat_lt)), rfl⟩
+  · rintro _ (n : Nat) ⟨_, e, rfl, _⟩ _ w
+    cases writes_eq (primitive := .uint32OfNatural) rfl w
+    exact ⟨_, unsigned_of_word host e rfl, rfl⟩
+  · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint8Add) rfl w
+    have xl := x.toNat_lt; have yl := y.toNat_lt
+    have arithmetic := Evaluates.arithmetic (operator := .add) le re rfl
+      (by omega) (by omega) (by omega)
+    refine ⟨_, byte_of_word host arithmetic rfl, ?_⟩
+    change Value.number ((x.toNat + y.toNat) % 2 ^ 32 % 256) = .number (x + y).toNat
+    rw [UInt8.toNat_add, Nat.mod_mod_of_dvd _ (by decide)]
+  · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint8Sub) rfl w
+    have xl := x.toNat_lt; have yl := y.toNat_lt
+    have sub := Evaluates.integerSubtract (x := x.toNat) (y := y.toNat) le re
+      (by omega) (by omega) (by omega)
+    refine ⟨_, byte_of_word host sub
+      (word32?_ofInt_sub (show x.toNat < 2 ^ 32 by omega) (show y.toNat < 2 ^ 32 by omega)), ?_⟩
+    change Value.number ((2 ^ 32 + x.toNat - y.toNat) % 2 ^ 32 % 256) = .number (x - y).toNat
+    rw [UInt8.toNat_sub, Nat.mod_mod_of_dvd _ (by decide),
+      show 2 ^ 32 + x.toNat - y.toNat = (2 ^ 8 - y.toNat + x.toNat) + 256 * (2 ^ 24 - 1) by omega,
+      Nat.add_mul_mod_self_left, show (2 ^ 8 : Nat) = 256 by decide]
+  · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint8Mul) rfl w
+    have xl := x.toNat_lt; have yl := y.toNat_lt
+    have prodLt : x.toNat * y.toNat < 2 ^ 16 := by simpa using Nat.mul_lt_mul_of_lt_of_lt xl yl
+    have arithmetic := Evaluates.arithmetic (operator := .multiply) le re rfl
+      (by omega) (by omega) (by omega)
+    refine ⟨_, byte_of_word host arithmetic rfl, ?_⟩
+    change Value.number ((x.toNat * y.toNat) % 2 ^ 32 % 256) = .number (x * y).toNat
+    rw [UInt8.toNat_mul, Nat.mod_mod_of_dvd _ (by decide)]
+  · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint8ShiftLeft) rfl w
+    have small : y.toNat % 8 % 32 = y.toNat % 8 := Nat.mod_eq_of_lt (by omega)
+    have shift := Evaluates.bitwise (operator := .shiftLeft)
+      (z := .signedWord (x.toNat <<< (y.toNat % 8))) le (nibble_of_word host re)
+      (by simp [bitwise?, Value.word32?, small])
+    refine ⟨_, byte_of_word host shift (Value.word32?_signedWord _), ?_⟩
+    change Value.number ((x.toNat <<< (y.toNat % 8)) % 2 ^ 32 % 256) = .number (x <<< y).toNat
+    rw [UInt8.toNat_shiftLeft, Nat.mod_mod_of_dvd _ (by decide)]
+  · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint32Add) rfl w
+    have xl := x.toNat_lt; have yl := y.toNat_lt
+    have arithmetic := Evaluates.arithmetic (operator := .add) le re rfl
+      (by omega) (by omega) (by omega)
+    refine ⟨_, unsigned_of_word host arithmetic rfl, ?_⟩
+    change Value.number _ = .number (x + y).toNat; simp [UInt32.toNat_add]
+  · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint32Sub) rfl w
+    have xl := x.toNat_lt; have yl := y.toNat_lt
+    have sub := Evaluates.integerSubtract (x := x.toNat) (y := y.toNat) le re
+      (by omega) (by omega) (by omega)
+    refine ⟨_, unsigned_of_word host sub (word32?_ofInt_sub xl yl), ?_⟩
+    change Value.number _ = .number (x - y).toNat
+    rw [UInt32.toNat_sub, show 2 ^ 32 - y.toNat + x.toNat = 2 ^ 32 + x.toNat - y.toNat by omega]
+  · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint32Mul) rfl w
+    have mul := Evaluates.method (name := "imul") (object := .symbol (.global "Math")) .symbol rfl
+      (.cons le (.cons re .nil)) (.intrinsic (.mathImul (host := host)))
+    exact ⟨_, unsigned_of_word host mul
+      ((Value.word32?_signedWord (x * y).toNat).trans
+        (congrArg some (Nat.mod_eq_of_lt (x * y).toNat_lt))), rfl⟩
+  · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint32ShiftRight) rfl w
+    refine ⟨_, .bitwise le re ?_, rfl⟩
+    change bitwise? _ _ _ = some (.number (x >>> y).toNat)
+    simp [bitwise?, Value.word32?, UInt32.toNat_shiftRight,
+      Nat.mod_eq_of_lt x.toNat_lt, Nat.mod_eq_of_lt y.toNat_lt]
+  · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint8Mod) rfl w
+    have xb := x.toNat_lt; have yb := y.toNat_lt
+    exact ⟨_, evaluates_mod host le re (by omega) (by omega),
+      congrArg Value.number (UInt8.toNat_mod x y).symm⟩
+  · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint32Mod) rfl w
+    have xb := x.toNat_lt; have yb := y.toNat_lt
+    exact ⟨_, evaluates_mod host le re (by omega) (by omega),
+      congrArg Value.number (UInt32.toNat_mod x y).symm⟩
+  · rintro _ (x : UInt32) ⟨_, e, rfl⟩ _ w
+    cases writes_eq (primitive := .uint32Complement) rfl w
+    have complement := Evaluates.complement e (congrArg some (Nat.mod_eq_of_lt x.toNat_lt))
+    have residue := Value.word32?_signedWord (~~~x).toNat
+    rw [Nat.mod_eq_of_lt (~~~x).toNat_lt, UInt32.toNat_not] at residue
+    exact ⟨_, unsigned_of_word host complement residue,
+      congrArg Value.number (UInt32.toNat_not x).symm⟩
+  · rintro _ (x : UInt32) ⟨_, le, rfl⟩ _ (y : UInt32) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint32ShiftLeft) rfl w
+    have shift := Evaluates.bitwise (operator := .shiftLeft)
+      (z := Value.signedWord (x.toNat <<< (y.toNat % 32))) le re (by
+      simp [bitwise?, Value.word32?, Nat.mod_eq_of_lt x.toNat_lt, Nat.mod_eq_of_lt y.toNat_lt])
+    exact ⟨_, unsigned_of_word host shift (Value.word32?_signedWord _),
+      by change Value.number _ = .number (x <<< y).toNat; rw [UInt32.toNat_shiftLeft]⟩
+  · rintro _ (x : UInt8) ⟨_, e, rfl⟩ _ w
+    cases writes_eq (primitive := .uint8Complement) rfl w
+    refine ⟨_, .bitwise e .literal ?_, rfl⟩
+    change bitwise? _ _ _ = some (.number (~~~x).toNat)
+    have low : (x ^^^ (-1 : UInt8)).toNat = x.toNat ^^^ 255 := UInt8.toNat_xor x (-1)
+    have full := signedWord_byte (x ^^^ (-1 : UInt8))
+    rw [low] at full; simp only [UInt8.xor_neg_one] at low
+    simp [bitwise?, Value.word32?, Value.ofLiteral, low, full]
+  · rintro _ (x : UInt8) ⟨_, le, rfl⟩ _ (y : UInt8) ⟨_, re, rfl⟩ _ w
+    cases writes_eq (primitive := .uint8ShiftRight) rfl w
+    refine ⟨_, .bitwise le (nibble_of_word host re) ?_, rfl⟩
+    change bitwise? _ _ _ = some (.number (x >>> y).toNat)
+    have small : y.toNat % 8 % 32 = y.toNat % 8 := Nat.mod_eq_of_lt (by omega)
+    simp [bitwise?, Value.word32?, UInt8.toNat_shiftRight, small]
+
+/-- Signed integers, binary64 arithmetic and typed buffers satisfy their rules. -/
+private theorem assumption_of_scalarAndBuffer {primitive : Primitive}
+    (member : primitive ∈ [.floatAdd, .floatSub, .floatMul, .floatDiv, .floatNegate, .floatMin,
+      .floatMax, .floatFloor, .floatCeil, .floatSqrt, .floatAbsolute, .uint8ToNatural,
+      .uint32ToNatural, .uint8ToUInt32, .integerOfNatural, .byteArraySize, .floatArraySize,
+      .byteArrayEmpty, .byteArrayOfArray, .floatArrayEmpty, .floatArrayOfArray, .integerNegate,
+      .integerAbsolute, .integerToNatural, .integerMin, .integerMax, .byteArrayGet,
+      .floatArrayGet]) :
+    Assumption host representation primitive := by
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  all_goals
+    apply assumption_fixed host representation
+    intro environment
+  all_goals try
+    rintro _ _ ⟨_, le, rfl⟩ _ _ ⟨_, re, rfl⟩ _ w; cases writes_eq (writes := w) rfl
+    exact ⟨_, .floatArithmetic le re rfl, rfl⟩
+  · rintro _ _ ⟨_, e, rfl⟩ _ w; cases writes_eq (primitive := .floatNegate) rfl w
+    exact ⟨_, .floatNegate e, rfl⟩
+  · rintro _ _ ⟨_, le, rfl⟩ _ _ ⟨_, re, rfl⟩ _ w; cases writes_eq (primitive := .floatMin) rfl w
+    exact ⟨_, .method .symbol rfl (.cons le (.cons re .nil)) (.intrinsic .floatMin), rfl⟩
+  · rintro _ _ ⟨_, le, rfl⟩ _ _ ⟨_, re, rfl⟩ _ w; cases writes_eq (primitive := .floatMax) rfl w
+    exact ⟨_, .method .symbol rfl (.cons le (.cons re .nil)) (.intrinsic .floatMax), rfl⟩
+  · rintro _ _ ⟨_, e, rfl⟩ _ w; cases writes_eq (primitive := .floatFloor) rfl w
+    exact ⟨_, .method .symbol rfl (.cons e .nil) (.intrinsic .mathFloor), rfl⟩
+  · rintro _ _ ⟨_, e, rfl⟩ _ w; cases writes_eq (primitive := .floatCeil) rfl w
+    exact ⟨_, .method .symbol rfl (.cons e .nil) (.intrinsic .mathCeil), rfl⟩
+  · rintro _ _ ⟨_, e, rfl⟩ _ w; cases writes_eq (primitive := .floatSqrt) rfl w
+    exact ⟨_, .method .symbol rfl (.cons e .nil) (.intrinsic .mathSqrt), rfl⟩
+  · rintro _ _ ⟨_, e, rfl⟩ _ w; cases writes_eq (primitive := .floatAbsolute) rfl w
+    exact ⟨_, .method .symbol rfl (.cons e .nil) (.intrinsic .mathAbs), rfl⟩
+  · rintro _ (x : UInt8) ⟨_, e, rfl⟩ _ w; cases writes_eq (primitive := .uint8ToNatural) rfl w
+    exact ⟨_, e, rfl, lt_trans (UInt8.toNat_lt x) (by decide)⟩
+  · rintro _ (x : UInt32) ⟨_, e, rfl⟩ _ w; cases writes_eq (primitive := .uint32ToNatural) rfl w
+    exact ⟨_, e, rfl, lt_trans (UInt32.toNat_lt x) (by decide)⟩
+  · rintro _ _ ⟨_, e, rfl⟩ _ w; cases writes_eq (primitive := .uint8ToUInt32) rfl w
+    exact ⟨_, e, rfl⟩
+  · rintro _ _ ⟨_, e, rfl, bound⟩ _ w; cases writes_eq (primitive := .integerOfNatural) rfl w
+    exact ⟨_, e, rfl, bound⟩
+  · rintro _ _ ⟨_, e, rfl, bound⟩ _ w; cases writes_eq (primitive := .byteArraySize) rfl w
+    exact ⟨_, .member e rfl, rfl, lt_trans bound (by decide)⟩
+  · rintro _ _ ⟨_, e, rfl, bound⟩ _ w; cases writes_eq (primitive := .floatArraySize) rfl w
+    exact ⟨_, .member e rfl, rfl, lt_trans bound (by decide)⟩
+  · rintro _ w; cases writes_eq (primitive := .byteArrayEmpty) rfl w
+    exact ⟨_, .method .symbol rfl .nil (.intrinsic .uint8ArrayOf), rfl,
+      by change 0 < 2 ^ 32; decide⟩
+  · rintro _ (xs : List UInt8) ⟨_, e, vs, rfl, bound, all⟩ _ w
+    cases writes_eq (primitive := .byteArrayOfArray) rfl w
+    obtain rfl := eq_map_of_forall₂ (fun x : UInt8 ↦ Value.number x.toNat) all
+    have len : xs.length < 2 ^ 32 := by simpa using bound
+    exact ⟨_, .method .symbol rfl (.cons e .nil) (.intrinsic (.uint8ArrayFrom len)),
+      rfl, by change xs.toArray.size < 2 ^ 32; simpa using len⟩
+  · rintro _ w; cases writes_eq (primitive := .floatArrayEmpty) rfl w
+    exact ⟨_, .method .symbol rfl .nil (.intrinsic .float64ArrayOf), rfl,
+      by change 0 < 2 ^ 32; decide⟩
+  · rintro _ (xs : List Float) ⟨_, e, vs, rfl, bound, all⟩ _ w
+    cases writes_eq (primitive := .floatArrayOfArray) rfl w
+    obtain rfl := eq_map_of_forall₂ Value.binary64 all
+    have len : xs.length < 2 ^ 32 := by simpa using bound
+    exact ⟨_, .method .symbol rfl (.cons e .nil) (.intrinsic (.float64ArrayFrom len)),
+      rfl, by change xs.toArray.size < 2 ^ 32; simpa using len⟩
+  · rintro _ (x : Int) ⟨_, e, rfl, bound⟩ _ w
+    cases writes_eq (primitive := .integerNegate) rfl w
+    have negated : (0 - x).natAbs < 2 ^ 53 := by simpa using bound
+    refine ⟨_, .integerSubtract (x := 0) .literal e (by decide) bound negated,
+      by change Value.ofInt (0 - x) = .ofInt (-x); rw [zero_sub],
+      by change (-x).natAbs < 2 ^ 53; simpa using bound⟩
+  · rintro _ (x : Int) ⟨_, e, rfl, bound⟩ _ w
+    cases writes_eq (primitive := .integerAbsolute) rfl w
+    exact ⟨_, .method .symbol rfl (.cons e .nil) (.intrinsic (.integerAbs bound)), rfl, bound⟩
+  · rintro _ (x : Int) ⟨_, e, rfl, bound⟩ _ w
+    cases writes_eq (primitive := .integerToNatural) rfl w
+    cases x with
+    | ofNat n =>
+      by_cases zero : n = 0
+      · subst n; exact ⟨_, .conditionalFalse (.compare .literal e rfl) .literal, rfl,
+          by change 0 < 2 ^ 53; decide⟩
+      · exact ⟨_, .conditionalTrue (.compare .literal e
+          (by simp [Value.ofInt, Value.ofLiteral, compare?, Nat.pos_of_ne_zero zero])) e,
+          rfl, bound⟩
+    | negSucc n => exact ⟨_, .conditionalFalse (.compare .literal e rfl) .literal, rfl,
+        by change 0 < 2 ^ 53; decide⟩
+  · rintro _ (x : Int) ⟨_, le, rfl, xb⟩ _ (y : Int) ⟨_, re, rfl, yb⟩ _ w
+    cases writes_eq (primitive := .integerMin) rfl w
+    refine ⟨_, .method .symbol rfl (.cons le (.cons re .nil))
+      (.intrinsic (.integerMin xb yb)), rfl, ?_⟩
+    change (min x y).natAbs < 2 ^ 53
+    rcases le_total x y with h | h <;> simp only [min_eq_left, min_eq_right, h] <;> assumption
+  · rintro _ (x : Int) ⟨_, le, rfl, xb⟩ _ (y : Int) ⟨_, re, rfl, yb⟩ _ w
+    cases writes_eq (primitive := .integerMax) rfl w
+    refine ⟨_, .method .symbol rfl (.cons le (.cons re .nil))
+      (.intrinsic (.integerMax xb yb)), rfl, ?_⟩
+    change (max x y).natAbs < 2 ^ 53
+    rcases le_total x y with h | h <;> simp only [max_eq_left, max_eq_right, h] <;> assumption
+  · rintro _ (buffer : ByteArray) ⟨_, ea, rfl, _⟩ _ (i : Nat) ⟨_, ei, rfl, _⟩ _ w
+    cases writes_eq (primitive := .byteArrayGet) rfl w
+    obtain ⟨xs⟩ := buffer
+    change ∃ v, _ ∧ v = Value.number (xs[i]!.toNat)
+    rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
+    cases h : xs[i]? with
+    | none => exact ⟨_, .coalesceUndefined (.bufferElement ea ei
+        (by simp [Value.bufferElement?, h])) .literal, rfl⟩
+    | some x => exact ⟨_, .coalesceNumber (.bufferElement ea ei
+        (by simp [Value.bufferElement?, h])) rfl, rfl⟩
+  · rintro _ (buffer : FloatArray) ⟨_, ea, rfl, _⟩ _ (i : Nat) ⟨_, ei, rfl, _⟩ _ w
+    cases writes_eq (primitive := .floatArrayGet) rfl w
+    obtain ⟨xs⟩ := buffer
+    change ∃ v, _ ∧ v = Value.binary64 (xs[i]!)
+    rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
+    cases h : xs[i]? with
+    | none => exact ⟨_, .coalesceUndefined (.bufferElement ea ei
+        (by simp [Value.bufferElement?, h])) .floatZero, rfl⟩
+    | some x => exact ⟨_, .coalesceNumber (.bufferElement ea ei
+        (by simp [Value.bufferElement?, h])) rfl, rfl⟩
+
+/-- Every comparison on integers, machine words and binary64 numbers matches its operator. -/
+private theorem assumption_of_comparison {primitive : Primitive}
+    (member : primitive ∈ [.integerEquals, .integerNotEquals, .integerLessThan, .integerLessEqual,
+      .uint8Equals, .uint8NotEquals, .uint8LessThan, .uint8LessEqual, .uint32Equals,
+      .uint32NotEquals, .uint32LessThan, .uint32LessEqual, .floatEquals, .floatNotEquals,
+      .floatLessThan, .floatLessEqual]) :
+    Assumption host representation primitive := by
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl
+  · exact assumption_compare host representation .integer .strictEquals
+      (fun (a b : ℤ) ↦ decide (a = b)) fun (a b : ℤ) _ _ lr rr ↦ by
+        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+        cases a <;> cases b <;> simp [Value.ofInt, compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
+        omega
+  · exact assumption_compare host representation .integer .strictNotEquals
+      (fun (a b : ℤ) ↦ decide (a ≠ b)) fun (a b : ℤ) _ _ lr rr ↦ by
+        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+        cases a <;> cases b <;> simp [Value.ofInt, compare?, strictlyEqual?, Bool.beq_eq_decide_eq]
+        omega
+  · exact assumption_compare host representation .integer .lessThan
+      (fun (a b : ℤ) ↦ decide (a < b)) fun (a b : ℤ) _ _ lr rr ↦ by
+        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+        cases a <;> cases b <;> simp [Value.ofInt, compare?] <;> omega
+  · exact assumption_compare host representation .integer .lessEqual
+      (fun (a b : ℤ) ↦ decide (a ≤ b)) fun (a b : ℤ) _ _ lr rr ↦ by
+        obtain ⟨rfl, _⟩ := lr; obtain ⟨rfl, _⟩ := rr
+        cases a <;> cases b <;> simp [Value.ofInt, compare?] <;> omega
+  · exact assumption_compare host representation .uint8 .strictEquals
+      (fun (a b : UInt8) ↦ decide (a = b)) fun (a b : UInt8) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr
+        simp [compare?, strictlyEqual?, Bool.beq_eq_decide_eq, UInt8.toNat_inj]
+  · exact assumption_compare host representation .uint8 .strictNotEquals
+      (fun (a b : UInt8) ↦ decide (a ≠ b)) fun (a b : UInt8) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr
+        simp [compare?, strictlyEqual?, Bool.beq_eq_decide_eq, UInt8.toNat_inj]
+  · exact assumption_compare host representation .uint8 .lessThan
+      (fun (a b : UInt8) ↦ decide (a < b)) fun (a b : UInt8) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr; simp [compare?, UInt8.lt_iff_toNat_lt]
+  · exact assumption_compare host representation .uint8 .lessEqual
+      (fun (a b : UInt8) ↦ decide (a ≤ b)) fun (a b : UInt8) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr; simp [compare?, UInt8.le_iff_toNat_le]
+  · exact assumption_compare host representation .uint32 .strictEquals
+      (fun (a b : UInt32) ↦ decide (a = b)) fun (a b : UInt32) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr
+        simp [compare?, strictlyEqual?, Bool.beq_eq_decide_eq, UInt32.toNat_inj]
+  · exact assumption_compare host representation .uint32 .strictNotEquals
+      (fun (a b : UInt32) ↦ decide (a ≠ b)) fun (a b : UInt32) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr
+        simp [compare?, strictlyEqual?, Bool.beq_eq_decide_eq, UInt32.toNat_inj]
+  · exact assumption_compare host representation .uint32 .lessThan
+      (fun (a b : UInt32) ↦ decide (a < b)) fun (a b : UInt32) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr; simp [compare?, UInt32.lt_iff_toNat_lt]
+  · exact assumption_compare host representation .uint32 .lessEqual
+      (fun (a b : UInt32) ↦ decide (a ≤ b)) fun (a b : UInt32) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr; simp [compare?, UInt32.le_iff_toNat_le]
+  · exact assumption_compare host representation .float .strictEquals
+      (fun (a b : Float) ↦ a == b) fun (_ _ : Float) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr; rfl
+  · exact assumption_compare host representation .float .strictNotEquals
+      (fun (a b : Float) ↦ a != b) fun (_ _ : Float) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr; rfl
+  · exact assumption_compare host representation .float .lessThan
+      (fun (a b : Float) ↦ decide (a < b)) fun (_ _ : Float) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr; rfl
+  · exact assumption_compare host representation .float .lessEqual
+      (fun (a b : Float) ↦ decide (a ≤ b)) fun (_ _ : Float) _ _ lr rr ↦ by
+        obtain rfl := lr; obtain rfl := rr; rfl
+
+/-- The primitives discharged by the certificate. -/
+def provedPrimitives : List Primitive := Effect.provedPrimitives
 
 /-- Every primitive in {name}`provedPrimitives` satisfies its assumption in the JavaScript model. -/
 theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPrimitives) :
     Assumption host representation primitive := by
-  simp only [provedPrimitives, List.mem_cons, List.not_mem_nil, or_false] at h
+  by_cases word : primitive ∈ [.uint8And, .uint8Or, .uint8Xor, .uint32And, .uint32Or, .uint32Xor,
+      .uint8OfNatural, .uint32ToUInt8, .uint32OfNatural, .uint8Add, .uint8Sub, .uint8Mul,
+      .uint8ShiftLeft, .uint32Add, .uint32Sub, .uint32Mul, .uint32ShiftRight, .uint8Mod,
+      .uint32Mod, .uint32Complement, .uint32ShiftLeft, .uint8Complement, .uint8ShiftRight]
+  · exact computes_word host representation word
+  by_cases scalar : primitive ∈ [.floatAdd, .floatSub, .floatMul, .floatDiv, .floatNegate,
+      .floatMin, .floatMax, .floatFloor, .floatCeil, .floatSqrt, .floatAbsolute, .uint8ToNatural,
+      .uint32ToNatural, .uint8ToUInt32, .integerOfNatural, .byteArraySize, .floatArraySize,
+      .byteArrayEmpty, .byteArrayOfArray, .floatArrayEmpty, .floatArrayOfArray, .integerNegate,
+      .integerAbsolute, .integerToNatural, .integerMin, .integerMax, .byteArrayGet,
+      .floatArrayGet]
+  · exact assumption_of_scalarAndBuffer host representation scalar
+  by_cases comp : primitive ∈ [.integerEquals, .integerNotEquals, .integerLessThan,
+      .integerLessEqual, .uint8Equals, .uint8NotEquals, .uint8LessThan, .uint8LessEqual,
+      .uint32Equals, .uint32NotEquals, .uint32LessThan, .uint32LessEqual, .floatEquals,
+      .floatNotEquals, .floatLessThan, .floatLessEqual]
+  · exact assumption_of_comparison host representation comp
+  by_cases size : primitive = .arraySize
+  · subst size
+    intro i t _ _ h _; rcases i with _ | ⟨item, _ | _⟩ <;> cases t <;> cases h
+    rintro _ (xs : List (item.Denotation interpretation.types)) ⟨_, e, vs, rfl, bound, all⟩ _ w
+    cases writes_eq (primitive := .arraySize) rfl w
+    have len : xs.toArray.size = xs.length := List.size_toArray
+    exact ⟨_, .member e rfl, congrArg Value.number (all.length_eq.trans len.symm), by
+      change xs.toArray.size < 2 ^ 53
+      rw [len, ← all.length_eq]
+      exact lt_trans bound (by decide)⟩
+  simp only [provedPrimitives, Effect.provedPrimitives, List.mem_cons, List.not_mem_nil,
+    or_false] at h
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl
+  all_goals try contradiction
   · intro i t _ _ h _; cases i <;> cases t <;> cases h
     rintro _ ⟨_, _, ⟨⟩, ⟨⟩⟩; exact ⟨_, .literal, rfl⟩
   · intro i t _ _ h _; cases i <;> cases t <;> cases h

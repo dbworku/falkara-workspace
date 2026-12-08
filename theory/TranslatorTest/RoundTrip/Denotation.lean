@@ -2,46 +2,23 @@ module
 
 public meta import Lean.Elab.Term
 public meta import TranslatorTest.RoundTrip.Call
-meta import Lean.Elab.Tactic
-meta import Lean.Parser.Term
 
 /-!
 # Denotation
 
 The module defines how the body of a function or the action of an instance closes by its
 denotation against the definition that the reading reads it from, at the statement that the body
-means the definition, by {tactic}`rfl` or by the congruence of the unfold that both apply.
+means the definition, by {tactic}`rfl`.
 -/
 
 open Translator Translator.Lean
 
 public meta section
 
-/-- Tries to prove a target proposition by running a tactic script, returning the proof if no goals
-remain. -/
-def tryProveByTactic (target : Lean.Expr) (tacticSource : String) :
-    Lean.Elab.TermElabM (Option Lean.Expr) := do
-  let .ok tactic := Lean.Parser.runParserCategory (← Lean.getEnv) `tactic tacticSource
-    | return none
-  let goal ← Lean.Meta.mkFreshExprMVar target
-  let remaining ← try Lean.Elab.Tactic.run goal.mvarId! (Lean.Elab.Tactic.evalTactic tactic)
-    catch _ => pure [goal.mvarId!]
-  if remaining.isEmpty then return some (← Lean.instantiateMVars goal) else return none
-
-/-- Tries to prove {lit}`reduced = someMeaning` by unfolding {lit}`declaration` and applying
-{name}`Option.map_id'`. -/
-def closeDenotationEq (declaration : Lean.Name) (reduced someMeaning : Lean.Expr) :
-    Lean.Elab.TermElabM (Option Lean.Expr) := do
-  tryProveByTactic (← Lean.Meta.mkEq reduced someMeaning)
-    s!"(apply congrArg some; funext; simp only [Translator.Core.Primitive.denote]; \
-      delta {declaration}; congr 1; funext current; exact Option.map_id')"
-
 /-- Gives how a body closes by its denotation under an interpretation at a semantic type against a
 meaning, for every value of the variables of a list: {tactic}`rfl` where the kernel of Lean accepts
-the theorem that the body means the meaning by definition alone, a congruence where the kernel
-accepts the proof that the congruence of the unfold that both apply, unfolded from a declaration,
-gives, and the reason otherwise, or the reason why the denotation does not cover the body. -/
-def closeByDenotation (declaration : Lean.Name) (quantified : Array Lean.Expr)
+the theorem that the body means the meaning by definition alone, and the reason otherwise. -/
+def closeByDenotation (quantified : Array Lean.Expr)
     (interpretation : Lean.Expr) (body : Core.Body) (type : Core.SemanticType)
     (meaning : Lean.Expr) : Lean.Elab.TermElabM (Except String String) := do
   let environment ← Lean.getEnv
@@ -66,35 +43,32 @@ def closeByDenotation (declaration : Lean.Name) (quantified : Array Lean.Expr)
     return (environment.addDeclCore (Lean.Core.getMaxHeartbeats options).toUSize
       (Lean.maxRecDepth.get options).toUSize theorem_ none) matches .ok _
   if ← check (← Lean.Meta.mkEqRefl denotation) then return .ok "rfl by the denotation"
-  -- The two values at the parameters, as the unfold that they apply is closed by its congruence,
-  -- stated of the meaning that the kernel reduces the denotation to.
-  let some proof ← closeDenotationEq declaration reduced (some_ meaning)
-    | return .ok "the denotation differs"
-  return .ok (if ← check proof then "a congruence by the denotation" else "the denotation differs")
+  return .ok "the denotation differs"
 
 /-- Runs a computation on the parts of the statement that the body of a function of a package means
 its definition, at the monad of the function or at the identity monad: the variables of the
 statement, every type parameter and carrier of the function and its monad and the instances on it
 where the monad is a parameter, the interpretation, the semantic type of the signature, and the
 definition as the function of the values of that type, or gives the reason why the statement has
-no such parts. -/
+no such parts. Callers that have already prepared the declaration can pass its monad and signature
+to avoid reading the same function again. -/
 def withStatement (bundles : List (Core.Reference × List (Core.TypeParameter Core.Argument) ×
       List (Core.Field Core.TypeTerm)))
     (package name : Lean.Name) (body : Core.Body) (atIdentity : Bool)
     (computation : Array Lean.Expr → Lean.Expr → Core.SemanticType → Lean.Expr →
-      Lean.Elab.TermElabM (Except String String)) :
+      Lean.Elab.TermElabM (Except String String))
+    (prepared : Option (Option Core.FunctionMonad × Core.TypeTerm) := none) :
     Lean.Elab.TermElabM (Except String String) := do
-  let context ← contextOf package
-  let functions := (← declarationsOf package name).filterMap fun
-    | .function _ _ _ _ monad signature _ => some (monad, signature)
-    | _ => none
-  let some (monad, signature) := functions.find? fun (monad, _) ↦
-      (monad == some .identity) == atIdentity
+  let some (monad, signature) ← (prepared.map some).getDM (do
+      return (← declarationsOf package name).findSome? fun
+        | .function _ _ _ _ monad signature _ =>
+          if (monad == some .identity) == atIdentity then some (monad, signature) else none
+        | _ => none)
     | return .error "the function has no declaration at the monad"
-  let reading : Core.TypeReading := match monad with
-    | some (.parameter parameter) => { monads := [parameter] }
-    | some (.computation ..) => { computation := context.effect }
-    | _ => {}
+  let reading : Core.TypeReading ← match monad with
+    | some (.parameter parameter) => pure { monads := [parameter] }
+    | some (.computation ..) => pure { computation := (← contextOf package).effect }
+    | _ => pure {}
   let some type := signature.semanticSignature? reading bundles
     | return .error "the signature has no semantic type"
   let information ← Lean.getConstInfo name
@@ -196,14 +170,13 @@ def withStatement (bundles : List (Core.Reference × List (Core.TypeParameter Co
 of the body, at the monad of the function or at the identity monad: {tactic}`rfl` where the kernel
 of Lean accepts that the body means the definition at the semantic type of its signature, for every
 type of Lean of every type parameter and of the carrier of every bundled structure that it takes,
-and for every lawful monad where its monad is a parameter, a congruence where the kernel accepts the
-proof that the congruence of the unfold that both apply gives, and the reason otherwise, or the
+and for every lawful monad where its monad is a parameter, and the reason otherwise, or the
 reason why the denotation does not cover the body. -/
 def denotationOf (bundles : List (Core.Reference × List (Core.TypeParameter Core.Argument) ×
       List (Core.Field Core.TypeTerm)))
     (package name : Lean.Name) (body : Core.Body) (atIdentity : Bool) :
     Lean.Elab.TermElabM (Except String String) :=
-  withStatement bundles package name body atIdentity (closeByDenotation name · · body)
+  withStatement bundles package name body atIdentity (closeByDenotation · · body)
 
 /-- Gives how the action of the instance of a functor of a package closes against the right side of
 the equation of the functor by the denotation of its body, as {name}`denotationOf` closes a
@@ -248,7 +221,7 @@ def instanceDenotationOf (package functor : Lean.Name) (body : Core.Body) :
         name != domain && name != codomain).map (·.2)).toArray
     else Lean.mkConst ``Id [0]
   let interpretation ← interpretationOf package right parameters monad
-  closeByDenotation functor bound interpretation body type
+  closeByDenotation bound interpretation body type
     (← Lean.Meta.mkLambdaFVars #[morphism, value] right)
 
 end

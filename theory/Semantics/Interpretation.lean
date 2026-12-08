@@ -5,6 +5,7 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import Semantics.Primitive
 public import Semantics.Reading
 
 /-!
@@ -71,6 +72,9 @@ structure Interpretation where
   /-- The semantic type and the value of every function and value that the interpretation
   interprets. -/
   globals : List (Reference × (type : SemanticType) × type.Denotation types)
+  /-- The exception instances available at each error type of the interpreted monad. -/
+  exceptions : List ((error : SemanticType) × MonadExcept (error.Denotation types) types.monad) :=
+    []
 
 /-- Gives the interpretation of a structure that an interpretation interprets, or none. -/
 def Interpretation.structure? (interpretation : Interpretation) (reference : Reference) :
@@ -122,6 +126,120 @@ def denoteBinders (types : Types)
     return fun values argument ↦ restValue (binding (argument, values))
   | _, _, _ => none
 
+/-- The result type, parameter types, and meaning of an operation at fixed types. -/
+abbrev FixedSignature (types : Types) :=
+  (result : SemanticType) × (domains : SemanticTypes) ×
+    domains.Denotation types (result.Denotation types)
+
+/-- Gives the signature of a monomorphic primitive other than {name}`Primitive.rationalLiteral`. -/
+def Primitive.fixedSignature? (types : Types) (primitive : Primitive) :
+    Option (FixedSignature types) :=
+  let nullary (result : SemanticType) (value : result.Denotation types) :
+      Option (FixedSignature types) :=
+    some ⟨result, .nil, value⟩
+  let unary (domain result : SemanticType)
+      (op : domain.Denotation types → result.Denotation types) :
+      Option (FixedSignature types) :=
+    some ⟨result, .ofList [domain], op⟩
+  let binary (first second result : SemanticType)
+      (op : first.Denotation types → second.Denotation types → result.Denotation types) :
+      Option (FixedSignature types) :=
+    some ⟨result, .ofList [first, second], op⟩
+  let comparison (domain : SemanticType)
+      (test : domain.Denotation types → domain.Denotation types → Bool) :
+      Option (FixedSignature types) :=
+    binary domain domain .boolean test
+  match primitive with
+  | .integerOfNatural => unary .natural .integer (Primitive.denote.{0} .integerOfNatural).down
+  | .integerNegate => unary .integer .integer (Primitive.denote.{0} .integerNegate).down
+  | .integerToNatural => unary .integer .natural (Primitive.denote.{0} .integerToNatural).down
+  | .integerAbsolute => unary .integer .natural (Primitive.denote.{0} .integerAbsolute).down
+  | .integerAdd => binary .integer .integer .integer (Primitive.denote.{0} .integerAdd).down
+  | .integerSub => binary .integer .integer .integer (Primitive.denote.{0} .integerSub).down
+  | .integerMul => binary .integer .integer .integer (Primitive.denote.{0} .integerMul).down
+  | .integerDiv => binary .integer .integer .integer (Primitive.denote.{0} .integerDiv).down
+  | .integerMod => binary .integer .integer .integer (Primitive.denote.{0} .integerMod).down
+  | .integerMin => binary .integer .integer .integer (Primitive.denote.{0} .integerMin).down
+  | .integerMax => binary .integer .integer .integer (Primitive.denote.{0} .integerMax).down
+  | .integerEquals => comparison .integer fun (a b : ℤ) ↦ decide (a = b)
+  | .integerNotEquals => comparison .integer fun (a b : ℤ) ↦ decide (a ≠ b)
+  | .integerLessThan => comparison .integer fun (a b : ℤ) ↦ decide (a < b)
+  | .integerLessEqual => comparison .integer fun (a b : ℤ) ↦ decide (a ≤ b)
+  | .uint8OfNatural => unary .natural .uint8 (Primitive.denote.{0} .uint8OfNatural).down
+  | .uint8ToNatural => unary .uint8 .natural (Primitive.denote.{0} .uint8ToNatural).down
+  | .uint8ToUInt32 => unary .uint8 .uint32 (Primitive.denote.{0} .uint8ToUInt32).down
+  | .uint8Complement => unary .uint8 .uint8 (Primitive.denote.{0} .uint8Complement).down
+  | .uint8Add => binary .uint8 .uint8 .uint8 (Primitive.denote.{0} .uint8Add).down
+  | .uint8Sub => binary .uint8 .uint8 .uint8 (Primitive.denote.{0} .uint8Sub).down
+  | .uint8Mul => binary .uint8 .uint8 .uint8 (Primitive.denote.{0} .uint8Mul).down
+  | .uint8Div => binary .uint8 .uint8 .uint8 (Primitive.denote.{0} .uint8Div).down
+  | .uint8Mod => binary .uint8 .uint8 .uint8 (Primitive.denote.{0} .uint8Mod).down
+  | .uint8And => binary .uint8 .uint8 .uint8 (Primitive.denote.{0} .uint8And).down
+  | .uint8Or => binary .uint8 .uint8 .uint8 (Primitive.denote.{0} .uint8Or).down
+  | .uint8Xor => binary .uint8 .uint8 .uint8 (Primitive.denote.{0} .uint8Xor).down
+  | .uint8ShiftLeft => binary .uint8 .uint8 .uint8 (Primitive.denote.{0} .uint8ShiftLeft).down
+  | .uint8ShiftRight => binary .uint8 .uint8 .uint8 (Primitive.denote.{0} .uint8ShiftRight).down
+  | .uint8Equals => comparison .uint8 fun (a b : UInt8) ↦ decide (a = b)
+  | .uint8NotEquals => comparison .uint8 fun (a b : UInt8) ↦ decide (a ≠ b)
+  | .uint8LessThan => comparison .uint8 fun (a b : UInt8) ↦ decide (a < b)
+  | .uint8LessEqual => comparison .uint8 fun (a b : UInt8) ↦ decide (a ≤ b)
+  | .uint32OfNatural => unary .natural .uint32 (Primitive.denote.{0} .uint32OfNatural).down
+  | .uint32ToNatural => unary .uint32 .natural (Primitive.denote.{0} .uint32ToNatural).down
+  | .uint32ToUInt8 => unary .uint32 .uint8 (Primitive.denote.{0} .uint32ToUInt8).down
+  | .uint32Complement => unary .uint32 .uint32 (Primitive.denote.{0} .uint32Complement).down
+  | .uint32Add => binary .uint32 .uint32 .uint32 (Primitive.denote.{0} .uint32Add).down
+  | .uint32Sub => binary .uint32 .uint32 .uint32 (Primitive.denote.{0} .uint32Sub).down
+  | .uint32Mul => binary .uint32 .uint32 .uint32 (Primitive.denote.{0} .uint32Mul).down
+  | .uint32Div => binary .uint32 .uint32 .uint32 (Primitive.denote.{0} .uint32Div).down
+  | .uint32Mod => binary .uint32 .uint32 .uint32 (Primitive.denote.{0} .uint32Mod).down
+  | .uint32And => binary .uint32 .uint32 .uint32 (Primitive.denote.{0} .uint32And).down
+  | .uint32Or => binary .uint32 .uint32 .uint32 (Primitive.denote.{0} .uint32Or).down
+  | .uint32Xor => binary .uint32 .uint32 .uint32 (Primitive.denote.{0} .uint32Xor).down
+  | .uint32ShiftLeft => binary .uint32 .uint32 .uint32 (Primitive.denote.{0} .uint32ShiftLeft).down
+  | .uint32ShiftRight =>
+    binary .uint32 .uint32 .uint32 (Primitive.denote.{0} .uint32ShiftRight).down
+  | .uint32Equals => comparison .uint32 fun (a b : UInt32) ↦ decide (a = b)
+  | .uint32NotEquals => comparison .uint32 fun (a b : UInt32) ↦ decide (a ≠ b)
+  | .uint32LessThan => comparison .uint32 fun (a b : UInt32) ↦ decide (a < b)
+  | .uint32LessEqual => comparison .uint32 fun (a b : UInt32) ↦ decide (a ≤ b)
+  | .floatOfNatural => unary .natural .float (Primitive.denote.{0} .floatOfNatural).down
+  | .floatToUInt8 => unary .float .uint8 (Primitive.denote.{0} .floatToUInt8).down
+  | .floatToUInt32 => unary .float .uint32 (Primitive.denote.{0} .floatToUInt32).down
+  | .floatNegate => unary .float .float (Primitive.denote.{0} .floatNegate).down
+  | .floatFloor => unary .float .float (Primitive.denote.{0} .floatFloor).down
+  | .floatCeil => unary .float .float (Primitive.denote.{0} .floatCeil).down
+  | .floatRound => unary .float .float (Primitive.denote.{0} .floatRound).down
+  | .floatSqrt => unary .float .float (Primitive.denote.{0} .floatSqrt).down
+  | .floatAbsolute => unary .float .float (Primitive.denote.{0} .floatAbsolute).down
+  | .floatAdd => binary .float .float .float (Primitive.denote.{0} .floatAdd).down
+  | .floatSub => binary .float .float .float (Primitive.denote.{0} .floatSub).down
+  | .floatMul => binary .float .float .float (Primitive.denote.{0} .floatMul).down
+  | .floatDiv => binary .float .float .float (Primitive.denote.{0} .floatDiv).down
+  | .floatMin => binary .float .float .float (Primitive.denote.{0} .floatMin).down
+  | .floatMax => binary .float .float .float (Primitive.denote.{0} .floatMax).down
+  | .floatEquals => comparison .float (Primitive.denote.{0} .floatEquals).down
+  | .floatNotEquals => comparison .float (Primitive.denote.{0} .floatNotEquals).down
+  | .floatLessThan => comparison .float fun (a b : Float) ↦ decide (a < b)
+  | .floatLessEqual => comparison .float fun (a b : Float) ↦ decide (a ≤ b)
+  | .byteArrayEmpty => nullary .byteArray (Primitive.denote.{0} .byteArrayEmpty).down
+  | .byteArrayOfArray => unary (.array .uint8) .byteArray fun values ↦
+      (Primitive.denote.{0} .byteArrayOfArray).down values.toArray
+  | .byteArraySize => unary .byteArray .natural (Primitive.denote.{0} .byteArraySize).down
+  | .byteArrayGet => binary .byteArray .natural .uint8 (Primitive.denote.{0} .byteArrayGet).down
+  | .byteArrayPush => binary .byteArray .uint8 .byteArray (Primitive.denote.{0} .byteArrayPush).down
+  | .byteArraySet => some ⟨.byteArray, .ofList [.byteArray, .natural, .uint8],
+      (Primitive.denote.{0} .byteArraySet).down⟩
+  | .floatArrayEmpty => nullary .floatArray (Primitive.denote.{0} .floatArrayEmpty).down
+  | .floatArrayOfArray => unary (.array .float) .floatArray fun values ↦
+      (Primitive.denote.{0} .floatArrayOfArray).down values.toArray
+  | .floatArraySize => unary .floatArray .natural (Primitive.denote.{0} .floatArraySize).down
+  | .floatArrayGet => binary .floatArray .natural .float (Primitive.denote.{0} .floatArrayGet).down
+  | .floatArrayPush =>
+    binary .floatArray .float .floatArray (Primitive.denote.{0} .floatArrayPush).down
+  | .floatArraySet => some ⟨.floatArray, .ofList [.floatArray, .natural, .float],
+      (Primitive.denote.{0} .floatArraySet).down⟩
+  | _ => none
+
 variable (interpretation : Interpretation)
 
 /-- Gives the semantic type of a term in a context where the term determines it, or none: the type
@@ -132,6 +250,11 @@ parameters its arguments determine. -/
 def Term.type? (context : Context) : Term → Option SemanticType
   | .bound name => (context.lookup? interpretation.types name).map (·.1)
   | .number _ => some .natural
+  | .numeral .integer _ 0 => some .integer
+  | .numeral .uint8 _ 0 => some .uint8
+  | .numeral .uint32 _ 0 => some .uint32
+  | .numeral .float _ _ => some .float
+  | .array (first :: _) => .array <$> Term.type? context first
   | .character _ => some .character
   | .text _ => some .string
   | .unit => some .unit
@@ -227,6 +350,16 @@ def Term.type? (context : Context) : Term → Option SemanticType
   | .primitive .monadicResumptionOutputs [resumption] => do
     let .monadicResumption output _ ← Term.type? context resumption | none
     return .monadicStream output
+  | .primitive .streamZip [left, right] => do
+    let .stream a ← Term.type? context left | none
+    let .stream b ← Term.type? context right | none
+    return .stream (.product none a b)
+  | .primitive .arrayGet [_, _, fallback] => Term.type? context fallback
+  | .primitive .arrayGetOption [elements, _] => do
+    let .array item ← Term.type? context elements | none
+    return .option item
+  | .primitive .arraySize _ => some .natural
+  | .primitive op _ => (op.fixedSignature? interpretation.types).map (·.1)
   | _ => none
 
 end Translator.Core

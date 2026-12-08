@@ -210,4 +210,25 @@ where
              [.arrow [] [.mk (.identifier "value") none] .inline none
                (.expression (.not (.call (.identifier "predicate") [.identifier "value"])))]])))
 
+/-- Gives the primitives whose assumptions the certificate proves directly from the JavaScript
+model. -/
+@[expose] def provedPrimitives : List Core.Primitive :=
+  [.booleanTrue, .booleanFalse, .booleanAnd, .booleanNot, .naturalLessEqual, .characterEquals,
+    .characterNotEquals, .booleanOr, .booleanCond, .booleanImplies, .booleanExclusiveOr,
+    .booleanEquivalent, .booleanDifference, .arrayLength, .naturalEquals, .naturalNotEquals,
+    .naturalLessThan, .naturalSub, .naturalMin, .naturalMax, .arrayEvery, .arrayContains,
+    .arrayMap, .stringOfCharacters, .characterToUpper, .stringCharacters, .arrayTakeWhile,
+    .arrayFoldl, .naturalMod, .integerEquals, .integerNotEquals, .integerLessThan,
+    .integerLessEqual, .uint8Equals, .uint8NotEquals, .uint8LessThan, .uint8LessEqual,
+    .uint32Equals, .uint32NotEquals, .uint32LessThan, .uint32LessEqual, .floatEquals,
+    .floatNotEquals, .floatLessThan, .floatLessEqual, .floatAdd, .floatSub, .floatMul, .floatDiv,
+    .floatNegate, .floatMin, .floatMax, .floatFloor, .floatCeil, .floatSqrt, .floatAbsolute,
+    .uint8ToNatural, .uint32ToNatural, .uint8ToUInt32, .integerOfNatural, .byteArraySize,
+    .floatArraySize, .uint8And, .uint8Or, .uint8Xor, .uint32And, .uint32Or, .uint32Xor,
+    .uint8OfNatural, .uint32ToUInt8, .uint32OfNatural, .uint8Add, .uint8Sub, .uint8Mul,
+    .uint8ShiftLeft, .uint32Add, .uint32Sub, .uint32Mul, .uint32ShiftRight, .byteArrayEmpty,
+    .byteArrayOfArray, .floatArrayEmpty, .floatArrayOfArray, .integerNegate, .integerAbsolute,
+    .integerToNatural, .integerMin, .integerMax, .uint8Mod, .uint32Mod, .arraySize, .byteArrayGet,
+    .floatArrayGet, .uint32Complement, .uint32ShiftLeft, .uint8Complement, .uint8ShiftRight]
+
 end Translator.Effect

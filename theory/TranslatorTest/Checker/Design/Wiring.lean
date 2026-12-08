@@ -1,7 +1,13 @@
 module
 
+public import Checker.Design.Wiring.Trace
+
 meta import all Checker.Design.Read
 meta import all Checker.Design.Wiring
+
+import all Checker.Design.Read
+import all Checker.Design.Wiring
+import all Checker.Design.Wiring.Trace
 
 /-!
 # Wiring
@@ -35,8 +41,8 @@ open Translator Translator.Wiring
 info: feedback (series (series (ofFunction (Rat × Rat) (x.1, x.2)) (box-4)) (ofFunction Rat (x, x)))
 state: (((unit, box-4), unit), delay box-2)
 input: Rat, output: Rat, inputs: box-1, delays: box-2 Rat
-series (series (ofFunction Rat x) (box-4)) (ofFunction Rat x)
-state: ((unit, box-4), unit)
+box-4
+state: box-4
 input: Rat, output: Rat, inputs: box-1, delays: none
 -/
 #guard_msgs in
@@ -225,3 +231,54 @@ The wire into `input` of `leaf` carries `Rat`, and the port takes `Rat × Rat`.
     [``compile, ``Term.toExpr, ``State.toExpr, ``Grammar.inputsOf, ``Term.stateOf] {}
   return (all.contains ``Design.orderOf, all.toList.filter fun name ↦
     (`Lean.Elab).isPrefixOf name || (`Lean.Meta).isPrefixOf name)
+
+namespace TranslatorTest.Wiring
+
+private def boxOf (id primitive : String) : Design.Box := { id, primitive, parameters := [] }
+
+private def wireOf (source sourcePort target targetPort : String) : Design.Wire :=
+  ⟨⟨source, sourcePort⟩, ⟨target, targetPort⟩⟩
+
+/-- A delay line with both taps connected to its output. -/
+public def twoDelays : Design := {
+  name := "TwoDelays"
+  boxes := [boxOf "in" "Wiring.input", boxOf "a" "Wiring.delay", boxOf "b" "Wiring.delay",
+    boxOf "pair" "Wiring.pair", boxOf "out" "Wiring.output"]
+  wires := [wireOf "in" "signal" "a" "input", wireOf "a" "output" "b" "input",
+    wireOf "a" "output" "pair" "first", wireOf "b" "output" "pair" "second",
+    wireOf "pair" "pair" "out" "signal"] }
+
+set_option maxRecDepth 8192 in
+/-- The two taps of the compiled diagram carry the input one and two ticks ago. -/
+public theorem behavior_twoDelays (grammar : Grammar) (type : Lean.Expr) (a b : Value)
+    (x y : Signal)
+    (leaf : String → Signal → Signal → Prop) (constants : String → Option Value) :
+    ∃ compiled, compile grammar ⟨[], [("in", type)], [], []⟩ twoDelays = .ok compiled ∧
+      (compiled.term.Behavior leaf constants (.pair a b) x y ↔
+        y = pairSignals (delaySignal a x) (delaySignal b (delaySignal a x))) := by
+  refine ⟨_, rfl, ?_⟩
+  let first := Selection.first (.second .whole)
+  let second := Selection.second (.second .whole)
+  let ports := Selection.pair (.pair first second) (.pair (.first .whole) first)
+  change (∃ loop, ∀ n, ports.read constants (.pair (x n) (delaySignal (.pair a b) loop n)) =
+    some (.pair (y n) (loop n))) ↔ _
+  constructor
+  · rintro ⟨loop, step⟩
+    have emit (n : Nat) (state : delaySignal (.pair a b) loop n =
+        .pair (delaySignal a x n) (delaySignal b (delaySignal a x) n)) :
+        pairSignals (delaySignal a x) (delaySignal b (delaySignal a x)) n = y n ∧
+          Value.pair (x n) (delaySignal a x n) = loop n := by
+      have h := step n
+      rw [state] at h
+      exact Value.pair.inj (Option.some.inj h)
+    have stored (n : Nat) : delaySignal (.pair a b) loop n =
+        .pair (delaySignal a x n) (delaySignal b (delaySignal a x) n) := by
+      induction n with
+      | zero => rfl
+      | succ n ih => exact (emit n ih).2.symm
+    exact funext fun n ↦ (emit n (stored n)).1.symm
+  · rintro rfl
+    refine ⟨pairSignals x (delaySignal a x), fun n ↦ ?_⟩
+    cases n <;> rfl
+
+end TranslatorTest.Wiring

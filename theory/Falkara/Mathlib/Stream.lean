@@ -9,6 +9,7 @@ public import Mathlib.Data.Stream.Defs
 
 import Falkara.Linter
 import Mathlib.Data.Stream.Init
+import Mathlib.Tactic.TypeStar
 
 /-!
 # Stream
@@ -92,5 +93,14 @@ theorem take_mapAccum_append {σ α β : Type u} (step : σ → α → β × σ)
     rw [mapAccum_eq, mapAccum_eq step state (_ ++ₛ other), List.length_cons, take_succ_cons,
       take_succ_cons]
     exact congrArg (List.cons (step state input).1) (ih (step state input).2)
+
+/-- Pairing two stream prefixes gives the prefix of the paired streams.
+
+{name}`Stream'.zip`, {name}`Stream'.take`, {name}`List.zip` -/
+theorem zip_take {α β : Type*} (first : Stream' α) (second : Stream' β) (n : ℕ) :
+    (first.take n).zip (second.take n) = (zip Prod.mk first second).take n := by
+  induction n generalizing first second with
+  | zero => rfl
+  | succ n ih => exact congrArg (List.cons (first.head, second.head)) (ih first.tail second.tail)
 
 end Stream'

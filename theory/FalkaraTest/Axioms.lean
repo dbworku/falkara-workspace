@@ -1,6 +1,7 @@
 module
 
 import Certificate
+import Checker
 import Falkara
 import Semantics
 import Workspace
@@ -11,10 +12,10 @@ meta import Lean.Util.CollectAxioms
 /-!
 # Axioms
 
-The module defines the audit of the axioms of the theory, the workspace boxes, the semantics, and
-the certificate: every declaration of a module of {module}`Falkara`, {module}`Workspace`,
-{module}`Semantics`, or {module}`Certificate`, every theorem, definition, structure, and declaration
-that Lean derives from them, rests on no axiom
+The module defines the audit of the axioms of the theory, the workspace boxes, the semantics,
+the certificate, and the checker: every declaration of a module of {module}`Falkara`,
+{module}`Workspace`, {module}`Semantics`, {module}`Certificate`, or {module}`Checker`, every
+theorem, definition, structure, and declaration that Lean derives from them, rests on no axiom
 beyond the three of Lean that Mathlib takes, propositional extensionality {name}`propext`, the axiom
 of choice {name}`Classical.choice`, and the soundness of quotients {name}`Quot.sound`. A declaration
 that rests on another axiom, one that a module declares, {name}`sorryAx`, which a proof left open
@@ -49,7 +50,7 @@ open Lean
   let declarations := environment.constants.map₁.fold (init := []) fun names name _ ↦
     match (environment.getModuleIdxFor? name).bind (environment.header.moduleNames[·.toNat]?) with
     | some module =>
-      if [`Falkara, `Workspace, `Semantics, `Certificate].any (·.isPrefixOf module) then
+      if [`Falkara, `Workspace, `Semantics, `Certificate, `Checker].any (·.isPrefixOf module) then
         name :: names
       else names
     | none => names

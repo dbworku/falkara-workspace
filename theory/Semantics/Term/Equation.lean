@@ -7,6 +7,10 @@ module
 
 public import Semantics.Term
 
+import Mathlib.Algebra.Field.Rat
+import all Semantics.Primitive
+import all Semantics.Signature
+
 /-!
 # Equation
 
@@ -95,5 +99,21 @@ variable (interpretation : Interpretation) (context : Context) {name declared : 
         let ⟨extended, binding⟩ ← binder.pattern.extend? types domain context
         let restValue ← denoteBinders types body extended rest restDomains codomain
         return fun values argument ↦ restValue (binding (argument, values))) else none := rfl
+
+/-- A canonical rational literal denotes the rational number in every context. -/
+theorem Term.denote_ofRat (i : Interpretation) (c : Context) (q : Rat) :
+    (Term.ofRat q).denote i c .rational = some (fun _ ↦ q) := by
+  have numerator : (if q.num < 0 then -((q.num.natAbs : Nat) : Rat)
+      else (q.num.natAbs : Rat)) = (q.num : Rat) := by cases q.num <;> simp
+  have val : (if q.num < 0 then -(if q.den = 1 then (q.num.natAbs : Rat) else
+      (q.num.natAbs : Rat) / q.den) else
+      if q.den = 1 then (q.num.natAbs : Rat) else (q.num.natAbs : Rat) / q.den) = q := by
+    by_cases sign : q.num < 0 <;> by_cases den : q.den = 1 <;>
+      simp only [sign, den, ↓reduceIte] at numerator ⊢ <;>
+      simpa only [← neg_div, numerator, den, Nat.cast_one, div_one] using Rat.num_div_den q
+  dsimp only [Term.ofRat]
+  by_cases sign : q.num < 0 <;> by_cases den : q.den = 1 <;>
+    simp only [sign, den, ↓reduceIte] at val ⊢ <;>
+    exact congrArg (fun r : Rat ↦ some (fun _ : c.Denotation i.types ↦ r)) val
 
 end Translator.Core

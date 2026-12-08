@@ -168,7 +168,7 @@ theorem evaluates_call {environment : Environment} {property : Value → Prop} :
       exact ⟨result, .callParenthesized evaluates, holds⟩
   | .identifier _ | .symbol _ | .literal _ | .element _ _ | .call _ _ | .instantiation _ _
   | .arrow _ _ _ _ _ | .object _ | .array _ | .not _ | .asConst _ | .binary _ _ _
-  | .conditional _ _ _ =>
+  | .unary _ _ | .conditional _ _ _ =>
     obtain ⟨result, called, holds⟩ := calls .undefined
     exact ⟨result, .call (by simp) (by simp) evaluated evalArgs called, holds⟩
 

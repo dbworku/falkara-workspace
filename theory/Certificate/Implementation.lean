@@ -5,12 +5,13 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import Certificate.Assumption
 public import Certificate.Bundle
 public import Certificate.Implementation.Curried
 public import Certificate.Implementation.Declaration
-public import Certificate.Lowering
 
 import Certificate.Implementation.Shape
+import Certificate.Lowering
 
 import all Translator.Target.Effect.Body
 import all Translator.Target.Effect.Shape

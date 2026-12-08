@@ -128,6 +128,13 @@ inductive Term where
   | functorMap (functor : String) (morphism : Term)
   deriving Repr, BEq
 
+/-- Gives the signed quotient of the coprime numerator and denominator of a rational number. -/
+@[expose] def Term.ofRat (value : Rat) : Term :=
+  let numerator := Term.primitive .rationalLiteral [.natural value.num.natAbs]
+  let magnitude := if value.den = 1 then numerator else
+    .primitive .rationalQuotient [numerator, .primitive .rationalLiteral [.natural value.den]]
+  if value.num < 0 then .primitive .rationalNegate [magnitude] else magnitude
+
 mutual
 
 /-- Tells whether a term of the core names a variable by a name anywhere, bound inside the term or

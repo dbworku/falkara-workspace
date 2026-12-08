@@ -68,6 +68,23 @@ inductive Evaluates : Host → Environment → Expression → Value → Prop
     Evaluates host environment object (.array values) →
     Evaluates host environment index (.number position) →
     Evaluates host environment (.element object index) (values.getD position .undefined)
+  /-- A numeric zero literal can also be read as binary64 positive zero. -/
+  | floatZero {host environment} :
+    Evaluates host environment (.literal (.number 0)) (.binary64 default)
+  /-- An integer-indexed exotic object gives its numeric element or undefined. -/
+  | bufferElement {host environment object index buffer i v} :
+    Evaluates host environment object buffer → Evaluates host environment index (.number i) →
+    buffer.bufferElement? i = some v → Evaluates host environment (.element object index) v
+  /-- Coalescing a numeric value returns that value. -/
+  | coalesceNumber {host environment left right v} : Evaluates host environment left v →
+    v.isNumber → Evaluates host environment (.binary .coalesce left right) v
+  /-- Coalescing an out-of-bounds read evaluates the default expression. -/
+  | coalesceUndefined {host environment left right v} : Evaluates host environment left .undefined →
+    Evaluates host environment right v → Evaluates host environment (.binary .coalesce left right) v
+  /-- Bitwise complement inverts the low 32 bits and returns a signed number. -/
+  | complement {host environment term v n} : Evaluates host environment term v →
+    v.word32? = some n →
+    Evaluates host environment (.unary .complement term) (.signedWord (2 ^ 32 - 1 - n))
   /-- The call of a function that is no property, with {lit}`undefined` as {lit}`this`. -/
   | call {host : Host} {environment : Environment} {callee : Expression}
     {arguments : List Expression} {function result : Value} {values : List Value} :
@@ -150,6 +167,24 @@ inductive Evaluates : Host → Environment → Expression → Value → Prop
     arithmetic? operator leftValue rightValue = some result →
     leftValue < 2 ^ 53 → rightValue < 2 ^ 53 → result < 2 ^ 53 →
     Evaluates host environment (.binary operator left right) (.number result)
+  /-- Subtraction of exactly represented integers with exactly representable difference. -/
+  | integerSubtract {host environment left right} {x y : Int} :
+    Evaluates host environment left (.ofInt x) → Evaluates host environment right (.ofInt y) →
+    x.natAbs < 2 ^ 53 → y.natAbs < 2 ^ 53 → (x - y).natAbs < 2 ^ 53 →
+    Evaluates host environment (.binary .subtract left right) (.ofInt (x - y))
+  /-- A bitwise binary operator converts its operands to words before computing its result. -/
+  | bitwise {host environment operator left right x y z} :
+    Evaluates host environment left x → Evaluates host environment right y →
+    bitwise? operator x y = some z → Evaluates host environment (.binary operator left right) z
+  /-- An arithmetic operator on two binary64 operands. -/
+  | floatArithmetic {host environment operator left right x y z} :
+    Evaluates host environment left (.binary64 x) → Evaluates host environment right (.binary64 y) →
+    floatArithmetic? operator x y = some z →
+    Evaluates host environment (.binary operator left right) (.binary64 z)
+  /-- Unary minus on a binary64 operand, including signed zeros. -/
+  | floatNegate {host environment expression x} :
+    Evaluates host environment expression (.binary64 x) →
+    Evaluates host environment (.unary .negate expression) (.binary64 (-x))
   /-- A condition that holds the value of its first branch. -/
   | conditionalTrue {host : Host} {environment : Environment}
     {condition whenTrue whenFalse : Expression} {value : Value} :

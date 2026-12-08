@@ -180,12 +180,15 @@ describe('Translation', () => {
         Stream.take(
           Stream.unfold(
             Option.some(Rational.fromBigInt(1n)),
-            Function.flow(
-              (option: Option.Option<Rational.Rational>) =>
-                Option.map(option, (number: Rational.Rational) => [number, Option.none()] as const),
-              Option.getOrUndefined,
-              Effect.succeed,
-            ),
+            (option: Option.Option<Rational.Rational>) =>
+              Effect.succeed(
+                Option.getOrUndefined(
+                  Option.map(
+                    option,
+                    (number: Rational.Rational) => [number, Option.none()] as const,
+                  ),
+                ),
+              ),
           ),
           3,
         ),
@@ -200,16 +203,11 @@ describe('Translation', () => {
     const actual = Effect.runSync(
       Stream.runCollect(
         Stream.take(
-          Stream.unfold(
-            Rational.fromBigInt(0n),
-            Function.flow(
-              (number: Rational.Rational) =>
-                [
-                  Rational.multiply(number, number),
-                  Rational.sum(number, Rational.fromBigInt(1n)),
-                ] as const,
-              Effect.succeed,
-            ),
+          Stream.unfold(Rational.fromBigInt(0n), (number: Rational.Rational) =>
+            Effect.succeed([
+              Rational.multiply(number, number),
+              Rational.sum(number, Rational.fromBigInt(1n)),
+            ] as const),
           ),
           3,
         ),
@@ -226,10 +224,10 @@ describe('Translation', () => {
         Stream.take(
           Stream.unfold(
             [Rational.fromBigInt(0n), Rational.fromBigInt(1n)] as const,
-            Function.flow(([first, second]: readonly [Rational.Rational, Rational.Rational]) => {
+            ([first, second]: readonly [Rational.Rational, Rational.Rational]) => {
               const sum = Rational.sum(first, second);
-              return [first, [second, sum] as const] as const;
-            }, Effect.succeed),
+              return Effect.succeed([first, [second, sum] as const] as const);
+            },
           ),
           3,
         ),
@@ -246,12 +244,15 @@ describe('Translation', () => {
         Stream.take(
           Stream.unfold(
             Option.some(Rational.fromBigInt(1n)),
-            Function.flow(
-              (option: Option.Option<Rational.Rational>) =>
-                Option.map(option, (number: Rational.Rational) => [number, Option.none()] as const),
-              Option.getOrUndefined,
-              Effect.succeed,
-            ),
+            (option: Option.Option<Rational.Rational>) =>
+              Effect.succeed(
+                Option.getOrUndefined(
+                  Option.map(
+                    option,
+                    (number: Rational.Rational) => [number, Option.none()] as const,
+                  ),
+                ),
+              ),
           ),
           3,
         ),
@@ -266,15 +267,13 @@ describe('Translation', () => {
     const actual = Effect.runSync(
       Stream.runCollect(
         Stream.take(
-          Stream.unfold(
-            Rational.fromBigInt(0n),
-            Function.flow(
-              (number: Rational.Rational) =>
+          Stream.unfold(Rational.fromBigInt(0n), (number: Rational.Rational) =>
+            Effect.succeed(
+              Option.getOrUndefined(
                 Result.getSuccess(
                   Result.succeed([number, Rational.sum(number, Rational.fromBigInt(1n))] as const),
                 ),
-              Option.getOrUndefined,
-              Effect.succeed,
+              ),
             ),
           ),
           3,
@@ -298,14 +297,14 @@ describe('Translation', () => {
               [Rational.fromBigInt(1n)],
             ),
             () => Rational.fromBigInt(0n),
-            Function.flow(
-              (total: Rational.Rational, number: Rational.Rational) =>
+            (total: Rational.Rational, number: Rational.Rational) =>
+              Function.pipe(
                 [
                   Rational.subtract(total, number),
                   Rational.sum(total, Rational.multiply(Rational.fromBigInt(2n), number)),
                 ] as const,
-              ([output, next]) => [next, [output]] as const,
-            ),
+                ([output, next]) => [next, [output]] as const,
+              ),
           ),
           3,
         ),
@@ -477,16 +476,16 @@ describe('Translation', () => {
             Stream.take(
               Stream.unfold(
                 Option.some(Rational.fromBigInt(1n)),
-                Function.flow(
-                  (option: Option.Option<Rational.Rational>) =>
+                (option: Option.Option<Rational.Rational>) =>
+                  Effect.map(
                     Effect.succeed(
                       Option.map(
                         option,
                         (number: Rational.Rational) => [number, Option.none()] as const,
                       ),
                     ),
-                  Effect.map(Option.getOrUndefined),
-                ),
+                    Option.getOrUndefined,
+                  ),
               ),
               count,
             ),
@@ -516,21 +515,20 @@ describe('Translation', () => {
                   Option.some(Rational.fromBigInt(1n)),
                   Option.some(Rational.fromBigInt(2n)),
                 ] as const,
-                Function.flow(
-                  ([current, following]: readonly [
-                    Option.Option<Rational.Rational>,
-                    Option.Option<Rational.Rational>,
-                  ]) =>
-                    Effect.map(
-                      Option.getOrElse(
-                        Option.map(current, (number: Rational.Rational) => Effect.succeed(number)),
-                        () => Effect.fail(Rational.fromBigInt(7n)),
-                      ),
-                      (number: Rational.Rational) =>
-                        Option.some([number, [following, Option.none()] as const] as const),
+                ([current, following]: readonly [
+                  Option.Option<Rational.Rational>,
+                  Option.Option<Rational.Rational>,
+                ]) =>
+                  Effect.map(
+                    Option.getOrElse(
+                      Option.map(current, (number: Rational.Rational) => Effect.succeed(number)),
+                      () => Effect.fail(Rational.fromBigInt(7n)),
                     ),
-                  Effect.map(Option.getOrUndefined),
-                ),
+                    (number: Rational.Rational) =>
+                      Option.getOrUndefined(
+                        Option.some([number, [following, Option.none()] as const] as const),
+                      ),
+                  ),
               ),
               count,
             ),
@@ -563,21 +561,21 @@ describe('Translation', () => {
                   [Option.some(Rational.fromBigInt(1n))],
                 ),
                 () => Rational.fromBigInt(0n),
-                Function.flow(
-                  (total: Rational.Rational, input: Option.Option<Rational.Rational>) =>
-                    Effect.map(
-                      Option.getOrElse(
-                        Option.map(input, (number: Rational.Rational) => Effect.succeed(number)),
-                        () => Effect.fail(total),
-                      ),
-                      (number: Rational.Rational) =>
+                (total: Rational.Rational, input: Option.Option<Rational.Rational>) =>
+                  Effect.map(
+                    Option.getOrElse(
+                      Option.map(input, (number: Rational.Rational) => Effect.succeed(number)),
+                      () => Effect.fail(total),
+                    ),
+                    (number: Rational.Rational) =>
+                      Function.pipe(
                         [
                           Rational.subtract(total, number),
                           Rational.sum(total, Rational.multiply(Rational.fromBigInt(2n), number)),
                         ] as const,
-                    ),
-                  Effect.map(([output, next]) => [next, [output]] as const),
-                ),
+                        ([output, next]) => [next, [output]] as const,
+                      ),
+                  ),
               ),
               count,
             ),
@@ -701,10 +699,9 @@ describe('Translation', () => {
     const actual = Effect.runSync(
       Stream.runCollect(
         Stream.take(
-          Stream.unfold(
-            Rational.fromBigInt(0n),
-            Function.flow(
-              (number: Rational.Rational) =>
+          Stream.unfold(Rational.fromBigInt(0n), (number: Rational.Rational) =>
+            Effect.succeed(
+              Option.getOrUndefined(
                 Result.getSuccess(
                   Result.map(
                     Result.succeed(number),
@@ -715,8 +712,7 @@ describe('Translation', () => {
                       ] as const,
                   ),
                 ),
-              Option.getOrUndefined,
-              Effect.succeed,
+              ),
             ),
           ),
           3,
@@ -734,17 +730,17 @@ describe('Translation', () => {
         Stream.take(
           Stream.unfold(
             Result.succeed(Rational.fromBigInt(0n)),
-            Function.flow(
-              (state: Result.Result<Rational.Rational, Rational.Rational>) =>
-                Result.getSuccess(
-                  Result.map(
-                    state,
-                    (number: Rational.Rational) => [number, Result.fail(number)] as const,
+            (state: Result.Result<Rational.Rational, Rational.Rational>) =>
+              Effect.succeed(
+                Option.getOrUndefined(
+                  Result.getSuccess(
+                    Result.map(
+                      state,
+                      (number: Rational.Rational) => [number, Result.fail(number)] as const,
+                    ),
                   ),
                 ),
-              Option.getOrUndefined,
-              Effect.succeed,
-            ),
+              ),
           ),
           3,
         ),
@@ -772,32 +768,33 @@ describe('Translation', () => {
                               Option.some(Rational.fromBigInt(1n)),
                               Option.some(Rational.fromBigInt(2n)),
                             ] as const,
-                            Function.flow(
-                              ([current, following]: readonly [
-                                Option.Option<Rational.Rational>,
-                                Option.Option<Rational.Rational>,
-                              ]) =>
-                                Option.getOrElse(
-                                  Option.map(current, (number: Rational.Rational) =>
-                                    Result.succeed([
-                                      number,
-                                      [following, Option.none()] as const,
-                                    ] as const),
+                            ([current, following]: readonly [
+                              Option.Option<Rational.Rational>,
+                              Option.Option<Rational.Rational>,
+                            ]) =>
+                              Effect.succeed(
+                                Function.pipe(
+                                  Option.getOrElse(
+                                    Option.map(current, (number: Rational.Rational) =>
+                                      Result.succeed([
+                                        number,
+                                        [following, Option.none()] as const,
+                                      ] as const),
+                                    ),
+                                    () => Result.fail(Rational.fromBigInt(7n)),
                                   ),
-                                  () => Result.fail(Rational.fromBigInt(7n)),
+                                  (step) =>
+                                    [
+                                      [
+                                        Result.match(step, {
+                                          onFailure: Exit.succeed,
+                                          onSuccess: (pair) => Array.of(pair[0]),
+                                        }),
+                                      ],
+                                      Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                    ] as const,
                                 ),
-                              (step) =>
-                                [
-                                  [
-                                    Result.match(step, {
-                                      onFailure: Exit.succeed,
-                                      onSuccess: (pair) => Array.of(pair[0]),
-                                    }),
-                                  ],
-                                  Option.map(Result.getSuccess(step), (pair) => pair[1]),
-                                ] as const,
-                              Effect.succeed,
-                            ),
+                              ),
                           ),
                         ),
                       ),
@@ -852,19 +849,19 @@ describe('Translation', () => {
                               Option.some(Rational.fromBigInt(1n)),
                               Option.some(Option.some(Rational.fromBigInt(2n))),
                             ] as const,
-                            Function.flow(
-                              ([current, following]: readonly [
-                                Option.Option<Rational.Rational>,
-                                Option.Option<Option.Option<Rational.Rational>>,
-                              ]) =>
-                                Effect.map(
-                                  Option.getOrElse(
-                                    Option.map(current, (number: Rational.Rational) =>
-                                      Effect.succeed(number),
-                                    ),
-                                    () => Effect.fail(Rational.fromBigInt(7n)),
+                            ([current, following]: readonly [
+                              Option.Option<Rational.Rational>,
+                              Option.Option<Option.Option<Rational.Rational>>,
+                            ]) =>
+                              Effect.map(
+                                Option.getOrElse(
+                                  Option.map(current, (number: Rational.Rational) =>
+                                    Effect.succeed(number),
                                   ),
-                                  (number: Rational.Rational) =>
+                                  () => Effect.fail(Rational.fromBigInt(7n)),
+                                ),
+                                (number: Rational.Rational) =>
+                                  Function.pipe(
                                     Option.getOrElse(
                                       Option.map(
                                         following,
@@ -876,20 +873,18 @@ describe('Translation', () => {
                                       ),
                                       () => Result.fail(number),
                                     ),
-                                ),
-                              Effect.map(
-                                (step) =>
-                                  [
-                                    [
-                                      Result.match(step, {
-                                        onFailure: Exit.succeed,
-                                        onSuccess: (pair) => Array.of(pair[0]),
-                                      }),
-                                    ],
-                                    Option.map(Result.getSuccess(step), (pair) => pair[1]),
-                                  ] as const,
+                                    (step) =>
+                                      [
+                                        [
+                                          Result.match(step, {
+                                            onFailure: Exit.succeed,
+                                            onSuccess: (pair) => Array.of(pair[0]),
+                                          }),
+                                        ],
+                                        Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                      ] as const,
+                                  ),
                               ),
-                            ),
                           ),
                         ),
                       ),
@@ -942,19 +937,19 @@ describe('Translation', () => {
                               Option.some(Rational.fromBigInt(1n)),
                               Option.some(Option.none()),
                             ] as const,
-                            Function.flow(
-                              ([current, following]: readonly [
-                                Option.Option<Rational.Rational>,
-                                Option.Option<Option.Option<Rational.Rational>>,
-                              ]) =>
-                                Effect.map(
-                                  Option.getOrElse(
-                                    Option.map(current, (number: Rational.Rational) =>
-                                      Effect.succeed(number),
-                                    ),
-                                    () => Effect.fail(Rational.fromBigInt(7n)),
+                            ([current, following]: readonly [
+                              Option.Option<Rational.Rational>,
+                              Option.Option<Option.Option<Rational.Rational>>,
+                            ]) =>
+                              Effect.map(
+                                Option.getOrElse(
+                                  Option.map(current, (number: Rational.Rational) =>
+                                    Effect.succeed(number),
                                   ),
-                                  (number: Rational.Rational) =>
+                                  () => Effect.fail(Rational.fromBigInt(7n)),
+                                ),
+                                (number: Rational.Rational) =>
+                                  Function.pipe(
                                     Option.getOrElse(
                                       Option.map(
                                         following,
@@ -966,20 +961,18 @@ describe('Translation', () => {
                                       ),
                                       () => Result.fail(number),
                                     ),
-                                ),
-                              Effect.map(
-                                (step) =>
-                                  [
-                                    [
-                                      Result.match(step, {
-                                        onFailure: Exit.succeed,
-                                        onSuccess: (pair) => Array.of(pair[0]),
-                                      }),
-                                    ],
-                                    Option.map(Result.getSuccess(step), (pair) => pair[1]),
-                                  ] as const,
+                                    (step) =>
+                                      [
+                                        [
+                                          Result.match(step, {
+                                            onFailure: Exit.succeed,
+                                            onSuccess: (pair) => Array.of(pair[0]),
+                                          }),
+                                        ],
+                                        Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                      ] as const,
+                                  ),
                               ),
-                            ),
                           ),
                         ),
                       ),
@@ -1042,6 +1035,18 @@ describe('Translation', () => {
       () => Rational.fromBigInt(0n),
     );
     const expected = Rational.fromBigInt(0n);
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Option.getOrElse(Rational.divide(x, y), () => Rational.fromBigInt(0n))` is `x / y`, and 0 where `y` is 0. */
+  it('rationalQuotient', () => {
+    const actual = Rational.negate(
+      Option.getOrElse(
+        Rational.divide(Rational.fromBigInt(9007199254740993n), Rational.fromBigInt(5n)),
+        () => Rational.fromBigInt(0n),
+      ),
+    );
+    const expected = Rational.makeUnsafe(-9007199254740993n, 5n);
     expect(actual).toEqual(expected);
   });
 
@@ -1267,29 +1272,33 @@ describe('Translation', () => {
                       Option.some(Rational.fromBigInt(1n)),
                       Option.some(Rational.fromBigInt(2n)),
                     ] as const,
-                    Function.flow(
-                      ([current, following]: readonly [
-                        Option.Option<Rational.Rational>,
-                        Option.Option<Rational.Rational>,
-                      ]) =>
-                        Option.getOrElse(
-                          Option.map(current, (number: Rational.Rational) =>
-                            Result.succeed([number, [following, Option.none()] as const] as const),
+                    ([current, following]: readonly [
+                      Option.Option<Rational.Rational>,
+                      Option.Option<Rational.Rational>,
+                    ]) =>
+                      Effect.succeed(
+                        Function.pipe(
+                          Option.getOrElse(
+                            Option.map(current, (number: Rational.Rational) =>
+                              Result.succeed([
+                                number,
+                                [following, Option.none()] as const,
+                              ] as const),
+                            ),
+                            () => Result.fail(Rational.fromBigInt(7n)),
                           ),
-                          () => Result.fail(Rational.fromBigInt(7n)),
+                          (step) =>
+                            [
+                              [
+                                Result.match(step, {
+                                  onFailure: Exit.succeed,
+                                  onSuccess: (pair) => Array.of(pair[0]),
+                                }),
+                              ],
+                              Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                            ] as const,
                         ),
-                      (step) =>
-                        [
-                          [
-                            Result.match(step, {
-                              onFailure: Exit.succeed,
-                              onSuccess: (pair) => Array.of(pair[0]),
-                            }),
-                          ],
-                          Option.map(Result.getSuccess(step), (pair) => pair[1]),
-                        ] as const,
-                      Effect.succeed,
-                    ),
+                      ),
                   ),
                 ),
               ),
@@ -1319,19 +1328,19 @@ describe('Translation', () => {
                           Option.some(Rational.fromBigInt(1n)),
                           Option.some(Option.some(Rational.fromBigInt(2n))),
                         ] as const,
-                        Function.flow(
-                          ([current, following]: readonly [
-                            Option.Option<Rational.Rational>,
-                            Option.Option<Option.Option<Rational.Rational>>,
-                          ]) =>
-                            Effect.map(
-                              Option.getOrElse(
-                                Option.map(current, (number: Rational.Rational) =>
-                                  Effect.succeed(number),
-                                ),
-                                () => Effect.fail(Rational.fromBigInt(7n)),
+                        ([current, following]: readonly [
+                          Option.Option<Rational.Rational>,
+                          Option.Option<Option.Option<Rational.Rational>>,
+                        ]) =>
+                          Effect.map(
+                            Option.getOrElse(
+                              Option.map(current, (number: Rational.Rational) =>
+                                Effect.succeed(number),
                               ),
-                              (number: Rational.Rational) =>
+                              () => Effect.fail(Rational.fromBigInt(7n)),
+                            ),
+                            (number: Rational.Rational) =>
+                              Function.pipe(
                                 Option.getOrElse(
                                   Option.map(following, (next: Option.Option<Rational.Rational>) =>
                                     Result.succeed([
@@ -1341,20 +1350,18 @@ describe('Translation', () => {
                                   ),
                                   () => Result.fail(number),
                                 ),
-                            ),
-                          Effect.map(
-                            (step) =>
-                              [
-                                [
-                                  Result.match(step, {
-                                    onFailure: Exit.succeed,
-                                    onSuccess: (pair) => Array.of(pair[0]),
-                                  }),
-                                ],
-                                Option.map(Result.getSuccess(step), (pair) => pair[1]),
-                              ] as const,
+                                (step) =>
+                                  [
+                                    [
+                                      Result.match(step, {
+                                        onFailure: Exit.succeed,
+                                        onSuccess: (pair) => Array.of(pair[0]),
+                                      }),
+                                    ],
+                                    Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                  ] as const,
+                              ),
                           ),
-                        ),
                       ),
                     ),
                   ),
@@ -1389,19 +1396,19 @@ describe('Translation', () => {
                     Stream.toChannel(
                       Stream.paginate(
                         [Option.some(Rational.fromBigInt(1n)), Option.some(Option.none())] as const,
-                        Function.flow(
-                          ([current, following]: readonly [
-                            Option.Option<Rational.Rational>,
-                            Option.Option<Option.Option<Rational.Rational>>,
-                          ]) =>
-                            Effect.map(
-                              Option.getOrElse(
-                                Option.map(current, (number: Rational.Rational) =>
-                                  Effect.succeed(number),
-                                ),
-                                () => Effect.fail(Rational.fromBigInt(7n)),
+                        ([current, following]: readonly [
+                          Option.Option<Rational.Rational>,
+                          Option.Option<Option.Option<Rational.Rational>>,
+                        ]) =>
+                          Effect.map(
+                            Option.getOrElse(
+                              Option.map(current, (number: Rational.Rational) =>
+                                Effect.succeed(number),
                               ),
-                              (number: Rational.Rational) =>
+                              () => Effect.fail(Rational.fromBigInt(7n)),
+                            ),
+                            (number: Rational.Rational) =>
+                              Function.pipe(
                                 Option.getOrElse(
                                   Option.map(following, (next: Option.Option<Rational.Rational>) =>
                                     Result.succeed([
@@ -1411,20 +1418,18 @@ describe('Translation', () => {
                                   ),
                                   () => Result.fail(number),
                                 ),
-                            ),
-                          Effect.map(
-                            (step) =>
-                              [
-                                [
-                                  Result.match(step, {
-                                    onFailure: Exit.succeed,
-                                    onSuccess: (pair) => Array.of(pair[0]),
-                                  }),
-                                ],
-                                Option.map(Result.getSuccess(step), (pair) => pair[1]),
-                              ] as const,
+                                (step) =>
+                                  [
+                                    [
+                                      Result.match(step, {
+                                        onFailure: Exit.succeed,
+                                        onSuccess: (pair) => Array.of(pair[0]),
+                                      }),
+                                    ],
+                                    Option.map(Result.getSuccess(step), (pair) => pair[1]),
+                                  ] as const,
+                              ),
                           ),
-                        ),
                       ),
                     ),
                   ),

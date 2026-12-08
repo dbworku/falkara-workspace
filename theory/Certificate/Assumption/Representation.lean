@@ -10,6 +10,9 @@ public import Certificate.JavaScript
 public import Mathlib.Data.Rat.Init
 public import Semantics.Signature
 
+import all Binding.Effect.Rules
+import all TypeScript.Template
+
 /-!
 # Representation
 
@@ -104,6 +107,12 @@ def Represents : (type : SemanticType) → Value → type.Denotation interpretat
   | .unit, value, _ => value = .undefined
   | .character, value, x => value = .string (String.singleton x)
   | .natural, value, x => value = .number x ∧ @LT.lt ℕ _ x (2 ^ 53)
+  | .integer, value, x => value = .ofInt x ∧ x.natAbs < 2 ^ 53
+  | .uint8, value, x => value = .number x.toNat
+  | .uint32, value, x => value = .number x.toNat
+  | .float, value, x => value = .binary64 x
+  | .byteArray, value, x => value = .bytes x ∧ x.size < 2 ^ 32
+  | .floatArray, value, x => value = .floats x ∧ x.size < 2 ^ 32
   | .named reference, value, x => representation.structures reference value x
   | .option item, value, x =>
     ∃ inner, representation.option value inner ∧ Option.Rel (Represents item) inner x

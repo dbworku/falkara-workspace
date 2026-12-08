@@ -60,6 +60,12 @@ def TypeTerm.semantic? (reading : TypeReading) : TypeTerm → Option SemanticTyp
   | .unit => some .unit
   | .character => some .character
   | .natural => some .natural
+  | .numeric .integer => some .integer
+  | .numeric .uint8 => some .uint8
+  | .numeric .uint32 => some .uint32
+  | .numeric .float => some .float
+  | .numeric .byteArray => some .byteArray
+  | .numeric .floatArray => some .floatArray
   | .parameter name => some ((reading.parameters.lookup name).getD (.parameter name))
   | .target => reading.target
   | .named reference [] _ => some (.named reference)

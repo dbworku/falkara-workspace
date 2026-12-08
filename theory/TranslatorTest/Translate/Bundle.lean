@@ -206,7 +206,7 @@ return Stream.zip(heard, peal(bell, state));
 
 /--
 info: // Written by the translator from `TranslatorTest.Fixture.Carillon`, so every change by hand is lost when the translator runs.
-import { Effect, Function, type HKT, Result, Stream } from 'effect';
+import { Effect, type HKT, Result, Stream } from 'effect';
 
 import * as Clock from '#src/Fixture/Clock';
 
@@ -254,10 +254,10 @@ readonly str: (v: V) => HKT.Kind<Belfry<E, R>, never, never, never, readonly [B,
 export const rounds = <B, V>(
 carillon: Carillon<B, V>,
 state: V,
-): Stream.Stream<readonly [B, V]> => Stream.unfold(state, Function.flow((current: V) => {
+): Stream.Stream<readonly [B, V]> => Stream.unfold(state, (current: V) => {
 const step = carillon.str(current);
-return [step, step[1]] as const;
-}, Effect.succeed));
+return Effect.succeed([step, step[1]] as const);
+});
 
 /** The carillon that rings two carillons side by side and keeps the chime of the first after a choice, upon the pairs of their states. */
 export function pair<B, FirstV, SecondV>(first: Carillon<B, FirstV>, second: Carillon<B, SecondV>, choice: (chime: B) => B): Carillon<B, readonly [FirstV, SecondV]>;
