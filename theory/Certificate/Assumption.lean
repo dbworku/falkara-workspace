@@ -945,18 +945,14 @@ def provedPrimitives : List Primitive := Effect.provedPrimitives
 /-- Every primitive in {name}`provedPrimitives` satisfies its assumption in the JavaScript model. -/
 theorem assumption_of_proved {primitive : Primitive} (h : primitive ∈ provedPrimitives) :
     Assumption host representation primitive := by
-  rcases List.mem_append.mp h with previous | indexed
-  · rcases List.mem_append.mp previous with old | integer
-    · rcases List.mem_append.mp old with previous | buffer
-      · rcases List.mem_append.mp previous with numeric | word
-        · rcases List.mem_append.mp numeric with previous | operation
-          · rcases List.mem_append.mp previous with data | comparison
-            · exact assumption_of_data host representation data
-            · exact assumption_of_numericComparison host representation comparison
-          · exact assumption_of_numericOperation host representation operation
-        · exact assumption_of_word host representation word
-      · exact assumption_of_buffer host representation buffer
-    · exact assumption_of_exactInteger host representation integer
+  simp only [provedPrimitives, Effect.provedPrimitives, List.mem_append, or_assoc] at h
+  rcases h with data | comparison | numeric | word | buffer | integer | indexed
+  · exact assumption_of_data host representation data
+  · exact assumption_of_numericComparison host representation comparison
+  · exact assumption_of_numericOperation host representation numeric
+  · exact assumption_of_word host representation word
+  · exact assumption_of_buffer host representation buffer
+  · exact assumption_of_exactInteger host representation integer
   · exact assumption_of_indexed host representation indexed
 
 /-- Gives the primitives whose assumptions the assumption of a primitive follows from: the three
@@ -975,8 +971,8 @@ theorem assumption_of_grounds {primitive : Primitive}
   have holds : ∀ ground ∈ grounds primitive, Assumption host representation ground :=
     fun ground member ↦ if proved : ground ∈ provedPrimitives then
       assumption_of_proved host representation proved else grounded ground member proved
-  cases primitive
-  case rationalQuotient =>
+  by_cases quotient : primitive = .rationalQuotient
+  · subst primitive
     intro i t _ _ h env; cases i <;> cases t <;> cases h
     intro _ (x : ℚ) lc _ (y : ℚ) rc _ w; cases writes_eq (primitive := .rationalQuotient) rfl w
     have divC := holds .rationalDivide (by simp [grounds]) [] (.option .rational) _ _ rfl env
@@ -990,6 +986,6 @@ theorem assumption_of_grounds {primitive : Primitive}
       unfold Rat.div?; split <;> simp [*, Rat.div_def, Rat.inv_def]
     exact total ▸ holds .optionGetD (by simp [grounds]) [] .rational _ _ rfl env
       _ _ divC _ _ zeroC _ ⟨_, _, rfl, rfl⟩
-  all_goals exact holds _ (by simp [grounds])
+  · exact holds primitive (by simp [grounds])
 
 end Translator.Certificate

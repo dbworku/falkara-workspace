@@ -1,5 +1,6 @@
 module
 
+meta import Translator.Target.Effect.Module
 meta import Translator.Translate
 import Binding.Effect.Cli.Filename
 import Falkara.Linter.Bibliography -- shake: keep
@@ -124,3 +125,16 @@ export type Filename = typeof Filename.Type;
 #eval show Lean.MetaM Unit from do
   Translator.Lean.Source.recordAddresses
   IO.print (← Translator.fileOf `Falkara.Cli `Falkara.Cli `Falkara.Cli.Filename)
+
+-- The filename functions call siblings and refer to exported constants. Selecting them for
+-- certification must give the same signatures, bodies and order as preparing the complete module.
+/-- info: true -/
+#guard_msgs in
+#eval show Lean.MetaM Bool from do
+  let module := `Falkara.Cli.Filename
+  let full ← Translator.implementedModuleOf `Falkara.Cli module
+  let selected ← Translator.implementedModuleOf `Falkara.Cli module (· matches .function)
+  let prepare := Translator.Effect.preparedModuleOf
+    { theory := `Falkara.Cli, mainModule := module, channels := false }
+  return !selected.declarations.isEmpty && (prepare selected).declarations ==
+    (prepare full).declarations.filter (· matches .function ..)

@@ -337,21 +337,19 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
         (result.Denotation interpretation.types)},
       RepresentsFunction host representation (.ofList types) true value [] result
         (Represents host representation result) f →
-      (match types, f with
-        | [.unit], f => ∀ this,
-            ∃ res, Calls host value this [] res ∧ Represents host representation result res (f ())
-        | _, _ => True) →
+      (∀ singleton : types = [.unit], ∀ this, ∃ res, Calls host value this [] res ∧
+        Represents host representation result res ((singleton ▸ f) ())) →
       Represents host representation (.function (.ofList types) result) value f := by
     intro ts _ _ rf hNil
-    rcases ts with _ | ⟨⟨⟩, _ | _⟩ <;> first | exact ⟨rf, hNil⟩ | exact rf
+    rcases ts with _ | ⟨⟨⟩, _ | _⟩ <;> first | exact ⟨rf, hNil rfl⟩ | exact rf
   have baseEnv : Declarations host representation ctx body.lambda.globals environment :=
     ⟨named, structured, bundled⟩
   cases shape with
   | plain _ _ parameters eq =>
     subst eq; have rf := closureAt environment _ parameters baseEnv _ fun _ _ _ e ↦ e
     refine ⟨_, .constant .arrow, mkRep rf ?_⟩
-    rcases types with _ | ⟨⟨⟩, _ | _⟩ <;> try trivial
-    intro this
+    intro singleton this
+    subst types
     obtain ⟨res, hCall, hRes⟩ := rf .undefined () rfl this [] (.inl rfl)
     rcases bp : body.parameters with _ | ⟨p, _ | _⟩ <;> simp [bp] at typed
     rw [bp] at parameters
@@ -415,7 +413,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
       (source := fun args extra ↦
         .closure (("args", .array (args ++ extra)) :: environment) written inner)
       (consumed := []) ?_ .nil ?_)
-      (by rcases types with _ | ⟨⟨⟩, _ | _⟩ <;> first | trivial | grind)⟩
+      (by rintro rfl; simp at typed; omega)⟩
     · intro allArgs rep _ extra res called
       have lenEq : allArgs.length = body.parameters.length := rep.length_eq.symm.trans typed
       cases called with
@@ -450,7 +448,7 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     subst eq; refine ⟨_, .function (ne_this_of_named parameters allValid),
       mkRep (closureAt environment _ parameters baseEnv _
       fun arguments represented value evaluated ↦ ?_) (by
-        rcases types with _ | ⟨⟨⟩, _ | _⟩ <;> first | trivial | grind)⟩
+        rintro rfl; obtain ⟨_, h | h⟩ := streamed isPipeable <;> cases h)⟩
     obtain ⟨argument, lastArgument, _, rfl⟩ :=
       host_of_forall₂ host representation represented (streamed isPipeable)
     have lastInner : last ∉ declaredNames (Effect.statementsOf inner) :=

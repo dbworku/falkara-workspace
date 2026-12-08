@@ -153,26 +153,28 @@ def surplusOf (name : Lean.Name) : Lean.MetaM (List Refusal) := do
     (Falkara.ExportTypeScript.derivedCommentOf? environment name role).isSome).map
       (.surplusComment name)
 
-/-- Gives the module of the core that a module of the theory of a package takes, with every
-declaration that the theory gives a counterpart in TypeScript and no body, every function in a
+/-- Gives the module of the core that a module of the theory of a package takes, with the selected
+declarations that the theory gives a counterpart in TypeScript and no body, every function in a
 monad at the identity monad alone where the palette of the editor reads the module, or fails with
 the reason of the first declaration without one. -/
-def coreModuleOf (packageNamespace module : Lean.Name) (identityAlone : Bool := false) :
+def coreModuleOf (packageNamespace module : Lean.Name) (identityAlone : Bool := false)
+    (includeKind : DeclarationKind → Bool := fun _ ↦ true) :
     Lean.MetaM (Core.Module Core.TypeTerm Core.Argument Core.Schema) := do
   -- The module names the declarations of its own module alone and every other after the namespace
   -- of its module.
   Lean.withEnv ((← Lean.getEnv).setMainModule module) do
   match Module.toCore (← contextOf packageNamespace)
-      (← reifyModule packageNamespace module identityAlone) with
+      (← reifyModule packageNamespace module identityAlone includeKind) with
   | .ok core => return core
   | .error refusal => Lean.throwError refusal.render
 
 /-- Gives the module of the core that a module of the theory of a package takes, as a file writes
-it, with every declaration that the theory gives a counterpart in TypeScript and the body of every
-function and instance, or fails with the reason of the first declaration or body without one. -/
-def implementedModuleOf (packageNamespace module : Lean.Name) :
+it, with the selected declarations and the body of every selected function and instance, or fails
+with the reason of the first declaration or body without one. -/
+def implementedModuleOf (packageNamespace module : Lean.Name)
+    (includeKind : DeclarationKind → Bool := fun _ ↦ true) :
     Lean.MetaM (Core.Module Core.TypeTerm Core.Argument Core.Schema) := do
-  let core ← coreModuleOf packageNamespace module
+  let core ← coreModuleOf packageNamespace module (includeKind := includeKind)
   Lean.withEnv ((← Lean.getEnv).setMainModule module) do
   let context ← contextOf packageNamespace
   let unavailable := Target.unavailableOf Effect.rule

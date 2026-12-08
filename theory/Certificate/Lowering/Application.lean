@@ -635,6 +635,6 @@ theorem soundAt_primitive {lowering : Effect.TermContext} {primitive : Primitive
           (.block (.ifElse (by simpa only [List.nil_append, unmasked] using condE)
             (by simpa only [List.nil_append, unmasked, cond, Effect.statementsOf] using
               evaluatesStatements_of_evaluates host branchE))))), rep⟩
-  · exact generic (by cases primitive <;> first | exact covered | contradiction)
+  · exact generic (by simpa [Term.covered, hCond, literal] using covered)
 
 end Translator.Certificate
