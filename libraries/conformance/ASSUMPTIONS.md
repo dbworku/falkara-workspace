@@ -1469,8 +1469,27 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   $k0_pos = $k0_pos + 1;
   }
   } else {
+  if ($k0_set.length === 2) {
+  const $k0_key0 = $k0_set[0]!;
+  const $k0_key1 = $k0_set[1]!;
+  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && $k0_bytes[$k0_pos]! !== $k0_key1)) {
+  $k0_pos = $k0_pos + 1;
+  }
+  } else {
+  if ($k0_set.length === 1) {
+  const $k0_key0 = $k0_set[0]!;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos]! !== $k0_key0) {
+  $k0_pos = $k0_pos + 1;
+  }
+  } else {
+  if ($k0_set.length === 0) {
+  $k0_pos = $k0_last;
+  } else {
   while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
   $k0_pos = $k0_pos + 1;
+  }
+  }
+  }
   }
   }
   if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
@@ -1527,8 +1546,27 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   $k0_pos = $k0_pos + 1;
   }
   } else {
+  if ($k0_set.length === 2) {
+  const $k0_key0 = $k0_set[0]!;
+  const $k0_key1 = $k0_set[1]!;
+  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && $k0_bytes[$k0_pos]! !== $k0_key1)) {
+  $k0_pos = $k0_pos + 1;
+  }
+  } else {
+  if ($k0_set.length === 1) {
+  const $k0_key0 = $k0_set[0]!;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos]! !== $k0_key0) {
+  $k0_pos = $k0_pos + 1;
+  }
+  } else {
+  if ($k0_set.length === 0) {
+  $k0_pos = $k0_last;
+  } else {
   while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
   $k0_pos = $k0_pos + 1;
+  }
+  }
+  }
   }
   }
   if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {
@@ -1742,8 +1780,27 @@ The Lean kernel checks these rules against the JavaScript model in `Certificate.
   $k0_pos = $k0_pos + 1;
   }
   } else {
+  if ($k0_set.length === 2) {
+  const $k0_key0 = $k0_set[0]!;
+  const $k0_key1 = $k0_set[1]!;
+  while ($k0_pos < $k0_limit && ($k0_bytes[$k0_pos]! !== $k0_key0 && $k0_bytes[$k0_pos]! !== $k0_key1)) {
+  $k0_pos = $k0_pos + 1;
+  }
+  } else {
+  if ($k0_set.length === 1) {
+  const $k0_key0 = $k0_set[0]!;
+  while ($k0_pos < $k0_limit && $k0_bytes[$k0_pos]! !== $k0_key0) {
+  $k0_pos = $k0_pos + 1;
+  }
+  } else {
+  if ($k0_set.length === 0) {
+  $k0_pos = $k0_last;
+  } else {
   while ($k0_pos < $k0_limit && $k0_set.indexOf($k0_bytes[$k0_pos]!) < 0) {
   $k0_pos = $k0_pos + 1;
+  }
+  }
+  }
   }
   }
   if ($k0_pos === $k0_limit && $k0_pos < $k0_last) {

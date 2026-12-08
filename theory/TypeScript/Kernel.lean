@@ -504,10 +504,15 @@ private def byteSetBlock (s : KernelScope) (bytes probe initial exits advance : 
     let probeThree := [c "key0" (key 0),c "key1" (key 1),c "key2" (key 2),
       .whileLoop (.binary .and available (.binary .and (miss 0) (.binary .and (miss 1) (miss 2))))
         [inc "pos"]]
+    let probeTwo := [c "key0" (key 0), c "key1" (key 1),
+      .whileLoop (.binary .and available (.binary .and (miss 0) (miss 1))) [inc "pos"]]
+    let probeOne := [c "key0" (key 0), .whileLoop (.binary .and available (miss 0)) [inc "pos"]]
+    let sizeIs := fun n ↦ Expression.binary .strictEquals (.member (ref "set") "length") (nat n)
     let probeMany := Statement.whileLoop (.binary .and available
       (.binary .lessThan (method (ref "set") "indexOf" [byte]) (nat 0))) [inc "pos"]
     return [c "set" set, c "limit" (math "min" [ref "last", .binary .add (ref "pos") (ref "probe")]),
-      .ifElse (.binary .strictEquals (.member (ref "set") "length") (nat 3)) probeThree [probeMany],
+      .ifElse (sizeIs 3) probeThree [.ifElse (sizeIs 2) probeTwo
+        [.ifElse (sizeIs 1) probeOne [.ifElse (sizeIs 0) [setPosition (ref "last")] [probeMany]]]],
       .ifElse (.binary .and (.binary .strictEquals (ref "pos") (ref "limit"))
         (.binary .lessThan (ref "pos") (ref "last")))
         [.mutable (s.name "least") (ref "last"),
