@@ -68,7 +68,11 @@ export const of = <Output, State, Monad extends HKT.TypeLambda = Functor.Id>(fie
     never,
     Option.Option<{ readonly output: Output; readonly next: State }>
   >;
-}): SequenceCoalgebra<Output, State, Monad> => Coalgebra.of(fields);
+}): SequenceCoalgebra<Output, State, Monad> => ({
+  structure: fields.structure,
+  pipe: Coalgebra.pipeMethod,
+  [Coalgebra.TypeId]: Coalgebra.TypeId,
+});
 
 /**
  * Creates a sequence coalgebra whose every step is an effect from the function that gives from every state the effect of either nothing or an output and the next state, taking its types from the annotations of the parameters of the function and from the effects it gives.

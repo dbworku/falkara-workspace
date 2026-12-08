@@ -3,7 +3,10 @@ import { type HKT, Pipeable, Predicate } from 'effect';
 
 import type * as Functor from '#src/Functor';
 
-const TypeId = '~@falkara/simulation/Coalgebra';
+export const TypeId = '~@falkara/simulation/Coalgebra';
+export function pipeMethod(this: unknown): unknown {
+  return Pipeable.pipeArguments(this, arguments);
+}
 
 /**
  * A system that gives from every state its next step, in the shape that its endofunctor sets.
@@ -35,11 +38,12 @@ export const make =
  *
  * @see https://leanprover-community.github.io/mathlib4_docs/find/#doc/CategoryTheory.Endofunctor.Coalgebra
  */
-export const of = <Fields extends { readonly structure: (state: never) => unknown }>(
-  fields: Fields,
-): Fields & Pipeable.Pipeable & { readonly [TypeId]: typeof TypeId } => ({
-  ...fields,
-  ...Pipeable.Prototype,
+export const of = <Endofunctor extends HKT.TypeLambda, State>(fields: {
+  /** The function that gives the next step of the system from a state. */
+  readonly structure: (state: State) => HKT.Kind<Endofunctor, never, never, never, State>;
+}): Coalgebra<Endofunctor, State> => ({
+  structure: fields.structure,
+  pipe: pipeMethod,
   [TypeId]: TypeId,
 });
 

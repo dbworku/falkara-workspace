@@ -8,7 +8,7 @@ module
 public import Core.Type
 public import Translation.Rule
 public import Translator.Lean.Tree
-public import Translator.Refusal
+public import Translator.Refusal -- shake: keep
 
 /-!
 # Type
@@ -133,6 +133,10 @@ def Tree.toType (context : Elaborate.Context) : Tree → Except Refusal Core.Typ
         let (failure, requirements) ← channels
         return .computationResumption element result failure requirements
       | none => throw (.foreignMonadicResumption monad.source)
+    | some former, [] =>
+      if former matches .integer | .uint8 | .uint32 | .float | .byteArray | .floatArray then
+        pure (.numeric former)
+      else throw (.notExported name)
     | _, _ => throw (.notExported name)
   | .declared reference _ arguments _ => do
     let (ordered, variances) :=
@@ -234,19 +238,6 @@ def Tree.toEffectChannels (context : Elaborate.Context) :
   | _ => none
 
 end
-
-/-- Gives the parameters and the result of the core that the signature of a function takes, or
-refuses with the reason: the parameters and the result of a function type, and no parameters and
-the type itself otherwise. -/
-def Tree.toSignature (context : Elaborate.Context) (tree : Tree) :
-    Except Refusal (List Core.NamedType × Core.TypeTerm) :=
-  match tree with
-  | .generic name _ source => throw (.implicitParameter source name)
-  | .function .. => do
-    match ← tree.toType context with
-    | .function _ parameters result => return (parameters, result)
-    | result => return ([], result)
-  | tree => return ([], ← tree.toType context)
 
 /-- Gives the schema of the core that a tree takes, or refuses with the reason: a function type has
 none, as a schema describes data, a declaration that the theory gives a counterpart has one where

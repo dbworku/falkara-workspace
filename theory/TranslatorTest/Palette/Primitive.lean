@@ -1,7 +1,7 @@
 module
 
 meta import Lean.Meta.Basic
-meta import Palette.Primitive
+meta import Palette.Primitive.Declaration
 
 /-!
 # Primitive

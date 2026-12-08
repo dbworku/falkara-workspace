@@ -1,12 +1,12 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
 public import Core.Type
-public import TypeScript.Syntax
+public import TypeScript.Syntax -- shake: keep
 
 import Translator.Path
 import TypeScript.Name
@@ -21,8 +21,9 @@ value, {lit}`this['Target']` for the object of a type lambda, {lit}`Option.Optio
 {lit}`ReadonlyArray` for an array, {lit}`Stream.Stream` for a stream and a sequence, a read-only
 tuple for a product without a presentation and a record for one with it, {lit}`Result.Result` for a
 sum, {lit}`Effect.Effect` for a computation, {lit}`HKT.Kind` for the object of a type constructor,
-the name of a declaration with its arguments, and a function type for a function and for a
-morphism of the category of types, which takes the parameters of the function type that it gives
+the name of a declaration with its arguments, and a function type for a function, of no parameters
+where it takes the one value of the type of one value alone, and for a morphism of the category of
+types, which takes the parameters of the function type that it gives
 after its own, and the type lambda of Effect that a type constructor takes: its name, the type
 lambda of the label of the identity functor, {lit}`Option.OptionTypeLambda` for the options, and
 the name of a declaration with its arguments.
@@ -67,6 +68,11 @@ def nameOf (context : Context) (reference : Core.Reference) : TypeScript.TypeNam
       (TypeScript.pascalCaseOf reference.words))
   | _ => .identifier (TypeScript.pascalCaseOf reference.words)
 
+/-- Tells whether a parameter list consists solely of the one value of the type of one value. -/
+@[expose] def isUnitParameters : List Core.NamedType → Bool
+  | [.mk _ .unit] => true
+  | _ => false
+
 mutual
 
 /-- Gives the type of TypeScript that a type of the core takes. -/
@@ -76,7 +82,11 @@ def lowerType (context : Context) : Core.TypeTerm → TypeScript.TypeExpression
   | .boolean => .keyword .boolean
   | .unit => .keyword .void
   | .character => .keyword .string
-  | .natural => .keyword .number
+  | .natural | .numeric .integer | .numeric .uint8 | .numeric .uint32 | .numeric .float =>
+    .keyword .number
+  | .numeric .byteArray => .reference (.identifier "Uint8Array") []
+  | .numeric .floatArray => .reference (.identifier "Float64Array") []
+  | .numeric _ => .keyword .unknown
   | .parameter name => .reference (.identifier name) []
   | .target => .indexed .this (.literal (.string "Target"))
   | .option element => .reference (.symbol (.effect "Option" "Option")) [lowerType context element]
@@ -113,10 +123,13 @@ def lowerType (context : Context) : Core.TypeTerm → TypeScript.TypeExpression
         lowerType context argument]
   | .named reference arguments _ =>
     .reference (nameOf context reference) (arguments.map (lowerArgument context))
+  -- A function of the one value of the type of one value alone is a function of no parameters, as
+  -- a call writes it without arguments.
   | .function typeParameters parameters result =>
     .function (typeParameters.map fun name ↦ .mk .inferred name none none)
-      ((parameters.map (lowerNamedType context)).map fun (name, type) ↦
-        .mk (.identifier name) (some type))
+      (if isUnitParameters parameters then [] else
+        (parameters.map (lowerNamedType context)).map fun (name, type) ↦
+          .mk (.identifier name) (some type))
       (lowerType context result)
   | .morphism domain codomain =>
     let (name, type) := lowerNamedType context domain

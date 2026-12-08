@@ -48,7 +48,11 @@ export const of = <Output, State, Monad extends HKT.TypeLambda = Functor.Id>(fie
   readonly structure: (
     state: State,
   ) => HKT.Kind<Monad, never, never, never, { readonly output: Output; readonly next: State }>;
-}): StreamCoalgebra<Output, State, Monad> => Coalgebra.of(fields);
+}): StreamCoalgebra<Output, State, Monad> => ({
+  structure: fields.structure,
+  pipe: Coalgebra.pipeMethod,
+  [Coalgebra.TypeId]: Coalgebra.TypeId,
+});
 
 /**
  * Creates a stream coalgebra whose every step is an effect from the function that gives from every state the effect of an output and the next state, taking its types from the annotations of the parameters of the function and from the effects it gives.

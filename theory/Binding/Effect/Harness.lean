@@ -5,7 +5,9 @@ Authors: Filip Falcon
 -/
 module
 
-public import TypeScript.Syntax
+public import TypeScript.Syntax -- shake: keep
+
+import Core.Command
 
 /-!
 # Harness
@@ -100,13 +102,7 @@ inductive Harness where
   /-- {lit}`Equal.equals`, the equality of two values by their structure. -/
   | equalEquals
 
-/-- Every function of the harness, in the order of its declaration. -/
-def Harness.all : List Harness :=
-  [.schemaLiterals, .schemaVoid, .schemaRational, .schemaOption, .schemaTuple, .schemaResult,
-    .schemaStruct, .schemaArray, .schemaNonEmptyArray, .schemaConstraint, .streamFromIterable,
-    .effectFromResult, .effectRunSync, .effectResult, .streamTake, .streamRunCollect,
-    .streamFromChannel, .channelConcatWith, .channelMap, .channelSucceed, .arrayMap, .arrayOf,
-    .resultSucceed, .resultFail, .equalEquals]
+vocabulary Harness
 
 /-- Gives the member of the module of Effect that a function of the harness is. -/
 def Harness.symbol : Harness → TypeScript.Symbol

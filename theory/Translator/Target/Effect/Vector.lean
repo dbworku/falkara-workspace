@@ -1,14 +1,15 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
+
 
 public import Core.Specification
 public import Translator.Target.Effect.Term
 
-import Binding.Effect.Harness
+import Translator.Target.Effect.Test.Draw
 import TypeScript.Imports
 
 /-!
@@ -50,14 +51,21 @@ namespace Translator.Effect
 /-- Gives the test of {lit}`@effect/vitest` that a vector takes, given the context of its term, the
 name and the documentation of the test, the term, and the value that the kernel of Lean computes for
 it, every structure of which the test builds by the constructor of its module in the package, or
-refuses where the rule of a primitive names an argument that an application does not give. -/
+refuses where the rule of a primitive names an argument that an application does not give or the
+term binds a name that the test binds or calls. -/
 def vectorTestOf (context : TermContext) (name : String) (documentation : Core.Documentation)
     (term : Core.Term) (expected : Core.Expected) : Except Refusal TypeScript.Statement := do
-  let actual ← lowerTerm context term
+  -- The statements of the term run in the block of the test, beside the names that the test binds
+  -- and calls (`count` as well where prefixes map over counts).
+  let reserved := match expected with
+    | .prefixes _ | .resumptionPrefixes _ => "count" :: testNames
+    | _ => testNames
+  unless ownNames reserved term do throw .forbiddenBinder
+  let body ← lowerBody context term
   let constructorOf := fun (declaration : Core.Reference) ↦
     TypeScript.Expression.symbol (packageOf context.theory declaration
       (constructorNameOf declaration))
-  let (actual, expected) := match expected with
+  let pairOf := fun actual ↦ match expected with
     | .value value => (actual, initializerOf value constructorOf)
     | .prefix values =>
       (.call (.symbol (Harness.symbol .effectRunSync))
@@ -123,10 +131,11 @@ def vectorTestOf (context : TermContext) (name : String) (documentation : Core.D
   return .expression (some (documentationOf documentation))
     (.call (.identifier "it")
       [.literal (.string name),
-        .arrow [] [] .inline none (.block
+        .arrow [] [] .inline none (.block (andThen (fun actual ↦
+          let (actual, expected) := pairOf actual
           [.constant none false "actual" none actual, .constant none false "expected" none expected,
-            .expression none (.call (.member (.call (.identifier "expect")
-              [.identifier "actual"]) "toEqual") [.identifier "expected"])])])
+            expectCall (.identifier "actual") "toEqual" (.identifier "expected")])
+          (statementsOf body)))])
 
 /-- Gives the test of {lit}`@effect/vitest` that a vector of a primitive takes, which checks the
 rule of Effect for the primitive, with the statement that the rule assumes as its comment, or

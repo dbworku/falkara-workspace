@@ -8,6 +8,8 @@ public import Binding.Effect.Model
 public import Binding.Effect.Presentation.Colorimetry.Chromaticity
 public import Binding.Effect.Presentation.Colorimetry.Tristimulus
 public import Binding.Effect.Rules
+public import Binding.Effect.Rules.Number
+public import Binding.Effect.Rules.Stream
 public import Binding.Effect.Simulation.Coalgebra
 public import Binding.Effect.Simulation.Coalgebra.DeterministicAutomaton
 public import Binding.Effect.Simulation.Coalgebra.MealyMachine

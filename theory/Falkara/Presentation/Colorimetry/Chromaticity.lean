@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -61,9 +61,8 @@ values, $`x = X / (X + Y + Z)` and $`y = Y / (X + Y + Z)`.
 
 [{cite "cie2020ilv"}[17-23-053]](https://cie.co.at/eilvterm/17-23-053) -/
 def Chromaticity.ofTristimulus (tristimulus : Tristimulus) : Option Chromaticity :=
-  Option.map₂ (fun x y ↦ ⟨x, y⟩)
-    (Rat.div? tristimulus.X (tristimulus.X + tristimulus.Y + tristimulus.Z))
-    (Rat.div? tristimulus.Y (tristimulus.X + tristimulus.Y + tristimulus.Z))
+  let total := tristimulus.X + tristimulus.Y + tristimulus.Z
+  Option.map₂ (fun x y ↦ ⟨x, y⟩) (Rat.div? tristimulus.X total) (Rat.div? tristimulus.Y total)
 
 /-- The chromaticity coordinates of the white, the quotients of its tristimulus values $`X` and $`Y`
 and their sum.
@@ -85,6 +84,7 @@ theorem ofTristimulus_eq (tristimulus : Tristimulus) :
       else some ⟨tristimulus.X / (tristimulus.X + tristimulus.Y + tristimulus.Z),
         tristimulus.Y / (tristimulus.X + tristimulus.Y + tristimulus.Z)⟩ := by
   unfold Chromaticity.ofTristimulus Rat.div?
+  dsimp only
   split <;> rfl
 
 /-- The chromaticity coordinates of the white in lowest terms.

@@ -125,7 +125,7 @@ export const isPortableFilenameCharacter = (character: string): boolean =>
  * @see https://doi.org/10.1109/IEEESTD.2024.10555529 3.264
  */
 export const isPortableFilename = (name: string): boolean => {
-  const characters = Array.fromIterable(name);
+  const characters = globalThis.Array.from(name);
   return (
     1 <= characters.length &&
     characters.length <= maximumFilenameLength &&
@@ -139,7 +139,7 @@ export const isPortableFilename = (name: string): boolean => {
  * @see https://doi.org/10.1109/IEEESTD.2024.10555529 3.264
  */
 export const hasLeadingHyphenMinus = (name: string): boolean =>
-  Option.exists(Array.head(Array.fromIterable(name)), (character) => character === '-');
+  Option.exists(Array.head(globalThis.Array.from(name)), (character) => character === '-');
 
 /**
  * Tells whether a name ends with a period, which Windows drops from the name of a file or a directory.
@@ -147,7 +147,7 @@ export const hasLeadingHyphenMinus = (name: string): boolean =>
  * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file#naming-conventions
  */
 export const hasTrailingPeriod = (name: string): boolean =>
-  Option.exists(Array.last(Array.fromIterable(name)), (character) => character === '.');
+  Option.exists(Array.last(globalThis.Array.from(name)), (character) => character === '.');
 
 /**
  * Tells whether a name is one that Windows reserves for a device, alone or followed by an extension, in either case.
@@ -156,7 +156,13 @@ export const hasTrailingPeriod = (name: string): boolean =>
  */
 export const isReservedName = (name: string): boolean =>
   reservedNames.includes(
-    Array.takeWhile(Array.fromIterable(name), (character) => character !== '.')
+    (<A>(values: ReadonlyArray<A>, predicate: (value: A) => boolean) =>
+      values.every(predicate)
+        ? values
+        : values.slice(
+            0,
+            values.findIndex((value) => !predicate(value)),
+          ))(globalThis.Array.from(name), (character) => character !== '.')
       .map((character) =>
         'a' <= character && character <= 'z' ? character.toUpperCase() : character,
       )

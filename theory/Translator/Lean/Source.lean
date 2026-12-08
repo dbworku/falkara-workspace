@@ -7,7 +7,7 @@ module
 
 public import Core.Declaration
 public import Lean.CoreM
-public import Translator.Refusal
+public import Translator.Refusal -- shake: keep
 
 import Lean.Elab.DocString.Builtin
 
@@ -51,7 +51,7 @@ the binding declares, such as the model of Effect, in the module of the binding 
 the binding states the model itself and places it in a package by the module that exports it, such
 as {lit}`Binding.Effect.Simulation.Functor.EffectFunctor` for the effect functor.
 
-The initializers are enabled by the one {lit}`unsafe` declaration of the theory, which
+The initializers are enabled by an {lit}`unsafe` declaration of the theory, which
 {lit}`opaque` implements, as Lean runs the initializers of the modules that a program imports only
 where the program enables them.
 -/
@@ -292,9 +292,8 @@ def modulesOf (directoryOfTheory : String) : IO (List Lean.Name) := do
 unsafe def enableInitializersUnsafe : IO Unit := Lean.enableInitializersExecution
 
 /-- Enables the initializers of the imported modules before a program imports the theory and its
-binding, which the extensions of the environment, the instances of the monads, the information of
-the matchers, and the notations of the theory and of Mathlib that the parser of a term of Lean
-takes are loaded by. -/
+binding, which load the extensions of the environment, the instances of the monads, the information
+of the matchers, and the notations of the theory and of Mathlib that a term of Lean parses by. -/
 @[implemented_by enableInitializersUnsafe]
 opaque enableInitializers : IO Unit
 

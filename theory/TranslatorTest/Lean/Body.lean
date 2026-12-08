@@ -7,9 +7,8 @@ meta import Translator.Target.Effect.Module
 meta import TypeScript.Print
 import Translation.Rules
 
-import all TranslatorTest.Fixture.Coordinate
 import all TranslatorTest.Fixture.Organ
-import TranslatorTest.Fixture.Instances
+import all TranslatorTest.Fixture.Instances
 
 /-!
 # Body
@@ -17,10 +16,8 @@ import TranslatorTest.Fixture.Instances
 The module defines the checks of the bodies of the functions of the theory. The organ that
 transposes the tones of an organ takes its body from its definition: the structure of the organ
 that the module declares by the primitive constructor of the organ, its step as a constant, and the
-pair of the tone and the next state as the record that the functor of the tones names, inside
-{lit}`Function.dual`, as its first parameter is an organ, of the type of its two signatures. The
-coordinate shifted by an offset builds a structure of data, which takes the constructor that its
-module declares, as the constructor of a structure of data brands the value.
+pair of the tone and the next state as the record that the functor of the tones names, as an
+overloaded dual function whose first parameter is an organ.
 
 ## Implementation Notes
 
@@ -46,7 +43,7 @@ readonly str: (v: V) => (key: Key) => { readonly tone: Tone; readonly next: V };
 export const of = <Key, Tone, V>(fields: {
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => (key: Key) => { readonly tone: Tone; readonly next: V };
-}): Organ<Key, Tone, V> => Clock.clockworkOf(fields);
+}): Organ<Key, Tone, V> => ({ str: fields.str, pipe: Clock.clockworkPipeMethod, [Clock.clockworkTypeId]: Clock.clockworkTypeId });
 
 /** The organ that transposes every tone of an organ by an interval, upon the state space of the organ. */
 export function transpose<Key, Tone, Transposed, V>(organ: Organ<Key, Tone, V>, interval: (tone: Tone) => Transposed): Organ<Key, Transposed, V>;
@@ -79,17 +76,15 @@ readonly str: (v: V) => { readonly tone: Tone; readonly next: (key: Key) => V };
 export const musicBoxOf = <Key, Tone, V>(fields: {
 /** structure morphism of the coalgebra */
 readonly str: (v: V) => { readonly tone: Tone; readonly next: (key: Key) => V };
-}): MusicBox<Key, Tone, V> => Clock.clockworkOf(fields);
+}): MusicBox<Key, Tone, V> => ({ str: fields.str, pipe: Clock.clockworkPipeMethod, [Clock.clockworkTypeId]: Clock.clockworkTypeId });
 -/
 #guard_msgs in
 #eval show Lean.MetaM Unit from do
   -- The organ is no module that a file writes, as it plays its tones by the first element of a
   -- stream, so the check lowers the function that transposes it alone.
   let core ← Translator.coreModuleOf `Geometry `TranslatorTest.Fixture.Organ
-  let context : Translator.Lean.Elaborate.TermContext := {
-    rules := ← Translator.Lean.rulesOf, streams := []
-    unavailable := Translator.Target.unavailableOf Translator.Effect.rule }
-  let .ok body ← Translator.Lean.bodyOf context `Geometry ``Geometry.Organ.transpose
+  let .ok body ← Translator.Lean.bodyOf (← Translator.Lean.rulesOf)
+      (Translator.Target.unavailableOf Translator.Effect.rule) `Geometry ``Geometry.Organ.transpose
     | Lean.throwError "The organ that transposes an organ has no body."
   let declarations := core.declarations.filter fun
     | .function reference .. => reference.declaration == ``Geometry.Organ.transpose
@@ -103,38 +98,3 @@ readonly str: (v: V) => { readonly tone: Tone; readonly next: (key: Key) => V };
           | declaration => declaration } with
   | .ok statements => IO.print (Translator.TypeScript.Statement.printBlock statements)
   | .error refusal => Lean.throwError refusal.render
-
-/--
-info: // Written by the translator from `TranslatorTest.Fixture.Coordinate`, so every change by hand is lost when the translator runs.
-import { Brand, Rational, Schema } from 'effect';
-
-/** A schema of a coordinate of a point, which decodes its value. */
-export const Coordinate = Schema.Struct({
-/** The value of the coordinate. */
-value: Schema.Rational,
-}).pipe(Schema.brand('Coordinate'));
-
-/** A coordinate of a point. */
-export type Coordinate = typeof Coordinate.Type;
-
-/** Brands a coordinate from its value without a check. */
-export const make = Brand.nominal<Coordinate>();
-
-/** The coordinate whose value is 1. */
-export const unit: Coordinate = make({ value: Rational.fromBigInt(1n) });
-
-/** The coordinate shifted by an offset. */
-export function shift(coordinate: Coordinate, offset: Rational.Rational): Coordinate;
-export function shift(offset: Rational.Rational): (coordinate: Coordinate) => Coordinate;
-export function shift(
-...args: readonly [Coordinate, Rational.Rational] | readonly [Rational.Rational]
-): Coordinate | ((coordinate: Coordinate) => Coordinate) {
-if (args.length === 1) return (piped) => shift(piped, args[0]);
-const coordinate = args[0];
-const offset = args[1];
-return make({ value: Rational.sum(coordinate.value, offset) });
-}
--/
-#guard_msgs in
-#eval show Lean.MetaM Unit from do
-  IO.print (← Translator.fileOf `TranslatorTest `Geometry `TranslatorTest.Fixture.Coordinate)

@@ -7,11 +7,12 @@ public import Semantics.Term
 
 The module defines the checks of the meaning of the terms of the core at the forms that no function
 of the theory takes: the pairs and the patterns that take them apart, an element of a pair, the one
-value of the type of one value, the sums, the options, a list, an application, a call, and a
-binding, each a theorem that the term means the value of Lean that it stands for, which the kernel
-of Lean closes by definition, a term that means nothing at a type it does not have, a pair whose
-names differ from those of its product, and the integer of a rational literal, which means nothing
-outside the literal.
+value of the type of one value, the sums, the options, a list, an application, a call, a binding,
+and a choice by a decided proposition and by the literals of a match on a natural number, each a
+theorem that the term means the value of Lean that it stands for, which the kernel of Lean closes by
+definition, a choice at every value of its variables, a term that means nothing at a type it does
+not have, a pair whose names differ from those of its product, and the integer of a rational
+literal, which means nothing outside the literal.
 
 ## Implementation Notes
 
@@ -170,5 +171,22 @@ theorem denote_natural :
     denote uninterpreted [] (.primitive .rationalLiteral [.number 5]) .rational =
       none :=
   ⟨rfl, rfl⟩
+
+/-- A choice by the equality of a natural number to 0 and then to 1 means the match of Lean on the
+number by the literals 0 and 1 and a pattern that takes every other number,
+$`n \mapsto 7` at $`0`, $`8` at $`1`, and $`n + 1` elsewhere. -/
+theorem denote_choiceByLiterals :
+    denote uninterpreted []
+        (.lambda [⟨.name "n", none⟩]
+          (.primitive .booleanCond [.primitive .naturalEquals [.bound "n", .number 0], .number 7,
+            .primitive .booleanCond [.primitive .naturalEquals [.bound "n", .number 1], .number 8,
+              .primitive .naturalAdd [.bound "n", .number 1]]]))
+        (.unary .natural .natural) =
+      some fun _ (n : ℕ) ↦
+        (match n with
+          | 0 => 7
+          | 1 => 8
+          | other => other + 1 : ℕ) :=
+  congrArg some (funext fun _ ↦ funext fun n ↦ by rcases n with _ | _ | n <;> rfl)
 
 end Translator.Core.Term

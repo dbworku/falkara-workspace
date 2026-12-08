@@ -1,0 +1,287 @@
+module
+
+meta import Translator.Translate
+import Falkara.Linter.Bibliography -- shake: keep
+import Translation.Rules
+
+import all TranslatorTest.Fixture.Bell
+import all TranslatorTest.Fixture.Carillon
+import all TranslatorTest.Fixture.Clock
+import TranslatorTest.Fixture.Instances
+import all Mathlib.CategoryTheory.Endofunctor.Algebra
+import all Mathlib.CategoryTheory.Functor.Basic
+
+/-!
+# Bundle
+
+The module defines the checks of the files that the translator writes for the modules of the theory
+with functors and bundled structures. A module with functors gives every functor the instance of its
+class of functors, a function of an instance of every functor among its type parameters, and its
+root, the clockwork, the brand, {lit}`pipe`, the primitive constructor, and the guard, with
+{lit}`Pipeable` and {lit}`Predicate` of Effect as values, and every clock a primitive constructor
+that reads {lit}`pipe` and the brand of the clockwork. A module whose bundled structure applies a
+functor of another module to a structure that the theory labels extends the label at the functor,
+imports both from their module, the module of the label as a value for {lit}`pipe` and the brand of
+its primitive constructor, and builds the structure by a primitive constructor of its own, and its
+function of a bundled structure and a state takes a type parameter for the state space and a stream
+of Effect for a stream of Mathlib. A module whose bundled structure takes a type constructor as a
+parameter with a default value writes the parameter as a type lambda after the state space, with the
+type lambda of the identity functor for the identity monad as its default, and a constructor at the
+default, and writes a type constructor of an effect as the type lambda of an effect of Effect, whose
+instance maps an effect as that of a functor. Its function of two bundled structures names their
+state spaces after their parameters, gives its result the state space its definition gives, and
+takes as well the signature without its first parameter, whose function takes the type parameters
+that the first parameter alone names, and its stream of coproducts holds results of Effect.
+-/
+
+/--
+info: // Written by the translator from `TranslatorTest.Fixture.Clock`, so every change by hand is lost when the translator runs.
+import { Function, type HKT, Pipeable, Predicate } from 'effect';
+
+/** A clock that ticks from every state to its next state. */
+export interface Clock<in out V> {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => V;
+}
+
+/** Creates a clock from the function that gives its next state. */
+export const make = <V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => V;
+}): Clock<V> => of(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const of = <V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => V;
+}): Clock<V> => ({ str: fields.str, pipe: clockworkPipeMethod, [clockworkTypeId]: clockworkTypeId });
+
+/** A clock that chimes and ticks from every state to its next state. */
+export interface ChimingClock<out B, in out V> {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}
+
+/** Creates a chiming clock from the function that gives its chime and its next state. */
+export const chimingClock = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}): ChimingClock<B, V> => chimingClockOf(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const chimingClockOf = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}): ChimingClock<B, V> => ({ str: fields.str, pipe: clockworkPipeMethod, [clockworkTypeId]: clockworkTypeId });
+export const clockworkTypeId = '~@translatortest/Clockwork';
+export function clockworkPipeMethod(
+this: unknown,
+): unknown {
+return Pipeable.pipeArguments(this, arguments);
+}
+
+/** A clockwork that moves every state by a functor. */
+export interface Clockwork<out F extends HKT.TypeLambda, in out V> extends Pipeable.Pipeable {
+readonly [clockworkTypeId]: typeof clockworkTypeId;
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
+}
+
+/** Creates a clockwork from the function that moves a state by its functor. */
+export const clockwork = <F extends HKT.TypeLambda>(_f: Gear<F>) => <V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
+}): Clockwork<F, V> => clockworkOf(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const clockworkOf = <F extends HKT.TypeLambda, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<F, never, never, never, V>;
+}): Clockwork<F, V> => ({ str: fields.str, pipe: clockworkPipeMethod, [clockworkTypeId]: clockworkTypeId });
+
+/** Tells whether a value is a clockwork. */
+export const isClockwork = (u: unknown): u is Clockwork<HKT.TypeLambda, unknown> => Predicate.hasProperty(u, clockworkTypeId);
+
+/** The functor of the chimes, which gives a chime and the next state. */
+export interface ChimeFunctor<out B> extends HKT.TypeLambda {
+readonly type: readonly [B, this['Target']];
+}
+
+/** Gives the gear of the functor of the chimes, which maps the next state and keeps the chime. */
+export const chimeFunctor = <B>(): Gear<ChimeFunctor<B>> => gear<ChimeFunctor<B>>({ map: (f) => (value) => [value[0], f(value[1])] as const });
+
+/** The curried functor of the chimes, which maps every type of chimes to the functor of the chimes. */
+export interface ChimesFunctor<out X> extends HKT.TypeLambda {
+readonly type: readonly [X, this['Target']];
+}
+
+/** Gives the gear of the functor of the chimes at a type of chimes. */
+export const chimesFunctor = <X>(): Gear<ChimesFunctor<X>> => gear<ChimesFunctor<X>>({ map: (f) => (value) => [value[0], f(value[1])] as const });
+
+/** The curried functor of the dials, which maps every type of settings to the functor that turns a setting into the next state. */
+export interface DialsFunctor<in Setting> extends HKT.TypeLambda {
+readonly type: (setting: Setting) => this['Target'];
+}
+
+/** Gives the gear of the functor of the dials at a type of settings. */
+export const dialsFunctor = <Setting>(): Gear<DialsFunctor<Setting>> => gear<DialsFunctor<Setting>>({ map: (f) => (value) => (setting) => f(value(setting)) });
+
+/** A gear, a functor that a clockwork moves its states by. */
+export interface Gear<in out Motion extends HKT.TypeLambda> extends HKT.TypeClass<Motion> {
+/** The action of a functor on morphisms. */
+readonly map: <X, Y>(f: (x: X) => Y) => (value: HKT.Kind<Motion, never, never, never, X>) => HKT.Kind<Motion, never, never, never, Y>;
+}
+
+/** Creates a gear from its action on morphisms. */
+export const gear = <Motion extends HKT.TypeLambda>(fields: Gear<Motion>) => fields;
+
+/** Gives the axioms of a gear as predicates that tell whether a gear keeps them. */
+export const gearAxioms = <Motion extends HKT.TypeLambda>(
+instance: Gear<Motion>,
+equivalence: <X>(self: HKT.Kind<Motion, never, never, never, X>, that: HKT.Kind<Motion, never, never, never, X>) => boolean,
+) => ({
+/** A functor preserves identity morphisms. */
+map_id: <X>(value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<X>(instance.map<X, X>(Function.identity<X>)(value), Function.identity<HKT.Kind<Motion, never, never, never, X>>(value)),
+/** A functor preserves composition. */
+map_comp: <X, Y, Z>(f: (x: X) => Y, g: (y: Y) => Z, value: HKT.Kind<Motion, never, never, never, X>): boolean => equivalence<Z>(instance.map<X, Z>(Function.flow(f, g))(value), Function.flow(instance.map<X, Y>(f), instance.map<Y, Z>(g))(value)),
+});
+
+/** A gear train, which moves every state by one gear and then by another. */
+export interface GearTrain<in out Driver extends HKT.TypeLambda, out Follower extends HKT.TypeLambda> extends HKT.TypeLambda {
+readonly type: HKT.Kind<Follower, never, never, never, HKT.Kind<Driver, never, never, never, this['Target']>>;
+}
+
+/** Gives the gear of a gear train from the gears of its driver and its follower. */
+export const gearTrain = <Driver extends HKT.TypeLambda, Follower extends HKT.TypeLambda>(driver: Gear<Driver>, follower: Gear<Follower>): Gear<GearTrain<Driver, Follower>> => gear<GearTrain<Driver, Follower>>({ map: (f) => (value) => follower.map(driver.map(f))(value) });
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  IO.print (← Translator.fileOf `TranslatorTest `Geometry `TranslatorTest.Fixture.Clock)
+
+/--
+info: // Written by the translator from `TranslatorTest.Fixture.Bell`, so every change by hand is lost when the translator runs.
+import { Effect, Function, Stream } from 'effect';
+
+import * as Clock from '#src/Fixture/Clock';
+
+/** A bell that rings a chime and moves to its next state. */
+export interface Bell<out B, in out V> extends Clock.Clockwork<Clock.ChimesFunctor<B>, V> {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}
+
+/** Creates a bell from the function that gives its chime and its next state. */
+export const make = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}): Bell<B, V> => of(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const of = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => readonly [B, V];
+}): Bell<B, V> => ({ str: fields.str, pipe: Clock.clockworkPipeMethod, [Clock.clockworkTypeId]: Clock.clockworkTypeId });
+
+/** The peal of a bell, the stream of the chimes that it rings from a state on. */
+export const peal = <B, V>(
+bell: Bell<B, V>,
+state: V,
+): Stream.Stream<B> => Stream.unfold(state, Function.flow(bell.str, Effect.succeed));
+
+/** The answer of a bell to the chimes it hears, every chime it hears with the chime it rings. */
+export function answer<B, V, E = never, R = never>(bell: Bell<B, V>, state: V, heard: Stream.Stream<B, E, R>): Stream.Stream<readonly [B, B], E, R>;
+export function answer<B, V>(bell: Bell<B, V>, state: V): <E = never, R = never>(heard: Stream.Stream<B, E, R>) => Stream.Stream<readonly [B, B], E, R>;
+export function answer<B, V, E, R>(
+bell: Bell<B, V>,
+state: V,
+heard?: Stream.Stream<B, E, R>,
+): Stream.Stream<readonly [B, B], E, R> | ((heard: Stream.Stream<B, E, R>) => Stream.Stream<readonly [B, B], E, R>) {
+if (heard === undefined) return (piped) => answer(bell, state, piped);
+return Stream.zip(heard, peal(bell, state));
+}
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  IO.print (← Translator.fileOf `TranslatorTest `Geometry `TranslatorTest.Fixture.Bell)
+
+/--
+info: // Written by the translator from `TranslatorTest.Fixture.Carillon`, so every change by hand is lost when the translator runs.
+import { Effect, Function, type HKT, Result, Stream } from 'effect';
+
+import * as Clock from '#src/Fixture/Clock';
+
+/** The resting functor, which moves no state. */
+export interface RestingFunctor extends HKT.TypeLambda {
+readonly type: this['Target'];
+}
+
+/** Gives the gear of the resting functor, which maps every state as it is. */
+export const restingFunctor = (): Clock.Gear<RestingFunctor> => Clock.gear<RestingFunctor>({ map: (f) => (value) => f(value) });
+
+/** A belfry, the monad of the peals that read a rope of type `R` and either fail with a crack of type `E` or ring. */
+export interface Belfry<out E, out R> extends HKT.TypeLambda {
+readonly type: Effect.Effect<this['Target'], E, R>;
+}
+
+/** Gives the gear of a belfry, which maps the chime that a peal rings. */
+export const belfry = <E, R>(): Clock.Gear<Belfry<E, R>> => Clock.gear<Belfry<E, R>>({ map: (f) => (value) => Effect.map(value, f) });
+
+/** A carillon that rings a chime and moves to its next state in a monad. */
+export interface Carillon<in out B, in out V, out m extends HKT.TypeLambda = RestingFunctor> extends Clock.Clockwork<Clock.GearTrain<Clock.ChimesFunctor<B>, m>, V> {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<m, never, never, never, readonly [B, V]>;
+}
+
+/** Creates a carillon that rings at once from the function that gives its chime and its next state. */
+export const make = <B, V>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<RestingFunctor, never, never, never, readonly [B, V]>;
+}): Carillon<B, V> => of(fields);
+
+/** Creates a clockwork from its fields, as every other constructor of a clockwork does. */
+export const of = <B, V, m extends HKT.TypeLambda = RestingFunctor>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<m, never, never, never, readonly [B, V]>;
+}): Carillon<B, V, m> => ({ str: fields.str, pipe: Clock.clockworkPipeMethod, [Clock.clockworkTypeId]: Clock.clockworkTypeId });
+
+/** Creates a carillon that rings in a peal from the function that gives the peal of its chime and its next state. */
+export const makeEffect = <B, V, E, R>(fields: {
+/** structure morphism of the coalgebra */
+readonly str: (v: V) => HKT.Kind<Belfry<E, R>, never, never, never, readonly [B, V]>;
+}): Carillon<B, V, Belfry<E, R>> => of(fields);
+
+/** The rounds of a carillon, every chime that it rings with the next state. */
+export const rounds = <B, V>(
+carillon: Carillon<B, V>,
+state: V,
+): Stream.Stream<readonly [B, V]> => Stream.unfold(state, Function.flow((current: V) => {
+const step = carillon.str(current);
+return [step, step[1]] as const;
+}, Effect.succeed));
+
+/** The carillon that rings two carillons side by side and keeps the chime of the first after a choice, upon the pairs of their states. */
+export function pair<B, FirstV, SecondV>(first: Carillon<B, FirstV>, second: Carillon<B, SecondV>, choice: (chime: B) => B): Carillon<B, readonly [FirstV, SecondV]>;
+export function pair<B, SecondV>(second: Carillon<B, SecondV>, choice: (chime: B) => B): <FirstV>(first: Carillon<B, FirstV>) => Carillon<B, readonly [FirstV, SecondV]>;
+export function pair<B, FirstV, SecondV>(
+...args: readonly [Carillon<B, FirstV>, Carillon<B, SecondV>, (chime: B) => B] | readonly [Carillon<B, SecondV>, (chime: B) => B]
+): Carillon<B, readonly [FirstV, SecondV]> | ((first: Carillon<B, FirstV>) => Carillon<B, readonly [FirstV, SecondV]>) {
+if (args.length === 2) return (piped) => pair(piped, args[0], args[1]);
+const first = args[0];
+const second = args[1];
+const choice = args[2];
+return of({ str: ([firstState, secondState]: readonly [FirstV, SecondV]) => {
+const firstStep = first.str(firstState);
+const secondStep = second.str(secondState);
+return [choice(firstStep[0]), [firstStep[1], secondStep[1]] as const] as const;
+} });
+}
+
+/** The tolls of a carillon, a pause before every chime that it rings. */
+export const tolls = <B, V>(
+carillon: Carillon<B, V>,
+state: V,
+): Stream.Stream<Result.Result<B, void>> => Stream.map(rounds(carillon, state), (round) => Result.succeed(round[0]));
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  IO.print (← Translator.fileOf `TranslatorTest `Geometry `TranslatorTest.Fixture.Carillon)

@@ -12,10 +12,11 @@ property test that draws a system as the table of its structure, a function from
 as a table that a reader reads, a stream as a prefix, skips the values that break a hypothesis,
 binds a {lit}`have`, and compares two streams by a prefix as long as the stream it draws, and a test
 of values without variables, in a file of tests that imports the modules of the package in the
-order of their rank. A law of a class of functors takes a property test of the predicate of the law
-at the instance, a composite at the instances of its functors, compared at each of the three values
-where its values are functions, and the instance of a functor of computations at no requirements,
-compared by the results of the computations.
+order of their rank, while a variable that takes a name that the test calls refuses with the
+reason. A law of a class of functors takes a property test of the predicate of the law at the
+instance, a composite at the instances of its functors, compared at each of the three values where
+its values are functions, and the instance of a functor of computations at no requirements, compared
+by the results of the computations.
 
 ## Implementation Notes
 
@@ -93,6 +94,22 @@ expect(actual).toEqual(expected);
     IO.print (TypeScript.Module.print (testModuleOf "A file of tests." "Fixture/Organ"
       (fun path ↦ if path == "Bell" then 0 else 1) tests))
   | .error refusal => Lean.throwError refusal.render
+
+/--
+error: A function or a binding has no body in TypeScript, as it binds a name that strict-mode JavaScript refuses there, a reserved word, `undefined`, `arguments`, `eval`, or `__proto__`, or a name that the function binds more than once or keeps for itself.
+---
+error: A function or a binding has no body in TypeScript, as it binds a name that strict-mode JavaScript refuses there, a reserved word, `undefined`, `arguments`, `eval`, or `__proto__`, or a name that the function binds more than once or keeps for itself.
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  for bad in ["expect", "default"] do
+    let clash : Core.Specification := {
+      name := "bad_eq", documentation := { text := "A clash.", addresses := [] }
+      variables := [.value bad .values], hypotheses := [], haves := []
+      left := .bound bad, right := .bound bad, comparison := .values }
+    match lowerSpecification `Fixture clash with
+    | .ok _ => pure ()
+    | .error refusal => Lean.logError refusal.render
 
 /--
 info: // A file of tests.

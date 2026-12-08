@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
@@ -92,14 +92,16 @@ mutual
 /-- Gives the symbols of an expression in order, each of its own as a value and each of its types
 as a type alone. -/
 def Expression.symbols : Expression → List (Symbol × Usage)
-  | .identifier _ | .literal _ => []
+  | .identifier _ | .literal _ | .numeral .. => []
   | .symbol imported => [(imported, .value)]
-  | .member whole _ | .not whole | .parenthesized whole | .asConst whole => whole.symbols
+  | .member whole _ | .not whole | .unary _ whole | .parenthesized whole | .asConst whole =>
+    whole.symbols
   | .binary _ left right => left.symbols ++ right.symbols
   | .conditional condition whenTrue whenFalse =>
     condition.symbols ++ whenTrue.symbols ++ whenFalse.symbols
   | .element whole index => whole.symbols ++ index.symbols
-  | .call callee arguments => callee.symbols ++ arguments.flatMap Expression.symbols
+  | .call callee arguments | .construct callee arguments =>
+    callee.symbols ++ arguments.flatMap Expression.symbols
   | .instantiation generic typeArguments =>
     generic.symbols ++ typeArguments.flatMap TypeExpression.symbols
   | .arrow typeParameters parameters _ result body =>
@@ -113,7 +115,8 @@ def Expression.symbols : Expression → List (Symbol × Usage)
 
 /-- Gives the symbols of the value of a property. -/
 def Property.symbols : Property → List (Symbol × Usage)
-  | .mk _ _ value | .computed _ value | .spread value => value.symbols
+  | .mk _ _ value | .spread value => value.symbols
+  | .computed key value => key.symbols ++ value.symbols
 
 /-- Gives the symbols of the body of an arrow function in order. -/
 def Body.symbols : Body → List (Symbol × Usage)
@@ -137,6 +140,8 @@ def Statement.symbols : Statement → List (Symbol × Usage)
       members.flatMap Member.symbols
   | .expression _ inner | .returnIf inner | .«return» inner => inner.symbols
   | .returnWhen condition value => condition.symbols ++ value.symbols
+  | .ifElse condition whenTrue whenFalse =>
+    condition.symbols ++ whenTrue.flatMap Statement.symbols ++ whenFalse.flatMap Statement.symbols
   | .function _ _ _ overloads typeParameters parameters _ result statements =>
     overloads.flatMap Member.symbols ++ typeParameters.flatMap TypeParameter.symbols ++
       parameters.flatMap Parameter.symbols ++ result.symbols ++

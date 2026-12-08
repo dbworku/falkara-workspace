@@ -56,7 +56,11 @@ export const of = <Input, Output, State, Monad extends HKT.TypeLambda = Functor.
     readonly output: Output;
     readonly next: (input: Input) => HKT.Kind<Monad, never, never, never, State>;
   };
-}): DeterministicAutomaton<Input, Output, State, Monad> => Coalgebra.of(fields);
+}): DeterministicAutomaton<Input, Output, State, Monad> => ({
+  structure: fields.structure,
+  pipe: Coalgebra.pipeMethod,
+  [Coalgebra.TypeId]: Coalgebra.TypeId,
+});
 
 /**
  * Creates a deterministic automaton whose every transition is an effect from the function that gives from every state an output and the effect of the next state upon every input, taking its types from the annotations of the parameters of the function and from the effects it gives.

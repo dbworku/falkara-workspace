@@ -1,21 +1,22 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
 public import Core.Reference
+public import Core.Vocabulary -- shake: keep
 
 /-!
 # Type
 
 The module defines the types of the core of the translator, which neither the theory nor a target
-dictates: the primitive types, the characters and the natural numbers among them, the type
-parameters, the object of a type lambda, options, arrays, streams, sequences, products, sums,
-computations, objects of type constructors, declarations of the theory with their arguments,
-functions, and morphisms of the category of types, with the type constructors and the arguments
-they take, and the schemas of the types of data.
+dictates: the primitive types, the characters and the natural numbers among them, the other types of
+numbers and of arrays of numbers, the type parameters, the object of a type lambda, options, arrays,
+streams, sequences, products, sums, computations, objects of type constructors, declarations of the
+theory with their arguments, functions, and morphisms of the category of types, with the type
+constructors and the arguments they take, and the schemas of the types of data.
 
 ## Implementation Notes
 
@@ -62,6 +63,9 @@ inductive TypeTerm where
   | character
   /-- The natural numbers. -/
   | natural
+  /-- A type of numbers other than the natural numbers, or of finite arrays of numbers, that every
+  target holds as a type of its own, by its former. -/
+  | numeric (former : Former)
   /-- A type parameter by its name. -/
   | parameter (name : String)
   /-- The object of a type lambda, the type it maps. -/
@@ -132,11 +136,73 @@ deriving instance Repr, BEq for TypeTerm, Constructor, Argument, NamedType
 category of types is a function: those of a function type without type parameters, the parameter of
 the domain of a morphism followed by the parameters of the function type without type parameters
 that it gives, and no parameters and the type itself otherwise. -/
-def TypeTerm.parametersAndResult : TypeTerm → List NamedType × TypeTerm
+@[expose] def TypeTerm.parametersAndResult : TypeTerm → List NamedType × TypeTerm
   | .function [] parameters result => (parameters, result)
   | .morphism domain (.function [] parameters result) => (domain :: parameters, result)
   | .morphism domain codomain => ([domain], codomain)
   | type => ([], type)
+
+mutual
+
+/-- Kernel-reducible structural equality on {name}`TypeTerm`. -/
+@[expose] def TypeTerm.equal : TypeTerm → TypeTerm → Bool
+  | .rational, .rational | .string, .string | .boolean, .boolean | .unit, .unit
+  | .character, .character | .natural, .natural | .target, .target => true
+  | .numeric a, .numeric b => a.ctorIdx == b.ctorIdx
+  | .parameter a, .parameter b => a == b
+  | .option a, .option b | .array a, .array b | .stream a, .stream b
+  | .sequence a, .sequence b => TypeTerm.equal a b
+  | .product p₁ f₁, .product p₂ f₂ =>
+    (match p₁, p₂ with
+      | none, none => true
+      | some a, some b => a.equal b
+      | _, _ => false) && NamedType.equalList f₁ f₂
+  | .sum a₁ b₁, .sum a₂ b₂ | .resumption a₁ b₁, .resumption a₂ b₂ =>
+    TypeTerm.equal a₁ a₂ && TypeTerm.equal b₁ b₂
+  | .computation a₁ b₁ c₁, .computation a₂ b₂ c₂
+  | .computationStream a₁ b₁ c₁, .computationStream a₂ b₂ c₂ =>
+    TypeTerm.equal a₁ a₂ && TypeTerm.equal b₁ b₂ && TypeTerm.equal c₁ c₂
+  | .computationResumption a₁ b₁ c₁ d₁, .computationResumption a₂ b₂ c₂ d₂ =>
+    TypeTerm.equal a₁ a₂ && TypeTerm.equal b₁ b₂ && TypeTerm.equal c₁ c₂ && TypeTerm.equal d₁ d₂
+  | .apply c₁ a₁, .apply c₂ a₂ => Constructor.equal c₁ c₂ && TypeTerm.equal a₁ a₂
+  | .named r₁ a₁ v₁, .named r₂ a₂ v₂ =>
+    r₁.equal r₂ && Argument.equalList a₁ a₂ && v₁ == v₂
+  | .function tp₁ p₁ r₁, .function tp₂ p₂ r₂ =>
+    tp₁ == tp₂ && NamedType.equalList p₁ p₂ && TypeTerm.equal r₁ r₂
+  | .morphism d₁ c₁, .morphism d₂ c₂ => NamedType.equal d₁ d₂ && TypeTerm.equal c₁ c₂
+  | _, _ => false
+
+/-- Kernel-reducible structural equality on {name}`Constructor`. -/
+@[expose] def Constructor.equal : Constructor → Constructor → Bool
+  | .parameter a, .parameter b => a == b
+  | .identity a, .identity b => a.equal b
+  | .option, .option => true
+  | .named r₁ a₁ v₁, .named r₂ a₂ v₂ => r₁.equal r₂ && Argument.equalList a₁ a₂ && v₁ == v₂
+  | _, _ => false
+
+/-- Kernel-reducible structural equality on {name}`Argument`. -/
+@[expose] def Argument.equal : Argument → Argument → Bool
+  | .type a, .type b => TypeTerm.equal a b
+  | .constructor a, .constructor b => Constructor.equal a b
+  | _, _ => false
+
+/-- Kernel-reducible structural equality on lists of {name}`Argument`. -/
+@[expose] def Argument.equalList : List Argument → List Argument → Bool
+  | [], [] => true
+  | a :: as, b :: bs => Argument.equal a b && Argument.equalList as bs
+  | _, _ => false
+
+/-- Kernel-reducible structural equality on {name}`NamedType`. -/
+@[expose] def NamedType.equal : NamedType → NamedType → Bool
+  | .mk n₁ t₁, .mk n₂ t₂ => n₁ == n₂ && TypeTerm.equal t₁ t₂
+
+/-- Kernel-reducible structural equality on lists of {name}`NamedType`. -/
+@[expose] def NamedType.equalList : List NamedType → List NamedType → Bool
+  | [], [] => true
+  | a :: as, b :: bs => NamedType.equal a b && NamedType.equalList as bs
+  | _, _ => false
+
+end
 
 /-- The schema of a type of data, which decodes a value of the type. -/
 inductive Schema where

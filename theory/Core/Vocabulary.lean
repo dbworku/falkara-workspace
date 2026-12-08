@@ -1,26 +1,29 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import Core.Vocabulary.Former -- shake: keep
+
 meta import Mathlib.Init -- shake: keep
+
+import Core.Command
 
 /-!
 # Vocabulary
 
-The module defines the four closed vocabularies of the core, each with every value and the word
-that names it: the formers of the types of the core, such as the rational numbers or the options,
-the structural parts of a term or a type, such as a pair or the object of a functor, the
-primitives, the operations of a library that every target implements by a rule of its own, such as
-the sum of two rational numbers, and the combinators of the wiring of machines, such as two
-machines in series, which the compiler of a diagram of signals builds its term of.
+The module defines the vocabulary of the primitives of the core, the operations of a library that
+every target implements by a rule of its own, such as the sum of two rational numbers, each with the
+word that names it, beside the formers, the structural parts, and the combinators of
+{module}`Core.Vocabulary.Former`.
 
 ## Implementation Notes
 
-A rule names a value of a vocabulary by a word, as a rule is read from text, and every vocabulary
-lists its values once, so the words and the values stay one to one.
+A rule names a value of a vocabulary by a word, as a rule is read from text, and the word of a value
+is the name of its constructor, which the command {lit}`vocabulary` gives every vocabulary with the
+list of its values, so the words and the values stay one to one.
 
 A former, a structural part, and a primitive are kinds of their own, as a reading takes a former
 into a type of the core, takes a structural part apart by a reading of its own, and passes a
@@ -32,168 +35,6 @@ the function that it is.
 public section
 
 namespace Translator.Core
-
-/-- A former of a type of the core that a constant of Lean takes. -/
-inductive Former where
-  /-- The rational numbers. -/
-  | rational
-  /-- The strings. -/
-  | string
-  /-- The booleans. -/
-  | boolean
-  /-- The type of one value. -/
-  | unit
-  /-- The options of a type. -/
-  | option
-  /-- The finite arrays of a type. -/
-  | array
-  /-- The infinite streams of a type. -/
-  | stream
-  /-- The sequences of a type, which may end. -/
-  | sequence
-  /-- The product of two types. -/
-  | product
-  /-- The binary sum of two types. -/
-  | sum
-  /-- A computation that reads requirements and gives a result that may fail. -/
-  | reader
-  /-- A result that may fail. -/
-  | except
-  /-- The identity monad. -/
-  | identity
-  /-- The streams in a monad of a type, whose elements come one computation after another. -/
-  | monadicStream
-  /-- The resumptions of a type of outputs and a type of results, which end in a result where they
-  end. -/
-  | resumption
-  /-- The resumptions in a monad of a type of outputs and a type of results, whose steps come one
-  computation after another. -/
-  | monadicResumption
-  /-- The characters, the code points of Unicode. -/
-  | character
-  /-- The natural numbers. -/
-  | natural
-  deriving Repr, DecidableEq
-
-/-- Every former, in the order of its declaration. -/
-def Former.all : List Former :=
-  [.rational, .string, .boolean, .unit, .option, .array, .stream, .sequence, .product, .sum,
-    .reader, .except, .identity, .monadicStream, .resumption, .monadicResumption, .character,
-    .natural]
-
-/-- Gives the word that names a former in a rule. -/
-def Former.word : Former → String
-  | .rational => "rational"
-  | .string => "string"
-  | .boolean => "boolean"
-  | .unit => "unit"
-  | .option => "option"
-  | .array => "array"
-  | .stream => "stream"
-  | .sequence => "sequence"
-  | .product => "product"
-  | .sum => "sum"
-  | .reader => "reader"
-  | .except => "except"
-  | .identity => "identity"
-  | .monadicStream => "monadicStream"
-  | .resumption => "resumption"
-  | .monadicResumption => "monadicResumption"
-  | .character => "character"
-  | .natural => "natural"
-
-/-- A structural part of a type or a term that a reading takes apart by a reading of its own. -/
-inductive Structural where
-  /-- The type of the functors between two categories. -/
-  | functor
-  /-- The object of a functor at an object. -/
-  | functorObject
-  /-- The morphism of a functor at a morphism. -/
-  | functorMap
-  /-- The class of the categories. -/
-  | category
-  /-- The category of types. -/
-  | types
-  /-- The functor on types of a type constructor. -/
-  | typeFunctor
-  /-- The identity functor of a category. -/
-  | identityFunctor
-  /-- The identity morphism of an object. -/
-  | identityMorphism
-  /-- The composite of two morphisms. -/
-  | composition
-  /-- The type of the morphisms between two objects of a category. -/
-  | hom
-  /-- The type of the morphisms between two types. -/
-  | typeHom
-  /-- The opposite of a type. -/
-  | opposite
-  /-- The object of the opposite that an object gives. -/
-  | toOpposite
-  /-- The object that an object of the opposite gives. -/
-  | fromOpposite
-  /-- The pair of two values. -/
-  | pair
-  /-- The first component of a pair. -/
-  | first
-  /-- The second component of a pair. -/
-  | second
-  /-- The function that a value of a type of functions gives, applied to an argument. -/
-  | coercion
-  /-- The first element of a stream. -/
-  | head
-  /-- The morphism of the category of types that a function gives. -/
-  | morphism
-  /-- The prefix of a resumption at a count of steps, the outputs and the result where it is
-  reached, which an evaluation of a vector reads. -/
-  | resumptionPrefix
-  /-- The character of a code point literal. -/
-  | characterLiteral
-  /-- The natural number of a literal. -/
-  | naturalLiteral
-  /-- The list of an element followed by a list. -/
-  | arrayCons
-  /-- The list without elements. -/
-  | arrayNil
-  /-- The one value of the type of one value. -/
-  | unitValue
-  deriving Repr, DecidableEq
-
-/-- Every structural part, in the order of its declaration. -/
-def Structural.all : List Structural :=
-  [.functor, .functorObject, .functorMap, .category, .types, .typeFunctor, .identityFunctor,
-    .identityMorphism, .composition, .hom, .typeHom, .opposite, .toOpposite, .fromOpposite, .pair,
-    .first, .second, .coercion, .head, .morphism, .resumptionPrefix, .characterLiteral,
-    .naturalLiteral, .arrayCons, .arrayNil, .unitValue]
-
-/-- Gives the word that names a structural part in a rule. -/
-def Structural.word : Structural → String
-  | .functor => "functor"
-  | .functorObject => "functorObject"
-  | .functorMap => "functorMap"
-  | .category => "category"
-  | .types => "types"
-  | .typeFunctor => "typeFunctor"
-  | .identityFunctor => "identityFunctor"
-  | .identityMorphism => "identityMorphism"
-  | .composition => "composition"
-  | .hom => "hom"
-  | .typeHom => "typeHom"
-  | .opposite => "opposite"
-  | .toOpposite => "toOpposite"
-  | .fromOpposite => "fromOpposite"
-  | .pair => "pair"
-  | .first => "first"
-  | .second => "second"
-  | .coercion => "coercion"
-  | .head => "head"
-  | .morphism => "morphism"
-  | .resumptionPrefix => "resumptionPrefix"
-  | .characterLiteral => "characterLiteral"
-  | .naturalLiteral => "naturalLiteral"
-  | .arrayCons => "arrayCons"
-  | .arrayNil => "arrayNil"
-  | .unitValue => "unitValue"
 
 /-- An operation of a library that a target implements by a rule of its own. -/
 inductive Primitive where
@@ -357,126 +198,206 @@ inductive Primitive where
   | characterEquals
   /-- Whether two characters differ. -/
   | characterNotEquals
+  /-- Whether two natural numbers are equal. -/
+  | naturalEquals
+  /-- Whether two natural numbers differ. -/
+  | naturalNotEquals
+  /-- Whether a natural number is less than another. -/
+  | naturalLessThan
+  /-- The sum of two natural numbers. -/
+  | naturalAdd
+  /-- The difference of two natural numbers, and 0 where the subtrahend is the greater. -/
+  | naturalSub
+  /-- The product of two natural numbers. -/
+  | naturalMul
+  /-- The lesser of two natural numbers. -/
+  | naturalMin
+  /-- The greater of two natural numbers. -/
+  | naturalMax
+  /-- The value that a function gives from an initial value at the value before and every element
+  of a list in turn, the left fold of the list. -/
+  | arrayFoldl
+  /-- The string of a string followed by a character. -/
+  | stringPush
+  /-- The quotient of two natural numbers rounded down, and 0 where the divisor is 0. -/
+  | naturalDiv
+  /-- The remainder of two natural numbers, and the dividend where the divisor is 0. -/
+  | naturalMod
+  /-- The integer of a natural number. -/
+  | integerOfNatural
+  /-- The negation of an integer. -/
+  | integerNegate
+  /-- The sum of two integers. -/
+  | integerAdd
+  /-- The difference of two integers. -/
+  | integerSub
+  /-- The product of two integers. -/
+  | integerMul
+  /-- The Euclidean quotient of two integers, and 0 where the divisor is 0. -/
+  | integerDiv
+  /-- The Euclidean remainder of two integers, never negative, and the dividend where the divisor
+  is 0. -/
+  | integerMod
+  /-- Whether two integers are equal. -/
+  | integerEquals
+  /-- Whether two integers differ. -/
+  | integerNotEquals
+  /-- Whether an integer is less than another. -/
+  | integerLessThan
+  /-- Whether an integer is at most another. -/
+  | integerLessEqual
+  /-- The lesser of two integers. -/
+  | integerMin
+  /-- The greater of two integers. -/
+  | integerMax
+  /-- The natural number of an integer, and 0 where the integer is negative. -/
+  | integerToNatural
+  /-- The absolute value of an integer, a natural number. -/
+  | integerAbsolute
+  /-- The byte of a natural number modulo $`2^{8}`. -/
+  | uint8OfNatural
+  /-- The natural number of a byte. -/
+  | uint8ToNatural
+  /-- The sum of two bytes modulo $`2^{8}`. -/
+  | uint8Add
+  /-- The difference of two bytes modulo $`2^{8}`. -/
+  | uint8Sub
+  /-- The product of two bytes modulo $`2^{8}`. -/
+  | uint8Mul
+  /-- The quotient of two bytes rounded down, and 0 where the divisor is 0. -/
+  | uint8Div
+  /-- The remainder of two bytes, and the dividend where the divisor is 0. -/
+  | uint8Mod
+  /-- The conjunction of two bytes, bit by bit. -/
+  | uint8And
+  /-- The disjunction of two bytes, bit by bit. -/
+  | uint8Or
+  /-- The exclusive or of two bytes, bit by bit. -/
+  | uint8Xor
+  /-- The complement of a byte, bit by bit. -/
+  | uint8Complement
+  /-- A byte shifted to the left by a count of bits modulo 8, modulo $`2^{8}`. -/
+  | uint8ShiftLeft
+  /-- A byte shifted to the right by a count of bits modulo 8. -/
+  | uint8ShiftRight
+  /-- Whether two bytes are equal. -/
+  | uint8Equals
+  /-- Whether two bytes differ. -/
+  | uint8NotEquals
+  /-- Whether a byte is less than another. -/
+  | uint8LessThan
+  /-- Whether a byte is at most another. -/
+  | uint8LessEqual
+  /-- The integer modulo $`2^{32}` of a byte. -/
+  | uint8ToUInt32
+  /-- The integer modulo $`2^{32}` of a natural number. -/
+  | uint32OfNatural
+  /-- The natural number of an integer modulo $`2^{32}`. -/
+  | uint32ToNatural
+  /-- The sum of two integers modulo $`2^{32}`. -/
+  | uint32Add
+  /-- The difference of two integers modulo $`2^{32}`. -/
+  | uint32Sub
+  /-- The product of two integers modulo $`2^{32}`. -/
+  | uint32Mul
+  /-- The quotient of two integers modulo $`2^{32}` rounded down, and 0 where the divisor is 0. -/
+  | uint32Div
+  /-- The remainder of two integers modulo $`2^{32}`, and the dividend where the divisor is 0. -/
+  | uint32Mod
+  /-- The conjunction of two integers modulo $`2^{32}`, bit by bit. -/
+  | uint32And
+  /-- The disjunction of two integers modulo $`2^{32}`, bit by bit. -/
+  | uint32Or
+  /-- The exclusive or of two integers modulo $`2^{32}`, bit by bit. -/
+  | uint32Xor
+  /-- The complement of an integer modulo $`2^{32}`, bit by bit. -/
+  | uint32Complement
+  /-- An integer modulo $`2^{32}` shifted to the left by a count of bits modulo 32. -/
+  | uint32ShiftLeft
+  /-- An integer modulo $`2^{32}` shifted to the right by a count of bits modulo 32. -/
+  | uint32ShiftRight
+  /-- Whether two integers modulo $`2^{32}` are equal. -/
+  | uint32Equals
+  /-- Whether two integers modulo $`2^{32}` differ. -/
+  | uint32NotEquals
+  /-- Whether an integer modulo $`2^{32}` is less than another. -/
+  | uint32LessThan
+  /-- Whether an integer modulo $`2^{32}` is at most another. -/
+  | uint32LessEqual
+  /-- The byte of an integer modulo $`2^{32}`, its remainder modulo $`2^{8}`. -/
+  | uint32ToUInt8
+  /-- The floating-point number nearest to a natural number. -/
+  | floatOfNatural
+  /-- The negation of a floating-point number. -/
+  | floatNegate
+  /-- The sum of two floating-point numbers, rounded. -/
+  | floatAdd
+  /-- The difference of two floating-point numbers, rounded. -/
+  | floatSub
+  /-- The product of two floating-point numbers, rounded. -/
+  | floatMul
+  /-- The quotient of two floating-point numbers, rounded. -/
+  | floatDiv
+  /-- Whether a floating-point number is less than another. -/
+  | floatLessThan
+  /-- Whether a floating-point number is at most another. -/
+  | floatLessEqual
+  /-- Whether two floating-point numbers are equal, which a NaN never is. -/
+  | floatEquals
+  /-- Whether two floating-point numbers differ, which a NaN always does. -/
+  | floatNotEquals
+  /-- The lesser of two floating-point numbers. -/
+  | floatMin
+  /-- The greater of two floating-point numbers. -/
+  | floatMax
+  /-- The greatest integer at most a floating-point number. -/
+  | floatFloor
+  /-- The least integer at least a floating-point number. -/
+  | floatCeil
+  /-- The integer nearest to a floating-point number, away from 0 at a tie. -/
+  | floatRound
+  /-- The square root of a floating-point number, rounded. -/
+  | floatSqrt
+  /-- The absolute value of a floating-point number. -/
+  | floatAbsolute
+  /-- The byte of a floating-point number rounded toward 0, 0 below 0 and at a NaN, and $`2^{8} - 1`
+  from $`2^{8}` on. -/
+  | floatToUInt8
+  /-- The integer modulo $`2^{32}` of a floating-point number rounded toward 0, 0 below 0 and at a
+  NaN, and $`2^{32} - 1` from $`2^{32}` on. -/
+  | floatToUInt32
+  /-- The array of bytes without elements. -/
+  | byteArrayEmpty
+  /-- The array of the bytes of an array. -/
+  | byteArrayOfArray
+  /-- The number of the bytes of an array. -/
+  | byteArraySize
+  /-- The byte of an array at an index below its size. -/
+  | byteArrayGet
+  /-- The array of bytes followed by a byte. -/
+  | byteArrayPush
+  /-- The array of bytes with the byte at an index below its size replaced. -/
+  | byteArraySet
+  /-- The array of floating-point numbers without elements. -/
+  | floatArrayEmpty
+  /-- The array of the floating-point numbers of an array. -/
+  | floatArrayOfArray
+  /-- The number of the floating-point numbers of an array. -/
+  | floatArraySize
+  /-- The floating-point number of an array at an index below its size. -/
+  | floatArrayGet
+  /-- The array of floating-point numbers followed by a floating-point number. -/
+  | floatArrayPush
+  /-- The array of floating-point numbers with the one at an index below its size replaced. -/
+  | floatArraySet
+  /-- The element of an array at an index below its size. -/
+  | arrayGet
+  /-- The option of the element of an array at an index, which holds none from the size on. -/
+  | arrayGetOption
+  /-- The number of the elements of an array. -/
+  | arraySize
   deriving Repr, DecidableEq
 
-/-- Every primitive, in the order of its declaration. -/
-def Primitive.all : List Primitive :=
-  [.rationalLiteral, .rationalNegate, .rationalAdd, .rationalSubtract, .rationalMultiply,
-    .optionSome, .optionNone, .streamMap, .sequenceMap, .streamZip, .streamCons, .streamTail,
-    .sequenceDestruct, .streamConst, .sequenceNil, .sequenceCons, .optionMap, .streamUnfold,
-    .sequenceUnfold, .sumGetRight, .sumRight, .streamMapAccum, .streamScan, .monadPure, .monadMap,
-    .monadBind, .computationFail, .monadicStreamUnfold, .monadicStreamUnfoldOption,
-    .monadicStreamMapAccum, .monadicStreamScan, .monadicStreamMap, .optionGetD, .sumMap, .sumLeft,
-    .resumptionUnfold, .monadicResumptionUnfold, .rationalDivide, .rationalQuotient,
-    .rationalMinimum, .rationalMaximum, .rationalLessThan, .rationalLessEqual, .rationalEquals,
-    .booleanOr, .booleanCond, .optionMap₂, .monadMap₂,
-    .resumptionOutputs, .monadicResumptionOutputs, .booleanTrue, .booleanFalse,
-    .stringCharacters, .stringOfCharacters, .arrayLength, .naturalLessEqual, .booleanAnd,
-    .booleanNot, .booleanImplies, .booleanExclusiveOr, .booleanEquivalent, .booleanDifference,
-    .arrayEvery,
-    .arrayContains, .arrayHead, .arrayLast, .optionAny, .arrayTakeWhile, .arrayMap,
-    .characterToUpper, .characterEquals, .characterNotEquals]
-
-/-- Gives the word that names a primitive in a rule. -/
-def Primitive.word : Primitive → String
-  | .rationalLiteral => "rationalLiteral"
-  | .rationalNegate => "rationalNegate"
-  | .rationalAdd => "rationalAdd"
-  | .rationalSubtract => "rationalSubtract"
-  | .rationalMultiply => "rationalMultiply"
-  | .optionSome => "optionSome"
-  | .optionNone => "optionNone"
-  | .streamMap => "streamMap"
-  | .sequenceMap => "sequenceMap"
-  | .streamZip => "streamZip"
-  | .streamCons => "streamCons"
-  | .streamTail => "streamTail"
-  | .sequenceDestruct => "sequenceDestruct"
-  | .streamConst => "streamConst"
-  | .sequenceNil => "sequenceNil"
-  | .sequenceCons => "sequenceCons"
-  | .optionMap => "optionMap"
-  | .streamUnfold => "streamUnfold"
-  | .sequenceUnfold => "sequenceUnfold"
-  | .sumGetRight => "sumGetRight"
-  | .sumRight => "sumRight"
-  | .streamMapAccum => "streamMapAccum"
-  | .streamScan => "streamScan"
-  | .monadPure => "monadPure"
-  | .monadMap => "monadMap"
-  | .monadBind => "monadBind"
-  | .computationFail => "computationFail"
-  | .monadicStreamUnfold => "monadicStreamUnfold"
-  | .monadicStreamUnfoldOption => "monadicStreamUnfoldOption"
-  | .monadicStreamMapAccum => "monadicStreamMapAccum"
-  | .monadicStreamScan => "monadicStreamScan"
-  | .monadicStreamMap => "monadicStreamMap"
-  | .optionGetD => "optionGetD"
-  | .sumMap => "sumMap"
-  | .sumLeft => "sumLeft"
-  | .resumptionUnfold => "resumptionUnfold"
-  | .monadicResumptionUnfold => "monadicResumptionUnfold"
-  | .rationalDivide => "rationalDivide"
-  | .rationalQuotient => "rationalQuotient"
-  | .rationalMinimum => "rationalMinimum"
-  | .rationalMaximum => "rationalMaximum"
-  | .rationalLessThan => "rationalLessThan"
-  | .rationalLessEqual => "rationalLessEqual"
-  | .rationalEquals => "rationalEquals"
-  | .booleanOr => "booleanOr"
-  | .booleanCond => "booleanCond"
-  | .optionMap₂ => "optionMap₂"
-  | .monadMap₂ => "monadMap₂"
-  | .resumptionOutputs => "resumptionOutputs"
-  | .monadicResumptionOutputs => "monadicResumptionOutputs"
-  | .booleanTrue => "booleanTrue"
-  | .booleanFalse => "booleanFalse"
-  | .stringCharacters => "stringCharacters"
-  | .stringOfCharacters => "stringOfCharacters"
-  | .arrayLength => "arrayLength"
-  | .naturalLessEqual => "naturalLessEqual"
-  | .booleanAnd => "booleanAnd"
-  | .booleanNot => "booleanNot"
-  | .booleanImplies => "booleanImplies"
-  | .booleanExclusiveOr => "booleanExclusiveOr"
-  | .booleanEquivalent => "booleanEquivalent"
-  | .booleanDifference => "booleanDifference"
-  | .arrayEvery => "arrayEvery"
-  | .arrayContains => "arrayContains"
-  | .arrayHead => "arrayHead"
-  | .arrayLast => "arrayLast"
-  | .optionAny => "optionAny"
-  | .arrayTakeWhile => "arrayTakeWhile"
-  | .arrayMap => "arrayMap"
-  | .characterToUpper => "characterToUpper"
-  | .characterEquals => "characterEquals"
-  | .characterNotEquals => "characterNotEquals"
-
-/-- A combinator of the wiring of machines, a function of the theory that the compiler of a diagram
-of signals applies to build the machine of the diagram. -/
-inductive Combinator where
-  /-- The machine that gives every input as its output. -/
-  | identity
-  /-- The machine that gives upon every input the value of a function at the input. -/
-  | ofFunction
-  /-- The machine that feeds every output of a machine into another as its input. -/
-  | series
-  /-- The machine that runs two machines side by side, each upon its part of every input. -/
-  | parallel
-  /-- The machine that feeds a part of every output of a machine back into its next input. -/
-  | feedback
-  deriving Repr, DecidableEq
-
-/-- Every combinator, in the order of its declaration. -/
-def Combinator.all : List Combinator :=
-  [.identity, .ofFunction, .series, .parallel, .feedback]
-
-/-- Gives the word that names a combinator in a rule. -/
-def Combinator.word : Combinator → String
-  | .identity => "identity"
-  | .ofFunction => "ofFunction"
-  | .series => "series"
-  | .parallel => "parallel"
-  | .feedback => "feedback"
+vocabulary Primitive
 
 end Translator.Core

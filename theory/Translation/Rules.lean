@@ -1,9 +1,11 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
+
+public import Translation.Rules.Number -- shake: keep
 
 import Aesop.BuiltinRules
 import Falkara.Presentation.Rational
@@ -22,9 +24,10 @@ arguments that an application of its constant takes.
 
 ## Implementation Notes
 
-The rules lie in one module, so the list of every constant of Lean that a translator gives a meaning
-is audited in one place, and a translator names no constant of Lean but by its rule, wherever the
-constant lies, so the module imports modules of the theory of several packages.
+The rules lie in one module and the module of the rules of the numbers that it imports, so the list
+of every constant of Lean that a translator gives a meaning is audited in one place, and a
+translator names no constant of Lean but by its rule, wherever the constant lies, so the module
+imports modules of the theory of several packages.
 
 A list and an array take the same former, as a target writes both as an array, and a list literal
 is structural, as an array literal holds the elements that the list holds.
@@ -38,10 +41,10 @@ a filename that the rules write refuse, the safe side, as a lone surrogate and a
 than one code point are no portable filename character.
 
 A decided proposition is the proposition, which has a value only where a rule gives it one, such as
-the order of the natural numbers.
-
-The arithmetic of the rational numbers holds at {name}`Rat` alone, as the operators of Lean are
-generic over their types and a target implements the arithmetic of the rational numbers alone.
+the order of the natural numbers. A choice by a decided proposition, {name}`ite`, is the choice by
+the boolean that decides it, and so is a choice whose branches take a proof of the proposition or
+of its negation, {name}`dite`, where no branch uses the proof, as the reading drops a proof that a
+branch never uses.
 
 The function that a morphism of a concrete category gives is the morphism, applied or not, as a
 morphism of the category of types is a function in every target. The morphism of the category of
@@ -97,6 +100,12 @@ translation_rule Except 2 type except
 translation_rule Id 1 type identity
 translation_rule Char 0 type character
 translation_rule Nat 0 type natural
+translation_rule Int 0 type integer
+translation_rule UInt8 0 type uint8
+translation_rule UInt32 0 type uint32
+translation_rule Float 0 type float
+translation_rule ByteArray 0 type byteArray
+translation_rule FloatArray 0 type floatArray
 
 -- The structural parts of the categories and the functors.
 translation_rule CategoryTheory.Functor 4 structural functor
@@ -126,6 +135,12 @@ translation_rule Stream'.head 2 structural head
 translation_rule Decidable.decide 2 erase 0
 translation_rule Char.ofNat 1 structural characterLiteral
 translation_rule OfNat.ofNat 3 at Nat structural naturalLiteral
+translation_rule OfNat.ofNat 3 at Int structural numeral
+translation_rule OfNat.ofNat 3 at UInt8 structural numeral
+translation_rule OfNat.ofNat 3 at UInt32 structural numeral
+translation_rule OfNat.ofNat 3 at Float structural numeral
+translation_rule OfScientific.ofScientific 5 at Float structural numeral
+translation_rule List.toArray 2 erase 1
 translation_rule List.cons 3 structural arrayCons
 translation_rule List.nil 1 structural arrayNil
 translation_rule PUnit.unit 0 structural unitValue
@@ -219,14 +234,29 @@ translation_rule Eq 3 at Rat primitive rationalEquals
 translation_rule List.all 3 primitive arrayEvery
 translation_rule List.contains 4 at String primitive arrayContains
 translation_rule List.contains 4 at Char primitive arrayContains
+translation_rule List.contains 4 at Nat primitive arrayContains
 translation_rule List.head? 2 primitive arrayHead
 translation_rule List.getLast? 2 primitive arrayLast
 translation_rule Option.any 3 primitive optionAny
 translation_rule List.takeWhile 3 primitive arrayTakeWhile
 translation_rule List.map 4 primitive arrayMap
+translation_rule List.foldl 5 primitive arrayFoldl
+translation_rule String.push 2 primitive stringPush
 translation_rule Char.toUpper 1 primitive characterToUpper
 translation_rule BEq.beq 4 at Char primitive characterEquals
 translation_rule bne 4 at Char primitive characterNotEquals
+translation_rule Eq 3 at Nat primitive naturalEquals
+translation_rule Ne 3 at Nat primitive naturalNotEquals
+translation_rule LT.lt 4 at Nat primitive naturalLessThan
+translation_rule HAdd.hAdd 6 at Nat primitive naturalAdd
+translation_rule HSub.hSub 6 at Nat primitive naturalSub
+translation_rule HMul.hMul 6 at Nat primitive naturalMul
+translation_rule Min.min 4 at Nat primitive naturalMin
+translation_rule Max.max 4 at Nat primitive naturalMax
+translation_rule ite 5 primitive booleanCond
+translation_rule dite 5 primitive booleanCond
+translation_rule GE.ge 4 unfold
+translation_rule GT.gt 4 unfold
 
 -- The combinators of the wiring of machines.
 translation_rule Falkara.Simulation.MealyMachine.identity 4 combinator identity

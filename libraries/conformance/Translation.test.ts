@@ -1147,6 +1147,25 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
+  /** Checks that `c ? a : b` is `a` where `c` holds and `b` where it does not. */
+  it('booleanCond', () => {
+    const actual = [0, 1, 2, 5].map((number: number) =>
+      number < 2
+        ? number === 0
+          ? 7
+          : number === 1
+            ? 8
+            : number
+        : 4 < number
+          ? 4 <= number
+            ? number - 4
+            : 0
+          : number + 1,
+    );
+    const expected = [7, 8, 3, 1];
+    expect(actual).toEqual(expected);
+  });
+
   /** Checks that `Option.zipWith(a, b, f)` holds `f` of the values of `a` and `b`, and none where either holds none. */
   it('optionMap₂', () => {
     const actual = Option.getOrElse(
@@ -1427,9 +1446,9 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Array.fromIterable(s)` gives the characters of a well-formed string `s`, one for every code point. */
+  /** Checks that `Array.from(s)` gives the characters of a well-formed string `s`, one for every code point. */
   it('stringCharacters', () => {
-    const actual = Array.fromIterable('a😀.');
+    const actual = globalThis.Array.from('a😀.');
     const expected = ['a', '😀', '.'];
     expect(actual).toEqual(expected);
   });
@@ -1443,7 +1462,7 @@ describe('Translation', () => {
 
   /** Checks that `xs.length` is the number of the elements of `xs`. */
   it('arrayLength', () => {
-    const actual = Array.fromIterable('a😀').length;
+    const actual = globalThis.Array.from('a😀').length;
     const expected = 2;
     expect(actual).toEqual(expected);
   });
@@ -1452,6 +1471,19 @@ describe('Translation', () => {
   it('naturalLessEqual', () => {
     const actual = [2, 3].map((number: number) => number <= 2);
     const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a <= b` holds where `a` is at most `b`. */
+  it('naturalLessEqual', () => {
+    const actual = [1, 2, 3].map(
+      (number: number): readonly [boolean, boolean] => [2 <= number, 2 < number] as const,
+    );
+    const expected = [
+      [false, false],
+      [true, false],
+      [true, true],
+    ];
     expect(actual).toEqual(expected);
   });
 
@@ -1556,9 +1588,16 @@ describe('Translation', () => {
 
   /** Checks that `xs.includes(x)` holds where `x` is an element of `xs`. */
   it('arrayContains', () => {
-    const actual = Array.fromIterable('bc').map((character: string) =>
+    const actual = globalThis.Array.from('bc').map((character: string) =>
       ['a', 'b'].includes(character),
     );
+    const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `xs.includes(x)` holds where `x` is an element of `xs`. */
+  it('arrayContains', () => {
+    const actual = [2, 3].map((number: number) => [1, 2].includes(number));
     const expected = [true, false];
     expect(actual).toEqual(expected);
   });
@@ -1599,12 +1638,15 @@ describe('Translation', () => {
     expect(actual).toEqual(expected);
   });
 
-  /** Checks that `Array.takeWhile(xs, p)` gives the elements of `xs` before the first of which `p` does not hold. */
+  /** Checks that `(<A>(values: ReadonlyArray<A>, predicate: (value: A) => boolean) => values.every(predicate) ? values : values.slice(0, values.findIndex((value) => !predicate(value))))(xs, p)` gives the elements of `xs` before the first of which `p` does not hold. */
   it('arrayTakeWhile', () => {
-    const actual = Array.takeWhile(
-      Array.fromIterable('a.b.c'),
-      (character: string) => character !== '.',
-    );
+    const actual = (<A>(values: ReadonlyArray<A>, predicate: (value: A) => boolean) =>
+      values.every(predicate)
+        ? values
+        : values.slice(
+            0,
+            values.findIndex((value) => !predicate(value)),
+          ))(globalThis.Array.from('a.b.c'), (character: string) => character !== '.');
     const expected = ['a'];
     expect(actual).toEqual(expected);
   });
@@ -1629,15 +1671,3416 @@ describe('Translation', () => {
 
   /** Checks that `a === b` holds where the characters `a` and `b` are one. */
   it('characterEquals', () => {
-    const actual = Array.fromIterable('aA').map((character: string) => character === 'a');
+    const actual = globalThis.Array.from('aA').map((character: string) => character === 'a');
     const expected = [true, false];
     expect(actual).toEqual(expected);
   });
 
   /** Checks that `a !== b` holds where the characters `a` and `b` differ. */
   it('characterNotEquals', () => {
-    const actual = Array.fromIterable('aA').map((character: string) => character !== 'a');
+    const actual = globalThis.Array.from('aA').map((character: string) => character !== 'a');
     const expected = [false, true];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a === b` holds where the numbers `a` and `b` are equal. */
+  it('naturalEquals', () => {
+    const actual = [2, 3].map((number: number) => number === 2);
+    const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a !== b` holds where the numbers `a` and `b` differ. */
+  it('naturalNotEquals', () => {
+    const actual = [2, 3].map((number: number) => number !== 2);
+    const expected = [false, true];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a < b` holds where `a` is less than `b`. */
+  it('naturalLessThan', () => {
+    const actual = [1, 2].map((number: number) => number < 2);
+    const expected = [true, false];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a < b` holds where `a` is less than `b`. */
+  it('naturalLessThan', () => {
+    const actual = [1, 2, 3].map(
+      (number: number): readonly [boolean, boolean] => [2 <= number, 2 < number] as const,
+    );
+    const expected = [
+      [false, false],
+      [true, false],
+      [true, true],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a + b` is the sum of the natural numbers `a` and `b`, exactly where the sum is below 2^53. */
+  it('naturalAdd', () => {
+    const actual = [0, 3, 4503599627370496].map((number: number) => number + 2);
+    const expected = [2, 5, 4503599627370498];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `b <= a ? a - b : 0` is the difference of the natural numbers `a` and `b`, and 0 where `b` is the greater. */
+  it('naturalSub', () => {
+    const actual = [2, 5].map((number: number) => (3 <= number ? number - 3 : 0));
+    const expected = [0, 2];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a * b` is the product of the natural numbers `a` and `b`, exactly where the product is below 2^53. */
+  it('naturalMul', () => {
+    const actual = [0, 3, 2251799813685248].map((number: number) => number * 3);
+    const expected = [0, 9, 6755399441055744];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.min(a, b)` is the lesser of the numbers `a` and `b`. */
+  it('naturalMin', () => {
+    const actual = [2, 5].map((number: number) => Math.min(number, 3));
+    const expected = [2, 3];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.max(a, b)` is the greater of the numbers `a` and `b`. */
+  it('naturalMax', () => {
+    const actual = [2, 5].map((number: number) => Math.max(number, 3));
+    const expected = [3, 5];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `xs.reduce(f, a)` gives `a` where `xs` is empty, and otherwise `f` of what the elements before the last give and the last element. */
+  it('arrayFoldl', () => {
+    const actual = [[1, 2, 3], []].map((numbers: ReadonlyArray<number>) =>
+      numbers.reduce((accumulator: number, number: number) => accumulator * 2 + number, 5),
+    );
+    const expected = [51, 5];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `s + c` is the string `s` followed by the character `c`. */
+  it('stringPush', () => {
+    const actual = ['', 'a'].map((string: string) => string + 'b');
+    const expected = ['b', 'ab'];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `b === 0 ? 0 : Math.floor(a / b)` is the quotient of the natural numbers `a` and `b` rounded down, and 0 where `b` is 0. */
+  it('naturalDiv', () => {
+    const actual = [
+      [7, 2] as const,
+      [7, 0] as const,
+      [0, 3] as const,
+      [0, 0] as const,
+      [9007199254740991, 2] as const,
+    ].map(
+      ([a, b]: readonly [number, number]): readonly [number, number] =>
+        [b === 0 ? 0 : Math.floor(a / b), b === 0 ? a : a % b] as const,
+    );
+    const expected = [
+      [3, 1],
+      [0, 7],
+      [0, 0],
+      [0, 0],
+      [4503599627370495, 1],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `b === 0 ? a : a % b` is the remainder of the natural number `a` by `b`, and `a` where `b` is 0. */
+  it('naturalMod', () => {
+    const actual = [
+      [7, 2] as const,
+      [7, 0] as const,
+      [0, 3] as const,
+      [0, 0] as const,
+      [9007199254740991, 2] as const,
+    ].map(
+      ([a, b]: readonly [number, number]): readonly [number, number] =>
+        [b === 0 ? 0 : Math.floor(a / b), b === 0 ? a : a % b] as const,
+    );
+    const expected = [
+      [3, 1],
+      [0, 7],
+      [0, 0],
+      [0, 0],
+      [4503599627370495, 1],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `0 - a` is the negation of the integer `a`, and never `-0`. */
+  it('integerNegate', () => {
+    const actual = [
+      [7, 2] as const,
+      [0 - 7, 2] as const,
+      [7, 0 - 2] as const,
+      [0 - 7, 0 - 2] as const,
+      [7, 0] as const,
+      [0, 0 - 2] as const,
+      [0 - 4, 2] as const,
+      [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
+      [0 - 9007199254740991, 0] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b + 0,
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
+      0 - a,
+    ]);
+    const expected = [
+      [9, 5, 14, 3, 1, 2, 7, -7],
+      [-5, -9, -14, -4, 1, -7, 2, 7],
+      [5, 9, -14, -3, 1, -2, 7, -7],
+      [-9, -5, 14, 4, 1, -7, -2, 7],
+      [7, 7, 0, 0, 7, 0, 7, -7],
+      [-2, 2, 0, 0, 0, -2, 0, 0],
+      [-2, -6, -8, -2, 0, -4, 2, 4],
+      [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740991, 0, 0, -9007199254740991, -9007199254740991, 0,
+        9007199254740991,
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a + b` is the sum of the integers `a` and `b`, exactly where its magnitude is below 2^53. */
+  it('integerAdd', () => {
+    const actual = [
+      [7, 2] as const,
+      [0 - 7, 2] as const,
+      [7, 0 - 2] as const,
+      [0 - 7, 0 - 2] as const,
+      [7, 0] as const,
+      [0, 0 - 2] as const,
+      [0 - 4, 2] as const,
+      [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
+      [0 - 9007199254740991, 0] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b + 0,
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
+      0 - a,
+    ]);
+    const expected = [
+      [9, 5, 14, 3, 1, 2, 7, -7],
+      [-5, -9, -14, -4, 1, -7, 2, 7],
+      [5, 9, -14, -3, 1, -2, 7, -7],
+      [-9, -5, 14, 4, 1, -7, -2, 7],
+      [7, 7, 0, 0, 7, 0, 7, -7],
+      [-2, 2, 0, 0, 0, -2, 0, 0],
+      [-2, -6, -8, -2, 0, -4, 2, 4],
+      [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740991, 0, 0, -9007199254740991, -9007199254740991, 0,
+        9007199254740991,
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a - b` is the difference of the integers `a` and `b`, exactly where its magnitude is below 2^53. */
+  it('integerSub', () => {
+    const actual = [
+      [7, 2] as const,
+      [0 - 7, 2] as const,
+      [7, 0 - 2] as const,
+      [0 - 7, 0 - 2] as const,
+      [7, 0] as const,
+      [0, 0 - 2] as const,
+      [0 - 4, 2] as const,
+      [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
+      [0 - 9007199254740991, 0] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b + 0,
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
+      0 - a,
+    ]);
+    const expected = [
+      [9, 5, 14, 3, 1, 2, 7, -7],
+      [-5, -9, -14, -4, 1, -7, 2, 7],
+      [5, 9, -14, -3, 1, -2, 7, -7],
+      [-9, -5, 14, 4, 1, -7, -2, 7],
+      [7, 7, 0, 0, 7, 0, 7, -7],
+      [-2, 2, 0, 0, 0, -2, 0, 0],
+      [-2, -6, -8, -2, 0, -4, 2, 4],
+      [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740991, 0, 0, -9007199254740991, -9007199254740991, 0,
+        9007199254740991,
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a * b + 0` is the product of the integers `a` and `b`, and never `-0`, exactly where its magnitude is below 2^53. */
+  it('integerMul', () => {
+    const actual = [
+      [7, 2] as const,
+      [0 - 7, 2] as const,
+      [7, 0 - 2] as const,
+      [0 - 7, 0 - 2] as const,
+      [7, 0] as const,
+      [0, 0 - 2] as const,
+      [0 - 4, 2] as const,
+      [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
+      [0 - 9007199254740991, 0] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b + 0,
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
+      0 - a,
+    ]);
+    const expected = [
+      [9, 5, 14, 3, 1, 2, 7, -7],
+      [-5, -9, -14, -4, 1, -7, 2, 7],
+      [5, 9, -14, -3, 1, -2, 7, -7],
+      [-9, -5, 14, 4, 1, -7, -2, 7],
+      [7, 7, 0, 0, 7, 0, 7, -7],
+      [-2, 2, 0, 0, 0, -2, 0, 0],
+      [-2, -6, -8, -2, 0, -4, 2, 4],
+      [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740991, 0, 0, -9007199254740991, -9007199254740991, 0,
+        9007199254740991,
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0` is the Euclidean quotient of the integers `a` and `b`, and 0 where `b` is 0. */
+  it('integerDiv', () => {
+    const actual = [
+      [7, 2] as const,
+      [0 - 7, 2] as const,
+      [7, 0 - 2] as const,
+      [0 - 7, 0 - 2] as const,
+      [7, 0] as const,
+      [0, 0 - 2] as const,
+      [0 - 4, 2] as const,
+      [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
+      [0 - 9007199254740991, 0] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b + 0,
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
+      0 - a,
+    ]);
+    const expected = [
+      [9, 5, 14, 3, 1, 2, 7, -7],
+      [-5, -9, -14, -4, 1, -7, 2, 7],
+      [5, 9, -14, -3, 1, -2, 7, -7],
+      [-9, -5, 14, 4, 1, -7, -2, 7],
+      [7, 7, 0, 0, 7, 0, 7, -7],
+      [-2, 2, 0, 0, 0, -2, 0, 0],
+      [-2, -6, -8, -2, 0, -4, 2, 4],
+      [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740991, 0, 0, -9007199254740991, -9007199254740991, 0,
+        9007199254740991,
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `b === 0 ? a : a % b < 0 ? a % b + Math.abs(b) : a % b + 0` is the Euclidean remainder of the integer `a` by `b`, and `a` where `b` is 0. */
+  it('integerMod', () => {
+    const actual = [
+      [7, 2] as const,
+      [0 - 7, 2] as const,
+      [7, 0 - 2] as const,
+      [0 - 7, 0 - 2] as const,
+      [7, 0] as const,
+      [0, 0 - 2] as const,
+      [0 - 4, 2] as const,
+      [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
+      [0 - 9007199254740991, 0] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b + 0,
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
+      0 - a,
+    ]);
+    const expected = [
+      [9, 5, 14, 3, 1, 2, 7, -7],
+      [-5, -9, -14, -4, 1, -7, 2, 7],
+      [5, 9, -14, -3, 1, -2, 7, -7],
+      [-9, -5, 14, 4, 1, -7, -2, 7],
+      [7, 7, 0, 0, 7, 0, 7, -7],
+      [-2, 2, 0, 0, 0, -2, 0, 0],
+      [-2, -6, -8, -2, 0, -4, 2, 4],
+      [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740991, 0, 0, -9007199254740991, -9007199254740991, 0,
+        9007199254740991,
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a === b` holds where the numbers `a` and `b` are equal. */
+  it('integerEquals', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [0 - 3, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, true, true],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a !== b` holds where the numbers `a` and `b` differ. */
+  it('integerNotEquals', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [0 - 3, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, true, true],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a < b` holds where `a` is less than `b`. */
+  it('integerLessThan', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [0 - 3, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, true, true],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a <= b` holds where `a` is at most `b`. */
+  it('integerLessEqual', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [0 - 3, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, true, true],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.min(a, b)` is the lesser of the numbers `a` and `b`. */
+  it('integerMin', () => {
+    const actual = [
+      [7, 2] as const,
+      [0 - 7, 2] as const,
+      [7, 0 - 2] as const,
+      [0 - 7, 0 - 2] as const,
+      [7, 0] as const,
+      [0, 0 - 2] as const,
+      [0 - 4, 2] as const,
+      [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
+      [0 - 9007199254740991, 0] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b + 0,
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
+      0 - a,
+    ]);
+    const expected = [
+      [9, 5, 14, 3, 1, 2, 7, -7],
+      [-5, -9, -14, -4, 1, -7, 2, 7],
+      [5, 9, -14, -3, 1, -2, 7, -7],
+      [-9, -5, 14, 4, 1, -7, -2, 7],
+      [7, 7, 0, 0, 7, 0, 7, -7],
+      [-2, 2, 0, 0, 0, -2, 0, 0],
+      [-2, -6, -8, -2, 0, -4, 2, 4],
+      [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740991, 0, 0, -9007199254740991, -9007199254740991, 0,
+        9007199254740991,
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.max(a, b)` is the greater of the numbers `a` and `b`. */
+  it('integerMax', () => {
+    const actual = [
+      [7, 2] as const,
+      [0 - 7, 2] as const,
+      [7, 0 - 2] as const,
+      [0 - 7, 0 - 2] as const,
+      [7, 0] as const,
+      [0, 0 - 2] as const,
+      [0 - 4, 2] as const,
+      [0 - 4, 0 - 2] as const,
+      [9007199254740990, 1] as const,
+      [0 - 9007199254740990, 0 - 1] as const,
+      [0 - 9007199254740991, 0] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b + 0,
+      0 < b ? Math.floor(a / b) : b < 0 ? Math.ceil(a / b) + 0 : 0,
+      b === 0 ? a : a % b < 0 ? (a % b) + Math.abs(b) : (a % b) + 0,
+      Math.min(a, b),
+      Math.max(a, b),
+      0 - a,
+    ]);
+    const expected = [
+      [9, 5, 14, 3, 1, 2, 7, -7],
+      [-5, -9, -14, -4, 1, -7, 2, 7],
+      [5, 9, -14, -3, 1, -2, 7, -7],
+      [-9, -5, 14, 4, 1, -7, -2, 7],
+      [7, 7, 0, 0, 7, 0, 7, -7],
+      [-2, 2, 0, 0, 0, -2, 0, 0],
+      [-2, -6, -8, -2, 0, -4, 2, 4],
+      [-6, -2, 8, 2, 0, -4, -2, 4],
+      [
+        9007199254740991, 9007199254740989, 9007199254740990, 9007199254740990, 0, 1,
+        9007199254740990, -9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740989, 9007199254740990, 9007199254740990, 0,
+        -9007199254740990, -1, 9007199254740990,
+      ],
+      [
+        -9007199254740991, -9007199254740991, 0, 0, -9007199254740991, -9007199254740991, 0,
+        9007199254740991,
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `0 < a ? a : 0` is the integer `a` where it is positive, and 0 otherwise. */
+  it('integerToNatural', () => {
+    const actual = [0 - 3, 0, 4, 5, 6].map(
+      (a: number): readonly [number, number] => [0 < a ? a : 0, Math.abs(a)] as const,
+    );
+    const expected = [
+      [0, 3],
+      [0, 0],
+      [4, 4],
+      [5, 5],
+      [6, 6],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.abs(a)` is the absolute value of the integer `a`. */
+  it('integerAbsolute', () => {
+    const actual = [0 - 3, 0, 4, 5, 6].map(
+      (a: number): readonly [number, number] => [0 < a ? a : 0, Math.abs(a)] as const,
+    );
+    const expected = [
+      [0, 3],
+      [0, 0],
+      [4, 4],
+      [5, 5],
+      [6, 6],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a & 255` is the remainder of the number `a` by 2^8. */
+  it('uint8OfNatural', () => {
+    const actual = [0, 255, 256, 4294967301].map((number: number) => [
+      number & 255,
+      number & 255,
+      number >>> 0,
+      (number >>> 0) & 255,
+    ]);
+    const expected = [
+      [0, 0, 0, 0],
+      [255, 255, 255, 255],
+      [0, 0, 256, 0],
+      [5, 5, 5, 5],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a + b) & 255` is the sum of `a` and `b` modulo 2^8. */
+  it('uint8Add', () => {
+    const actual = [
+      [200, 100] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [0, 1] as const,
+      [255, 8] as const,
+      [255, 255] as const,
+      [44, 9] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) & 255,
+      (a - b) & 255,
+      (a * b) & 255,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      a & b,
+      a | b,
+      a ^ b,
+      (a << (b & 7)) & 255,
+      a >>> (b & 7),
+      a ^ 255,
+    ]);
+    const expected = [
+      [44, 100, 32, 2, 0, 64, 236, 172, 128, 12, 55],
+      [8, 254, 15, 0, 3, 1, 7, 6, 96, 0, 252],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 248],
+      [1, 255, 0, 0, 0, 0, 1, 1, 0, 0, 255],
+      [7, 247, 248, 31, 7, 8, 255, 247, 255, 255, 0],
+      [254, 0, 1, 1, 0, 255, 255, 0, 128, 1, 0],
+      [53, 35, 140, 4, 8, 8, 45, 37, 88, 22, 211],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a - b) & 255` is the difference of `a` and `b` modulo 2^8. */
+  it('uint8Sub', () => {
+    const actual = [
+      [200, 100] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [0, 1] as const,
+      [255, 8] as const,
+      [255, 255] as const,
+      [44, 9] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) & 255,
+      (a - b) & 255,
+      (a * b) & 255,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      a & b,
+      a | b,
+      a ^ b,
+      (a << (b & 7)) & 255,
+      a >>> (b & 7),
+      a ^ 255,
+    ]);
+    const expected = [
+      [44, 100, 32, 2, 0, 64, 236, 172, 128, 12, 55],
+      [8, 254, 15, 0, 3, 1, 7, 6, 96, 0, 252],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 248],
+      [1, 255, 0, 0, 0, 0, 1, 1, 0, 0, 255],
+      [7, 247, 248, 31, 7, 8, 255, 247, 255, 255, 0],
+      [254, 0, 1, 1, 0, 255, 255, 0, 128, 1, 0],
+      [53, 35, 140, 4, 8, 8, 45, 37, 88, 22, 211],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a * b) & 255` is the product of `a` and `b` modulo 2^8. */
+  it('uint8Mul', () => {
+    const actual = [
+      [200, 100] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [0, 1] as const,
+      [255, 8] as const,
+      [255, 255] as const,
+      [44, 9] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) & 255,
+      (a - b) & 255,
+      (a * b) & 255,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      a & b,
+      a | b,
+      a ^ b,
+      (a << (b & 7)) & 255,
+      a >>> (b & 7),
+      a ^ 255,
+    ]);
+    const expected = [
+      [44, 100, 32, 2, 0, 64, 236, 172, 128, 12, 55],
+      [8, 254, 15, 0, 3, 1, 7, 6, 96, 0, 252],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 248],
+      [1, 255, 0, 0, 0, 0, 1, 1, 0, 0, 255],
+      [7, 247, 248, 31, 7, 8, 255, 247, 255, 255, 0],
+      [254, 0, 1, 1, 0, 255, 255, 0, 128, 1, 0],
+      [53, 35, 140, 4, 8, 8, 45, 37, 88, 22, 211],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a / b) >>> 0` is the quotient of `a` and `b` rounded down, and 0 where `b` is 0. */
+  it('uint8Div', () => {
+    const actual = [
+      [200, 100] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [0, 1] as const,
+      [255, 8] as const,
+      [255, 255] as const,
+      [44, 9] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) & 255,
+      (a - b) & 255,
+      (a * b) & 255,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      a & b,
+      a | b,
+      a ^ b,
+      (a << (b & 7)) & 255,
+      a >>> (b & 7),
+      a ^ 255,
+    ]);
+    const expected = [
+      [44, 100, 32, 2, 0, 64, 236, 172, 128, 12, 55],
+      [8, 254, 15, 0, 3, 1, 7, 6, 96, 0, 252],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 248],
+      [1, 255, 0, 0, 0, 0, 1, 1, 0, 0, 255],
+      [7, 247, 248, 31, 7, 8, 255, 247, 255, 255, 0],
+      [254, 0, 1, 1, 0, 255, 255, 0, 128, 1, 0],
+      [53, 35, 140, 4, 8, 8, 45, 37, 88, 22, 211],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `b === 0 ? a : a % b` is the remainder of `a` by `b`, and `a` where `b` is 0. */
+  it('uint8Mod', () => {
+    const actual = [
+      [200, 100] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [0, 1] as const,
+      [255, 8] as const,
+      [255, 255] as const,
+      [44, 9] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) & 255,
+      (a - b) & 255,
+      (a * b) & 255,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      a & b,
+      a | b,
+      a ^ b,
+      (a << (b & 7)) & 255,
+      a >>> (b & 7),
+      a ^ 255,
+    ]);
+    const expected = [
+      [44, 100, 32, 2, 0, 64, 236, 172, 128, 12, 55],
+      [8, 254, 15, 0, 3, 1, 7, 6, 96, 0, 252],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 248],
+      [1, 255, 0, 0, 0, 0, 1, 1, 0, 0, 255],
+      [7, 247, 248, 31, 7, 8, 255, 247, 255, 255, 0],
+      [254, 0, 1, 1, 0, 255, 255, 0, 128, 1, 0],
+      [53, 35, 140, 4, 8, 8, 45, 37, 88, 22, 211],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a & b` is the conjunction of `a` and `b`, bit by bit. */
+  it('uint8And', () => {
+    const actual = [
+      [200, 100] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [0, 1] as const,
+      [255, 8] as const,
+      [255, 255] as const,
+      [44, 9] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) & 255,
+      (a - b) & 255,
+      (a * b) & 255,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      a & b,
+      a | b,
+      a ^ b,
+      (a << (b & 7)) & 255,
+      a >>> (b & 7),
+      a ^ 255,
+    ]);
+    const expected = [
+      [44, 100, 32, 2, 0, 64, 236, 172, 128, 12, 55],
+      [8, 254, 15, 0, 3, 1, 7, 6, 96, 0, 252],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 248],
+      [1, 255, 0, 0, 0, 0, 1, 1, 0, 0, 255],
+      [7, 247, 248, 31, 7, 8, 255, 247, 255, 255, 0],
+      [254, 0, 1, 1, 0, 255, 255, 0, 128, 1, 0],
+      [53, 35, 140, 4, 8, 8, 45, 37, 88, 22, 211],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a | b` is the disjunction of `a` and `b`, bit by bit. */
+  it('uint8Or', () => {
+    const actual = [
+      [200, 100] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [0, 1] as const,
+      [255, 8] as const,
+      [255, 255] as const,
+      [44, 9] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) & 255,
+      (a - b) & 255,
+      (a * b) & 255,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      a & b,
+      a | b,
+      a ^ b,
+      (a << (b & 7)) & 255,
+      a >>> (b & 7),
+      a ^ 255,
+    ]);
+    const expected = [
+      [44, 100, 32, 2, 0, 64, 236, 172, 128, 12, 55],
+      [8, 254, 15, 0, 3, 1, 7, 6, 96, 0, 252],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 248],
+      [1, 255, 0, 0, 0, 0, 1, 1, 0, 0, 255],
+      [7, 247, 248, 31, 7, 8, 255, 247, 255, 255, 0],
+      [254, 0, 1, 1, 0, 255, 255, 0, 128, 1, 0],
+      [53, 35, 140, 4, 8, 8, 45, 37, 88, 22, 211],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a ^ b` is the exclusive or of `a` and `b`, bit by bit. */
+  it('uint8Xor', () => {
+    const actual = [
+      [200, 100] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [0, 1] as const,
+      [255, 8] as const,
+      [255, 255] as const,
+      [44, 9] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) & 255,
+      (a - b) & 255,
+      (a * b) & 255,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      a & b,
+      a | b,
+      a ^ b,
+      (a << (b & 7)) & 255,
+      a >>> (b & 7),
+      a ^ 255,
+    ]);
+    const expected = [
+      [44, 100, 32, 2, 0, 64, 236, 172, 128, 12, 55],
+      [8, 254, 15, 0, 3, 1, 7, 6, 96, 0, 252],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 248],
+      [1, 255, 0, 0, 0, 0, 1, 1, 0, 0, 255],
+      [7, 247, 248, 31, 7, 8, 255, 247, 255, 255, 0],
+      [254, 0, 1, 1, 0, 255, 255, 0, 128, 1, 0],
+      [53, 35, 140, 4, 8, 8, 45, 37, 88, 22, 211],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a ^ 255` is the complement of `a`, bit by bit. */
+  it('uint8Complement', () => {
+    const actual = [
+      [200, 100] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [0, 1] as const,
+      [255, 8] as const,
+      [255, 255] as const,
+      [44, 9] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) & 255,
+      (a - b) & 255,
+      (a * b) & 255,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      a & b,
+      a | b,
+      a ^ b,
+      (a << (b & 7)) & 255,
+      a >>> (b & 7),
+      a ^ 255,
+    ]);
+    const expected = [
+      [44, 100, 32, 2, 0, 64, 236, 172, 128, 12, 55],
+      [8, 254, 15, 0, 3, 1, 7, 6, 96, 0, 252],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 248],
+      [1, 255, 0, 0, 0, 0, 1, 1, 0, 0, 255],
+      [7, 247, 248, 31, 7, 8, 255, 247, 255, 255, 0],
+      [254, 0, 1, 1, 0, 255, 255, 0, 128, 1, 0],
+      [53, 35, 140, 4, 8, 8, 45, 37, 88, 22, 211],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a << (b & 7)) & 255` is `a` shifted to the left by `b` modulo 8, modulo 2^8. */
+  it('uint8ShiftLeft', () => {
+    const actual = [
+      [200, 100] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [0, 1] as const,
+      [255, 8] as const,
+      [255, 255] as const,
+      [44, 9] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) & 255,
+      (a - b) & 255,
+      (a * b) & 255,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      a & b,
+      a | b,
+      a ^ b,
+      (a << (b & 7)) & 255,
+      a >>> (b & 7),
+      a ^ 255,
+    ]);
+    const expected = [
+      [44, 100, 32, 2, 0, 64, 236, 172, 128, 12, 55],
+      [8, 254, 15, 0, 3, 1, 7, 6, 96, 0, 252],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 248],
+      [1, 255, 0, 0, 0, 0, 1, 1, 0, 0, 255],
+      [7, 247, 248, 31, 7, 8, 255, 247, 255, 255, 0],
+      [254, 0, 1, 1, 0, 255, 255, 0, 128, 1, 0],
+      [53, 35, 140, 4, 8, 8, 45, 37, 88, 22, 211],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a >>> (b & 7)` is `a` shifted to the right by `b` modulo 8. */
+  it('uint8ShiftRight', () => {
+    const actual = [
+      [200, 100] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [0, 1] as const,
+      [255, 8] as const,
+      [255, 255] as const,
+      [44, 9] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) & 255,
+      (a - b) & 255,
+      (a * b) & 255,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      a & b,
+      a | b,
+      a ^ b,
+      (a << (b & 7)) & 255,
+      a >>> (b & 7),
+      a ^ 255,
+    ]);
+    const expected = [
+      [44, 100, 32, 2, 0, 64, 236, 172, 128, 12, 55],
+      [8, 254, 15, 0, 3, 1, 7, 6, 96, 0, 252],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 248],
+      [1, 255, 0, 0, 0, 0, 1, 1, 0, 0, 255],
+      [7, 247, 248, 31, 7, 8, 255, 247, 255, 255, 0],
+      [254, 0, 1, 1, 0, 255, 255, 0, 128, 1, 0],
+      [53, 35, 140, 4, 8, 8, 45, 37, 88, 22, 211],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a === b` holds where the numbers `a` and `b` are equal. */
+  it('uint8Equals', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [200, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, false, false],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a !== b` holds where the numbers `a` and `b` differ. */
+  it('uint8NotEquals', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [200, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, false, false],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a < b` holds where `a` is less than `b`. */
+  it('uint8LessThan', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [200, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, false, false],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a <= b` holds where `a` is at most `b`. */
+  it('uint8LessEqual', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [200, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, false, false],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a >>> 0` is the remainder of the number `a` by 2^32. */
+  it('uint32OfNatural', () => {
+    const actual = [0, 255, 256, 4294967301].map((number: number) => [
+      number & 255,
+      number & 255,
+      number >>> 0,
+      (number >>> 0) & 255,
+    ]);
+    const expected = [
+      [0, 0, 0, 0],
+      [255, 255, 255, 255],
+      [0, 0, 256, 0],
+      [5, 5, 5, 5],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a + b) >>> 0` is the sum of `a` and `b` modulo 2^32. */
+  it('uint32Add', () => {
+    const actual = [
+      [4000000000, 500000000] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [65537, 65537] as const,
+      [4294967295, 4294967295] as const,
+      [1, 33] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) >>> 0,
+      (a - b) >>> 0,
+      Math.imul(a, b) >>> 0,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      (a & b) >>> 0,
+      (a | b) >>> 0,
+      (a ^ b) >>> 0,
+      (a << b) >>> 0,
+      a >>> b,
+      ~a >>> 0,
+    ]);
+    const expected = [
+      [
+        205032704, 3500000000, 1321730048, 8, 0, 206118912, 4293881088, 4087762176, 4000000000,
+        4000000000, 294967295,
+      ],
+      [8, 4294967294, 15, 0, 3, 1, 7, 6, 96, 0, 4294967292],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 4294967288],
+      [131074, 0, 131073, 1, 0, 65537, 65537, 0, 131074, 32768, 4294901758],
+      [4294967294, 0, 1, 1, 0, 4294967295, 4294967295, 0, 2147483648, 1, 0],
+      [34, 4294967264, 33, 0, 1, 1, 33, 32, 2, 0, 4294967294],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a - b) >>> 0` is the difference of `a` and `b` modulo 2^32. */
+  it('uint32Sub', () => {
+    const actual = [
+      [4000000000, 500000000] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [65537, 65537] as const,
+      [4294967295, 4294967295] as const,
+      [1, 33] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) >>> 0,
+      (a - b) >>> 0,
+      Math.imul(a, b) >>> 0,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      (a & b) >>> 0,
+      (a | b) >>> 0,
+      (a ^ b) >>> 0,
+      (a << b) >>> 0,
+      a >>> b,
+      ~a >>> 0,
+    ]);
+    const expected = [
+      [
+        205032704, 3500000000, 1321730048, 8, 0, 206118912, 4293881088, 4087762176, 4000000000,
+        4000000000, 294967295,
+      ],
+      [8, 4294967294, 15, 0, 3, 1, 7, 6, 96, 0, 4294967292],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 4294967288],
+      [131074, 0, 131073, 1, 0, 65537, 65537, 0, 131074, 32768, 4294901758],
+      [4294967294, 0, 1, 1, 0, 4294967295, 4294967295, 0, 2147483648, 1, 0],
+      [34, 4294967264, 33, 0, 1, 1, 33, 32, 2, 0, 4294967294],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.imul(a, b) >>> 0` is the product of `a` and `b` modulo 2^32. */
+  it('uint32Mul', () => {
+    const actual = [
+      [4000000000, 500000000] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [65537, 65537] as const,
+      [4294967295, 4294967295] as const,
+      [1, 33] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) >>> 0,
+      (a - b) >>> 0,
+      Math.imul(a, b) >>> 0,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      (a & b) >>> 0,
+      (a | b) >>> 0,
+      (a ^ b) >>> 0,
+      (a << b) >>> 0,
+      a >>> b,
+      ~a >>> 0,
+    ]);
+    const expected = [
+      [
+        205032704, 3500000000, 1321730048, 8, 0, 206118912, 4293881088, 4087762176, 4000000000,
+        4000000000, 294967295,
+      ],
+      [8, 4294967294, 15, 0, 3, 1, 7, 6, 96, 0, 4294967292],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 4294967288],
+      [131074, 0, 131073, 1, 0, 65537, 65537, 0, 131074, 32768, 4294901758],
+      [4294967294, 0, 1, 1, 0, 4294967295, 4294967295, 0, 2147483648, 1, 0],
+      [34, 4294967264, 33, 0, 1, 1, 33, 32, 2, 0, 4294967294],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a / b) >>> 0` is the quotient of `a` and `b` rounded down, and 0 where `b` is 0. */
+  it('uint32Div', () => {
+    const actual = [
+      [4000000000, 500000000] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [65537, 65537] as const,
+      [4294967295, 4294967295] as const,
+      [1, 33] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) >>> 0,
+      (a - b) >>> 0,
+      Math.imul(a, b) >>> 0,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      (a & b) >>> 0,
+      (a | b) >>> 0,
+      (a ^ b) >>> 0,
+      (a << b) >>> 0,
+      a >>> b,
+      ~a >>> 0,
+    ]);
+    const expected = [
+      [
+        205032704, 3500000000, 1321730048, 8, 0, 206118912, 4293881088, 4087762176, 4000000000,
+        4000000000, 294967295,
+      ],
+      [8, 4294967294, 15, 0, 3, 1, 7, 6, 96, 0, 4294967292],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 4294967288],
+      [131074, 0, 131073, 1, 0, 65537, 65537, 0, 131074, 32768, 4294901758],
+      [4294967294, 0, 1, 1, 0, 4294967295, 4294967295, 0, 2147483648, 1, 0],
+      [34, 4294967264, 33, 0, 1, 1, 33, 32, 2, 0, 4294967294],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `b === 0 ? a : a % b` is the remainder of `a` by `b`, and `a` where `b` is 0. */
+  it('uint32Mod', () => {
+    const actual = [
+      [4000000000, 500000000] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [65537, 65537] as const,
+      [4294967295, 4294967295] as const,
+      [1, 33] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) >>> 0,
+      (a - b) >>> 0,
+      Math.imul(a, b) >>> 0,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      (a & b) >>> 0,
+      (a | b) >>> 0,
+      (a ^ b) >>> 0,
+      (a << b) >>> 0,
+      a >>> b,
+      ~a >>> 0,
+    ]);
+    const expected = [
+      [
+        205032704, 3500000000, 1321730048, 8, 0, 206118912, 4293881088, 4087762176, 4000000000,
+        4000000000, 294967295,
+      ],
+      [8, 4294967294, 15, 0, 3, 1, 7, 6, 96, 0, 4294967292],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 4294967288],
+      [131074, 0, 131073, 1, 0, 65537, 65537, 0, 131074, 32768, 4294901758],
+      [4294967294, 0, 1, 1, 0, 4294967295, 4294967295, 0, 2147483648, 1, 0],
+      [34, 4294967264, 33, 0, 1, 1, 33, 32, 2, 0, 4294967294],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a & b) >>> 0` is the conjunction of `a` and `b`, bit by bit. */
+  it('uint32And', () => {
+    const actual = [
+      [4000000000, 500000000] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [65537, 65537] as const,
+      [4294967295, 4294967295] as const,
+      [1, 33] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) >>> 0,
+      (a - b) >>> 0,
+      Math.imul(a, b) >>> 0,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      (a & b) >>> 0,
+      (a | b) >>> 0,
+      (a ^ b) >>> 0,
+      (a << b) >>> 0,
+      a >>> b,
+      ~a >>> 0,
+    ]);
+    const expected = [
+      [
+        205032704, 3500000000, 1321730048, 8, 0, 206118912, 4293881088, 4087762176, 4000000000,
+        4000000000, 294967295,
+      ],
+      [8, 4294967294, 15, 0, 3, 1, 7, 6, 96, 0, 4294967292],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 4294967288],
+      [131074, 0, 131073, 1, 0, 65537, 65537, 0, 131074, 32768, 4294901758],
+      [4294967294, 0, 1, 1, 0, 4294967295, 4294967295, 0, 2147483648, 1, 0],
+      [34, 4294967264, 33, 0, 1, 1, 33, 32, 2, 0, 4294967294],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a | b) >>> 0` is the disjunction of `a` and `b`, bit by bit. */
+  it('uint32Or', () => {
+    const actual = [
+      [4000000000, 500000000] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [65537, 65537] as const,
+      [4294967295, 4294967295] as const,
+      [1, 33] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) >>> 0,
+      (a - b) >>> 0,
+      Math.imul(a, b) >>> 0,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      (a & b) >>> 0,
+      (a | b) >>> 0,
+      (a ^ b) >>> 0,
+      (a << b) >>> 0,
+      a >>> b,
+      ~a >>> 0,
+    ]);
+    const expected = [
+      [
+        205032704, 3500000000, 1321730048, 8, 0, 206118912, 4293881088, 4087762176, 4000000000,
+        4000000000, 294967295,
+      ],
+      [8, 4294967294, 15, 0, 3, 1, 7, 6, 96, 0, 4294967292],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 4294967288],
+      [131074, 0, 131073, 1, 0, 65537, 65537, 0, 131074, 32768, 4294901758],
+      [4294967294, 0, 1, 1, 0, 4294967295, 4294967295, 0, 2147483648, 1, 0],
+      [34, 4294967264, 33, 0, 1, 1, 33, 32, 2, 0, 4294967294],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a ^ b) >>> 0` is the exclusive or of `a` and `b`, bit by bit. */
+  it('uint32Xor', () => {
+    const actual = [
+      [4000000000, 500000000] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [65537, 65537] as const,
+      [4294967295, 4294967295] as const,
+      [1, 33] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) >>> 0,
+      (a - b) >>> 0,
+      Math.imul(a, b) >>> 0,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      (a & b) >>> 0,
+      (a | b) >>> 0,
+      (a ^ b) >>> 0,
+      (a << b) >>> 0,
+      a >>> b,
+      ~a >>> 0,
+    ]);
+    const expected = [
+      [
+        205032704, 3500000000, 1321730048, 8, 0, 206118912, 4293881088, 4087762176, 4000000000,
+        4000000000, 294967295,
+      ],
+      [8, 4294967294, 15, 0, 3, 1, 7, 6, 96, 0, 4294967292],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 4294967288],
+      [131074, 0, 131073, 1, 0, 65537, 65537, 0, 131074, 32768, 4294901758],
+      [4294967294, 0, 1, 1, 0, 4294967295, 4294967295, 0, 2147483648, 1, 0],
+      [34, 4294967264, 33, 0, 1, 1, 33, 32, 2, 0, 4294967294],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `~a >>> 0` is the complement of `a`, bit by bit. */
+  it('uint32Complement', () => {
+    const actual = [
+      [4000000000, 500000000] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [65537, 65537] as const,
+      [4294967295, 4294967295] as const,
+      [1, 33] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) >>> 0,
+      (a - b) >>> 0,
+      Math.imul(a, b) >>> 0,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      (a & b) >>> 0,
+      (a | b) >>> 0,
+      (a ^ b) >>> 0,
+      (a << b) >>> 0,
+      a >>> b,
+      ~a >>> 0,
+    ]);
+    const expected = [
+      [
+        205032704, 3500000000, 1321730048, 8, 0, 206118912, 4293881088, 4087762176, 4000000000,
+        4000000000, 294967295,
+      ],
+      [8, 4294967294, 15, 0, 3, 1, 7, 6, 96, 0, 4294967292],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 4294967288],
+      [131074, 0, 131073, 1, 0, 65537, 65537, 0, 131074, 32768, 4294901758],
+      [4294967294, 0, 1, 1, 0, 4294967295, 4294967295, 0, 2147483648, 1, 0],
+      [34, 4294967264, 33, 0, 1, 1, 33, 32, 2, 0, 4294967294],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `(a << b) >>> 0` is `a` shifted to the left by `b` modulo 32, modulo 2^32. */
+  it('uint32ShiftLeft', () => {
+    const actual = [
+      [4000000000, 500000000] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [65537, 65537] as const,
+      [4294967295, 4294967295] as const,
+      [1, 33] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) >>> 0,
+      (a - b) >>> 0,
+      Math.imul(a, b) >>> 0,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      (a & b) >>> 0,
+      (a | b) >>> 0,
+      (a ^ b) >>> 0,
+      (a << b) >>> 0,
+      a >>> b,
+      ~a >>> 0,
+    ]);
+    const expected = [
+      [
+        205032704, 3500000000, 1321730048, 8, 0, 206118912, 4293881088, 4087762176, 4000000000,
+        4000000000, 294967295,
+      ],
+      [8, 4294967294, 15, 0, 3, 1, 7, 6, 96, 0, 4294967292],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 4294967288],
+      [131074, 0, 131073, 1, 0, 65537, 65537, 0, 131074, 32768, 4294901758],
+      [4294967294, 0, 1, 1, 0, 4294967295, 4294967295, 0, 2147483648, 1, 0],
+      [34, 4294967264, 33, 0, 1, 1, 33, 32, 2, 0, 4294967294],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a >>> b` is `a` shifted to the right by `b` modulo 32. */
+  it('uint32ShiftRight', () => {
+    const actual = [
+      [4000000000, 500000000] as const,
+      [3, 5] as const,
+      [7, 0] as const,
+      [65537, 65537] as const,
+      [4294967295, 4294967295] as const,
+      [1, 33] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      (a + b) >>> 0,
+      (a - b) >>> 0,
+      Math.imul(a, b) >>> 0,
+      (a / b) >>> 0,
+      b === 0 ? a : a % b,
+      (a & b) >>> 0,
+      (a | b) >>> 0,
+      (a ^ b) >>> 0,
+      (a << b) >>> 0,
+      a >>> b,
+      ~a >>> 0,
+    ]);
+    const expected = [
+      [
+        205032704, 3500000000, 1321730048, 8, 0, 206118912, 4293881088, 4087762176, 4000000000,
+        4000000000, 294967295,
+      ],
+      [8, 4294967294, 15, 0, 3, 1, 7, 6, 96, 0, 4294967292],
+      [7, 7, 0, 0, 7, 0, 7, 7, 7, 7, 4294967288],
+      [131074, 0, 131073, 1, 0, 65537, 65537, 0, 131074, 32768, 4294901758],
+      [4294967294, 0, 1, 1, 0, 4294967295, 4294967295, 0, 2147483648, 1, 0],
+      [34, 4294967264, 33, 0, 1, 1, 33, 32, 2, 0, 4294967294],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a === b` holds where the numbers `a` and `b` are equal. */
+  it('uint32Equals', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [4000000000, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, false, false],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a !== b` holds where the numbers `a` and `b` differ. */
+  it('uint32NotEquals', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [4000000000, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, false, false],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a < b` holds where `a` is less than `b`. */
+  it('uint32LessThan', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [4000000000, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, false, false],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a <= b` holds where `a` is at most `b`. */
+  it('uint32LessEqual', () => {
+    const actual = [[2, 3] as const, [3, 3] as const, [4000000000, 2] as const].map(
+      ([a, b]: readonly [number, number]) => [a === b, a !== b, a < b, a <= b],
+    );
+    const expected = [
+      [false, true, true, true],
+      [true, false, false, true],
+      [false, true, false, false],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a & 255` is the remainder of the number `a` by 2^8. */
+  it('uint32ToUInt8', () => {
+    const actual = [0, 255, 256, 4294967301].map((number: number) => [
+      number & 255,
+      number & 255,
+      number >>> 0,
+      (number >>> 0) & 255,
+    ]);
+    const expected = [
+      [0, 0, 0, 0],
+      [255, 255, 255, 255],
+      [0, 0, 256, 0],
+      [5, 5, 5, 5],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that the number `a` is the float of the natural number `a`, below 2^53. */
+  it('floatOfNatural', () => {
+    const actual = [0, 3, 4503599627370497].map((n: number) => n);
+    const expected = [0, 3, 4503599627370497];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `-a` is the negation of the float `a`. */
+  it('floatNegate', () => {
+    const actual = [
+      [2.5, -0.5] as const,
+      [0.1, 0.2] as const,
+      [1, 0] as const,
+      [-1, 0] as const,
+      [0, 0] as const,
+      [-0, 0] as const,
+      [0, -0] as const,
+      [0 / 0, 1] as const,
+      [1, 0 / 0] as const,
+      [1e300, 1e300] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b,
+      a / b,
+      Math.min(a, b),
+      Math.max(a, b),
+      -a,
+      Math.sqrt(a),
+      Math.abs(a),
+    ]);
+    const expected = [
+      [
+        2, 3, -1.25, -5, -0.5, 2.5, -2.5, 1.5811388300841897613935316257993690669536590576171875,
+        2.5,
+      ],
+      [
+        0.3000000000000000444089209850062616169452667236328125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.02000000000000000388578058618804789148271083831787109375, 0.5,
+        0.1000000000000000055511151231257827021181583404541015625,
+        0.200000000000000011102230246251565404236316680908203125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.316227766016837941176476078908308409154415130615234375,
+        0.1000000000000000055511151231257827021181583404541015625,
+      ],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
+      [
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+      ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
+      [
+        Number(
+          2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
+        ),
+        0,
+        Number.POSITIVE_INFINITY,
+        1,
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        -Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a + b` is the sum of the floats. */
+  it('floatAdd', () => {
+    const actual = [
+      [2.5, -0.5] as const,
+      [0.1, 0.2] as const,
+      [1, 0] as const,
+      [-1, 0] as const,
+      [0, 0] as const,
+      [-0, 0] as const,
+      [0, -0] as const,
+      [0 / 0, 1] as const,
+      [1, 0 / 0] as const,
+      [1e300, 1e300] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b,
+      a / b,
+      Math.min(a, b),
+      Math.max(a, b),
+      -a,
+      Math.sqrt(a),
+      Math.abs(a),
+    ]);
+    const expected = [
+      [
+        2, 3, -1.25, -5, -0.5, 2.5, -2.5, 1.5811388300841897613935316257993690669536590576171875,
+        2.5,
+      ],
+      [
+        0.3000000000000000444089209850062616169452667236328125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.02000000000000000388578058618804789148271083831787109375, 0.5,
+        0.1000000000000000055511151231257827021181583404541015625,
+        0.200000000000000011102230246251565404236316680908203125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.316227766016837941176476078908308409154415130615234375,
+        0.1000000000000000055511151231257827021181583404541015625,
+      ],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
+      [
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+      ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
+      [
+        Number(
+          2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
+        ),
+        0,
+        Number.POSITIVE_INFINITY,
+        1,
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        -Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a - b` is the difference of the floats. */
+  it('floatSub', () => {
+    const actual = [
+      [2.5, -0.5] as const,
+      [0.1, 0.2] as const,
+      [1, 0] as const,
+      [-1, 0] as const,
+      [0, 0] as const,
+      [-0, 0] as const,
+      [0, -0] as const,
+      [0 / 0, 1] as const,
+      [1, 0 / 0] as const,
+      [1e300, 1e300] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b,
+      a / b,
+      Math.min(a, b),
+      Math.max(a, b),
+      -a,
+      Math.sqrt(a),
+      Math.abs(a),
+    ]);
+    const expected = [
+      [
+        2, 3, -1.25, -5, -0.5, 2.5, -2.5, 1.5811388300841897613935316257993690669536590576171875,
+        2.5,
+      ],
+      [
+        0.3000000000000000444089209850062616169452667236328125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.02000000000000000388578058618804789148271083831787109375, 0.5,
+        0.1000000000000000055511151231257827021181583404541015625,
+        0.200000000000000011102230246251565404236316680908203125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.316227766016837941176476078908308409154415130615234375,
+        0.1000000000000000055511151231257827021181583404541015625,
+      ],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
+      [
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+      ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
+      [
+        Number(
+          2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
+        ),
+        0,
+        Number.POSITIVE_INFINITY,
+        1,
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        -Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a * b` is the product of the floats. */
+  it('floatMul', () => {
+    const actual = [
+      [2.5, -0.5] as const,
+      [0.1, 0.2] as const,
+      [1, 0] as const,
+      [-1, 0] as const,
+      [0, 0] as const,
+      [-0, 0] as const,
+      [0, -0] as const,
+      [0 / 0, 1] as const,
+      [1, 0 / 0] as const,
+      [1e300, 1e300] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b,
+      a / b,
+      Math.min(a, b),
+      Math.max(a, b),
+      -a,
+      Math.sqrt(a),
+      Math.abs(a),
+    ]);
+    const expected = [
+      [
+        2, 3, -1.25, -5, -0.5, 2.5, -2.5, 1.5811388300841897613935316257993690669536590576171875,
+        2.5,
+      ],
+      [
+        0.3000000000000000444089209850062616169452667236328125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.02000000000000000388578058618804789148271083831787109375, 0.5,
+        0.1000000000000000055511151231257827021181583404541015625,
+        0.200000000000000011102230246251565404236316680908203125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.316227766016837941176476078908308409154415130615234375,
+        0.1000000000000000055511151231257827021181583404541015625,
+      ],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
+      [
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+      ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
+      [
+        Number(
+          2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
+        ),
+        0,
+        Number.POSITIVE_INFINITY,
+        1,
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        -Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a / b` is the quotient of the floats. */
+  it('floatDiv', () => {
+    const actual = [
+      [2.5, -0.5] as const,
+      [0.1, 0.2] as const,
+      [1, 0] as const,
+      [-1, 0] as const,
+      [0, 0] as const,
+      [-0, 0] as const,
+      [0, -0] as const,
+      [0 / 0, 1] as const,
+      [1, 0 / 0] as const,
+      [1e300, 1e300] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b,
+      a / b,
+      Math.min(a, b),
+      Math.max(a, b),
+      -a,
+      Math.sqrt(a),
+      Math.abs(a),
+    ]);
+    const expected = [
+      [
+        2, 3, -1.25, -5, -0.5, 2.5, -2.5, 1.5811388300841897613935316257993690669536590576171875,
+        2.5,
+      ],
+      [
+        0.3000000000000000444089209850062616169452667236328125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.02000000000000000388578058618804789148271083831787109375, 0.5,
+        0.1000000000000000055511151231257827021181583404541015625,
+        0.200000000000000011102230246251565404236316680908203125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.316227766016837941176476078908308409154415130615234375,
+        0.1000000000000000055511151231257827021181583404541015625,
+      ],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
+      [
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+      ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
+      [
+        Number(
+          2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
+        ),
+        0,
+        Number.POSITIVE_INFINITY,
+        1,
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        -Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a < b` holds where `a` is less than `b`. */
+  it('floatLessThan', () => {
+    const actual = [[1, 2] as const, [2, 2] as const, [0 / 0, 0 / 0] as const].map(
+      ([a, b]: readonly [number, number]) => [a < b, a <= b, a === b, a !== b],
+    );
+    const expected = [
+      [true, true, false, true],
+      [false, true, true, false],
+      [false, false, false, true],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a <= b` holds where `a` is at most `b`. */
+  it('floatLessEqual', () => {
+    const actual = [[1, 2] as const, [2, 2] as const, [0 / 0, 0 / 0] as const].map(
+      ([a, b]: readonly [number, number]) => [a < b, a <= b, a === b, a !== b],
+    );
+    const expected = [
+      [true, true, false, true],
+      [false, true, true, false],
+      [false, false, false, true],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a === b` holds where the numbers `a` and `b` are equal. */
+  it('floatEquals', () => {
+    const actual = [[1, 2] as const, [2, 2] as const, [0 / 0, 0 / 0] as const].map(
+      ([a, b]: readonly [number, number]) => [a < b, a <= b, a === b, a !== b],
+    );
+    const expected = [
+      [true, true, false, true],
+      [false, true, true, false],
+      [false, false, false, true],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a !== b` holds where the numbers `a` and `b` differ. */
+  it('floatNotEquals', () => {
+    const actual = [[1, 2] as const, [2, 2] as const, [0 / 0, 0 / 0] as const].map(
+      ([a, b]: readonly [number, number]) => [a < b, a <= b, a === b, a !== b],
+    );
+    const expected = [
+      [true, true, false, true],
+      [false, true, true, false],
+      [false, false, false, true],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.min(a, b)` is the lesser of the numbers `a` and `b`. */
+  it('floatMin', () => {
+    const actual = [
+      [2.5, -0.5] as const,
+      [0.1, 0.2] as const,
+      [1, 0] as const,
+      [-1, 0] as const,
+      [0, 0] as const,
+      [-0, 0] as const,
+      [0, -0] as const,
+      [0 / 0, 1] as const,
+      [1, 0 / 0] as const,
+      [1e300, 1e300] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b,
+      a / b,
+      Math.min(a, b),
+      Math.max(a, b),
+      -a,
+      Math.sqrt(a),
+      Math.abs(a),
+    ]);
+    const expected = [
+      [
+        2, 3, -1.25, -5, -0.5, 2.5, -2.5, 1.5811388300841897613935316257993690669536590576171875,
+        2.5,
+      ],
+      [
+        0.3000000000000000444089209850062616169452667236328125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.02000000000000000388578058618804789148271083831787109375, 0.5,
+        0.1000000000000000055511151231257827021181583404541015625,
+        0.200000000000000011102230246251565404236316680908203125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.316227766016837941176476078908308409154415130615234375,
+        0.1000000000000000055511151231257827021181583404541015625,
+      ],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
+      [
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+      ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
+      [
+        Number(
+          2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
+        ),
+        0,
+        Number.POSITIVE_INFINITY,
+        1,
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        -Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.max(a, b)` is the greater of the numbers `a` and `b`. */
+  it('floatMax', () => {
+    const actual = [
+      [2.5, -0.5] as const,
+      [0.1, 0.2] as const,
+      [1, 0] as const,
+      [-1, 0] as const,
+      [0, 0] as const,
+      [-0, 0] as const,
+      [0, -0] as const,
+      [0 / 0, 1] as const,
+      [1, 0 / 0] as const,
+      [1e300, 1e300] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b,
+      a / b,
+      Math.min(a, b),
+      Math.max(a, b),
+      -a,
+      Math.sqrt(a),
+      Math.abs(a),
+    ]);
+    const expected = [
+      [
+        2, 3, -1.25, -5, -0.5, 2.5, -2.5, 1.5811388300841897613935316257993690669536590576171875,
+        2.5,
+      ],
+      [
+        0.3000000000000000444089209850062616169452667236328125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.02000000000000000388578058618804789148271083831787109375, 0.5,
+        0.1000000000000000055511151231257827021181583404541015625,
+        0.200000000000000011102230246251565404236316680908203125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.316227766016837941176476078908308409154415130615234375,
+        0.1000000000000000055511151231257827021181583404541015625,
+      ],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
+      [
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+      ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
+      [
+        Number(
+          2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
+        ),
+        0,
+        Number.POSITIVE_INFINITY,
+        1,
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        -Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.floor(a)` is the float `a` rounded down. */
+  it('floatFloor', () => {
+    const actual = [2.5, -2.5, -0.4, 0.5, -0, 1 / 0, 0 / 0].map((float: number) =>
+      Math.floor(float),
+    );
+    const expected = [2, -3, -1, 0, -0, Number.POSITIVE_INFINITY, Number.NaN];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.ceil(a)` is the float `a` rounded up. */
+  it('floatCeil', () => {
+    const actual = [2.5, -2.5, -0.4, 0.5, -0, 1 / 0, 0 / 0].map((float: number) =>
+      Math.ceil(float),
+    );
+    const expected = [3, -2, -0, 1, -0, Number.POSITIVE_INFINITY, Number.NaN];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.sign(a) * Math.round(Math.abs(a))` is the float `a` rounded to the nearest integer, half away from 0. */
+  it('floatRound', () => {
+    const actual = [2.5, -2.5, -0.4, 0.5, -0, 1 / 0, 0 / 0].map(
+      (float: number) => Math.sign(float) * Math.round(Math.abs(float)),
+    );
+    const expected = [3, -3, -0, 1, -0, Number.POSITIVE_INFINITY, Number.NaN];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.sqrt(a)` is the square root of the float `a`. */
+  it('floatSqrt', () => {
+    const actual = [
+      [2.5, -0.5] as const,
+      [0.1, 0.2] as const,
+      [1, 0] as const,
+      [-1, 0] as const,
+      [0, 0] as const,
+      [-0, 0] as const,
+      [0, -0] as const,
+      [0 / 0, 1] as const,
+      [1, 0 / 0] as const,
+      [1e300, 1e300] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b,
+      a / b,
+      Math.min(a, b),
+      Math.max(a, b),
+      -a,
+      Math.sqrt(a),
+      Math.abs(a),
+    ]);
+    const expected = [
+      [
+        2, 3, -1.25, -5, -0.5, 2.5, -2.5, 1.5811388300841897613935316257993690669536590576171875,
+        2.5,
+      ],
+      [
+        0.3000000000000000444089209850062616169452667236328125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.02000000000000000388578058618804789148271083831787109375, 0.5,
+        0.1000000000000000055511151231257827021181583404541015625,
+        0.200000000000000011102230246251565404236316680908203125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.316227766016837941176476078908308409154415130615234375,
+        0.1000000000000000055511151231257827021181583404541015625,
+      ],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
+      [
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+      ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
+      [
+        Number(
+          2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
+        ),
+        0,
+        Number.POSITIVE_INFINITY,
+        1,
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        -Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Math.abs(a)` is the absolute value of the float `a`. */
+  it('floatAbsolute', () => {
+    const actual = [
+      [2.5, -0.5] as const,
+      [0.1, 0.2] as const,
+      [1, 0] as const,
+      [-1, 0] as const,
+      [0, 0] as const,
+      [-0, 0] as const,
+      [0, -0] as const,
+      [0 / 0, 1] as const,
+      [1, 0 / 0] as const,
+      [1e300, 1e300] as const,
+    ].map(([a, b]: readonly [number, number]) => [
+      a + b,
+      a - b,
+      a * b,
+      a / b,
+      Math.min(a, b),
+      Math.max(a, b),
+      -a,
+      Math.sqrt(a),
+      Math.abs(a),
+    ]);
+    const expected = [
+      [
+        2, 3, -1.25, -5, -0.5, 2.5, -2.5, 1.5811388300841897613935316257993690669536590576171875,
+        2.5,
+      ],
+      [
+        0.3000000000000000444089209850062616169452667236328125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.02000000000000000388578058618804789148271083831787109375, 0.5,
+        0.1000000000000000055511151231257827021181583404541015625,
+        0.200000000000000011102230246251565404236316680908203125,
+        -0.1000000000000000055511151231257827021181583404541015625,
+        0.316227766016837941176476078908308409154415130615234375,
+        0.1000000000000000055511151231257827021181583404541015625,
+      ],
+      [1, 1, 0, Number.POSITIVE_INFINITY, 0, 1, -1, 1, 1],
+      [-1, -1, -0, -Number.POSITIVE_INFINITY, -1, 0, 1, Number.NaN, 1],
+      [0, 0, 0, Number.NaN, 0, 0, -0, 0, 0],
+      [0, -0, -0, Number.NaN, -0, 0, 0, -0, 0],
+      [0, 0, -0, Number.NaN, -0, 0, -0, 0, 0],
+      [
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+        Number.NaN,
+      ],
+      [Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, Number.NaN, -1, 1, 1],
+      [
+        Number(
+          2000000000000000105009520510408840497408937162216318309831708231023604915977816391572742750160895728087408887665767756353885046470720861151289584369573413965696774401853151607475660467589576180118737906469941599890162238077935281760149305485560284989158517577640113685676231338944392773730918801080320n,
+        ),
+        0,
+        Number.POSITIVE_INFINITY,
+        1,
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        -Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+        Number(
+          999999999999999980835596172437374590573120014030318793091164810154100112203678582976298268616221151962702060266176005440567032331208403948233373515776n,
+        ),
+        Number(
+          1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160n,
+        ),
+      ],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `0 <= a ? (a < 256 ? a >>> 0 : 255) : 0` is the float `a` truncated and bounded to the integers from 0 to 255, and 0 where `a` is NaN. */
+  it('floatToUInt8', () => {
+    const actual = [
+      255.9,
+      256,
+      300.7,
+      4294967295.9,
+      4294967296,
+      -0,
+      -3,
+      1 / 0,
+      -1 / 0,
+      1e20,
+      0 / 0,
+    ].map(
+      (x: number): readonly [number, number] =>
+        [
+          0 <= x ? (x < 256 ? x >>> 0 : 255) : 0,
+          0 <= x ? (x < 4294967296 ? x >>> 0 : 4294967295) : 0,
+        ] as const,
+    );
+    const expected = [
+      [255, 255],
+      [255, 256],
+      [255, 300],
+      [255, 4294967295],
+      [255, 4294967295],
+      [0, 0],
+      [0, 0],
+      [255, 4294967295],
+      [0, 0],
+      [255, 4294967295],
+      [0, 0],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `0 <= a ? (a < 4294967296 ? a >>> 0 : 4294967295) : 0` is the float `a` truncated and bounded to the integers from 0 to 2^32 - 1, and 0 where `a` is NaN. */
+  it('floatToUInt32', () => {
+    const actual = [
+      255.9,
+      256,
+      300.7,
+      4294967295.9,
+      4294967296,
+      -0,
+      -3,
+      1 / 0,
+      -1 / 0,
+      1e20,
+      0 / 0,
+    ].map(
+      (x: number): readonly [number, number] =>
+        [
+          0 <= x ? (x < 256 ? x >>> 0 : 255) : 0,
+          0 <= x ? (x < 4294967296 ? x >>> 0 : 4294967295) : 0,
+        ] as const,
+    );
+    const expected = [
+      [255, 255],
+      [255, 256],
+      [255, 300],
+      [255, 4294967295],
+      [255, 4294967295],
+      [0, 0],
+      [0, 0],
+      [255, 4294967295],
+      [0, 0],
+      [255, 4294967295],
+      [0, 0],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that byteArrayEmpty. */
+  it('byteArrayEmpty', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
+    ];
+    const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Uint8Array.from(a)` holds the elements of the array `a`, in order. */
+  it('byteArrayOfArray', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      Uint8Array.from([0, 2, 255]),
+    ].map(
+      (
+        bytes: Uint8Array,
+      ): readonly [
+        number,
+        readonly [
+          number,
+          readonly [
+            number,
+            readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+          ],
+        ],
+      ] =>
+        [
+          bytes.length,
+          [
+            Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
+            [
+              Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
+              [
+                ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(bytes, 0, 9)[0] ?? 0,
+                [
+                  bytes[0] ?? 0,
+                  [
+                    bytes[bytes.length] ?? 0,
+                    [
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9).length,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9)[0] ?? 0,
+                    ] as const,
+                  ] as const,
+                ] as const,
+              ] as const,
+            ] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [0, [7, [7, [0, [0, [0, [0, 0]]]]]]],
+      [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
+      [3, [0, [7, [9, [0, [0, [3, 0]]]]]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Uint8Array.from(a)` holds the elements of the array `a`, in order. */
+  it('byteArrayOfArray', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
+    ];
+    const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a.length` is the number of the elements of the typed array `a`. */
+  it('byteArraySize', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      Uint8Array.from([0, 2, 255]),
+    ].map(
+      (
+        bytes: Uint8Array,
+      ): readonly [
+        number,
+        readonly [
+          number,
+          readonly [
+            number,
+            readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+          ],
+        ],
+      ] =>
+        [
+          bytes.length,
+          [
+            Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
+            [
+              Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
+              [
+                ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(bytes, 0, 9)[0] ?? 0,
+                [
+                  bytes[0] ?? 0,
+                  [
+                    bytes[bytes.length] ?? 0,
+                    [
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9).length,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9)[0] ?? 0,
+                    ] as const,
+                  ] as const,
+                ] as const,
+              ] as const,
+            ] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [0, [7, [7, [0, [0, [0, [0, 0]]]]]]],
+      [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
+      [3, [0, [7, [9, [0, [0, [3, 0]]]]]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a[i] ?? 0` is the element of the typed array `a` at `i`, and 0 where `i` lies beyond its end. */
+  it('byteArrayGet', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      Uint8Array.from([0, 2, 255]),
+    ].map(
+      (
+        bytes: Uint8Array,
+      ): readonly [
+        number,
+        readonly [
+          number,
+          readonly [
+            number,
+            readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+          ],
+        ],
+      ] =>
+        [
+          bytes.length,
+          [
+            Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
+            [
+              Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
+              [
+                ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(bytes, 0, 9)[0] ?? 0,
+                [
+                  bytes[0] ?? 0,
+                  [
+                    bytes[bytes.length] ?? 0,
+                    [
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9).length,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9)[0] ?? 0,
+                    ] as const,
+                  ] as const,
+                ] as const,
+              ] as const,
+            ] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [0, [7, [7, [0, [0, [0, [0, 0]]]]]]],
+      [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
+      [3, [0, [7, [9, [0, [0, [3, 0]]]]]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Uint8Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`. */
+  it('byteArrayPush', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      Uint8Array.from([0, 2, 255]),
+    ].map(
+      (
+        bytes: Uint8Array,
+      ): readonly [
+        number,
+        readonly [
+          number,
+          readonly [
+            number,
+            readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+          ],
+        ],
+      ] =>
+        [
+          bytes.length,
+          [
+            Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
+            [
+              Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
+              [
+                ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(bytes, 0, 9)[0] ?? 0,
+                [
+                  bytes[0] ?? 0,
+                  [
+                    bytes[bytes.length] ?? 0,
+                    [
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9).length,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9)[0] ?? 0,
+                    ] as const,
+                  ] as const,
+                ] as const,
+              ] as const,
+            ] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [0, [7, [7, [0, [0, [0, [0, 0]]]]]]],
+      [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
+      [3, [0, [7, [9, [0, [0, [3, 0]]]]]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Uint8Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`. */
+  it('byteArrayPush', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
+    ];
+    const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
+  it('byteArraySet', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      Uint8Array.from([0, 2, 255]),
+    ].map(
+      (
+        bytes: Uint8Array,
+      ): readonly [
+        number,
+        readonly [
+          number,
+          readonly [
+            number,
+            readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+          ],
+        ],
+      ] =>
+        [
+          bytes.length,
+          [
+            Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[0] ?? 0,
+            [
+              Uint8Array.from(globalThis.Array.from(bytes).concat([7]))[bytes.length] ?? 0,
+              [
+                ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(bytes, 0, 9)[0] ?? 0,
+                [
+                  bytes[0] ?? 0,
+                  [
+                    bytes[bytes.length] ?? 0,
+                    [
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9).length,
+                      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(bytes, bytes.length, 9)[0] ?? 0,
+                    ] as const,
+                  ] as const,
+                ] as const,
+              ] as const,
+            ] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [0, [7, [7, [0, [0, [0, [0, 0]]]]]]],
+      [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
+      [3, [0, [7, [9, [0, [0, [3, 0]]]]]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
+  it('byteArraySet', () => {
+    const actual = [
+      Uint8Array.of(),
+      Uint8Array.from(globalThis.Array.from(Uint8Array.of()).concat([4])),
+      ((array: Uint8Array, index: number, value: number): Uint8Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Uint8Array.from([0, 2, 255]), 0, 9),
+    ];
+    const expected = [Uint8Array.from([]), Uint8Array.from([4]), Uint8Array.from([9, 2, 255])];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that floatArrayEmpty. */
+  it('floatArrayEmpty', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
+    ];
+    const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Float64Array.from(a)` holds the elements of the array `a`, in order. */
+  it('floatArrayOfArray', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      Float64Array.from([-0, 2.5]),
+    ].map(
+      (
+        floats: Float64Array,
+      ): readonly [
+        number,
+        readonly [
+          number,
+          readonly [
+            number,
+            readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+          ],
+        ],
+      ] =>
+        [
+          floats.length,
+          [
+            Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
+            [
+              Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
+              [
+                ((array: Float64Array, index: number, value: number): Float64Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(floats, 0, 9)[0] ?? 0,
+                [
+                  floats[0] ?? 0,
+                  [
+                    floats[floats.length] ?? 0,
+                    [
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9).length,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9)[0] ?? 0,
+                    ] as const,
+                  ] as const,
+                ] as const,
+              ] as const,
+            ] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [0, [7, [7, [0, [0, [0, [0, 0]]]]]]],
+      [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
+      [2, [-0, [7, [9, [-0, [0, [2, -0]]]]]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Float64Array.from(a)` holds the elements of the array `a`, in order. */
+  it('floatArrayOfArray', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
+    ];
+    const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a.length` is the number of the elements of the typed array `a`. */
+  it('floatArraySize', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      Float64Array.from([-0, 2.5]),
+    ].map(
+      (
+        floats: Float64Array,
+      ): readonly [
+        number,
+        readonly [
+          number,
+          readonly [
+            number,
+            readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+          ],
+        ],
+      ] =>
+        [
+          floats.length,
+          [
+            Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
+            [
+              Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
+              [
+                ((array: Float64Array, index: number, value: number): Float64Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(floats, 0, 9)[0] ?? 0,
+                [
+                  floats[0] ?? 0,
+                  [
+                    floats[floats.length] ?? 0,
+                    [
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9).length,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9)[0] ?? 0,
+                    ] as const,
+                  ] as const,
+                ] as const,
+              ] as const,
+            ] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [0, [7, [7, [0, [0, [0, [0, 0]]]]]]],
+      [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
+      [2, [-0, [7, [9, [-0, [0, [2, -0]]]]]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a[i] ?? 0` is the element of the typed array `a` at `i`, and 0 where `i` lies beyond its end. */
+  it('floatArrayGet', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      Float64Array.from([-0, 2.5]),
+    ].map(
+      (
+        floats: Float64Array,
+      ): readonly [
+        number,
+        readonly [
+          number,
+          readonly [
+            number,
+            readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+          ],
+        ],
+      ] =>
+        [
+          floats.length,
+          [
+            Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
+            [
+              Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
+              [
+                ((array: Float64Array, index: number, value: number): Float64Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(floats, 0, 9)[0] ?? 0,
+                [
+                  floats[0] ?? 0,
+                  [
+                    floats[floats.length] ?? 0,
+                    [
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9).length,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9)[0] ?? 0,
+                    ] as const,
+                  ] as const,
+                ] as const,
+              ] as const,
+            ] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [0, [7, [7, [0, [0, [0, [0, 0]]]]]]],
+      [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
+      [2, [-0, [7, [9, [-0, [0, [2, -0]]]]]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Float64Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`. */
+  it('floatArrayPush', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      Float64Array.from([-0, 2.5]),
+    ].map(
+      (
+        floats: Float64Array,
+      ): readonly [
+        number,
+        readonly [
+          number,
+          readonly [
+            number,
+            readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+          ],
+        ],
+      ] =>
+        [
+          floats.length,
+          [
+            Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
+            [
+              Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
+              [
+                ((array: Float64Array, index: number, value: number): Float64Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(floats, 0, 9)[0] ?? 0,
+                [
+                  floats[0] ?? 0,
+                  [
+                    floats[floats.length] ?? 0,
+                    [
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9).length,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9)[0] ?? 0,
+                    ] as const,
+                  ] as const,
+                ] as const,
+              ] as const,
+            ] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [0, [7, [7, [0, [0, [0, [0, 0]]]]]]],
+      [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
+      [2, [-0, [7, [9, [-0, [0, [2, -0]]]]]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Float64Array.from(Array.from(a).concat([b]))` holds the elements of `a` followed by `b`. */
+  it('floatArrayPush', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
+    ];
+    const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
+  it('floatArraySet', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      Float64Array.from([-0, 2.5]),
+    ].map(
+      (
+        floats: Float64Array,
+      ): readonly [
+        number,
+        readonly [
+          number,
+          readonly [
+            number,
+            readonly [number, readonly [number, readonly [number, readonly [number, number]]]],
+          ],
+        ],
+      ] =>
+        [
+          floats.length,
+          [
+            Float64Array.from(globalThis.Array.from(floats).concat([7]))[0] ?? 0,
+            [
+              Float64Array.from(globalThis.Array.from(floats).concat([7]))[floats.length] ?? 0,
+              [
+                ((array: Float64Array, index: number, value: number): Float64Array => {
+                  if (index < array.length) {
+                    const copy = array.slice();
+                    copy.set([value], index);
+                    return copy;
+                  } else {
+                    return array;
+                  }
+                })(floats, 0, 9)[0] ?? 0,
+                [
+                  floats[0] ?? 0,
+                  [
+                    floats[floats.length] ?? 0,
+                    [
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9).length,
+                      ((array: Float64Array, index: number, value: number): Float64Array => {
+                        if (index < array.length) {
+                          const copy = array.slice();
+                          copy.set([value], index);
+                          return copy;
+                        } else {
+                          return array;
+                        }
+                      })(floats, floats.length, 9)[0] ?? 0,
+                    ] as const,
+                  ] as const,
+                ] as const,
+              ] as const,
+            ] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [0, [7, [7, [0, [0, [0, [0, 0]]]]]]],
+      [1, [4, [7, [9, [4, [0, [1, 4]]]]]]],
+      [2, [-0, [7, [9, [-0, [0, [2, -0]]]]]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that a copy of `a` via `slice()` with `copy.set([c], i)` holds `c` at `i` when `i < a.length`, and `a` where `i` lies beyond its end. */
+  it('floatArraySet', () => {
+    const actual = [
+      Float64Array.of(),
+      Float64Array.from(globalThis.Array.from(Float64Array.of()).concat([4])),
+      ((array: Float64Array, index: number, value: number): Float64Array => {
+        if (index < array.length) {
+          const copy = array.slice();
+          copy.set([value], index);
+          return copy;
+        } else {
+          return array;
+        }
+      })(Float64Array.from([0.5, 2.5]), 0, 9),
+    ];
+    const expected = [Float64Array.from([]), Float64Array.from([4]), Float64Array.from([9, 2.5])];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `xs[i] ?? d` is the element of the array `xs` at `i`, where no element is `null` or `undefined`, and the default `d` of its elements where `i` lies beyond its end. */
+  it('arrayGet', () => {
+    const actual = [[0, 2, 3], [4]].map(
+      (
+        numbers: ReadonlyArray<number>,
+      ): readonly [number, readonly [number, readonly [number, number]]] =>
+        [
+          (numbers[0] ?? 0) + 1,
+          [
+            numbers.length,
+            [Option.getOrElse(Array.get(numbers, 1), () => 9), numbers[1] ?? 0] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [1, [3, [2, 2]]],
+      [5, [1, [9, 0]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `Array.get(xs, i)` holds the element of `xs` at `i`, and none where `i` lies beyond its end. */
+  it('arrayGetOption', () => {
+    const actual = [[0, 2, 3], [4]].map(
+      (
+        numbers: ReadonlyArray<number>,
+      ): readonly [number, readonly [number, readonly [number, number]]] =>
+        [
+          (numbers[0] ?? 0) + 1,
+          [
+            numbers.length,
+            [Option.getOrElse(Array.get(numbers, 1), () => 9), numbers[1] ?? 0] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [1, [3, [2, 2]]],
+      [5, [1, [9, 0]]],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that `a.length` is the number of the elements of the array `a`. */
+  it('arraySize', () => {
+    const actual = [[0, 2, 3], [4]].map(
+      (
+        numbers: ReadonlyArray<number>,
+      ): readonly [number, readonly [number, readonly [number, number]]] =>
+        [
+          (numbers[0] ?? 0) + 1,
+          [
+            numbers.length,
+            [Option.getOrElse(Array.get(numbers, 1), () => 9), numbers[1] ?? 0] as const,
+          ] as const,
+        ] as const,
+    );
+    const expected = [
+      [1, [3, [2, 2]]],
+      [5, [1, [9, 0]]],
+    ];
     expect(actual).toEqual(expected);
   });
 });

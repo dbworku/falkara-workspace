@@ -9,7 +9,8 @@ meta import TypeScript.Print
 
 The module defines the checks of the tests of Effect that the vectors of the primitives take: a
 value compares with its initializer and a stream with the initializers of its first elements, which
-{lit}`Stream.take` collects, each with the statement that its rule assumes.
+{lit}`Stream.take` collects, each with the statement that its rule assumes, and a term that binds a
+name that the test binds refuses with the reason.
 
 ## Implementation Notes
 
@@ -48,3 +49,14 @@ expect(actual).toEqual(expected);
   match vectors.mapM lowerVector with
   | .ok tests => IO.print (TypeScript.Statement.printBlock tests)
   | .error refusal => Lean.throwError refusal.render
+
+/--
+error: A function or a binding has no body in TypeScript, as it binds a name that strict-mode JavaScript refuses there, a reserved word, `undefined`, `arguments`, `eval`, or `__proto__`, or a name that the function binds more than once or keeps for itself.
+-/
+#guard_msgs in
+#eval show Lean.MetaM Unit from do
+  let term :=
+    Core.Term.bind "actual" (.number 1) (.primitive .naturalAdd [.bound "actual", .number 2])
+  match lowerVector { primitive := .naturalAdd, term, expected := .value (.natural 3) } with
+  | .ok _ => pure ()
+  | .error refusal => Lean.logError refusal.render

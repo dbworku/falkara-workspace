@@ -6,7 +6,7 @@ Authors: Filip Falcon, Daniel Worku
 module
 
 public import Design.Core
-public import Translator.Refusal
+public import Translator.Refusal -- shake: keep
 public import TypeScript.Syntax
 
 import Binding.Effect.Harness
@@ -44,7 +44,7 @@ hyphens in camel case, such as {lit}`box1` for {lit}`box-1`, where the words giv
 reserved word of JavaScript. -/
 def bindingNameOf? (id : String) : Option String :=
   let name := TypeScript.camelCaseOf ((id.splitOn "-").filter (!·.isEmpty))
-  if TypeScript.isValidIdentifier name && !TypeScript.reservedWords.contains name then some name
+  if !TypeScript.isForbiddenBinder name then some name
   else none
 
 /-- Gives the name of the package of a theory by the directory of the theory, which the program of

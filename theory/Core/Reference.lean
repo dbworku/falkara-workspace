@@ -40,4 +40,16 @@ structure Reference where
   takesModuleName : Bool := false
   deriving Repr, DecidableEq
 
+/-- Kernel-reducible structural equality on {name}`Lean.Name`. -/
+@[expose] def nameEqual : Lean.Name → Lean.Name → Bool
+  | .anonymous, .anonymous => true
+  | .str p₁ s₁, .str p₂ s₂ => s₁ == s₂ && nameEqual p₁ p₂
+  | .num p₁ n₁, .num p₂ n₂ => n₁ == n₂ && nameEqual p₁ p₂
+  | _, _ => false
+
+/-- Kernel-reducible structural equality on {name}`Reference`. -/
+@[expose] def Reference.equal (a b : Reference) : Bool :=
+  nameEqual a.declaration b.declaration && nameEqual a.module b.module &&
+    a.words == b.words && a.takesModuleName == b.takesModuleName
+
 end Translator.Core

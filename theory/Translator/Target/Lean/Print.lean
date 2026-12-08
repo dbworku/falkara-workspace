@@ -85,6 +85,7 @@ def TypeTerm.toLean (context : Context) : Core.TypeTerm → Except String String
   | .unit => constantOf context (.type .unit)
   | .character => constantOf context (.type .character)
   | .natural => constantOf context (.type .natural)
+  | .numeric former => constantOf context (.type former)
   | .parameter name => pure ((context.parameters.lookup name).getD name)
   | .target => pure context.target
   | .option element => do
@@ -180,7 +181,8 @@ projections, a pair, an application, the application of a morphism by the functi
 and the morphism of a function by its constructor, each as the rules give them, a function by its
 binder, a binding as a {lit}`let`, a structure by its anonymous constructor with its carrier,
 {lit}`_` where the core leaves it to a target, a function of the theory by its declaration, and a
-primitive by the constant that the rules give it, each on its explicit arguments. -/
+primitive by the constant that the rules give it, each on its explicit arguments, save the default
+that an element of an array by its index takes from the type of the elements. -/
 def Term.toLean (context : TermContext) : Nat → Core.Term → Except String String
   | 0, _ => throw "printing the term takes more steps than its depth"
   | fuel + 1, term =>
@@ -190,6 +192,9 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
     | .sample name => throw s!"the data `{name}` of a test have no term of Lean"
     | .natural value => pure (toString value)
     | .number value => return s!"({value} : {← constantOf context.toContext (.type .natural)})"
+    | .numeral former mantissa exponent =>
+      return s!"({mantissa}{if exponent == 0 then "" else s!"e{exponent}"} : \
+        {← constantOf context.toContext (.type former)})"
     | .character value => pure value.quote
     | .text value => pure value.quote
     | .unit => constantOf context.toContext (.structural .unitValue)
@@ -228,6 +233,8 @@ def Term.toLean (context : TermContext) : Nat → Core.Term → Except String St
       return s!"({reference.declaration}{String.join (← arguments.mapM fun argument ↦ do
         return s!" {← print argument}")})"
     | .primitive primitive arguments => do
+      -- An element of an array by its index takes the default of its elements from their type.
+      let arguments := if primitive == .arrayGet then arguments.take 2 else arguments
       let applied := s!"({← constantOf context.toContext (.primitive primitive)}\
         {String.join (← arguments.mapM fun argument ↦ do return s!" {← print argument}")})"
       -- The map of a sum names the sum, which Lean infers from no argument where the argument is
@@ -256,6 +263,11 @@ def Value.toLean (context : Context) : Core.Value → Except String String
     return s!"[{", ".intercalate (← elementsToLean elements)}]"
   | .boolean value => pure (toString value)
   | .natural value => return s!"({value} : {← constantOf context (.type .natural)})"
+  | .integer former value => return s!"({value} : {← constantOf context (.type former)})"
+  | .float value => return s!"({← constantOf context (.type .float)}.ofBits {value.toBits})"
+  | .typedArray former elements => do
+    return s!"({← constantOf context (.type former)}.mk #[{", ".intercalate
+      (← elementsToLean elements)}])"
   | .character value => pure value.quote
   | .string value => pure value.quote
 where

@@ -56,6 +56,10 @@ inductive Template where
   | conditional (condition whenTrue whenFalse : Template)
   /-- The negation of a boolean. -/
   | not (operand : Template)
+  /-- An operator on numbers applied to one operand. -/
+  | unary (operator : UnaryOperator) (operand : Template)
+  /-- An element of a value by its index. -/
+  | element (object index : Template)
   /-- A property read on an object by its name. -/
   | member (object : Template) (name : String)
   /-- A call of a method of an object by its name. -/
@@ -91,6 +95,10 @@ def Template.instantiate (arguments : List Expression) :
       (← Template.instantiate arguments whenTrue)
       (← Template.instantiate arguments whenFalse)
   | .not operand => .not <$> Template.instantiate arguments operand
+  | .unary operator operand => .unary operator <$> Template.instantiate arguments operand
+  | .element object index => do
+    return .element (← Template.instantiate arguments object)
+      (← Template.instantiate arguments index)
   | .member object name => (.member · name) <$> Template.instantiate arguments object
   | .method object name templates => do
     return .call (.member (← Template.instantiate arguments object) name)
@@ -104,42 +112,35 @@ where
     | template :: rest => do
       return (← Template.instantiate arguments template) :: (← instantiateAll rest)
 
-/-- Gives the names that a pattern of a parameter binds, within the depth that the fuel allows. -/
-def bindingNamesOf : Nat → Binding → List String
-  | 0, _ => []
-  | fuel + 1, binding =>
-    match binding with
-    | .identifier name | .rest name => [name]
-    | .object properties => properties.flatMap fun (_, binding) ↦ bindingNamesOf fuel binding
-    | .array elements => elements.flatMap (bindingNamesOf fuel)
+/-- Gives the indices of the arguments that a template names, all of them or only those deferred
+inside a thunk. -/
+def Template.argumentIndices (deferredOnly : Bool := false) : Template → List Nat
+  | .argument index => if deferredOnly then [] else [index]
+  | .thunk body => body.argumentIndices false
+  | .call callee templates | .method callee _ templates =>
+    callee.argumentIndices deferredOnly ++
+      templates.attach.flatMap fun ⟨template, _⟩ ↦ template.argumentIndices deferredOnly
+  | .array templates =>
+    templates.attach.flatMap fun ⟨template, _⟩ ↦ template.argumentIndices deferredOnly
+  | .binary _ left right | .element left right =>
+    left.argumentIndices deferredOnly ++ right.argumentIndices deferredOnly
+  | .conditional condition whenTrue whenFalse =>
+    condition.argumentIndices deferredOnly ++ whenTrue.argumentIndices deferredOnly ++
+      whenFalse.argumentIndices deferredOnly
+  | .member object _ | .not object | .unary _ object => object.argumentIndices deferredOnly
+  | .symbol _ | .literal _ | .closed _ => []
 
-/-- Tells whether an expression names no variable but those that it binds itself or that are bound
-around it, and tells so of no expression whose depth exceeds the fuel or whose arrow function takes
-a block, which the check does not read. -/
-def isClosed (bound : List String) : Nat → Expression → Bool
-  | 0, _ => false
-  | fuel + 1, expression =>
-    match expression with
-    | .identifier name => bound.contains name
-    | .symbol _ | .literal _ => true
-    | .member whole _ | .not whole | .parenthesized whole | .asConst whole =>
-      isClosed bound fuel whole
-    | .element whole index | .binary _ whole index =>
-      isClosed bound fuel whole && isClosed bound fuel index
-    | .conditional condition whenTrue whenFalse =>
-      isClosed bound fuel condition && isClosed bound fuel whenTrue &&
-        isClosed bound fuel whenFalse
-    | .call callee arguments =>
-      isClosed bound fuel callee && arguments.all (isClosed bound fuel)
-    | .instantiation generic _ => isClosed bound fuel generic
-    | .arrow _ parameters _ _ (.expression body) =>
-      isClosed (bound ++ parameters.flatMap fun | .mk binding _ => bindingNamesOf fuel binding)
-        fuel body
-    | .arrow _ _ _ _ (.block _) => false
-    | .object properties => properties.all fun
-      | .mk _ _ value | .spread value => isClosed bound fuel value
-      | .computed key value => bound.contains key && isClosed bound fuel value
-    | .array elements => elements.all (isClosed bound fuel)
+/-- Gives the least count of arguments that fills every argument hole of a template. -/
+def Template.arity (template : Template) : Nat :=
+  template.argumentIndices.foldl (fun bound index ↦ max bound (index + 1)) 0
+
+/-- Gives the expression that a template writes with every argument as a hole named after its
+index, such as {lit}`$0`. -/
+def Template.holes (template : Template) : Expression :=
+  let placeholders := (List.range template.arity).map fun index ↦ Expression.identifier s!"${index}"
+  match template.instantiate placeholders with
+  | .ok expression => expression
+  | .error _ => .literal .undefined
 
 /-- Gives the expressions that a template holds as they stand, the expressions that name no
 argument. -/
@@ -151,7 +152,8 @@ def Template.closedOf : Template → List Expression
   | .binary _ left right => Template.closedOf left ++ Template.closedOf right
   | .conditional condition whenTrue whenFalse =>
     Template.closedOf condition ++ Template.closedOf whenTrue ++ Template.closedOf whenFalse
-  | .member object _ | .not object | .thunk object => Template.closedOf object
+  | .member object _ | .not object | .unary _ object | .thunk object => Template.closedOf object
+  | .element object index => Template.closedOf object ++ Template.closedOf index
   | .method object _ templates => Template.closedOf object ++ templates.attach.flatMap
       fun ⟨template, _⟩ ↦ Template.closedOf template
   | .argument _ | .symbol _ | .literal _ => []

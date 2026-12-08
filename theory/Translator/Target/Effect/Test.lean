@@ -5,10 +5,9 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import Binding.Effect.Harness
-public import Core.Specification
-public import Translator.Target.Effect.Term
+public import Translator.Target.Effect.Test.Draw -- shake: keep
 
+import Translator.Fresh
 import TypeScript.Imports
 
 /-!
@@ -29,11 +28,6 @@ that break a hypothesis, binds every {lit}`have`, and compares the two sides of 
 gives.
 
 ## Implementation Notes
-
-A variable that the test draws as data other than its value, the table of a function, a stream or a
-computation, reads its value from the data: a function as
-{lit}`(output: 0 | 1 | 2) => table[output]`, a stream as {lit}`Stream.fromIterable(inputs)`, and a
-computation as {lit}`Effect.fromResult(result)`.
 
 A test trusts, beyond the rules, the functions of Effect that draw, read, run and compare its
 values, the harness of {module}`Binding.Effect.Harness`, which no rule states, as they read no
@@ -58,94 +52,11 @@ public section
 
 namespace Translator.Effect
 
-/-- Gives the three numeric literal expressions {lit}`0`, {lit}`1`, and {lit}`2`. -/
-private def threeLiterals : List TypeScript.Expression :=
-  [0, 1, 2].map (.literal ∘ .number)
-
-/-- Gives the union type {lit}`0 | 1 | 2` of the three drawn values. -/
-private def threeUnion : TypeScript.TypeExpression :=
-  .union ([0, 1, 2].map (.literal ∘ .number))
-
-/-- Gives a Vitest assertion statement {lit}`expect(actual).<matcher>(expected)`. -/
-private def expectCall (actual : TypeScript.Expression) (matcher : String)
-    (expected : TypeScript.Expression) : TypeScript.Statement :=
-  .expression none (.call (.member (.call (.identifier "expect") [actual]) matcher) [expected])
-
-/-- Gives an {lit}`it.prop` property test call over named arbitraries. -/
-private def propTestOf (name : String) (arbitraries : List (String × TypeScript.Expression))
-    (body : TypeScript.Body) : TypeScript.Expression :=
-  .call (.member (.identifier "it") "prop")
-    [.literal (.string name),
-      .object (arbitraries.map fun (field, schema) ↦ .mk none field schema),
-      .arrow [] [.mk (.object (arbitraries.map fun (field, _) ↦ (field, .identifier field))) none]
-        .inline none body]
-
-mutual
-
-/-- Gives the schema of Effect that a test draws data from. -/
-def schemaOf (theory : Lean.Name) : Core.Draw → TypeScript.Expression
-  | .values => .call (.symbol (Harness.symbol .schemaLiterals)) [.array threeLiterals]
-  | .unit => .symbol (Harness.symbol .schemaVoid)
-  | .rational => .symbol (Harness.symbol .schemaRational)
-  | .schema reference => .symbol (packageOf theory reference (typeNameOf reference))
-  | .option element => .call (.symbol (Harness.symbol .schemaOption)) [schemaOf theory element]
-  | .tuple first second =>
-    .call (.symbol (Harness.symbol .schemaTuple))
-      [.array [schemaOf theory first, schemaOf theory second]]
-  | .result left right =>
-    -- A result of Effect succeeds with a value of the right summand.
-    .call (.symbol (Harness.symbol .schemaResult)) [schemaOf theory right, schemaOf theory left]
-  | .record fields =>
-    .call (.symbol (Harness.symbol .schemaStruct)) [.object (fieldSchemasOf theory fields)]
-  | .table parameters result =>
-    parameters.foldr (init := schemaOf theory result) fun _ acc ↦
-      .call (.symbol (.declared "tableOf")) [acc]
-  | .computation failure value =>
-    .call (.symbol (Harness.symbol .schemaResult))
-      [schemaOf theory value, schemaOf theory failure]
-  | .count =>
-    .call (.symbol (Harness.symbol .schemaLiterals))
-      [.array ((List.range 5).map fun count ↦ .literal (.number count))]
-
-/-- Gives the properties of the schema of a record that the schemas of its fields take. -/
-def fieldSchemasOf (theory : Lean.Name) : List (String × Core.Draw) → List TypeScript.Property
-  | [] => []
-  | (name, draw) :: rest => .mk none name (schemaOf theory draw) :: fieldSchemasOf theory rest
-
-end
-
-mutual
-
-/-- Gives the expression that reads a value from an expression of the data that a test draws for
-it, where the two differ: a function from the table of its values, and a record from the data of
-its fields. -/
-def readerOf : Core.Draw → TypeScript.Expression → Option TypeScript.Expression
-  | .table parameters result, data =>
-    let value := parameters.foldl (init := data) fun acc parameter ↦
-      .element acc (.identifier parameter)
-    some (.arrow []
-      (parameters.map fun parameter ↦ .mk (.identifier parameter) (some threeUnion))
-      .inline none (.expression ((readerOf result value).getD value)))
-  | .record fields, data =>
-    if (Core.Draw.record fields).reads then
-      some (.parenthesized (.object (fieldReadersOf fields data)))
-    else none
-  | .computation .., data => some (.call (.symbol (Harness.symbol .effectFromResult)) [data])
-  | _, _ => none
-
-/-- Gives the properties of a record that read its fields from the data of each. -/
-def fieldReadersOf : List (String × Core.Draw) → TypeScript.Expression → List TypeScript.Property
-  | [], _ => []
-  | (name, draw) :: rest, data =>
-    let value := TypeScript.Expression.member data name
-    .mk none name ((readerOf draw value).getD value) :: fieldReadersOf rest data
-
-end
-
 /-- Gives the test of {lit}`@effect/vitest` that a specification takes, with its documentation
 comment, given the functions that the modules of the package declare, by their modules and their
 names, among which a test at the monad of Effect finds a function at that monad, or refuses where
-the rule of a primitive names an argument that an application does not give. -/
+the rule of a primitive names an argument that an application does not give or the test declares a
+name twice or a name that it binds or calls. -/
 def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
     (functions : List (Lean.Name × String) := []) : Except Refusal TypeScript.Statement := do
   let readers := specification.variables.filterMap fun
@@ -174,14 +85,36 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
               else constructorNameOf declaration)))
           [.object [.mk none field ((readerOf table data).getD data)]]))
     | _ => none
-  let conditions ← specification.hypotheses.mapM fun hypothesis ↦ do
-    let equals := TypeScript.Expression.call (.symbol (Harness.symbol .equalEquals))
-      [← lowerTerm context hypothesis.left, ← lowerTerm context hypothesis.right]
-    return TypeScript.Statement.returnIf (if hypothesis.equal then .not equals else equals)
-  let haves ← specification.haves.mapM fun (name, value) ↦ do
-    return TypeScript.Statement.constant none false name none (← lowerTerm context value)
-  let left ← lowerTerm context specification.left
-  let right ← lowerTerm context specification.right
+  -- Every hoisted constant of every hypothesis, local binding, and side runs in the same test
+  -- block, so linear freshening keeps them disjoint from each other and from the harness names.
+  let systemNames := specification.variables.filterMap fun
+    | .system name .. => some name
+    | _ => none
+  let kept : List String :=
+    testNames ++ arbitraries.map (·.1) ++ systemNames ++ specification.haves.map (·.1)
+  -- The test declares every variable and every `have` beside the names that it binds and calls.
+  unless decide kept.Nodup && !kept.any TypeScript.isForbiddenBinder do throw .forbiddenBinder
+  let (hypotheses, haves, left, right) := (show StateM (List String) _ from do
+    let hypotheses ← specification.hypotheses.mapM fun hypothesis ↦ do
+      return { hypothesis with
+        left := ← hypothesis.left.freshenState kept []
+        right := ← hypothesis.right.freshenState kept [] }
+    let haves ← specification.haves.mapM fun (name, value) ↦
+      return (name, ← value.freshenState kept [])
+    let left ← specification.left.freshenState kept []
+    let right ← specification.right.freshenState kept []
+    return (hypotheses, haves, left, right)).run' [] |>.run
+  -- Every step runs the statements of the bodies of its terms and then its own at their
+  -- expressions.
+  let conditions ← hypotheses.mapM fun hypothesis ↦ do
+    return ([← lowerBody context hypothesis.left, ← lowerBody context hypothesis.right],
+      fun (sides : List TypeScript.Expression) ↦
+        let equals := TypeScript.Expression.call (.symbol (Harness.symbol .equalEquals)) sides
+        [TypeScript.Statement.returnIf (if hypothesis.equal then .not equals else equals)])
+  let haves ← haves.mapM fun (name, value) ↦ do
+    return ([← lowerBody context value], fun (values : List TypeScript.Expression) ↦
+      [TypeScript.Statement.constant none false name none (values.headD (.literal .undefined))])
+  let sides := [← lowerBody context left, ← lowerBody context right]
   let (wrap, extra) : (TypeScript.Expression → TypeScript.Expression) × List TypeScript.Statement :=
     match specification.comparison with
     | .values => (id, [])
@@ -212,11 +145,14 @@ def lowerSpecification (theory : Lean.Name) (specification : Core.Specification)
                       [taken, .member (.identifier stream) "length"]
                   | none => taken]]],
         [])
-  let sides : List TypeScript.Statement :=
-    [.constant none false "actual" none (wrap left),
-      .constant none false "expected" none (wrap right)] ++ extra
   let check := expectCall (.identifier "actual") "toEqual" (.identifier "expected")
-  let body := TypeScript.Body.block (systems ++ conditions ++ haves ++ sides ++ [check])
+  let compare := fun (expressions : List TypeScript.Expression) ↦
+    [.constant none false "actual" none (wrap (expressions.headD (.literal .undefined))),
+      .constant none false "expected" none (wrap (expressions.getD 1 (.literal .undefined)))] ++
+      extra ++ [check]
+  let steps := conditions ++ haves ++ [(sides, compare)]
+  let body := TypeScript.Body.block (systems ++
+    steps.foldr (fun (bodies, step) rest ↦ sequence bodies (step · ++ rest)) [])
   let test := if arbitraries.isEmpty then
       .call (.identifier "it")
         [.literal (.string specification.name), .arrow [] [] .inline none body]

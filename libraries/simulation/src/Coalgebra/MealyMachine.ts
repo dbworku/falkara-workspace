@@ -58,7 +58,11 @@ export const of = <Input, Output, State, Monad extends HKT.TypeLambda = Functor.
   ) => (
     input: Input,
   ) => HKT.Kind<Monad, never, never, never, { readonly output: Output; readonly next: State }>;
-}): MealyMachine<Input, Output, State, Monad> => Coalgebra.of(fields);
+}): MealyMachine<Input, Output, State, Monad> => ({
+  structure: fields.structure,
+  pipe: Coalgebra.pipeMethod,
+  [Coalgebra.TypeId]: Coalgebra.TypeId,
+});
 
 /**
  * Creates a Mealy machine whose every step is an effect from the function that gives from every state upon every input the effect of an output and the next state, taking its types from the annotations of the parameters of the function and from the effects it gives.

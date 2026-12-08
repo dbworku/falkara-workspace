@@ -36,7 +36,7 @@ instance characterFromJson : Lean.FromJson Char where
     | [character] => pure character
     | _ => throw s!"expected one character, got `{text}`"
 
-deriving instance Lean.ToJson, Lean.FromJson for Reference, Primitive
+deriving instance Lean.ToJson, Lean.FromJson for Reference, Former, Primitive
 deriving instance Lean.ToJson, Lean.FromJson for TypeTerm, Constructor, Argument, NamedType
 deriving instance Lean.ToJson, Lean.FromJson for Pattern, Binder, Term
 

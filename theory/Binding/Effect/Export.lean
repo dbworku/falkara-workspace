@@ -1,11 +1,13 @@
 /-
 Copyright (c) 2026 Filip Falcon. All rights reserved.
 Released under MIT license as described in the file LICENSE.
-Authors: Filip Falcon
+Authors: Filip Falcon, Daniel Worku
 -/
 module
 
 public import Lean.EnvExtension
+
+import Core.Command
 
 /-!
 # Export TypeScript
@@ -43,7 +45,8 @@ structure Clause where
   comment : Option String
 
 /-- The role of a function that the translator derives from a declaration, such as the constructor
-of a structure, which takes a documentation comment of its own in TypeScript. -/
+of a structure, which takes a documentation comment of its own in TypeScript, in the order that the
+translator writes the functions in. -/
 inductive Derived where
   /-- The schema of a structure of data or of a refinement. -/
   | schema
@@ -65,22 +68,7 @@ inductive Derived where
   | effect
   deriving BEq
 
-/-- The roles in the order that the translator writes their functions in, which their comments
-take. -/
-def Derived.order : List Derived :=
-  [.schema, .constructor, .primitiveConstructor, .guard, .effectConstructor, .axioms, .instance,
-    .effect]
-
-/-- Gives the word that names a role in the command {lit}`export_typescript`. -/
-def Derived.word : Derived → String
-  | .schema => "schema"
-  | .constructor => "constructor"
-  | .primitiveConstructor => "primitiveConstructor"
-  | .guard => "guard"
-  | .effectConstructor => "effectConstructor"
-  | .axioms => "axioms"
-  | .instance => "instance"
-  | .effect => "effect"
+vocabulary Derived
 
 /-- A declaration that the translator writes as TypeScript, with the documentation comment that it
 takes in TypeScript, the clauses of its binders and fields, and the documentation comments of the
