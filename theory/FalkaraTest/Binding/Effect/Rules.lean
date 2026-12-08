@@ -467,9 +467,12 @@ $k0_pos = $k0_least;
 const $k0_byte = $k0_bytes[$k0_pos]!;
 if (f($k0_s, $k0_pos, $k0_byte)) {
 const $k0_record = g($k0_s, $k0_pos, $k0_byte);
-$k0_out[$k0_used] = $k0_record[0]!;
-$k0_out[$k0_used + 1] = $k0_record[1]![0]!;
-$k0_out[$k0_used + 2] = $k0_record[1]![1]!;
+const $k0_firstWord = $k0_record[0]!;
+const $k0_secondWord = $k0_record[1]![0]!;
+const $k0_thirdWord = $k0_record[1]![1]!;
+$k0_out[$k0_used] = $k0_firstWord;
+$k0_out[$k0_used + 1] = $k0_secondWord;
+$k0_out[$k0_used + 2] = $k0_thirdWord;
 $k0_used = $k0_used + 3;
 }
 {
@@ -663,9 +666,12 @@ $k0_report('record capacity');
 return [$k0_used / 3, h($k0_s)] as const;
 }
 const $k0_record = g($k0_s, $k0_pos, $k0_event);
-$k0_out[$k0_used] = $k0_record[0]!;
-$k0_out[$k0_used + 1] = $k0_record[1]![0]!;
-$k0_out[$k0_used + 2] = $k0_record[1]![1]!;
+const $k0_firstWord = $k0_record[0]!;
+const $k0_secondWord = $k0_record[1]![0]!;
+const $k0_thirdWord = $k0_record[1]![1]!;
+$k0_out[$k0_used] = $k0_firstWord;
+$k0_out[$k0_used + 1] = $k0_secondWord;
+$k0_out[$k0_used + 2] = $k0_thirdWord;
 $k0_used = $k0_used + 3;
 }
 {

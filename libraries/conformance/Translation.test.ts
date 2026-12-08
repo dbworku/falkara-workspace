@@ -6278,9 +6278,12 @@ describe('Translation', () => {
           }
           const $k0_byte = $k0_bytes[$k0_pos]!;
           if (0 < $k0_byte) {
-            $k0_out[$k0_used] = $k0_s >>> 0;
-            $k0_out[$k0_used + 1] = $k0_pos >>> 0;
-            $k0_out[$k0_used + 2] = $k0_byte;
+            const $k0_firstWord = $k0_s >>> 0;
+            const $k0_secondWord = $k0_pos >>> 0;
+            const $k0_thirdWord = $k0_byte;
+            $k0_out[$k0_used] = $k0_firstWord;
+            $k0_out[$k0_used + 1] = $k0_secondWord;
+            $k0_out[$k0_used + 2] = $k0_thirdWord;
             $k0_used = $k0_used + 3;
           }
           {
@@ -6632,9 +6635,12 @@ describe('Translation', () => {
                 $k0_report('record capacity');
                 return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
               }
-              $k0_out[$k0_used] = ($k0_s + 2) >>> 0;
-              $k0_out[$k0_used + 1] = $k0_pos >>> 0;
-              $k0_out[$k0_used + 2] = $k0_event;
+              const $k0_firstWord = ($k0_s + 2) >>> 0;
+              const $k0_secondWord = $k0_pos >>> 0;
+              const $k0_thirdWord = $k0_event;
+              $k0_out[$k0_used] = $k0_firstWord;
+              $k0_out[$k0_used + 1] = $k0_secondWord;
+              $k0_out[$k0_used + 2] = $k0_thirdWord;
               $k0_used = $k0_used + 3;
             }
             {
@@ -6739,9 +6745,12 @@ describe('Translation', () => {
                 $k0_report('record capacity');
                 return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
               }
-              $k0_out[$k0_used] = ($k0_s + 2) >>> 0;
-              $k0_out[$k0_used + 1] = $k0_pos >>> 0;
-              $k0_out[$k0_used + 2] = $k0_event;
+              const $k0_firstWord = ($k0_s + 2) >>> 0;
+              const $k0_secondWord = $k0_pos >>> 0;
+              const $k0_thirdWord = $k0_event;
+              $k0_out[$k0_used] = $k0_firstWord;
+              $k0_out[$k0_used + 1] = $k0_secondWord;
+              $k0_out[$k0_used + 2] = $k0_thirdWord;
               $k0_used = $k0_used + 3;
             }
             {

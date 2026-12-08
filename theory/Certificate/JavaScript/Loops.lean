@@ -318,7 +318,8 @@ theorem setSearch_observe {σ α : Type u} {exits : σ → Array UInt8} {advance
 theorem byteRecords_bound {σ : Type u} (bytes : ByteArray) (probe : Nat) (initial : σ)
     (exits : σ → Array UInt8) (advance : σ → Nat → UInt8 → σ) (emit : σ → Nat → UInt8 → Bool)
     (record : σ → Nat → UInt8 → UInt32 × UInt32 × UInt32) :
-    (Falkara.Kernel.byteRecords bytes probe initial exits advance emit record).size ≤ 3 * bytes.size := by
+    (Falkara.Kernel.byteRecords bytes probe initial exits advance emit record).size ≤
+      3 * bytes.size := by
   let keys := fun v : σ × Array UInt32 ↦ exits v.1
   let step := fun (v : σ × Array UInt32) i b ↦
     let (s,out) := v
@@ -327,7 +328,8 @@ theorem byteRecords_bound {σ : Type u} (bytes : ByteArray) (probe : Nat) (initi
       ((out.push a).push m).push z
     else out
     (advance s i b, out)
-  have growth (s : σ × Array UInt32) (i : Nat) (b : UInt8) : (step s i b).2.size ≤ s.2.size + 3 := by
+  have growth (s : σ × Array UInt32) (i : Nat) (b : UInt8) :
+      (step s i b).2.size ≤ s.2.size + 3 := by
     cases s with
     | mk s out =>
       simp only [step]

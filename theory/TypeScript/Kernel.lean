@@ -420,8 +420,11 @@ private def recordStores (s : KernelScope) (record : Expression) (args : List Ex
         .elementNonNull (.elementNonNull (ref "record") (nat 1)) (nat 0),
         .elementNonNull (.elementNonNull (ref "record") (nat 1)) (nat 1))
   let atWord := fun i ↦ Expression.binary .add (ref "used") (nat i)
-  return before ++ [.assignIndex (ref "out") (ref "used") a, .assignIndex (ref "out") (atWord 1) b,
-    .assignIndex (ref "out") (atWord 2) c, .assign (s.name "used") (atWord 3)]
+  -- Evaluating a later field may fault. Start the three stores only after all fields exist.
+  return before ++ [s.bind "firstWord" a, s.bind "secondWord" b, s.bind "thirdWord" c,
+    .assignIndex (ref "out") (ref "used") (ref "firstWord"),
+    .assignIndex (ref "out") (atWord 1) (ref "secondWord"),
+    .assignIndex (ref "out") (atWord 2) (ref "thirdWord"), .assign (s.name "used") (atWord 3)]
 
 /-- A half-open byte interval comparison works across typed views with different element sizes.
 Empty views touch no cells, even if their byte offset lies within a larger view. -/
