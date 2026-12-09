@@ -177,6 +177,7 @@ def ruleBodyOf (primitive : Core.Primitive) (arguments : List TypeScript.Express
   | .implemented template _ =>
     match template.instantiate arguments with
     | .ok expression => return .expression expression
+    | .error .unsupportedLoop => throw (.unsupportedLoop primitive.word)
     | .error .missingArgument => throw (.templateArity primitive.word)
   | .unavailable _ => throw (.templateArity primitive.word)
 
@@ -198,6 +199,7 @@ def appliedOf (primitive : Core.Primitive) (arguments : List TypeScript.Body) :
   | none, _, _ =>
     match rule primitive with
     | .unavailable _ => throw (.templateArity primitive.word)
+    | .implemented (.kernel _) _ => ruleBodyOf primitive (arguments.map expressionOf)
     | .implemented template _ =>
       if arguments.length < template.arity then throw (.templateArity primitive.word) else
       -- An argument inside a thunk evaluates only when the thunk runs, so its block stays deferred,

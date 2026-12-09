@@ -166,7 +166,7 @@ def foreignStructureOf? (module : Lean.Name) : Core.Value → Option Lean.Name
     if declaration.module != module then some declaration.declaration else fieldsOf fields
   | .pair first second => foreignStructureOf? module first <|> foreignStructureOf? module second
   | .array elements => elementsOf elements
-  | .rational .. | .boolean _ | .natural _ | .character _ | .string _ | .integer .. | .float _
+  | .rational .. | .boolean _ | .natural _ | .character _ | .string _ | .integer .. | .float32 _ | .float _
   | .typedArray .. => none
 where
   /-- Gives a structure in another module that the value of a field holds. -/

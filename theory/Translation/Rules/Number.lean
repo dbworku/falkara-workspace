@@ -5,6 +5,8 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import Core.Kernel
+
 import Translation.Command
 
 /-!
@@ -126,5 +128,53 @@ translation_rule GetElem?.getElem! 8 at FloatArray primitive floatArrayGet
 translation_rule FloatArray.push 2 primitive floatArrayPush
 translation_rule FloatArray.set! 3 primitive floatArraySet
 translation_rule Array.size 2 primitive arraySize
+translation_rule Array.getD 4 primitive arrayGet
 translation_rule GetElem?.getElem! 8 at Array primitive arrayGet
 translation_rule GetElem?.getElem? 7 at Array primitive arrayGetOption
+translation_rule Falkara.Kernel.fround 1 primitive floatFround
+translation_rule Falkara.Kernel.trunc 1 primitive floatTrunc
+translation_rule Float.isFinite 1 primitive floatIsFinite
+translation_rule Falkara.Kernel.wordOfFloat 1 primitive wordOfFloat
+translation_rule Falkara.Kernel.isInt32 1 primitive floatIsInt32
+translation_rule Falkara.Kernel.isInteger 1 primitive floatIsInteger
+translation_rule Falkara.Kernel.isSafeInteger 1 primitive floatIsSafeInteger
+translation_rule Falkara.Kernel.clz32 1 primitive uint32Clz
+translation_rule Float.toFloat32 1 primitive floatToFloat32
+translation_rule Float32.toFloat 1 primitive float32ToFloat
+translation_rule UInt32.toInt32 1 primitive uint32ToInt32
+translation_rule Int32.toUInt32 1 primitive int32ToUInt32
+translation_rule Int32.toInt 1 primitive int32ToInt
+translation_rule HAnd.hAnd 6 at Int32 primitive int32And
+translation_rule HOr.hOr 6 at Int32 primitive int32Or
+translation_rule HXor.hXor 6 at Int32 primitive int32Xor
+translation_rule HShiftLeft.hShiftLeft 6 at Int32 primitive int32ShiftLeft
+translation_rule HMul.hMul 6 at Int32 primitive int32Mul
+translation_rule Complement.complement 3 at Int32 primitive int32Complement
+translation_rule Falkara.Kernel.indexOf 3 primitive byteArrayIndexOf
+translation_rule ByteArray.extract 3 primitive byteArraySubview
+translation_rule Falkara.Kernel.Int32Array.get 2 primitive int32ArrayGet
+translation_rule Falkara.Kernel.Int32Array.size 1 primitive int32ArraySize
+translation_rule Falkara.Kernel.Int32Array.mk 1 primitive int32ArrayOfArray
+translation_rule Falkara.Kernel.Uint32Array.get 2 primitive uint32ArrayGet
+translation_rule Falkara.Kernel.Uint32Array.size 1 primitive uint32ArraySize
+translation_rule Falkara.Kernel.Uint32Array.mk 1 primitive uint32ArrayOfArray
+translation_rule Falkara.Kernel.Float32Array.get 2 primitive float32ArrayGet
+translation_rule Falkara.Kernel.Float32Array.size 1 primitive float32ArraySize
+translation_rule Falkara.Kernel.Float32Array.mk 1 primitive float32ArrayOfArray
+translation_rule Falkara.Kernel.forRangeFold 6 primitive forRangeFold
+translation_rule Falkara.Kernel.whileState 5 primitive whileState
+translation_rule Falkara.Kernel.buildUint8Array 2 primitive buildUint8Array
+translation_rule Falkara.Kernel.buildFloat64Array 2 primitive buildFloat64Array
+translation_rule Falkara.Kernel.buildInt32Array 2 primitive buildInt32Array
+translation_rule Falkara.Kernel.buildUint32Array 2 primitive buildUint32Array
+translation_rule Falkara.Kernel.buildFloat32Array 2 primitive buildFloat32Array
+translation_rule Falkara.Kernel.foldFloat64Rows 6 primitive foldFloat64Rows
+translation_rule Falkara.Kernel.scatterInt32 11 primitive scatterInt32
+translation_rule Falkara.Kernel.Samples.mk 1 primitive samplesOfArray
+translation_rule Falkara.Kernel.Samples.get 2 primitive sampleGet
+translation_rule Falkara.Kernel.denseRows 5 primitive denseRows
+translation_rule Falkara.Kernel.scatterRows 7 primitive scatterRows
+translation_rule Falkara.Kernel.writtenCells 4 primitive writtenCells
+translation_rule Falkara.Kernel.recordWriter 9 primitive recordWriter
+translation_rule Falkara.Kernel.writtenWords 3 primitive writtenWords
+translation_rule Falkara.Kernel.whileResult 7 primitive whileResult

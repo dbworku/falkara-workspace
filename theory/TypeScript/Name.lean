@@ -40,7 +40,9 @@ def isValidIdentifier (name : String) : Bool :=
 /-- The properties of the global object that a file reads by their bare names, the built-in
 objects that the rules of the primitives call, wherever no import and no declaration of the file
 takes the name. No binding that the translator makes takes one of them. -/
-def globalNames : List String := ["Array", "Float64Array", "Math", "Number", "Uint8Array"]
+def globalNames : List String :=
+  ["Array", "ArrayBuffer", "Float32Array", "Float64Array", "Int32Array", "Math", "Number",
+    "RangeError", "Reflect", "Uint8Array", "Uint32Array"]
 
 /-- Tells whether a name is forbidden as a local binding in strict-mode JavaScript or would shadow
 the global object {lit}`globalThis` or a built-in object that a file reads by its bare name. -/

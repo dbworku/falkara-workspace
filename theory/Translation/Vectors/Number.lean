@@ -5,6 +5,8 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import Core.Kernel
+
 public import Mathlib.Data.Int.Notation
 public import Mathlib.Data.Nat.Notation
 
@@ -227,5 +229,155 @@ translation_vector floatArrayOfArray floatArraySize floatArrayGet floatArrayPush
   floatArray
 translation_vector byteArrayEmpty byteArrayOfArray byteArrayPush byteArraySet byteArrays
 translation_vector floatArrayEmpty floatArrayOfArray floatArrayPush floatArraySet floatArrays
+
+/-- Midpoints, signed zero and binary32 overflow/underflow. -/
+def roundedFloats : List Float := [0.0, -0.0, 16777217, 1e39, 0 / 0].map fun x ↦ Kernel.fround x
+/-- Truncation toward zero at negatives and infinities. -/
+def vTrunc : List Float := [-0.0, -0.25, 1.5, 1 / 0, 0 / 0].map fun x ↦ Kernel.trunc x
+/-- Finiteness check on floats. -/
+def vFltFin : List Float := [1.5, 1 / 0].map fun x ↦ bif x.isFinite then 1 else 0
+/-- Integrality check on floats. -/
+def vFltInt : List Float := [-0.25, 1.0].map fun x ↦ bif Kernel.isInteger x then 1 else 0
+/-- Safe-integer boundary check. -/
+def vFltSafe : List Float :=
+  [9007199254740991.0, 9007199254740992.0].map fun x ↦ bif Kernel.isSafeInteger x then 1 else 0
+/-- Signed 32-bit exactness predicate. -/
+def vIsInt32 : List Float := [-1.5, -2147483648.0].map fun x ↦ bif Kernel.isInt32 x then 1 else 0
+/-- Signed 32-bit bitwise AND and OR. -/
+def vI32AndOr : List Int :=
+  [((2147483648 : UInt32).toInt32 &&& (1 : UInt32).toInt32).toInt,
+    ((2147483648 : UInt32).toInt32 ||| (1 : UInt32).toInt32).toInt]
+/-- Signed 32-bit bitwise XOR and left shift. -/
+def vI32XorShl : List Int :=
+  [((2147483648 : UInt32).toInt32 ^^^ (1 : UInt32).toInt32).toInt,
+    ((1 : UInt32).toInt32 <<< (31 : UInt32).toInt32).toInt]
+/-- Signed 32-bit multiply wrap and complement. -/
+def vI32MulNot : List Int :=
+  [((65537 : UInt32).toInt32 * (65537 : UInt32).toInt32).toInt, (~~~((0 : UInt32).toInt32)).toInt]
+/-- Unsigned 32-bit leading-zero count and float word truncation. -/
+def vClzWord : List Nat := [Kernel.clz32 0, (Kernel.wordOfFloat (-1.5)).toNat]
+/-- Unsigned-to-signed and signed-to-unsigned word casts. -/
+def vI32Casts : List Int :=
+  [(4294967295 : UInt32).toInt32.toInt, Int.ofNat (2147483648 : UInt32).toInt32.toUInt32.toNat]
+/-- Subview bounds and relative match offsets. -/
+def byteSearches : List Int :=
+  [0, 1, 2, 9].map fun i ↦ Kernel.indexOf ((ByteArray.mk #[11, 22, 11, 33]).extract 1 9) 11 i
+/-- Strided range fold edge cases and simultaneous swap. -/
+def rangeFolds : List (Nat × Nat) :=
+  [(1, 10, 8), (1, 5, 0)].map fun ((a, b, d) : Nat × Nat × Nat) ↦
+    Kernel.forRangeFold a b d (1, 2) fun s i ↦ (s.2, s.1 + i)
+/-- Fuel exhaustion and condition termination. -/
+def whileStates : List Nat :=
+  [0, 2, 8].map fun f ↦ Kernel.whileState f 1 (fun x ↦ decide (x < 5)) (fun x ↦ x + 2)
+/-- Observed bounded while fold. -/
+def whileResults : List Nat :=
+  [0, 1, 3].map fun f ↦
+    Kernel.whileResult f (1, 2) (fun s ↦ decide (s.1 < 5)) (fun s ↦ (s.2, s.1 + s.2)) (fun s ↦ s.2)
+/-- Signed 32-bit array lookup. -/
+def vI32Arr : Int := ((Kernel.Int32Array.mk #[2147483648, 2147483647]).get 0).toInt
+/-- Signed 32-bit array size. -/
+def vI32Sz : Nat := (Kernel.Int32Array.mk #[1, 2]).size
+/-- Unsigned 32-bit array lookup. -/
+def vU32Arr : Nat := ((Kernel.Uint32Array.mk #[4294967295, 1]).get 0).toNat
+/-- Unsigned 32-bit array size. -/
+def vU32Sz : Nat := (Kernel.Uint32Array.mk #[1, 2]).size
+/-- Binary32 array lookup and widening. -/
+def vF32Arr : List Float :=
+  [Kernel.Float32Array.mk #[Float.toFloat32 16777217]].map fun (a : Kernel.Float32Array) ↦
+    (a.get 0).toFloat
+/-- Binary32 array size. -/
+def vF32Sz : Nat := (Kernel.Float32Array.mk #[Float.toFloat32 1.0]).size
+/-- Fresh Uint8Array builder. -/
+def builtUint8 : Nat := ((Kernel.buildUint8Array 2 fun j ↦ UInt8.ofNat (j + 1)).get! 1).toNat
+/-- Fresh Float64Array builder. -/
+def builtFloat64 : List Float :=
+  [(Kernel.buildFloat64Array 2 fun j ↦ Float.ofNat j + 16777216).get! 1]
+/-- Fresh Int32Array builder. -/
+def builtInt32 : Int := ((Kernel.buildInt32Array 2 fun j ↦ (UInt32.ofNat j).toInt32).get 1).toInt
+/-- Fresh Uint32Array builder. -/
+def builtUint32 : Nat :=
+  ((Kernel.buildUint32Array 2 fun j ↦ UInt32.ofNat j + 4294967295).get 1).toNat
+/-- Fresh Float32Array builder. -/
+def builtFloat32 : List Float :=
+  [((Kernel.buildFloat32Array 2 fun j ↦ (Float.ofNat j + 16777217).toFloat32).get 1).toFloat]
+/-- Grouped scatter into a fresh Int32Array. -/
+def scatteredWords : List Int :=
+  [0, 3].map fun n ↦
+    Kernel.scatterInt32 n 4 2 (0, 0) (fun s i ↦ (i % 2, s.2)) (fun s ↦ decide (s.1 < 3))
+      (fun s ↦ s.1) (fun s old ↦ (old ^^^ 3, (s.1 + 1, s.2 + 1)))
+      (fun s tbl ↦ (tbl.get 0).toInt + (tbl.get 1).toInt + Int.ofNat s.2)
+/-- Successive in-place binary64 row updates. -/
+def accumulatedRows : List Float :=
+  [(0, 3), (4, 3)].map fun (n, m) ↦
+    let out := Kernel.foldFloat64Rows n m 2 (fun row ↦ (row, (#[3, 1] : Array Nat).getD row 2))
+      (fun info prior i ↦ bif info.1 < 2 then prior * 2 else prior + Float.ofNat (info.2 + i))
+    bif 2 < out.size then out.get! 2 else 0
+/-- Read-only sample view creation and out-of-bounds zero fallback. -/
+def sampleLookup : List Float :=
+  let src := Kernel.Samples.mk ⟨#[4294967296.5, -1]⟩; [0, 2].map fun i ↦ src.get i
+/-- Fault after one successful binary64 store preserves the written prefix. -/
+def denseObservations : List Float :=
+  let src := Kernel.Samples.mk ⟨#[4294967296.5, -1]⟩
+  let op := Kernel.denseRows 1 2 (fun _src _row ↦ 2) (fun s _row l ↦ s.get l)
+    (fun _prior x ↦ (x, x, decide (0 ≤ x)))
+  let out := Kernel.writtenCells op src 2 0; [0, 1].map fun i ↦ out.get! i
+/-- Minimal writer observation through {lit}`writtenCells`. -/
+def writtenCellCheck : List Float :=
+  [(Kernel.writtenCells (Kernel.denseRows 1 1 (fun _src _row ↦ 1) (fun s _row l ↦ s.get l)
+    (fun _prior x ↦ (x, x, true))) (Kernel.Samples.mk ⟨#[3.5]⟩) 1 0).get! 0]
+/-- Repeated scatter slots accumulate in binary64, resetting scratch each row. -/
+def scatterObservations : List Float :=
+  let src := Kernel.Samples.mk ⟨#[0.25, 1.5]⟩
+  let op := Kernel.scatterRows 2 2 3 2 (fun _src row _i ↦ Float.ofNat row)
+    (fun s _row l ↦ s.get l) (fun acc d ↦ (acc + d, acc + d, true))
+  let out := Kernel.writtenCells op src 4 3; [0, 1, 2, 3].map fun i ↦ out.get! i
+/-- A capacity fault leaves trailing words intact. -/
+def partialRecords : List Nat :=
+  let op := Kernel.recordWriter 2 0 (fun _st ↦ #[3, 1]) (fun _st _pos b ↦ b.toUInt32)
+    (fun s _pos _b ↦ s + 1) (fun _st _pos _b ↦ true)
+    (fun st pos b ↦ (UInt32.ofNat (st + 2), UInt32.ofNat pos, b)) (fun st ↦ UInt32.ofNat (st + 1))
+  let words := Kernel.writtenWords op (ByteArray.mk #[0, 3, 1, 2]) 5
+  [0, 1, 2, 3, 4].map fun i ↦ (words.get i).toNat
+/-- Minimal word sink observation through {lit}`writtenWords`. -/
+def writtenWordCheck : Nat :=
+  let op := Kernel.recordWriter 2 0 (fun _st ↦ #[]) (fun _st _pos b ↦ b.toUInt32)
+    (fun s _pos _b ↦ s + 1) (fun _st _pos _b ↦ true)
+    (fun s p b ↦ (UInt32.ofNat s, UInt32.ofNat p, b)) (fun s ↦ UInt32.ofNat s)
+  ((Kernel.writtenWords op (ByteArray.mk #[0, 3]) 3).get 2).toNat
+
+translation_vector floatFround roundedFloats
+translation_vector floatTrunc vTrunc
+translation_vector floatIsFinite vFltFin
+translation_vector floatIsInteger vFltInt
+translation_vector floatIsSafeInteger vFltSafe
+translation_vector floatIsInt32 vIsInt32
+translation_vector uint32Clz wordOfFloat vClzWord
+translation_vector int32And int32Or vI32AndOr
+translation_vector int32Xor int32ShiftLeft vI32XorShl
+translation_vector int32Mul int32Complement vI32MulNot
+translation_vector uint32ToInt32 int32ToUInt32 vI32Casts
+translation_vector byteArrayIndexOf byteArraySubview byteSearches
+translation_vector int32ArrayOfArray int32ArrayGet vI32Arr
+translation_vector int32ArraySize vI32Sz
+translation_vector uint32ArrayOfArray uint32ArrayGet vU32Arr
+translation_vector uint32ArraySize vU32Sz
+translation_vector float32ArrayOfArray float32ArrayGet floatToFloat32 vF32Arr
+translation_vector float32ArraySize vF32Sz
+translation_vector buildUint8Array builtUint8
+translation_vector buildFloat64Array builtFloat64
+translation_vector buildInt32Array builtInt32
+translation_vector buildUint32Array builtUint32
+translation_vector buildFloat32Array builtFloat32
+translation_vector forRangeFold rangeFolds
+translation_vector whileState whileStates
+translation_vector whileResult whileResults
+translation_vector foldFloat64Rows accumulatedRows
+translation_vector scatterInt32 scatteredWords
+translation_vector sampleGet sampleLookup
+translation_vector denseRows denseObservations
+translation_vector writtenCells writtenCellCheck
+translation_vector scatterRows scatterObservations
+translation_vector recordWriter partialRecords
+translation_vector writtenWords writtenWordCheck
 
 end Falkara.Translation.Vectors

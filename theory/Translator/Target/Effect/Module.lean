@@ -88,13 +88,16 @@ the computations, and with a name of its own for every binder again. -/
 def simplifiedOf (context : Context) (module : Core.Module Core.TypeTerm Core.Argument Core.Schema)
     (reference : Core.Reference) (typeParameters : List String) (monad : Option Core.FunctionMonad)
     (signature : Core.TypeTerm) (body : Core.Body) : Core.Body :=
+  let records := module.declarations.filterMap fun
+    | .structure ref .. => some ref
+    | _ => none
   let functions := fun called ↦ if monad matches some (.computation ..) then none else
     module.declarations.findSome? fun
       | .function found _ _ _ none _ (some callee) =>
         if found = called then some (callee.parameters, callee.term) else none
       | _ => none
   Core.Body.freshen (reservedNamesOf context reference typeParameters monad signature)
-    { body with term := body.term.simplified functions 8 }
+    { body with term := (body.term.scalarizeRecords records).simplified functions 8 }
 
 /-- Gives a module of the core with every function body simplified within its module and freshened
 against the names that its Effect implementation reserves, ready for lowering and certification

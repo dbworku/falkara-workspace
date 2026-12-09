@@ -7,6 +7,7 @@ module
 
 import Translator.Lean.Coverage
 import Translator.Translate
+import TypeScript.Print
 
 /-!
 # Main

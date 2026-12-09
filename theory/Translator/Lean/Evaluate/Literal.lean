@@ -5,6 +5,8 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
+public import Core.Kernel
+
 public import Core.Declaration
 public import Translator.Refusal -- shake: keep
 
@@ -119,8 +121,13 @@ def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Nam
     | _, some .integer => return .integer .integer (← integerOf environment fuel expression)
     | _, some .uint8 => return .integer .uint8 (← naturalOf environment fuel
         (Lean.mkApp (Lean.mkConst ``UInt8.toNat) expression))
+    | _, some .int32 => return .integer .int32 (← integerOf environment fuel
+        (Lean.mkApp (Lean.mkConst ``Int32.toInt) expression))
     | _, some .uint32 => return .integer .uint32 (← naturalOf environment fuel
         (Lean.mkApp (Lean.mkConst ``UInt32.toNat) expression))
+    | _, some .float32 => return .float32 (.ofNat (← naturalOf environment fuel
+        (Lean.mkApp (Lean.mkConst ``UInt32.toNat) (Lean.mkApp (Lean.mkConst ``Float32.toBits)
+          expression))))
     | _, some .float => return .float (Float.ofBits (.ofNat (← naturalOf environment fuel
         (Lean.mkApp (Lean.mkConst ``UInt64.toNat) (Lean.mkApp (Lean.mkConst ``Float.toBits)
           expression)))))
@@ -142,9 +149,14 @@ def literalOf (environment : Lean.Environment) (packageNamespace name : Lean.Nam
       return .string (String.ofList (← characters.mapM fun
         | .character character => pure character
         | _ => throw (.noValue name type)))
-    | _, some (former@.byteArray) | _, some (former@.floatArray) => do
-      let (data, element) := if former == .byteArray then (``ByteArray.data, ``UInt8)
-        else (``FloatArray.data, ``Float)
+    | _, some (former@.byteArray) | _, some (former@.floatArray)
+    | _, some (former@.int32Array) | _, some (former@.uint32Array) | _, some (former@.float32Array) => do
+      let (data, element) := match former with
+        | .byteArray => (``ByteArray.data, ``UInt8)
+        | .int32Array => (``Falkara.Kernel.Int32Array.data, ``Int32)
+        | .uint32Array => (``Falkara.Kernel.Uint32Array.data, ``UInt32)
+        | .float32Array => (``Falkara.Kernel.Float32Array.data, ``Float32)
+        | _ => (``FloatArray.data, ``Float)
       let .array elements ← (literalOf environment packageNamespace name fuel
           (Lean.mkApp (Lean.mkConst ``List [.zero]) (Lean.mkConst element))
           (Lean.mkApp2 (Lean.mkConst ``Array.toList [.zero]) (Lean.mkConst element)

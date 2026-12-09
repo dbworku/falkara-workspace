@@ -41,6 +41,22 @@ open JavaScript
 variable {interpretation : Interpretation} (host : Host)
   (representation : Representation interpretation)
 
+private theorem tailStatements_names (stmts : List TypeScript.Statement) :
+    declaredNames (Effect.tailStatements stmts) = declaredNames stmts := by
+  fun_induction Effect.tailStatements stmts <;> simp_all [declaredNames]
+
+private theorem tailStatements_sound {env : Environment} {v : Value}
+    (stmts : List TypeScript.Statement) (evaluated : EvaluatesStatements host env stmts v) :
+    EvaluatesStatements host env (Effect.tailStatements stmts) v := by
+  fun_induction Effect.tailStatements stmts generalizing env with
+  | case1 body => cases evaluated with
+    | «return» h => exact .scope (evaluatesStatements_of_evaluates host (body := .block body) h)
+  | case2 _ _ _ _ _ ih => cases evaluated with
+    | constant u init later =>
+      exact .constant (by simpa only [tailStatements_names] using u)
+        (by simpa only [tailStatements_names] using init) (ih later)
+  | case3 => exact evaluated
+
 /-- The declaration that the translator writes for a function of the theory with a body declares a
 value that represents the function: where the implementation of the function is a declaration, and
 the function of its parameters that its body is lies in the covered fragment, is free of capture,
@@ -152,9 +168,17 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     rcases ts with _ | ⟨⟨⟩, _ | _⟩ <;> first | exact ⟨rf, hNil⟩ | exact rf
   have baseEnv : Declarations host representation ctx body.lambda.globals environment :=
     ⟨named, structured, bundled⟩
+  have tailSound {scope : Environment} {b : TypeScript.Body} {v : Value}
+      (h : EvaluatesBody host scope b v) :
+      EvaluatesBody host scope (Effect.tailBody body.parameters b) v := by
+    unfold Effect.tailBody; split
+    · split <;> try exact h
+      cases h with | expression e => exact evaluatesBody_of_evaluates host e
+    · cases h with | block e => exact .block (tailStatements_sound host _ e)
+    · exact h
   cases shape with
   | plain _ _ parameters eq =>
-    subst eq; have rf := closureAt environment _ parameters baseEnv _ fun _ _ _ e ↦ e
+    subst eq; have rf := closureAt environment _ parameters baseEnv _ fun _ _ _ e ↦ tailSound e
     refine ⟨_, .constant .arrow, mkRep rf ?_⟩
     rcases types with _ | ⟨⟨⟩, _ | _⟩ <;> try trivial
     intro this
@@ -165,7 +189,8 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
     cases hCall with
     | host nc _ => exact absurd rfl (nc _ _ _)
     | closure hBind hBody =>
-      exact ⟨res, .closure (by simpa [bindParameters?, bind?] using hBind) hBody, hRes⟩
+      exact ⟨res, .closure (by simpa [bindParameters?, bind?] using hBind)
+        (by simpa only [bp] using hBody), hRes⟩
   | unit hUnit param bp eq =>
     subst eq; obtain rfl := unitParam hUnit
     have hLam : body.lambda = .lambda [⟨.name param, none⟩] body.term := by simp [Body.lambda, bp]

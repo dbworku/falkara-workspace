@@ -134,9 +134,17 @@ def Expression.printIn (qualified : String → Bool) : Expression → String
     s!"{parenthesize operator.precedence left (left.printIn qualified)} {operator.print} \
       {parenthesize (operator.precedence + 1) right (right.printIn qualified)}"
   | .conditional condition whenTrue whenFalse =>
-    s!"{parenthesize 3 condition (condition.printIn qualified)} ? \
+    -- Both integers have exact Number representations. Selecting the arm avoids a disjoint
+    -- literal comparison. The parentheses preserve the selected arm in every expression context.
+    let printConditional := fun () ↦ s!"{parenthesize 3 condition (condition.printIn qualified)} ? \
       {parenthesize 3 whenTrue (whenTrue.printIn qualified)} : \
       {parenthesize 3 whenFalse (whenFalse.printIn qualified)}"
+    match condition with
+    | .binary .strictEquals (.literal (.number a)) (.literal (.number b)) =>
+      if a ≤ 2 ^ 53 && b ≤ 2 ^ 53 then
+        if a == b then s!"({whenTrue.printIn qualified})" else s!"({whenFalse.printIn qualified})"
+      else printConditional ()
+    | _ => printConditional ()
 
 /-- Gives the text of a property of an object, its documentation comment included. -/
 def Property.printIn (qualified : String → Bool) : Property → String
@@ -156,6 +164,22 @@ def Statement.printIn (qualified : String → Bool) : Statement → String
     let annotated := (type.map (s!": {·.print}")).getD ""
     s!"{printDocumentation documentation}{printExport exported}const {name}{annotated} = \
       {value.printIn qualified};\n"
+  | .mutable name value type =>
+    let annotated := (type.map (s!": {·.print}")).getD ""
+    s!"let {name}{annotated} = {value.printIn qualified};\n"
+  | .assign name value => s!"{name} = {value.printIn qualified};\n"
+  | .assignIndex array index value =>
+    let base := parenthesize 17 array (array.printIn qualified)
+    let target := if array.startsWithBrace then s!"({base})" else base
+    s!"{target}[{index.printIn qualified}] = {value.printIn qualified};\n"
+  | .forRange index start stop stride body =>
+    let bound := parenthesize (BinaryOperator.lessThan.precedence + 1) stop (stop.printIn qualified)
+    s!"for (let {index} = {start.printIn qualified}; {index} < {bound}; \
+      {index} += {stride.printIn qualified}) \{\n{Statement.printBlockIn qualified body}}\n"
+  | .scope body => s!"\{\n{Statement.printBlockIn qualified body}}\n"
+  | .whileLoop condition body =>
+    s!"while ({condition.printIn qualified}) \{\n{Statement.printBlockIn qualified body}}\n"
+  | .throwError value => s!"throw {value.printIn qualified};\n"
   | .typeAlias documentation exported name typeParameters type =>
     s!"{printDocumentation documentation}{printExport exported}type \
       {name}{printGenerics typeParameters} = {type.print};\n"
@@ -172,6 +196,13 @@ def Statement.printIn (qualified : String → Bool) : Statement → String
   | .returnWhen condition value =>
     s!"if ({condition.printIn qualified}) return {value.printIn qualified};\n"
   | .«return» value => s!"return {value.printIn qualified};\n"
+  | .ifElse condition [.throwError value] [] =>
+    s!"if ({condition.printIn qualified}) throw {value.printIn qualified};\n"
+  | .ifElse condition whenTrue [] =>
+    s!"if ({condition.printIn qualified}) \{\n{Statement.printBlockIn qualified whenTrue}}\n"
+  | .ifElse condition whenTrue [next@(.ifElse ..)] =>
+    s!"if ({condition.printIn qualified}) \{\n{Statement.printBlockIn qualified whenTrue}} \
+      else {next.printIn qualified}"
   | .ifElse condition whenTrue whenFalse =>
     s!"if ({condition.printIn qualified}) \{\n{Statement.printBlockIn qualified whenTrue}} \
       else \{\n{Statement.printBlockIn qualified whenFalse}}\n"
@@ -237,7 +268,7 @@ def Import.names : Import → List String
 /-- Gives the name that a statement of a module declares in the file, where it declares one. -/
 def Statement.declaredName? : Statement → Option String
   | .constant _ _ name .. | .typeAlias _ _ name .. | .interface _ _ name ..
-  | .function _ _ name .. => some name
+  | .function _ _ name .. | .mutable name .. => some name
   | _ => none
 
 /-- Tells whether a file reads a property of the global object after {lit}`globalThis`: where it is

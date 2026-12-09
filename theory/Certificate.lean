@@ -10,7 +10,11 @@ public import Certificate.Implementation.Declaration
 public import Certificate.Implementation.Parameter
 public import Certificate.Implementation.Shape
 public import Certificate.JavaScript
+public import Certificate.JavaScript.Buffer
+public import Certificate.JavaScript.Imperative
 public import Certificate.JavaScript.Intrinsic
+public import Certificate.JavaScript.Loops
+public import Certificate.JavaScript.Numeric
 public import Certificate.JavaScript.Value
 public import Certificate.Lowering
 public import Certificate.Lowering.Application

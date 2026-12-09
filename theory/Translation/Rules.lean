@@ -103,6 +103,14 @@ translation_rule Nat 0 type natural
 translation_rule Int 0 type integer
 translation_rule UInt8 0 type uint8
 translation_rule UInt32 0 type uint32
+translation_rule Int32 0 type int32
+translation_rule Falkara.Kernel.Samples 0 type samples
+translation_rule Falkara.Kernel.Float64Writer 0 type float64Writer
+translation_rule Falkara.Kernel.RecordWriter 0 type recordWriter
+translation_rule Float32 0 type float32
+translation_rule Falkara.Kernel.Int32Array 0 type int32Array
+translation_rule Falkara.Kernel.Uint32Array 0 type uint32Array
+translation_rule Falkara.Kernel.Float32Array 0 type float32Array
 translation_rule Float 0 type float
 translation_rule ByteArray 0 type byteArray
 translation_rule FloatArray 0 type floatArray
@@ -137,6 +145,7 @@ translation_rule Char.ofNat 1 structural characterLiteral
 translation_rule OfNat.ofNat 3 at Nat structural naturalLiteral
 translation_rule OfNat.ofNat 3 at Int structural numeral
 translation_rule OfNat.ofNat 3 at UInt8 structural numeral
+translation_rule OfNat.ofNat 3 at Int32 structural numeral
 translation_rule OfNat.ofNat 3 at UInt32 structural numeral
 translation_rule OfNat.ofNat 3 at Float structural numeral
 translation_rule mkRat 2 structural rationalFraction

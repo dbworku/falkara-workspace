@@ -166,6 +166,10 @@ def lowerBody (context : TermContext) : Core.Term → Except Refusal TypeScript.
   | .number value => safeIntegerOf value (.literal (.number value))
   -- A numeral of an integer of fixed size is its remainder by the size, as Lean reads it.
   | .numeral .uint8 value _ => pure (.expression (.literal (.number (value % 2 ^ 8))))
+  | .numeral .int32 value _ =>
+    let signed := (Int32.ofNat value).toInt
+    return .expression (if signed < 0 then .unary .negate (.literal (.number signed.natAbs))
+      else .literal (.number signed.toNat))
   | .numeral .uint32 value _ => pure (.expression (.literal (.number (value % 2 ^ 32))))
   | .numeral .integer value exponent =>
     if exponent == 0 then safeIntegerOf value (.numeral value 0) else throw (.unsafeInteger value)

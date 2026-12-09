@@ -265,6 +265,10 @@ name to be distinct from later constant declarations in the same block and remov
 uninitialized block constant from the environment while its initializer evaluates, modeling the
 temporal dead zone of ECMA-262 block-scoped constants. -/
 inductive EvaluatesStatements : Host → Environment → List Statement → Value → Prop
+  /-- A lexical block that returns propagates its return out of the enclosing function. -/
+  | scope {host : Host} {environment : Environment} {body rest : List Statement} {result : Value} :
+    EvaluatesStatements host (mask (declaredNames rest) environment) body result →
+    EvaluatesStatements host environment (.scope body :: rest) result
   /-- A constant binds its name to its value for the statements after it, where its name is unique
   among later constants in the block and its initializer evaluates with every uninitialized block
   constant masked out of the environment. -/

@@ -307,3 +307,15 @@ info: ["((x) => x)(1)", "(1).toString", "(5).toString", "-(-1n)", "new (f(x))(y)
     Documentation.print ⟨"a", ["https://example.com/*/"]⟩,
     Statement.print (.function none false "f" [] [] [.mk (.identifier "x") none] true
       (.keyword .void) [])]
+
+
+/-- info: true -/
+#guard_msgs in
+#eval
+  let (n, id) := (Expression.literal ∘ Literal.number, Expression.identifier)
+  let stmts := [Statement.mutable "x" (n 0), Statement.forRange "i" (n 1) (n 17) (n 8)
+    [.assignIndex (id "out") (id "i") (id "x"), .assign "x" (.binary .add (id "x") (n 1))],
+    .whileLoop (.binary .lessThan (id "x") (n 3)) [.throwError (.literal (.string "short"))]]
+  Statement.printBlock stmts == "let x = 0;\nfor (let i = 1; i < 17; i += 8) {\nout[i] = x;\nx = x + 1;\n}\nwhile (x < 3) {\nthrow 'short';\n}\n" &&
+    statementsClosed ["out"] 64 stmts && !statementsClosed [] 64 stmts &&
+    !statementsClosed ["out"] 64 (stmts ++ [Statement.return (id "i")])

@@ -64,3 +64,18 @@ info: Translator.Core.Term.primitive
         (.primitive .naturalAdd [.element (.bound "p") 0, .element (.bound "p") 1]),
     (Term.global helper [.construct box none [("a", .bound "v")]]).simplified inline 4 ==
       .bound "v"]
+
+
+/-- info: [true, true, true] -/
+#guard_msgs in
+#eval
+  let args := [Term.number 2, .number 8, .number 3, .number 0,
+    .lambda [⟨.name "s", none⟩, ⟨.name "i", none⟩] (.primitive .naturalAdd [.bound "s", .bound "i"])]
+  let f : Reference := { declaration := `Fixture.flag, module := `Fixture, words := ["flag"] }
+  let fns := fun r ↦ if r == f then some (["flag", "lanes"], Term.primitive .booleanCond
+    [.bound "flag", .primitive .naturalEquals [.bound "lanes", .number 8], .primitive .booleanFalse []]) else none
+  [(Term.primitive .forRangeFold args).simplified fns 4 ==
+      .primitive .naturalAdd [.primitive .naturalAdd [.number 0, .number 2], .number 5],
+    (Term.global f [.primitive .booleanTrue [], .number 8]).simplified fns 4 == .primitive .booleanTrue [],
+    (Term.primitive .forRangeFold (args.set 1 (.bound "stop"))).simplified fns 4 ==
+      .primitive .forRangeFold (args.set 1 (.bound "stop"))]

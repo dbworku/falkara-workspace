@@ -5088,4 +5088,717 @@ describe('Translation', () => {
     ];
     expect(actual).toEqual(expected);
   });
+
+  /** Checks that Math.fround. */
+  it('floatFround', () => {
+    const actual = [0, -0, 16777217, 1e39, 0 / 0].map((x: number) => Math.fround(x));
+    const expected = [0, -0, 16777216, Number.POSITIVE_INFINITY, Number.NaN];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Math.trunc. */
+  it('floatTrunc', () => {
+    const actual = [-0, -0.25, 1.5, 1 / 0, 0 / 0].map((x: number) => Math.trunc(x));
+    const expected = [-0, -0, 1, Number.POSITIVE_INFINITY, Number.NaN];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Number.isFinite. */
+  it('floatIsFinite', () => {
+    const actual = [1.5, 1 / 0].map((x: number) => (Number.isFinite(x) ? 1 : 0));
+    const expected = [1, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Number.isInteger. */
+  it('floatIsInteger', () => {
+    const actual = [-0.25, 1.0].map((x: number) => (Number.isInteger(x) ? 1 : 0));
+    const expected = [0, 1];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Number.isSafeInteger. */
+  it('floatIsSafeInteger', () => {
+    const actual = [9007199254740991.0, 9007199254740992.0].map((x: number) =>
+      Number.isSafeInteger(x) ? 1 : 0,
+    );
+    const expected = [1, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Math.clz32. */
+  it('uint32Clz', () => {
+    const actual = [Math.clz32(0), -1.5 >>> 0];
+    const expected = [32, 4294967295];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that Math.fround. */
+  it('floatToFloat32', () => {
+    const actual = [Float32Array.from([Math.fround(16777217)])].map((a: Float32Array) => a[0] ?? 0);
+    const expected = [16777216];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that signed 32-bit view. */
+  it('uint32ToInt32', () => {
+    const actual = [4294967295 | 0, (2147483648 | 0) >>> 0];
+    const expected = [-1, 2147483648];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that unsigned 32-bit view. */
+  it('int32ToUInt32', () => {
+    const actual = [4294967295 | 0, (2147483648 | 0) >>> 0];
+    const expected = [-1, 2147483648];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that signed 32-bit and. */
+  it('int32And', () => {
+    const actual = [(2147483648 | 0) & (1 | 0), 2147483648 | 0 | (1 | 0)];
+    const expected = [0, -2147483647];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that signed 32-bit or. */
+  it('int32Or', () => {
+    const actual = [(2147483648 | 0) & (1 | 0), 2147483648 | 0 | (1 | 0)];
+    const expected = [0, -2147483647];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that signed 32-bit xor. */
+  it('int32Xor', () => {
+    const actual = [(2147483648 | 0) ^ (1 | 0), (1 | 0) << (31 | 0)];
+    const expected = [-2147483647, -2147483648];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that signed 32-bit shift. */
+  it('int32ShiftLeft', () => {
+    const actual = [(2147483648 | 0) ^ (1 | 0), (1 | 0) << (31 | 0)];
+    const expected = [-2147483647, -2147483648];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that signed 32-bit multiply. */
+  it('int32Mul', () => {
+    const actual = [Math.imul(65537 | 0, 65537 | 0), ~(0 | 0)];
+    const expected = [131073, -1];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that signed bitwise complement. */
+  it('int32Complement', () => {
+    const actual = [Math.imul(65537 | 0, 65537 | 0), ~(0 | 0)];
+    const expected = [131073, -1];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that find a byte from an offset. */
+  it('byteArrayIndexOf', () => {
+    const actual = [0, 1, 2, 9].map((i: number) =>
+      Uint8Array.from([11, 22, 11, 33]).subarray(1, 9).indexOf(11, i),
+    );
+    const expected = [1, 1, -1, -1];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that half-open non-copying subview. */
+  it('byteArraySubview', () => {
+    const actual = [0, 1, 2, 9].map((i: number) =>
+      Uint8Array.from([11, 22, 11, 33]).subarray(1, 9).indexOf(11, i),
+    );
+    const expected = [1, 1, -1, -1];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that read with zero outside bounds. */
+  it('int32ArrayGet', () => {
+    const actual = Int32Array.from([-2147483648, 2147483647])[0] ?? 0;
+    const expected = -2147483648;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that typed-array length. */
+  it('int32ArraySize', () => {
+    const actual = Int32Array.from([1, 2]).length;
+    const expected = 2;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that copy into Int32Array. */
+  it('int32ArrayOfArray', () => {
+    const actual = Int32Array.from([-2147483648, 2147483647])[0] ?? 0;
+    const expected = -2147483648;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that read with zero outside bounds. */
+  it('uint32ArrayGet', () => {
+    const actual = Uint32Array.from([4294967295, 1])[0] ?? 0;
+    const expected = 4294967295;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that typed-array length. */
+  it('uint32ArraySize', () => {
+    const actual = Uint32Array.from([1, 2]).length;
+    const expected = 2;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that copy into Uint32Array. */
+  it('uint32ArrayOfArray', () => {
+    const actual = Uint32Array.from([4294967295, 1])[0] ?? 0;
+    const expected = 4294967295;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that read with zero outside bounds. */
+  it('float32ArrayGet', () => {
+    const actual = [Float32Array.from([Math.fround(16777217)])].map((a: Float32Array) => a[0] ?? 0);
+    const expected = [16777216];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that typed-array length. */
+  it('float32ArraySize', () => {
+    const actual = Float32Array.from([Math.fround(1.0)]).length;
+    const expected = 1;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that copy into Float32Array. */
+  it('float32ArrayOfArray', () => {
+    const actual = [Float32Array.from([Math.fround(16777217)])].map((a: Float32Array) => a[0] ?? 0);
+    const expected = [16777216];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that bounded range fold in index order. */
+  it('forRangeFold', () => {
+    const actual = [[1, [10, 8] as const] as const, [1, [5, 0] as const] as const].map(
+      ([a, [b, d]]: readonly [number, readonly [number, number]]): readonly [number, number] =>
+        (() => {
+          let $k0_s_0 = 1;
+          let $k0_s_1 = 2;
+          for (let $k0_i = a; $k0_i < (0 < d ? b : 0); $k0_i += d) {
+            const $k0_s_0$next = $k0_s_1;
+            const $k0_s_1$next = $k0_s_0 + $k0_i;
+            $k0_s_0 = $k0_s_0$next;
+            $k0_s_1 = $k0_s_1$next;
+          }
+          return [$k0_s_0, $k0_s_1] as const;
+        })(),
+    );
+    const expected = [
+      [2, 11],
+      [1, 2],
+    ];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that bounded while fold. */
+  it('whileState', () => {
+    const actual = [0, 2, 8].map((f: number) =>
+      (() => {
+        let $k0_fuel = f;
+        let $k0_s = 1;
+        while (0 < $k0_fuel && $k0_s < 5) {
+          $k0_fuel = $k0_fuel - 1;
+          $k0_s = $k0_s + 2;
+        }
+        return $k0_s;
+      })(),
+    );
+    const expected = [1, 5, 5];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that fresh Uint8Array. */
+  it('buildUint8Array', () => {
+    const actual =
+      (() => {
+        const $k0_out = new Uint8Array(2);
+        for (let $k0_i = 0; $k0_i < 2; $k0_i += 1) {
+          $k0_out[$k0_i] = ($k0_i + 1) & 255;
+        }
+        return $k0_out;
+      })()[1] ?? 0;
+    const expected = 2;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that fresh Float64Array. */
+  it('buildFloat64Array', () => {
+    const actual = [
+      (() => {
+        const $k0_out = new Float64Array(2);
+        for (let $k0_i = 0; $k0_i < 2; $k0_i += 1) {
+          $k0_out[$k0_i] = $k0_i + 16777216;
+        }
+        return $k0_out;
+      })()[1] ?? 0,
+    ];
+    const expected = [16777217];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that fresh Int32Array. */
+  it('buildInt32Array', () => {
+    const actual =
+      (() => {
+        const $k0_out = new Int32Array(2);
+        for (let $k0_i = 0; $k0_i < 2; $k0_i += 1) {
+          $k0_out[$k0_i] = ($k0_i >>> 0) | 0;
+        }
+        return $k0_out;
+      })()[1] ?? 0;
+    const expected = 1;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that fresh Uint32Array. */
+  it('buildUint32Array', () => {
+    const actual =
+      (() => {
+        const $k0_out = new Uint32Array(2);
+        for (let $k0_i = 0; $k0_i < 2; $k0_i += 1) {
+          $k0_out[$k0_i] = (($k0_i >>> 0) + 4294967295) >>> 0;
+        }
+        return $k0_out;
+      })()[1] ?? 0;
+    const expected = 0;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that fresh Float32Array. */
+  it('buildFloat32Array', () => {
+    const actual = [
+      (() => {
+        const $k0_out = new Float32Array(2);
+        for (let $k0_i = 0; $k0_i < 2; $k0_i += 1) {
+          $k0_out[$k0_i] = Math.fround($k0_i + 16777217);
+        }
+        return $k0_out;
+      })()[1] ?? 0,
+    ];
+    const expected = [16777218];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that observed bounded while fold. */
+  it('whileResult', () => {
+    const actual = [0, 1, 3].map((f: number) =>
+      (() => {
+        let $k0_fuel = f;
+        let $k0_s_0 = 1;
+        let $k0_s_1 = 2;
+        while (0 < $k0_fuel && $k0_s_0 < 5) {
+          $k0_fuel = $k0_fuel - 1;
+          const $k0_s_0$next = $k0_s_1;
+          const $k0_s_1$next = $k0_s_0 + $k0_s_1;
+          $k0_s_0 = $k0_s_0$next;
+          $k0_s_1 = $k0_s_1$next;
+        }
+        return $k0_s_1;
+      })(),
+    );
+    const expected = [2, 3, 8];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that grouped indexed updates modify only a fresh Int32Array. */
+  it('scatterInt32', () => {
+    const actual = [0, 3].map((n: number) =>
+      (() => {
+        const $k0_out = new Int32Array(n);
+        let $k0_s_0 = 0;
+        let $k0_s_1 = 0;
+        for (let $k0_i = 0; $k0_i < 4; $k0_i += 1) {
+          $k0_s_0 = $k0_i % 2;
+          let $k0_fuel = 2;
+          while (0 < $k0_fuel && $k0_s_0 < 3) {
+            $k0_fuel = $k0_fuel - 1;
+            const $k0_addr = $k0_s_0;
+            const $k0_old = $k0_out[$k0_addr] ?? 0;
+            const $k0_w = $k0_old ^ 3;
+            $k0_s_0 = $k0_s_0 + 1;
+            $k0_s_1 = $k0_s_1 + 1;
+            $k0_out[$k0_addr] = $k0_w;
+          }
+        }
+        return ($k0_out[0] ?? 0) + ($k0_out[1] ?? 0) + $k0_s_1;
+      })(),
+    );
+    const expected = [8, 8];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that each row updates only its lane in a fresh Float64Array. */
+  it('foldFloat64Rows', () => {
+    const actual = [[0, 3] as const, [4, 3] as const].map(([n, m]: readonly [number, number]) => {
+      const out = (() => {
+        const $k0_init = 2;
+        const $k0_out = new Float64Array(n);
+        $k0_out.fill($k0_init);
+        for (let $k0_row = 0; $k0_row < m; $k0_row += 1) {
+          const $k0_arg_0 = $k0_row;
+          const $k0_arg_1 = [3, 1][$k0_row] ?? 2;
+          for (let $k0_i = 0; $k0_i < n; $k0_i += 1) {
+            $k0_out[$k0_i] =
+              $k0_arg_0 < 2
+                ? ($k0_out[$k0_i] ?? 0) * 2
+                : ($k0_out[$k0_i] ?? 0) + ($k0_arg_1 + $k0_i);
+          }
+        }
+        return $k0_out;
+      })();
+      return 2 < out.length ? (out[2] ?? 0) : 0;
+    });
+    const expected = [0, 12];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that read with zero outside bounds. */
+  it('sampleGet', () => {
+    const src = Float64Array.from([4294967296.5, -1]);
+    const actual = [0, 2].map((i: number) => src[i] ?? 0);
+    const expected = [4294967296.5, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that disjoint fixed-view row writes stop at first fault. */
+  it('denseRows', () => {
+    const src = Float64Array.from([4294967296.5, -1]);
+    const op = (() => {
+      const $k0_bad = (v: ArrayBufferView) =>
+        !ArrayBuffer.isView(v) || Reflect.get(ArrayBuffer.prototype, 'resizable', v.buffer);
+      const $k0_fail = (
+        rep: ((reason: string, operand: number) => void) | undefined,
+        m: string,
+        v: number,
+      ) => {
+        if (rep === undefined) throw new RangeError(m);
+        return rep(m, v);
+      };
+      return (
+        $k0_src: Float32Array | Float64Array,
+        $k0_out: Float64Array,
+        $k0_scr: Float64Array,
+        $k0_rep: ((reason: string, operand: number) => void) | undefined,
+      ) => {
+        if ($k0_bad($k0_src) || $k0_bad($k0_out))
+          return $k0_fail($k0_rep, 'fixed ordinary buffer', 0);
+        if (!(2 <= $k0_out.length)) return $k0_fail($k0_rep, 'output capacity', 0);
+        if (
+          $k0_src.buffer === $k0_out.buffer &&
+          0 < $k0_src.byteLength &&
+          0 < $k0_out.byteLength &&
+          $k0_src.byteOffset < $k0_out.byteOffset + $k0_out.byteLength &&
+          $k0_out.byteOffset < $k0_src.byteOffset + $k0_src.byteLength
+        )
+          return $k0_fail($k0_rep, 'overlapping views', 0);
+        for (let $k0_row = 0; $k0_row < 1; $k0_row += 1) {
+          const $k0_base = $k0_row * 2;
+          for (let $k0_i = 0; $k0_i < 2; $k0_i += 1) {
+            const $k0_delta = $k0_src[$k0_i] ?? 0;
+            if (!(0 <= $k0_delta)) return $k0_fail($k0_rep, 'invalid cell', $k0_delta);
+            $k0_out[$k0_base + $k0_i] = $k0_delta;
+          }
+        }
+      };
+    })();
+    const out = (() => {
+      const $k0_out = new Float64Array(2);
+      const $k0_wrk = new Float64Array(0);
+      op(src, $k0_out, $k0_wrk, () => {});
+      return $k0_out;
+    })();
+    const actual = [0, 1].map((i: number) => out[i] ?? 0);
+    const expected = [4294967296.5, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that checked scatter updates reuse disjoint scratch and preserve fault prefix. */
+  it('scatterRows', () => {
+    const src = Float64Array.from([0.25, 1.5]);
+    const op = (() => {
+      const $k0_bad = (v: ArrayBufferView) =>
+        !ArrayBuffer.isView(v) || Reflect.get(ArrayBuffer.prototype, 'resizable', v.buffer);
+      const $k0_ov = (a: ArrayBufferView, b: ArrayBufferView) =>
+        a.buffer === b.buffer &&
+        0 < a.byteLength &&
+        0 < b.byteLength &&
+        a.byteOffset < b.byteOffset + b.byteLength &&
+        b.byteOffset < a.byteOffset + a.byteLength;
+      const $k0_fail = (
+        rep: ((reason: string, operand: number) => void) | undefined,
+        m: string,
+        v: number,
+      ) => {
+        if (rep === undefined) throw new RangeError(m);
+        return rep(m, v);
+      };
+      return (
+        $k0_src: Float32Array | Float64Array,
+        $k0_out: Float64Array,
+        $k0_scr: Float64Array,
+        $k0_rep: ((reason: string, operand: number) => void) | undefined,
+      ) => {
+        if ($k0_bad($k0_src) || $k0_bad($k0_out) || $k0_bad($k0_scr))
+          return $k0_fail($k0_rep, 'fixed ordinary buffer', 0);
+        if (!(4 <= $k0_out.length)) return $k0_fail($k0_rep, 'output capacity', 0);
+        if (!(3 <= $k0_scr.length)) return $k0_fail($k0_rep, 'scratch capacity', 0);
+        if ($k0_ov($k0_src, $k0_out) || $k0_ov($k0_src, $k0_scr) || $k0_ov($k0_out, $k0_scr))
+          return $k0_fail($k0_rep, 'overlapping views', 0);
+        for (let $k0_row = 0; $k0_row < 2; $k0_row += 1) {
+          const $k0_base = $k0_row * 2;
+          $k0_scr.fill(0, 0, 3);
+          for (let $k0_j = 0; $k0_j < 2; $k0_j += 1) {
+            const $k0_slot = Math.floor($k0_row);
+            if (!(0 <= $k0_slot && $k0_slot < 3)) return $k0_fail($k0_rep, 'invalid slot', 0);
+            $k0_scr[$k0_slot] = ($k0_scr[$k0_slot] ?? 0) + ($k0_src[$k0_j] ?? 0);
+          }
+          let $k0_acc = 0;
+          for (let $k0_i = 0; $k0_i < 2; $k0_i += 1) {
+            const $k0_delta = $k0_scr[$k0_i] ?? 0;
+            const $k0_next = $k0_acc + $k0_delta;
+            const $k0_cell = $k0_acc + $k0_delta;
+            $k0_acc = $k0_next;
+            $k0_out[$k0_base + $k0_i] = $k0_cell;
+          }
+        }
+      };
+    })();
+    const out = (() => {
+      const $k0_out = new Float64Array(4);
+      const $k0_wrk = new Float64Array(3);
+      op(src, $k0_out, $k0_wrk, () => {});
+      return $k0_out;
+    })();
+    const actual = [0, 1, 2, 3].map((i: number) => out[i] ?? 0);
+    const expected = [1.75, 1.75, 0, 1.75];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that fresh destination contains writes before first fault. */
+  it('writtenCells', () => {
+    const actual = [
+      (() => {
+        const $k1_w = (() => {
+          const $k0_bad = (v: ArrayBufferView) =>
+            !ArrayBuffer.isView(v) || Reflect.get(ArrayBuffer.prototype, 'resizable', v.buffer);
+          const $k0_fail = (
+            rep: ((reason: string, operand: number) => void) | undefined,
+            m: string,
+            v: number,
+          ) => {
+            if (rep === undefined) throw new RangeError(m);
+            return rep(m, v);
+          };
+          return (
+            $k0_src: Float32Array | Float64Array,
+            $k0_out: Float64Array,
+            $k0_scr: Float64Array,
+            $k0_rep: ((reason: string, operand: number) => void) | undefined,
+          ) => {
+            if ($k0_bad($k0_src) || $k0_bad($k0_out))
+              return $k0_fail($k0_rep, 'fixed ordinary buffer', 0);
+            if (!(1 <= $k0_out.length)) return $k0_fail($k0_rep, 'output capacity', 0);
+            if (
+              $k0_src.buffer === $k0_out.buffer &&
+              0 < $k0_src.byteLength &&
+              0 < $k0_out.byteLength &&
+              $k0_src.byteOffset < $k0_out.byteOffset + $k0_out.byteLength &&
+              $k0_out.byteOffset < $k0_src.byteOffset + $k0_src.byteLength
+            )
+              return $k0_fail($k0_rep, 'overlapping views', 0);
+            for (let $k0_row = 0; $k0_row < 1; $k0_row += 1) {
+              const $k0_base = $k0_row * 1;
+              for (let $k0_i = 0; $k0_i < 1; $k0_i += 1) {
+                const $k0_delta = $k0_src[$k0_i] ?? 0;
+                $k0_out[$k0_base + $k0_i] = $k0_delta;
+              }
+            }
+          };
+        })();
+        const $k1_s = Float64Array.from([3.5]);
+        const $k1_out = new Float64Array(1);
+        const $k1_wrk = new Float64Array(0);
+        $k1_w($k1_s, $k1_out, $k1_wrk, () => {});
+        return $k1_out;
+      })()[0] ?? 0,
+    ];
+    const expected = [3.5];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that disjoint fixed-view sink receives complete checked triples in order. */
+  it('recordWriter', () => {
+    const op = (() => {
+      const $k0_bad = (v: ArrayBufferView) =>
+        !ArrayBuffer.isView(v) || Reflect.get(ArrayBuffer.prototype, 'resizable', v.buffer);
+      const $k0_fail = <T>(rep: ((reason: string) => void) | undefined, m: string, r: T) => {
+        if (rep === undefined) throw new RangeError(m);
+        rep(m);
+        return r;
+      };
+      return (
+        $k0_inp: Uint8Array,
+        $k0_snk: Uint32Array,
+        $k0_rep: ((reason: string) => void) | undefined,
+      ) => {
+        const $k0_end = $k0_inp.length;
+        const $k0_last = $k0_end - 1;
+        const $k0_fits = $k0_end < 4294967295;
+        let $k0_memo: Uint32Array | undefined = undefined;
+        let $k0_pos = 0;
+        let $k0_s = 0;
+        let $k0_used = 0;
+        if ($k0_bad($k0_inp) || $k0_bad($k0_snk))
+          return $k0_fail($k0_rep, 'fixed ordinary buffer', [
+            $k0_used / 3,
+            ($k0_s + 1) >>> 0,
+          ] as const);
+        if (
+          $k0_inp.buffer === $k0_snk.buffer &&
+          0 < $k0_inp.byteLength &&
+          0 < $k0_snk.byteLength &&
+          $k0_inp.byteOffset < $k0_snk.byteOffset + $k0_snk.byteLength &&
+          $k0_snk.byteOffset < $k0_inp.byteOffset + $k0_inp.byteLength
+        )
+          return $k0_fail($k0_rep, 'overlapping views', [$k0_used / 3, ($k0_s + 1) >>> 0] as const);
+        const $k0_oLen = $k0_snk.length;
+        while ($k0_pos < $k0_end) {
+          if ($k0_pos < $k0_last) {
+            const $k0_set = [3, 1];
+            const $k0_nl = $k0_pos + 2;
+            const $k0_lim = $k0_nl < $k0_last ? $k0_nl : $k0_last;
+            const $k0_k0 = $k0_set[0] ?? 0;
+            const $k0_k1 = $k0_set[1] ?? 0;
+            while (
+              $k0_pos < $k0_lim &&
+              $k0_inp[$k0_pos] !== $k0_k0 &&
+              $k0_inp[$k0_pos] !== $k0_k1
+            ) {
+              $k0_pos = $k0_pos + 1;
+            }
+            if ($k0_pos === $k0_lim && $k0_pos < $k0_last) {
+              if ($k0_memo === undefined) {
+                $k0_memo = new Uint32Array(256);
+              }
+              let $k0_min = $k0_last;
+              for (let $k0_j = 0; $k0_j < 2; $k0_j += 1) {
+                const $k0_k = $k0_set[$k0_j] ?? 0;
+                let $k0_hit = $k0_memo[$k0_k] ?? 0;
+                if ($k0_hit <= $k0_pos) {
+                  const $k0_fnd = $k0_inp.indexOf($k0_k, $k0_pos);
+                  $k0_hit = ($k0_fnd < 0 ? $k0_end : $k0_fnd) + 1;
+                  $k0_memo[$k0_k] = $k0_fits ? $k0_hit : $k0_hit <= 4294967295 ? $k0_hit : 0;
+                }
+                if ($k0_hit - 1 < $k0_min) {
+                  $k0_min = $k0_hit - 1;
+                }
+              }
+              $k0_pos = $k0_min;
+            }
+          }
+          const $k0_byte = $k0_inp[$k0_pos] ?? 0;
+          if ($k0_oLen < $k0_used + 3)
+            return $k0_fail($k0_rep, 'record capacity', [$k0_used / 3, ($k0_s + 1) >>> 0] as const);
+          const $k0_w0 = ($k0_s + 2) >>> 0;
+          const $k0_w1 = $k0_pos >>> 0;
+          $k0_snk[$k0_used] = $k0_w0;
+          $k0_snk[$k0_used + 1] = $k0_w1;
+          $k0_snk[$k0_used + 2] = $k0_byte;
+          $k0_used = $k0_used + 3;
+          $k0_s = $k0_s + 1;
+          $k0_pos = $k0_pos + 1;
+        }
+        return [$k0_used / 3, ($k0_s + 1) >>> 0] as const;
+      };
+    })();
+    const words = (() => {
+      const $k0_i = Uint8Array.from([0, 3, 1, 2]);
+      const $k0_snk = new Uint32Array(5);
+      op($k0_i, $k0_snk, () => {});
+      return $k0_snk;
+    })();
+    const actual = [0, 1, 2, 3, 4].map((i: number) => words[i] ?? 0);
+    const expected = [2, 1, 3, 0, 0];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that fresh word storage exposes prefix written before capacity fault. */
+  it('writtenWords', () => {
+    const op = (() => {
+      const $k0_bad = (v: ArrayBufferView) =>
+        !ArrayBuffer.isView(v) || Reflect.get(ArrayBuffer.prototype, 'resizable', v.buffer);
+      const $k0_fail = <T>(rep: ((reason: string) => void) | undefined, m: string, r: T) => {
+        if (rep === undefined) throw new RangeError(m);
+        rep(m);
+        return r;
+      };
+      return (
+        $k0_inp: Uint8Array,
+        $k0_snk: Uint32Array,
+        $k0_rep: ((reason: string) => void) | undefined,
+      ) => {
+        const $k0_end = $k0_inp.length;
+        let $k0_s = 0;
+        let $k0_used = 0;
+        if ($k0_bad($k0_inp) || $k0_bad($k0_snk))
+          return $k0_fail($k0_rep, 'fixed ordinary buffer', [$k0_used / 3, $k0_s >>> 0] as const);
+        if (
+          $k0_inp.buffer === $k0_snk.buffer &&
+          0 < $k0_inp.byteLength &&
+          0 < $k0_snk.byteLength &&
+          $k0_inp.byteOffset < $k0_snk.byteOffset + $k0_snk.byteLength &&
+          $k0_snk.byteOffset < $k0_inp.byteOffset + $k0_inp.byteLength
+        )
+          return $k0_fail($k0_rep, 'overlapping views', [$k0_used / 3, $k0_s >>> 0] as const);
+        const $k0_oLen = $k0_snk.length;
+        if (0 < $k0_end) {
+          const $k0_pos = $k0_end - 1;
+          const $k0_byte = $k0_inp[$k0_pos] ?? 0;
+          if ($k0_oLen < $k0_used + 3)
+            return $k0_fail($k0_rep, 'record capacity', [$k0_used / 3, $k0_s >>> 0] as const);
+          const $k0_w0 = $k0_s >>> 0;
+          const $k0_w1 = $k0_pos >>> 0;
+          $k0_snk[$k0_used] = $k0_w0;
+          $k0_snk[$k0_used + 1] = $k0_w1;
+          $k0_snk[$k0_used + 2] = $k0_byte;
+          $k0_used = $k0_used + 3;
+          $k0_s = $k0_s + 1;
+        }
+        return [$k0_used / 3, $k0_s >>> 0] as const;
+      };
+    })();
+    const actual =
+      (() => {
+        const $k0_i = Uint8Array.from([0, 3]);
+        const $k0_snk = new Uint32Array(3);
+        op($k0_i, $k0_snk, () => {});
+        return $k0_snk;
+      })()[2] ?? 0;
+    const expected = 3;
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that low 32-bit word of truncated binary64. */
+  it('wordOfFloat', () => {
+    const actual = [Math.clz32(0), -1.5 >>> 0];
+    const expected = [32, 4294967295];
+    expect(actual).toEqual(expected);
+  });
+
+  /** Checks that signed word conversion preserves exact int32 values. */
+  it('floatIsInt32', () => {
+    const actual = [-1.5, -2147483648.0].map((x: number) => ((x | 0) === x ? 1 : 0));
+    const expected = [0, 1];
+    expect(actual).toEqual(expected);
+  });
 });

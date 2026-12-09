@@ -211,19 +211,71 @@ return array;
 arrayGet: a[b] ?? c (assumption)
 arrayGetOption: Array.get(a, b) (assumption)
 arraySize: a.length (assumption)
+floatFround: globalThis.Math.fround(a) (assumption)
+floatTrunc: globalThis.Math.trunc(a) (assumption)
+floatIsFinite: globalThis.Number.isFinite(a) (assumption)
+floatIsInteger: globalThis.Number.isInteger(a) (assumption)
+floatIsSafeInteger: globalThis.Number.isSafeInteger(a) (assumption)
+uint32Clz: globalThis.Math.clz32(a) (assumption)
+floatToFloat32: globalThis.Math.fround(a) (assumption)
+float32ToFloat: a (structural)
+uint32ToInt32: a | 0 (assumption)
+int32ToUInt32: a >>> 0 (assumption)
+int32ToInt: a (structural)
+int32And: a & b (assumption)
+int32Or: a | b (assumption)
+int32Xor: a ^ b (assumption)
+int32ShiftLeft: a << b (assumption)
+int32Mul: globalThis.Math.imul(a, b) (assumption)
+int32Complement: ~a (assumption)
+byteArrayIndexOf: a.indexOf(b, c) (assumption)
+byteArraySubview: a.subarray(b, c) (assumption)
+int32ArrayGet: a[b] ?? 0 (assumption)
+int32ArraySize: a.length (assumption)
+int32ArrayOfArray: globalThis.Int32Array.from(a) (assumption)
+uint32ArrayGet: a[b] ?? 0 (assumption)
+uint32ArraySize: a.length (assumption)
+uint32ArrayOfArray: globalThis.Uint32Array.from(a) (assumption)
+float32ArrayGet: a[b] ?? 0 (assumption)
+float32ArraySize: a.length (assumption)
+float32ArrayOfArray: globalThis.Float32Array.from(a) (assumption)
+forRangeFold: kernel forRangeFold (assumption)
+whileState: kernel whileState (assumption)
+buildUint8Array: kernel buildUint8Array (assumption)
+buildFloat64Array: kernel buildFloat64Array (assumption)
+buildInt32Array: kernel buildInt32Array (assumption)
+buildUint32Array: kernel buildUint32Array (assumption)
+buildFloat32Array: kernel buildFloat32Array (assumption)
+whileResult: kernel whileResult (assumption)
+scatterInt32: kernel scatterInt32 (assumption)
+foldFloat64Rows: kernel foldFloat64Rows (assumption)
+samplesOfArray: a (structural)
+sampleGet: a[b] ?? 0 (assumption)
+denseRows: kernel denseRows (assumption)
+scatterRows: kernel scatterRows (assumption)
+writtenCells: kernel writtenCells (assumption)
+recordWriter: kernel recordWriter (assumption)
+writtenWords: kernel writtenWords (assumption)
+wordOfFloat: a >>> 0 (assumption)
+floatIsInt32: (a | 0) === a (assumption)
 -/
 #guard_msgs in
 #eval IO.print (String.join (Translator.Core.Primitive.all.map fun primitive ↦
-  let arguments := [.identifier "a", .identifier "b", .identifier "c"]
+  let names := ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
+  let arguments := names.map TypeScript.Expression.identifier
   let written := match Effect.rule primitive with
     | .implemented template trust =>
-      let expression := (template.instantiate arguments).toOption.map
+      let expression := (template.instantiate (arguments.take template.arity)).toOption.map
         TypeScript.Expression.print
       let kind := match trust with
         | .erasure => "erasure"
         | .structural => "structural"
         | .assumption _ => "assumption"
-      s!"{expression.getD "none"} ({kind})"
+      let summary := match template, expression with
+        | .kernel k, some _ => s!"kernel {k.label}"
+        | _, some text => text
+        | _, none => "none"
+      s!"{summary} ({kind})"
     | .unavailable _ => "unavailable"
   s!"{primitive.word}: {written}\n"))
 

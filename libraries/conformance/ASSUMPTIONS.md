@@ -490,7 +490,7 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 
 ### `arrayGet`
 
-- Read from: `GetElem?.getElem!` at `Array`
+- Read from: `Array.getD`, `GetElem?.getElem!` at `Array`
 - Written as: `$0[$1] ?? $2`
 - Assumes: `xs[i] ?? d` is the element of the array `xs` at `i`, where no element is `null` or `undefined`, and the default `d` of its elements where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.arrayGet`
@@ -501,6 +501,314 @@ An assumption states what an expression of Effect gives, and the audit of the ru
 - Written as: `Array.get($0, $1)`
 - Assumes: `Array.get(xs, i)` holds the element of `xs` at `i`, and none where `i` lies beyond its end
 - Vectors: `Falkara.Translation.Vectors.arrayGet`
+
+### `floatFround`
+
+- Read from: `Falkara.Kernel.fround`
+- Written as: `globalThis.Math.fround($0)`
+- Assumes: Math.fround
+- Vectors: `Falkara.Translation.Vectors.roundedFloats`
+
+### `floatTrunc`
+
+- Read from: `Falkara.Kernel.trunc`
+- Written as: `globalThis.Math.trunc($0)`
+- Assumes: Math.trunc
+- Vectors: `Falkara.Translation.Vectors.vTrunc`
+
+### `floatIsFinite`
+
+- Read from: `Float.isFinite`
+- Written as: `globalThis.Number.isFinite($0)`
+- Assumes: Number.isFinite
+- Vectors: `Falkara.Translation.Vectors.vFltFin`
+
+### `floatIsInteger`
+
+- Read from: `Falkara.Kernel.isInteger`
+- Written as: `globalThis.Number.isInteger($0)`
+- Assumes: Number.isInteger
+- Vectors: `Falkara.Translation.Vectors.vFltInt`
+
+### `floatIsSafeInteger`
+
+- Read from: `Falkara.Kernel.isSafeInteger`
+- Written as: `globalThis.Number.isSafeInteger($0)`
+- Assumes: Number.isSafeInteger
+- Vectors: `Falkara.Translation.Vectors.vFltSafe`
+
+### `uint32Clz`
+
+- Read from: `Falkara.Kernel.clz32`
+- Written as: `globalThis.Math.clz32($0)`
+- Assumes: Math.clz32
+- Vectors: `Falkara.Translation.Vectors.vClzWord`
+
+### `floatToFloat32`
+
+- Read from: `Float.toFloat32`
+- Written as: `globalThis.Math.fround($0)`
+- Assumes: Math.fround
+- Vectors: `Falkara.Translation.Vectors.vF32Arr`
+
+### `uint32ToInt32`
+
+- Read from: `UInt32.toInt32`
+- Written as: `$0 | 0`
+- Assumes: signed 32-bit view
+- Vectors: `Falkara.Translation.Vectors.vI32Casts`
+
+### `int32ToUInt32`
+
+- Read from: `Int32.toUInt32`
+- Written as: `$0 >>> 0`
+- Assumes: unsigned 32-bit view
+- Vectors: `Falkara.Translation.Vectors.vI32Casts`
+
+### `int32And`
+
+- Read from: `HAnd.hAnd` at `Int32`
+- Written as: `$0 & $1`
+- Assumes: signed 32-bit and
+- Vectors: `Falkara.Translation.Vectors.vI32AndOr`
+
+### `int32Or`
+
+- Read from: `HOr.hOr` at `Int32`
+- Written as: `$0 | $1`
+- Assumes: signed 32-bit or
+- Vectors: `Falkara.Translation.Vectors.vI32AndOr`
+
+### `int32Xor`
+
+- Read from: `HXor.hXor` at `Int32`
+- Written as: `$0 ^ $1`
+- Assumes: signed 32-bit xor
+- Vectors: `Falkara.Translation.Vectors.vI32XorShl`
+
+### `int32ShiftLeft`
+
+- Read from: `HShiftLeft.hShiftLeft` at `Int32`
+- Written as: `$0 << $1`
+- Assumes: signed 32-bit shift
+- Vectors: `Falkara.Translation.Vectors.vI32XorShl`
+
+### `int32Mul`
+
+- Read from: `HMul.hMul` at `Int32`
+- Written as: `globalThis.Math.imul($0, $1)`
+- Assumes: signed 32-bit multiply
+- Vectors: `Falkara.Translation.Vectors.vI32MulNot`
+
+### `int32Complement`
+
+- Read from: `Complement.complement` at `Int32`
+- Written as: `~$0`
+- Assumes: signed bitwise complement
+- Vectors: `Falkara.Translation.Vectors.vI32MulNot`
+
+### `byteArrayIndexOf`
+
+- Read from: `Falkara.Kernel.indexOf`
+- Written as: `$0.indexOf($1, $2)`
+- Assumes: find a byte from an offset
+- Vectors: `Falkara.Translation.Vectors.byteSearches`
+
+### `byteArraySubview`
+
+- Read from: `ByteArray.extract`
+- Written as: `$0.subarray($1, $2)`
+- Assumes: half-open non-copying subview
+- Vectors: `Falkara.Translation.Vectors.byteSearches`
+
+### `int32ArrayGet`
+
+- Read from: `Falkara.Kernel.Int32Array.get`
+- Written as: `$0[$1] ?? 0`
+- Assumes: read with zero outside bounds
+- Vectors: `Falkara.Translation.Vectors.vI32Arr`
+
+### `int32ArraySize`
+
+- Read from: `Falkara.Kernel.Int32Array.size`
+- Written as: `$0.length`
+- Assumes: typed-array length
+- Vectors: `Falkara.Translation.Vectors.vI32Sz`
+
+### `int32ArrayOfArray`
+
+- Read from: `Falkara.Kernel.Int32Array.mk`
+- Written as: `globalThis.Int32Array.from($0)`
+- Assumes: copy into Int32Array
+- Vectors: `Falkara.Translation.Vectors.vI32Arr`
+
+### `uint32ArrayGet`
+
+- Read from: `Falkara.Kernel.Uint32Array.get`
+- Written as: `$0[$1] ?? 0`
+- Assumes: read with zero outside bounds
+- Vectors: `Falkara.Translation.Vectors.vU32Arr`
+
+### `uint32ArraySize`
+
+- Read from: `Falkara.Kernel.Uint32Array.size`
+- Written as: `$0.length`
+- Assumes: typed-array length
+- Vectors: `Falkara.Translation.Vectors.vU32Sz`
+
+### `uint32ArrayOfArray`
+
+- Read from: `Falkara.Kernel.Uint32Array.mk`
+- Written as: `globalThis.Uint32Array.from($0)`
+- Assumes: copy into Uint32Array
+- Vectors: `Falkara.Translation.Vectors.vU32Arr`
+
+### `float32ArrayGet`
+
+- Read from: `Falkara.Kernel.Float32Array.get`
+- Written as: `$0[$1] ?? 0`
+- Assumes: read with zero outside bounds
+- Vectors: `Falkara.Translation.Vectors.vF32Arr`
+
+### `float32ArraySize`
+
+- Read from: `Falkara.Kernel.Float32Array.size`
+- Written as: `$0.length`
+- Assumes: typed-array length
+- Vectors: `Falkara.Translation.Vectors.vF32Sz`
+
+### `float32ArrayOfArray`
+
+- Read from: `Falkara.Kernel.Float32Array.mk`
+- Written as: `globalThis.Float32Array.from($0)`
+- Assumes: copy into Float32Array
+- Vectors: `Falkara.Translation.Vectors.vF32Arr`
+
+### `forRangeFold`
+
+- Read from: `Falkara.Kernel.forRangeFold`
+- Written as: lowered loop kernel `forRangeFold($0, $1, $2, $3, $4)`
+- Assumes: bounded range fold in index order
+- Vectors: `Falkara.Translation.Vectors.rangeFolds`
+
+### `whileState`
+
+- Read from: `Falkara.Kernel.whileState`
+- Written as: lowered loop kernel `whileState($0, $1, $2, $3)`
+- Assumes: bounded while fold
+- Vectors: `Falkara.Translation.Vectors.whileStates`
+
+### `buildUint8Array`
+
+- Read from: `Falkara.Kernel.buildUint8Array`
+- Written as: lowered loop kernel `buildUint8Array($0, $1)`
+- Assumes: fresh Uint8Array
+- Vectors: `Falkara.Translation.Vectors.builtUint8`
+
+### `buildFloat64Array`
+
+- Read from: `Falkara.Kernel.buildFloat64Array`
+- Written as: lowered loop kernel `buildFloat64Array($0, $1)`
+- Assumes: fresh Float64Array
+- Vectors: `Falkara.Translation.Vectors.builtFloat64`
+
+### `buildInt32Array`
+
+- Read from: `Falkara.Kernel.buildInt32Array`
+- Written as: lowered loop kernel `buildInt32Array($0, $1)`
+- Assumes: fresh Int32Array
+- Vectors: `Falkara.Translation.Vectors.builtInt32`
+
+### `buildUint32Array`
+
+- Read from: `Falkara.Kernel.buildUint32Array`
+- Written as: lowered loop kernel `buildUint32Array($0, $1)`
+- Assumes: fresh Uint32Array
+- Vectors: `Falkara.Translation.Vectors.builtUint32`
+
+### `buildFloat32Array`
+
+- Read from: `Falkara.Kernel.buildFloat32Array`
+- Written as: lowered loop kernel `buildFloat32Array($0, $1)`
+- Assumes: fresh Float32Array
+- Vectors: `Falkara.Translation.Vectors.builtFloat32`
+
+### `whileResult`
+
+- Read from: `Falkara.Kernel.whileResult`
+- Written as: lowered loop kernel `whileResult($0, $1, $2, $3, $4)`
+- Assumes: observed bounded while fold
+- Vectors: `Falkara.Translation.Vectors.whileResults`
+
+### `scatterInt32`
+
+- Read from: `Falkara.Kernel.scatterInt32`
+- Written as: lowered loop kernel `scatterInt32($0, $1, $2, $3, $4, $5, $6, $7, $8)`
+- Assumes: grouped indexed updates modify only a fresh Int32Array
+- Vectors: `Falkara.Translation.Vectors.scatteredWords`
+
+### `foldFloat64Rows`
+
+- Read from: `Falkara.Kernel.foldFloat64Rows`
+- Written as: lowered loop kernel `foldFloat64Rows($0, $1, $2, $3, $4)`
+- Assumes: each row updates only its lane in a fresh Float64Array
+- Vectors: `Falkara.Translation.Vectors.accumulatedRows`
+
+### `sampleGet`
+
+- Read from: `Falkara.Kernel.Samples.get`
+- Written as: `$0[$1] ?? 0`
+- Assumes: read with zero outside bounds
+- Vectors: `Falkara.Translation.Vectors.sampleLookup`
+
+### `denseRows`
+
+- Read from: `Falkara.Kernel.denseRows`
+- Written as: lowered loop kernel `denseRows($0, $1, $2, $3, $4)`
+- Assumes: disjoint fixed-view row writes stop at first fault
+- Vectors: `Falkara.Translation.Vectors.denseObservations`
+
+### `scatterRows`
+
+- Read from: `Falkara.Kernel.scatterRows`
+- Written as: lowered loop kernel `scatterRows($0, $1, $2, $3, $4, $5, $6)`
+- Assumes: checked scatter updates reuse disjoint scratch and preserve fault prefix
+- Vectors: `Falkara.Translation.Vectors.scatterObservations`
+
+### `writtenCells`
+
+- Read from: `Falkara.Kernel.writtenCells`
+- Written as: lowered loop kernel `writtenCells($0, $1, $2, $3)`
+- Assumes: fresh destination contains writes before first fault
+- Vectors: `Falkara.Translation.Vectors.writtenCellCheck`
+
+### `recordWriter`
+
+- Read from: `Falkara.Kernel.recordWriter`
+- Written as: lowered loop kernel `recordWriter($0, $1, $2, $3, $4, $5, $6, $7)`
+- Assumes: disjoint fixed-view sink receives complete checked triples in order
+- Vectors: `Falkara.Translation.Vectors.partialRecords`
+
+### `writtenWords`
+
+- Read from: `Falkara.Kernel.writtenWords`
+- Written as: lowered loop kernel `writtenWords($0, $1, $2)`
+- Assumes: fresh word storage exposes prefix written before capacity fault
+- Vectors: `Falkara.Translation.Vectors.writtenWordCheck`
+
+### `wordOfFloat`
+
+- Read from: `Falkara.Kernel.wordOfFloat`
+- Written as: `$0 >>> 0`
+- Assumes: low 32-bit word of truncated binary64
+- Vectors: `Falkara.Translation.Vectors.vClzWord`
+
+### `floatIsInt32`
+
+- Read from: `Falkara.Kernel.isInt32`
+- Written as: `($0 | 0) === $0`
+- Assumes: signed word conversion preserves exact int32 values
+- Vectors: `Falkara.Translation.Vectors.vIsInt32`
 
 ## Kernel-proved rules
 
@@ -1121,6 +1429,24 @@ A structural rule maps a constructor of Lean to a constructor of Effect that hol
 - Read from: `FloatArray.empty`
 - Written as: `globalThis.Float64Array.of()`
 - Vectors: `Falkara.Translation.Vectors.floatArrays`
+
+### `float32ToFloat`
+
+- Read from: `Float32.toFloat`
+- Written as: `$0`
+- Vectors: none
+
+### `int32ToInt`
+
+- Read from: `Int32.toInt`
+- Written as: `$0`
+- Vectors: none
+
+### `samplesOfArray`
+
+- Read from: `Falkara.Kernel.Samples.mk`
+- Written as: `$0`
+- Vectors: none
 
 ## Erasures
 

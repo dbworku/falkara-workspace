@@ -87,6 +87,22 @@ inductive Former where
   | byteArray
   /-- The finite arrays of floating-point numbers. -/
   | floatArray
+  /-- Signed 32-bit words. -/
+  | int32
+  /-- IEEE binary32 values. -/
+  | float32
+  /-- Finite arrays represented by Int32Array. -/
+  | int32Array
+  /-- Finite arrays represented by Uint32Array. -/
+  | uint32Array
+  /-- Finite arrays represented by Float32Array. -/
+  | float32Array
+  /-- An immutable binary32 or binary64 input view. -/
+  | samples
+  /-- A checked operation on caller-provided binary64 views. -/
+  | float64Writer
+  /-- An operation appending complete records to a caller-owned word sink. -/
+  | recordWriter
   deriving Repr, DecidableEq
 
 vocabulary Former
