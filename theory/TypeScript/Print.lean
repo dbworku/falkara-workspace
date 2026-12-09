@@ -31,7 +31,7 @@ namespace Translator.TypeScript
 as a block body after {lit}`=>`. -/
 def Expression.startsWithBrace : Expression → Bool
   | .object _ => true
-  | .member whole _ | .element whole _ | .elementNonNull whole _ | .call whole _ | .instantiation whole _
+  | .member whole _ | .element whole _ | .call whole _ | .instantiation whole _
   | .asConst whole | .binary _ whole _ | .conditional whole _ _ => whole.startsWithBrace
   | _ => false
 
@@ -86,8 +86,6 @@ def Expression.printIn (qualified : String → Bool) : Expression → String
   | .member whole name => s!"{parenthesize 17 whole (whole.printIn qualified)}.{name}"
   | .element whole index =>
     s!"{parenthesize 17 whole (whole.printIn qualified)}[{index.printIn qualified}]"
-  | .elementNonNull whole index =>
-    s!"{parenthesize 17 whole (whole.printIn qualified)}[{index.printIn qualified}]!"
   | .call callee arguments =>
     let printed := arguments.map (Expression.printIn qualified)
     s!"{parenthesize 17 callee (callee.printIn qualified)}({", ".intercalate printed})"
@@ -198,8 +196,13 @@ def Statement.printIn (qualified : String → Bool) : Statement → String
   | .returnWhen condition value =>
     s!"if ({condition.printIn qualified}) return {value.printIn qualified};\n"
   | .«return» value => s!"return {value.printIn qualified};\n"
+  | .ifElse condition [.throwError value] [] =>
+    s!"if ({condition.printIn qualified}) throw {value.printIn qualified};\n"
   | .ifElse condition whenTrue [] =>
     s!"if ({condition.printIn qualified}) \{\n{Statement.printBlockIn qualified whenTrue}}\n"
+  | .ifElse condition whenTrue [next@(.ifElse ..)] =>
+    s!"if ({condition.printIn qualified}) \{\n{Statement.printBlockIn qualified whenTrue}} \
+      else {next.printIn qualified}"
   | .ifElse condition whenTrue whenFalse =>
     s!"if ({condition.printIn qualified}) \{\n{Statement.printBlockIn qualified whenTrue}} \
       else \{\n{Statement.printBlockIn qualified whenFalse}}\n"

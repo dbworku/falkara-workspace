@@ -8,7 +8,6 @@ module
 import Translator.Lean.Coverage
 import Translator.Translate
 import TypeScript.Print
-import TypeScript.Stage
 
 /-!
 # Main
@@ -59,26 +58,10 @@ The rules of the translator lie in a module of their own, {lit}`Translation.Rule
 of the theory imports, so the program imports it beside the theory.
 -/
 
-/-- Evaluate a closed compiled declaration after verifying its type in the imported environment. -/
-private unsafe def stageUnsafe (env : Lean.Environment) (decl : Lean.Name) :
-    Except String Translator.TypeScript.Stage.Program :=
-  env.evalConstCheck _ {} ``Translator.TypeScript.Stage.Program decl
-
-@[implemented_by stageUnsafe]
-private opaque stage (env : Lean.Environment) (decl : Lean.Name) :
-    Except String Translator.TypeScript.Stage.Program
-
 /-- Writes a file of TypeScript for every module of the theory of a package into the directory of
 the source of the package, writes the conformance suite into a directory, or fails for every rule of
 the translator that the theories of packages leave unread and for every refusal of the audit. -/
 public def main (arguments : List String) : IO Unit := do
-  if let ["staged", moduleName, declaration, path] := arguments then
-    Lean.initSearchPath (← Lean.findSysroot)
-    Translator.Lean.Source.enableInitializers
-    let env ← Lean.importModules #[{ module := moduleName.toName }] {} (loadExts := true)
-    let source ← IO.ofExcept (stage env declaration.toName >>= (·.build))
-    IO.FS.writeFile path source.print
-    return
   if let "rules" :: directories@(_ :: _) := arguments then
     Lean.initSearchPath (← Lean.findSysroot)
     let modules ← directories.flatMapM Translator.Lean.Source.modulesOf

@@ -472,16 +472,10 @@ inductive Primitive where
   | scatterInt32
   /-- Apply row transformations to a private binary64 accumulator. -/
   | foldFloat64Rows
-  /-- Fold a byte stream with one state-dependent exit byte. -/
-  | foldByteExits
   /-- Inject a binary64 source view. -/
   | samplesOfArray
   /-- Read a source value or zero outside its view. -/
   | sampleGet
-  /-- Fold multi-exit automaton transitions. -/
-  | foldByteSet
-  /-- Collect three-word records at selected transitions. -/
-  | byteRecords
   /-- Construct a bounded binary64 row writer. -/
   | denseRows
   /-- Construct a checked binary64 scatter writer. -/

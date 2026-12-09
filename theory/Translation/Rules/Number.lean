@@ -169,12 +169,9 @@ translation_rule Falkara.Kernel.buildInt32Array 2 primitive buildInt32Array
 translation_rule Falkara.Kernel.buildUint32Array 2 primitive buildUint32Array
 translation_rule Falkara.Kernel.buildFloat32Array 2 primitive buildFloat32Array
 translation_rule Falkara.Kernel.foldFloat64Rows 6 primitive foldFloat64Rows
-translation_rule Falkara.Kernel.foldByteExits 7 primitive foldByteExits
 translation_rule Falkara.Kernel.scatterInt32 11 primitive scatterInt32
 translation_rule Falkara.Kernel.Samples.mk 1 primitive samplesOfArray
 translation_rule Falkara.Kernel.Samples.get 2 primitive sampleGet
-translation_rule Falkara.Kernel.foldByteSet 8 primitive foldByteSet
-translation_rule Falkara.Kernel.byteRecords 8 primitive byteRecords
 translation_rule Falkara.Kernel.denseRows 5 primitive denseRows
 translation_rule Falkara.Kernel.scatterRows 7 primitive scatterRows
 translation_rule Falkara.Kernel.writtenCells 4 primitive writtenCells

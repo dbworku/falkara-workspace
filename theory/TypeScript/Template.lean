@@ -110,7 +110,9 @@ def Template.instantiate (arguments : List Expression) :
     Template → Except Template.Failure Expression
   | .kernel loop => do
     let some body := loop.block? arguments | throw .unsupportedLoop
-    return .call (.parenthesized (.arrow [] [] .inline none (.block body))) []
+    match body with
+    | [.return e] => return e
+    | _ => return .call (.parenthesized (.arrow [] [] .inline none (.block body))) []
   | .argument index => match arguments[index]? with
     | some expression => pure expression
     | none => throw .missingArgument

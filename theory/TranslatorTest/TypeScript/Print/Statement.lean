@@ -1,7 +1,6 @@
 module
 
 meta import TypeScript.Print
-meta import TypeScript.Stage
 
 /-!
 # Statement
@@ -313,23 +312,10 @@ info: ["((x) => x)(1)", "(1).toString", "(5).toString", "-(-1n)", "new (f(x))(y)
 /-- info: true -/
 #guard_msgs in
 #eval
-  let n := Expression.literal ∘ Literal.number
-  let id := Expression.identifier
-  let loop := Statement.forRange "i" (n 1) (n 17) (n 8)
-    [.assignIndex (id "out") (id "i") (id "x"), .assign "x" (.binary .add (id "x") (n 1))]
-  let stmts := [Statement.mutable "x" (n 0), loop,
+  let (n, id) := (Expression.literal ∘ Literal.number, Expression.identifier)
+  let stmts := [Statement.mutable "x" (n 0), Statement.forRange "i" (n 1) (n 17) (n 8)
+    [.assignIndex (id "out") (id "i") (id "x"), .assign "x" (.binary .add (id "x") (n 1))],
     .whileLoop (.binary .lessThan (id "x") (n 3)) [.throwError (.literal (.string "short"))]]
   Statement.printBlock stmts == "let x = 0;\nfor (let i = 1; i < 17; i += 8) {\nout[i] = x;\nx = x + 1;\n}\nwhile (x < 3) {\nthrow 'short';\n}\n" &&
     statementsClosed ["out"] 64 stmts && !statementsClosed [] 64 stmts &&
-    !statementsClosed ["out"] 64 (stmts ++ [.return (id "i")])
-
-/-- info: true -/
-#guard_msgs in
-#eval
-  let a := Expression.identifier "data"
-  let k := Expression.literal (.number 1)
-  let result := Stage.lower ["v0", "data"] (Stage.localValue false (.elementNonNull a k) fun v ↦
-    Stage.store (.elementNonNull a k) v)
-  let expected := "const v1 = data[1]!;\ndata[1] = v1;\n"
-  (result.toOption.map Statement.printBlock == some expected) &&
-    (Stage.lower [] (Stage.store k k)).isOk == false
+    !statementsClosed ["out"] 64 (stmts ++ [Statement.return (id "i")])

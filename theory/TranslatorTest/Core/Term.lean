@@ -69,15 +69,13 @@ info: Translator.Core.Term.primitive
 /-- info: [true, true, true] -/
 #guard_msgs in
 #eval
-  let lit := Term.number
-  let args := [lit 2, lit 8, lit 3, lit 0,
+  let args := [Term.number 2, .number 8, .number 3, .number 0,
     .lambda [⟨.name "s", none⟩, ⟨.name "i", none⟩] (.primitive .naturalAdd [.bound "s", .bound "i"])]
-  let loop := Term.primitive .forRangeFold args
   let f : Reference := { declaration := `Fixture.flag, module := `Fixture, words := ["flag"] }
-  let functions := fun ref ↦ if ref == f then some (["flag", "lanes"],
-    Term.primitive .booleanCond [.bound "flag", .primitive .naturalEquals [.bound "lanes", lit 8],
-      .primitive .booleanFalse []]) else none
-  [loop.simplified functions 4 == .primitive .naturalAdd [.primitive .naturalAdd [lit 0, lit 2], lit 5],
-    (Term.global f [.primitive .booleanTrue [], lit 8]).simplified functions 4 == .primitive .booleanTrue [],
-    (Term.primitive .forRangeFold (args.set 1 (.bound "stop"))).simplified functions 4 ==
+  let fns := fun r ↦ if r == f then some (["flag", "lanes"], Term.primitive .booleanCond
+    [.bound "flag", .primitive .naturalEquals [.bound "lanes", .number 8], .primitive .booleanFalse []]) else none
+  [(Term.primitive .forRangeFold args).simplified fns 4 ==
+      .primitive .naturalAdd [.primitive .naturalAdd [.number 0, .number 2], .number 5],
+    (Term.global f [.primitive .booleanTrue [], .number 8]).simplified fns 4 == .primitive .booleanTrue [],
+    (Term.primitive .forRangeFold (args.set 1 (.bound "stop"))).simplified fns 4 ==
       .primitive .forRangeFold (args.set 1 (.bound "stop"))]

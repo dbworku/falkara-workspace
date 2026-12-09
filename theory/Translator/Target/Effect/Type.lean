@@ -5,7 +5,7 @@ Authors: Filip Falcon, Daniel Worku
 -/
 module
 
-public import TypeScript.Kernel.Signature
+public import TypeScript.Kernel.Memory
 
 public import Core.Type
 public import TypeScript.Syntax -- shake: keep

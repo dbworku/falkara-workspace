@@ -166,8 +166,7 @@ theorem evaluates_call {environment : Environment} {property : Value → Prop} :
     | parenthesized evaluated =>
       obtain ⟨result, evaluates, holds⟩ := evaluates_call evaluated evalArgs calls
       exact ⟨result, .callParenthesized evaluates, holds⟩
-  | .identifier _ | .symbol _ | .literal _ | .element _ _ | .elementNonNull _ _
-  | .call _ _ | .instantiation _ _
+  | .identifier _ | .symbol _ | .literal _ | .element _ _ | .call _ _ | .instantiation _ _
   | .arrow _ _ _ _ _ | .object _ | .array _ | .not _ | .asConst _ | .binary _ _ _
   | .unary _ _ | .conditional _ _ _ =>
     obtain ⟨result, called, holds⟩ := calls .undefined

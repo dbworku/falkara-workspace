@@ -178,79 +178,51 @@ def Simplification.project? (simplification : Simplification) (projection : Term
     (simplification.inline? reference arguments).bind (·.project? projection)
   | whole => ((simplification.structure? whole).getD whole).project? projection
 
-/-- Expand a fold over a small literal range, keeping the ordinary loop for dynamic bounds.
-The application of a lambda uses the same capture checks as other beta reductions. -/
 private def unrollRange? : List Term → Option Term
   | [.number start, .number stop, .number stride, initial, .lambda binders body _] => do
     if stride = 0 then return initial
-    let count := (stop - start + stride - 1) / stride
-    guard (count ≤ 32)
-    (List.range' start count stride).foldlM
-      (fun state i ↦ Term.beta? binders body [state, .number i]) initial
+    let count := (stop - start + stride - 1) / stride; guard (count ≤ 32)
+    (List.range' start count stride).foldlM (fun st i ↦ Term.beta? binders body [st, .number i])
+      initial
   | _ => none
 
-/-- Static parameters select a branch or bound a loop. A numeric literal used as an ordinary
-operand is common in generated graphs and does not justify duplicating the called function. -/
 private def staticControl (functions : Reference → Option (List String × Term))
     (reference : Reference) (arguments : List Term) : Bool := Id.run do
   let some (params, body) := functions reference | return false
-  let static := (params.zip arguments).filterMap fun (name, value) ↦ match value with
-    | .primitive .booleanTrue [] | .primitive .booleanFalse [] => some name
-    | .number n => if n ≤ 32 then some name else none
-    | _ => none
+  let static := (params.zip arguments).filterMap fun (n, v) ↦ match v with
+    | .primitive .booleanTrue [] | .primitive .booleanFalse [] => some n
+    | .number k => if k ≤ 32 then some n else none | _ => none
   if static.isEmpty then return false
-  return (body.collect (fun _ term ↦ match term with
-    | .primitive .booleanCond [.bound name, _, _] => [name]
-    | .primitive .naturalEquals [.bound name, .number _]
-    | .primitive .naturalLessThan [.bound name, .number _]
-    | .primitive .forRangeFold [_, .bound name, _, _, _] => [name]
-    | _ => []) []).any static.contains
+  return (body.collect (fun _ t ↦ match t with
+    | .primitive .booleanCond [.bound n, _, _] | .primitive .naturalEquals [.bound n, .number _]
+    | .primitive .naturalLessThan [.bound n, .number _]
+    | .primitive .forRangeFold [_, .bound n, _, _, _] => [n] | _ => []) []).any static.contains
 
-private def kernelCall : Term → Bool
-  | .primitive op _ => match op with
-    | .forRangeFold | .whileState | .whileResult | .foldFloat64Rows | .scatterInt32
-    | .buildFloat64Array | .buildFloat32Array | .buildUint8Array | .buildInt32Array
-    | .buildUint32Array | .foldByteExits | .foldByteSet | .byteRecords | .recordWriter
-    | .denseRows | .scatterRows => true
-    | _ => false
-  | _ => false
-
-/-- A local function passed to one of these primitive slots is called at a known arity.
-Other arguments may escape, for example when a fold carries a function in its state. -/
 private def callbackSlots : Primitive → List (Nat × Nat)
-  | .forRangeFold => [(4,2)]
-  | .whileState => [(2,1),(3,1)]
-  | .whileResult => [(2,1),(3,1),(4,1)]
-  | .foldFloat64Rows => [(3,1),(4,3)]
-  | .foldByteExits => [(2,1),(3,2),(4,1)]
-  | .foldByteSet => [(3,1),(4,3),(5,1)]
-  | .byteRecords => [(3,1),(4,3),(5,3),(6,3)]
-  | .recordWriter => [(2,1),(3,3),(4,3),(5,3),(6,3),(7,1)]
-  | .denseRows => [(2,2),(3,3),(4,2)]
-  | .scatterRows => [(4,3),(5,3),(6,2)]
-  | .scatterInt32 => [(4,2),(5,1),(6,1),(7,2),(8,2)]
+  | .forRangeFold => [(4, 2)] | .whileState => [(2, 1), (3, 1)]
+  | .whileResult => [(2, 1), (3, 1), (4, 1)] | .foldFloat64Rows => [(3, 1), (4, 3)]
+  | .recordWriter => [(2, 1), (3, 3), (4, 3), (5, 3), (6, 3), (7, 1)]
+  | .denseRows => [(2, 2), (3, 3), (4, 2)] | .scatterRows => [(4, 3), (5, 3), (6, 2)]
+  | .scatterInt32 => [(4, 2), (5, 1), (6, 1), (7, 2), (8, 2)]
   | .buildFloat64Array | .buildFloat32Array | .buildUint8Array | .buildInt32Array
-    | .buildUint32Array => [(1,1)]
-  | _ => []
+    | .buildUint32Array => [(1, 1)] | _ => []
 
-/-- Inline a local function only where every use is fully applied, directly or by a kernel. Renamed or
-escaping closures retain their lexical binding and identity. -/
-private def inlineLocalCalls? (inKernel : Bool) (name : String) (value body : Term) : Option Term := do
+private def kernelCall : Term → Bool | .primitive op _ => !(callbackSlots op).isEmpty | _ => false
+
+private def inlineLocalCalls? (inKernel : Bool) (name : String) (value body : Term) :
+    Option Term := do
   let .lambda binders _ _ := value | none
   guard (inKernel || !(body.collect (fun _ t ↦ if kernelCall t then [()] else []) []).isEmpty)
-  let free := value.collect (fun bound t ↦ match t with
-    | .bound n | .sample n => if bound.contains n then [] else [n]
-    | _ => []) []
+  let free := value.collect (fun b t ↦ match t with
+    | .bound n | .sample n => if b.contains n then [] else [n] | _ => []) []
   guard (!(body.names false).any free.contains)
-  let uses := body.collect (fun bound t ↦
-    if bound.contains name then [] else match t with
-      | .bound n => if n == name then [false] else []
-      | .call (.bound f) args => if f == name && args.length == binders.length then [true] else []
-      | .primitive op args => (callbackSlots op).filterMap fun (i,arity) ↦ do
+  let uses := body.collect (fun b t ↦ if b.contains name then [] else match t with
+    | .bound n => if n == name then [false] else []
+    | .call (.bound f) args => if f == name && args.length == binders.length then [true] else []
+    | .primitive op args => (callbackSlots op).filterMap fun (i, arity) ↦ do
         let .bound f ← args[i]? | none
-        guard (f == name && arity == binders.length)
-        return true
-      | _ => []) []
+        guard (f == name && arity == binders.length); return true
+    | _ => []) []
   guard (uses.count true == uses.count false)
   return body.substitute [(name, value)]
 
@@ -271,7 +243,8 @@ def Term.simplify (simplification : Simplification) : Nat → Term → Term
       else term
     | .bind given value body =>
       let value := again simplification value
-      if let some expanded := inlineLocalCalls? simplification.inKernel given value body then again simplification expanded
+      if let some exp := inlineLocalCalls? simplification.inKernel given value body then
+        again simplification exp
       else if value.atomic && !(body.names false).any value.mentions then
         again simplification (body.substitute [(given, value)])
       else
@@ -280,7 +253,8 @@ def Term.simplify (simplification : Simplification) : Nat → Term → Term
         let body := again { inner with known := known.map (given, ·) ++ inner.known } body
         if body.mentions given then .bind given value body else body
     | term =>
-      let nested := if kernelCall term then { simplification with inKernel := true } else simplification
+      let nested := if kernelCall term then { simplification with inKernel := true }
+        else simplification
       let term := term.descend fun bound sub _ ↦ again (nested.under bound) sub
       match term with
       | .global reference arguments =>
@@ -308,58 +282,41 @@ def Term.simplify (simplification : Simplification) : Nat → Term → Term
         (simplified.map (again simplification)).getD term
 
 private def packFields : List Term → Term
-  | [] => .unit
-  | [field] => field
-  | field :: rest => .pair none field (packFields rest)
-
-private def unpackFields (whole : Term) : List String → List (String × Term)
-  | [] => []
-  | [name] => [(name, whole)]
-  | name :: rest => (name, .element whole 0) :: unpackFields (.element whole 1) rest
-
-/-- Convert only structurally visible record returns, preserving evaluation order and branches. -/
+  | [] => .unit | [f] => f | f :: rs => .pair none f (packFields rs)
+private def unpackFields (w : Term) : List String → List (String × Term)
+  | [] => [] | [n] => [(n, w)] | n :: rs => (n, .element w 0) :: unpackFields (.element w 1) rs
 private def packReturn (ref : Reference) (names : List String) : Term → Option Term
-  | .construct made none fields => do
-    guard (made == ref && fields.map (·.1) == names)
-    return packFields (fields.map (·.2))
+  | .construct made none fs => do
+    guard (made == ref && fs.map (·.1) == names); return packFields (fs.map (·.2))
   | .bind n v rest => .bind n v <$> packReturn ref names rest
-  | .primitive .booleanCond [c, yes, no] => do
-    return .primitive .booleanCond [c, ← packReturn ref names yes, ← packReturn ref names no]
+  | .primitive .booleanCond [c, y, n] => do
+    return .primitive .booleanCond [c, ← packReturn ref names y, ← packReturn ref names n]
   | _ => none
-
-/-- A callback receives the state as scalar fields. Reconstructing its source record in the
-core keeps arbitrary reads well typed. The simplifier removes the constructor at projections. -/
 private def recordCallback (ref : Reference) (names : List String) (packs : Bool) :
     Term → Option Term
-  | .lambda (binder@⟨.name name, _⟩ :: more) body _ => do
-    let asRecord := Term.construct ref none (unpackFields (.bound name) names)
-    let body := body.substitute [(name, asRecord)]
-    return .lambda ({binder with type := none} :: more)
+  | .lambda (b@⟨.name name, _⟩ :: more) body _ => do
+    let body := body.substitute [(name, .construct ref none (unpackFields (.bound name) names))]
+    return .lambda ({ b with type := none } :: more)
       (← if packs then packReturn ref names body else some body)
   | _ => none
 
-/-- Use a tuple of fields for the private state of a fold over a plain record. Only the
-structural constructors whose generated function returns its fields unchanged are eligible. -/
+/-- Scalar-pack plain records held as private loop accumulators. -/
 def Term.scalarizeRecords (records : List Reference) (term : Term) : Term :=
   if records.isEmpty then term else term.rewrite (fun _ sub ↦ do
     let .primitive p args := sub | none
-    let (seed, update, readers) ← match p with
-      | .forRangeFold => some (3, 4, [])
-      | .whileState => some (1, 3, [2])
-      | .whileResult => some (1, 3, [2, 4])
-      | .foldByteExits => some (1, 3, [2, 4])
-      | _ => none
-    let .construct ref none fields ← args[seed]? | none
-    guard (records.contains ref && !fields.isEmpty)
-    let names := fields.map (·.1)
-    let step ← recordCallback ref names true (← args[update]?)
-    let args := (args.set seed (packFields (fields.map (·.2)))).set update step
-    let args ← readers.foldlM (fun xs i ↦ do
-      return xs.set i (← recordCallback ref names false (← xs[i]?))) args
+    let (seed, upd, rds) ← match p with
+      | .forRangeFold => some (3, 4, []) | .whileState => some (1, 3, [2])
+      | .whileResult => some (1, 3, [2, 4]) | _ => none
+    let .construct ref none fs ← args[seed]? | none
+    guard (records.contains ref && !fs.isEmpty); let names := fs.map (·.1)
+    let step ← recordCallback ref names true (← args[upd]?)
+    let args := (args.set seed (packFields (fs.map (·.2)))).set upd step
+    let args ← rds.foldlM
+      (fun xs i ↦ do xs.set i <$> recordCallback ref names false (← xs[i]?)) args
     let loop := Term.primitive p args
-    if p == .whileResult || p == .foldByteExits then return loop
-    let name := freshIn (sub.names true ++ sub.names false) "finalState"
-    return .bind name loop (.construct ref none (unpackFields (.bound name) names))) []
+    if p == .whileResult then return loop
+    let nm := freshIn (sub.names true ++ sub.names false) "finalState"
+    return .bind nm loop (.construct ref none (unpackFields (.bound nm) names))) []
 
 /-- Gives the simplification of a term until it holds still, for at most a number of rounds, given
 the parameters and the term of every function of the theory that it may inline. -/

@@ -46,20 +46,14 @@ private theorem tailStatements_names (stmts : List TypeScript.Statement) :
   fun_induction Effect.tailStatements stmts <;> simp_all [declaredNames]
 
 private theorem tailStatements_sound {env : Environment} {v : Value}
-    (stmts : List TypeScript.Statement)
-    (evaluated : EvaluatesStatements host env stmts v) :
+    (stmts : List TypeScript.Statement) (evaluated : EvaluatesStatements host env stmts v) :
     EvaluatesStatements host env (Effect.tailStatements stmts) v := by
   fun_induction Effect.tailStatements stmts generalizing env with
-  | case1 body =>
-    cases evaluated with
-    | «return» h =>
-      apply EvaluatesStatements.scope
-      apply evaluatesStatements_of_evaluates host (body := .block body)
-      exact h
-  | case2 doc name ty value rest ih =>
-    cases evaluated with
-    | constant unique init later =>
-      exact .constant (by simpa only [tailStatements_names] using unique)
+  | case1 body => cases evaluated with
+    | «return» h => exact .scope (evaluatesStatements_of_evaluates host (body := .block body) h)
+  | case2 _ _ _ _ _ ih => cases evaluated with
+    | constant u init later =>
+      exact .constant (by simpa only [tailStatements_names] using u)
         (by simpa only [tailStatements_names] using init) (ih later)
   | case3 => exact evaluated
 
@@ -177,13 +171,10 @@ theorem represents_of_implementationOf {context : Effect.Context} {bundles : Lis
   have tailSound {scope : Environment} {b : TypeScript.Body} {v : Value}
       (h : EvaluatesBody host scope b v) :
       EvaluatesBody host scope (Effect.tailBody body.parameters b) v := by
-    unfold Effect.tailBody
-    split
+    unfold Effect.tailBody; split
     · split <;> try exact h
-      cases h with
-      | expression e => exact evaluatesBody_of_evaluates host e
-    · cases h with
-      | block e => exact .block (tailStatements_sound host _ e)
+      cases h with | expression e => exact evaluatesBody_of_evaluates host e
+    · cases h with | block e => exact .block (tailStatements_sound host _ e)
     · exact h
   cases shape with
   | plain _ _ parameters eq =>

@@ -99,8 +99,6 @@ inductive Expression where
   | member (object : Expression) (name : String)
   /-- An element of a value by its index, such as {lit}`table[state]`. -/
   | element (object index : Expression)
-  /-- An indexed read whose caller has established presence. The postfix assertion erases in JS. -/
-  | elementNonNull (object index : Expression)
   /-- A call of a function. -/
   | call (callee : Expression) (arguments : List Expression)
   /-- A generic function at type arguments, such as {lit}`Function.identity<X>`. -/
@@ -244,7 +242,7 @@ def Expression.isClosed (bound : List String) : Nat → Expression → Bool
     | .symbol _ | .literal _ | .numeral .. => true
     | .member whole _ | .not whole | .unary _ whole | .parenthesized whole | .asConst whole =>
       Expression.isClosed bound fuel whole
-    | .element whole index | .elementNonNull whole index | .binary _ whole index =>
+    | .element whole index | .binary _ whole index =>
       Expression.isClosed bound fuel whole && Expression.isClosed bound fuel index
     | .conditional condition whenTrue whenFalse =>
       Expression.isClosed bound fuel condition && Expression.isClosed bound fuel whenTrue &&
@@ -284,7 +282,8 @@ def statementsClosed (bound : List String) : Nat → List Statement → Bool
           statementsClosed inner fuel body)
       | .scope body => (names, closed && statementsClosed names fuel body)
       | .whileLoop condition body =>
-        (names, closed && Expression.isClosed names fuel condition && statementsClosed names fuel body)
+        (names, closed && Expression.isClosed names fuel condition &&
+          statementsClosed names fuel body)
       | .throwError value | .expression _ value | .return value | .returnIf value =>
         (names, closed && Expression.isClosed names fuel value)
       | .returnWhen condition value =>

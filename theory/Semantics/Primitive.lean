@@ -204,13 +204,10 @@ def Primitive.denote : (primitive : Primitive) → primitive.Denotation.{u}
   | .buildUint32Array => ULift.up Falkara.Kernel.buildUint32Array
   | .buildFloat32Array => ULift.up Falkara.Kernel.buildFloat32Array
   | .foldFloat64Rows => @Falkara.Kernel.foldFloat64Rows
-  | .foldByteExits => @Falkara.Kernel.foldByteExits
   | .scatterInt32 => @Falkara.Kernel.scatterInt32
   | .whileResult => @Falkara.Kernel.whileResult
   | .samplesOfArray => ULift.up Falkara.Kernel.Samples.mk
   | .sampleGet => ULift.up Falkara.Kernel.Samples.get
-  | .foldByteSet => @Falkara.Kernel.foldByteSet
-  | .byteRecords => @Falkara.Kernel.byteRecords
   | .denseRows => ULift.up Falkara.Kernel.denseRows
   | .scatterRows => ULift.up Falkara.Kernel.scatterRows
   | .writtenCells => ULift.up Falkara.Kernel.writtenCells

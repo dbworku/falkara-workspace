@@ -68,6 +68,11 @@ def registerOf (rules : List Falkara.Translation.Rule) (vectors : Core.Primitive
       | [] => "None.\n"
       | entries => "\n".intercalate (entries.map fun (primitive, lines) ↦
           s!"### `{primitive.word}`\n\n" ++ "\n".intercalate (lines.map (s!"- {·}")) ++ "\n")
+  let writtenOf := fun (template : TypeScript.Template) ↦ match template with
+    | .kernel k =>
+      let holes := ", ".intercalate ((List.range k.arity).map (s!"${·}"))
+      s!"Written as: lowered loop kernel `{k.label}({holes})`"
+    | _ => s!"Written as: `{template.holes.print}`"
   let implementedOf := fun (lines : Core.Primitive → TypeScript.Template → Target.Trust →
       Option (List String)) ↦ Core.Primitive.all.filterMap fun primitive ↦
     match rule primitive with
@@ -109,27 +114,30 @@ def registerOf (rules : List Falkara.Translation.Rule) (vectors : Core.Primitive
     sectionOf "Assumptions" "An assumption states what an expression of Effect gives, and the \
         audit of the rules refuses one that no vector checks."
       (implementedOf fun primitive template ↦ fun
-        | .assumption statement => if primitive ∈ provedPrimitives then none else some [s!"Read from: {readingOf primitive}",
-            s!"Written as: `{template.holes.print}`", s!"Assumes: {statement}",
-            s!"Vectors: {vectorsOf primitive}"]
+        | .assumption statement =>
+          if primitive ∈ provedPrimitives then none else
+            some [s!"Read from: {readingOf primitive}", writtenOf template,
+              s!"Assumes: {statement}", s!"Vectors: {vectorsOf primitive}"]
         | _ => none),
     sectionOf "Kernel-proved rules" "The Lean kernel checks these rules against the JavaScript \
         model in `Certificate.assumption_of_proved`."
       (implementedOf fun primitive template trust ↦ match trust with
-        | .assumption _ => if primitive ∈ provedPrimitives then some [s!"Read from: {readingOf primitive}",
-            s!"Written as: `{template.holes.print}`", s!"Vectors: {vectorsOf primitive}"] else none
+        | .assumption _ =>
+          if primitive ∈ provedPrimitives then
+            some [s!"Read from: {readingOf primitive}", writtenOf template,
+              s!"Vectors: {vectorsOf primitive}"] else none
         | _ => none),
     sectionOf "Structural rules" "A structural rule maps a constructor of Lean to a constructor of \
         Effect that holds the same values, so it holds by its form."
       (implementedOf fun primitive template ↦ fun
         | .structural => some [s!"Read from: {readingOf primitive}",
-            s!"Written as: `{template.holes.print}`", s!"Vectors: {vectorsOf primitive}"]
+            writtenOf template, s!"Vectors: {vectorsOf primitive}"]
         | _ => none),
     sectionOf "Erasures" "An erasure leaves out a part of Lean that Effect has no counterpart of, \
         so it holds by its form."
       (implementedOf fun primitive template ↦ fun
         | .erasure => some [s!"Read from: {readingOf primitive}",
-            s!"Written as: `{template.holes.print}`", s!"Vectors: {vectorsOf primitive}"]
+            writtenOf template, s!"Vectors: {vectorsOf primitive}"]
         | _ => none),
     sectionOf "Unavailable primitives" "A primitive that Effect does not implement fails the \
         translation of every definition that applies it."

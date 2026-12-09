@@ -159,24 +159,16 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .floatArrayGet => ULift (FloatArray → ℕ → Float)
   | .floatArrayPush => ULift (FloatArray → Float → FloatArray)
   | .floatArraySet => ULift (FloatArray → ℕ → Float → FloatArray)
-  | .floatFround => ULift (Float → Float)
-  | .floatTrunc => ULift (Float → Float)
-  | .floatIsFinite => ULift (Float → Bool)
+  | .floatFround | .floatTrunc => ULift (Float → Float)
+  | .floatIsFinite | .floatIsInt32 | .floatIsInteger | .floatIsSafeInteger => ULift (Float → Bool)
   | .wordOfFloat => ULift (Float → UInt32)
-  | .floatIsInt32 => ULift (Float → Bool)
-  | .floatIsInteger => ULift (Float → Bool)
-  | .floatIsSafeInteger => ULift (Float → Bool)
   | .uint32Clz => ULift (UInt32 → Nat)
   | .floatToFloat32 => ULift (Float → Float32)
   | .float32ToFloat => ULift (Float32 → Float)
   | .uint32ToInt32 => ULift (UInt32 → Int32)
   | .int32ToUInt32 => ULift (Int32 → UInt32)
   | .int32ToInt => ULift (Int32 → Int)
-  | .int32And => ULift (Int32 → Int32 → Int32)
-  | .int32Or => ULift (Int32 → Int32 → Int32)
-  | .int32Xor => ULift (Int32 → Int32 → Int32)
-  | .int32ShiftLeft => ULift (Int32 → Int32 → Int32)
-  | .int32Mul => ULift (Int32 → Int32 → Int32)
+  | .int32And | .int32Or | .int32Xor | .int32ShiftLeft | .int32Mul => ULift (Int32 → Int32 → Int32)
   | .int32Complement => ULift (Int32 → Int32)
   | .byteArrayIndexOf => ULift (ByteArray → UInt8 → Nat → Int)
   | .byteArraySubview => ULift (ByteArray → Nat → Nat → ByteArray)
@@ -196,32 +188,26 @@ def Primitive.Denotation : Primitive → Type (u + 1)
   | .buildInt32Array => ULift (Nat → (Nat → Int32) → Falkara.Kernel.Int32Array)
   | .buildUint32Array => ULift (Nat → (Nat → UInt32) → Falkara.Kernel.Uint32Array)
   | .buildFloat32Array => ULift (Nat → (Nat → Float32) → Falkara.Kernel.Float32Array)
-  | .foldFloat64Rows => (ρ : Type u) → Nat → Nat → Float → (Nat → ρ) →
-      (ρ → Float → Nat → Float) → FloatArray
-  | .foldByteExits => (σ α : Type u) → ByteArray → σ → (σ → UInt8) → (σ → Nat → σ) → (σ → α) → α
-  | .scatterInt32 => (σ α : Type u) → Nat → Nat → Nat → σ → (σ → Nat → σ) →
-      (σ → Bool) → (σ → Nat) → (σ → Int32 → Int32 × σ) → (σ → Falkara.Kernel.Int32Array → α) → α
+  | .foldFloat64Rows =>
+      (ρ : Type u) → Nat → Nat → Float → (Nat → ρ) → (ρ → Float → Nat → Float) → FloatArray
+  | .scatterInt32 => (σ α : Type u) → Nat → Nat → Nat → σ → (σ → Nat → σ) → (σ → Bool) →
+      (σ → Nat) → (σ → Int32 → Int32 × σ) → (σ → Falkara.Kernel.Int32Array → α) → α
   | .whileResult => (σ α : Type u) → Nat → σ → (σ → Bool) → (σ → σ) → (σ → α) → α
   | .samplesOfArray => ULift (FloatArray → Falkara.Kernel.Samples)
   | .sampleGet => ULift (Falkara.Kernel.Samples → Nat → Float)
-  | .foldByteSet => (σ α : Type u) → ByteArray → Nat → σ → (σ → Array UInt8) → (σ → Nat →
-      UInt8 → σ) → (σ → α) → α
-  | .byteRecords => (σ : Type u) → ByteArray → Nat → σ → (σ → Array UInt8) → (σ → Nat →
-      UInt8 → σ) → (σ → Nat → UInt8 → Bool) → (σ → Nat → UInt8 → UInt32 × UInt32 × UInt32) →
-      Falkara.Kernel.Uint32Array
   | .denseRows => ULift (Nat → Nat → (Falkara.Kernel.Samples → Nat → Float) →
-      (Falkara.Kernel.Samples → Nat → Nat → Float) →
-      (Float → Float → Float × Float × Bool) → Falkara.Kernel.Float64Writer)
-  | .scatterRows => ULift (Nat → Nat → Nat → Nat → (Falkara.Kernel.Samples → Nat → Nat →
-      Float) → (Falkara.Kernel.Samples → Nat → Nat → Float) →
-      (Float → Float → Float × Float × Bool) → Falkara.Kernel.Float64Writer)
-  | .writtenCells => ULift (Falkara.Kernel.Float64Writer → Falkara.Kernel.Samples → Nat →
-      Nat → FloatArray)
+      (Falkara.Kernel.Samples → Nat → Nat → Float) → (Float → Float → Float × Float × Bool) →
+      Falkara.Kernel.Float64Writer)
+  | .scatterRows => ULift (Nat → Nat → Nat → Nat → (Falkara.Kernel.Samples → Nat → Nat → Float) →
+      (Falkara.Kernel.Samples → Nat → Nat → Float) → (Float → Float → Float × Float × Bool) →
+      Falkara.Kernel.Float64Writer)
+  | .writtenCells =>
+      ULift (Falkara.Kernel.Float64Writer → Falkara.Kernel.Samples → Nat → Nat → FloatArray)
   | .recordWriter => (σ : Type u) → Nat → σ → (σ → Array UInt8) → (σ → Nat → UInt8 → UInt32) →
       (σ → Nat → UInt32 → σ) → (σ → Nat → UInt32 → Bool) →
       (σ → Nat → UInt32 → UInt32 × UInt32 × UInt32) → (σ → UInt32) → Falkara.Kernel.RecordWriter
   | .writtenWords =>
-    ULift (Falkara.Kernel.RecordWriter → ByteArray → Nat → Falkara.Kernel.Uint32Array)
+      ULift (Falkara.Kernel.RecordWriter → ByteArray → Nat → Falkara.Kernel.Uint32Array)
   | .arrayGet => (α : Type u) → Array α → ℕ → α → α
   | .arrayGetOption => (α : Type u) → Array α → ℕ → Option α
   | .arraySize => (α : Type u) → Array α → ℕ
